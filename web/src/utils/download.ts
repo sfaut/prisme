@@ -45,7 +45,7 @@ export function saveUrl(url: string): void {
 }
 
 /**
- * Name of a downloaded file: `<label>-YYYYMMDD-HHMMSS.<extension>`, in local
+ * Name of a downloaded file: `<label> YYYYMMDD-HHMMSS.<extension>`, in local
  * time (`docs/IDEAS-EXPORTS.md`, section 4). The characters a file name
  * cannot hold become `_`.
  *
@@ -57,5 +57,5 @@ export function downloadName(label: string, extension: string, date: Date = new 
   const pad = (value: number) => String(value).padStart(2, '0')
   const day = `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}`
   const time = `${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
-  return `${label.trim().replace(FORBIDDEN, '_')}-${day}-${time}.${extension}`
+  return `${label.trim().replace(FORBIDDEN, '_')} ${day}-${time}.${extension}`
 }

@@ -22,7 +22,7 @@ beforeEach(() => setActivePinia(createPinia()))
 function entry(changes: Partial<ExportInfo> = {}): ExportInfo {
   return {
     id: 1,
-    name: 'requête-1-20261029-100000.csv',
+    name: 'Requête 1 20261029-100000.csv',
     connection_name: 'local',
     sql: 'SELECT seq FROM seq_1_to_3000000',
     state: 'ready',
