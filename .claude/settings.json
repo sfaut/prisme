@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "sfaut-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "sfaut/claude-plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "github-tickets@sfaut-plugins": true
+  }
+}
