@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/sfaut/claude-plugins/master/plugins/github-release/schemas/github-release.schema.json
 # Settings of the github-release plugin, written by /github-release:setup.
 # Read by /github-release:publish. Commit this file with the project.
 version: 1                          # version of this format

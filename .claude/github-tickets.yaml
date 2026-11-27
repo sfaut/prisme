@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/sfaut/claude-plugins/master/plugins/github-tickets/schemas/github-tickets.schema.json
 # Settings of the github-tickets plugin, written by /github-tickets:setup.
 # Read by /github-tickets:handle. Commit this file with the project.
 version: 1                          # version of this format
