@@ -8,6 +8,7 @@
     }
   },
   "enabledPlugins": {
-    "github-tickets@sfaut-plugins": true
+    "github-tickets@sfaut-plugins": true,
+    "github-release@sfaut-plugins": true
   }
 }

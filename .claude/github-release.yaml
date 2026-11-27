@@ -1,0 +1,60 @@
+# Settings of the github-release plugin, written by /github-release:setup.
+# Read by /github-release:publish. Commit this file with the project.
+version: 1                          # version of this format
+project: Prisme                     # name in the changelog announcement and the tag message
+repository: sfaut/prisme            # GitHub repository of the releases
+branch: master                      # main branch, the one released
+changelog:
+  file: docs/CHANGELOG.md           # newest version first
+  language: en                      # language of the changelog and the release notes
+dependencies:                       # one entry per ecosystem and folder
+  - ecosystem: cargo
+    cwd: .                          # folder to run the commands from
+    outdated: cargo update --verbose
+    update: cargo update
+    audit: ""                       # empty: no audit for this ecosystem
+    manifests: [Cargo.toml, "crates/*/Cargo.toml"]   # constraints to raise, major versions included
+    pinned:                         # exact versions kept while their reason holds
+      - name: sqlparser
+        reason: "crates/dialects/src/mysql_parser.rs delegates the methods MySqlDialect overrides in this version; on an upgrade, compare them (see its module comment)"
+  - ecosystem: npm
+    cwd: web
+    outdated: npm outdated
+    update: npm install
+    audit: npm audit
+    manifests: [package.json]
+    pinned: []
+version_bump:                       # how the version of the project is raised
+  - file: Cargo.toml                # file edited by hand, then its lock updated
+    key: workspace.package.version
+    then: cargo update --workspace
+  - run: "npm version {version} --no-git-tag-version"
+    cwd: web
+  - each: "bench/*/Cargo.toml"      # separate workspaces using the crates of Prisme by path (streaming, widths)
+    run: "cargo update --workspace --manifest-path {path}"
+services: docker compose up --detach --wait   # development servers of compose.yaml
+checks:                             # all must exit with code 0 before anything is pushed
+  - cargo fmt
+  - cargo clippy --all-targets
+  - cargo test -- --include-ignored
+  - run: npm run format
+    cwd: web
+  - run: npm run lint
+    cwd: web
+  - run: npm run type-check
+    cwd: web
+  - run: npm run test:unit -- --run
+    cwd: web
+  - run: npm run build
+    cwd: web
+docs:                               # "file#section", empty to skip
+  held_back: "docs/DEVELOPER.md#Held-back dependencies"
+  advisories: "docs/DEVELOPER.md#Known advisories"
+  workarounds: ["docs/DEVELOPER.md#Workarounds", "docs/DEVELOPER.md#Lengths in pixels"]
+  upstream_drafts: docs/upstream    # ticket drafts reproducing the bugs worked around
+ci:
+  skip_push: true                   # "[skip ci]" in the preparation commit: only the release runs the CI
+  artifacts:                        # files the CI must attach to the release; {tag} is vX.Y.Z
+    - "prisme-{tag}-windows-x86_64.exe"
+    - "prisme-{tag}-linux-x86_64"
+    - "prisme-{tag}-macos-universal"
