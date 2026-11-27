@@ -346,7 +346,7 @@ const exports = useExportsStore()
 /**
  * Name of the downloaded files, before their date: that of the tab.
  */
-const fileLabel = computed(() => props.tab.name ?? `requête-${props.tab.number + 1}`)
+const fileLabel = computed(() => props.tab.name ?? `Requête ${props.tab.number + 1}`)
 
 /**
  * What each dialect of the CTE reads, in the tooltip of its choice.

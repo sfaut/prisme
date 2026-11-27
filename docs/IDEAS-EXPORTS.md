@@ -66,7 +66,7 @@ Export dialog, opened by a button of the bottom bar:
 - scope (displayed result or selection, or full result with the warning "the query will be run again, without the sorting and filtering of the grid");
 - format (those of section 2, images included except for the full result);
 - options: headers, NULL, separator, UTF-8 BOM for Excel;
-- proposed file name: `<tab>-YYYYMMDD-HHMMSS.<extension>`.
+- proposed file name: `<tab> YYYYMMDD-HHMMSS.<extension>`, `<tab>` being the name of the result tab, or "Requête 1" (its number) when it has none.
 
 ### 4.1 Grid state **[decided]**
 

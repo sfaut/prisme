@@ -22,7 +22,7 @@ vi.mock('@/api/exports', () => ({
  */
 const RUNNING: ExportInfo = {
   id: 1,
-  name: 'requête-1-20261029-100000.csv',
+  name: 'Requête 1 20261029-100000.csv',
   connection_name: 'local',
   sql: 'SELECT seq FROM seq_1_to_3000000',
   state: 'running',
@@ -65,7 +65,7 @@ describe('ExportManager', () => {
     const wrapper = await opened()
     expect(wrapper.find('button').attributes('aria-label')).toBe('Exports : 1 en cours')
     expect(document.body.textContent).toContain('1 fichier · 2,0 Mo')
-    expect(document.body.textContent).toContain('requête-1-20261029-100000.csv')
+    expect(document.body.textContent).toContain('Requête 1 20261029-100000.csv')
     expect(document.body.textContent).not.toContain('Non référencés')
   })
 

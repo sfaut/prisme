@@ -223,7 +223,7 @@ describe('ResultView', () => {
       database: 'shop',
       sql: 'SELECT 1',
       columns: [0, 1],
-      name: expect.stringMatching(/^requête-1-\d{8}-\d{6}\.csv$/),
+      name: expect.stringMatching(/^Requête 1 \d{8}-\d{6}\.csv$/),
       expected_rows: 3,
       editor_id: 2,
     })
