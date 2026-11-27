@@ -80,11 +80,7 @@ Exception to the general "read-only" directive: in this repository, Claude Code 
 
 In this context only, Claude Code comments on the tickets (issues) of `sfaut/prisme` and changes their status and labels with `gh`, under the maintainer's account. Tickets come from the maintainer (changes) as well as from any user (bugs, requests).
 
-The process (statuses Todo, In progress, In review, Done; batch of tickets; numbered questions; signed comment; `Refs #N`) is the skill `/github-tickets:tickets` of the plugin `github-tickets` ([sfaut/claude-plugins](https://github.com/sfaut/claude-plugins)), declared in `.claude/settings.json`. Settings of Prisme for it:
-
-- Comments and questions on GitHub in English; summary for the maintainer in French.
-- Checks before each commit: `cargo fmt`, `cargo clippy --all-targets`, `cargo test`, and in `web/` `npm run format`, `npm run lint`, `npm run type-check`, `npm run test:unit -- --run`.
-- Commits and local branches follow the rules above; nothing is pushed: the maintainer sets the ticket to Done and pushes.
+The process is the plugin `github-tickets` ([sfaut/claude-plugins](https://github.com/sfaut/claude-plugins), declared in `.claude/settings.json`): `/github-tickets:handle [N]` handles the tickets in Todo (In progress, fix, checks, commits with `Refs #N`, signed comment, In review); the maintainer sets them to Done and pushes. Its settings for Prisme (languages, signature, commits, checks) are in `.claude/github-tickets.yaml`, written by `/github-tickets:setup`.
 
 ### Publishing a version
 
