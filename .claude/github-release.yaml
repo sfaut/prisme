@@ -4,12 +4,14 @@ version: 1                          # version of this format
 project: Prisme                     # name in the changelog announcement and the tag message
 repository: sfaut/prisme            # GitHub repository of the releases
 branch: master                      # main branch, the one released
+languages:
+  changelog: en                     # language of the changelog and the release notes
+  summary: fr                       # language of the submission and the reports for the maintainer
 changelog:
   file: docs/CHANGELOG.md           # newest version first
-  language: en                      # language of the changelog and the release notes
 dependencies:                       # one entry per ecosystem and folder
   - ecosystem: cargo
-    cwd: .                          # folder to run the commands from
+    cwd: .                          # folder to run the commands from, the root of the project by default
     outdated: cargo update --verbose
     update: cargo update
     audit: ""                       # empty: no audit for this ecosystem
@@ -33,7 +35,7 @@ version_bump:                       # how the version of the project is raised
   - each: "bench/*/Cargo.toml"      # separate workspaces using the crates of Prisme by path (streaming, widths)
     run: "cargo update --workspace --manifest-path {path}"
 services: docker compose up --detach --wait   # development servers of compose.yaml
-checks:                             # all must exit with code 0 before anything is pushed
+checks:                             # all run before anything is pushed; only exit code 0 passes
   - cargo fmt
   - cargo clippy --all-targets
   - cargo test -- --include-ignored
