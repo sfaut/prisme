@@ -16,7 +16,7 @@ defineProps<{
 
 <template>
   <span
-    class="inline-block shrink-0 rounded-full bg-fg-secondary/15 px-2 text-xs font-medium text-fg-secondary"
+    class="inline-flex h-4 shrink-0 items-center rounded-full bg-fg-secondary/15 px-2 text-xs font-medium text-fg-secondary"
   >
     <span class="text-trim-lower">{{ scheme }}</span>
   </span>
