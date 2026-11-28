@@ -31,6 +31,6 @@ const TIP = {
     class="inline-flex shrink-0 items-center rounded-full bg-info/14 text-base font-medium whitespace-nowrap text-info"
     :class="small ? 'h-6 px-3' : 'h-8 px-4'"
   >
-    <span class="text-trim">Transaction ouverte</span>
+    <span class="text-trim-lower">Transaction ouverte</span>
   </span>
 </template>

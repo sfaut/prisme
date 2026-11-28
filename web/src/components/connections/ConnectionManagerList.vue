@@ -177,7 +177,7 @@ function lineClasses(active: boolean): string {
           <chevron-right class="size-4" aria-hidden="true" />
           {{ family.title }}
           <span class="rounded-full bg-fg-secondary/15 px-1 text-xs font-medium text-fg-secondary">
-            <span class="text-trim">à venir</span>
+            <span class="text-trim-lower">à venir</span>
           </span>
         </span>
       </div>

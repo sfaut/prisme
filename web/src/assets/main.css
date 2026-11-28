@@ -417,6 +417,16 @@
 }
 
 /*
+  Same as `text-trim`, centered on the x-height: the text of a badge is
+  mostly lowercase, with ascenders (l, d) above and descenders (q, p) below,
+  which this centering balances between the top and the bottom of the pill.
+*/
+@utility text-trim-lower {
+  text-box: trim-both ex alphabetic;
+  padding-block: 0.25em;
+}
+
+/*
   Look of every tab (editors, results, console): a pill, filled when active,
   and a line between two inactive tabs, as in VS Code. The bar spaces its
   tabs by `gap-2`: the line stands in that gap, against the next tab, and

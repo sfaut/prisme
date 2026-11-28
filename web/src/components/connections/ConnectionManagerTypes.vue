@@ -50,7 +50,7 @@ const type = defineModel<SourceTypeKey>('type', { required: true })
               v-if="!item.ready"
               class="rounded-full bg-fg-secondary/15 px-1 text-xs font-medium text-fg-secondary"
             >
-              <span class="text-trim">à venir</span>
+              <span class="text-trim-lower">à venir</span>
             </span>
           </span>
           <span class="text-sm text-fg-secondary">{{ item.description }}</span>

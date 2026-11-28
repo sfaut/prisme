@@ -161,7 +161,7 @@ const rows = computed(() => {
         v-tooltip="badge.tooltip"
       >
         <ui-progress-dot v-if="badge === STATES.running" progress="loading" />
-        <span class="text-trim">{{ badge.label }}</span>
+        <span class="text-trim-lower">{{ badge.label }}</span>
       </span>
       <ui-button
         v-if="entry.state === 'running'"
