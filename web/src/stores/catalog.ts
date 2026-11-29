@@ -232,6 +232,12 @@ export const useCatalogStore = defineStore('catalog', () => {
   const revisions = ref<Record<number, number>>({})
 
   /**
+   * Connections whose catalog in memory is being read again: the old one stays
+   * on screen, the navigator shows the reading in progress.
+   */
+  const rereading = ref<number[]>([])
+
+  /**
    * Reads the catalog of a connection progressively, unless it is already in memory.
    *
    * @param connectionId Id of the connection.
@@ -266,6 +272,9 @@ export const useCatalogStore = defineStore('catalog', () => {
       timer = undefined
       revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
     }
+    if (previous !== undefined) {
+      rereading.value.push(connectionId)
+    }
     try {
       await streamCatalog(
         connectionId,
@@ -290,6 +299,9 @@ export const useCatalogStore = defineStore('catalog', () => {
       }
       throw failure
     } finally {
+      if (previous !== undefined) {
+        rereading.value.splice(rereading.value.indexOf(connectionId), 1)
+      }
       clearTimeout(timer)
       signal()
     }
@@ -367,5 +379,5 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  return { catalogs, revisions, load, refresh, catalogOf, catalogNames }
+  return { catalogs, revisions, rereading, load, refresh, catalogOf, catalogNames }
 })
