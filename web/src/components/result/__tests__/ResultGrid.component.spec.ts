@@ -140,6 +140,16 @@ describe('ResultGrid', () => {
     expect(headers).toEqual(['id', 'name'])
   })
 
+  it('marks the line breaks of a value, and shows NULL apart', () => {
+    const wrapper = mountGrid(['text'], [['a\r\nb\nc\rd'], [null], ['plain']])
+    const cells = wrapper.findAll('.grid-cell')
+    expect(cells[0]!.text()).toBe('a↵b↵c↵d')
+    expect(cells[0]!.findAll('.line-break')).toHaveLength(3)
+    expect(cells[1]!.text()).toBe('NULL')
+    expect(cells[1]!.find('.line-break').exists()).toBe(false)
+    expect(cells[2]!.find('.line-break').exists()).toBe(false)
+  })
+
   it('shows the rows that its filter keeps, in all the columns or in one', async () => {
     const wrapper = mountGrid(
       ['id', 'name'],
