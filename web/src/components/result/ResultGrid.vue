@@ -1300,6 +1300,10 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
 
 .line-break {
   padding-inline: --spacing(1);
+  /* The small capitals would shrink the arrow: it is drawn one step larger than the text. */
+  font-variant-caps: normal;
+  font-size: var(--text-lg);
+  line-height: 1;
 }
 
 .selected {
