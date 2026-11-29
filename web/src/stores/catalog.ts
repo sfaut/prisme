@@ -7,7 +7,9 @@
  * routines, events... as the engine declares them), then the details of the
  * tables and views. A part not received yet is `null`. Going
  * back to a connection already explored reuses its catalog; "Rafraîchir"
- * (refresh) reads it again.
+ * (refresh) reads it again, as does a schema change made by a query
+ * (`refresh`): the new catalog is built aside and replaces the old one at
+ * once, so that the navigator does not empty and fill again.
  *
  * A catalog counts tens of thousands of objects (tables, columns, indexes...):
  * it stays outside Vue's reactivity, which would track each of them. Measured
@@ -243,13 +245,18 @@ export const useCatalogStore = defineStore('catalog', () => {
     refresh = false,
     editorId: number | null = null,
   ): Promise<void> {
-    if (!refresh && catalogs.value[connectionId] !== undefined) {
+    const previous = catalogs.value[connectionId]
+    if (!refresh && previous !== undefined) {
       return
     }
     const catalog = markRaw(emptyCatalog())
-    catalogs.value[connectionId] = catalog
-    triggerRef(catalogs)
-    revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
+    // A first reading shows its parts as they arrive. A new reading of a
+    // catalog in memory keeps the old one on screen until it is complete.
+    if (previous === undefined) {
+      catalogs.value[connectionId] = catalog
+      triggerRef(catalogs)
+      revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
+    }
 
     /**
      * Deferred signal of the new parts, absent if nothing waits.
@@ -264,18 +271,64 @@ export const useCatalogStore = defineStore('catalog', () => {
         connectionId,
         (event) => {
           applyCatalogEvent(catalog, event)
-          timer ??= setTimeout(signal, REVISION_DELAY)
+          if (previous === undefined) {
+            timer ??= setTimeout(signal, REVISION_DELAY)
+          }
         },
         editorId,
       )
+      if (previous !== undefined) {
+        catalogs.value[connectionId] = catalog
+        triggerRef(catalogs)
+      }
     } catch (failure) {
       // Nothing readable: the next opening of the navigator will try again.
-      delete catalogs.value[connectionId]
-      triggerRef(catalogs)
+      // A catalog already in memory stays as it was.
+      if (previous === undefined) {
+        delete catalogs.value[connectionId]
+        triggerRef(catalogs)
+      }
       throw failure
     } finally {
       clearTimeout(timer)
       signal()
+    }
+  }
+
+  /**
+   * Connections whose catalog is being read again by `refresh`, and those
+   * that must be read once more when that ends.
+   */
+  const refreshing = new Set<number>()
+  const refreshAgain = new Set<number>()
+
+  /**
+   * Reads again the catalog of a connection after a schema change, if it was
+   * read at all (otherwise its first reading will see the change). A change
+   * made while a reading runs asks for another one right after it, so that
+   * the catalog ends up as the server has it. Failures are left aside: the
+   * catalog stays as it was.
+   *
+   * @param connectionId Id of the connection.
+   * @param editorId Editor that asks for it, whose console receives the
+   *     queries; `null`, outside the editors.
+   */
+  async function refresh(connectionId: number, editorId: number | null = null): Promise<void> {
+    if (catalogs.value[connectionId] === undefined) {
+      return
+    }
+    if (refreshing.has(connectionId)) {
+      refreshAgain.add(connectionId)
+      return
+    }
+    refreshing.add(connectionId)
+    try {
+      do {
+        refreshAgain.delete(connectionId)
+        await load(connectionId, true, editorId).catch(() => {})
+      } while (refreshAgain.has(connectionId))
+    } finally {
+      refreshing.delete(connectionId)
     }
   }
 
@@ -314,5 +367,5 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  return { catalogs, revisions, load, catalogOf, catalogNames }
+  return { catalogs, revisions, load, refresh, catalogOf, catalogNames }
 })
