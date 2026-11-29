@@ -102,6 +102,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0045_user_unqualified_names.sql"
         )),
+        M::up(include_str!("../migrations/0046_editors_name_required.sql")),
     ])
 });
 
@@ -180,6 +181,48 @@ mod tests {
             .unwrap();
         MIGRATIONS.to_version(&mut connection, version).unwrap();
         connection
+    }
+
+    #[test]
+    fn migration_46_names_the_editors_that_have_no_name() {
+        let mut connection = at_version(45);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute(
+                "INSERT INTO connections (id, user_id, name, engine, init_sql, session_timeout_minutes, show_system_schemas)
+                 VALUES (7, ?1, 'local', 'mysql', '', 5, 0)",
+                params![user],
+            )
+            .unwrap();
+        for (id, name, connection_id) in [
+            (1, "", Some(7)),
+            (2, " \t ", Some(7)),
+            (3, "", None),
+            (4, "Sales", Some(7)),
+        ] {
+            connection
+                .execute(
+                    "INSERT INTO editors (id, user_id, name, connection_id) VALUES (?1, ?2, ?3, ?4)",
+                    params![id, user, name, connection_id],
+                )
+                .unwrap();
+        }
+
+        MIGRATIONS.to_latest(&mut connection).unwrap();
+
+        let names: Vec<String> = connection
+            .prepare("SELECT name FROM editors ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(names, ["local", "local", "Nouvel éditeur", "Sales"]);
+        assert!(
+            connection
+                .execute("UPDATE editors SET name = ' ' WHERE id = 4", [])
+                .is_err()
+        );
     }
 
     #[test]
