@@ -93,6 +93,22 @@ export type SelectMode = 'replace' | 'extend' | 'add' | 'remove' | 'toggle'
 export const NULL_TEXT = 'NULL'
 
 /**
+ * Marker drawn in the grid at each line break of a value (`\r\n`, `\n` or
+ * `\r`), which a cell shows on a single line.
+ */
+export const LINE_BREAK_MARK = '↵'
+
+/**
+ * Lines of a value, cut at its line breaks (`\r\n`, `\n` or `\r`): a single
+ * one when it has no line break.
+ *
+ * @param text Value of a cell.
+ */
+export function splitLines(text: string): string[] {
+  return /[\r\n]/.test(text) ? text.split(/\r\n|\n|\r/) : [text]
+}
+
+/**
  * Smallest width of a column, from the theme: enough to keep the sort
  * button and the start of the name.
  */

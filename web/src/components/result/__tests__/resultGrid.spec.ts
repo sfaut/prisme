@@ -28,6 +28,7 @@ import {
   selectionIsFull,
   selectionSize,
   selectionToText,
+  splitLines,
   selectedColumnCells,
   createViewMemory,
   drawnRange,
@@ -654,5 +655,20 @@ describe('drawnRange', () => {
       start: 999_999_980,
       end: 1_000_000_000,
     })
+  })
+})
+
+describe('splitLines', () => {
+  it('cuts a value at its line breaks, whatever their form', () => {
+    expect(splitLines('a\nb')).toEqual(['a', 'b'])
+    expect(splitLines('a\r\nb')).toEqual(['a', 'b'])
+    expect(splitLines('a\rb')).toEqual(['a', 'b'])
+    expect(splitLines('a\r\n\nb')).toEqual(['a', '', 'b'])
+    expect(splitLines('\n')).toEqual(['', ''])
+  })
+
+  it('gives a single line to a value without line break', () => {
+    expect(splitLines('abc')).toEqual(['abc'])
+    expect(splitLines('')).toEqual([''])
   })
 })

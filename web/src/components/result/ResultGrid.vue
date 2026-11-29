@@ -85,12 +85,14 @@ import {
   type SortState,
   MIN_COLUMN_WIDTH,
   MOVE_THRESHOLD,
+  LINE_BREAK_MARK,
   NULL_TEXT,
   dropPosition,
   emptySelection,
   estimatedWidth,
   fittedWidth,
   moveColumn,
+  splitLines,
   hasSelection,
   isColumnSelected,
   isFixedLengthText,
@@ -1028,7 +1030,15 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
               >{{ cellAt(index, column) }}</span
             ></a
           >
-          <template v-else>{{ cellAt(index, column) ?? NULL_TEXT }}</template>
+          <template v-else-if="cellAt(index, column) === null">{{ NULL_TEXT }}</template>
+          <template v-else
+            ><template v-for="(line, part) in splitLines(cellAt(index, column) ?? '')" :key="part"
+              ><span v-if="part > 0" class="line-break" aria-hidden="true">{{
+                LINE_BREAK_MARK
+              }}</span
+              >{{ line }}</template
+            ></template
+          >
         </div>
       </div>
     </div>
@@ -1277,13 +1287,19 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
   &.mono {
     font-family: var(--font-mono);
   }
+}
 
-  /* NULL in small capitals: more discreet than a value of the column. */
-  &.null {
-    color: var(--color-fg-faint);
-    font-style: italic;
-    font-variant-caps: all-small-caps;
-  }
+/* Markers of the grid, NULL and line break of a value: in small capitals, more
+   discreet than a value of the column. */
+.grid-cell.null,
+.line-break {
+  color: var(--color-fg-faint);
+  font-style: italic;
+  font-variant-caps: all-small-caps;
+}
+
+.line-break {
+  padding-inline: --spacing(1);
 }
 
 .selected {
