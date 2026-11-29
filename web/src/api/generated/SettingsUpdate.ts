@@ -26,6 +26,10 @@ export type SettingsUpdate = {
    */
   debug_retention_days: number;
   /**
+   * New retention of the closed editors, in days (`RETENTION_DAYS`).
+   */
+  closed_editors_retention_days: number;
+  /**
    * New indentation of the SQL editor, in spaces (`INDENT_SIZE`).
    */
   indent_size: number;

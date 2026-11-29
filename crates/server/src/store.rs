@@ -96,6 +96,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0043_connection_file_options.sql"
         )),
+        M::up(include_str!(
+            "../migrations/0044_users_closed_editors_retention.sql"
+        )),
     ])
 });
 

@@ -95,7 +95,7 @@ export const useEditorsStore = defineStore('editors', () => {
   const activeId = ref<number | null>(null)
 
   /**
-   * Editors closed less than 24 hours ago, which can be reopened.
+   * Closed editors not purged yet, which can be reopened.
    */
   const closed = ref<ClosedEditor[]>([])
 
@@ -316,7 +316,7 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Reads again the list of the editors closed less than 24 hours ago.
+   * Reads again the list of the closed editors not purged yet.
    */
   async function loadClosed(): Promise<void> {
     closed.value = await listClosedEditors()
