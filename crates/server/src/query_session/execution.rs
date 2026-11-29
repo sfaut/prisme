@@ -15,12 +15,13 @@ use prisme_connectors::drivers;
 use prisme_connectors::sql_log::{self, Sent};
 use prisme_dialects::classify::{StatementKind, changes_database, classify, classify_with};
 use prisme_dialects::limit::{LimitOutcome, apply_default_limit, written_limit};
+use prisme_dialects::qualified::unqualified_names;
 use prisme_dialects::temporary::TableName;
 use prisme_splitter::{Statement, pieces_in, statement_at, statements_in};
 use tokio::sync::Semaphore;
 use tracing::Instrument;
 
-use super::limits::{RunLimits, limit_error, report, write_refusal};
+use super::limits::{RunLimits, limit_error, qualified_refusal, report, write_refusal};
 use super::outbox::SessionStopped;
 use super::protocol::{SelectionRange, ServerMessage};
 use super::session::{Language, Session, Summary, database_of};
@@ -221,6 +222,11 @@ impl Session<'_> {
         let temporary = |table: &TableName| self.is_temporary(table, database.as_deref());
         let kind = classify_with(sql, language.dialect, &temporary);
         if let Some(refusal) = write_refusal(&kind, &limits.writes) {
+            self.outbox.error(Some(query), refusal).await?;
+            return Ok(None);
+        }
+        let unqualified = unqualified_names(sql, language.dialect, &temporary);
+        if let Some(refusal) = qualified_refusal(&unqualified, &limits.writes) {
             self.outbox.error(Some(query), refusal).await?;
             return Ok(None);
         }

@@ -18,6 +18,7 @@ const SAVED: Settings = {
   history_retention_days: 30,
   debug_retention_days: 30,
   closed_editors_retention_days: 1,
+  qualified_names: ['drop_table', 'truncate_table'],
   indent_size: 4,
   concat_max_bytes: 1000,
   pivot_refresh_ms: 1000,
@@ -107,6 +108,36 @@ beforeEach(() => {
   document.body.innerHTML = ''
   vi.clearAllMocks()
   settingsApi.updateSettings.mockImplementation(async (update) => ({ ...SAVED, ...update }))
+})
+
+describe('database name required', () => {
+  /**
+   * Checkbox of the guard of a statement, found by its statement.
+   *
+   * @param statement Statement of the kind (`DROP TABLE`...).
+   */
+  function guardBox(statement: string): HTMLInputElement {
+    return find<HTMLInputElement>(`input[aria-label="Nom de base obligatoire pour ${statement}"]`)
+  }
+
+  it('shows the guards on, then saves those chosen', async () => {
+    await openWindow()
+    await showSection('Requêtes')
+
+    expect(guardBox('DROP TABLE').checked).toBe(true)
+    expect(guardBox('TRUNCATE TABLE').checked).toBe(true)
+    expect(guardBox('DROP VIEW').checked).toBe(false)
+
+    guardBox('DROP TABLE').click()
+    await flushPromises()
+    guardBox('DROP VIEW').click()
+    await flushPromises()
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ qualified_names: ['truncate_table', 'drop_view'] }),
+    )
+  })
 })
 
 describe('writes', () => {

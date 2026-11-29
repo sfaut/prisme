@@ -8,7 +8,8 @@
     made multilingual (see `docs/QUESTIONS.md`); the planned languages are
     listed, inactive, and the choice is not saved yet.
   - Requêtes: the default row limit (shared with the choice in each SQL
-    cell), then the read-only sessions and the writes allowed by kind
+    cell), then the read-only sessions, the statements (`DROP`, `TRUNCATE`)
+    that must name the database of their object, and the writes allowed by kind
     (greyed out while the sessions are read-only: the database would refuse
     them).
   - Éditeur SQL: the indentation, in spaces, and the days a closed editor
@@ -30,10 +31,12 @@ import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { type Component, computed, reactive, ref, watch } from 'vue'
 
 import { errorMessage } from '@/api/errorMessage'
+import type { QualifiedKind } from '@/api/generated/QualifiedKind'
 import type { WriteKind } from '@/api/generated/WriteKind'
 import { WRITE_KIND_STATEMENTS } from '@/api/writeKinds'
 import { useSettingsStore } from '@/stores/settings'
 
+import PreferencesQualifiedNames from './PreferencesQualifiedNames.vue'
 import PreferencesWrites from './PreferencesWrites.vue'
 import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
 import { DEFAULT_REFRESH_MS } from '@/components/pivot/pivotClient'
@@ -194,6 +197,7 @@ const form = reactive({
   row_limit: DEFAULT_ROW_LIMIT,
   read_only_session: true,
   allowed_writes: [] as WriteKind[],
+  qualified_names: [] as QualifiedKind[],
   indent_size: DEFAULT_INDENT_SIZE,
   concat_max_bytes: DEFAULT_CONCAT_MAX_BYTES,
   history_retention_days: DEFAULT_RETENTION,
@@ -263,6 +267,7 @@ watch(open, async (isOpen) => {
   form.row_limit = settings.settings?.row_limit ?? DEFAULT_ROW_LIMIT
   form.read_only_session = settings.settings?.read_only_session ?? true
   form.allowed_writes = [...(settings.settings?.allowed_writes ?? [])]
+  form.qualified_names = [...(settings.settings?.qualified_names ?? [])]
   form.indent_size = settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE
   form.concat_max_bytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
   form.history_retention_days = settings.settings?.history_retention_days ?? DEFAULT_RETENTION
@@ -288,6 +293,7 @@ async function save(): Promise<void> {
     await settings.update({
       ...form,
       allowed_writes: [...form.allowed_writes],
+      qualified_names: [...form.qualified_names],
       pivot_refresh_ms: Math.round(refreshSeconds.value * 1000),
     })
     open.value = false
@@ -372,6 +378,13 @@ async function save(): Promise<void> {
                 for="preferences-read-only"
               >
                 <ui-switch id="preferences-read-only" v-model="form.read_only_session" />
+              </ui-setting-row>
+              <ui-setting-row
+                label="Nom de base obligatoire"
+                description="Prisme refuse un DROP ou un TRUNCATE dont l’objet est nommé sans sa base (ma_base.ma_table) : la base courante de la session le résoudrait sans qu’on s’en aperçoive. Décochez une instruction pour l’accepter sans nom de base. Les tables temporaires n’en ont pas besoin."
+                stacked
+              >
+                <preferences-qualified-names v-model="form.qualified_names" />
               </ui-setting-row>
               <ui-setting-row label="Écritures autorisées" :description="writesDescription" stacked>
                 <preferences-writes

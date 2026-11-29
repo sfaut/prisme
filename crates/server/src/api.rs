@@ -1099,6 +1099,8 @@ mod tests {
         );
         assert_eq!(settings["read_only_session"], true);
         assert_eq!(settings["allowed_writes"], json!([]));
+        // Every guard on by default.
+        assert_eq!(settings["qualified_names"].as_array().unwrap().len(), 7);
         assert_eq!(settings["history_retention_days"], 30);
         assert_eq!(settings["debug_retention_days"], 30);
         assert_eq!(settings["closed_editors_retention_days"], 1);
@@ -1112,6 +1114,7 @@ mod tests {
                 "row_limit": row_limit,
                 "read_only_session": false,
                 "allowed_writes": ["delete", "insert"],
+                "qualified_names": ["truncate_table", "drop_table"],
                 "history_retention_days": history_retention_days,
                 "debug_retention_days": 7,
                 "closed_editors_retention_days": 3,
@@ -1129,6 +1132,11 @@ mod tests {
         assert_eq!(settings["row_limit"], 10000);
         assert_eq!(settings["read_only_session"], false);
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
+        // In the order of the kinds, the others switched off.
+        assert_eq!(
+            settings["qualified_names"],
+            json!(["drop_table", "truncate_table"])
+        );
         assert_eq!(settings["history_retention_days"], 90);
         assert_eq!(settings["debug_retention_days"], 7);
         assert_eq!(settings["closed_editors_retention_days"], 3);

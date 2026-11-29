@@ -22,6 +22,7 @@ import type { Field } from './generated/Field'
 import type { Flavor } from './generated/Flavor'
 import type { LocationError } from './generated/LocationError'
 import { FLAVORS } from './flavors'
+import { QUALIFIED_KIND_STATEMENTS } from './qualifiedNames'
 import { WRITE_KIND_STATEMENTS } from './writeKinds'
 
 /**
@@ -278,6 +279,10 @@ export function describe(detail: ErrorDetail): string {
       return detail.kinds.length > 1
         ? `Écriture refusée : ${statements} ne sont pas autorisés dans les Paramètres.`
         : `Écriture refusée : ${statements} n’est pas autorisé dans les Paramètres.`
+    }
+    case 'unqualified_name': {
+      const statements = detail.kinds.map((kind) => QUALIFIED_KIND_STATEMENTS[kind]).join(', ')
+      return `Instruction refusée : ${statements} doit nommer la base de son objet (ma_base.mon_objet), pour ne pas toucher par erreur un objet d’une autre base. Écrire le nom avec sa base, ou décocher « Nom de base obligatoire » pour cette instruction dans les Paramètres (Requêtes).`
     }
     case 'attach_path_in_memory':
       return `ATTACH refusé : la base principale de la connexion est en mémoire (memdb), où le chemin ${detail.path} ouvrirait une base vide au lieu du fichier. Nommer le fichier par son URI : ATTACH '${detail.uri}' AS …`

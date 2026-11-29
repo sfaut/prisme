@@ -4,6 +4,7 @@ import type { FailureCause } from "./FailureCause";
 import type { Field } from "./Field";
 import type { Flavor } from "./Flavor";
 import type { LocationError } from "./LocationError";
+import type { QualifiedKind } from "./QualifiedKind";
 import type { WriteKind } from "./WriteKind";
 
 /**
@@ -190,6 +191,13 @@ export type ErrorDetail =
      * Kinds of write the query needs and the settings do not allow.
      */
     kinds: Array<WriteKind>;
+  }
+  | {
+    "code": "unqualified_name";
+    /**
+     * Kinds of statement that name an object without its database.
+     */
+    kinds: Array<QualifiedKind>;
   }
   | {
     "code": "attach_path_in_memory";

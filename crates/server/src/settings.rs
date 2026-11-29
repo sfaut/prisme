@@ -23,6 +23,7 @@ use std::time::Duration;
 
 use prisme_connectors::location::RemoteLimits;
 use prisme_dialects::classify::WriteKind;
+use prisme_dialects::qualified::QualifiedKind;
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -78,6 +79,10 @@ pub struct Settings {
     /// Writes allowed when the sessions are not read-only, in the order of
     /// `WriteKind::ALL`; none by default.
     pub allowed_writes: Vec<WriteKind>,
+    /// Kinds of statement that must name the database of their object
+    /// (`DROP TABLE shop.orders`, not `DROP TABLE orders`), in the order of
+    /// `QualifiedKind::ALL`; all of them by default.
+    pub qualified_names: Vec<QualifiedKind>,
     /// Days the queries of the console's history are kept, 30 by default.
     pub history_retention_days: u16,
     /// Days the lines of the console's debug log are kept, 30 by default.
@@ -116,6 +121,9 @@ pub struct SettingsUpdate {
     pub read_only_session: bool,
     /// New writes allowed (the others are not).
     pub allowed_writes: Vec<WriteKind>,
+    /// New kinds of statement that must name the database of their object
+    /// (the others need not).
+    pub qualified_names: Vec<QualifiedKind>,
     /// New retention of the history, in days (`RETENTION_DAYS`).
     pub history_retention_days: u16,
     /// New retention of the debug log, in days (`RETENTION_DAYS`).
@@ -316,6 +324,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
                 row_limit_choices: &ROW_LIMIT_CHOICES,
                 read_only_session: row.get(1)?,
                 allowed_writes: Vec::new(),
+                qualified_names: Vec::new(),
                 history_retention_days: row.get(2)?,
                 debug_retention_days: row.get(3)?,
                 closed_editors_retention_days: row.get(11)?,
@@ -331,8 +340,23 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
     )?;
     Ok(Settings {
         allowed_writes: allowed_writes(db, user_id)?,
+        qualified_names: qualified_names(db, user_id)?,
         ..settings
     })
+}
+
+/// Kinds of statement that user `user_id` requires to name their database:
+/// all those whose guard is not switched off, in the order of
+/// `QualifiedKind::ALL`.
+fn qualified_names(db: &Connection, user_id: i64) -> Result<Vec<QualifiedKind>, rusqlite::Error> {
+    let mut statement = db.prepare("SELECT kind FROM user_unqualified_names WHERE user_id = ?1")?;
+    let switched_off = statement
+        .query_map(params![user_id], |row| row.get::<_, String>(0))?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(QualifiedKind::ALL
+        .into_iter()
+        .filter(|kind| !switched_off.iter().any(|name| name == kind.as_str()))
+        .collect())
 }
 
 /// Writes allowed to user `user_id`, in the order of `WriteKind::ALL`.
@@ -388,6 +412,19 @@ pub fn update(
             params![user_id, kind.as_str()],
         )?;
     }
+    transaction.execute(
+        "DELETE FROM user_unqualified_names WHERE user_id = ?1",
+        params![user_id],
+    )?;
+    for kind in QualifiedKind::ALL
+        .into_iter()
+        .filter(|kind| !update.qualified_names.contains(kind))
+    {
+        transaction.execute(
+            "INSERT INTO user_unqualified_names (user_id, kind) VALUES (?1, ?2)",
+            params![user_id, kind.as_str()],
+        )?;
+    }
     transaction.commit()?;
     load(db, user_id)
 }
@@ -420,6 +457,7 @@ mod tests {
             row_limit,
             read_only_session: true,
             allowed_writes: Vec::new(),
+            qualified_names: QualifiedKind::ALL.to_vec(),
             history_retention_days: 30,
             debug_retention_days: 30,
             closed_editors_retention_days: 1,

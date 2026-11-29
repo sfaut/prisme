@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 
 use prisme_dialects::classify::{StatementKind, WriteKind};
 use prisme_dialects::limit::{LimitError, LimitOutcome};
+use prisme_dialects::qualified::QualifiedKind;
 
 use super::protocol::LimitReport;
 use crate::api::AppState;
@@ -30,6 +31,8 @@ pub(super) struct Writes {
     pub(super) read_only: bool,
     /// Kinds whose switch is on.
     pub(super) allowed: BTreeSet<WriteKind>,
+    /// Kinds of statement that must name the database of their object.
+    pub(super) qualified: BTreeSet<QualifiedKind>,
 }
 
 /// Limits of a request of user `user_id`, with its requested row limit.
@@ -50,6 +53,7 @@ pub(super) async fn run_limits(
         writes: Writes {
             read_only: settings.read_only_session,
             allowed: settings.allowed_writes.into_iter().collect(),
+            qualified: settings.qualified_names.into_iter().collect(),
         },
     })
 }
@@ -79,6 +83,20 @@ pub(super) fn write_refusal(kind: &StatementKind, writes: &Writes) -> Option<Err
         StatementKind::XaTransaction => Some(ErrorDetail::XaTransactionUnsupported),
         StatementKind::Unparsed => Some(ErrorDetail::UnparsedQueryRefused),
     }
+}
+
+/// Returns the reason for the refusal if the query names, among `unqualified`
+/// (`unqualified_names`), objects without their database in a kind of
+/// statement that the settings of the user require to name it.
+pub(super) fn qualified_refusal(
+    unqualified: &BTreeSet<QualifiedKind>,
+    writes: &Writes,
+) -> Option<ErrorDetail> {
+    let kinds: Vec<QualifiedKind> = unqualified
+        .intersection(&writes.qualified)
+        .copied()
+        .collect();
+    (!kinds.is_empty()).then_some(ErrorDetail::UnqualifiedName { kinds })
 }
 
 /// Detail of a text that cannot run: no query, or several.
