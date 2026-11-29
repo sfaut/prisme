@@ -201,28 +201,62 @@ mod tests {
     fn follows_the_schema_of_sqlite() {
         assert_eq!(kinds("DROP TABLE t", Dialect::Sqlite), [DropTable]);
         assert_eq!(kinds("DROP TABLE main.t", Dialect::Sqlite), []);
-        assert_eq!(kinds("DROP VIEW v", Dialect::Sqlite), [DropView]);
-        assert_eq!(kinds("DROP VIEW main.v", Dialect::Sqlite), []);
+    }
+
+    #[test]
+    fn refuses_an_index_dropped_without_its_database() {
+        // MySQL and MariaDB name the table of the index, SQLite the index.
+        assert_eq!(kinds("DROP INDEX i ON orders", Dialect::MySql), [DropIndex]);
+        assert_eq!(
+            kinds("DROP INDEX i ON orders", Dialect::MariaDb),
+            [DropIndex]
+        );
+        assert_eq!(kinds("DROP INDEX i ON shop.orders", Dialect::MySql), []);
         assert_eq!(kinds("DROP INDEX i", Dialect::Sqlite), [DropIndex]);
         assert_eq!(kinds("DROP INDEX main.i", Dialect::Sqlite), []);
     }
 
     #[test]
-    fn reads_the_table_of_an_index_for_mysql() {
-        assert_eq!(kinds("DROP INDEX i ON orders", Dialect::MySql), [DropIndex]);
-        assert_eq!(kinds("DROP INDEX i ON shop.orders", Dialect::MySql), []);
+    fn refuses_a_view_dropped_without_its_database() {
+        assert_eq!(kinds("DROP VIEW v", Dialect::MySql), [DropView]);
+        assert_eq!(kinds("DROP VIEW IF EXISTS v", Dialect::MariaDb), [DropView]);
+        assert_eq!(kinds("DROP VIEW shop.v", Dialect::MySql), []);
+        assert_eq!(kinds("DROP VIEW `shop`.`v`", Dialect::MySql), []);
+        assert_eq!(kinds("DROP VIEW v", Dialect::Sqlite), [DropView]);
+        assert_eq!(kinds("DROP VIEW main.v", Dialect::Sqlite), []);
     }
 
     #[test]
-    fn covers_views_routines_and_events() {
-        assert_eq!(kinds("DROP VIEW v", Dialect::MySql), [DropView]);
-        assert_eq!(kinds("DROP VIEW shop.v", Dialect::MySql), []);
+    fn refuses_a_function_dropped_without_its_database() {
         assert_eq!(kinds("DROP FUNCTION f", Dialect::MySql), [DropFunction]);
+        assert_eq!(
+            kinds("DROP FUNCTION IF EXISTS f", Dialect::MariaDb),
+            [DropFunction]
+        );
         assert_eq!(kinds("DROP FUNCTION shop.f", Dialect::MySql), []);
-        assert_eq!(kinds("DROP PROCEDURE p", Dialect::MariaDb), [DropProcedure]);
-        assert_eq!(kinds("DROP PROCEDURE shop.p", Dialect::MariaDb), []);
+        assert_eq!(kinds("DROP FUNCTION `shop`.`f`", Dialect::MariaDb), []);
+    }
+
+    #[test]
+    fn refuses_a_procedure_dropped_without_its_database() {
+        assert_eq!(kinds("DROP PROCEDURE p", Dialect::MySql), [DropProcedure]);
+        assert_eq!(
+            kinds("DROP PROCEDURE IF EXISTS p", Dialect::MariaDb),
+            [DropProcedure]
+        );
+        assert_eq!(kinds("DROP PROCEDURE shop.p", Dialect::MySql), []);
+        assert_eq!(kinds("DROP PROCEDURE `shop`.`p`", Dialect::MariaDb), []);
+    }
+
+    #[test]
+    fn refuses_an_event_dropped_without_its_database() {
         assert_eq!(kinds("DROP EVENT e", Dialect::MySql), [DropEvent]);
+        assert_eq!(
+            kinds("DROP EVENT IF EXISTS e", Dialect::MariaDb),
+            [DropEvent]
+        );
         assert_eq!(kinds("DROP EVENT shop.e", Dialect::MySql), []);
+        assert_eq!(kinds("DROP EVENT `shop`.`e`", Dialect::MariaDb), []);
     }
 
     #[test]
