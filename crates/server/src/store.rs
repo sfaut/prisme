@@ -103,6 +103,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/0045_user_unqualified_names.sql"
         )),
         M::up(include_str!("../migrations/0046_editors_name_required.sql")),
+        M::up(include_str!("../migrations/0047_editors_rebuilt.sql")).foreign_key_check(),
     ])
 });
 
@@ -184,7 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn migration_46_names_the_editors_that_have_no_name() {
+    fn migrations_46_and_47_name_the_editors_and_rebuild_their_table() {
         let mut connection = at_version(45);
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
@@ -208,7 +209,77 @@ mod tests {
                 .unwrap();
         }
 
+        connection
+            .execute(
+                "UPDATE editors SET sql = 'SELECT 1', display = '{}', database_name = 'shop', closed_at = '2026-11-01T00:00:00.000Z' WHERE id = 4",
+                [],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO result_tabs (editor_id, query, sql) VALUES (4, 0, 'SELECT 1')",
+                [],
+            )
+            .unwrap();
+
         MIGRATIONS.to_latest(&mut connection).unwrap();
+
+        // Columns by role, the content of the editors and their result tabs kept.
+        let columns: Vec<String> = connection
+            .prepare("SELECT name FROM pragma_table_info('editors')")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            columns,
+            [
+                "id",
+                "user_id",
+                "position",
+                "connection_id",
+                "database_name",
+                "name",
+                "sql",
+                "display",
+                "closed_at",
+                "created_at",
+                "updated_at"
+            ]
+        );
+        let kept: (String, String, String, String) = connection
+            .query_row(
+                "SELECT sql, display, database_name, closed_at FROM editors WHERE id = 4",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            kept,
+            (
+                "SELECT 1".to_string(),
+                "{}".to_string(),
+                "shop".to_string(),
+                "2026-11-01T00:00:00.000Z".to_string()
+            )
+        );
+        let tabs: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM result_tabs WHERE editor_id = 4",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(tabs, 1);
+        let index: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_index_list('editors') WHERE name = 'editors_user'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(index, 1);
 
         let names: Vec<String> = connection
             .prepare("SELECT name FROM editors ORDER BY id")
