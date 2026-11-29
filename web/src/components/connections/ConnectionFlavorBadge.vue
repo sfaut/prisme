@@ -33,7 +33,7 @@ const tooltip = computed(() => serverName(props.flavor, props.version))
 <template>
   <span
     v-tooltip="tooltip"
-    class="flavor-badge inline-flex h-4 shrink-0 items-center rounded-full px-2 text-xs font-medium"
+    class="flavor-badge inline-flex shrink-0 items-center rounded-full px-2 py-1 text-xs font-medium"
     :data-flavor="flavor"
   >
     <span class="text-trim-lower">{{ flavor }}</span>

@@ -177,7 +177,7 @@ function lineClasses(active: boolean): string {
           <chevron-right class="size-4" aria-hidden="true" />
           {{ family.title }}
           <span
-            class="inline-flex h-4 items-center rounded-full bg-fg-secondary/15 px-1 text-xs font-medium text-fg-secondary"
+            class="inline-flex items-center rounded-full bg-fg-secondary/15 p-1 text-xs font-medium text-fg-secondary"
           >
             <span class="text-trim-lower">à venir</span>
           </span>

@@ -48,7 +48,7 @@ const type = defineModel<SourceTypeKey>('type', { required: true })
             {{ item.label }}
             <span
               v-if="!item.ready"
-              class="inline-flex h-4 items-center rounded-full bg-fg-secondary/15 px-1 text-xs font-medium text-fg-secondary"
+              class="inline-flex items-center rounded-full bg-fg-secondary/15 p-1 text-xs font-medium text-fg-secondary"
             >
               <span class="text-trim-lower">à venir</span>
             </span>
