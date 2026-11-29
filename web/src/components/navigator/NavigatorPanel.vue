@@ -327,7 +327,8 @@ const nodes = computed(() => {
           engine: connection.engine,
           locations: locationsOf(connection),
           catalog: read,
-          receiving: read !== undefined && !read.done,
+          receiving:
+            read !== undefined && (!read.done || catalog.rereading.includes(connection.id)),
           chosen: connection.id === props.selectedId,
           currentDatabase: connection.id === props.selectedId ? props.currentDatabase : null,
           flavor: read?.source?.flavor ?? connection.probe?.flavor ?? null,

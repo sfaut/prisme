@@ -82,6 +82,21 @@ describe('catalog store, refresh', () => {
     expect(names(store, 1)).toEqual(['a', 'b'])
   })
 
+  it('tells which connections are being read again, and only while they are', async () => {
+    const store = useCatalogStore()
+    await store.load(1)
+    expect(store.rereading).toEqual([])
+
+    held = true
+    const reading = store.refresh(1)
+    await vi.waitFor(() => expect(release).not.toBeNull())
+    expect(store.rereading).toEqual([1])
+
+    release!()
+    await reading
+    expect(store.rereading).toEqual([])
+  })
+
   it('keeps the old catalog when the new reading fails', async () => {
     const store = useCatalogStore()
     await store.load(1)
