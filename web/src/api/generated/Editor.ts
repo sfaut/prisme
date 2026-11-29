@@ -10,7 +10,7 @@ export type Editor = {
    */
   id: number;
   /**
-   * Name given by the user, empty string for the default name.
+   * Name of the editor: never empty (`normalize_name`).
    */
   name: string;
   /**

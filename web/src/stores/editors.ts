@@ -42,7 +42,7 @@ export interface EditorEntry {
    */
   id: number
   /**
-   * Name given by the user, empty string for the default name.
+   * Name of the editor, never empty: the connection name when its user gave none.
    */
   name: string
   /**
@@ -251,7 +251,7 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Renames an editor; empty string for the default name.
+   * Renames an editor; the server keeps the name of the connection for a blank name.
    *
    * @param id Id of the editor.
    * @param name New name.

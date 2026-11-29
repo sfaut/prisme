@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { ClosedEditor } from '@/api/generated/ClosedEditor'
 
-import { closedEditorDetails, formatMoment, formatRemaining } from '../closedEditor'
+import {
+  closedEditorDetails,
+  closedEditorExcerpt,
+  closedEditorPreview,
+  formatMoment,
+  formatRemaining,
+} from '../closedEditor'
 
 const NOW = new Date(2026, 10, 29, 12, 0, 0).getTime()
 
@@ -30,6 +36,33 @@ describe('formatMoment', () => {
   it('leaves out the year of the current year only', () => {
     expect(formatMoment(local(2026, 11, 14, 16, 20), NOW)).toBe('14/11 16:20')
     expect(formatMoment(local(2025, 3, 2, 9, 5), NOW)).toBe('02/03/2025 09:05')
+  })
+})
+
+describe('closedEditorExcerpt', () => {
+  it('puts the query on one line with single spaces', () => {
+    expect(closedEditorExcerpt('\n SELECT *\n\tFROM   orders\n')).toBe('SELECT * FROM orders')
+  })
+
+  it('cuts a long query with an ellipsis, and tells nothing of an empty one', () => {
+    const excerpt = closedEditorExcerpt(`SELECT ${'a, '.repeat(40)}b`)
+    expect(excerpt).toHaveLength(61)
+    expect(excerpt.endsWith('…')).toBe(true)
+    expect(closedEditorExcerpt(' \n ')).toBe('')
+  })
+})
+
+describe('closedEditorPreview', () => {
+  it('keeps the lines as written, without the empty lines around', () => {
+    expect(closedEditorPreview('\n\nSELECT *\r\n  FROM orders\n')).toBe('SELECT *\n  FROM orders')
+  })
+
+  it('keeps ten lines, then an ellipsis', () => {
+    const sql = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`).join('\n')
+    const lines = closedEditorPreview(sql).split('\n')
+    expect(lines).toHaveLength(11)
+    expect([lines[9], lines[10]]).toEqual(['line 10', '…'])
+    expect(closedEditorPreview('')).toBe('')
   })
 })
 

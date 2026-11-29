@@ -58,6 +58,9 @@ use crate::tab_pivot::{ReplacedTab, TabPivot, carry_over};
 /// Maximum length of the name of an editor or a result tab, in characters.
 const NAME_MAX_LENGTH: usize = 100;
 
+/// Name of an editor that has neither a name given by its user nor a connection.
+const DEFAULT_NAME: &str = "Nouvel éditeur";
+
 /// Current instant, in the format of the internal database's date columns.
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
@@ -83,7 +86,7 @@ pub enum EditorsError {
 pub struct Editor {
     /// Id of the editor.
     pub id: i64,
-    /// Name given by the user, empty string for the default name.
+    /// Name of the editor: never empty (`normalize_name`).
     pub name: String,
     /// Connection of the editor, absent as long as none is chosen.
     pub connection_id: Option<i64>,
@@ -180,7 +183,7 @@ pub struct SavedResult {
 pub struct ClosedEditor {
     /// Id of the editor.
     pub id: i64,
-    /// Name given by the user, empty string for the default name.
+    /// Name of the editor: never empty (`normalize_name`).
     pub name: String,
     /// Start of the SQL text, to recognise it.
     pub sql: String,
@@ -197,7 +200,7 @@ pub struct ClosedEditor {
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct EditorUpdate {
-    /// Name, empty string for the default name.
+    /// Name, with its blanks cleaned by `normalize_name`; empty or blank, the name of the connection.
     pub name: String,
     /// SQL text.
     pub sql: String,
@@ -245,6 +248,29 @@ fn check_name(name: &str) -> Result<(), EditorsError> {
         }));
     }
     Ok(())
+}
+
+/// Cleans a name typed by the user: every run of blanks (space, tab, line
+/// breaks...) becomes a single space, and the ends are trimmed.
+pub fn normalize_name(name: &str) -> String {
+    name.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Name given to an editor that has none: the name of its connection, or
+/// `DEFAULT_NAME` without a connection (or with one of another user).
+fn default_name(
+    db: &Connection,
+    user_id: i64,
+    connection_id: Option<i64>,
+) -> Result<String, EditorsError> {
+    let name = db
+        .query_row(
+            "SELECT name FROM connections WHERE id = ?1 AND user_id = ?2",
+            params![connection_id, user_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(name.unwrap_or_else(|| DEFAULT_NAME.to_string()))
 }
 
 /// Deletes the editors closed for longer than the retention of their user
@@ -441,24 +467,27 @@ pub fn forget_database(db: &Connection, id: i64, database: &str) -> Result<(), E
     Ok(())
 }
 
-/// Creates an empty editor after the open editors and returns it.
+/// Creates an empty editor after the open editors and returns it. Its name is
+/// that of its connection.
 pub fn create(db: &Connection, user_id: i64, new: &NewEditor) -> Result<Editor, EditorsError> {
+    let name = default_name(db, user_id, new.connection_id)?;
     db.execute(
-        "INSERT INTO editors (user_id, connection_id, position)
-         SELECT ?1, ?2, COALESCE(MAX(position) + 1, 0) FROM editors
+        "INSERT INTO editors (user_id, name, connection_id, position)
+         SELECT ?1, ?3, ?2, COALESCE(MAX(position) + 1, 0) FROM editors
          WHERE user_id = ?1 AND closed_at = ''",
-        params![user_id, new.connection_id],
+        params![user_id, new.connection_id, name],
     )?;
     Ok(Editor {
         id: db.last_insert_rowid(),
-        name: String::new(),
+        name,
         connection_id: new.connection_id,
         sql: String::new(),
         display: None,
     })
 }
 
-/// Changes the open editor `id`. Another connection forgets the database
+/// Changes the open editor `id`. Its name is normalized (`normalize_name`);
+/// a blank one becomes the name of its connection. Another connection forgets the database
 /// saved for its session, which belonged to the previous one. Returns
 /// `false` if it does not exist or belongs to another user.
 pub fn update(
@@ -467,7 +496,11 @@ pub fn update(
     id: i64,
     changed: &EditorUpdate,
 ) -> Result<bool, EditorsError> {
-    check_name(&changed.name)?;
+    let mut name = normalize_name(&changed.name);
+    if name.is_empty() {
+        name = default_name(db, user_id, changed.connection_id)?;
+    }
+    check_name(&name)?;
     let updated = db.execute(
         &format!(
             "UPDATE editors SET name = ?3, sql = ?4, connection_id = ?5,
@@ -475,13 +508,7 @@ pub fn update(
              updated_at = {NOW}
              WHERE id = ?1 AND user_id = ?2 AND closed_at = ''"
         ),
-        params![
-            id,
-            user_id,
-            changed.name,
-            changed.sql,
-            changed.connection_id
-        ],
+        params![id, user_id, name, changed.sql, changed.connection_id],
     )?;
     Ok(updated == 1)
 }
@@ -531,7 +558,7 @@ pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsErro
 pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
-        "SELECT editors.id, editors.name, substr(editors.sql, 1, 200), editors.created_at,
+        "SELECT editors.id, editors.name, substr(editors.sql, 1, 1000), editors.created_at,
                 editors.closed_at,
                 strftime('%Y-%m-%dT%H:%M:%fZ', editors.closed_at,
                          '+' || users.closed_editors_retention_days || ' days')
@@ -1363,6 +1390,98 @@ mod tests {
                 .collect::<Vec<_>>(),
             [(second, pivot), (third, TabPivot::default())]
         );
+    }
+
+    /// Name of the editor `id`, read in the database.
+    fn name_of(db: &Connection, id: i64) -> String {
+        db.query_row(
+            "SELECT name FROM editors WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn names_a_new_editor_after_its_connection() {
+        let (db, user_id) = setup();
+        let local = create_connection(&db, user_id, "local");
+        let with = create(
+            &db,
+            user_id,
+            &NewEditor {
+                connection_id: Some(local),
+            },
+        )
+        .unwrap();
+        assert_eq!(with.name, "local");
+        assert_eq!(name_of(&db, with.id), "local");
+        let without = create(&db, user_id, &NewEditor::default()).unwrap();
+        assert_eq!(without.name, DEFAULT_NAME);
+        assert_eq!(name_of(&db, without.id), DEFAULT_NAME);
+        // The connection of another user gives nothing of its name.
+        let other = store::ensure_user(&db, "other@example.com").unwrap();
+        let theirs = create_connection(&db, other, "theirs");
+        let borrowed = NewEditor {
+            connection_id: Some(theirs),
+        };
+        assert_eq!(create(&db, user_id, &borrowed).unwrap().name, DEFAULT_NAME);
+    }
+
+    #[test]
+    fn a_blank_name_becomes_the_name_of_the_connection() {
+        let (db, user_id) = setup();
+        let local = create_connection(&db, user_id, "local");
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let mut changed = EditorUpdate {
+            name: " \t\n ".to_string(),
+            sql: String::new(),
+            connection_id: Some(local),
+        };
+        assert!(update(&db, user_id, editor.id, &changed).unwrap());
+        assert_eq!(name_of(&db, editor.id), "local");
+        changed.name = String::new();
+        changed.connection_id = None;
+        assert!(update(&db, user_id, editor.id, &changed).unwrap());
+        assert_eq!(name_of(&db, editor.id), DEFAULT_NAME);
+    }
+
+    #[test]
+    fn cleans_the_blanks_of_a_name() {
+        assert_eq!(
+            normalize_name("  Sales \t  2026\n\r\nQ1  "),
+            "Sales 2026 Q1"
+        );
+        assert_eq!(normalize_name("a\u{a0}b"), "a b");
+        assert_eq!(normalize_name(" \t "), "");
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let changed = EditorUpdate {
+            name: "  Sales \t  2026 ".to_string(),
+            sql: String::new(),
+            connection_id: None,
+        };
+        assert!(update(&db, user_id, editor.id, &changed).unwrap());
+        assert_eq!(name_of(&db, editor.id), "Sales 2026");
+    }
+
+    #[test]
+    fn the_database_refuses_a_name_of_blanks() {
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        for blank in ["", " ", "\t\n", " \r "] {
+            let inserted = db.execute(
+                "INSERT INTO editors (user_id, name) VALUES (?1, ?2)",
+                params![user_id, blank],
+            );
+            assert!(inserted.is_err(), "insert of {blank:?}");
+            let updated = db.execute(
+                "UPDATE editors SET name = ?2 WHERE id = ?1",
+                params![editor.id, blank],
+            );
+            assert!(updated.is_err(), "update to {blank:?}");
+        }
+        assert_eq!(name_of(&db, editor.id), DEFAULT_NAME);
     }
 
     /// Creates a connection of the user, named `name`, and returns its id.

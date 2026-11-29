@@ -45,6 +45,40 @@ export function formatRemaining(milliseconds: number): string {
 }
 
 /**
+ * Longest excerpt of a query in the menu, in characters.
+ */
+const EXCERPT_LENGTH = 60
+
+/**
+ * Lines of a query shown in the tooltip of its entry.
+ */
+const PREVIEW_LINES = 10
+
+/**
+ * Excerpt of the query of a closed editor, on one line: the blanks reduced
+ * to single spaces, cut with an ellipsis. Empty for an empty query.
+ *
+ * @param sql Beginning of the query, as the server sends it.
+ */
+export function closedEditorExcerpt(sql: string): string {
+  const text = sql.replace(/\s+/g, ' ').trim()
+  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text
+}
+
+/**
+ * First lines of the query of a closed editor, for a tooltip: the empty
+ * lines around are dropped, an ellipsis ends a longer text. Empty for an
+ * empty query.
+ *
+ * @param sql Beginning of the query, as the server sends it.
+ */
+export function closedEditorPreview(sql: string): string {
+  const lines = sql.trim().split(/\r\n|\n|\r/)
+  const shown = lines.slice(0, PREVIEW_LINES).join('\n')
+  return lines.length > PREVIEW_LINES ? `${shown}\n…` : shown
+}
+
+/**
  * Line of details of a closed editor: creation, closing, time left before
  * its purge.
  *

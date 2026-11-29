@@ -29,10 +29,15 @@ export interface MenuItem {
    */
   hint?: string | Tooltip
   /**
-   * Line of details under the label, in a smaller font: the choice then takes
-   * two lines.
+   * Line of details under the label (and under its excerpt), in a smaller
+   * font: the choice then takes two lines.
    */
   description?: string
+  /**
+   * Line of text under the label, in monospace (the beginning of a query):
+   * the choice then takes two lines, three with a description.
+   */
+  excerpt?: string
   /**
    * Is it the choice made, among the exclusive choices of its group
    * (`MenuGroup`)? Set on each choice of such a group, which becomes a group
