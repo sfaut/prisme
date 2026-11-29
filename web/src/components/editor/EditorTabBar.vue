@@ -61,13 +61,14 @@ const tabDrag = useTabDrag((from, to) => {
 })
 
 /**
- * Renames an editor.
+ * Renames an editor. Without a name, it takes the default label, that of its
+ * connection: the server does the same, and no editor has an empty name.
  *
  * @param editor Targeted editor.
  * @param name New name, `null` for the default label.
  */
 function rename(editor: EditorEntry, name: string | null): void {
-  void editors.rename(editor.id, name ?? '')
+  void editors.rename(editor.id, name ?? defaultLabel(editor.connectionId))
 }
 
 /**

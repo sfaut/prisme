@@ -86,7 +86,7 @@ pub enum EditorsError {
 pub struct Editor {
     /// Id of the editor.
     pub id: i64,
-    /// Name given by the user, empty string for the default name.
+    /// Name of the editor: never empty (`normalize_name`).
     pub name: String,
     /// Connection of the editor, absent as long as none is chosen.
     pub connection_id: Option<i64>,
@@ -183,7 +183,7 @@ pub struct SavedResult {
 pub struct ClosedEditor {
     /// Id of the editor.
     pub id: i64,
-    /// Name given by the user, empty string for the default name.
+    /// Name of the editor: never empty (`normalize_name`).
     pub name: String,
     /// Start of the SQL text, to recognise it.
     pub sql: String,
@@ -200,7 +200,7 @@ pub struct ClosedEditor {
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
 pub struct EditorUpdate {
-    /// Name, empty string for the default name.
+    /// Name, with its blanks cleaned by `normalize_name`; empty or blank, the name of the connection.
     pub name: String,
     /// SQL text.
     pub sql: String,
@@ -558,7 +558,7 @@ pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsErro
 pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
-        "SELECT editors.id, editors.name, substr(editors.sql, 1, 200), editors.created_at,
+        "SELECT editors.id, editors.name, substr(editors.sql, 1, 1000), editors.created_at,
                 editors.closed_at,
                 strftime('%Y-%m-%dT%H:%M:%fZ', editors.closed_at,
                          '+' || users.closed_editors_retention_days || ' days')

@@ -5,7 +5,7 @@
  */
 export type EditorUpdate = {
   /**
-   * Name, empty string for the default name.
+   * Name, with its blanks cleaned by `normalize_name`; empty or blank, the name of the connection.
    */
   name: string;
   /**
