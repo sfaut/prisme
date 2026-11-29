@@ -1,8 +1,8 @@
 //! Settings of the user: the default row limit, added to the queries that do
 //! not write one (see `docs/V1.md`, section 2.3), the read-only mode of the
 //! query sessions and the writes they allow (`docs/V1.md`, section 2.4), the
-//! retention of the console's history and debug log, the indentation of
-//! the SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur, and
+//! retention of the console's history and debug log, the retention of the
+//! closed editors, the indentation of the SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur, and
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows.
 //!
@@ -12,7 +12,8 @@
 //! `migrations/0016_users_indent_size.sql`,
 //! `migrations/0025_users_concat_max_bytes.sql` and
 //! `migrations/0026_users_pivot_refresh_ms.sql`,
-//! `migrations/0039_users_remote_locations.sql`), the allowed writes in the
+//! `migrations/0039_users_remote_locations.sql` and
+//! `migrations/0044_users_closed_editors_retention.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -29,7 +30,8 @@ use ts_rs::TS;
 /// Row limits offered to the user. The only place to change to modify the list.
 pub const ROW_LIMIT_CHOICES: [u32; 5] = [1_000, 2_000, 5_000, 10_000, 50_000];
 
-/// Bounds of a retention of the console, in days: the database checks the same.
+/// Bounds of a retention (console, closed editors), in days: the database
+/// checks the same.
 pub const RETENTION_DAYS: std::ops::RangeInclusive<u16> = 1..=3650;
 
 /// Bounds of the indentation of the SQL editor, in spaces: the database checks the same.
@@ -80,6 +82,8 @@ pub struct Settings {
     pub history_retention_days: u16,
     /// Days the lines of the console's debug log are kept, 30 by default.
     pub debug_retention_days: u16,
+    /// Days a closed editor stays reopenable, 1 by default.
+    pub closed_editors_retention_days: u16,
     /// Spaces of an indentation level in the SQL editor, 4 by default.
     pub indent_size: u8,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes of UTF-8,
@@ -116,6 +120,8 @@ pub struct SettingsUpdate {
     pub history_retention_days: u16,
     /// New retention of the debug log, in days (`RETENTION_DAYS`).
     pub debug_retention_days: u16,
+    /// New retention of the closed editors, in days (`RETENTION_DAYS`).
+    pub closed_editors_retention_days: u16,
     /// New indentation of the SQL editor, in spaces (`INDENT_SIZE`).
     pub indent_size: u8,
     /// New longest text of a `GROUP_CONCAT`, in bytes (`CONCAT_MAX_BYTES`).
@@ -244,6 +250,10 @@ pub fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     for (field, days) in [
         (Field::HistoryRetentionDays, update.history_retention_days),
         (Field::DebugRetentionDays, update.debug_retention_days),
+        (
+            Field::ClosedEditorsRetentionDays,
+            update.closed_editors_retention_days,
+        ),
     ] {
         if !RETENTION_DAYS.contains(&days) {
             return Err(SettingsError::RetentionOutOfRange { field });
@@ -296,7 +306,8 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
     let settings = db.query_row(
         "SELECT row_limit, read_only_session, history_retention_days, debug_retention_days,
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
-                remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days
+                remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
+                closed_editors_retention_days
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -307,6 +318,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
                 allowed_writes: Vec::new(),
                 history_retention_days: row.get(2)?,
                 debug_retention_days: row.get(3)?,
+                closed_editors_retention_days: row.get(11)?,
                 indent_size: row.get(4)?,
                 concat_max_bytes: row.get(5)?,
                 pivot_refresh_ms: row.get(6)?,
@@ -348,8 +360,8 @@ pub fn update(
                 history_retention_days = ?3, debug_retention_days = ?4, indent_size = ?5,
                 concat_max_bytes = ?6, pivot_refresh_ms = ?7, remote_connect_timeout_seconds = ?8,
                 remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
-                remote_cache_days = ?11
-         WHERE id = ?12",
+                remote_cache_days = ?11, closed_editors_retention_days = ?12
+         WHERE id = ?13",
         params![
             update.row_limit,
             update.read_only_session,
@@ -362,6 +374,7 @@ pub fn update(
             update.remote_download_timeout_minutes,
             update.remote_max_mebibytes,
             update.remote_cache_days,
+            update.closed_editors_retention_days,
             user_id
         ],
     )?;
@@ -409,6 +422,7 @@ mod tests {
             allowed_writes: Vec::new(),
             history_retention_days: 30,
             debug_retention_days: 30,
+            closed_editors_retention_days: 1,
             indent_size: 4,
             concat_max_bytes: 1000,
             pivot_refresh_ms: 1000,

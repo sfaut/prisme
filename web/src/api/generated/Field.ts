@@ -15,6 +15,7 @@ export type Field =
   | "last_name"
   | "history_retention_days"
   | "debug_retention_days"
+  | "closed_editors_retention_days"
   | "indent_size"
   | "concat_max_bytes"
   | "pivot_refresh_ms"

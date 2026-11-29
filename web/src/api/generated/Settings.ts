@@ -32,6 +32,10 @@ export type Settings = {
    */
   debug_retention_days: number;
   /**
+   * Days a closed editor stays reopenable, 1 by default.
+   */
+  closed_editors_retention_days: number;
+  /**
    * Spaces of an indentation level in the SQL editor, 4 by default.
    */
   indent_size: number;

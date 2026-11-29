@@ -90,7 +90,7 @@ export async function reorderEditors(ids: number[]): Promise<void> {
 }
 
 /**
- * Editors closed less than 24 hours ago, from the most recent to the oldest.
+ * Closed editors not purged yet, from the most recent to the oldest.
  */
 export async function listClosedEditors(): Promise<ClosedEditor[]> {
   return request<ClosedEditor[]>('GET', '/api/editors/closed')

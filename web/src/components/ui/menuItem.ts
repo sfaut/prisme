@@ -29,6 +29,11 @@ export interface MenuItem {
    */
   hint?: string | Tooltip
   /**
+   * Line of details under the label, in a smaller font: the choice then takes
+   * two lines.
+   */
+  description?: string
+  /**
    * Is it the choice made, among the exclusive choices of its group
    * (`MenuGroup`)? Set on each choice of such a group, which becomes a group
    * of radio choices: the choice made keeps its icon and is highlighted.
@@ -119,7 +124,7 @@ export const MENU_PANEL = `${MENU_FRAME} p-1`
  * the pointer or the keyboard.
  */
 export const MENU_ENTRY =
-  'flex h-8 cursor-pointer items-center gap-3 rounded-control px-3 select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-surface-raised data-[state=checked]:bg-primary/15 data-[state=checked]:text-primary data-highlighted:data-[state=checked]:bg-primary/25'
+  'flex min-h-8 cursor-pointer items-center gap-3 rounded-control px-3 select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-surface-raised data-[state=checked]:bg-primary/15 data-[state=checked]:text-primary data-highlighted:data-[state=checked]:bg-primary/25'
 
 /**
  * Classes of the heading of a group of choices.

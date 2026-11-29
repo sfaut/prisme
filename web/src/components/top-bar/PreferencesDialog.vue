@@ -11,7 +11,8 @@
     cell), then the read-only sessions and the writes allowed by kind
     (greyed out while the sessions are read-only: the database would refuse
     them).
-  - Éditeur SQL: the indentation, in spaces.
+  - Éditeur SQL: the indentation, in spaces, and the days a closed editor
+    stays reopenable before its purge.
   - Pivoteur: the longest text of a `GROUP_CONCAT`, in bytes, and the
     shortest delay between two computations during the reception of the
     rows, in seconds (saved in milliseconds).
@@ -134,6 +135,11 @@ const DEFAULT_ROW_LIMIT = 1000
 const DEFAULT_RETENTION = 30
 
 /**
+ * Default days a closed editor stays reopenable.
+ */
+const DEFAULT_CLOSED_EDITORS_RETENTION = 1
+
+/**
  * Bounds of a retention, in days: the server checks the same.
  */
 const RETENTION_MIN = 1
@@ -192,6 +198,7 @@ const form = reactive({
   concat_max_bytes: DEFAULT_CONCAT_MAX_BYTES,
   history_retention_days: DEFAULT_RETENTION,
   debug_retention_days: DEFAULT_RETENTION,
+  closed_editors_retention_days: DEFAULT_CLOSED_EDITORS_RETENTION,
   remote_connect_timeout_seconds: REMOTE.connect.default,
   remote_download_timeout_minutes: REMOTE.download.default,
   remote_max_mebibytes: REMOTE.size.default,
@@ -260,6 +267,8 @@ watch(open, async (isOpen) => {
   form.concat_max_bytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
   form.history_retention_days = settings.settings?.history_retention_days ?? DEFAULT_RETENTION
   form.debug_retention_days = settings.settings?.debug_retention_days ?? DEFAULT_RETENTION
+  form.closed_editors_retention_days =
+    settings.settings?.closed_editors_retention_days ?? DEFAULT_CLOSED_EDITORS_RETENTION
   form.remote_connect_timeout_seconds =
     settings.settings?.remote_connect_timeout_seconds ?? REMOTE.connect.default
   form.remote_download_timeout_minutes =
@@ -393,6 +402,22 @@ async function save(): Promise<void> {
                 class="w-27"
               />
               <span class="w-18 text-fg-secondary">espaces</span>
+            </ui-setting-row>
+            <ui-setting-row
+              label="Purge des éditeurs fermés"
+              description="Un éditeur fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours."
+              for="preferences-closed-editors"
+            >
+              <ui-input
+                id="preferences-closed-editors"
+                v-model="form.closed_editors_retention_days"
+                type="number"
+                :min="RETENTION_MIN"
+                :max="RETENTION_MAX"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">jours</span>
             </ui-setting-row>
           </ui-setting-list>
 

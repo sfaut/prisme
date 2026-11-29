@@ -186,12 +186,17 @@ function keepKeys(event: KeyboardEvent, item: MenuItem): void {
       :class="[
         MENU_ENTRY,
         item.tone === 'error' ? 'text-error' : 'text-fg data-highlighted:text-fg-strong',
+        { 'py-1': item.description },
       ]"
       v-tooltip="item.hint"
       @select="select($event, item)"
     >
       <component :is="item.icon" class="size-5 shrink-0" />
-      <span class="text-trim">{{ item.label }}</span>
+      <span v-if="item.description" class="flex min-w-0 flex-col gap-1">
+        <span class="text-trim">{{ item.label }}</span>
+        <span class="text-sm text-fg-secondary text-trim">{{ item.description }}</span>
+      </span>
+      <span v-else class="text-trim">{{ item.label }}</span>
     </component>
   </template>
   <component

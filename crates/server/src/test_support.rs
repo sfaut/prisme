@@ -84,6 +84,7 @@ pub fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind
         allowed_writes: writes.to_vec(),
         history_retention_days: current.history_retention_days,
         debug_retention_days: current.debug_retention_days,
+        closed_editors_retention_days: current.closed_editors_retention_days,
         indent_size: current.indent_size,
         concat_max_bytes: current.concat_max_bytes,
         pivot_refresh_ms: current.pivot_refresh_ms,

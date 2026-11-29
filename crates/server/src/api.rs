@@ -1101,6 +1101,7 @@ mod tests {
         assert_eq!(settings["allowed_writes"], json!([]));
         assert_eq!(settings["history_retention_days"], 30);
         assert_eq!(settings["debug_retention_days"], 30);
+        assert_eq!(settings["closed_editors_retention_days"], 1);
         assert_eq!(settings["indent_size"], 4);
         assert_eq!(settings["concat_max_bytes"], 1000);
         assert_eq!(settings["pivot_refresh_ms"], 1000);
@@ -1113,6 +1114,7 @@ mod tests {
                 "allowed_writes": ["delete", "insert"],
                 "history_retention_days": history_retention_days,
                 "debug_retention_days": 7,
+                "closed_editors_retention_days": 3,
                 "indent_size": 2,
                 "concat_max_bytes": 4000,
                 "pivot_refresh_ms": 2500,
@@ -1129,6 +1131,7 @@ mod tests {
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         assert_eq!(settings["history_retention_days"], 90);
         assert_eq!(settings["debug_retention_days"], 7);
+        assert_eq!(settings["closed_editors_retention_days"], 3);
         assert_eq!(settings["indent_size"], 2);
         assert_eq!(settings["concat_max_bytes"], 4000);
         assert_eq!(settings["pivot_refresh_ms"], 2500);

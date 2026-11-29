@@ -43,6 +43,7 @@ export const useSettingsStore = defineStore('settings', () => {
       allowed_writes: current.allowed_writes,
       history_retention_days: current.history_retention_days,
       debug_retention_days: current.debug_retention_days,
+      closed_editors_retention_days: current.closed_editors_retention_days,
       indent_size: current.indent_size,
       concat_max_bytes: current.concat_max_bytes,
       pivot_refresh_ms: current.pivot_refresh_ms,

@@ -8,7 +8,8 @@
   - Label: the name given by the user, otherwise the name of the editor's
     connection; a double click renames it (`DocumentTabLabel`).
   - Cross (or middle click): asks to close the editor (`close`); it can
-    be reopened for 24 hours from the "Rouvrir" menu.
+    be reopened until its purge (the days set in the preferences) from the
+    "Rouvrir" menu, which gives the dates and the time left of each one.
   - Dragging a tab moves it, like a column of the grid.
   - At the right end, the button that reopens a closed editor.
 
@@ -22,6 +23,7 @@ import { computed } from 'vue'
 import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
 
+import { closedEditorDetails } from '@/components/editor/closedEditor'
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
@@ -69,18 +71,21 @@ function rename(editor: EditorEntry, name: string | null): void {
 }
 
 /**
- * Choices of the "Rouvrir" menu: editors closed less than 24 hours ago.
+ * Choices of the "Rouvrir" menu: the closed editors not purged yet, with
+ * their dates and the time left before their purge.
  */
 const reopenItems = computed<MenuItem[]>(() => {
   if (editors.closed.length === 0) {
-    return [{ label: 'Aucun éditeur fermé depuis 24 heures', icon: History, disabled: true }]
+    return [{ label: 'Aucun éditeur fermé à rouvrir', icon: History, disabled: true }]
   }
+  const now = Date.now()
   return editors.closed.map((editor) => {
     const start = editor.sql.replace(/\s+/g, ' ').trim()
     const label = editor.name || (start === '' ? 'Éditeur vide' : start)
     return {
       label: label.length > 50 ? `${label.slice(0, 50)}…` : label,
       icon: History,
+      description: closedEditorDetails(editor, now),
       onSelect: () => void editors.reopen(editor.id),
     }
   })
@@ -100,7 +105,7 @@ const reopenItems = computed<MenuItem[]>(() => {
         :progress="editors.progress[editor.id]?.progress"
         :fraction="editors.progress[editor.id]?.fraction"
         close-label="Fermer l’éditeur"
-        :close-tooltip="{ title: 'Fermer l’éditeur', description: 'Rouvrable pendant 24 heures' }"
+        :close-tooltip="{ title: 'Fermer l’éditeur', description: 'Rouvrable jusqu’à sa purge' }"
         @close="emit('close', editor.id)"
       >
         <document-tab-label
@@ -119,7 +124,7 @@ const reopenItems = computed<MenuItem[]>(() => {
           aria-label="Rouvrir un éditeur fermé"
           v-tooltip="{
             title: 'Rouvrir un éditeur fermé',
-            description: 'Fermé depuis moins de 24 heures',
+            description: 'Éditeurs fermés, pas encore purgés',
           }"
           @click="editors.loadClosed()"
         />

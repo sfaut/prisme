@@ -45,6 +45,8 @@ pub enum Field {
     HistoryRetentionDays,
     /// Days the debug messages are kept.
     DebugRetentionDays,
+    /// Days a closed editor stays reopenable.
+    ClosedEditorsRetentionDays,
     /// Spaces of an indentation level in the SQL editor.
     IndentSize,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes.
