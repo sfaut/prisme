@@ -30,6 +30,15 @@ describe('messages of the errors', () => {
     )
   })
 
+  it('tells why an object must name its database, and how to go around it', () => {
+    const message = describeError({
+      code: 'unqualified_name',
+      kinds: ['drop_table', 'truncate_table'],
+    })
+    expect(message).toContain('DROP TABLE, TRUNCATE TABLE doit nommer la base')
+    expect(message).toContain('décocher « Nom de base obligatoire »')
+  })
+
   it('tells the transactions still possible in read-only sessions', () => {
     expect(describeError({ code: 'read_write_transaction_read_only' })).toContain(
       'START TRANSACTION et BEGIN restent possibles',

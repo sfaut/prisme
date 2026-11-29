@@ -15,6 +15,7 @@ use prisme_connectors::failure::{ConnectFailure, FailureCause};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::LocationError;
 use prisme_dialects::classify::WriteKind;
+use prisme_dialects::qualified::QualifiedKind;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -254,6 +255,16 @@ pub enum ErrorDetail {
     WriteNotAllowed {
         /// Kinds of write the query needs and the settings do not allow.
         kinds: Vec<WriteKind>,
+    },
+    /// A `DROP` or a `TRUNCATE` naming an object without its database, while
+    /// the settings of the user require it.
+    #[error(
+        "refused: {} must name the database of its object",
+        kinds.iter().map(|kind| kind.statement()).collect::<Vec<_>>().join(", ")
+    )]
+    UnqualifiedName {
+        /// Kinds of statement that name an object without its database.
+        kinds: Vec<QualifiedKind>,
     },
     /// An `ATTACH` naming its file by its path alone, on a SQLite connection
     /// whose main database is in memory (`memdb`), where it would attach an

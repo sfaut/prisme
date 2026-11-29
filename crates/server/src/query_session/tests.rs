@@ -22,6 +22,7 @@ use prisme_connectors::mysql::MysqlTarget;
 use prisme_connectors::test_servers;
 use prisme_dialects::Dialect;
 use prisme_dialects::classify::{WriteKind, classify};
+use prisme_dialects::qualified::{QualifiedKind, unqualified_names};
 
 /// Starts Prisme on a free port, with a saved connection to `target` and
 /// an editor on this connection, and returns the server's address, the id
@@ -352,6 +353,7 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
         let writes = super::limits::Writes {
             read_only: writes.is_none(),
             allowed: writes.unwrap_or_default().iter().copied().collect(),
+            qualified: Default::default(),
         };
         let kind = classify(sql, Dialect::MariaDb);
         super::limits::write_refusal(&kind, &writes)
@@ -411,11 +413,48 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
 }
 
 #[test]
+fn refuses_an_object_without_its_database_where_the_settings_require_it() {
+    let refusal = |sql: &str, qualified: &[QualifiedKind]| {
+        let writes = super::limits::Writes {
+            read_only: false,
+            allowed: WriteKind::ALL.into_iter().collect(),
+            qualified: qualified.iter().copied().collect(),
+        };
+        let unqualified = unqualified_names(sql, Dialect::MariaDb, &|_| false);
+        super::limits::qualified_refusal(&unqualified, &writes)
+    };
+    let all = QualifiedKind::ALL;
+    assert_eq!(
+        refusal("DROP TABLE orders", &all),
+        Some(ErrorDetail::UnqualifiedName {
+            kinds: vec![QualifiedKind::DropTable]
+        })
+    );
+    assert_eq!(
+        refusal("DROP TABLE a; TRUNCATE TABLE b; DROP VIEW shop.c", &all),
+        Some(ErrorDetail::UnqualifiedName {
+            kinds: vec![QualifiedKind::DropTable, QualifiedKind::TruncateTable]
+        })
+    );
+    // Named with its database: accepted.
+    assert_eq!(refusal("DROP TABLE shop.orders", &all), None);
+    assert_eq!(refusal("TRUNCATE TABLE shop.orders", &all), None);
+    // A guard switched off lets its kind through, the others still hold.
+    let but_tables = [QualifiedKind::TruncateTable];
+    assert_eq!(refusal("DROP TABLE orders", &but_tables), None);
+    assert!(refusal("TRUNCATE TABLE orders", &but_tables).is_some());
+    assert_eq!(refusal("DROP TABLE orders", &[]), None);
+    // A read is none of its business.
+    assert_eq!(refusal("SELECT * FROM orders", &all), None);
+}
+
+#[test]
 fn a_read_only_session_still_attaches_under_its_switch() {
     let refusal = |sql: &str, read_only: bool, allowed: &[WriteKind]| {
         let writes = super::limits::Writes {
             read_only,
             allowed: allowed.iter().copied().collect(),
+            qualified: Default::default(),
         };
         super::limits::write_refusal(&classify(sql, Dialect::Sqlite), &writes)
     };
