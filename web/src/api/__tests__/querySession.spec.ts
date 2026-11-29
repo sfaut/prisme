@@ -259,7 +259,7 @@ describe('applyMessage', () => {
     expect(state.status).toBe('closed')
   })
 
-  it('clears the previous tabs and error at the start of a batch, except the pinned tabs', () => {
+  it('keeps the previous tabs until the new ones arrive, except the pinned tabs, and clears the error', () => {
     const state = readyState()
     startBatch(state)
     applyMessage(state, {
@@ -274,10 +274,13 @@ describe('applyMessage', () => {
 
     startBatch(state)
     expect(state.error).toBeNull()
-    expect(state.tabs.map((tab) => tab.sql)).toEqual(['b'])
+    // Nothing disappears before the server announces the new tabs: the tab bar
+    // does not empty and fill again.
+    expect(state.tabs.map((tab) => tab.sql)).toEqual(['a', 'b'])
 
-    // The new batch follows the pinned tab; its messages do not touch the latter,
-    // which yet carried the same query number in the old batch.
+    // The new batch replaces the previous tabs at once, except the pinned one;
+    // its messages do not touch the latter, which yet carried the same query
+    // number in the old batch.
     applyMessage(state, {
       type: 'batch',
       queries: [{ query: 1, tab: 0, sql: 'c', start: 0, end: 1 }],

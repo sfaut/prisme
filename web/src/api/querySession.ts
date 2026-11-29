@@ -528,8 +528,10 @@ export function applyMessage(
       // A refreshed tab is already in the batch.
       const fresh = message.queries.filter((query) => !tabOf(state, query.query))
       if (fresh.length > 0) {
+        // The tabs of the previous batches leave with the arrival of the new
+        // ones, except the pinned ones and those of this batch (refreshed).
         state.tabs = [
-          ...state.tabs,
+          ...state.tabs.filter((tab) => tab.pinned || tab.batch === state.batch),
           ...fresh.map((query) => ({
             id: query.tab > 0 ? query.tab : state.nextTabId++,
             batch: state.batch,
@@ -1218,15 +1220,16 @@ export function formatInstant(milliseconds: number): string {
 }
 
 /**
- * Records the start of a batch in the state: the tabs of the previous batch
- * disappear, except the pinned ones.
+ * Records the start of a batch in the state. The tabs of the previous batch
+ * stay shown until the server announces the new ones (`batch` message), which
+ * replace them at once, except the pinned ones: the tab bar does not empty
+ * and fill again at each run.
  *
  * @param state State of the session.
  */
 export function startBatch(state: SessionState): void {
   state.status = 'running'
   state.batch++
-  state.tabs = state.tabs.filter((tab) => tab.pinned)
   state.error = null
 }
 
