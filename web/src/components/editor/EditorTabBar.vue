@@ -23,7 +23,11 @@ import { computed } from 'vue'
 import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
 
-import { closedEditorDetails } from '@/components/editor/closedEditor'
+import {
+  closedEditorDetails,
+  closedEditorExcerpt,
+  closedEditorPreview,
+} from '@/components/editor/closedEditor'
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
@@ -72,8 +76,9 @@ function rename(editor: EditorEntry, name: string | null): void {
 }
 
 /**
- * Choices of the "Rouvrir" menu: the closed editors not purged yet, with
- * their dates and the time left before their purge.
+ * Choices of the "Rouvrir" menu: the closed editors not purged yet, on three
+ * lines: the name of the tab, an excerpt of its query (its first lines in the
+ * tooltip), then its dates and the time left before its purge.
  */
 const reopenItems = computed<MenuItem[]>(() => {
   if (editors.closed.length === 0) {
@@ -81,11 +86,12 @@ const reopenItems = computed<MenuItem[]>(() => {
   }
   const now = Date.now()
   return editors.closed.map((editor) => {
-    const start = editor.sql.replace(/\s+/g, ' ').trim()
-    const label = editor.name || (start === '' ? 'Éditeur vide' : start)
+    const preview = closedEditorPreview(editor.sql)
     return {
-      label: label.length > 50 ? `${label.slice(0, 50)}…` : label,
+      label: editor.name.length > 50 ? `${editor.name.slice(0, 50)}…` : editor.name,
       icon: History,
+      excerpt: closedEditorExcerpt(editor.sql) || 'Requête vide',
+      hint: preview === '' ? undefined : { title: preview },
       description: closedEditorDetails(editor, now),
       onSelect: () => void editors.reopen(editor.id),
     }
