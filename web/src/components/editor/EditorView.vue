@@ -91,6 +91,7 @@ import {
   type RunTarget,
   type SessionStatus,
   batchProgress,
+  schemaChangeSettled,
   stoppable,
   refreshState,
   useQuerySession,
@@ -821,6 +822,19 @@ watch(
  * connections is then read again once the session tells its databases.
  */
 let savedAttachment = false
+
+// A schema statement succeeded and the session is at rest (batch over, no
+// transaction open): the navigator reads the catalog again, which replaces
+// the old one at once.
+watch(
+  () => schemaChangeSettled(state),
+  (settled) => {
+    if (settled) {
+      state.schemaChanged = false
+      void catalog.refresh(props.connection.id, props.editorId)
+    }
+  },
+)
 
 // The session attached or detached a database: the navigator shows its
 // schemas again, and the list of the connections a database saved in the

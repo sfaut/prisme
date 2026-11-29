@@ -437,6 +437,12 @@ export interface SessionState {
    * the order they were asked for.
    */
   refreshQueue: number[]
+  /**
+   * Did a schema statement (`CREATE`, `ALTER`, `DROP`, `RENAME`...) succeed
+   * since the object navigator last read the catalog? `schemaChangeSettled`
+   * tells when to read it again.
+   */
+  schemaChanged: boolean
 }
 
 /**
@@ -488,7 +494,20 @@ export function initialState(): SessionState {
     error: null,
     loading: false,
     refreshQueue: [],
+    schemaChanged: false,
   }
+}
+
+/**
+ * Is a schema change ready to show in the object navigator? The session must
+ * be at rest: its batch is over, and no transaction is open, as the catalog is
+ * read apart from the session and sees a change only once it is committed (a
+ * rollback gives it the old schema back, which the new reading shows as well).
+ *
+ * @param state State of the session.
+ */
+export function schemaChangeSettled(state: SessionState): boolean {
+  return state.schemaChanged && state.status === 'ready' && !state.transaction
 }
 
 /**
@@ -609,6 +628,9 @@ export function applyMessage(
         }
       }
       state.database = message.database
+      if (message.verb === 'schema') {
+        state.schemaChanged = true
+      }
       break
     }
     case 'error': {

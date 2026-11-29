@@ -24,6 +24,7 @@ import {
   outcomeSummary,
   removeTab,
   savedTab,
+  schemaChangeSettled,
   sessionUrl,
   startBatch,
   tabFraction,
@@ -1509,5 +1510,59 @@ describe('useQuerySession', () => {
     expect(third.sent).toEqual([])
     expect(session.state.status).toBe('ready')
     scope.stop()
+  })
+})
+
+describe('schemaChangeSettled', () => {
+  /**
+   * Runs one query of the given verb to its end in a ready session.
+   */
+  function runStatement(state: ReturnType<typeof readyState>, verb: 'schema' | 'other') {
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, sql: 'q', start: 0, end: 1 }],
+    })
+    applyMessage(state, { ...done(0), verb } as ServerMessage)
+  }
+
+  it('is false until a schema statement succeeds', () => {
+    const state = readyState()
+    expect(schemaChangeSettled(state)).toBe(false)
+    runStatement(state, 'other')
+    applyMessage(state, { type: 'batch_done' })
+    expect(state.schemaChanged).toBe(false)
+    expect(schemaChangeSettled(state)).toBe(false)
+  })
+
+  it('waits for the end of the batch', () => {
+    const state = readyState()
+    runStatement(state, 'schema')
+    expect(state.schemaChanged).toBe(true)
+    expect(schemaChangeSettled(state)).toBe(false)
+    applyMessage(state, { type: 'batch_done' })
+    expect(schemaChangeSettled(state)).toBe(true)
+  })
+
+  it('waits for the end of an open transaction', () => {
+    const state = readyState()
+    applyMessage(state, { type: 'transaction', open: true })
+    runStatement(state, 'schema')
+    applyMessage(state, { type: 'batch_done' })
+    expect(schemaChangeSettled(state)).toBe(false)
+    applyMessage(state, { type: 'transaction', open: false })
+    expect(schemaChangeSettled(state)).toBe(true)
+  })
+
+  it('ignores a failed schema statement', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, sql: 'q', start: 0, end: 1 }],
+    })
+    applyMessage(state, failed(0, { code: 'no_query' }))
+    applyMessage(state, { type: 'batch_done' })
+    expect(state.schemaChanged).toBe(false)
   })
 })
