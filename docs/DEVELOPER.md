@@ -108,7 +108,7 @@ Common rules:
 | `panels.editor` | panel | open | SQL editor; it fills the height the others leave, without a size of its own |
 | `panels.results` | panel | closed | Results; its size is a height |
 | `panels.pivot` | panel | closed | Pivoteur; its size is a height |
-| `panels.console` | panel | open | Console; its size is a height |
+| `panels.console` | panel | closed | Console; its size is a height |
 | `navigator.expanded` | keys | `[]` | Open nodes of the tree (`navigatorNodes.ts`) |
 | `navigator.scroll_top` | number | `0` | Scroll of the tree, in CSS pixels |
 | `navigator.tables_by_rows` | keys | `[]` | "Tables" folders sorted by row count; the others by name |

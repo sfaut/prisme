@@ -4,7 +4,7 @@
  * debug log, read from the server then kept up to date as they grow
  * (`api/console.ts`).
  *
- * Each editor's tab has its console, open by default: whether it is open
+ * Each editor's tab has its console, closed by default: whether it is open
  * and its height belong to the display of the editor (`editorDisplays`). The
  * lists are those of the editor on screen (`follow`): the elements its
  * session wrote, or, on request, those of all the editors and of Prisme

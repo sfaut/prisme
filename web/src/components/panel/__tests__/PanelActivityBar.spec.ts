@@ -38,7 +38,7 @@ describe('PanelActivityBar', () => {
       ['Résultat', 'false'],
       ['Pivoteur', 'false'],
       ['Explorateur de données', 'false'],
-      ['Console', 'true'],
+      ['Console', 'false'],
     ])
     wrapper.unmount()
   })
@@ -58,7 +58,7 @@ describe('PanelActivityBar', () => {
     await wrapper.find('button[aria-label="Explorateur de données"]').trigger('click')
     expect(panels().explorer.open).toBe(true)
     await wrapper.find('button[aria-label="Console"]').trigger('click')
-    expect(panels().console.open).toBe(false)
+    expect(panels().console.open).toBe(true)
     wrapper.unmount()
   })
 
@@ -71,11 +71,11 @@ describe('PanelActivityBar', () => {
     chord('p')
     expect(panels().pivot.open).toBe(true)
     chord('c')
-    expect(panels().console.open).toBe(false)
+    expect(panels().console.open).toBe(true)
 
     await wrapper.setProps({ active: false })
     chord('c')
-    expect(panels().console.open).toBe(false)
+    expect(panels().console.open).toBe(true)
     wrapper.unmount()
   })
 

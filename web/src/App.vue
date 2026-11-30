@@ -16,7 +16,7 @@
   editor's tab, down to its bottom, its activity bar (`PanelActivityBar`)
   opens and closes the panels: a closed panel takes no room, and its line
   goes with it; a drag of a line below the smallest size of its panel closes
-  it too. The object navigator and the console are open by default, the
+  it too. The object navigator is open by default, the console and the
   data explorer closed. Layout in Tailwind classes.
 
   Each editor has its own object navigator, data explorer and console, in

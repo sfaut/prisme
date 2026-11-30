@@ -132,7 +132,7 @@ Each button has its shortcut: **Ctrl+K** (**Cmd+K** on macOS), then a key, as in
 | Reset the display | Ctrl+K then 0 |
 | Share the panels again | Ctrl+K then = |
 
-The side panels go from the editor tabs down to the console, and the activity bar down to the bottom of the tab. The object navigator and the console are open by default, the data explorer closed; your choice is remembered for each editor, even once closed and reopened, and a new editor starts from these defaults.
+The side panels go from the editor tabs down to the console, and the activity bar down to the bottom of the tab. The object navigator is open by default, the data explorer and the console closed; your choice is remembered for each editor, even once closed and reopened, and a new editor starts from these defaults.
 
 The version of Prisme shows next to its name, at the top left.
 
@@ -488,7 +488,7 @@ The configuration belongs to its result tab, and is saved with it: a page reload
 
 ### Console
 
-The console, at the bottom of each editor's tab, shows what Prisme does besides the results, for this editor: the queries its session, its object navigator and its full exports send, the messages written for it, and the notifications shown while it was on screen. Tick **Tous les éditeurs** (All the editors) to see those of every editor instead, with the queries Prisme sends outside the editors (connection test) and the rest of its messages; the choice holds for every console. The console opens and closes from the activity bar. Drag its top edge to change its height; dragged below its smallest height, it closes. Whether it is open and its height are remembered for each editor; a new editor opens it at its default height.
+The console, at the bottom of each editor's tab, shows what Prisme does besides the results, for this editor: the queries its session, its object navigator and its full exports send, the messages written for it, and the notifications shown while it was on screen. Tick **Tous les éditeurs** (All the editors) to see those of every editor instead, with the queries Prisme sends outside the editors (connection test) and the rest of its messages; the choice holds for every console. The console opens and closes from the activity bar. Drag its top edge to change its height; dragged below its smallest height, it closes. Whether it is open and its height are remembered for each editor; a new editor starts with it closed.
 
 The **Historique** (History) tab lists every query sent to your servers, the oldest at the top: those of your editors, and those Prisme sends itself (opening of a session, object navigator, connection test, interruption, warnings of a query). New queries show as they are sent. Passwords of the server's own syntaxes are masked (`'***'`): `IDENTIFIED BY`, `PASSWORD('…')`, `SET PASSWORD`, `MASTER_PASSWORD`, `OPTIONS (PASSWORD …)` of `CREATE SERVER`…; the data of your databases stay as written, and the text of your editors keeps everything as typed. Each line gives:
 
