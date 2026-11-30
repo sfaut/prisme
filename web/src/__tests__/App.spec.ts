@@ -149,6 +149,10 @@ describe('App', () => {
   it('shows the filters of the console on request, in both tabs', async () => {
     window.localStorage.clear()
     const wrapper = mount(App)
+    await vi.waitFor(() =>
+      expect(wrapper.find('nav button[aria-label="Console"]').exists()).toBe(true),
+    )
+    await wrapper.find('nav button[aria-label="Console"]').trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Aucune requête envoyée'))
     // The button of the filters: the only one pressed or released in the console.
     const toggle = () => wrapper.find('[id^="console-panel-"] [aria-pressed]')
@@ -175,6 +179,10 @@ describe('App', () => {
   it('opens the console on its history, and closes it from the activity bar', async () => {
     window.localStorage.clear()
     const wrapper = mount(App)
+    // A new editor starts with the console closed.
+    const button = () => wrapper.find('nav button[aria-label="Console"]')
+    await vi.waitFor(() => expect(button().attributes('aria-pressed')).toBe('false'))
+    await button().trigger('click')
     await vi.waitFor(() => expect(wrapper.text()).toContain('Aucune requête envoyée'))
     // The button that clears the tab shown: nothing to clear in an empty list.
     expect(
@@ -185,9 +193,8 @@ describe('App', () => {
     await vi.waitFor(() => expect(wrapper.text()).toContain('Aucun message pour le moment'))
     expect(wrapper.find('[aria-label="Effacer le debug de l’éditeur"]').exists()).toBe(true)
     expect(useUserDisplayStore().display.console.tab).toBe('debug')
-    const button = wrapper.find('nav button[aria-label="Console"]')
-    expect(button.attributes('aria-pressed')).toBe('true')
-    await button.trigger('click')
+    expect(button().attributes('aria-pressed')).toBe('true')
+    await button().trigger('click')
     expect(wrapper.text()).not.toContain('Aucune requête envoyée')
     expect(wrapper.find('[aria-controls^="console-panel-"]').exists()).toBe(false)
     await vi.waitFor(() =>
