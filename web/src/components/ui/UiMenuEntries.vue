@@ -186,17 +186,25 @@ function keepKeys(event: KeyboardEvent, item: MenuItem): void {
       :class="[
         MENU_ENTRY,
         item.tone === 'error' ? 'text-error' : 'text-fg data-highlighted:text-fg-strong',
-        { 'py-1': item.description || item.excerpt },
+        { 'py-1': item.description || item.details },
       ]"
       v-tooltip="item.hint"
       @select="select($event, item)"
     >
       <component :is="item.icon" class="size-5 shrink-0" />
-      <span v-if="item.description || item.excerpt" class="flex min-w-0 flex-col gap-1">
+      <span v-if="item.description || item.details" class="flex min-w-0 flex-col gap-1">
         <span class="text-trim">{{ item.label }}</span>
-        <span v-if="item.excerpt" class="font-mono text-sm text-fg-secondary text-trim">{{
-          item.excerpt
-        }}</span>
+        <span v-if="item.details" class="grid grid-cols-[--spacing(48)_--spacing(48)_auto] gap-3">
+          <span
+            v-for="detail in item.details"
+            :key="detail.text"
+            :class="[
+              'text-sm text-trim',
+              detail.tone === 'warning' ? 'font-medium text-warning' : 'text-fg-secondary',
+            ]"
+            >{{ detail.text }}</span
+          >
+        </span>
         <span v-if="item.description" class="text-sm text-fg-secondary text-trim">{{
           item.description
         }}</span>

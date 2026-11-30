@@ -29,15 +29,15 @@ export interface MenuItem {
    */
   hint?: string | Tooltip
   /**
-   * Line of details under the label (and under its excerpt), in a smaller
+   * Line of details under the label (and under its details), in a smaller
    * font: the choice then takes two lines.
    */
   description?: string
   /**
-   * Line of text under the label, in monospace (the beginning of a query):
-   * the choice then takes two lines, three with a description.
+   * Details under the label, in a smaller font, one per column of the same
+   * width from one choice to the next: the choice then takes two lines.
    */
-  excerpt?: string
+  details?: MenuDetail[]
   /**
    * Is it the choice made, among the exclusive choices of its group
    * (`MenuGroup`)? Set on each choice of such a group, which becomes a group
@@ -78,6 +78,20 @@ export interface MenuItem {
    * Content of a submenu that holds fields, instead of choices (`MenuPanel`).
    */
   panel?: MenuPanel
+}
+
+/**
+ * A detail of a menu choice, in a column under its label.
+ */
+export interface MenuDetail {
+  /**
+   * Text of the detail.
+   */
+  text: string
+  /**
+   * Tone of the detail: `warning` for a value that calls for attention.
+   */
+  tone?: 'warning'
 }
 
 /**

@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { ClosedEditor } from '@/api/generated/ClosedEditor'
 
-import {
-  closedEditorDetails,
-  closedEditorExcerpt,
-  closedEditorPreview,
-  formatMoment,
-  formatRemaining,
-} from '../closedEditor'
+import { closedEditorDetails, formatMoment, formatRemaining, formatWhen } from '../closedEditor'
 
 const NOW = new Date(2026, 10, 29, 12, 0, 0).getTime()
 
@@ -39,45 +33,40 @@ describe('formatMoment', () => {
   })
 })
 
-describe('closedEditorExcerpt', () => {
-  it('puts the query on one line with single spaces', () => {
-    expect(closedEditorExcerpt('\n SELECT *\n\tFROM   orders\n')).toBe('SELECT * FROM orders')
+describe('formatWhen', () => {
+  it('is relative up to yesterday', () => {
+    expect(formatWhen(new Date(NOW - 20_000).toISOString(), NOW)).toBe('à l’instant')
+    expect(formatWhen(new Date(NOW - 38 * 60_000).toISOString(), NOW)).toBe('il y a 38 min')
+    expect(formatWhen(local(2026, 11, 29, 8, 0), NOW)).toBe('il y a 4 h')
+    expect(formatWhen(local(2026, 11, 28, 17, 48), NOW)).toBe('hier à 17:48')
   })
 
-  it('cuts a long query with an ellipsis, and tells nothing of an empty one', () => {
-    const excerpt = closedEditorExcerpt(`SELECT ${'a, '.repeat(40)}b`)
-    expect(excerpt).toHaveLength(61)
-    expect(excerpt.endsWith('…')).toBe(true)
-    expect(closedEditorExcerpt(' \n ')).toBe('')
-  })
-})
-
-describe('closedEditorPreview', () => {
-  it('keeps the lines as written, without the empty lines around', () => {
-    expect(closedEditorPreview('\n\nSELECT *\r\n  FROM orders\n')).toBe('SELECT *\n  FROM orders')
-  })
-
-  it('keeps ten lines, then an ellipsis', () => {
-    const sql = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`).join('\n')
-    const lines = closedEditorPreview(sql).split('\n')
-    expect(lines).toHaveLength(11)
-    expect([lines[9], lines[10]]).toEqual(['line 10', '…'])
-    expect(closedEditorPreview('')).toBe('')
+  it('gives the date and time beyond yesterday', () => {
+    expect(formatWhen(local(2026, 11, 27, 9, 15), NOW)).toBe('le 27/11 09:15')
+    expect(formatWhen(local(2025, 3, 2, 9, 5), NOW)).toBe('le 02/03/2025 09:05')
   })
 })
 
 describe('closedEditorDetails', () => {
+  const editor: ClosedEditor = {
+    id: 1,
+    name: '',
+    sql: 'SELECT 1',
+    created_at: local(2026, 11, 14, 10, 5),
+    closed_at: local(2026, 11, 28, 18, 0),
+    purge_at: local(2026, 11, 29, 18, 0),
+  }
+
   it('gives the creation, the closing and the time left before the purge', () => {
-    const editor: ClosedEditor = {
-      id: 1,
-      name: '',
-      sql: 'SELECT 1',
-      created_at: local(2026, 11, 14, 10, 5),
-      closed_at: local(2026, 11, 28, 18, 0),
-      purge_at: local(2026, 11, 29, 18, 0),
-    }
-    expect(closedEditorDetails(editor, NOW)).toBe(
-      'Créé le 14/11 10:05 · fermé le 28/11 18:00 · purge dans 6 h 00 min',
-    )
+    expect(closedEditorDetails(editor, NOW)).toEqual([
+      { text: 'Créé le 14/11 10:05' },
+      { text: 'Fermé hier à 18:00' },
+      { text: 'Purge dans 6 h 00 min', tone: undefined },
+    ])
+  })
+
+  it('warns when the purge is close', () => {
+    const soon = new Date(local(2026, 11, 29, 17, 0)).getTime()
+    expect(closedEditorDetails(editor, soon)[2]?.tone).toBe('warning')
   })
 })

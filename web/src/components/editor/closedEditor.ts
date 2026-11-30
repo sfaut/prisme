@@ -4,6 +4,7 @@
  * sees what they would lose by waiting.
  */
 import type { ClosedEditor } from '@/api/generated/ClosedEditor'
+import type { MenuDetail } from '@/components/ui/menuItem'
 
 /**
  * Formats an instant for the menu: day, month and time, with the year when it
@@ -45,49 +46,59 @@ export function formatRemaining(milliseconds: number): string {
 }
 
 /**
- * Longest excerpt of a query in the menu, in characters.
+ * Fraction of its retention under which a closed editor is about to be
+ * purged: its time left is then shown as a warning.
  */
-const EXCERPT_LENGTH = 60
+const PURGE_SOON = 0.2
 
 /**
- * Lines of a query shown in the tooltip of its entry.
- */
-const PREVIEW_LINES = 10
-
-/**
- * Excerpt of the query of a closed editor, on one line: the blanks reduced
- * to single spaces, cut with an ellipsis. Empty for an empty query.
+ * Formats a past instant for the menu: relative up to yesterday ("il y a
+ * 38 min", "il y a 4 h", "hier à 17:48"), then the date and time as
+ * `formatMoment` writes them ("le 28/11 09:10").
  *
- * @param sql Beginning of the query, as the server sends it.
+ * @param iso Instant, in ISO 8601.
+ * @param now Current instant, in milliseconds since the Unix epoch.
  */
-export function closedEditorExcerpt(sql: string): string {
-  const text = sql.replace(/\s+/g, ' ').trim()
-  return text.length > EXCERPT_LENGTH ? `${text.slice(0, EXCERPT_LENGTH)}…` : text
+export function formatWhen(iso: string, now: number): string {
+  const moment = new Date(iso)
+  const minutes = Math.floor(Math.max(0, now - moment.getTime()) / 60_000)
+  if (minutes < 1) {
+    return 'à l’instant'
+  }
+  if (minutes < 60) {
+    return `il y a ${minutes} min`
+  }
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
+  if (moment.getTime() >= today.getTime()) {
+    return `il y a ${Math.floor(minutes / 60)} h`
+  }
+  const yesterday = new Date(today)
+  yesterday.setDate(yesterday.getDate() - 1)
+  if (moment.getTime() >= yesterday.getTime()) {
+    const time = moment.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    return `hier à ${time}`
+  }
+  return `le ${formatMoment(iso, now)}`
 }
 
 /**
- * First lines of the query of a closed editor, for a tooltip: the empty
- * lines around are dropped, an ellipsis ends a longer text. Empty for an
- * empty query.
- *
- * @param sql Beginning of the query, as the server sends it.
- */
-export function closedEditorPreview(sql: string): string {
-  const lines = sql.trim().split(/\r\n|\n|\r/)
-  const shown = lines.slice(0, PREVIEW_LINES).join('\n')
-  return lines.length > PREVIEW_LINES ? `${shown}\n…` : shown
-}
-
-/**
- * Line of details of a closed editor: creation, closing, time left before
- * its purge.
+ * Details of a closed editor, one per column of its entry: creation,
+ * closing, time left before its purge, the last one as a warning when the
+ * purge is close.
  *
  * @param editor Closed editor.
  * @param now Current instant, in milliseconds since the Unix epoch.
  */
-export function closedEditorDetails(editor: ClosedEditor, now: number): string {
-  const created = formatMoment(editor.created_at, now)
-  const closed = formatMoment(editor.closed_at, now)
-  const left = formatRemaining(new Date(editor.purge_at).getTime() - now)
-  return `Créé le ${created} · fermé le ${closed} · purge dans ${left}`
+export function closedEditorDetails(editor: ClosedEditor, now: number): MenuDetail[] {
+  const left = new Date(editor.purge_at).getTime() - now
+  const retention = new Date(editor.purge_at).getTime() - new Date(editor.closed_at).getTime()
+  return [
+    { text: `Créé ${formatWhen(editor.created_at, now)}` },
+    { text: `Fermé ${formatWhen(editor.closed_at, now)}` },
+    {
+      text: `Purge dans ${formatRemaining(left)}`,
+      tone: left < retention * PURGE_SOON ? 'warning' : undefined,
+    },
+  ]
 }
