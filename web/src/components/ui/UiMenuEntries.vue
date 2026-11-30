@@ -193,7 +193,7 @@ function keepKeys(event: KeyboardEvent, item: MenuItem): void {
     >
       <component :is="item.icon" class="size-5 shrink-0" />
       <span v-if="item.description || item.details" class="flex min-w-0 flex-col gap-1">
-        <span class="text-trim">{{ item.label }}</span>
+        <span :class="['text-trim', { 'font-semibold': item.details }]">{{ item.label }}</span>
         <span v-if="item.details" class="grid grid-cols-[--spacing(48)_--spacing(48)_auto] gap-3">
           <span
             v-for="detail in item.details"
