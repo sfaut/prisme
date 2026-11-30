@@ -13,10 +13,6 @@ export type ClosedEditor = {
    */
   name: string;
   /**
-   * Start of the SQL text, to recognise it.
-   */
-  sql: string;
-  /**
    * Creation date, in UTC, in ISO 8601 format.
    */
   created_at: string;

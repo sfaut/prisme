@@ -185,8 +185,6 @@ pub struct ClosedEditor {
     pub id: i64,
     /// Name of the editor: never empty (`normalize_name`).
     pub name: String,
-    /// Start of the SQL text, to recognise it.
-    pub sql: String,
     /// Creation date, in UTC, in ISO 8601 format.
     pub created_at: String,
     /// Closing date, in UTC, in ISO 8601 format.
@@ -558,7 +556,7 @@ pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsErro
 pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
-        "SELECT editors.id, editors.name, substr(editors.sql, 1, 1000), editors.created_at,
+        "SELECT editors.id, editors.name, editors.created_at,
                 editors.closed_at,
                 strftime('%Y-%m-%dT%H:%M:%fZ', editors.closed_at,
                          '+' || users.closed_editors_retention_days || ' days')
@@ -571,10 +569,9 @@ pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor
             Ok(ClosedEditor {
                 id: row.get(0)?,
                 name: row.get(1)?,
-                sql: row.get(2)?,
-                created_at: row.get(3)?,
-                closed_at: row.get(4)?,
-                purge_at: row.get(5)?,
+                created_at: row.get(2)?,
+                closed_at: row.get(3)?,
+                purge_at: row.get(4)?,
             })
         })?
         .collect::<Result<_, _>>()?;
