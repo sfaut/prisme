@@ -844,7 +844,7 @@ mod tests {
         let (status, _) = send(&app, "DELETE", &uri, None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (_, closed) = send(&app, "GET", "/api/editors/closed", None).await;
-        assert_eq!(closed[0]["sql"], "SELECT 1");
+        assert_eq!(closed[0]["name"], "Sales");
         let (status, _) = send(&app, "POST", &format!("{uri}/reopen"), None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (_, editors) = send(&app, "GET", "/api/editors", None).await;

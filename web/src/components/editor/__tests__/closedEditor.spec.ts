@@ -51,7 +51,6 @@ describe('closedEditorDetails', () => {
   const editor: ClosedEditor = {
     id: 1,
     name: '',
-    sql: 'SELECT 1',
     created_at: local(2026, 11, 14, 10, 5),
     closed_at: local(2026, 11, 28, 18, 0),
     purge_at: local(2026, 11, 29, 18, 0),
