@@ -272,6 +272,13 @@
   --line-width: 1px;
   --focus-width: 2px;
   --focus-offset: calc(var(--line-width) * -1);
+  /* Room a field set against the edge of a panel that scrolls, which clips
+     what goes beyond it, leaves around it for its focus outline: the width
+     of the outline. Starting inside the field, the outline goes beyond it
+     by less, once the browser has rounded its width and its offset to
+     pixels of the screen, at any scale (by 2 pixels of the screen out of
+     3 at 150%, where 1 CSS pixel is only 1.5). */
+  --focus-room: var(--focus-width);
   --marker-width: 2px;
 }
 
