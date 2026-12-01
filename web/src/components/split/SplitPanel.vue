@@ -38,7 +38,7 @@ const props = defineProps<{
    */
   fill?: boolean
   /**
-   * Default size, a CSS length of the theme (`var(--navigator-width)`).
+   * Default size, a CSS length of the theme (`var(--side-panel-width)`).
    */
   defaultSize?: string
   /**

@@ -230,30 +230,41 @@
   --split-hit-margin-coarse: --spacing(5);
 
   /* Splitters of the layout (`split/`), whose panels take these lengths
-     as they are: default and smallest width of the object
-     navigator and of the data explorer, the latter enough for its header
-     on one line (title and buttons, with the panel's padding); smallest
+     as they are: default and smallest width of a side panel (the object
+     navigator, the data explorer; narrower, the title of its header ends
+     in an ellipsis beside its buttons); smallest
      width of the area of the editors, enough for the header of the editor
      on one line (title and buttons). A closed panel takes no room. One
-     smallest height for the three panels of the view of an editor: the
-     result list with its tabs, a few rows and the line under the grid;
-     the editor and the Pivoteur (whose zones and table scroll) take the
-     same. The editor and the results hold it in the browser too
-     (`holdMinSize`). Smallest area of the editors: the editor and the
-     results, plus the tab bar of the editors, the padding and the gaps.
-     Default and smallest height of the console, the latter its header
-     and three lines. */
-  --navigator-width: --spacing(100);
-  --navigator-min-width: --spacing(67);
-  --explorer-width: --spacing(140);
-  --explorer-min-width: --spacing(120);
+     smallest height for the three panels of the view of an editor, below
+     which a line folds them: the results showing three rows of their grid,
+     that is the padding above and below (twice 3 steps), the tabs (8), the
+     gaps around the grid (twice 3), the line under the grid (that of
+     `text-sm`), the borders of the grid, its header and three rows, and its
+     horizontal scrollbar (2 steps); rounded up to a multiple of 4 steps,
+     so that it stays a whole number of screen pixels at 125% and 150%
+     (`docs/DEVELOPER.md`, section "Lines"). The editor and the Pivoteur
+     (whose zones and table scroll) take the same. The three hold it in
+     the browser too (`holdMinSize`). Smallest
+     area of the editors: the editor and the results, plus the tab bar of
+     the editors, the padding and the gaps.
+     Default and smallest height of the console: its header and about six
+     lines, then three. */
+  --side-panel-width: --spacing(100);
+  --side-panel-min-width: --spacing(67);
   --editors-min-width: --spacing(244);
-  --view-min-height: --spacing(67);
+  --view-min-height: round(
+    up,
+    calc(
+      --spacing(20) + var(--text-sm) * var(--text-sm--line-height) + 2 * var(--line-width) + 4 *
+        var(--grid-row-height) + --spacing(2)
+    ),
+    --spacing(4)
+  );
   --editor-min-height: var(--view-min-height);
   --results-min-height: var(--view-min-height);
   --editors-min-height: calc(var(--editor-min-height) + var(--results-min-height) + --spacing(24));
   --pivot-min-height: var(--view-min-height);
-  --console-height: --spacing(73);
+  --console-height: --spacing(50);
   --console-min-height: --spacing(32);
 
   /* Scrollbars: thumb and hovered thumb. */
