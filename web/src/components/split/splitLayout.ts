@@ -93,7 +93,7 @@ export interface SplitGroupContext {
    */
   unregister: (panel: SplitPanelEntry) => void
   /**
-   * Measures a CSS length (`var(--spacing)`, `var(--rail-size)`) in pixels,
+   * Measures a CSS length (`var(--spacing)`, `var(--navigator-min-width)`) in pixels,
    * at the time of the call.
    */
   measure: (length: string) => number

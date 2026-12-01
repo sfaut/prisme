@@ -19,7 +19,7 @@
   `flex` interpolate, a growth going from 1 to 0 included. During the drag
   of a line (`data-resizing` on the group), the panel follows the pointer
   without delay; with reduced motion asked, it changes size at once. Its
-  content switches at once, between the rail and the open panel.
+  content shows or hides at once.
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
