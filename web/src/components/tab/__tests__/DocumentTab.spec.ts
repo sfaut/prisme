@@ -63,6 +63,14 @@ describe('DocumentTab', () => {
     expect(wrapper.find('.tab-progress').exists()).toBe(false)
   })
 
+  it('shows a still dot, without a bar, before any work', () => {
+    wrapper = mountTab('idle')
+    const dot = wrapper.find('.progress-dot')
+    expect(dot.classes()).toContain('idle')
+    expect(dot.attributes('aria-label')).toBe('Aucune requête')
+    expect(wrapper.find('.tab-progress').exists()).toBe(false)
+  })
+
   it('fills the bar by the completed share, indeterminate when unknown', () => {
     wrapper = mountTab('loading', 0.5)
     expect(wrapper.find('.progress-dot').classes()).toContain('loading')

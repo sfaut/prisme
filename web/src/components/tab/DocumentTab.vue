@@ -15,7 +15,8 @@
     on the bottom edge of the tab: indeterminate (a segment that goes back
     and forth) when the completed share is unknown (`fraction`), green once
     the work has ended, orange once stopped by the user, red on failure,
-    none while it waits for its turn.
+    none while it waits for its turn or before any work (`idle`: a grey,
+    still dot, which keeps the place of the dot in the tab).
     The bar grows by a transform, which the compositor of the browser
     animates alone: a transition of its width, started again by each batch
     of rows, made the page compute its layout and paint at every frame of a
@@ -90,6 +91,7 @@ const emit = defineEmits<{
  * Color of the bar, by progress: that of the action while the work runs.
  */
 const TONES = {
+  idle: null,
   waiting: null,
   executing: 'primary',
   loading: 'primary',
@@ -99,8 +101,8 @@ const TONES = {
 } as const satisfies Record<TabProgress, string | null>
 
 /**
- * Color of the bar: none without progress, nor while the work waits for its
- * turn.
+ * Color of the bar: none without progress, nor before any work, nor while
+ * the work waits for its turn.
  */
 const barTone = computed(() => (props.progress === undefined ? null : TONES[props.progress]))
 
