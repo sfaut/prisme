@@ -2,6 +2,32 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.16.0 (2026-12-01)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.16.0. The object navigator now refreshes itself after a statement that changes the schema, and a `DROP` or a `TRUNCATE TABLE` must name the database of its object: such statements written without it, accepted until now, are refused by default, with a switch per statement in the preferences. Every editor has a name, closed editors stay reopenable for a delay of your choice, the result grid marks the line breaks of its values, and the tabs of the editors and of the results no longer jiggle during a run.
+
+### ✨ New features
+
+- Editor: a `DROP` of a table, an index, a view, a function, a procedure or an event, and a `TRUNCATE TABLE`, are refused when they name their object without its database (`my_db.my_table`), as the current database of the session would resolve it unseen. The refusal gives the reason and how to go around it. **Nom de base obligatoire** (Database name required), in the **Requêtes** (Queries) section of the preferences, has a switch per statement, all on by default; temporary tables are exempt ([#48](https://github.com/sfaut/prisme/issues/48)).
+- Navigator: a statement that creates, alters, drops or renames an object makes the navigator read the catalog of the editor's source again, once the batch is over and no transaction is open. The new catalog replaces the old one at once, so the navigator no longer empties and fills again, with its refresh button too; the icon of the source spins meanwhile ([#51](https://github.com/sfaut/prisme/issues/51)).
+- Editors: a new editor is named after its connection; a name emptied, or made of blanks only, goes back to it, and the blanks of a name are cleaned ([#49](https://github.com/sfaut/prisme/issues/49)).
+- Closed editors: **Purge des éditeurs fermés** (Purge of the closed editors), in the **Éditeur SQL** (SQL editor) section of the preferences, sets how long a closed editor stays reopenable, 1 day by default. The **Rouvrir** (Reopen) menu shows each one on two lines: its name, then its creation, its closing (relative up to yesterday) and the time left before its purge, in the warning color when it is close ([#49](https://github.com/sfaut/prisme/issues/49)).
+- Result grid: each line break of a value (`\r\n`, `\n` or `\r`) draws a ↵ marker, in the discreet style of `NULL`, where the cell showed the lines collapsed into spaces ([#50](https://github.com/sfaut/prisme/issues/50)).
+- Exports: a downloaded or exported file is named `<tab> YYYYMMDD-HHMMSS.<ext>`, a tab without a name giving `Requête 1 20261201-101500.csv` ([#47](https://github.com/sfaut/prisme/issues/47)).
+- Editors: the console of a new editor is closed by default; its state is still kept with each editor.
+
+### 🐞 Bug fixes
+
+- Result tabs: the tabs of the previous batch disappeared when a run was sent, until the server announced the new ones, which made the label of the results flicker. They now stay until the new tabs replace them at once, the pinned ones kept ([#52](https://github.com/sfaut/prisme/issues/52)).
+- Editor tabs: the progress dot disappeared when a batch started before the server announced its queries, and the label of the tab moved. A new editor shows a grey, still dot until its first run, and the tab keeps its width ([#53](https://github.com/sfaut/prisme/issues/53)).
+- Badges: their text is centered vertically.
+
+### ⚙️ Internal improvements
+
+- Dependencies: `sha2` 0.11.1 → 0.11.3, `@lucide/vue` 1.80.0 → 1.84.0, `reka-ui` 2.11.0 → 2.12.0, `@types/node` 24.19.3 → 24.19.4, `eslint` 10.15.0 → 10.16.0, `eslint-config-prettier` 10.1.8 → 10.1.9, `oxlint` and `eslint-plugin-oxlint` 1.95.0 → 1.96.0, `eslint-plugin-vue` 10.12.1 → 10.13.0, `vite` 8.3.8 → 8.4.0, `vitest` 5.1.1 → 5.1.2.
+
 ## v0.15.1 (2026-11-25)
 
 ### 🚀 Launch
