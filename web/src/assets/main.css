@@ -241,8 +241,8 @@
      same. The editor and the results hold it in the browser too
      (`holdMinSize`). Smallest area of the editors: the editor and the
      results, plus the tab bar of the editors, the padding and the gaps.
-     Default and smallest height of the console, the latter its header
-     and three lines. */
+     Default and smallest height of the console: its header and about six
+     lines, then three. */
   --navigator-width: --spacing(100);
   --navigator-min-width: --spacing(67);
   --explorer-width: --spacing(140);
@@ -253,7 +253,7 @@
   --results-min-height: var(--view-min-height);
   --editors-min-height: calc(var(--editor-min-height) + var(--results-min-height) + --spacing(24));
   --pivot-min-height: var(--view-min-height);
-  --console-height: --spacing(73);
+  --console-height: --spacing(50);
   --console-min-height: --spacing(32);
 
   /* Scrollbars: thumb and hovered thumb. */
