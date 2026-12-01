@@ -11,7 +11,8 @@
 //! object navigator) is saved with it (`editor_display.rs`). Closing an editor marks
 //! it as closed (`closed_at`), with everything it holds; it stays reopenable
 //! for the days set in the preferences of the user (1 by default), then it is
-//! purged.
+//! purged. An editor closed with a blank text is deleted at once, results
+//! included.
 //!
 //! Routes:
 //!
@@ -21,7 +22,7 @@
 //! | `POST /api/editors`                      | Creates an empty editor, after the others.              |
 //! | `PUT /api/editors/{id}`                  | Changes the name, the text or the connection (204).     |
 //! | `PUT /api/editors/{id}/display`          | Saves the display of the editor (204).                  |
-//! | `DELETE /api/editors/{id}`               | Closes the editor, reopenable until its purge (204).    |
+//! | `DELETE /api/editors/{id}`               | Closes the editor, reopenable unless blank (204).       |
 //! | `PUT /api/editors/order`                 | Orders the open editors as given (204).                 |
 //! | `GET /api/editors/closed`                | Closed editors not purged yet.                          |
 //! | `POST /api/editors/{id}/reopen`          | Reopens a closed editor (204).                          |
@@ -538,17 +539,38 @@ pub fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<(), Edito
     Ok(())
 }
 
-/// Closes editor `id`: it stays reopenable until its purge. Returns `false`
-/// if it does not exist, is already closed or belongs to another user.
+/// Is this text blank: made only of the characters of `\s` in a JavaScript
+/// regular expression? They are Unicode's white space (`char::is_whitespace`)
+/// without the next line (U+0085), plus the byte order mark (U+FEFF).
+fn is_blank(text: &str) -> bool {
+    text.chars()
+        .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
+}
+
+/// Closes editor `id`: it stays reopenable until its purge. An editor whose
+/// text is blank (`is_blank`) holds nothing worth reopening: it is deleted at
+/// once, with its result tabs. Returns `false` if it does not exist, is
+/// already closed or belongs to another user.
 pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
-    let closed = db.execute(
-        &format!(
-            "UPDATE editors SET closed_at = {NOW}
-             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''"
-        ),
-        params![id, user_id],
-    )?;
-    Ok(closed == 1)
+    let text: Option<String> = db
+        .query_row(
+            "SELECT sql FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+            params![id, user_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let Some(text) = text else {
+        return Ok(false);
+    };
+    if is_blank(&text) {
+        db.execute("DELETE FROM editors WHERE id = ?1", params![id])?;
+    } else {
+        db.execute(
+            &format!("UPDATE editors SET closed_at = {NOW} WHERE id = ?1"),
+            params![id],
+        )?;
+    }
+    Ok(true)
 }
 
 /// Closed editors of the user not purged yet, from the most recent to the
@@ -1066,6 +1088,18 @@ mod tests {
         (db, user_id)
     }
 
+    /// Creates an editor of the user with a text: closing it keeps it reopenable.
+    fn written(db: &Connection, user_id: i64) -> Editor {
+        let editor = create(db, user_id, &NewEditor::default()).unwrap();
+        let changed = EditorUpdate {
+            name: String::new(),
+            sql: "SELECT 1".to_string(),
+            connection_id: None,
+        };
+        assert!(update(db, user_id, editor.id, &changed).unwrap());
+        editor
+    }
+
     #[test]
     fn creates_updates_orders_and_lists_editors() {
         let (db, user_id) = setup();
@@ -1103,7 +1137,7 @@ mod tests {
     #[test]
     fn closes_reopens_and_purges_after_the_retention_of_the_user() {
         let (db, user_id) = setup();
-        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let editor = written(&db, user_id);
         assert!(close(&db, user_id, editor.id).unwrap());
         assert!(list_open(&db, user_id).unwrap().is_empty());
         assert_eq!(closed_recently(&db, user_id).unwrap().len(), 1);
@@ -1134,6 +1168,48 @@ mod tests {
     }
 
     #[test]
+    fn a_blank_text_is_made_of_the_characters_of_backslash_s() {
+        assert!(is_blank(""));
+        assert!(is_blank(
+            " \t\n\r\u{b}\u{c}\u{a0}\u{1680}\u{200a}\u{202f}\u{205f}\u{feff}"
+        ));
+        assert!(!is_blank(" SELECT 1 "));
+        // Neither the next line (U+0085) nor the zero width space (U+200B) are in `\s`.
+        assert!(!is_blank("\u{85}"));
+        assert!(!is_blank("\u{200b}"));
+    }
+
+    #[test]
+    fn deletes_an_editor_closed_with_a_blank_text_and_its_results() {
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let changed = EditorUpdate {
+            name: String::new(),
+            sql: " \n\t\r\u{b}\u{c}\u{a0}\u{2003}\u{2028}\u{3000}\u{feff}".to_string(),
+            connection_id: None,
+        };
+        assert!(update(&db, user_id, editor.id, &changed).unwrap());
+        db.execute(
+            "INSERT INTO result_tabs (editor_id, query, sql) VALUES (?1, 0, 'SELECT 1')",
+            params![editor.id],
+        )
+        .unwrap();
+
+        // Another user closes nothing.
+        let other = store::ensure_user(&db, "other@example.com").unwrap();
+        assert!(!close(&db, other, editor.id).unwrap());
+
+        assert!(close(&db, user_id, editor.id).unwrap());
+        assert!(list_open(&db, user_id).unwrap().is_empty());
+        assert!(closed_recently(&db, user_id).unwrap().is_empty());
+        assert!(!reopen(&db, user_id, editor.id).unwrap());
+        let tabs: i64 = db
+            .query_row("SELECT COUNT(*) FROM result_tabs", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(tabs, 0);
+    }
+
+    #[test]
     fn keeps_a_closed_editor_for_the_retention_set_by_its_user() {
         let (db, user_id) = setup();
         let other = store::ensure_user(&db, "other@example.com").unwrap();
@@ -1142,8 +1218,8 @@ mod tests {
             params![user_id],
         )
         .unwrap();
-        let mine = create(&db, user_id, &NewEditor::default()).unwrap();
-        let theirs = create(&db, other, &NewEditor::default()).unwrap();
+        let mine = written(&db, user_id);
+        let theirs = written(&db, other);
         assert!(close(&db, user_id, mine.id).unwrap());
         assert!(close(&db, other, theirs.id).unwrap());
         db.execute(
@@ -1160,7 +1236,7 @@ mod tests {
     #[test]
     fn keeps_the_display_of_an_editor_through_its_reopening() {
         let (db, user_id) = setup();
-        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let editor = written(&db, user_id);
         assert_eq!(list_open(&db, user_id).unwrap()[0].display, None);
 
         let panel = |open, size| Panel { open, size };

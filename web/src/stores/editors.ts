@@ -279,9 +279,10 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Closes an editor (can be reopened for 24 hours); its display, saved with
-   * it, comes back when it is reopened. Its neighbour becomes active. The
-   * last editor closed is replaced by an empty editor.
+   * Closes an editor (can be reopened until its purge); its display, saved
+   * with it, comes back when it is reopened. The server deletes at once an
+   * editor whose text is blank, with its results. Its neighbour becomes
+   * active. The last editor closed is replaced by an empty editor.
    *
    * @param id Id of the editor.
    */

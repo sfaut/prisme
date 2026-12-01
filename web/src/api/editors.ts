@@ -61,7 +61,8 @@ export async function saveEditorDisplay(
 }
 
 /**
- * Closes an editor: it can be reopened for 24 hours.
+ * Closes an editor: it can be reopened until its purge, unless its text is
+ * blank (the server then deletes it at once, with its results).
  *
  * @param id Id of the editor.
  */
