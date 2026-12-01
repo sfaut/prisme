@@ -18,13 +18,18 @@
   A change of size that does not come from a drag animates quickly (folding,
   unfolding, the panel that fills taking or giving the room, a key on a
   line), with Tailwind's default duration and curve: the three parts of
-  `flex` interpolate, a growth going from 1 to 0 included. During the drag
+  `flex` interpolate, a growth going from 1 to 0 included, and the smallest
+  size held, which comes back with the unfolding. During the drag
   of a line (`data-resizing` on the group), the panel follows the pointer
-  without delay; with reduced motion asked, it changes size at once. Its
-  content shows or hides at once.
+  without delay, except while a panel of the group folds or unfolds
+  (`data-folding` on the panel and on the group, from the change to the end
+  of its transition): all the panels of the group then animate, as for a
+  button, and the line glides to its place. With
+  reduced motion asked, it changes size at once. Its content shows or hides
+  at once.
 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { type SplitPanelEntry, useSplitGroup } from './splitLayout'
 
@@ -98,6 +103,35 @@ const style = computed(() => {
   return { flex: `0 1 ${basis}`, ...min }
 })
 
+/**
+ * Is the panel folding or unfolding, until the end of its transition? The
+ * whole group then animates, during the drag of a line too.
+ */
+const folding = ref(false)
+
+watch(
+  () => folded.value && props.foldedSize !== undefined,
+  () => {
+    // Without motion, no transition would end to clear the mark.
+    folding.value = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  },
+)
+
+/**
+ * Ends the folding or unfolding once a transition of the panel itself ends.
+ * A fold always changes the growth or the shrink of `flex`: a transition
+ * always runs, and ends or is cancelled.
+ *
+ * @param event End or cancel of a transition, maybe of a descendant.
+ */
+function onTransitionDone(event: TransitionEvent): void {
+  if (event.target === event.currentTarget) {
+    folding.value = false
+  }
+}
+
+watch(folding, (value) => group.folding(entry, value))
+
 const entry: SplitPanelEntry = {
   id: () => props.id,
   element: () => element.value,
@@ -123,11 +157,22 @@ const entry: SplitPanelEntry = {
 }
 
 onMounted(() => group.register(entry))
-onBeforeUnmount(() => group.unregister(entry))
+onBeforeUnmount(() => {
+  group.folding(entry, false)
+  group.unregister(entry)
+})
 </script>
 
 <template>
-  <div :id="id" ref="element" class="split-panel" :style="style">
+  <div
+    :id="id"
+    ref="element"
+    class="split-panel"
+    :style="style"
+    :data-folding="folding || undefined"
+    @transitionend="onTransitionDone"
+    @transitioncancel="onTransitionDone"
+  >
     <slot />
   </div>
 </template>
@@ -135,12 +180,15 @@ onBeforeUnmount(() => group.unregister(entry))
 <style scoped>
 .split-panel {
   overflow: auto;
-  transition-property: flex-grow, flex-shrink, flex-basis;
+  /* The smallest size too: held open (`holdMinSize`), it comes back with the
+     unfolding, which it would otherwise make jump. */
+  transition-property: flex-grow, flex-shrink, flex-basis, min-block-size, min-inline-size;
   transition-duration: var(--default-transition-duration);
   transition-timing-function: var(--default-transition-timing-function);
 }
 
-[data-resizing] > .split-panel {
+/* A drag animates the panels only while one of them folds or unfolds. */
+[data-resizing]:not([data-folding]) > .split-panel {
   transition: none;
 }
 

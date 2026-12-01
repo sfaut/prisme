@@ -123,6 +123,12 @@ export interface SplitGroupContext {
    * without a transition (`data-resizing` on the group).
    */
   resizing: (value: boolean) => void
+  /**
+   * Starts or ends the folding or unfolding of a panel: until all have
+   * ended, the group is marked `data-folding`, and its panels animate during
+   * the drag of a line too.
+   */
+  folding: (panel: SplitPanelEntry, value: boolean) => void
 }
 
 /**

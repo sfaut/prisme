@@ -100,6 +100,43 @@ describe('SplitPanel', () => {
     expect(group.attributes('data-resizing')).toBeUndefined()
   })
 
+  it('marks itself and its group folding or unfolding until the end of its own transition', async () => {
+    const folded = ref(false)
+    const Group = defineComponent({
+      setup: () => () =>
+        h(SplitGroup, { direction: 'vertical' }, () =>
+          h(SplitPanel, { id: 'panel', folded: folded.value, foldedSize: '0px' }, () =>
+            h('div', { class: 'child' }),
+          ),
+        ),
+    })
+    wrapper = mount(Group, { attachTo: document.body })
+    const panel = wrapper.find('#panel')
+    const group = wrapper.find('.split-group')
+    expect(panel.attributes('data-folding')).toBeUndefined()
+
+    folded.value = true
+    await nextTick()
+    expect(panel.attributes('data-folding')).toBe('true')
+    // The whole group animates while it folds.
+    expect(group.attributes('data-folding')).toBe('true')
+    // The end of a transition of its content does not count.
+    wrapper.find('.child').element.dispatchEvent(new Event('transitionend', { bubbles: true }))
+    await nextTick()
+    expect(panel.attributes('data-folding')).toBe('true')
+    panel.element.dispatchEvent(new Event('transitionend'))
+    await nextTick()
+    expect(panel.attributes('data-folding')).toBeUndefined()
+    expect(group.attributes('data-folding')).toBeUndefined()
+
+    folded.value = false
+    await nextTick()
+    expect(panel.attributes('data-folding')).toBe('true')
+    panel.element.dispatchEvent(new Event('transitioncancel'))
+    await nextTick()
+    expect(panel.attributes('data-folding')).toBeUndefined()
+  })
+
   it('ends the drag of a line removed while it is dragged', async () => {
     const shown = ref(true)
     const Group = defineComponent({
