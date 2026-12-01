@@ -230,9 +230,9 @@
   --split-hit-margin-coarse: --spacing(5);
 
   /* Splitters of the layout (`split/`), whose panels take these lengths
-     as they are: default width of the object navigator and of the data
-     explorer, and one smallest width for both, where the title of their
-     header ends in an ellipsis beside its buttons; smallest
+     as they are: default and smallest width of a side panel (the object
+     navigator, the data explorer; narrower, the title of its header ends
+     in an ellipsis beside its buttons); smallest
      width of the area of the editors, enough for the header of the editor
      on one line (title and buttons). A closed panel takes no room. One
      smallest height for the three panels of the view of an editor, below
@@ -249,10 +249,8 @@
      the editors, the padding and the gaps.
      Default and smallest height of the console: its header and about six
      lines, then three. */
-  --navigator-width: --spacing(100);
-  --navigator-min-width: --spacing(67);
-  --explorer-width: --spacing(140);
-  --explorer-min-width: var(--navigator-min-width);
+  --side-panel-width: --spacing(100);
+  --side-panel-min-width: --spacing(67);
   --editors-min-width: --spacing(244);
   --view-min-height: round(
     up,
