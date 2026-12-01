@@ -134,12 +134,6 @@ export function useSplitGroup(component: string): SplitGroupContext {
 export const KEY_STEPS = 4
 
 /**
- * Move of a line, in pixels, beyond any room: towards the largest size of its
- * panel. Small enough for the sums of pixels to stay exact.
- */
-export const FAR = 1e7
-
-/**
  * A panel at the start of a drag, its lengths in pixels.
  */
 export interface DragPanel {
@@ -173,6 +167,12 @@ export interface DragStart {
    * Room the panel that fills can give: its size beyond its smallest one.
    */
   fillRoom: number
+  /**
+   * Panel that fills, when it folds: pushed below its smallest size, it
+   * folds in turn. `null` without a panel that fills, or when it does not
+   * fold.
+   */
+  fill: DragPanel | null
 }
 
 /**
@@ -188,6 +188,10 @@ export interface DragResult {
    * Is the panel folded?
    */
   folded: boolean
+  /**
+   * Has the move folded the panel that fills?
+   */
+  fillFolded: boolean
 }
 
 /**
@@ -203,25 +207,35 @@ const EPSILON = 1e-6
  *
  * Below its smallest size, the panel folds past half the way to its folded
  * size, and stops at its smallest size before. It takes its room from the
- * panel that fills, down to the smallest size of that one, and stops there.
+ * panel that fills, down to the smallest size of that one, and stops there;
+ * a panel that fills and folds (`fill`) folds the same way, past half the
+ * way below its smallest size, and gives then all its room.
  *
  * @param start State of the group at the start of the drag.
  * @param delta Move of the line, in pixels.
  */
 export function dragSizes(start: DragStart, delta: number): DragResult {
-  const { target } = start
+  const { target, fill } = start
   const from = target.isFolded ? (target.folded ?? 0) : target.size
   let wanted = from + delta
   if (wanted < target.min - EPSILON) {
     if (target.folded !== null && wanted < (target.min + target.folded) / 2) {
-      return { size: null, folded: true }
+      return { size: null, folded: true, fillFolded: false }
     }
     wanted = target.min
   }
-  wanted = Math.min(wanted, from + start.fillRoom)
+  const largest = from + start.fillRoom
+  if (fill !== null && fill.folded !== null && !fill.isFolded) {
+    // What the panel that fills would keep, pushed below its smallest size.
+    const fillLeft = fill.min - (wanted - largest)
+    if (fillLeft < (fill.min + fill.folded) / 2) {
+      return { size: largest + fill.min - fill.folded, folded: false, fillFolded: true }
+    }
+  }
+  wanted = Math.min(wanted, largest)
   // Too little room to open the panel at its smallest size: it stays folded.
   if (wanted < target.min - EPSILON) {
-    return { size: null, folded: true }
+    return { size: null, folded: true, fillFolded: false }
   }
-  return { size: wanted, folded: false }
+  return { size: wanted, folded: false, fillFolded: false }
 }

@@ -3,9 +3,13 @@
   two panels of a group: it resizes the panel it controls (`controls`), next
   to it, and the panel that fills the group takes the rest. The pointer grabs
   it a few steps around the line, and the line follows it, captured, until it
-  is released; the size is kept then, as shown, without rounding. Keys, as the "window splitter" pattern
+  is released; the size is kept then, as shown, without rounding. A panel
+  that fills and folds (the editor), pushed past half the way below its
+  smallest size, folds (`dragSizes`); the panel of the line then keeps the
+  size it had. Keys, as the "window splitter" pattern
   of WAI-ARIA: the arrows move the line by a `rem`, Home and End give the
-  panel its smallest and its largest size, Enter does what the double click
+  panel its smallest and its largest size, the panel that fills left open,
+  Enter does what the double click
   does (`activate`: fold, unfold, or default width, as the parent decides).
   A grip marks the middle of the line, unless the parent leaves it out
   (`grip`). The panels that share the room of the panel that fills keep the
@@ -22,7 +26,6 @@ import {
   type DragPanel,
   type DragResult,
   type DragStart,
-  FAR,
   KEY_STEPS,
   type SplitPanelEntry,
   dragSizes,
@@ -83,6 +86,10 @@ const orientation = computed(() => (group.direction() === 'horizontal' ? 'vertic
 interface Move {
   start: DragStart
   target: SplitPanelEntry
+  /**
+   * Panel that fills, when it folds.
+   */
+  fill: SplitPanelEntry | null
   /**
    * Is the panel of the line before it? The line then grows it towards the
    * end of the group.
@@ -162,12 +169,15 @@ function begin(pointer: number): Move | null {
       : panels.some((panel) => panel.isFill())
         ? 0
         : group.freeRoom()
+  const foldingFill = fill !== undefined && fill.foldedSize() !== undefined ? fill : null
   return {
     start: {
       target: dragPanel(target),
       fillRoom: Math.max(0, fillRoom),
+      fill: foldingFill === null ? null : dragPanel(foldingFill),
     },
     target,
+    fill: foldingFill,
     targetBefore,
     pointer,
     result: null,
@@ -190,7 +200,8 @@ function freezeShared(): void {
 }
 
 /**
- * Shows the size of a move of the line, folding or unfolding its panel.
+ * Shows the size of a move of the line, folding or unfolding its panel and
+ * the panel that fills.
  *
  * @param current Move under way.
  * @param delta Move of the line towards the room of the panel that fills.
@@ -205,6 +216,10 @@ function show(current: Move, delta: number): void {
   if (result.folded !== current.target.isFolded()) {
     current.target.fold(result.folded)
   }
+  const { fill } = current
+  if (fill !== null && result.fillFolded !== fill.isFolded()) {
+    fill.fold(result.fillFolded)
+  }
   current.target.showSize(result.size)
 }
 
@@ -218,7 +233,8 @@ function keep(current: Move): void {
   if (result === null) {
     return
   }
-  if (result.size === null) {
+  // Folded, or beside the panel that fills folded: the size kept stays.
+  if (result.size === null || result.fillFolded) {
     target.showSize(null)
   } else if (start.target.isFolded || Math.abs(result.size - start.target.size) > 1e-6) {
     target.keepSize(result.size)
@@ -317,7 +333,7 @@ function onKeyDown(event: KeyboardEvent): void {
     event.key === 'Home'
       ? start.target.min - from
       : event.key === 'End'
-        ? FAR
+        ? start.fillRoom
         : (event.key === forward ? sign : -sign) * KEY_STEPS * group.measure('var(--spacing)')
   show(current, delta)
   keep(current)
@@ -333,7 +349,7 @@ function readValues(): void {
     return
   }
   const { start } = current
-  const largest = dragSizes(start, FAR).size
+  const largest = dragSizes(start, start.fillRoom).size
   values.value = {
     now: Math.round(start.target.isFolded ? 0 : start.target.size),
     min: Math.round(start.target.min),

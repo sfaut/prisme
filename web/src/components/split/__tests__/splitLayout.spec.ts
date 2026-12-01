@@ -15,12 +15,13 @@ const panel = (size: number, min = 201, folded: number | null = 24): DragPanel =
 const start = (overrides: Partial<DragStart> = {}): DragStart => ({
   target: panel(300),
   fillRoom: 100,
+  fill: null,
   ...overrides,
 })
 
 describe('dragSizes', () => {
   it('follows the move exactly, without rounding', () => {
-    expect(dragSizes(start(), 31)).toEqual({ size: 331, folded: false })
+    expect(dragSizes(start(), 31)).toEqual({ size: 331, folded: false, fillFolded: false })
     // A move of a pixel of a screen at 125 %, 0.8 pixel of CSS.
     expect(dragSizes(start(), 0.8).size).toBeCloseTo(300.8)
   })
@@ -31,18 +32,32 @@ describe('dragSizes', () => {
 
   it('stops at the smallest size, then folds past half the way', () => {
     // Half the way between 201 and 24: 112.5.
-    expect(dragSizes(start(), -150)).toEqual({ size: 201, folded: false })
-    expect(dragSizes(start(), -200)).toEqual({ size: null, folded: true })
+    expect(dragSizes(start(), -150)).toEqual({ size: 201, folded: false, fillFolded: false })
+    expect(dragSizes(start(), -200)).toEqual({ size: null, folded: true, fillFolded: false })
   })
 
   it('unfolds past half the way, at its smallest size', () => {
     const folded = start({ target: { ...panel(24), isFolded: true }, fillRoom: 300 })
-    expect(dragSizes(folded, 80)).toEqual({ size: null, folded: true })
-    expect(dragSizes(folded, 100)).toEqual({ size: 201, folded: false })
+    expect(dragSizes(folded, 80)).toEqual({ size: null, folded: true, fillFolded: false })
+    expect(dragSizes(folded, 100)).toEqual({ size: 201, folded: false, fillFolded: false })
   })
 
   it('stays folded without room for its smallest size', () => {
     const folded = start({ target: { ...panel(24), isFolded: true }, fillRoom: 50 })
-    expect(dragSizes(folded, 200)).toEqual({ size: null, folded: true })
+    expect(dragSizes(folded, 200)).toEqual({ size: null, folded: true, fillFolded: false })
+  })
+
+  it('folds the panel that fills past half the way below its smallest size', () => {
+    // The panel that fills: 301, at least 201, folded in 0; half the way: 100.5.
+    const pushed = start({ fill: panel(301, 201, 0) })
+    expect(dragSizes(pushed, 100)).toEqual({ size: 400, folded: false, fillFolded: false })
+    expect(dragSizes(pushed, 190)).toEqual({ size: 400, folded: false, fillFolded: false })
+    // It gives then all its room: the 100 beyond its smallest size, and the 201.
+    expect(dragSizes(pushed, 201)).toEqual({ size: 601, folded: false, fillFolded: true })
+  })
+
+  it('leaves the panel that fills open when it does not fold', () => {
+    const pushed = start({ fill: panel(301, 201, null) })
+    expect(dragSizes(pushed, 1000)).toEqual({ size: 400, folded: false, fillFolded: false })
   })
 })
