@@ -277,9 +277,9 @@ The interface is built in lengths relative to the root, `:root` being fixed: ste
 
 | Dependency | API in pixels | Variables | Where |
 |---|---|---|---|
-| `reka-ui` 2.11.0 | `side-offset` of the menus and lists (a number, passed to Floating UI). | `--popup-offset` | `UiSelect.vue`, `UiDropdownMenu.vue`, `PivotLayoutPopover.vue` |
-| `reka-ui` 2.11.0 | `estimate-size` of `TreeVirtualizer` (built on `@tanstack/vue-virtual`): height of a line of the tree, to turn the scroll position (in pixels) into the lines to draw. | `--row-height` | `NavigatorPanel.vue` |
-| `reka-ui` 2.11.0 | `estimate-size` of `ListboxVirtualizer`, on the same library: height of a value of a list. | `--row-height` | `PivotFilterValues.vue` |
+| `reka-ui` 2.12.0 | `side-offset` of the menus and lists (a number, passed to Floating UI). | `--popup-offset` | `UiSelect.vue`, `UiDropdownMenu.vue`, `PivotLayoutPopover.vue` |
+| `reka-ui` 2.12.0 | `estimate-size` of `TreeVirtualizer` (built on `@tanstack/vue-virtual`): height of a line of the tree, to turn the scroll position (in pixels) into the lines to draw. | `--row-height` | `NavigatorPanel.vue` |
+| `reka-ui` 2.12.0 | `estimate-size` of `ListboxVirtualizer`, on the same library: height of a value of a list. | `--row-height` | `PivotFilterValues.vue` |
 
 The pointer and the scroll position also give pixels. A column of the grid resized with the mouse converts its width into `rem` once, at the time of the drag (`resizedWidth` in `resultGrid.ts`). The result grid turns its scroll position into the rows to draw with the height of a row, read once (`--grid-row-height`, `drawnRange` in `resultGrid.ts`), and places these rows itself in CSS (`calc(var(--grid-row-height) * n)`). The pivot table of the Pivoteur does the same on both axes, with the height of a row of the grid and the widths of its columns of labels (`--grid-row-height`, `--pivot-label-width`, `--pivot-level-width`, in `PivotGrid.vue`). The default width of each of its columns of values is a number of steps of `--spacing`, computed from the lengths of its texts with the width of a character, the room beside the text and the bounds of the estimate of the result grid (`--grid-char-width`, an `em` of the font of the table, which is that of the root, `--grid-cell-room`, `--grid-column-min-width`, `--grid-estimated-max-width`; `defaultSteps` in `pivotWidths.ts`). A width given to one of its columns is a number of steps of `--spacing`: a drag or a fit converts the pixels into steps with the length of a step and the bounds of the grid, read once (`--spacing`, `--grid-column-min-width`, `--grid-fitted-max-width`), and the table draws them in CSS (`calc(var(--spacing) * n)`).
 
@@ -1016,8 +1016,8 @@ Most dependencies accept any compatible version (`^` in `web/package.json`, the 
 | `sqlparser` | `=0.64.0` | `crates/dialects/src/mysql_parser.rs` takes over methods of `MySqlDialect` written for this version, to parse the compound time units of MySQL and MariaDB (`YEAR_MONTH`...). An upgrade compares them first (see its module comment and [V1.md](V1.md), section 3.2). |
 | `prettier` | `3.10.1` | Exact version, as Prettier recommends: a new version, even a patch, can format differently, and the CI checks the formatting. |
 | `typescript` | `~6.0.0` | TypeScript does not follow semantic versioning: a minor version can add type errors. `typescript-eslint` also requires a version below 6.1. |
-| `oxlint`, `eslint-plugin-oxlint` | `~1.95.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |
-| `eslint-plugin-vue` | `~10.12.1` | A minor version can report more errors (new rules, rule fixes, as ESLint's versioning policy allows). |
+| `oxlint`, `eslint-plugin-oxlint` | `~1.96.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |
+| `eslint-plugin-vue` | `~10.13.0` | A minor version can report more errors (new rules, rule fixes, as ESLint's versioning policy allows). |
 | `@types/node` | `^24` | The types follow Node 24, the version of the TypeScript configuration (`@tsconfig/node24`) and of `engines` (`web/package.json`): the types of Node 26 would offer APIs that Node 24 lacks. |
 
 The constraints with `~` and the exact Prettier version come from the Vue project template (`create-vue`).
@@ -1028,7 +1028,7 @@ Before each release, the dependencies go to their latest version, major versions
 
 | Dependency | Version kept | Version tried | Cause | Date |
 |---|---|---|---|---|
-| `typescript` | 6.0 | 7.0.2 | TypeScript 7, rewritten in Go, no longer provides the JavaScript API of the compiler. `vue-tsc` 3.3.11 crashes on start (`ERR_PACKAGE_PATH_NOT_EXPORTED: ./lib/tsc`), its support comes with Vue Language Tools v4 ([language-tools #5381](https://github.com/vuejs/language-tools/issues/5381)). `typescript-eslint` requires TypeScript `>=4.8.4 <6.1.0` ([typescript-eslint #12518](https://github.com/typescript-eslint/typescript-eslint/issues/12518)). Both expect TypeScript 7.1. 7.0.2, still the latest version on 2026-11-25, not tried again. | 2026-10-20 |
+| `typescript` | 6.0 | 7.0.2 | TypeScript 7, rewritten in Go, no longer provides the JavaScript API of the compiler. `vue-tsc` 3.3.11 crashes on start (`ERR_PACKAGE_PATH_NOT_EXPORTED: ./lib/tsc`), its support comes with Vue Language Tools v4 ([language-tools #5381](https://github.com/vuejs/language-tools/issues/5381)). `typescript-eslint` requires TypeScript `>=4.8.4 <6.1.0` ([typescript-eslint #12518](https://github.com/typescript-eslint/typescript-eslint/issues/12518)). Both expect TypeScript 7.1. 7.0.2, still the latest version on 2026-12-01, not tried again. | 2026-10-20 |
 
 The versions fixed on purpose, for another reason than a failed upgrade, are in "Pinned versions".
 
@@ -1040,8 +1040,7 @@ An entry gives the package and its version, the advisory, the path of the depend
 
 | Package | Advisory | Path | Exposure | Date |
 |---|---|---|---|---|
-| `minimatch` 10.2.6 | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (moderate): denial of service through the amplification of glob parts. Patched in 11.0.1, a major version that its dependents do not accept. | `editorconfig` 3.0.2 and `glob` 13.0.7, through `js-beautify` 2.0.3 and `@vue/test-utils` 2.6.0, their latest versions. Both require `^10`. `eslint` 10.15.0 and `@eslint/config-array` 0.23.6 have taken the patched 11.0.8 since 2026-11-16, `@typescript-eslint/typescript-estree` 8.73.0 (through `typescript-eslint` and `@vitest/eslint-plugin`) since 2026-11-20. | Development tools only, on the patterns of the repository's own configuration. Nothing reaches the executable: `npm audit --omit=dev` finds no vulnerability. | 2026-11-02 |
-| `glob` 13.0.7 | [GHSA-3g3m-2fjr-6pw4](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4) (moderate): a cancellation by `AbortSignal` lets the traversal of the file system go on after its timeout. Patched in 14.0.2, a major version that its dependent does not accept. | `js-beautify` 2.0.3, its latest version, through `@vue/test-utils` 2.6.0, requires `^13.0.6`. | Same as `minimatch`: the formatting of the test tools, outside the executable. | 2026-11-02 |
+| `minimatch` 10.2.6 | [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (moderate): denial of service through the amplification of glob parts. Patched in 11.0.1, a major version that its dependents do not accept. | `editorconfig` 3.0.2 and `glob` 13.0.7, through `js-beautify` 2.0.3 and `@vue/test-utils` 2.6.0, their latest versions. Both require `^10`. `editorconfig` 4.0.2 takes the patched `~11.0.5`, but `js-beautify` 2.0.3 requires `editorconfig` `^3.0.2`. `eslint` 10.16.0 and `@eslint/config-array` 0.23.7 have taken the patched 11.0.8 since 2026-11-16, `@typescript-eslint/typescript-estree` 8.74.0 (through `typescript-eslint` and `@vitest/eslint-plugin`) since 2026-11-20. | Development tools only, on the patterns of the repository's own configuration. Nothing reaches the executable: `npm audit --omit=dev` finds no vulnerability. | 2026-11-02 |
 
 ## Workarounds
 
