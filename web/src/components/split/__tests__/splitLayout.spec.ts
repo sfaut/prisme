@@ -47,6 +47,16 @@ describe('dragSizes', () => {
     expect(dragSizes(folded, 200)).toEqual({ size: null, folded: true, fillFolded: false })
   })
 
+  it('never jumps from a size under its smallest one', () => {
+    // Shown at 150, under its smallest size of 201: half the way to 24 is 87.
+    const shrunk = start({ target: panel(150) })
+    expect(dragSizes(shrunk, 1)).toEqual({ size: 151, folded: false, fillFolded: false })
+    expect(dragSizes(shrunk, -50)).toEqual({ size: 150, folded: false, fillFolded: false })
+    expect(dragSizes(shrunk, -70)).toEqual({ size: null, folded: true, fillFolded: false })
+    // Without room to grow, it stays open at the size it shows.
+    expect(dragSizes(start({ target: panel(150), fillRoom: 0 }), 30).size).toBe(150)
+  })
+
   it('folds the panel that fills past half the way below its smallest size', () => {
     // The panel that fills: 301, at least 201, folded in 0; half the way: 100.5.
     const pushed = start({ fill: panel(301, 201, 0) })
