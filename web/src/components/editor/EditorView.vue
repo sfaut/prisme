@@ -1190,6 +1190,7 @@ defineExpose({
       :folded="!panels.pivot.open"
       :fill="fillPanel === 'pivot'"
       min-size="var(--pivot-min-height)"
+      hold-min-size
       folded-size="0px"
       class="flex flex-col"
       @update:folded="setFolded('pivot', $event)"
