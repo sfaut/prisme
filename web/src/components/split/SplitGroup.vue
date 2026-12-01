@@ -11,19 +11,34 @@
   growth follows the transition of the panels (`SplitPanel.vue`), so that
   the room and the last panel share the height continuously while it folds.
   During the drag of a line, the group is marked `data-resizing`: the
-  panels and the room change size without a transition.
+  panels and the room change size without a transition. Its strategy
+  (`strategy`, `fill` by default) says where the room a line gives or takes
+  goes: to the panel that fills, or to all the open panels beyond the line,
+  in proportion to their sizes.
 -->
 <script setup lang="ts">
 import { provide, ref, useTemplateRef } from 'vue'
 
-import { SPLIT_GROUP, type SplitDirection, type SplitPanelEntry } from './splitLayout'
+import {
+  SPLIT_GROUP,
+  type SplitDirection,
+  type SplitPanelEntry,
+  type SplitStrategy,
+} from './splitLayout'
 
-const props = defineProps<{
-  /**
-   * Panels side by side (`horizontal`) or one above the other (`vertical`).
-   */
-  direction: SplitDirection
-}>()
+const props = withDefaults(
+  defineProps<{
+    /**
+     * Panels side by side (`horizontal`) or one above the other (`vertical`).
+     */
+    direction: SplitDirection
+    /**
+     * Where the room a line gives or takes goes (`SplitStrategy`).
+     */
+    strategy?: SplitStrategy
+  }>(),
+  { strategy: 'fill' },
+)
 
 /**
  * Element of the group.
@@ -58,6 +73,7 @@ function length(element: Element): number {
 
 provide(SPLIT_GROUP, {
   direction: () => props.direction,
+  strategy: () => props.strategy,
   panels: () =>
     entries
       .filter((entry) => entry.element() !== null)

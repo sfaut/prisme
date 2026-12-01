@@ -931,7 +931,7 @@ defineExpose({
 </script>
 
 <template>
-  <split-group direction="vertical" class="min-h-0 flex-1">
+  <split-group direction="vertical" strategy="proportional" class="min-h-0 flex-1">
     <!--
       Top panel: the header (title, buttons, state of the transaction), the
       banners of the session, then the editor, which takes the remaining

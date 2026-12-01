@@ -16,7 +16,11 @@
   size they show as the line starts moving: only the panel of the line and
   the panel that fills change, and the line follows the pointer. A line
   removed during its drag (the line of a panel the drag folds, which goes
-  with it) ends the drag as a release would.
+  with it) ends the drag as a release would. In a group of strategy
+  `proportional`, the room comes from, or goes to, all the open panels
+  beyond the line, in proportion to their sizes (`shareSizes`): each one
+  stops at its smallest size, then the panel that fills folds as above;
+  the panels that do not fill keep the size they show at the release.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
@@ -29,6 +33,7 @@ import {
   KEY_STEPS,
   type SplitPanelEntry,
   dragSizes,
+  shareSizes,
   useSplitGroup,
 } from './splitLayout'
 
@@ -90,6 +95,11 @@ interface Move {
    * Panel that fills, when it folds.
    */
   fill: SplitPanelEntry | null
+  /**
+   * Open panels beyond the line that share the room (strategy
+   * `proportional`), with their state at the start; empty otherwise.
+   */
+  others: { entry: SplitPanelEntry; start: DragPanel }[]
   /**
    * Is the panel of the line before it? The line then grows it towards the
    * end of the group.
@@ -163,12 +173,22 @@ function begin(pointer: number): Move | null {
   }
   // The panel that fills gives its room; without one, the room left free.
   const fill = beyond.find((panel) => panel.isFill())
+  // Proportional, beside a panel that fills: all the open panels beyond the
+  // line give their room, each one down to its smallest size.
+  const others =
+    group.strategy() === 'proportional' && fill !== undefined
+      ? beyond
+          .filter((panel) => !panel.isFolded())
+          .map((entry) => ({ entry, start: dragPanel(entry) }))
+      : []
   const fillRoom =
-    fill !== undefined
-      ? length(fill.element()!) - minLength(fill)
-      : panels.some((panel) => panel.isFill())
-        ? 0
-        : group.freeRoom()
+    others.length > 0
+      ? others.reduce((sum, { start }) => sum + Math.max(0, start.size - start.min), 0)
+      : fill !== undefined
+        ? length(fill.element()!) - minLength(fill)
+        : panels.some((panel) => panel.isFill())
+          ? 0
+          : group.freeRoom()
   const foldingFill = fill !== undefined && fill.foldedSize() !== undefined ? fill : null
   return {
     start: {
@@ -178,6 +198,7 @@ function begin(pointer: number): Move | null {
     },
     target,
     fill: foldingFill,
+    others,
     targetBefore,
     pointer,
     result: null,
@@ -221,6 +242,42 @@ function show(current: Move, delta: number): void {
     fill.fold(result.fillFolded)
   }
   current.target.showSize(result.size)
+  showOthers(current, result)
+}
+
+/**
+ * Sizes of the panels that share the room (strategy `proportional`) after a
+ * move: in proportion to their sizes, or all at their smallest size once the
+ * move folds the panel that fills.
+ *
+ * @param current Move under way.
+ * @param result Size and fold of the panel of the line.
+ */
+function otherSizes(current: Move, result: DragResult): number[] {
+  const starts = current.others.map(({ start }) => start)
+  if (result.fillFolded) {
+    return starts.map((start) => Math.min(start.min, start.size))
+  }
+  const { target } = current.start
+  const from = target.isFolded ? (target.folded ?? 0) : target.size
+  const to = result.size ?? target.folded ?? 0
+  return shareSizes(starts, to - from)
+}
+
+/**
+ * Shows the sizes of the panels that share the room, but the panel that
+ * fills, which takes what they leave.
+ *
+ * @param current Move under way.
+ * @param result Size and fold of the panel of the line.
+ */
+function showOthers(current: Move, result: DragResult): void {
+  const sizes = otherSizes(current, result)
+  current.others.forEach(({ entry }, index) => {
+    if (!entry.isFill()) {
+      entry.showSize(sizes[index]!)
+    }
+  })
 }
 
 /**
@@ -233,6 +290,18 @@ function keep(current: Move): void {
   if (result === null) {
     return
   }
+  // The panels that share the room keep the size they show, when it changed.
+  const sizes = otherSizes(current, result)
+  current.others.forEach(({ entry, start: other }, index) => {
+    if (entry.isFill()) {
+      return
+    }
+    if (Math.abs(sizes[index]! - other.size) > 1e-6) {
+      entry.keepSize(sizes[index]!)
+    } else {
+      entry.showSize(null)
+    }
+  })
   // Folded, or beside the panel that fills folded: the size kept stays.
   if (result.size === null || result.fillFolded) {
     target.showSize(null)

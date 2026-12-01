@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type DragPanel, type DragStart, dragSizes } from '../splitLayout'
+import { type DragPanel, type DragStart, dragSizes, shareSizes } from '../splitLayout'
 
 /**
  * A panel of 300 pixels, at least 201, folded in 24.
@@ -69,5 +69,29 @@ describe('dragSizes', () => {
   it('leaves the panel that fills open when it does not fold', () => {
     const pushed = start({ fill: panel(301, 201, null) })
     expect(dragSizes(pushed, 1000)).toEqual({ size: 400, folded: false, fillFolded: false })
+  })
+})
+
+describe('shareSizes', () => {
+  it('takes the room in proportion to the sizes', () => {
+    expect(shareSizes([panel(600, 100), panel(300, 100)], 90)).toEqual([540, 270])
+  })
+
+  it('gives the room back in proportion to the sizes', () => {
+    expect(shareSizes([panel(600, 100), panel(300, 100)], -90)).toEqual([660, 330])
+  })
+
+  it('stops a panel at its smallest size, the others taking the rest', () => {
+    // 300 taken: 200 and 100 in proportion, but the second stops at 150.
+    const sizes = shareSizes([panel(600, 100), panel(300, 250)], 300)
+    expect(sizes).toEqual([350, 250])
+  })
+
+  it('keeps a panel under its smallest size at the size it shows', () => {
+    expect(shareSizes([panel(600, 100), panel(150, 201)], 75)).toEqual([525, 150])
+  })
+
+  it('stops all the panels at their smallest sizes', () => {
+    expect(shareSizes([panel(600, 100), panel(300, 250)], 2000)).toEqual([100, 250])
   })
 })

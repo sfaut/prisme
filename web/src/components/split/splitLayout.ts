@@ -11,6 +11,10 @@
  * or a key on a line, from the lengths it measures then. This module holds
  * that computation, without the page.
  *
+ * The room a line gives or takes goes, according to the strategy of the group
+ * (`SplitStrategy`), to the panel that fills alone, or to all the open panels
+ * beyond the line, in proportion to their sizes (`shareSizes`).
+ *
  * A panel that folds or unfolds, and the panels that take or give its room,
  * change size in a short transition (`SplitPanel.vue`), except during the
  * drag of a line, which they follow without delay (`resizing`), and when
@@ -22,6 +26,14 @@ import { type InjectionKey, inject } from 'vue'
  * Panels side by side (`horizontal`) or one above the other (`vertical`).
  */
 export type SplitDirection = 'horizontal' | 'vertical'
+
+/**
+ * Where the room a line gives or takes goes: to the panel that fills alone,
+ * or, without one, to the room left free (`fill`); to all the open panels
+ * beyond the line, in proportion to their sizes, each one down to its
+ * smallest size (`proportional`).
+ */
+export type SplitStrategy = 'fill' | 'proportional'
 
 /**
  * Panel of a group, as the lines of the group see it.
@@ -80,6 +92,10 @@ export interface SplitGroupContext {
    * Direction of the group.
    */
   direction: () => SplitDirection
+  /**
+   * Where the room a line gives or takes goes.
+   */
+  strategy: () => SplitStrategy
   /**
    * Panels of the group, in the order of the page.
    */
@@ -164,7 +180,9 @@ export interface DragStart {
    */
   target: DragPanel
   /**
-   * Room the panel that fills can give: its size beyond its smallest one.
+   * Room the panels beyond the line can give: the size of the panel that
+   * fills beyond its smallest one (`fill`), or the sum of those of the open
+   * panels beyond the line (`proportional`).
    */
   fillRoom: number
   /**
@@ -243,4 +261,49 @@ export function dragSizes(start: DragStart, delta: number): DragResult {
     return { size: null, folded: true, fillFolded: false }
   }
   return { size: wanted, folded: false, fillFolded: false }
+}
+
+/**
+ * Sizes of the open panels beyond a line once the panel of the line has taken
+ * `taken` pixels from them (negative: given back to them), in proportion to
+ * the sizes they had at the start of the drag. A panel that would go below
+ * its smallest size stops there, and the others take the rest; a panel open
+ * under its smallest size keeps the size it shows as its smallest one, as in
+ * `dragSizes`. Given back, the room has no bound.
+ *
+ * @param others Open panels beyond the line, at the start of the drag.
+ * @param taken Room taken from them, in pixels.
+ * @return Size of each panel, in the order of `others`.
+ */
+export function shareSizes(others: DragPanel[], taken: number): number[] {
+  const sizes = others.map((panel) => panel.size)
+  let left = taken
+  let sharing = others.map((_, index) => index)
+  while (sharing.length > 0 && Math.abs(left) > EPSILON) {
+    const total = sharing.reduce((sum, index) => sum + sizes[index]!, 0)
+    const part = (index: number): number =>
+      total > EPSILON ? (left * sizes[index]!) / total : left / sharing.length
+    if (left < 0) {
+      // Given back: each one grows in proportion, without bound.
+      for (const index of sharing) {
+        sizes[index] = sizes[index]! - part(index)
+      }
+      break
+    }
+    // Taken: the panels that would go below their smallest size stop there.
+    const floor = (index: number): number => Math.min(others[index]!.min, others[index]!.size)
+    const stopped = sharing.filter((index) => sizes[index]! - part(index) < floor(index) - EPSILON)
+    if (stopped.length === 0) {
+      for (const index of sharing) {
+        sizes[index] = sizes[index]! - part(index)
+      }
+      break
+    }
+    for (const index of stopped) {
+      left -= sizes[index]! - floor(index)
+      sizes[index] = floor(index)
+    }
+    sharing = sharing.filter((index) => !stopped.includes(index))
+  }
+  return sizes
 }
