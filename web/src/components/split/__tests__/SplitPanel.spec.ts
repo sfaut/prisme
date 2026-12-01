@@ -49,6 +49,23 @@ describe('SplitPanel', () => {
     expect(style.flex).toBe('0 0 3rem')
   })
 
+  it('holds its smallest size open only when asked', () => {
+    expect(panelStyle({ id: 'panel', minSize: '8rem' }).minBlockSize).toBe('0px')
+    wrapper?.unmount()
+    expect(panelStyle({ id: 'panel', minSize: '8rem', holdMinSize: true }).minBlockSize).toBe(
+      '8rem',
+    )
+    wrapper?.unmount()
+    const folded = panelStyle({
+      id: 'panel',
+      minSize: '8rem',
+      holdMinSize: true,
+      folded: true,
+      foldedSize: '0px',
+    })
+    expect(folded.minBlockSize).toBe('0px')
+  })
+
   it('marks its group as resizing during the drag of a line, which it follows without a transition', async () => {
     const Group = defineComponent({
       setup: () => () =>

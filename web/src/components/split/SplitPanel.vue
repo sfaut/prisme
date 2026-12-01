@@ -11,6 +11,8 @@
   window too small shrinks the panel that fills first, then the others, which
   find their size again once it grows. The smallest size (`minSize`) is only
   the threshold of a drag: below it, the line folds the panel, or stops.
+  A panel that holds it (`holdMinSize`) keeps it open in the browser too:
+  a window too small then makes the panel around its group scroll.
   A content that does not fit in its panel scrolls in it: nothing is
   clipped, nor goes over the panels beside.
   A change of size that does not come from a drag animates quickly (folding,
@@ -45,6 +47,11 @@ const props = defineProps<{
    */
   minSize?: string
   /**
+   * Does the browser hold the open panel to its smallest size? Without it,
+   * the panel shrinks with the window down to nothing.
+   */
+  holdMinSize?: boolean
+  /**
    * Folded size; the panel folds only with one.
    */
   foldedSize?: string
@@ -70,16 +77,16 @@ const element = useTemplateRef<HTMLElement>('element')
 const shown = ref<number | null>(null)
 
 /**
- * Size of the panel along the group. Without a smallest size (`0`): its
- * content never keeps it from shrinking (`docs/DEVELOPER.md`, section
- * "Splitters").
+ * Size of the panel along the group. Without a smallest size (`0`) unless
+ * the open panel holds it (`holdMinSize`): its content never keeps it from
+ * shrinking (`docs/DEVELOPER.md`, section "Splitters").
  */
 const style = computed(() => {
-  const vertical = group.direction() === 'vertical'
-  const min = { [vertical ? 'minBlockSize' : 'minInlineSize']: '0' }
+  const property = group.direction() === 'vertical' ? 'minBlockSize' : 'minInlineSize'
   if (folded.value && props.foldedSize !== undefined) {
-    return { flex: `0 0 ${props.foldedSize}`, ...min }
+    return { flex: `0 0 ${props.foldedSize}`, [property]: '0' }
   }
+  const min = { [property]: (props.holdMinSize && props.minSize) || '0' }
   if (props.fill) {
     return { flex: '1 1 0', ...min }
   }

@@ -942,6 +942,7 @@ defineExpose({
       :folded="!panels.editor.open"
       :fill="fillPanel === 'editor'"
       min-size="var(--editor-min-height)"
+      hold-min-size
       folded-size="0px"
       class="flex flex-col"
       @update:folded="setFolded('editor', $event)"
@@ -1070,6 +1071,7 @@ defineExpose({
       :folded="!panels.results.open"
       :fill="fillPanel === 'results'"
       min-size="var(--results-min-height)"
+      hold-min-size
       folded-size="0px"
       class="flex flex-col"
       @update:folded="setFolded('results', $event)"

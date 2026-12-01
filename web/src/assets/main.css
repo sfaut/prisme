@@ -235,22 +235,21 @@
      on one line (title and buttons, with the panel's padding); smallest
      width of the area of the editors, enough for the header of the editor
      on one line (title and buttons). A closed panel takes no room. Smallest
-     editor
-     (header and a few lines) and result list (tabs, a few rows and the line
-     under the grid); smallest area of the editors: both, plus the tab bar
-     of the editors, the padding and the gaps.
-     Smallest height of the panel of the Pivoteur: that of the result list.
-     Its zones and its table scroll. Default and smallest height of the
-     console. */
+     editor (header and a few lines), and result list of the same height,
+     both held by the browser (`holdMinSize`); smallest area of the
+     editors: both, plus the tab bar of the editors, the padding and the
+     gaps. Smallest height of the panel of the Pivoteur: tabs, a few rows
+     and the line under the grid. Its zones and its table scroll. Default
+     and smallest height of the console. */
   --navigator-width: --spacing(100);
   --navigator-min-width: --spacing(67);
   --explorer-width: --spacing(140);
   --explorer-min-width: --spacing(120);
   --editors-min-width: --spacing(244);
   --editor-min-height: --spacing(32);
-  --results-min-height: --spacing(67);
+  --results-min-height: var(--editor-min-height);
   --editors-min-height: calc(var(--editor-min-height) + var(--results-min-height) + --spacing(24));
-  --pivot-min-height: var(--results-min-height);
+  --pivot-min-height: --spacing(67);
   --console-height: --spacing(73);
   --console-min-height: --spacing(40);
 
