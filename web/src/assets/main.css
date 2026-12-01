@@ -236,10 +236,10 @@
      width of the area of the editors, enough for the header of the editor
      on one line (title and buttons). A closed panel takes no room. One
      smallest height for the three panels of the view of an editor, below
-     which a line folds them: the results showing three rows of their grid,
+     which a line folds them: the results showing two rows of their grid,
      that is the padding above and below (twice 3 steps), the tabs (8), the
      gaps around the grid (twice 3), the line under the grid (that of
-     `text-sm`), the borders of the grid, its header and three rows, and its
+     `text-sm`), the borders of the grid, its header and two rows, and its
      horizontal scrollbar (2 steps); rounded up to a multiple of 4 steps,
      so that it stays a whole number of screen pixels at 125% and 150%
      (`docs/DEVELOPER.md`, section "Lines"). The editor and the Pivoteur
@@ -255,7 +255,7 @@
   --view-min-height: round(
     up,
     calc(
-      --spacing(20) + var(--text-sm) * var(--text-sm--line-height) + 2 * var(--line-width) + 4 *
+      --spacing(20) + var(--text-sm) * var(--text-sm--line-height) + 2 * var(--line-width) + 3 *
         var(--grid-row-height) + --spacing(2)
     ),
     --spacing(4)
