@@ -848,10 +848,11 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
       class="flex"
     >
       <!--
-        The room beside the line is the padding of a child: that of a panel would add to the width
-        Reka UI gives it.
+        The room beside the line is the padding of a child. The search field stands against the
+        top and the start of the panel, which scrolls and clips what goes beyond it: the padding
+        there leaves room for its focus outline (`--focus-room`).
       -->
-      <div class="flex min-w-0 flex-1 flex-col gap-2 pe-2">
+      <div class="flex min-w-0 flex-1 flex-col gap-2 ps-(--focus-room) pt-(--focus-room) pe-2">
         <ui-input
           v-model="search"
           :icon="Search"

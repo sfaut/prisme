@@ -109,28 +109,27 @@ function length(element: HTMLElement): number {
 }
 
 /**
- * Smallest size of a panel along the group, in pixels.
+ * Smallest size of a panel open, in pixels. It comes from the panel, not
+ * from its style, which the browser does not hold to (`SplitPanel.vue`).
  *
- * @param element Element of the panel.
+ * @param entry Panel.
  */
-function minLength(element: HTMLElement): number {
-  const property = group.direction() === 'horizontal' ? 'min-inline-size' : 'min-block-size'
-  return Number.parseFloat(getComputedStyle(element).getPropertyValue(property)) || 0
+function minLength(entry: SplitPanelEntry): number {
+  const minSize = entry.minSize()
+  return minSize === undefined ? 0 : group.measure(minSize)
 }
 
 /**
- * A panel as the computation of the drag sees it. Its smallest size comes
- * from the panel, not from its style, which a folded panel sets to 0.
+ * A panel as the computation of the drag sees it.
  *
  * @param entry Panel.
  */
 function dragPanel(entry: SplitPanelEntry): DragPanel {
   const element = entry.element()!
-  const minSize = entry.minSize()
   const foldedSize = entry.foldedSize()
   return {
     size: length(element),
-    min: minSize === undefined ? 0 : group.measure(minSize),
+    min: minLength(entry),
     folded: foldedSize === undefined ? null : group.measure(foldedSize),
     isFolded: entry.isFolded(),
   }
@@ -159,7 +158,7 @@ function begin(pointer: number): Move | null {
   const fill = beyond.find((panel) => panel.isFill())
   const fillRoom =
     fill !== undefined
-      ? length(fill.element()!) - minLength(fill.element()!)
+      ? length(fill.element()!) - minLength(fill)
       : panels.some((panel) => panel.isFill())
         ? 0
         : group.freeRoom()

@@ -234,25 +234,27 @@
      navigator and of the data explorer, the latter enough for its header
      on one line (title and buttons, with the panel's padding); smallest
      width of the area of the editors, enough for the header of the editor
-     on one line (title and buttons). A closed panel takes no room. Smallest
-     editor
-     (header and a few lines) and result list (tabs, a few rows and the line
-     under the grid); smallest area of the editors: both, plus the tab bar
-     of the editors, the padding and the gaps.
-     Smallest height of the panel of the Pivoteur: that of the result list.
-     Its zones and its table scroll. Default and smallest height of the
-     console. */
+     on one line (title and buttons). A closed panel takes no room. One
+     smallest height for the three panels of the view of an editor: the
+     result list with its tabs, a few rows and the line under the grid;
+     the editor and the Pivoteur (whose zones and table scroll) take the
+     same. The editor and the results hold it in the browser too
+     (`holdMinSize`). Smallest area of the editors: the editor and the
+     results, plus the tab bar of the editors, the padding and the gaps.
+     Default and smallest height of the console, the latter its header
+     and three lines. */
   --navigator-width: --spacing(100);
   --navigator-min-width: --spacing(67);
   --explorer-width: --spacing(140);
   --explorer-min-width: --spacing(120);
   --editors-min-width: --spacing(244);
-  --editor-min-height: --spacing(32);
-  --results-min-height: --spacing(67);
+  --view-min-height: --spacing(67);
+  --editor-min-height: var(--view-min-height);
+  --results-min-height: var(--view-min-height);
   --editors-min-height: calc(var(--editor-min-height) + var(--results-min-height) + --spacing(24));
-  --pivot-min-height: var(--results-min-height);
+  --pivot-min-height: var(--view-min-height);
   --console-height: --spacing(73);
-  --console-min-height: --spacing(40);
+  --console-min-height: --spacing(32);
 
   /* Scrollbars: thumb and hovered thumb. */
   --scrollbar-thumb: light-dark(var(--color-zinc-300), var(--color-zinc-600));
@@ -272,6 +274,13 @@
   --line-width: 1px;
   --focus-width: 2px;
   --focus-offset: calc(var(--line-width) * -1);
+  /* Room a field set against the edge of a panel that scrolls, which clips
+     what goes beyond it, leaves around it for its focus outline: the width
+     of the outline. Starting inside the field, the outline goes beyond it
+     by less, once the browser has rounded its width and its offset to
+     pixels of the screen, at any scale (by 2 pixels of the screen out of
+     3 at 150%, where 1 CSS pixel is only 1.5). */
+  --focus-room: var(--focus-width);
   --marker-width: 2px;
 }
 
