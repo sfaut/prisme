@@ -11,8 +11,8 @@
   (`grip`). The panels that share the room of the panel that fills keep the
   size they show as the line starts moving: only the panel of the line and
   the panel that fills change, and the line follows the pointer. A line
-  removed during its drag (the line under the folded Pivoteur, which goes
-  once the Pivoteur unfolds and fills) ends the drag as a release would.
+  removed during its drag (the line of a panel the drag folds, which goes
+  with it) ends the drag as a release would.
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'

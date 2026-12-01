@@ -10,8 +10,8 @@
   - Data explorer: the grid on screen (`displayed`) gives the explorer of
     its editor (`EDITOR_ID`, given by `EditorView`) the selected values of a
     JSON or XML column (`explorer` store): a column of type `JSON`, or a
-    text column that holds JSON or XML. The explorer opens from its rail,
-    on the right edge of the editor's tab.
+    text column that holds JSON or XML. The explorer opens from the activity
+    bar.
   - Row numbers: they stay visible on the left when the grid scrolls
     sideways, as the header stays on top. Their column looks like the gutter
     of the SQL editor (code font, size, padding, alignment) and takes the
