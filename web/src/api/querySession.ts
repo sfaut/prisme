@@ -790,6 +790,7 @@ function tabOf(state: SessionState, query: number): QueryTab | undefined {
 /**
  * Progress of a query, shown by the dot of its tab.
  *
+ * - `idle`: no query yet (tab of an editor before its first batch);
  * - `waiting`: waiting for its turn (limited parallel run);
  * - `executing`: started, no result received;
  * - `loading`: columns received, rows being received;
@@ -797,7 +798,8 @@ function tabOf(state: SessionState, query: number): QueryTab | undefined {
  * - `stopped`: stopped by the user, the rows received kept;
  * - `error`: failure.
  */
-export type TabProgress = 'waiting' | 'executing' | 'loading' | 'done' | 'stopped' | 'error'
+export type TabProgress =
+  'idle' | 'waiting' | 'executing' | 'loading' | 'done' | 'stopped' | 'error'
 
 /**
  * Progress of the query of a tab.
@@ -928,15 +930,19 @@ export interface BatchProgress {
  * (receiving, then executing, then waiting), and the mean of their completed
  * shares, an unknown share counting as nothing; unknown when no share is
  * known. Once all have ended: `error` if one failed, otherwise `stopped` if
- * the user stopped one, `done` otherwise. `null`
- * without any query in the batch.
+ * the user stopped one, `done` otherwise. Without any query in the batch:
+ * `executing` with an unknown share while the batch runs (started, its
+ * queries not announced yet by the server), so that the tab of the editor
+ * keeps its dot from the run on; `null` otherwise.
  *
- * @param state Tabs of the session and number of its last batch.
+ * @param state Tabs, status and number of the last batch of the session.
  */
-export function batchProgress(state: Pick<SessionState, 'tabs' | 'batch'>): BatchProgress | null {
+export function batchProgress(
+  state: Pick<SessionState, 'tabs' | 'batch' | 'status'>,
+): BatchProgress | null {
   const tabs = state.tabs.filter((tab) => tab.batch === state.batch)
   if (tabs.length === 0) {
-    return null
+    return state.status === 'running' ? { progress: 'executing', fraction: null } : null
   }
   const stages = tabs.map(tabProgress)
   const running = (['loading', 'executing', 'waiting'] as const).find((stage) =>

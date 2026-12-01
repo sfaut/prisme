@@ -1,7 +1,8 @@
 <!--
   Progress dot of a query, on the left of its tab's label.
 
-  Grey and pulsing very slowly while the query waits for its turn, blue and
+  Grey and still before any query (the tab of a new editor), grey and
+  pulsing very slowly while the query waits for its turn, blue and
   pulsing while running (slowly) then while receiving the rows (fast), green
   when the result is complete, orange when the user stopped it, red on
   failure.
@@ -20,6 +21,7 @@ defineProps<{
  * Label of each progress, for screen readers.
  */
 const LABELS = {
+  idle: 'Aucune requête',
   waiting: 'En attente',
   executing: 'Exécution',
   loading: 'Chargement des lignes',
@@ -41,6 +43,10 @@ const LABELS = {
   width: --spacing(3);
   aspect-ratio: 1;
   border-radius: 50%;
+}
+
+.idle {
+  background: var(--color-fg-faint);
 }
 
 .waiting {

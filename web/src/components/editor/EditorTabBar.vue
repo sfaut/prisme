@@ -4,7 +4,9 @@
   (`EditorView`).
 
   - Progress dot and bar of the editor's last batch of queries, as those
-    of a result tab, from its first run on.
+    of a result tab, from its first run on; before it, a grey, still dot
+    (`idle`), so that the first run does not widen the tab. The dot stays
+    while a new batch starts, until its queries are announced.
   - Label: the name given by the user, otherwise the name of the editor's
     connection; a double click renames it (`DocumentTabLabel`).
   - Cross (or middle click): asks to close the editor (`close`); it can
@@ -102,7 +104,7 @@ const reopenItems = computed<MenuItem[]>(() => {
         :index="index"
         :count="editors.editors.length"
         :drag="tabDrag"
-        :progress="editors.progress[editor.id]?.progress"
+        :progress="editors.progress[editor.id]?.progress ?? 'idle'"
         :fraction="editors.progress[editor.id]?.fraction"
         close-label="Fermer l’éditeur"
         :close-tooltip="{ title: 'Fermer l’éditeur', description: 'Rouvrable jusqu’à sa purge' }"

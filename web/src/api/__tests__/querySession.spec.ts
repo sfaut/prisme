@@ -396,6 +396,21 @@ describe('batchProgress', () => {
     expect(batchProgress(readyState())).toBeNull()
   })
 
+  it('runs from the start of a batch, before its queries are announced', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+    })
+    applyMessage(state, done(0))
+    applyMessage(state, { type: 'batch_done' })
+
+    // The next run: its tabs are not announced yet.
+    startBatch(state)
+    expect(batchProgress(state)).toEqual({ progress: 'executing', fraction: null })
+  })
+
   it('follows the most advanced stage running, and the mean of the shares known', () => {
     const state = readyState()
     startBatch(state)
