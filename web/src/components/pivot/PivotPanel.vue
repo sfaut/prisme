@@ -780,7 +780,7 @@ const groupsText = computed(() => {
 
 <template>
   <section
-    class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 pt-2 pb-3"
+    class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 pt-3 pb-3"
     aria-label="Pivoteur"
     :inert="!open"
   >
