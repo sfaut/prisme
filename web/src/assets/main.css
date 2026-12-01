@@ -240,7 +240,8 @@
      editors: both, plus the tab bar of the editors, the padding and the
      gaps. Smallest height of the panel of the Pivoteur: tabs, a few rows
      and the line under the grid. Its zones and its table scroll. Default
-     and smallest height of the console. */
+     and smallest height of the console, the latter its header and three
+     lines. */
   --navigator-width: --spacing(100);
   --navigator-min-width: --spacing(67);
   --explorer-width: --spacing(140);
@@ -251,7 +252,7 @@
   --editors-min-height: calc(var(--editor-min-height) + var(--results-min-height) + --spacing(24));
   --pivot-min-height: --spacing(67);
   --console-height: --spacing(73);
-  --console-min-height: --spacing(40);
+  --console-min-height: --spacing(32);
 
   /* Scrollbars: thumb and hovered thumb. */
   --scrollbar-thumb: light-dark(var(--color-zinc-300), var(--color-zinc-600));
