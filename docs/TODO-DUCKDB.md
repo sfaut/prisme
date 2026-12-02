@@ -13,7 +13,7 @@ Settled on 2026-12-02, the measures of step 0 behind them (`docs/SQL-COMPARISON.
 3. **Settings of security**: a `SET`, `RESET` or `PRAGMA` of a closed list of settings (external access, allowed folders and paths, `lock_configuration`, the settings of the extensions, `secret_directory`, `temp_directory`) is refused under a switch **Réglages de sécurité**, on by default. Every other setting of the session is free, as `SET SESSION` for MySQL.
 4. **Cargo feature `duckdb`, on by default**, the first build taking 27 minutes: build, tests, release and CI include DuckDB; `--no-default-features` builds without it. `Engine::Duckdb` and `Flavor::Duckdb` exist in both cases (reference tables, generated TypeScript types); without the feature, the registry answers `Unsupported`.
 5. **Parsing**: the `DuckDbDialect` of `sqlparser`, completed by Prisme for the statements it does not read (23 of the 121 measured), as `mysql_parser.rs` and `sqlite_statements.rs` do. A statement that stays unparsed is refused (`UnparsedQueryRefused`), as for the other engines.
-6. **Version**: DuckDB 2.0.1, embedded (`duckdb = "=1.20001.0"`, features `bundled`, `json`, `parquet`, `bundled-icu`), read by `SELECT version()`; no oldest supported version, as for SQLite.
+6. **Version**: DuckDB 2.0.1, embedded (`duckdb-neo = "=0.20001.0"`, features `bundled-json`, `bundled-parquet`, `bundled-icu`, decision 38; first `duckdb = "=1.20001.0"`), read by `SELECT version()`; no oldest supported version, as for SQLite.
 7. **Family `files`**, shared with SQLite: a main database and the databases attached to it, each at a location (`file`, `http`, `https`, `memory`). The databases of the connection go through the providers of Prisme: a remote database is a read-only copy in the cache. An `ATTACH 'https://...'` written in SQL needs `httpfs`, hence the switch **Extensions**.
 8. **One DuckDB instance per connection and mode** (read-only or not), shared by every editor open on it: their sessions, parallel queries, navigators and exports are clones of its connection (`try_clone`). Several editors use one file without conflict, under one limit of memory and one set of threads (an instance takes about 15 to 20 MB and 110 threads on 22 cores). The databases in memory, the attachments, the extensions loaded and the secrets are those of the instance, common to its editors; the temporary tables and the current namespace are those of each connection. A session in the other mode on a file the instance holds gets a clear error: a file held by an instance cannot be opened by another one of the process.
 9. **Namespaces of variable depth**: catalog, schema, then the nested schemas of 2.0 (`NamespaceLevel::Catalog`, `Schema`). The current namespace changes (`USE catalog.schema`, `switch_namespace`).
@@ -53,7 +53,28 @@ Settled on 2026-12-02 for the remote databases (step 4), towards flexibility, ha
 Settled on 2026-12-02 from the reading of DuckDB UI (<https://github.com/duckdb/duckdb-ui>, `src/utils/statement_execution.cpp`), the interface of DuckDB written as an extension of it:
 
 36. **A statement that writes runs to its end before its rows are read**: in 2.0, closing a result before its end rolls back what its statement wrote, so an `INSERT ... RETURNING` given up while read (limit of rows, editor closed) would be undone without a word. Only a statement that reads and returns rows is read as a stream, as DuckDB UI does (`CanStream`); the measure of step 0 settles it first.
-37. **Typed errors**: the type of an error comes from the C interface (`duckdb_result_error_type`), not from the start of its message.
+37. **Typed errors**: the type of an error comes from its code in the C interface (`DuckDBError` of `duckdb-neo`, decision 38), not from the start of its message.
+
+Settled on 2026-12-02 for the library behind the connector (step 4):
+
+38. **Crate `duckdb-neo`, in place of `duckdb`**: `duckdb-neo` (=0.20001.0, without its default features, with `bundled-json`, `bundled-parquet` and `bundled-icu`; <https://github.com/duckdb/duckdb-rs/tree/main/crates/duckdb-neo>) is the crate of the connector; `duckdb` leaves it (`docs/DROPPED-DEPENDENCIES.md`) and stays in `bench/duckdb`, whose measures were made through it.
+    - **Why `duckdb` leaves**, though it is the official crate, mature and widely used:
+        - its public interface hides the handles of the C interface (the connection and the prepared statement are private fields), so the data chunks of decision 16 cannot be read through it: the connector would have to open its databases through the C interface itself, beside the crate;
+        - its results come as rows (`Row`, whose conversion of several types panics, step 0) or as batches of Arrow, which lose or cannot read `VARIANT`, `UHUGEINT` and `TIMETZ` (`docs/SQL-COMPARISON.md`, section 7);
+        - it runs a statement by one blocking call (`duckdb_execute_prepared_streaming`), never step by step, so a statement cannot be run to its end before its rows are read under the control of the connector (decision 36), and its type of result is not told;
+        - its errors carry their type only in the start of their message;
+        - it brings Arrow 60 (12 crates `arrow*`) into the build, unused.
+        - the work on these points stalls in the crate: reading `VARIANT` through Arrow and rows waits in a pull request open since 2026-10-14 and marked stale (<https://github.com/duckdb/duckdb-rs/pull/899>, 2026-12-02), and typing its errors by `duckdb_result_error_type` was closed as stale (<https://github.com/duckdb/duckdb-rs/pull/752>); `duckdb-neo` reads `VARIANT` from its data chunks (`types/variant.rs`) and types its errors by their code.
+    - **Why `duckdb-neo`**:
+        - same repository and maintainers as `duckdb` (`duckdb/duckdb-rs`, beside `libduckdb-sys`), the same library built the same way (`libduckdb-sys` =1.20001.0, bundled);
+        - it wraps the C interface v2 of DuckDB 2.0, safely: data chunks read column by column, with a typed reader for every type, nested types included, and the text DuckDB writes for a value (`duckdb_v2_value_to_string`);
+        - a statement runs step by step (`step`, as the interface of DuckDB does, <https://github.com/duckdb/duckdb-ui>), stops at any step through an `InterruptHandle` that does nothing once its connection is closed, runs to its end with `drain`, and tells its type of statement and of result (rows, rows changed, nothing);
+        - its errors carry a code (`DatabaseCatalog`, `QueryBinder`, `DatabaseConstraint`, `RuntimeInterrupt`...) besides their message (decision 37);
+        - instances built with their options (`access_mode`, folders...), databases attached under an alias, settings per connection, progress of a query (step 7);
+        - an exit to the functions of the C interface it does not wrap yet (`raw`);
+        - no Arrow in the build (a dependency of its tests only).
+    - **Set aside**: `libduckdb-sys` alone, whose safe layer the connector would write and keep itself, though `duckdb-neo` is that layer, by the maintainers of the library; `duckdb` with databases opened through the C interface (`Connection::open_from_raw`), two layers on one instance, Arrow still built.
+    - **Risks**: `duckdb-neo` is in beta (0.x), published since 2026-10-22 (DuckDB 2.0.0), written for the most part by one author, little used yet; its interface may change from one version to the next. Its version is pinned (`=`) and reviewed with each version of DuckDB, its behaviours measured by `bench/duckdb` (`neo`) before the connector relies on them; should it fail, `libduckdb-sys` is the fallback.
 
 ## Contracts
 
@@ -88,6 +109,7 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 - ✅ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
 - ✅ Extensions: folder, installation from `core`, loading, without automatic installation
 - ⬜ A write with `RETURNING` given up before its end: rolled back or kept (decision 36)
+- ⬜ `duckdb-neo` (decision 38): text of each value read from the data chunks, types of statement and of result, interruption step by step, codes of the errors, instances of one environment on one file, read-only, build
 - ✅ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
 - ✅ `@duckdb/node-api` of `bench/sql` at 2.0.1
 
