@@ -8,7 +8,7 @@
 //! deletes in DuckDB (`docs/SQL-COMPARISON.md`, section 7).
 //!
 //! A write has the kinds of the switches it needs (`WriteKind`): `REPLACE`
-//! inserts and deletes, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
+//! inserts and deletes, `MERGE` does the actions of its clauses, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
 //! updates, `CREATE INDEX` / `DROP INDEX` change the table, `ALTER VIEW`
 //! creates the view again. A write that no switch covers (`CALL`, database,
 //! trigger, account, file, server setting...) is forbidden.
@@ -59,9 +59,9 @@ use std::ops::ControlFlow;
 
 use serde::{Deserialize, Serialize};
 use sqlparser::ast::{
-    ContextModifier, Expr, ObjectName, ObjectType, OnConflict, OnConflictAction, OnInsert, Set,
-    SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode, Value,
-    visit_relations, visit_statements,
+    ContextModifier, Expr, MergeAction, ObjectName, ObjectType, OnConflict, OnConflictAction,
+    OnInsert, Set, SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode,
+    Value, visit_relations, visit_statements,
 };
 use ts_rs::TS;
 
@@ -567,6 +567,17 @@ fn write_kinds(
         }
         Statement::Update(_) => vec![Update],
         Statement::Delete(_) => vec![Delete],
+        // The actions of its clauses; `DO NOTHING` writes nothing.
+        Statement::Merge(merge) => merge
+            .clauses
+            .iter()
+            .filter_map(|clause| match clause.action {
+                MergeAction::Insert(_) => Some(Insert),
+                MergeAction::Update(_) => Some(Update),
+                MergeAction::Delete { .. } => Some(Delete),
+                MergeAction::DoNothing { .. } => None,
+            })
+            .collect(),
         // WITH ... INSERT / UPDATE / DELETE; SELECT ... INTO stays forbidden.
         Statement::Query(query) => match query.body.as_ref() {
             SetExpr::Insert(statement)
@@ -1046,6 +1057,27 @@ mod tests {
             StatementKind::Read
         );
         assert_eq!(kind("EXPLAIN DELETE FROM t"), StatementKind::Read);
+    }
+
+    #[test]
+    fn merge_needs_the_switches_of_its_actions() {
+        use WriteKind::*;
+        let merge = "MERGE INTO t USING s ON t.a = s.a";
+        for (clauses, kinds) in [
+            (
+                "WHEN MATCHED THEN UPDATE SET b = s.b WHEN NOT MATCHED THEN INSERT VALUES (s.a, s.b)",
+                vec![Insert, Update],
+            ),
+            ("WHEN MATCHED THEN DELETE", vec![Delete]),
+            ("WHEN NOT MATCHED BY SOURCE THEN DELETE", vec![Delete]),
+        ] {
+            let sql = format!("{merge} {clauses}");
+            assert_eq!(
+                classify(&sql, Dialect::Duckdb),
+                StatementKind::Write(kinds.into_iter().collect()),
+                "query: {sql}"
+            );
+        }
     }
 
     #[test]
