@@ -238,7 +238,7 @@ pub async fn opens_on_a_namespace(fixture: &impl Fixture) {
             let mut session = open(&target, OpenOptions::default()).await;
             assert_eq!(
                 session.current_namespace().await.unwrap(),
-                target.namespace(),
+                drivers::of(target.engine).namespace(&target),
                 "{}",
                 fixture.name()
             );
@@ -321,7 +321,9 @@ pub async fn reads_the_catalog(fixture: &impl Fixture) {
         .with_source("catalog", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
             fill(session.as_mut()).await;
-            let namespace = target.namespace().expect("the source opens on a namespace");
+            let namespace = drivers::of(target.engine)
+                .namespace(&target)
+                .expect("the source opens on a namespace");
             let kinds = session.info().capabilities.object_kinds.clone();
             let mut catalog = session.catalog();
             let namespaces = catalog.namespaces().await.unwrap();

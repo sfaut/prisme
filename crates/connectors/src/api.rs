@@ -168,19 +168,6 @@ pub struct FileDatabase {
     pub location: Location,
 }
 
-impl Target {
-    /// Namespace the settings open a session on, `None` if none: the
-    /// database chosen for a server, the main database for files.
-    pub fn namespace(&self) -> Option<Namespace> {
-        match &self.settings {
-            Settings::Server(server) => {
-                (!server.database_name.is_empty()).then(|| Namespace::single(&server.database_name))
-            }
-            Settings::Files(_) => Some(Namespace::single(MAIN_SCHEMA)),
-        }
-    }
-}
-
 /// How a session opens.
 #[derive(Debug, Clone, Default)]
 pub struct OpenOptions {
@@ -429,6 +416,11 @@ pub trait Driver: Send + Sync {
 
     /// What the engine can do.
     fn capabilities(&self) -> Capabilities;
+
+    /// Namespace the settings of `target` open a session on, `None` if
+    /// none: for a server, the database chosen; for files, the namespace of
+    /// the main database.
+    fn namespace(&self, target: &Target) -> Option<Namespace>;
 
     /// Connects to the source, reads its identity, then disconnects. For a
     /// source held in files, the identity tells the state of each database,

@@ -49,6 +49,11 @@ impl Driver for SqliteDriver {
         capabilities()
     }
 
+    fn namespace(&self, _target: &Target) -> Option<Namespace> {
+        // The main database is the schema `main`, whatever its file.
+        Some(Namespace::single(MAIN_SCHEMA))
+    }
+
     fn probe<'a>(
         &'a self,
         target: &'a Target,

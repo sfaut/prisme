@@ -46,6 +46,15 @@ impl Driver for MysqlDriver {
         Engine::Mysql
     }
 
+    fn namespace(&self, target: &Target) -> Option<Namespace> {
+        match &target.settings {
+            Settings::Server(server) => {
+                (!server.database_name.is_empty()).then(|| Namespace::single(&server.database_name))
+            }
+            Settings::Files(_) => None,
+        }
+    }
+
     fn capabilities(&self) -> Capabilities {
         capabilities()
     }

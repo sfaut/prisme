@@ -40,7 +40,7 @@ What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.m
 - **Neutral values**: alignment of a family of types (`TypeFamily::is_right_aligned`), bytes in hexadecimal, a text that is not UTF-8 in hexadecimal, real numbers through `number_text`, for every engine.
 - **Catalog**: a builder of the details of the tables (`TableDetailsBuilder`), shared by the readers of every engine.
 - **Trace of the statements**: `sql_log::traced` for any error of a driver; the numbered parameters (`?1`, `$1`) written in the trace.
-- **Identity of a source**: the state of an open database without the journal of SQLite; the namespace a target opens on given by its driver; the name of a database in its session neutral (a schema of SQLite, a catalog of DuckDB).
+- **Identity of a source**: the namespace a target opens on given by its driver (`Driver::namespace`); the name of a database in its session neutral (a schema of SQLite, a catalog of DuckDB), with the migration of step 2.
 - **Dialect**: `DialectSpec` tells what a dialect attaches and maintains, and whether its lexical options are fixed, instead of tests of the SQLite dialect.
 - **Family `files`**: its rules per engine in the capabilities (databases attached at most, reserved names, case of the names, options of the files), read by the server and the interface.
 - **Namespaces of several levels** in the server and the internal database (current namespace of an editor, history of the queries).
@@ -75,7 +75,7 @@ Nothing visible changes: SQLite and MySQL move onto the shared modules, the cont
 - ✅ Neutral values: alignment, hexadecimal, real numbers through `number_text`
 - ✅ `TableDetailsBuilder`, used by MySQL and SQLite
 - ✅ `sql_log::traced` for any driver; numbered parameters in the trace
-- ⬜ `api`: state of an open database, namespace of a target given by its driver, name of a database in its session
+- ✅ `api`: namespace of a target given by its driver (`Driver::namespace`)
 - ⬜ Checks and MySQL / SQLite walk-through on screen
 
 ## 2. Factoring of the dialects, the server and the interface
@@ -84,7 +84,7 @@ Nothing visible changes.
 
 - ⬜ `DialectSpec`: attachments, maintenance, functions that write, fixed lexical options
 - ⬜ Rules of the family `files` per engine in the capabilities; server (`connections.rs`) and interface (navigator, window **Attacher une base**, form of the files, groups of the switches) on them
-- ⬜ Namespaces of several levels in the server; migration of the current namespace of the editors and of the history
+- ⬜ Namespaces of several levels in the server; migration of the current namespace of the editors and of the history; the name of a database in its session neutral (`FileDatabase::schema`, saved and sent to the interface, renamed with this migration)
 - ⬜ Checks and MySQL / SQLite walk-through on screen
 
 ## 3. DuckDB dialect
@@ -160,5 +160,6 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
+- The state of an open DuckDB database (`DatabaseStatus::Open`): what DuckDB tells in place of the journal of SQLite (`journal_mode`), to measure at step 4; the field stays as it is until then.
 - A main database whose file is named `main.duckdb`: its catalog name, to measure at step 4.
 - Conflicts of writes between the editors of one instance (optimistic concurrency of DuckDB), and the settings of scope `GLOBAL` changed by one editor for all: to measure at step 4.

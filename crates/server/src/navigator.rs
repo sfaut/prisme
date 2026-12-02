@@ -121,7 +121,8 @@ async fn stream_catalog(
         state
             .sessions
             .for_editor(query.editor, id, target, OpenOptions::default());
-    let opening = drivers::of(target.engine).open(&target, options);
+    let driver = drivers::of(target.engine);
+    let opening = driver.open(&target, options);
     let mut connection = opening.instrument(span.clone()).await?;
     let server = connection.info().clone();
     let remembered = server.clone();
@@ -130,7 +131,7 @@ async fn stream_catalog(
         .await?;
 
     let (sender, receiver) = mpsc::channel(BUFFER);
-    let preferred = target.namespace();
+    let preferred = driver.namespace(&target);
     tokio::spawn(
         async move {
             read_catalog(
