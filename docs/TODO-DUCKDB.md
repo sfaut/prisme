@@ -45,6 +45,11 @@ Settled on 2026-12-02 for the classification (step 3):
 32. **Sequences advanced**: `nextval` and `setval` need no switch, though they change a sequence and DuckDB refuses them in a read-only transaction. They stay listed in `duckdb_functions.rs` with the role `Free`: putting them under a switch later only takes a change of that role.
 33. **External resources** (2.0, <https://duckdb.org/docs/2.0/resources/overview>): their functions (`register_external_resource_type`, `create_external_resource`, `destroy_external_resource`, `register_external_resource`, `deregister_external_resource`, and the lists `duckdb_external_resources()`, `duckdb_external_resource_types()`) need no switch, listed with the role `Free` as the sequences. The statements of the resources (`CREATE`, `REGISTER`, `DESTROY EXTERNAL RESOURCE`, `ATTACH TO` and `CONNECT TO ... EXTERNAL RESOURCE`) are not parsed, hence refused.
 
+Settled on 2026-12-02 for the remote databases (step 4), towards flexibility, harmony and simplicity:
+
+34. **Name of a remote main database**: for DuckDB, the name it gives the file of its copy (decision 10), the copy keeping in the cache the name of the file of its URL, for both engines (`https://.../shop.duckdb` gives `shop`); a URL whose path ends without a file name takes its last segment that is not empty, else the name of its host. SQLite keeps `main`. The form shows the name, not editable, for a local or remote main database alike. Dropped: the user naming it (an instance in memory, `ATTACH ... AS`, `USE`), which leaves an empty catalog `memory` beside it, makes the form differ between a local and a remote main database, and would leave SQLite an empty `main` that takes the tables created without a schema.
+35. **Import of a remote database**: a remote database (the main one or an attached one, SQLite or DuckDB) can be imported: Prisme downloads it, within the limits of the preferences, into a local file chosen by the user, which must not exist yet, and its location becomes that file: a local database as any other, written unless the session is read-only. The download is that of the copies of the cache (`location/http.rs`).
+
 ## Contracts
 
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
@@ -120,6 +125,7 @@ Nothing visible changes.
 - ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths
 - ⬜ Catalog in two levels: catalogs, schemas, objects, details, comments, rows
 - ⬜ `attach`, `detach`, `databases`, `backup`
+- ⬜ Copies of the cache named after the file of their URL, for both engines (decision 34)
 - ⬜ `Fixture` DuckDB in the contract suite
 - ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
 - ⬜ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against `duckdb_functions()` and `duckdb_settings()` of the library, as `knows_every_pragma_of_the_library` for SQLite
@@ -130,6 +136,7 @@ Nothing visible changes.
 - ⬜ `dialect_of`; validation of the connections by engine
 - ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
+- ⬜ Import of a remote database into a local file, for both engines (decision 35)
 
 ## 6. DuckDB interface
 
@@ -141,6 +148,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
 - ⬜ Icons of the new families of types in the grid
 - ⬜ Groups of the switches, messages of the errors
+- ⬜ **Importer** on a remote database of the form and of the navigator (decision 35)
 
 ## 7. Possibilities of DuckDB
 
