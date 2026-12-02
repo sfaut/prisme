@@ -70,7 +70,7 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 
 Nothing visible changes: SQLite and MySQL move onto the shared modules, the contract suite stays green.
 
-- ⬜ `blocking`: reading in a stream, `BlockingRows`, `Interrupt`, `BlockingCanceller`, `Guarded`
+- ✅ `blocking`: reading in a stream, `BlockingRows`, `Interrupt`, `BlockingCanceller`, `Guarded`
 - ⬜ Module `files` and trait `FileEngine`, implemented by SQLite
 - ⬜ Neutral values: alignment, hexadecimal, real numbers through `number_text`
 - ⬜ `TableDetailsBuilder`, used by MySQL and SQLite

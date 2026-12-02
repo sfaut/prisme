@@ -22,37 +22,13 @@ use std::time::Instant;
 use prisme_dialects::verb::StatementVerb;
 use rusqlite::types::{Type, ValueRef};
 use rusqlite::{Connection, Row, Statement};
-use tokio::sync::{mpsc, oneshot};
 
 use super::failure::{cause, is_interruption};
-use crate::api::{ColumnMeta, ConnectorError};
+use crate::api::ColumnMeta;
+use crate::blocking::{self, Head, HeadSender, Message, RowSender, Streamed};
 use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily};
 use crate::outcome::{OutcomeCounts, StatementOutcome};
 use crate::sql_log::{self, Sent};
-
-/// Rows sent ahead of the reader at most.
-pub(super) const ROWS_AHEAD: usize = 256;
-
-/// Message of the thread of a connection to the reader of a result.
-pub(super) enum Message {
-    /// Next row.
-    Row(Vec<Cell>),
-    /// The statement ran to its end.
-    End(Ending),
-    /// The statement failed after its first row.
-    Failed(ConnectorError),
-}
-
-/// Start of a result: its columns, its first row, and its end when it has
-/// at most one row.
-pub(super) struct Head {
-    /// Columns of the result, empty for a statement without rows.
-    pub(super) columns: Vec<ColumnMeta>,
-    /// First row, `None` for a result without rows.
-    pub(super) first: Option<Vec<Cell>>,
-    /// End of the statement, when it ended with its first step.
-    pub(super) ending: Option<Ending>,
-}
 
 /// What a statement wrote, read once it ran.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -103,8 +79,8 @@ impl Counters {
 pub(super) fn run(
     connection: &Connection,
     sql: &str,
-    head: oneshot::Sender<Result<Head, ConnectorError>>,
-    rows: mpsc::Sender<Message>,
+    head: HeadSender<Ending>,
+    rows: RowSender<Ending>,
 ) {
     let counters = Counters::of(connection);
     let mut statement = match connection.prepare(sql) {
@@ -142,20 +118,15 @@ pub(super) fn run(
     if head.send(Ok(started)).is_err() {
         return;
     }
-    let message = loop {
-        match result.next() {
-            Ok(Some(row)) => {
-                if rows.blocking_send(Message::Row(cells(row))).is_err() {
-                    // The reader went away: the statement is reset.
-                    return;
-                }
-            }
-            Ok(None) => break None,
-            Err(error) => break Some(Message::Failed(error.into())),
+    let message = match blocking::send_rows(&rows, || Ok(result.next()?.map(cells))) {
+        // The reader went away: the statement is reset.
+        Streamed::Abandoned => return,
+        Streamed::Failed(error) => Message::Failed(error),
+        Streamed::Ended => {
+            drop(result);
+            Message::End(counters.ending(connection))
         }
     };
-    drop(result);
-    let message = message.unwrap_or_else(|| Message::End(counters.ending(connection)));
     let _ = rows.blocking_send(message);
 }
 
@@ -176,6 +147,12 @@ pub(super) fn traced<T>(
         ..Sent::default()
     });
     result
+}
+
+impl blocking::Ending for Ending {
+    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
+        outcome(verb, *self)
+    }
 }
 
 /// Outcome of a statement of verb `verb` from what it wrote. `changes()`
@@ -388,13 +365,20 @@ fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use tokio::sync::{mpsc, oneshot};
+
     use super::*;
+    use crate::api::ConnectorError;
+    use crate::blocking::ROWS_AHEAD;
+
+    /// Head, rows and end of a statement read by `read`.
+    type Read = (Head<Ending>, Vec<Vec<Cell>>, Ending);
 
     /// Head and rows of `sql` on `connection`, run as a session runs it.
     fn read(
         connection: &Connection,
         sql: &str,
-    ) -> Result<(Head, Vec<Vec<Cell>>, Ending), ConnectorError> {
+    ) -> Result<Read, ConnectorError> {
         let (head_sender, head) = oneshot::channel();
         let (rows_sender, mut rows) = mpsc::channel(ROWS_AHEAD);
         // The rows are read after the statement ran: enough room for them.

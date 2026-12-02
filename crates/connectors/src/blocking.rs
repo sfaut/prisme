@@ -19,14 +19,27 @@
 //! An order runs in the `tracing` span of the task that sent it: the
 //! statements it traces (`sql_log`) keep the context the server gives them
 //! (user, connection, action), as on the async side.
+//!
+//! The rest is what every such engine shares above its library: the
+//! protocol of a result read in a stream (`Head`, then `Message`s, sent by
+//! `send_rows`), its reader on the async side (`BlockingRows`, which
+//! implements `Rows`), the interruption of a session (`Interrupt`,
+//! `BlockingCanceller`) and the worker whose orders fail once its session
+//! was ended (`Guarded`).
 
-use std::sync::mpsc;
+use std::marker::PhantomData;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 
-use tokio::sync::oneshot;
+use futures_util::future::BoxFuture;
+use prisme_dialects::verb::StatementVerb;
+use tokio::sync::{mpsc as stream, oneshot};
 
-use crate::api::ConnectorError;
+use crate::api::{Canceller, ColumnMeta, ConnectorError, Rows};
+use crate::columns::Cell;
 use crate::failure::FailureCause;
+use crate::outcome::StatementOutcome;
 
 /// Order sent to the thread of a connection.
 type Order<T> = Box<dyn FnOnce(&mut T) + Send>;
@@ -124,6 +137,253 @@ impl<T: 'static> Worker<T> {
                 span.in_scope(|| order(connection))
             }))
             .map_err(|_| Stopped)
+    }
+}
+
+/// Rows sent ahead of the reader of a result at most.
+pub const ROWS_AHEAD: usize = 256;
+
+/// What a statement wrote, read by its engine once it ran, and the outcome
+/// the session tells of it.
+pub trait Ending: Send + Default + 'static {
+    /// Outcome of the statement of verb `verb` that ended so.
+    fn outcome(&self, verb: StatementVerb) -> StatementOutcome;
+}
+
+/// Start of a result: its columns, its first row, and its end when it has
+/// at most one row. The first row is read before the head is sent: a
+/// statement can fail at its first step as at its preparation.
+pub struct Head<E> {
+    /// Columns of the result, empty for a statement without rows.
+    pub columns: Vec<ColumnMeta>,
+    /// First row, `None` for a result without rows.
+    pub first: Option<Vec<Cell>>,
+    /// End of the statement, when it ended with its first row.
+    pub ending: Option<E>,
+}
+
+/// Message of the thread of a connection to the reader of a result, after
+/// its head.
+pub enum Message<E> {
+    /// Next row.
+    Row(Vec<Cell>),
+    /// The statement ran to its end.
+    End(E),
+    /// The statement failed after its first row.
+    Failed(ConnectorError),
+}
+
+/// Sender of the head of a result.
+pub type HeadSender<E> = oneshot::Sender<Result<Head<E>, ConnectorError>>;
+
+/// Sender of the rows of a result, after its head.
+pub type RowSender<E> = stream::Sender<Message<E>>;
+
+/// How the sending of the rows of a result stopped.
+pub enum Streamed {
+    /// Every row was sent: the engine sends the end of the statement.
+    Ended,
+    /// Reading a row failed: the engine sends the error.
+    Failed(ConnectorError),
+    /// The reader went away: the engine drops the statement.
+    Abandoned,
+}
+
+/// Sends to the reader the rows that `next` reads, until the last one, a
+/// failure, or the reader gone. The channel holds the thread while the
+/// reader is behind.
+pub fn send_rows<E>(
+    rows: &RowSender<E>,
+    mut next: impl FnMut() -> Result<Option<Vec<Cell>>, ConnectorError>,
+) -> Streamed {
+    loop {
+        match next() {
+            Ok(Some(row)) => {
+                if rows.blocking_send(Message::Row(row)).is_err() {
+                    return Streamed::Abandoned;
+                }
+            }
+            Ok(None) => return Streamed::Ended,
+            Err(error) => return Streamed::Failed(error),
+        }
+    }
+}
+
+/// Error of an order that arrives once its session was ended.
+fn ended() -> ConnectorError {
+    ConnectorError::Query(FailureCause::Driver {
+        message: "the session was ended".to_string(),
+    })
+}
+
+/// Worker of a session, whose orders fail once the session was ended
+/// (`BlockingCanceller::terminate`), even an order that arrives after the
+/// interruption of the running statement.
+pub struct Guarded<T> {
+    /// Thread of the connection.
+    worker: Worker<T>,
+    /// Was the session ended?
+    ended: Arc<AtomicBool>,
+}
+
+impl<T: 'static> Guarded<T> {
+    /// Guards the orders of `worker`.
+    pub fn new(worker: Worker<T>) -> Self {
+        Self {
+            worker,
+            ended: Arc::new(AtomicBool::new(false)),
+        }
+    }
+
+    /// Canceller of the session, which interrupts its statements by
+    /// `handle`, and ends it.
+    pub fn canceller<H: Interrupt>(&self, handle: H) -> Arc<BlockingCanceller<H>> {
+        Arc::new(BlockingCanceller {
+            handle,
+            ended: Arc::clone(&self.ended),
+        })
+    }
+
+    /// Runs `order` on the connection, unless the session was ended.
+    ///
+    /// # Errors
+    ///
+    /// Fails with the error of `order`, if the session was ended, or if the
+    /// thread stopped.
+    pub async fn run<R: Send + 'static>(
+        &self,
+        order: impl FnOnce(&mut T) -> Result<R, ConnectorError> + Send + 'static,
+    ) -> Result<R, ConnectorError> {
+        let ended = Arc::clone(&self.ended);
+        self.worker
+            .run(move |connection| {
+                if ended.load(Ordering::SeqCst) {
+                    return Err(self::ended());
+                }
+                order(connection)
+            })
+            .await?
+    }
+
+    /// Runs the statement that `read` reads on the connection, unless the
+    /// session was ended, and returns its result once its head came back.
+    /// `read` sends the head, then the other rows and the end.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the statement failed before its first row, if the session
+    /// was ended, or if the thread stopped.
+    pub async fn execute<'a, E: Ending>(
+        &'a self,
+        read: impl FnOnce(&mut T, HeadSender<E>, RowSender<E>) + Send + 'static,
+    ) -> Result<BlockingRows<'a, E>, ConnectorError> {
+        let (head_sender, head) = oneshot::channel();
+        let (rows_sender, rows) = stream::channel(ROWS_AHEAD);
+        let ended = Arc::clone(&self.ended);
+        self.worker.send(move |connection| {
+            if ended.load(Ordering::SeqCst) {
+                let _ = head_sender.send(Err(self::ended()));
+                return;
+            }
+            read(connection, head_sender, rows_sender);
+        })?;
+        let head = head.await.map_err(|_| Stopped)??;
+        Ok(BlockingRows {
+            columns: head.columns,
+            first: head.first,
+            ending: head.ending,
+            failed: false,
+            rows,
+            session: PhantomData,
+        })
+    }
+}
+
+/// Result of a statement being read: its head, then the rows the thread of
+/// the connection sends.
+pub struct BlockingRows<'a, E> {
+    /// Columns of the result.
+    columns: Vec<ColumnMeta>,
+    /// First row, not given yet.
+    first: Option<Vec<Cell>>,
+    /// What the statement wrote, once it ended.
+    ending: Option<E>,
+    /// Did the statement fail after its first row?
+    failed: bool,
+    /// Rows sent by the thread of the connection.
+    rows: stream::Receiver<Message<E>>,
+    /// The session, borrowed until the result is dropped.
+    session: PhantomData<&'a mut ()>,
+}
+
+impl<'a, E: Ending> Rows<'a> for BlockingRows<'a, E> {
+    fn columns(&self) -> &[ColumnMeta] {
+        &self.columns
+    }
+
+    fn next_row(&mut self) -> BoxFuture<'_, Result<Option<Vec<Cell>>, ConnectorError>> {
+        Box::pin(async move {
+            if let Some(first) = self.first.take() {
+                return Ok(Some(first));
+            }
+            if self.ending.is_some() || self.failed {
+                return Ok(None);
+            }
+            match self.rows.recv().await {
+                Some(Message::Row(row)) => Ok(Some(row)),
+                Some(Message::End(ending)) => {
+                    self.ending = Some(ending);
+                    Ok(None)
+                }
+                Some(Message::Failed(error)) => {
+                    self.failed = true;
+                    Err(error)
+                }
+                None => Err(Stopped.into()),
+            }
+        })
+    }
+
+    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
+        match &self.ending {
+            Some(ending) => ending.outcome(verb),
+            None => E::default().outcome(verb),
+        }
+    }
+
+    fn discard(self: Box<Self>) -> BoxFuture<'a, ()> {
+        // Without its reader, the thread stops at the next row and drops the
+        // statement: the session takes its next order after it.
+        drop(self);
+        Box::pin(async {})
+    }
+}
+
+/// Interruption of the running statement of a connection, callable from
+/// any thread.
+pub trait Interrupt: Send + Sync + 'static {
+    /// Interrupts the running statement, if any.
+    fn interrupt(&self);
+}
+
+/// Interruption of the statements of a session, from another task.
+pub struct BlockingCanceller<H> {
+    /// Interruption of the running statement of the connection.
+    handle: H,
+    /// Was the session ended? Its waiting orders fail then.
+    ended: Arc<AtomicBool>,
+}
+
+impl<H: Interrupt> Canceller for BlockingCanceller<H> {
+    fn interrupt(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
+        self.handle.interrupt();
+        Box::pin(async { Ok(()) })
+    }
+
+    fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
+        self.ended.store(true, Ordering::SeqCst);
+        self.handle.interrupt();
+        Box::pin(async { Ok(()) })
     }
 }
 

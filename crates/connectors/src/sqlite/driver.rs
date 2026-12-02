@@ -5,39 +5,34 @@
 //! and awaits their answers. Its canceller interrupts the running statement
 //! (`sqlite3_interrupt`, callable from any thread); ending the session
 //! (`terminate`) also marks it ended, so that the orders still waiting fail
-//! instead of running, even one that arrives after the interruption.
+//! instead of running, even one that arrives after the interruption
+//! (`blocking::Guarded`).
 
-use std::marker::PhantomData;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::future::BoxFuture;
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::sqlite_files::{attached_paths, file_uri};
 use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
-use prisme_dialects::verb::StatementVerb;
 use rusqlite::{Connection, InterruptHandle};
-use tokio::sync::{mpsc, oneshot};
 
 use super::catalog;
 use super::failure::opening;
 use super::open::{self, Planned, connect, file_name, plan, plan_one, prepare, private_key};
-use super::statement::{self, Ending, Message, ROWS_AHEAD};
+use super::statement;
 use super::statistics;
 use crate::api::{AttachedDatabase, DatabaseState, DatabaseStatus, FileDatabase};
 use crate::api::{
-    Canceller, Capabilities, CatalogReader, ColumnMeta, ConnectorError, DialectOptions, Driver,
-    Engine, MAIN_SCHEMA, Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings,
-    SourceInfo, Target,
+    Canceller, Capabilities, CatalogReader, ConnectorError, DialectOptions, Driver, Engine,
+    MAIN_SCHEMA, Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings, SourceInfo,
+    Target,
 };
-use crate::blocking::{Stopped, Worker};
+use crate::blocking::{BlockingCanceller, Guarded, Interrupt, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
-use crate::columns::Cell;
-use crate::failure::FailureCause;
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote, Scheme, locations};
-use crate::outcome::{Notice, StatementOutcome};
+use crate::outcome::Notice;
 
 /// Driver of SQLite.
 pub static DRIVER: SqliteDriver = SqliteDriver;
@@ -215,16 +210,15 @@ async fn open(target: &Target, options: OpenOptions) -> Result<SqliteSession, Co
         capabilities: capabilities(),
         databases: prepared.databases,
     };
+    let worker = Guarded::new(worker);
+    let canceller = worker.canceller(prepared.handle);
     Ok(SqliteSession {
         worker,
         info,
         known,
         key,
         remote: files.remote.clone(),
-        canceller: Arc::new(SqliteCanceller {
-            handle: prepared.handle,
-            ended: Arc::new(AtomicBool::new(false)),
-        }),
+        canceller,
     })
 }
 
@@ -273,17 +267,10 @@ fn attached_of(listed: Vec<(String, String)>, known: &[Known]) -> Vec<AttachedDa
         .collect()
 }
 
-/// Error of an order that arrives once the session was ended.
-fn ended() -> ConnectorError {
-    ConnectorError::Query(FailureCause::Driver {
-        message: "the session was ended".to_string(),
-    })
-}
-
 /// Session of SQLite: a connection held by a thread of its own.
 pub struct SqliteSession {
-    /// Thread of the connection.
-    worker: Worker<Connection>,
+    /// Thread of the connection, until the session is ended.
+    worker: Guarded<Connection>,
     /// Identity of the source and state of its databases, read at the
     /// opening.
     info: SourceInfo,
@@ -295,7 +282,7 @@ pub struct SqliteSession {
     /// Where its remote databases are copied, and the limits of a download.
     remote: Remote,
     /// Interruption of the running statement.
-    canceller: Arc<SqliteCanceller>,
+    canceller: Arc<BlockingCanceller<InterruptHandle>>,
 }
 
 /// Database a session attached itself, with the file SQLite lists for it:
@@ -336,15 +323,7 @@ impl SqliteSession {
         &self,
         order: impl FnOnce(&mut Connection) -> Result<R, ConnectorError> + Send + 'static,
     ) -> Result<R, ConnectorError> {
-        let ended_flag = Arc::clone(&self.canceller.ended);
-        self.worker
-            .run(move |connection| {
-                if ended_flag.load(Ordering::SeqCst) {
-                    return Err(ended());
-                }
-                order(connection)
-            })
-            .await?
+        self.worker.run(order).await
     }
 }
 
@@ -359,26 +338,14 @@ impl Session for SqliteSession {
     ) -> BoxFuture<'a, Result<Box<dyn Rows<'a> + 'a>, ConnectorError>> {
         Box::pin(async move {
             self.check_attached_paths(sql)?;
-            let (head_sender, head) = oneshot::channel();
-            let (rows_sender, rows) = mpsc::channel(ROWS_AHEAD);
             let sql = sql.to_string();
-            let ended_flag = Arc::clone(&self.canceller.ended);
-            self.worker.send(move |connection: &mut Connection| {
-                if ended_flag.load(Ordering::SeqCst) {
-                    let _ = head_sender.send(Err(ended()));
-                    return;
-                }
-                statement::run(connection, &sql, head_sender, rows_sender);
-            })?;
-            let head = head.await.map_err(|_| Stopped)??;
-            let rows: Box<dyn Rows<'a> + 'a> = Box::new(SqliteRows {
-                columns: head.columns,
-                first: head.first,
-                ending: head.ending,
-                failed: false,
-                rows,
-                session: PhantomData,
-            });
+            let rows = self
+                .worker
+                .execute(move |connection: &mut Connection, head, rows| {
+                    statement::run(connection, &sql, head, rows);
+                })
+                .await?;
+            let rows: Box<dyn Rows<'a> + 'a> = Box::new(rows);
             Ok(rows)
         })
     }
@@ -490,81 +457,9 @@ impl Session for SqliteSession {
     }
 }
 
-/// Result of a statement being read: its head, then the rows the thread of
-/// the connection sends.
-struct SqliteRows<'a> {
-    /// Columns of the result.
-    columns: Vec<ColumnMeta>,
-    /// First row, not given yet.
-    first: Option<Vec<Cell>>,
-    /// What the statement wrote, once it ended.
-    ending: Option<Ending>,
-    /// Did the statement fail after its first row?
-    failed: bool,
-    /// Rows sent by the thread of the connection.
-    rows: mpsc::Receiver<Message>,
-    /// The session, borrowed until the result is dropped.
-    session: PhantomData<&'a mut SqliteSession>,
-}
-
-impl<'a> Rows<'a> for SqliteRows<'a> {
-    fn columns(&self) -> &[ColumnMeta] {
-        &self.columns
-    }
-
-    fn next_row(&mut self) -> BoxFuture<'_, Result<Option<Vec<Cell>>, ConnectorError>> {
-        Box::pin(async move {
-            if let Some(first) = self.first.take() {
-                return Ok(Some(first));
-            }
-            if self.ending.is_some() || self.failed {
-                return Ok(None);
-            }
-            match self.rows.recv().await {
-                Some(Message::Row(row)) => Ok(Some(row)),
-                Some(Message::End(ending)) => {
-                    self.ending = Some(ending);
-                    Ok(None)
-                }
-                Some(Message::Failed(error)) => {
-                    self.failed = true;
-                    Err(error)
-                }
-                None => Err(Stopped.into()),
-            }
-        })
-    }
-
-    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
-        statement::outcome(verb, self.ending.unwrap_or_default())
-    }
-
-    fn discard(self: Box<Self>) -> BoxFuture<'a, ()> {
-        // Without its reader, the thread stops at the next row and resets the
-        // statement: the session takes its next order after it.
-        drop(self);
-        Box::pin(async {})
-    }
-}
-
-/// Interruption of the statements of a session, from another task.
-struct SqliteCanceller {
-    /// Interruption of the running statement of the connection.
-    handle: InterruptHandle,
-    /// Was the session ended? Its waiting orders fail then.
-    ended: Arc<AtomicBool>,
-}
-
-impl Canceller for SqliteCanceller {
-    fn interrupt(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        self.handle.interrupt();
-        Box::pin(async { Ok(()) })
-    }
-
-    fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        self.ended.store(true, Ordering::SeqCst);
-        self.handle.interrupt();
-        Box::pin(async { Ok(()) })
+impl Interrupt for InterruptHandle {
+    fn interrupt(&self) {
+        InterruptHandle::interrupt(self);
     }
 }
 
@@ -612,6 +507,7 @@ mod tests {
 
     use super::*;
     use crate::api::{DatabaseStatus, FileDatabase, FilesSettings};
+    use crate::columns::Cell;
     use crate::failure::ConnectFailure;
     use crate::location::{Location, Remote, RemoteLimits, Scheme};
 
