@@ -599,13 +599,13 @@ The program works in a temporary folder of its own, deleted at the end, and prin
 
 ### DuckDB embedded in Prisme
 
-`bench/duckdb/` measures the DuckDB library that Prisme will ship, through the crate `duckdb` at the version and with the features of `docs/TODO-DUCKDB.md` (decision 5), as the DuckDB connector will call it: clones of a connection, one file opened by two instances, empty and missing files, names of the catalogs, read-only instance, interruption, transactions after an error (and `txid_current()`, as `is_autocommit()` of the crate always answers true), outcome of each statement, errors, text of each type through Arrow against DuckDB's own, lexical rules, keywords, folders allowed with the configuration locked, settings once locked, extensions (one `INSTALL httpfs` from the network), copy of a database in memory, progress of a query, and what the DuckDB dialect of `sqlparser` reads of DuckDB 2.0. Its results are in `docs/SQL-COMPARISON.md`, section 7. From the root of the repository:
+`bench/duckdb/` measures the DuckDB library that Prisme will ship, through the crate `duckdb` at the version and with the features of `docs/TODO-DUCKDB.md` (decision 5), as the DuckDB connector will call it: clones of a connection, one file opened by two instances, empty and missing files, names of the catalogs, read-only instance, interruption, transactions after an error (and `txid_current()`, as `is_autocommit()` of the crate always answers true), outcome of each statement, errors, text of each type through Arrow against DuckDB's own, lexical rules, where a text ends a statement and the body of a trigger, keywords, folders allowed with the configuration locked, settings once locked, extensions (one `INSTALL httpfs` from the network), copy of a database in memory, progress of a query, and what the DuckDB dialect of `sqlparser` reads of DuckDB 2.0. Its results are in `docs/SQL-COMPARISON.md`, section 7. From the root of the repository:
 
 ```
 cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures
 ```
 
-The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`. `target/duckdb-measures/release/duckdb-measures.exe instances <n>` opens `n` instances instead, then waits 20 seconds, for their memory and their threads to be read from outside (`Get-Process`). The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
+The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`. `duckdb-measures splitting` runs only the measures of where a text ends a statement, and `duckdb-measures parser` only those of `sqlparser`. `target/duckdb-measures/release/duckdb-measures.exe instances <n>` opens `n` instances instead, then waits 20 seconds, for their memory and their threads to be read from outside (`Get-Process`). The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
 
 ## SQLite engine
 

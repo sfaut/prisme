@@ -785,6 +785,21 @@ Lexical rules:
 | `SET VARIABLE x = 5; SELECT getvariable('x')` | `5` |
 | `x -> x + 1` | a column `x` (the arrow lambda is off in 2.0); `lambda x: x + 1` works |
 
+Where a text ends a statement, measured on 2026-12-02 by the value of a text whose `;` stands in a string, a name or a comment (`prepare` runs the statements before the last one, so a text split there would fail or give another value):
+
+| Text | DuckDB |
+|---|---|
+| `SELECT $$a;b$$`, `SELECT $t$a;$$;b$t$` | `a;b`, `a;$$;b`: a string in dollars ends only at its own tag |
+| `SELECT $T$a;b$T$`, `SELECT $t1$a;b$t1$` | `a;b`: a tag may hold capitals and digits |
+| `SELECT 1 /* a /* ; */ ; */` | `1`: the `;` of a nested comment ends nothing |
+| `SELECT E'\';'`, `SELECT e'\';'` | `';`: in an `E` string, of either case, `\'` is a quote |
+| `SELECT 'a\'` | `a\`: elsewhere the backslash escapes nothing |
+| `SELECT E'a' 'b'` | syntax error |
+| `SELECT 1 AS a$b`, `a$b$c`, `x$$` | names: `$` is a character of a name, and `$$` after a name opens no string |
+| `SELECT 1 AS E`, `SELECT 1 AS e1` | names |
+
+Triggers (2.0): the body of a `CREATE TRIGGER` is one statement, without `BEGIN ... END` (a syntax error at `BEGIN`), so no `;` stands inside a trigger. A trigger `FOR EACH ROW` must name a column of `NEW` or `OLD` ("must reference at least one NEW or OLD column"), and the triggers `FOR EACH STATEMENT` and `FOR EACH ROW` cannot mix on one table ("not yet supported"). `duckdb_triggers()` lists them with the text of their `CREATE TRIGGER`.
+
 Keywords: `duckdb_keywords()` lists 508 words: 75 `reserved`, 342 `unreserved`, 55 `column_name`, 36 `type_function`.
 
 Folders allowed, external access off and the configuration locked (`SET allowed_directories = ['<folder>\']`, `SET enable_external_access = false`, `SET lock_configuration = true`, in that order on an open connection):
@@ -810,7 +825,7 @@ Progress of a query (`set_query_progress_tracking(true)`, `progress_handle()` re
 | `SET VARIABLE x = 1` | expected an equals sign or `TO` |
 | `SELECT * FROM t1 ASOF JOIN t2 USING (k, ts)` | expected `MATCH_CONDITION` |
 | `PIVOT t ON a USING sum(b)`, `UNPIVOT t ON a, b INTO NAME n VALUE v` | expected a statement |
-| `CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW BEGIN SELECT 1; END` | expected an object type after `CREATE` |
+| `CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a)` | expected an object type after `CREATE` |
 | `COMMENT ON TABLE t IS 'x'`, `COMMENT ON COLUMN t.a IS 'x'` | expected a statement |
 | `ATTACH 'ducklake:x.ducklake' AS l (DATA_PATH 'd')` | expected `READ_ONLY` or `TYPE` |
 | `CONNECT 'quack:host' AS r` | expected a statement |

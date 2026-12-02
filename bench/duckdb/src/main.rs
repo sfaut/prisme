@@ -25,6 +25,11 @@ use sqlparser::dialect::DuckDbDialect;
 use sqlparser::parser::Parser;
 
 fn main() {
+    match std::env::args().nth(1).as_deref() {
+        Some("splitting") => return splitting(),
+        Some("parser") => return parser_coverage(),
+        _ => {}
+    }
     if let Some(count) = std::env::args()
         .nth(2)
         .filter(|_| std::env::args().nth(1).as_deref() == Some("instances"))
@@ -65,6 +70,7 @@ fn main() {
     sqlite_file_without_autoinstall(&folder);
     progress();
     transaction_identity();
+    splitting();
 
     std::fs::remove_dir_all(&folder).ok();
 }
@@ -1194,7 +1200,7 @@ fn parser_coverage() {
         "CREATE SCHEMA cat.s",
         "CREATE SCHEMA finance.reports",
         "CREATE INDEX i ON t (a)",
-        "CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW BEGIN SELECT 1; END",
+        "CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a)",
         "CREATE SECRET (TYPE s3, KEY_ID 'k', SECRET 's')",
         "CREATE PERSISTENT SECRET my (TYPE s3, KEY_ID 'k', SECRET 's')",
         "DROP SECRET my",
@@ -1642,4 +1648,76 @@ fn instances(count: usize) {
     thread::sleep(Duration::from_secs(20));
     drop(held);
     std::fs::remove_dir_all(&folder).ok();
+}
+
+/// Where DuckDB ends a statement: the value of a text whose separator stands
+/// in a string, a name or a comment (`prepare` runs the statements before
+/// the last one of a text, so a value split there would fail or differ).
+/// Then the body of a trigger.
+fn splitting() {
+    println!("
+Splitting");
+    let connection = Connection::open_in_memory().unwrap();
+    for sql in [
+        "SELECT 'a;b'",
+        "SELECT $$a;b$$",
+        "SELECT $t$a;$$;b$t$",
+        "SELECT $T$a;b$T$",
+        "SELECT $t1$a;b$t1$",
+        "SELECT 1 /* a /* ; */ ; */",
+        "SELECT E'\\';'",
+        "SELECT e'\\';'",
+        "SELECT 'a\\'",
+        "SELECT E'a' 'b'",
+        "SELECT \"a;b\" FROM (SELECT 1 AS \"a;b\")",
+        "SELECT 1 AS a$b",
+        "SELECT 1 AS a$b$c",
+        "SELECT 1 AS x$$",
+        "SELECT 1 AS E",
+        "SELECT 1 AS e1",
+    ] {
+        match connection.prepare(sql) {
+            Ok(mut statement) => match statement.stream_arrow([]) {
+                Ok(stream) => {
+                    let values: Vec<String> = stream
+                        .flatten()
+                        .flat_map(|batch| {
+                            (0..batch.num_rows())
+                                .map(|row| arrow_text(batch.column(0).as_ref(), row))
+                                .collect::<Vec<_>>()
+                        })
+                        .collect();
+                    println!("  {sql:?}: {values:?}");
+                }
+                Err(error) => println!("  {sql:?}: error \"{}\"", one_line(&error.to_string())),
+            },
+            Err(error) => println!(
+                "  {sql:?}: prepare error \"{}\"",
+                one_line(&error.to_string())
+            ),
+        }
+    }
+    report(
+        "tables",
+        connection.execute_batch("CREATE TABLE t (a INTEGER); CREATE TABLE log (a INTEGER)"),
+    );
+    for trigger in [
+        "CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW BEGIN INSERT INTO log VALUES (1); INSERT INTO log VALUES (2); END",
+        "CREATE TRIGGER h AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (10)",
+        "CREATE TRIGGER j AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a + 10)",
+        "CREATE TRIGGER k AFTER INSERT ON t FOR EACH STATEMENT INSERT INTO log VALUES (100)",
+        "CREATE TRIGGER i AFTER INSERT ON t FOR EACH ROW BEGIN SELECT CASE WHEN true THEN 1 END; END",
+    ] {
+        report(trigger, connection.execute_batch(trigger));
+    }
+    report(
+        "rows of log after one insert",
+        connection.execute_batch("INSERT INTO t VALUES (0)").and_then(|_| {
+            texts(&connection, "SELECT list(a ORDER BY a) FROM log")
+        }),
+    );
+    report(
+        "duckdb_triggers()",
+        texts(&connection, "SELECT * FROM duckdb_triggers()"),
+    );
 }
