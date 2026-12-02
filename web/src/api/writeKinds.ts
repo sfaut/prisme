@@ -34,8 +34,13 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   create_event: 'CREATE EVENT',
   alter_event: 'ALTER EVENT',
   drop_event: 'DROP EVENT',
+  schemas: 'CREATE / ALTER / DROP SCHEMA',
   attach: 'ATTACH / DETACH',
-  maintenance: 'VACUUM, REINDEX, ANALYZE',
+  maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
+  file_write: 'COPY … TO, EXPORT DATABASE',
+  extensions: 'INSTALL, UPDATE EXTENSIONS',
+  persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
+  security_settings: 'SET / RESET des réglages de sécurité',
 }
 
 /**
@@ -63,11 +68,19 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   alter_temporary_table: 'Aussi CREATE INDEX et DROP INDEX',
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
   create_view: 'Aussi ALTER VIEW',
-  call: 'Une procédure (MySQL, MariaDB), qui peut tout faire',
+  call: 'Une procédure (MySQL, MariaDB) ou une fonction de table (DuckDB), qui peut tout faire',
+  schemas: 'Aussi COMMENT ON SCHEMA',
   attach:
-    'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste.',
+    'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
-    'Aussi les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum. VACUUM INTO reste refusé.',
+    'Aussi les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
+  file_write: 'Dans les dossiers autorisés de la connexion',
+  extensions:
+    "Depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
+  persistent_secrets:
+    'Secrets gardés en clair par DuckDB dans le dossier de données. Les secrets temporaires restent libres.',
+  security_settings:
+    'Accès externe, dossiers autorisés, extensions, secrets, journaux, proxy. SET GLOBAL reste refusé.',
 }
 
 /**
@@ -151,12 +164,31 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
+    label: 'Schémas',
+    namesEngines: true,
+    kinds: [{ kind: 'schemas', verb: 'CREATE, ALTER, DROP' }],
+  },
+  {
     label: 'Fichiers',
     namesEngines: true,
     kinds: [
       { kind: 'attach', verb: 'ATTACH' },
       { kind: 'maintenance', verb: 'VACUUM' },
+      { kind: 'file_write', verb: 'COPY TO' },
     ],
+  },
+  {
+    label: 'Extensions et secrets',
+    namesEngines: true,
+    kinds: [
+      { kind: 'extensions', verb: 'INSTALL' },
+      { kind: 'persistent_secrets', verb: 'SECRET' },
+    ],
+  },
+  {
+    label: 'Réglages de sécurité',
+    namesEngines: true,
+    kinds: [{ kind: 'security_settings', verb: 'SET' }],
   },
 ]
 

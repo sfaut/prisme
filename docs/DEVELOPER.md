@@ -761,6 +761,21 @@ The attachments of the navigator and of the settings go through that URI already
 | A badge on the main database alone, without a refusal | Dropped | It warns the user beforehand, but does not prevent the empty database. Kept alongside the refusal. |
 | Refuse the path alone, the message giving the URI for the system, and a badge `memdb` / `memory` in the navigator | **Kept** | The user writes what runs, the refusal explains the cause and the fix, the badge shows the file system beforehand. |
 
+## DuckDB engine
+
+In preparation (`docs/TODO-DUCKDB.md`); this section grows with each step.
+
+### Writes, pragmas and functions
+
+The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/V1.md`, section 2.4). DuckDB brings its rules through two entries of its `DialectSpec`, shared by the dialects: `own_need` (`crates/dialects/src/duckdb_classify.rs`), what a statement needs when DuckDB differs from the shared rules, and `function_kinds`, the switches of the functions a statement calls. What DuckDB adds:
+
+- switches of its own: **Schémas**, **Écriture de fichiers**, **Extensions**, **Secrets enregistrés**, **Réglages de sécurité**; `USE`, `ATTACH`, `DETACH`, `CONNECT` under **ATTACH / DETACH**, `CHECKPOINT`, `VACUUM`, `ANALYZE` under **Maintenance**. `CALL` has its switch for every engine;
+- pragmas (`crates/dialects/src/duckdb_pragmas.rs`): `PRAGMA name = value` sets the setting `name`, as `SET`; `PRAGMA name` and `PRAGMA name(arguments)` call a pragma function, whose role a closed list gives (the 38 of the library, measured by `duckdb-measures pragmas`, and three of the extensions); a pragma out of the list is refused;
+- settings of security (same module): a closed list of the settings that open the files, the extensions, the secrets or the network. Their `SET`, `RESET`, `PRAGMA name = value`, and `RESET ALL`, need **Réglages de sécurité**; every other setting is free. Almost every setting of DuckDB is global to its instance, hence to the editors of a connection;
+- functions (`crates/dialects/src/duckdb_functions.rs`): each function that does more than compute a value has a role, read wherever it is called, in a `FROM`, an expression or a `CALL`. `checkpoint`, `force_checkpoint`: **Maintenance**; the functions of the journal and of the profiling: **Réglages de sécurité**; the functions of extensions that write outside DuckDB or run a text on another engine (`postgres_execute`, `postgres_query`, `mysql_execute`, `mysql_query`, the maintenance of `ducklake` and the changes of a catalog of `iceberg`), and those that change the parser (`add_grammar_extension`): **Extensions**; `query('...')`: its text is classified in turn, refused when computed; `nextval`, `setval`, `json_execute_serialized_sql`, `arrow_scan` and the external resources of 2.0: refused.
+
+The functions of the extensions are not in the executable: their list comes from the documentation of DuckDB (<https://duckdb.org/docs/2.0/core_extensions/overview>), and a function missing from it is read as a computation. With each new version of DuckDB, before its release: read again the pages of the extensions `postgres`, `mysql`, `sqlite`, `ducklake`, `iceberg`, `full_text_search`, `vss` and `httpfs` for new functions or pragmas that write, run `duckdb-measures pragmas` for those of the library, and update the lists, `docs/SQL-COMPARISON.md` (section 7) and the README.
+
 ## Connections in the internal database
 
 A connection is split by family of settings (migration `0037_connections_by_family.sql`): what every engine shares in `connections`, the settings of its family in a table of their own, keyed by the connection. The engines, their flavors and the protocols of the locations are reference tables, which a new engine, flavor or protocol joins by an `INSERT` of its migration, without rebuilding `connections`.

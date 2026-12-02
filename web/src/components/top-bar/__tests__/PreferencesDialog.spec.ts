@@ -154,7 +154,7 @@ describe('writes', () => {
     await flushPromises()
     expect(writeBox('INSERT').matches(':disabled')).toBe(false)
     // One allowed out of every kind of the server (`WriteKind::ALL`).
-    expect(document.body.textContent).toContain('1 sur 24.')
+    expect(document.body.textContent).toContain('1 sur 29.')
 
     writeBox('CREATE TABLE').click()
     await submit()

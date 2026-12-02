@@ -28,10 +28,11 @@ pub enum StatementVerb {
     Delete,
     /// `TRUNCATE TABLE`.
     Truncate,
-    /// Change of the schema: table, view, routine, event.
+    /// Change of the schema: table, view, routine, event, schema.
     Schema,
     /// Anything else: read, setting, control of a transaction, several
-    /// kinds of write at once, a call, or a statement that cannot be parsed.
+    /// kinds of write at once, a call, a file or a setting written, or a
+    /// statement that cannot be parsed.
     #[default]
     Other,
 }
@@ -43,14 +44,18 @@ impl StatementKind {
             return StatementVerb::Other;
         };
         let has = |kind| kinds.contains(&kind);
-        // Kinds that change no schema: the data, and a call, whose effect is
-        // unknown.
+        // Kinds that change no schema: the data, a call, whose effect is
+        // unknown, and what DuckDB writes outside its tables.
         let other = [
             WriteKind::Insert,
             WriteKind::Update,
             WriteKind::Delete,
             WriteKind::TruncateTable,
             WriteKind::Call,
+            WriteKind::FileWrite,
+            WriteKind::Extensions,
+            WriteKind::PersistentSecrets,
+            WriteKind::SecuritySettings,
         ];
         match kinds.len() {
             1 if has(WriteKind::Insert) => StatementVerb::Insert,

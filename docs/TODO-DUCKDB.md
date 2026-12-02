@@ -103,9 +103,9 @@ Nothing visible changes.
 
 - ✅ `Dialect::Duckdb`, `DialectSpec`, `LexicalRules` (new flags: nested comments, strings in dollars, `E` strings)
 - ✅ `duckdb_statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 and the forms measured since (`SET VARIABLE`, `RESET GLOBAL`, `PIVOT`, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`, `ALTER SEQUENCE`, `ATTACH`, `CONNECT`, `INSTALL`, `COPY FROM DATABASE`, `EXPORT` / `IMPORT DATABASE`, `CHECKPOINT`, `VACUUM`); `duckdb_tokens.rs`: the syntax inside a query (`ASOF`, `POSITIONAL`, `**`, samples, `LIMIT 10%`, `#1`, `GLOB`, list comprehensions, `AT (VERSION => ...)`)
-- ⬜ `duckdb_pragmas.rs`; list of the functions of extensions that write outside DuckDB
+- ✅ `duckdb_pragmas.rs` (pragmas, settings of security); `duckdb_functions.rs` (functions of the library and of the extensions that write outside DuckDB, reviewed with each version: `docs/DEVELOPER.md`, section "DuckDB engine")
 - ✅ Default limit: added to `FROM` first, `VALUES`, `PIVOT`, `UNPIVOT`; capped reading for `DESCRIBE`, `EXPLAIN`, `SHOW`, `SUMMARIZE`, `CALL`, `PRAGMA`, `EXECUTE`, which take no `LIMIT`
-- ⬜ Classification: `FileWrite`, `Extensions`, `PersistentSecrets`, settings of security, `Attach`, `Maintenance`, settings of the session, `ends_transaction`; verbs
+- ✅ Classification (`duckdb_classify.rs`): `Call`, `Schemas`, `FileWrite`, `Extensions`, `PersistentSecrets`, `SecuritySettings` (migrations 0050 and 0051), `Attach`, `Maintenance`, settings of the session, functions by their role, `ends_transaction`, `changes_database`, verbs; `CALL` of MySQL and MariaDB under its switch
 - ✅ `keywords/duckdb.yaml`, written from `duckdb_keywords()` and `duckdb_types()` (`bench/duckdb`)
 
 ## 4. DuckDB connector
@@ -120,10 +120,11 @@ Nothing visible changes.
 - ⬜ `attach`, `detach`, `databases`, `backup`
 - ⬜ `Fixture` DuckDB in the contract suite
 - ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
+- ⬜ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against `duckdb_functions()` and `duckdb_settings()` of the library, as `knows_every_pragma_of_the_library` for SQLite
 
 ## 5. Server, DuckDB part
 
-- ⬜ Migration: `engines`, `flavors`, `write_kinds` (`file_write`, `extensions`, `persistent_secrets`, `allowed_folders`, `security_settings`), allowed folders of a connection (comments, lengths, `CHECK`s)
+- ⬜ Migration: `engines`, `flavors`, `write_kinds` (`allowed_folders`; the kinds of the statements came with the classification, migrations 0050 and 0051), allowed folders of a connection (comments, lengths, `CHECK`s)
 - ⬜ `dialect_of`; validation of the connections by engine
 - ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL

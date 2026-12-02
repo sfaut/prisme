@@ -4,7 +4,7 @@
 //! statements, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`,
 //! `ALTER SEQUENCE`, `ATTACH` with its options, `CONNECT`, the installation
 //! of extensions, `COPY FROM DATABASE`, `EXPORT DATABASE`, `IMPORT DATABASE`,
-//! `CHECKPOINT` and `VACUUM`.
+//! `CHECKPOINT`, `VACUUM`, and `PRAGMA` with several arguments.
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
@@ -77,6 +77,12 @@ pub enum DuckdbStatement {
     ImportDatabase,
     /// `[FORCE] CHECKPOINT [catalog]`.
     Checkpoint,
+    /// `PRAGMA name(arguments)`: a call of a pragma function, its arguments
+    /// values (`PRAGMA create_fts_index('t', 'id', 'body')`).
+    PragmaCall {
+        /// Name of the pragma, in lowercase.
+        name: String,
+    },
     /// `VACUUM [ANALYZE] [table [(columns)]]`.
     Vacuum,
 }
@@ -88,7 +94,9 @@ pub enum DuckdbStatement {
 pub(crate) fn returns_rows_without_limit(statement: &crate::parse::Parsed) -> bool {
     use crate::parse::Parsed;
     match statement {
-        Parsed::Duckdb(DuckdbStatement::Summarize { .. }) => true,
+        Parsed::Duckdb(DuckdbStatement::Summarize { .. } | DuckdbStatement::PragmaCall { .. }) => {
+            true
+        }
         Parsed::Sql(statement) => matches!(
             statement,
             Statement::ExplainTable { .. }
@@ -182,6 +190,11 @@ pub(crate) fn parse_duckdb_statement(
             checkpoint
         } else if words(&["VACUUM"]) {
             vacuum
+        } else if words(&["PRAGMA"])
+            && matches!(parser.peek_nth_token_ref(1).token, Token::Word(_))
+            && parser.peek_nth_token_ref(2).token == Token::LParen
+        {
+            pragma_call
         } else {
             return None;
         };
@@ -451,6 +464,14 @@ fn name_or_string(parser: &mut Parser) -> Result<(), ParserError> {
     }
 }
 
+/// `PRAGMA name(arguments)`.
+fn pragma_call(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
+    parser.advance_token();
+    let name = parser.parse_identifier()?.value.to_ascii_lowercase();
+    options(parser)?;
+    Ok(DuckdbStatement::PragmaCall { name })
+}
+
 /// Options in parentheses, if any, parentheses balanced: values, never a
 /// statement.
 fn options(parser: &mut Parser) -> Result<(), ParserError> {
@@ -580,6 +601,12 @@ mod tests {
             ("FORCE CHECKPOINT shop", Checkpoint),
             ("VACUUM", Vacuum),
             ("VACUUM ANALYZE t (a, b)", Vacuum),
+            (
+                "PRAGMA create_fts_index('t', 'id', 'body')",
+                PragmaCall {
+                    name: "create_fts_index".to_string(),
+                },
+            ),
         ] {
             assert_eq!(parsed(sql), statement, "{sql}");
         }

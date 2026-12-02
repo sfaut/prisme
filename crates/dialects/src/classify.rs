@@ -37,6 +37,14 @@
 //! by a literal absolute path, or `':memory:'`. `VACUUM INTO`, which writes a
 //! new file, and triggers are refused.
 //!
+//! DuckDB follows the same switches, with its own forms and switches
+//! (`duckdb_classify.rs`, `docs/TODO-DUCKDB.md`, decisions 3, 13, 14 and 23
+//! to 31): files written, extensions, secrets kept, settings of security,
+//! schemas. A `CALL` needs its switch, for every engine. The functions a
+//! statement calls add the switches of their roles, per dialect
+//! (`DialectSpec::function_kinds`: `pragma_optimize` of SQLite, `checkpoint`
+//! or `postgres_execute` of DuckDB).
+//!
 //! The control of transactions is always allowed too (`docs/V1.md`,
 //! section 2.5): `START TRANSACTION`, `BEGIN`, `COMMIT`, `ROLLBACK`,
 //! savepoints, `SET TRANSACTION`, `SET autocommit`. Its forms that can lift
@@ -61,10 +69,11 @@ use serde::{Deserialize, Serialize};
 use sqlparser::ast::{
     ContextModifier, Expr, MergeAction, ObjectName, ObjectType, OnConflict, OnConflictAction,
     OnInsert, Set, SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode,
-    Value, visit_relations, visit_statements,
+    Value, visit_statements,
 };
 use ts_rs::TS;
 
+use crate::duckdb_statements::DuckdbStatement;
 use crate::limit::returns_rows;
 use crate::mysql_statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
@@ -155,15 +164,29 @@ pub enum WriteKind {
     /// `ATTACH` and `DETACH` of SQLite, for the session.
     Attach,
     /// `VACUUM`, `REINDEX`, `ANALYZE` of SQLite, and its pragmas that write
-    /// in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`).
+    /// in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`);
+    /// `CHECKPOINT`, `VACUUM`, `ANALYZE` of DuckDB.
     Maintenance,
-    /// `CALL` of a procedure (MySQL, MariaDB).
+    /// `CALL` of a procedure (MySQL, MariaDB) or of a table function
+    /// (DuckDB).
     Call,
+    /// `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` of DuckDB.
+    Schemas,
+    /// Writing a file: `COPY ... TO`, `EXPORT DATABASE` of DuckDB.
+    FileWrite,
+    /// Installing an extension, and the functions of the extensions that
+    /// write outside DuckDB (`postgres_execute`...).
+    Extensions,
+    /// Secrets that DuckDB keeps in the data folder (`CREATE PERSISTENT SECRET`).
+    PersistentSecrets,
+    /// Changing a setting of security of DuckDB: external access, allowed
+    /// folders, extensions, secrets (`duckdb_pragmas.rs`).
+    SecuritySettings,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 24] = [
+    pub const ALL: [Self; 29] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -186,8 +209,13 @@ impl WriteKind {
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
+        Self::Schemas,
         Self::Attach,
         Self::Maintenance,
+        Self::FileWrite,
+        Self::Extensions,
+        Self::PersistentSecrets,
+        Self::SecuritySettings,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -217,6 +245,11 @@ impl WriteKind {
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
             Self::Call => "call",
+            Self::Schemas => "schemas",
+            Self::FileWrite => "file_write",
+            Self::Extensions => "extensions",
+            Self::PersistentSecrets => "persistent_secrets",
+            Self::SecuritySettings => "security_settings",
         }
     }
 
@@ -259,8 +292,9 @@ pub fn classify_with(
     let mut setting = false;
     let mut transaction = None;
     for statement in &statements {
-        if writes_by_table_function(statement, dialect) {
-            kinds.insert(WriteKind::Maintenance);
+        match (dialect.spec().function_kinds)(statement) {
+            Some(functions) => kinds.extend(functions),
+            None => return StatementKind::Forbidden,
         }
         match nested_write_kinds(statement, dialect, &temporary) {
             Some(nested) => kinds.extend(nested),
@@ -287,7 +321,7 @@ pub fn classify_with(
 }
 
 /// What one statement needs to run.
-enum Need {
+pub(crate) enum Need {
     /// Nothing: a read.
     Read,
     /// The connection of the session: a setting of the session.
@@ -309,6 +343,9 @@ enum Need {
 /// What a statement needs in the dialect; `temporary` tells the temporary
 /// tables of the connection.
 fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> bool) -> Need {
+    if let Some(need) = (dialect.spec().own_need)(statement, temporary) {
+        return need;
+    }
     match statement {
         Parsed::Sql(statement) if is_read(statement) => Need::Read,
         Parsed::Sql(statement) => {
@@ -334,6 +371,7 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
+        // Classified by `duckdb_classify.rs`, through `own_need`.
         Parsed::Duckdb(_) => Need::Forbidden,
     }
 }
@@ -407,28 +445,6 @@ fn in_temporary_schema(table: &TableName, dialect: Dialect) -> bool {
 /// Is the name that of a table of the temporary schema of the dialect?
 fn named_in_temporary_schema(name: &ObjectName, dialect: Dialect) -> bool {
     table_name(name).is_some_and(|table| in_temporary_schema(&table, dialect))
-}
-
-/// Does the statement read a table function that writes, in the dialect
-/// (`SELECT * FROM pragma_optimize` of SQLite, which writes in the file)?
-fn writes_by_table_function(statement: &Parsed, dialect: Dialect) -> bool {
-    let Parsed::Sql(statement) = statement else {
-        return false;
-    };
-    let writes_by = dialect.spec().writing_table_function;
-    visit_relations(statement, |name| {
-        let writes = name
-            .0
-            .last()
-            .and_then(|part| part.as_ident())
-            .is_some_and(|ident| writes_by(&ident.value.to_ascii_lowercase()));
-        if writes {
-            ControlFlow::Break(())
-        } else {
-            ControlFlow::Continue(())
-        }
-    })
-    .is_break()
 }
 
 /// Can an `ATTACH` of SQLite name this file? A literal that
@@ -523,7 +539,7 @@ fn is_session_setting(set: &Set) -> bool {
 }
 
 /// Do the names designate temporary tables only? Never for an empty list.
-fn all_temporary<'a>(
+pub(crate) fn all_temporary<'a>(
     names: impl IntoIterator<Item = &'a ObjectName>,
     temporary: &dyn Fn(&TableName) -> bool,
 ) -> bool {
@@ -533,7 +549,7 @@ fn all_temporary<'a>(
 }
 
 /// Kind of a write, according to whether it targets temporary tables only.
-fn on(temporary: bool, kind: WriteKind, temporary_kind: WriteKind) -> WriteKind {
+pub(crate) fn on(temporary: bool, kind: WriteKind, temporary_kind: WriteKind) -> WriteKind {
     if temporary { temporary_kind } else { kind }
 }
 
@@ -718,8 +734,8 @@ pub fn ends_transaction(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
 }
 
 /// Can the text `sql` change the current database of the session? `USE`,
-/// `DROP DATABASE` / `DROP SCHEMA` (the current database may disappear), and
-/// a text Prisme cannot parse, whose effect is unknown.
+/// `CONNECT`, `DETACH`, `DROP DATABASE` / `DROP SCHEMA` (the current database
+/// may disappear), and a text Prisme cannot parse, whose effect is unknown.
 pub fn changes_database(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
     let Ok(statements) = parse_statements(sql, dialect) else {
         return true;
@@ -729,11 +745,12 @@ pub fn changes_database(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
             statement,
             Parsed::Sql(
                 Statement::Use(_)
+                    | Statement::DetachDuckDBDatabase { .. }
                     | Statement::Drop {
                         object_type: ObjectType::Database | ObjectType::Schema,
                         ..
                     }
-            )
+            ) | Parsed::Duckdb(DuckdbStatement::Connect)
         )
     })
 }
@@ -752,9 +769,19 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             Parsed::Sql(Statement::Set(set)) if is_global(set) => {
                 return Some(SettingRefusal::Global);
             }
-            Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
+            Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. })
+            | Parsed::Duckdb(DuckdbStatement::Reset { global: true, .. }) => {
                 return Some(SettingRefusal::Global);
             }
+            _ => {}
+        }
+        if let Some(need) = (dialect.spec().own_need)(statement, &|_| false) {
+            match need {
+                Need::Setting => continue,
+                _ => return Some(SettingRefusal::NotASetting),
+            }
+        }
+        match statement {
             Parsed::Sql(Statement::Set(_))
             | Parsed::MySql(MySqlStatement::SetTransaction { .. }) => {}
             Parsed::Sqlite(statement @ SqliteStatement::Pragma { .. })

@@ -17,6 +17,9 @@ mod alias;
 pub mod analysis;
 pub mod beautify;
 pub mod classify;
+mod duckdb_classify;
+mod duckdb_functions;
+mod duckdb_pragmas;
 pub mod duckdb_statements;
 mod duckdb_tokens;
 mod functions;
@@ -43,7 +46,9 @@ use prisme_splitter::LexicalRules;
 use serde::{Deserialize, Serialize};
 use sqlparser::tokenizer::TokenWithSpan;
 
+use crate::classify::{Need, WriteKind};
 use crate::parse::Parsed;
+use crate::temporary::TableName;
 use ts_rs::TS;
 
 /// SQL dialect of a query.
@@ -92,10 +97,14 @@ pub struct DialectSpec {
     /// Is `ANALYZE` a maintenance of the files, under the switch
     /// `Maintenance` (SQLite)?
     analyze_maintains: bool,
-    /// Does the table function of this name (lowercase) write, though read
-    /// in a `FROM` (`pragma_optimize` of SQLite)? Such a query is a
-    /// maintenance.
-    writing_table_function: fn(&str) -> bool,
+    /// Kinds of the functions a statement calls, by their role
+    /// (`pragma_optimize` of SQLite, `checkpoint` of DuckDB); `None` if one
+    /// of them is refused.
+    function_kinds: fn(&Parsed) -> Option<Vec<WriteKind>>,
+    /// What a statement needs in the dialect, `None` when the rules shared
+    /// by the dialects apply (`duckdb_classify.rs`); the function tells the
+    /// temporary tables of the connection.
+    own_need: OwnNeed,
     /// Are the lexical options of its sessions fixed by the engine, double
     /// quotes for the names and no backslash escapes (SQLite), rather than
     /// read on the source (the modes of MySQL)?
@@ -112,9 +121,18 @@ fn same_tokens(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
     tokens
 }
 
-/// No table function writes.
-fn no_writing_table_function(_name: &str) -> bool {
-    false
+/// What a statement needs in a dialect, `None` for the shared rules; the
+/// function given tells the temporary tables of the connection.
+type OwnNeed = fn(&Parsed, &dyn Fn(&TableName) -> bool) -> Option<Need>;
+
+/// No function writes.
+fn no_function_kinds(_statement: &Parsed) -> Option<Vec<WriteKind>> {
+    Some(Vec::new())
+}
+
+/// The rules shared by the dialects apply to every statement.
+fn shared_need(_statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+    None
 }
 
 /// Statements of a dialect that Prisme parses itself (`parse.rs`).
@@ -160,7 +178,8 @@ static MYSQL: DialectSpec = DialectSpec {
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
-    writing_table_function: no_writing_table_function,
+    function_kinds: no_function_kinds,
+    own_need: shared_need,
     fixed_options: false,
 };
 
@@ -176,7 +195,8 @@ static MARIADB: DialectSpec = DialectSpec {
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
-    writing_table_function: no_writing_table_function,
+    function_kinds: no_function_kinds,
+    own_need: shared_need,
     fixed_options: false,
 };
 
@@ -206,7 +226,8 @@ static SQLITE: DialectSpec = DialectSpec {
     temporary_schema: Some("temp"),
     attaches: true,
     analyze_maintains: true,
-    writing_table_function: sqlite_pragmas::function_writes,
+    function_kinds: sqlite_pragmas::function_kinds,
+    own_need: shared_need,
     fixed_options: true,
 };
 
@@ -237,8 +258,9 @@ static DUCKDB: DialectSpec = DialectSpec {
     rows_without_limit: duckdb_statements::returns_rows_without_limit,
     temporary_schema: Some("temp"),
     attaches: false,
-    analyze_maintains: false,
-    writing_table_function: no_writing_table_function,
+    analyze_maintains: true,
+    function_kinds: duckdb_classify::function_kinds,
+    own_need: duckdb_classify::need,
     fixed_options: true,
 };
 

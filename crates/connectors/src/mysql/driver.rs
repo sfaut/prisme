@@ -115,9 +115,23 @@ pub fn capabilities() -> Capabilities {
             ObjectKind::Function,
             ObjectKind::Event,
         ],
+        // The kinds of the files, of the extensions and of DuckDB's settings
+        // belong to the engines in files; the schemas of MySQL (its
+        // databases) stay refused for now (`docs/TODO-DUCKDB.md`, decision 24).
         write_kinds: WriteKind::ALL
             .into_iter()
-            .filter(|kind| !matches!(kind, WriteKind::Attach | WriteKind::Maintenance))
+            .filter(|kind| {
+                !matches!(
+                    kind,
+                    WriteKind::Attach
+                        | WriteKind::Maintenance
+                        | WriteKind::Schemas
+                        | WriteKind::FileWrite
+                        | WriteKind::Extensions
+                        | WriteKind::PersistentSecrets
+                        | WriteKind::SecuritySettings
+                )
+            })
             .collect(),
         notices: true,
         rows_estimate: true,
