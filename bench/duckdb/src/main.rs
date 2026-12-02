@@ -1798,6 +1798,14 @@ fn dialect() {
         "SELECT 2 ** 3 ** 2",
         "SELECT -2 ** 2",
         "SELECT 2 * 3 ** 2",
+        "WITH x AS (DELETE FROM t WHERE a = 5 RETURNING *) SELECT * FROM x",
+        "WITH x AS (INSERT INTO t VALUES (7, 8) RETURNING *) SELECT * FROM x",
+        "SELECT * FROM (DELETE FROM t WHERE a = 3 RETURNING *)",
+        "SELECT count(*) FROM t",
+        "MERGE INTO t USING (SELECT 1 AS a, 9 AS b) AS s ON t.a = s.a WHEN MATCHED THEN UPDATE SET b = s.b WHEN NOT MATCHED THEN INSERT VALUES (s.a, s.b)",
+        "MERGE INTO t USING (SELECT 1 AS a) AS s ON t.a = s.a WHEN MATCHED THEN DELETE",
+        "MERGE INTO t USING (SELECT 1 AS a) AS s ON t.a = s.a WHEN NOT MATCHED BY SOURCE THEN DELETE",
+        "SELECT count(*) FROM t",
     ] {
         report(sql, texts(&connection, sql).map(|rows| rows.len()));
     }

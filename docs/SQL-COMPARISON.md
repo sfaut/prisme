@@ -820,6 +820,9 @@ What the dialect of Prisme needs, measured on 2026-12-02:
 | `SELECT 2 ** 3 ** 2`, `SELECT -2 ** 2`, `SELECT 2 * 3 ** 2` | a value |
 | `CREATE TABLE temp.t1 (a INTEGER)`, `CREATE TABLE temp.main.t2`, `CREATE VIEW temp.v1` | "Only TEMPORARY table names can use the "temp" catalog" |
 | `CREATE SCHEMA temp.s` | "Cannot create non-temporary entry "s" in temporary catalog" |
+| `WITH x AS (DELETE FROM t WHERE a = 5 RETURNING *) SELECT * FROM x`, `WITH x AS (INSERT INTO t VALUES (7, 8) RETURNING *) SELECT * FROM x` | the row deleted, the row inserted: a CTE writes |
+| `SELECT * FROM (DELETE FROM t WHERE a = 3 RETURNING *)` | syntax error at `FROM`: a subquery does not write |
+| `MERGE INTO t USING (...) AS s ON t.a = s.a WHEN MATCHED THEN UPDATE SET ... WHEN NOT MATCHED THEN INSERT VALUES (...)`, `... WHEN MATCHED THEN DELETE`, `... WHEN NOT MATCHED BY SOURCE THEN DELETE` | the count of the rows written |
 | `CREATE TEMP TABLE t3`, `CREATE TEMP VIEW v2`, `CREATE TEMP SEQUENCE q1`, `CREATE TEMP MACRO m1(x) AS x` | created: the tables and views in the catalog `temp`, schema `main` (`duckdb_tables().temporary` true); `t3`, `temp.t3` and `temp.main.t3` name the same table |
 
 Folders allowed, external access off and the configuration locked (`SET allowed_directories = ['<folder>\']`, `SET enable_external_access = false`, `SET lock_configuration = true`, in that order on an open connection):
