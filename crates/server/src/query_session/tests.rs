@@ -187,6 +187,25 @@ async fn run_one(socket: &mut ClientSocket, sql: &str, row_limit: Option<u32>) -
 }
 
 #[test]
+fn runs_in_sequence_a_text_that_changes_the_current_namespace() {
+    use super::execution::reads_only;
+    use super::session::Language;
+
+    let language = Language {
+        flavor: Flavor::MySql,
+        dialect: Dialect::MySql.into(),
+    };
+    let reads = |sql: &str| {
+        let statements = prisme_splitter::split(sql, Dialect::MySql.lexical_rules());
+        reads_only(&statements.iter().collect::<Vec<_>>(), language)
+    };
+    assert!(reads("SELECT 1; SELECT 2"));
+    // The SELECT follows the USE: both run in order on the session's
+    // connection.
+    assert!(!reads("USE shop; SELECT DATABASE()"));
+}
+
+#[test]
 fn chooses_the_statement_under_the_cursor_those_of_the_selection_or_all() {
     use super::execution::chosen_statements;
     use super::protocol::SelectionRange;

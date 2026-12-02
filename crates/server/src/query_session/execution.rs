@@ -462,12 +462,14 @@ impl Session<'_> {
 
 /// Do the queries only read? They can then run in parallel, each on its own
 /// connection. A write, a setting of the session, a control of the
-/// transaction or a query Prisme cannot parse needs the session's connection
-/// and the order of the text.
+/// transaction, a query that changes the current namespace (`USE`, which
+/// the next queries of the text follow) or a query Prisme cannot parse
+/// needs the session's connection and the order of the text.
 pub(super) fn reads_only(statements: &[&Statement], language: Language) -> bool {
-    statements
-        .iter()
-        .all(|statement| classify(&statement.sql, language.dialect) == StatementKind::Read)
+    statements.iter().all(|statement| {
+        classify(&statement.sql, language.dialect) == StatementKind::Read
+            && !changes_database(&statement.sql, language.dialect)
+    })
 }
 
 /// Rows of a result gathered into the batches of the `rows` messages. A
