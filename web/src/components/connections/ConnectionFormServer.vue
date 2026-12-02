@@ -23,6 +23,7 @@ import { Eye, EyeOff } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 
 import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX } from './connectionForm'
+import { ENGINE_TYPES } from './sourceTypes'
 
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -53,6 +54,11 @@ const id = useId()
  * Is the password shown in clear?
  */
 const showPassword = ref(false)
+
+/**
+ * Texts of the form that name the statements of the engine.
+ */
+const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
 
 /**
  * Description of the password, by the meaning of an empty field.
@@ -145,7 +151,7 @@ const passwordDescription = computed(
   <ui-setting-list title="Session">
     <ui-setting-row
       label="À la connexion"
-      description="Réglages de la session exécutés à l’ouverture de chaque connexion, séparés par des « ; »."
+      :description="texts.initDescription"
       :for="`${id}-init`"
       stacked
     >
@@ -154,7 +160,7 @@ const passwordDescription = computed(
         v-model="form.init_sql"
         :maxlength="LENGTHS.initSql"
         rows="3"
-        placeholder="SET NAMES utf8mb4;&#10;SET SESSION sql_mode = 'ANSI_QUOTES';"
+        :placeholder="texts.initPlaceholder"
         class="w-full"
       />
     </ui-setting-row>
@@ -179,7 +185,7 @@ const passwordDescription = computed(
   <ui-setting-list title="Navigateur">
     <ui-setting-row
       label="Afficher les bases système"
-      description="information_schema, mysql, performance_schema, sys."
+      :description="texts.systemNamespaces"
       :for="`${id}-system`"
     >
       <ui-switch :id="`${id}-system`" v-model="form.show_system_schemas" />

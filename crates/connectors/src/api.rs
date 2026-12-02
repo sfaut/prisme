@@ -36,9 +36,6 @@ use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
 use crate::outcome::{Notice, StatementOutcome};
 
-/// Name of the schema of the main database of a source held in files.
-pub const MAIN_SCHEMA: &str = "main";
-
 /// Family of connector: one per native driver. An engine may serve several
 /// flavors (MySQL and MariaDB through `mysql_async`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
@@ -146,7 +143,7 @@ pub struct ServerSettings {
 /// attached to it in each session.
 #[derive(Clone)]
 pub struct FilesSettings {
-    /// Databases, the main one first (schema `MAIN_SCHEMA`), then those
+    /// Databases, the main one first (named `FilesRules::main_name`), then those
     /// attached, in the order of their attachment.
     pub databases: Vec<FileDatabase>,
     /// Where the remote databases are copied, and the limits of a download.
@@ -255,6 +252,52 @@ pub struct Capabilities {
     pub notices: bool,
     /// The catalog gives an estimate of the rows of the tables.
     pub rows_estimate: bool,
+    /// Rules of the databases of a source held in files, `None` for an
+    /// engine of another family.
+    pub files: Option<FilesRules>,
+}
+
+/// Rules of the databases of a source held in files, by engine: the
+/// connection form, the navigator and the server check the names and the
+/// count of the databases with them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct FilesRules {
+    /// Name of the main database in the sessions (`main` for SQLite).
+    pub main_name: String,
+    /// Names no attached database takes, besides that of the main one
+    /// (`temp` for SQLite).
+    pub reserved_names: Vec<String>,
+    /// Databases attached to the main one at most.
+    pub attached_max: u32,
+    /// Are two names that differ only by their case the same name (ASCII)?
+    pub names_ignore_case: bool,
+    /// Can a session refresh the statistics of the query planner of its
+    /// files when it opens (`FilesSettings::optimize`)?
+    pub statistics: bool,
+}
+
+impl FilesRules {
+    /// Are `a` and `b` the same name of a database?
+    pub fn same_name(&self, a: &str, b: &str) -> bool {
+        if self.names_ignore_case {
+            a.eq_ignore_ascii_case(b)
+        } else {
+            a == b
+        }
+    }
+
+    /// Is `name` that of the main database?
+    pub fn is_main(&self, name: &str) -> bool {
+        self.same_name(name, &self.main_name)
+    }
+
+    /// Is `name` reserved, taken by the engine for no attached database?
+    pub fn is_reserved(&self, name: &str) -> bool {
+        self.reserved_names
+            .iter()
+            .any(|reserved| self.same_name(name, reserved))
+    }
 }
 
 /// Identity of a source, read when a session opens or a source is tested.

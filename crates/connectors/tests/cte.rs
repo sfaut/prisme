@@ -14,13 +14,14 @@
 use std::path::PathBuf;
 
 use prisme_connectors::api::{
-    Engine, FileDatabase, FilesSettings, MAIN_SCHEMA, OpenOptions, Session, Settings, Target,
+    Engine, FileDatabase, FilesSettings, OpenOptions, Session, Settings, Target,
 };
 use prisme_connectors::columns::{Cell, TypeFamily};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Remote, RemoteLimits, Scheme};
 use prisme_connectors::mysql::{Connection, connect, execute};
+use prisme_connectors::sqlite::MAIN_SCHEMA;
 use prisme_connectors::test_servers;
 use serde::Deserialize;
 

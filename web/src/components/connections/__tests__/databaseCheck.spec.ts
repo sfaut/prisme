@@ -43,33 +43,33 @@ function missing(schema: string, scheme: 'file' | 'https' = 'file'): DatabaseSta
 }
 
 describe('databaseCheck', () => {
-  it('finds the state of a schema whatever its case', () => {
+  it('finds the state of a database by its rank', () => {
     const states = [open('main'), open('Ref')]
-    expect(stateOf(states, ' ref ')?.schema).toBe('Ref')
-    expect(stateOf(states, 'autre')).toBeUndefined()
+    expect(stateOf(states, 1)?.schema).toBe('Ref')
+    expect(stateOf(states, 2)).toBeUndefined()
   })
 
   it('tells an open database with its size and its journal', () => {
-    expect(checkOf(input('ref', 'existing'), open('ref', true))).toEqual({
+    expect(checkOf(input('ref', 'existing'), false, open('ref', true))).toEqual({
       tone: 'success',
       text: 'Ouverte : 2,0 ko, journal wal, en lecture seule.',
       fixes: [],
     })
-    expect(checkOf(input('main', 'memory', ''), open('main')).text).toBe(
+    expect(checkOf(input('main', 'memory', ''), true, open('main')).text).toBe(
       'En mémoire : vide à chaque session.',
     )
   })
 
   it('refuses a new file that exists already', () => {
-    expect(checkOf(input('ref', 'new'), open('ref'))).toMatchObject({
+    expect(checkOf(input('ref', 'new'), false, open('ref'))).toMatchObject({
       tone: 'error',
       fixes: ['open', 'remove'],
     })
-    expect(checkOf(input('main', 'new'), open('main')).fixes).toEqual(['open'])
+    expect(checkOf(input('main', 'new'), true, open('main')).fixes).toEqual(['open'])
   })
 
   it('creates a new file at saving', () => {
-    expect(checkOf(input('main', 'new'), missing('main'))).toEqual({
+    expect(checkOf(input('main', 'new'), true, missing('main'))).toEqual({
       tone: 'info',
       text: 'Créée vide à l’enregistrement.',
       fixes: [],
@@ -77,17 +77,19 @@ describe('databaseCheck', () => {
   })
 
   it('offers to create or remove a missing file', () => {
-    expect(checkOf(input('main', 'existing'), missing('main'))).toEqual({
+    expect(checkOf(input('main', 'existing'), true, missing('main'))).toEqual({
       tone: 'error',
       text: 'Introuvable. Sans elle, aucune session ne s’ouvre.',
       fixes: ['create'],
     })
-    expect(checkOf(input('ref', 'existing'), missing('ref'))).toEqual({
+    expect(checkOf(input('ref', 'existing'), false, missing('ref'))).toEqual({
       tone: 'warning',
       text: 'Introuvable. Les sessions s’ouvriront sans elle.',
       fixes: ['create', 'remove'],
     })
-    expect(checkOf(input('ref', 'existing'), missing('ref', 'https')).fixes).toEqual(['remove'])
+    expect(checkOf(input('ref', 'existing'), false, missing('ref', 'https')).fixes).toEqual([
+      'remove',
+    ])
   })
 
   it('quotes any other failure', () => {
@@ -101,7 +103,7 @@ describe('databaseCheck', () => {
         cause: { source: 'driver', message: 'file is not a database' },
       },
     }
-    const check = checkOf(input('ref', 'existing'), state)
+    const check = checkOf(input('ref', 'existing'), false, state)
     expect(check.tone).toBe('warning')
     expect(check.text).toContain('D:\\data\\v.db n’est pas une base de données.')
     expect(check.text).toMatch(/Les sessions s’ouvriront sans elle\.$/)
@@ -120,7 +122,7 @@ describe('databaseCheck', () => {
   })
 
   it('says a database was not tested', () => {
-    expect(checkOf(input('ref', 'existing'), undefined)).toEqual({
+    expect(checkOf(input('ref', 'existing'), false, undefined)).toEqual({
       tone: 'info',
       text: 'Non testée.',
       fixes: [],

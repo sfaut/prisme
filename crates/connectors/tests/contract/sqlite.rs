@@ -3,11 +3,10 @@
 
 use std::path::Path;
 
-use prisme_connectors::api::{
-    Engine, FileDatabase, FilesSettings, MAIN_SCHEMA, Namespace, Settings, Target,
-};
+use prisme_connectors::api::{Engine, FileDatabase, FilesSettings, Namespace, Settings, Target};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Remote, RemoteLimits, Scheme};
+use prisme_connectors::sqlite::MAIN_SCHEMA;
 
 use super::suite::Fixture;
 

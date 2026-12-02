@@ -16,16 +16,16 @@ use prisme_dialects::sqlite_files::{attached_paths, file_uri};
 use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
 use rusqlite::{Connection, InterruptHandle};
 
+use super::MAIN_SCHEMA;
 use super::catalog;
 use super::failure::opening;
 use super::open::{self, SqliteFiles, connect, file_name, prepare};
 use super::statement;
 use super::statistics;
-use crate::api::{AttachedDatabase, DatabaseState, FileDatabase};
+use crate::api::{AttachedDatabase, DatabaseState, FileDatabase, FilesRules};
 use crate::api::{
     Canceller, Capabilities, CatalogReader, ConnectorError, DialectOptions, Driver, Engine,
-    MAIN_SCHEMA, Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings, SourceInfo,
-    Target,
+    Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings, SourceInfo, Target,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Interrupt, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
@@ -120,6 +120,15 @@ pub fn capabilities() -> Capabilities {
         notices: false,
         rows_estimate: true,
         session_settings: SESSION_PRAGMAS.map(String::from).to_vec(),
+        // The limit of the library (`SQLITE_MAX_ATTACHED`); names compared
+        // without their case (ASCII); `temp` holds the temporary tables.
+        files: Some(FilesRules {
+            main_name: MAIN_SCHEMA.to_string(),
+            reserved_names: vec!["temp".to_string()],
+            attached_max: 10,
+            names_ignore_case: true,
+            statistics: true,
+        }),
     }
 }
 

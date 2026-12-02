@@ -19,8 +19,9 @@ use std::path::Path;
 use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, InterruptHandle, OpenFlags};
 
+use super::MAIN_SCHEMA;
 use super::failure::{cause, opening};
-use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, MAIN_SCHEMA};
+use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase};
 use crate::files::{FileEngine, Planned};
 use crate::location::Local;
 use crate::sql_log::{self, traced_blocking};

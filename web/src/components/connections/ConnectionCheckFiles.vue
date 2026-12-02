@@ -65,9 +65,9 @@ const FIXES = {
  * of its location.
  */
 const rows = computed(() =>
-  form.value.databases.map((database) => ({
+  form.value.databases.map((database, index) => ({
     database,
-    check: checkOf(database, stateOf(props.states, database.schema)),
+    check: checkOf(database, index === 0, stateOf(props.states, index)),
     scheme: database.origin === 'memory' ? 'memory' : schemeOf(database.location),
   })),
 )

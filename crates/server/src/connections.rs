@@ -33,9 +33,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use prisme_connectors::api::{
-    Engine, Family, FileDatabase, FilesSettings, MAIN_SCHEMA, ServerSettings, Settings, SourceInfo,
+    Engine, Family, FileDatabase, FilesRules, FilesSettings, ServerSettings, Settings, SourceInfo,
     Target,
 };
+use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, LocationError, Remote, Scheme};
 use prisme_dialects::Dialect;
@@ -67,13 +68,6 @@ const DATABASE_NAME_MAX_LENGTH: usize = 64;
 /// Maximum length of the name of a schema of a source held in files, in
 /// characters (`connection_files`).
 const SCHEMA_NAME_MAX_LENGTH: usize = 64;
-
-/// Databases attached to the main one at most: the limit of the SQLite
-/// Prisme embeds (`SQLITE_MAX_ATTACHED`).
-const ATTACHED_MAX: usize = 10;
-
-/// Schema of the temporary tables of SQLite, which no database takes.
-const TEMP_SCHEMA: &str = "temp";
 
 /// Maximum length of the on-connect queries, in characters.
 const INIT_SQL_MAX_LENGTH: usize = 4000;
@@ -313,7 +307,7 @@ impl NewConnection {
         match &self.settings {
             NewSettings::Server(server) => server.validate()?,
             NewSettings::Files(files) => {
-                files.databases()?;
+                files.databases(self.engine)?;
             }
         }
         check_length(Field::InitSql, &self.init_sql, 0, INIT_SQL_MAX_LENGTH)?;
@@ -358,34 +352,51 @@ impl NewServerSettings {
     }
 }
 
+/// Rules of the databases of the engine `engine`, held in files.
+///
+/// # Errors
+///
+/// Fails if the engine is of another family.
+pub fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError> {
+    drivers::of(engine).capabilities().files.ok_or_else(|| {
+        ConnectionsError::Invalid(ErrorDetail::SettingsFamily {
+            engine: engine.key().to_string(),
+        })
+    })
+}
+
 impl NewFilesSettings {
-    /// Databases of the settings, checked with the same limits as
-    /// `connection_files`, each with its location read; `create` asked only
-    /// for a file.
-    pub fn databases(&self) -> Result<Vec<(FileDatabase, bool)>, ConnectionsError> {
+    /// Databases of the settings for the engine `engine`, checked by its
+    /// rules and with the same limits as `connection_files`, each with its
+    /// location read; `create` asked only for a file.
+    pub fn databases(&self, engine: Engine) -> Result<Vec<(FileDatabase, bool)>, ConnectionsError> {
+        let rules = files_rules(engine)?;
         let invalid = |detail| Err(ConnectionsError::Invalid(detail));
-        if self.databases.len() > ATTACHED_MAX + 1 {
+        let attached_max = rules.attached_max as usize;
+        if self.databases.len() > attached_max + 1 {
             return invalid(ErrorDetail::TooManyDatabases {
-                max: count(ATTACHED_MAX),
+                max: count(attached_max),
             });
         }
         let mut read: Vec<(FileDatabase, bool)> = Vec::with_capacity(self.databases.len());
         for (position, database) in self.databases.iter().enumerate() {
-            let schema = database.schema.trim();
+            // The first database is the main one, named by its engine
+            // whatever the input says.
+            let main = position == 0;
+            let schema = if main {
+                rules.main_name.as_str()
+            } else {
+                database.schema.trim()
+            };
             check_length(Field::SchemaName, schema, 1, SCHEMA_NAME_MAX_LENGTH)?;
-            let main = schema.eq_ignore_ascii_case(MAIN_SCHEMA);
-            if position == 0 && !main {
-                return invalid(ErrorDetail::MainDatabaseFirst);
-            }
-            if (position > 0 && main) || schema.eq_ignore_ascii_case(TEMP_SCHEMA) {
+            if !main && (rules.is_main(schema) || rules.is_reserved(schema)) {
                 return invalid(ErrorDetail::ReservedSchema {
                     schema: schema.to_string(),
                 });
             }
-            // SQLite tells its schemas apart without their case (ASCII).
             if read
                 .iter()
-                .any(|(other, _)| other.schema.eq_ignore_ascii_case(schema))
+                .any(|(other, _)| rules.same_name(&other.schema, schema))
             {
                 return invalid(ErrorDetail::DuplicateSchema {
                     schema: schema.to_string(),
@@ -403,7 +414,6 @@ impl NewFilesSettings {
                     scheme: location.scheme,
                 }));
             }
-            let schema = if main { MAIN_SCHEMA } else { schema };
             read.push((
                 FileDatabase {
                     schema: schema.to_string(),
@@ -420,12 +430,17 @@ impl NewFilesSettings {
 }
 
 /// Database to attach to a session from the navigator, as typed: checked
-/// as an attached database of `connection_files` (name of its schema,
-/// `main` and `temp` reserved), its location read.
-pub fn attachment(schema: &str, location: &str) -> Result<FileDatabase, ConnectionsError> {
+/// as an attached database of `connection_files` by the rules of its engine
+/// (name of its schema, those of the main database and the reserved ones
+/// refused), its location read.
+pub fn attachment(
+    rules: &FilesRules,
+    schema: &str,
+    location: &str,
+) -> Result<FileDatabase, ConnectionsError> {
     let schema = schema.trim();
     check_length(Field::SchemaName, schema, 1, SCHEMA_NAME_MAX_LENGTH)?;
-    if schema.eq_ignore_ascii_case(MAIN_SCHEMA) || schema.eq_ignore_ascii_case(TEMP_SCHEMA) {
+    if rules.is_main(schema) || rules.is_reserved(schema) {
         return Err(ConnectionsError::Invalid(ErrorDetail::ReservedSchema {
             schema: schema.to_string(),
         }));
@@ -590,7 +605,7 @@ fn insert_rows(
                 ],
             )?;
         }
-        NewSettings::Files(files) => insert_files(&transaction, id, files)?,
+        NewSettings::Files(files) => insert_files(&transaction, id, new.engine, files)?,
     }
     transaction.commit()?;
     Ok(id)
@@ -601,9 +616,10 @@ fn insert_rows(
 fn insert_files(
     db: &Connection,
     id: i64,
+    engine: Engine,
     files: &NewFilesSettings,
 ) -> Result<(), ConnectionsError> {
-    for (position, (database, _)) in files.databases()?.into_iter().enumerate() {
+    for (position, (database, _)) in files.databases(engine)?.into_iter().enumerate() {
         db.execute(
             "INSERT INTO connection_files (connection_id, position, schema_name, scheme, location)
              VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -639,26 +655,28 @@ fn optimize_of(db: &Connection, id: i64) -> rusqlite::Result<bool> {
 
 /// Adds `database` after the databases of connection `id` of user
 /// `user_id`, a source held in files, as attached from the navigator: with
-/// the limits of `connection_files` (attached databases at most, schema
-/// unique whatever its case). Returns `false` if the connection does not
-/// exist, belongs to another user, or holds no files.
+/// the rules of its engine (attached databases at most, schema unique).
+/// Returns `false` if the connection does not exist, belongs to another
+/// user, or holds no files.
 pub fn append_file(
     db: &Connection,
     user_id: i64,
     id: i64,
+    rules: &FilesRules,
     database: &FileDatabase,
 ) -> Result<bool, ConnectionsError> {
     let Some(saved) = files_of(db, user_id, Some(id))?.remove(&id) else {
         return Ok(false);
     };
-    if saved.len() > ATTACHED_MAX {
+    let attached_max = rules.attached_max as usize;
+    if saved.len() > attached_max {
         return Err(ConnectionsError::Invalid(ErrorDetail::TooManyDatabases {
-            max: count(ATTACHED_MAX),
+            max: count(attached_max),
         }));
     }
     if saved
         .iter()
-        .any(|other| other.schema.eq_ignore_ascii_case(&database.schema))
+        .any(|other| rules.same_name(&other.schema, &database.schema))
     {
         return Err(ConnectionsError::Invalid(ErrorDetail::DuplicateSchema {
             schema: database.schema.clone(),
@@ -737,7 +755,7 @@ pub fn update(
                 "DELETE FROM connection_files WHERE connection_id = ?1",
                 params![id],
             )?;
-            insert_files(&transaction, id, files)?;
+            insert_files(&transaction, id, changed.engine, files)?;
         }
     }
     transaction.commit()?;
@@ -1046,7 +1064,7 @@ pub fn probe_target(
         }
         NewSettings::Files(files) => Settings::Files(FilesSettings {
             databases: files
-                .databases()?
+                .databases(connection.engine)?
                 .into_iter()
                 .map(|(database, _)| database)
                 .collect(),
@@ -1553,10 +1571,22 @@ mod tests {
             refusal(&files_connection("f", &[])),
             ErrorDetail::MainDatabaseFirst
         );
-        assert_eq!(
-            refusal(&files_connection("f", &[("other", ":memory:")])),
-            ErrorDetail::MainDatabaseFirst
-        );
+        // The first database is the main one, whatever its name typed.
+        let db = store::open_in_memory();
+        let key = MasterKey::generate();
+        let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+        let id = insert(
+            &db,
+            &key,
+            user_id,
+            &files_connection("f", &[("", ":memory:")]),
+        )
+        .unwrap();
+        let saved = files_of(&db, user_id, Some(id))
+            .unwrap()
+            .remove(&id)
+            .unwrap();
+        assert_eq!(saved[0].schema, "main");
         assert_eq!(
             refusal(&files_connection(
                 "f",
@@ -1575,7 +1605,8 @@ mod tests {
                 schema: "A".to_string()
             }
         );
-        let many: Vec<(String, &str)> = (0..=ATTACHED_MAX)
+        let attached_max = files_rules(Engine::Sqlite).unwrap().attached_max;
+        let many: Vec<(String, &str)> = (0..=attached_max)
             .map(|index| (format!("s{index}"), ":memory:"))
             .collect();
         let mut databases: Vec<(&str, &str)> = vec![("main", ":memory:")];
@@ -1617,15 +1648,22 @@ mod tests {
             &files_connection("f", &[("main", ":memory:")]),
         )
         .unwrap();
-        let other = attachment("other", ":memory:").unwrap();
-        assert!(append_file(&db, user_id, id, &other).unwrap());
+        let rules = files_rules(Engine::Sqlite).unwrap();
+        let other = attachment(&rules, "other", ":memory:").unwrap();
+        assert!(append_file(&db, user_id, id, &rules, &other).unwrap());
         assert!(matches!(
-            append_file(&db, user_id, id, &attachment("OTHER", ":memory:").unwrap()),
+            append_file(
+                &db,
+                user_id,
+                id,
+                &rules,
+                &attachment(&rules, "OTHER", ":memory:").unwrap()
+            ),
             Err(ConnectionsError::Invalid(
                 ErrorDetail::DuplicateSchema { .. }
             ))
         ));
-        assert!(!append_file(&db, user_id, id + 1, &other).unwrap());
+        assert!(!append_file(&db, user_id, id + 1, &rules, &other).unwrap());
         let saved = files_of(&db, user_id, Some(id))
             .unwrap()
             .remove(&id)
@@ -1635,17 +1673,20 @@ mod tests {
             .map(|database| database.schema.as_str())
             .collect();
         assert_eq!(schemas, ["main", "other"]);
-        assert_eq!(attachment(" other ", ":memory:").unwrap().schema, "other");
+        assert_eq!(
+            attachment(&rules, " other ", ":memory:").unwrap().schema,
+            "other"
+        );
         for schema in ["Main", "temp"] {
             assert!(matches!(
-                attachment(schema, ":memory:"),
+                attachment(&rules, schema, ":memory:"),
                 Err(ConnectionsError::Invalid(
                     ErrorDetail::ReservedSchema { .. }
                 ))
             ));
         }
         assert!(matches!(
-            attachment("other", "relative.db"),
+            attachment(&rules, "other", "relative.db"),
             Err(ConnectionsError::Invalid(ErrorDetail::Location { .. }))
         ));
         // The settings of SQLite at connection are its pragmas, not those of MySQL.

@@ -54,6 +54,30 @@ export interface SourceType {
 }
 
 /**
+ * Texts of the connection form of an engine, where they name its own
+ * statements and objects.
+ */
+export interface ConnectionTexts {
+  /**
+   * What the field of the queries run on connection holds.
+   */
+  initDescription: string
+  /**
+   * Example of the field of the queries run on connection.
+   */
+  initPlaceholder: string
+  /**
+   * The system namespaces the navigator hides or shows.
+   */
+  systemNamespaces: string
+  /**
+   * What the refresh of the statistics of the files does, `null` for a
+   * engine that has none (`FilesRules.statistics`).
+   */
+  statistics: string | null
+}
+
+/**
  * A kind of source that a connection can reach today, with its engine.
  */
 export interface ReadySourceType extends SourceType {
@@ -61,6 +85,10 @@ export interface ReadySourceType extends SourceType {
    * Engine that serves it.
    */
   engine: Engine
+  /**
+   * Texts of its connection form.
+   */
+  connection: ConnectionTexts
 }
 
 /**
@@ -90,6 +118,17 @@ export interface SourceFamily {
 }
 
 /**
+ * Texts of the connection form of MySQL and MariaDB.
+ */
+const MYSQL_TEXTS: ConnectionTexts = {
+  initDescription:
+    'Réglages de la session exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+  initPlaceholder: "SET NAMES utf8mb4;\nSET SESSION sql_mode = 'ANSI_QUOTES';",
+  systemNamespaces: 'information_schema, mysql, performance_schema, sys.',
+  statistics: null,
+}
+
+/**
  * Kind of the MySQL and MariaDB connections, the only one supported: the
  * flavor is detected on connection.
  */
@@ -100,6 +139,7 @@ export const MYSQL: ReadySourceType = {
   icon: Server,
   ready: true,
   engine: 'mysql',
+  connection: MYSQL_TEXTS,
 }
 
 /**
@@ -114,6 +154,13 @@ export const SQLITE: ReadySourceType = {
   icon: HardDrive,
   ready: true,
   engine: 'sqlite',
+  connection: {
+    initDescription: 'Pragmas exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    initPlaceholder: 'PRAGMA foreign_keys = ON;',
+    systemNamespaces: 'temp : les tables temporaires de la session.',
+    statistics:
+      'À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes.',
+  },
 }
 
 /**

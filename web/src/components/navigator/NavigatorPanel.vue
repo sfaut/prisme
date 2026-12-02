@@ -119,6 +119,8 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { probeConnection, probeMessage } from '@/api/connections'
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
+import type { FilesRules } from '@/api/generated/FilesRules'
+import { isTakenName, sameName } from '@/api/filesRules'
 import type { SessionStatus } from '@/api/querySession'
 import { cssPixels } from '@/utils/cssLength'
 import { useCatalogStore } from '@/stores/catalog'
@@ -260,6 +262,12 @@ const removing = ref<ConnectionSummary | null>(null)
  * base…"), `null` if none.
  */
 const attaching = ref<string | null>(null)
+
+/**
+ * Rules of the databases of the source that waits for a database to
+ * attach, those of its engine.
+ */
+const attachingRules = ref<FilesRules | null>(null)
 
 /**
  * Database in memory whose copy into a file waits for its location
@@ -469,6 +477,8 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
                 icon: Plus,
                 disabled: sessionOf(node.connectionId) !== 'ready',
                 onSelect: () => {
+                  attachingRules.value =
+                    catalog.catalogOf(node.connectionId)?.source?.capabilities.files ?? null
                   attaching.value = connection.name
                 },
               },
@@ -508,15 +518,15 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
  */
 function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuItem[] | null {
   const capabilities = catalog.catalogOf(node.connectionId)?.source?.capabilities
-  if (capabilities?.attachments !== true) {
+  const rules = capabilities?.files ?? null
+  if (capabilities?.attachments !== true || rules === null) {
     return null
   }
-  const name = node.schema.toLowerCase()
   const ready = sessionOf(node.connectionId) === 'ready'
-  const attached = name !== 'main' && name !== 'temp'
+  const attached = !isTakenName(rules, node.schema)
   const saved =
     connection.settings.family === 'files' &&
-    connection.settings.databases.some((database) => database.schema.toLowerCase() === name)
+    connection.settings.databases.some((database) => sameName(rules, database.schema, node.schema))
   const items: MenuItem[] = []
   if (node.pill === 'memdb' || node.pill === 'memory') {
     items.push({
@@ -924,6 +934,7 @@ watch(() => visible.value.rows.length, retryScroll)
 
     <navigator-attach-dialog
       v-model:source="attaching"
+      :rules="attachingRules"
       @attach="(schema, location, save) => emit('attach', schema, location, save)"
     />
     <navigator-backup-dialog

@@ -233,7 +233,7 @@ export function describe(detail: ErrorDetail): string {
     case 'settings_family':
       return `Les réglages envoyés ne conviennent pas au moteur « ${detail.engine} ».`
     case 'main_database_first':
-      return 'La première base est la base principale, de schéma « main ».'
+      return 'La base principale est requise.'
     case 'too_many_databases':
       return `${number(detail.max)} bases attachées au plus, en plus de la base principale.`
     case 'duplicate_schema':

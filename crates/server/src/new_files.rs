@@ -37,7 +37,7 @@ pub async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsE
         return Ok(NewFiles { paths: Vec::new() });
     };
     let mut created = NewFiles { paths: Vec::new() };
-    for (database, create) in files.databases()? {
+    for (database, create) in files.databases(connection.engine)? {
         if !create {
             continue;
         }

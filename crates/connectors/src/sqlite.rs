@@ -28,3 +28,6 @@ mod statement;
 mod statistics;
 
 pub use driver::{DRIVER, SqliteDriver, capabilities};
+
+/// Name of the schema of the main database, in SQLite.
+pub const MAIN_SCHEMA: &str = "main";

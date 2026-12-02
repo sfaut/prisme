@@ -99,23 +99,13 @@ export const LENGTHS = {
 } as const
 
 /**
- * Most databases attached to the main one, as the server checks them.
- */
-export const ATTACHED_MAX = 10
-
-/**
- * Name of the schema of the main database.
- */
-export const MAIN_SCHEMA = 'main'
-
-/**
  * Longest keep-alive delay of a session, in minutes (24 hours).
  */
 export const SESSION_TIMEOUT_MAX = 1440
 
 /**
  * Empty input, with MySQL's default port, and a main database to open from
- * an existing file.
+ * an existing file, named once its engine is chosen (`FilesRules.main_name`).
  *
  * @param engine Engine of the connection.
  */
@@ -131,9 +121,7 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     init_sql: '',
     session_timeout_minutes: 5,
     show_system_schemas: true,
-    databases: [
-      { schema: MAIN_SCHEMA, origin: 'existing', location: '', saved: false, removed: false },
-    ],
+    databases: [{ schema: '', origin: 'existing', location: '', saved: false, removed: false }],
     optimize: false,
   }
 }

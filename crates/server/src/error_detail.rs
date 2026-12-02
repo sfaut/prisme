@@ -134,9 +134,9 @@ pub enum ErrorDetail {
         /// Key of the engine.
         engine: String,
     },
-    /// The first database of a source held in files is not that of the
-    /// schema `main`.
-    #[error("databases: the first one must be that of the schema main")]
+    /// A source held in files has no database: its main one, the first,
+    /// is required.
+    #[error("databases: the main one, first, is required")]
     MainDatabaseFirst,
     /// More databases attached to the main one than the engine attaches.
     #[error("databases: {max} attached at most")]

@@ -107,9 +107,7 @@ describe('messages of the errors', () => {
   })
 
   it('tells what is wrong with the databases of a connection held in files', () => {
-    expect(describeError({ code: 'main_database_first' })).toBe(
-      'La première base est la base principale, de schéma « main ».',
-    )
+    expect(describeError({ code: 'main_database_first' })).toBe('La base principale est requise.')
     expect(describeError({ code: 'too_many_databases', max: 10 })).toBe(
       '10 bases attachées au plus, en plus de la base principale.',
     )

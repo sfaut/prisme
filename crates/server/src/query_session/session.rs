@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use prisme_connectors::api::{
-    self, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, Namespace,
+    self, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesRules, Namespace,
 };
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
@@ -379,7 +379,10 @@ impl Session<'_> {
         location: &str,
         save: bool,
     ) -> Result<(), SessionStopped> {
-        let database = match connections::attachment(schema, location) {
+        let Some(rules) = connection.info().capabilities.files.clone() else {
+            return self.outbox.error(None, ErrorDetail::Internal).await;
+        };
+        let database = match connections::attachment(&rules, schema, location) {
             Ok(database) => database,
             Err(ConnectionsError::Invalid(detail)) => return self.outbox.error(None, detail).await,
             Err(_) => return self.outbox.error(None, ErrorDetail::Internal).await,
@@ -389,7 +392,7 @@ impl Session<'_> {
                 status: DatabaseStatus::Open { .. },
                 ..
             }) => {
-                if save && let Err(detail) = self.save_database(&database).await {
+                if save && let Err(detail) = self.save_database(&rules, &database).await {
                     // Not saved: the session goes back to its databases.
                     let _ = connection.detach(&database.schema).await;
                     return self.outbox.error(None, detail).await;
@@ -412,13 +415,18 @@ impl Session<'_> {
 
     /// Adds `database`, just attached, to the databases of the connection of
     /// the session.
-    async fn save_database(&self, database: &FileDatabase) -> Result<(), ErrorDetail> {
+    async fn save_database(
+        &self,
+        rules: &FilesRules,
+        database: &FileDatabase,
+    ) -> Result<(), ErrorDetail> {
         let user_id = self.user_id;
         let id = self.source.connection_id;
+        let rules = rules.clone();
         let database = database.clone();
         let saved = self
             .state
-            .with_db(move |db, _| connections::append_file(db, user_id, id, &database))
+            .with_db(move |db, _| connections::append_file(db, user_id, id, &rules, &database))
             .await;
         match saved {
             Ok(true) => Ok(()),

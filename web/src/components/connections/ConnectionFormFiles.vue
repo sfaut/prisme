@@ -1,12 +1,15 @@
 <!--
-  Settings of a source held in files (SQLite), on a single page, in lists of
+  Settings of a source held in files, on a single page, in lists of
   settings by subject: Général (name), Base principale (its origin and its
-  location), Bases attachées (zero to ten), Session (queries run on
-  connection, keep-alive delay), Navigateur (schema `temp`). Shown by the
-  connections manager for a saved connection and for the settings step of a
-  creation.
+  location), Bases attachées (up to the most its engine attaches), Session
+  (queries run on connection, keep-alive delay, statistics where the engine
+  has them), Navigateur (system schemas). Shown by the connections manager
+  for a saved connection and for the settings step of a creation. The rules
+  of the databases come from the capabilities of the engine (`FilesRules`,
+  `GET /api/engines`), the texts that name its own statements from the
+  kind of source of the engine (`ENGINE_TYPES`, `ConnectionTexts`).
 
-  The main database (schema `main`) comes from an existing file, a new file
+  The main database (named by its engine) comes from an existing file, a new file
   created empty when the connection is saved, or memory: empty at each
   session, lost when it closes. Each attached database has its schema, its
   origin and its location; every one attaches at each opening of a session.
@@ -30,18 +33,18 @@ import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { type Component, computed, onMounted, ref, useId } from 'vue'
 
 import { fetchEngines } from '@/api/engines'
+import { filesRulesOf } from '@/api/filesRules'
 import type { EngineInfo } from '@/api/generated/EngineInfo'
 
 import {
-  ATTACHED_MAX,
   type ConnectionForm,
   type DatabaseInput,
   type DatabaseOrigin,
   LENGTHS,
-  MAIN_SCHEMA,
   SESSION_TIMEOUT_MAX,
   schemeOf,
 } from './connectionForm'
+import { ENGINE_TYPES } from './sourceTypes'
 
 import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -111,7 +114,7 @@ const LOCATION_DESCRIPTIONS: Record<Exclude<DatabaseOrigin, 'memory'>, string> =
 
 /**
  * Engines of Prisme, `null` until read: the field of the queries run on
- * connection then names no setting.
+ * connection then names no setting, and no database can be attached yet.
  */
 const engines = ref<EngineInfo[] | null>(null)
 
@@ -124,14 +127,29 @@ onMounted(async () => {
 })
 
 /**
+ * Rules of the databases of the engine, `null` until read.
+ */
+const rules = computed(() => filesRulesOf(engines.value, form.value.engine))
+
+/**
+ * Databases the engine attaches to the main one at most, none until read.
+ */
+const attachedMax = computed(() => rules.value?.attached_max ?? 0)
+
+/**
+ * Texts of the form that name the statements of the engine.
+ */
+const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
+
+/**
  * Description of the field of the queries run on connection: the settings
  * of the connection its engine lets them change.
  */
 const initDescription = computed(() => {
   const settings =
-    engines.value?.find((engine) => engine.engine === form.value.engine)?.capabilities
+    engines.value?.find((info) => info.engine === form.value.engine)?.capabilities
       .session_settings ?? []
-  const base = 'Pragmas exécutés à l’ouverture de chaque connexion, séparés par des « ; ».'
+  const base = texts.value.initDescription
   return settings.length === 0
     ? base
     : `${base} Seuls ceux-ci sont permis : ${settings.join(', ')}.`
@@ -235,7 +253,11 @@ function restore(index: number): void {
   <ui-setting-list title="Base principale">
     <ui-setting-row
       label="Origine"
-      :description="`Sous le schéma ${MAIN_SCHEMA}, où se crée une table écrite sans schéma.`"
+      :description="
+        rules === null
+          ? ''
+          : `Sous le schéma ${rules.main_name}, où se crée une table écrite sans schéma.`
+      "
       stacked
     >
       <radio-group-root
@@ -310,7 +332,7 @@ function restore(index: number): void {
             :icon="Undo2"
             label="Rétablir"
             small
-            :disabled="kept >= ATTACHED_MAX"
+            :disabled="kept >= attachedMax"
             @click="restore(index)"
           />
         </div>
@@ -359,11 +381,11 @@ function restore(index: number): void {
       <ui-button
         :icon="Plus"
         label="Attacher une base"
-        :disabled="kept >= ATTACHED_MAX"
+        :disabled="kept >= attachedMax"
         @click="attach"
       />
       <span class="text-sm text-fg-secondary">
-        Chacune s’attache à chaque session ; {{ ATTACHED_MAX }} au plus.
+        Chacune s’attache à chaque session ; {{ attachedMax }} au plus.
       </span>
     </div>
   </div>
@@ -380,7 +402,7 @@ function restore(index: number): void {
         v-model="form.init_sql"
         :maxlength="LENGTHS.initSql"
         rows="3"
-        placeholder="PRAGMA foreign_keys = ON;"
+        :placeholder="texts.initPlaceholder"
         class="w-full"
       />
     </ui-setting-row>
@@ -401,8 +423,9 @@ function restore(index: number): void {
       <span class="text-fg-secondary">min</span>
     </ui-setting-row>
     <ui-setting-row
+      v-if="rules?.statistics && texts.statistics"
       label="Mettre à jour les statistiques"
-      description="À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes."
+      :description="texts.statistics"
       :for="`${id}-optimize`"
     >
       <ui-switch :id="`${id}-optimize`" v-model="form.optimize" />
@@ -412,7 +435,7 @@ function restore(index: number): void {
   <ui-setting-list title="Navigateur">
     <ui-setting-row
       label="Afficher le schéma système"
-      description="temp : les tables temporaires de la session."
+      :description="texts.systemNamespaces"
       :for="`${id}-system`"
     >
       <ui-switch :id="`${id}-system`" v-model="form.show_system_schemas" />

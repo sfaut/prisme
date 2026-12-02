@@ -77,6 +77,11 @@ export interface WriteKindGroup {
    */
   label: string
   /**
+   * Does the label name the engines that know the kinds of the group
+   * (`Fichiers SQLite`), as these kinds belong to them alone?
+   */
+  namesEngines?: boolean
+  /**
    * Kinds of the group, with their verb (`CREATE`, `DROP`...).
    */
   kinds: { kind: WriteKind; verb: string }[]
@@ -143,7 +148,8 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Fichiers SQLite',
+    label: 'Fichiers',
+    namesEngines: true,
     kinds: [
       { kind: 'attach', verb: 'ATTACH' },
       { kind: 'maintenance', verb: 'VACUUM' },
@@ -161,6 +167,21 @@ function flavorList(flavors: Flavor[]): string {
   const names = flavors.map((flavor) => FLAVORS[flavor].name)
   const last = names.pop()
   return names.length === 0 ? (last ?? '') : `${names.join(', ')} et ${last}`
+}
+
+/**
+ * Label of a group in the settings: its object, followed, for a group that
+ * names them, by the engines that know its first kind (`Fichiers SQLite`).
+ *
+ * @param group Group of kinds.
+ * @param flavors
+ *     Flavors whose engine knows the first kind of the group
+ *     (`flavorsOfWriteKind`); `null` while unknown.
+ */
+export function writeKindGroupLabel(group: WriteKindGroup, flavors: Flavor[] | null): string {
+  return group.namesEngines === true && flavors !== null && flavors.length > 0
+    ? `${group.label} ${flavorList(flavors)}`
+    : group.label
 }
 
 /**
