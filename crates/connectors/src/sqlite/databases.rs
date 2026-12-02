@@ -19,9 +19,10 @@ use std::path::Path;
 use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, OpenFlags};
 
-use crate::api::DatabaseStatus;
+use super::MAIN_SCHEMA;
+use crate::api::{ConnectorError, DatabaseStatus, FileDatabase};
 use crate::failure::ConnectFailure;
-use crate::files::Planned;
+use crate::files::{FileDatabases, Planned};
 use crate::location::Local;
 use crate::sql_log::{self, traced_blocking};
 
@@ -168,6 +169,30 @@ pub(super) fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result
         while rows.next()?.is_some() {}
         Ok(())
     })
+}
+
+impl FileDatabases for Connection {
+    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
+        state(self, MAIN_SCHEMA).map_err(|error| {
+            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
+        })
+    }
+
+    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError> {
+        Ok(listed(self)?)
+    }
+
+    fn attach(&self, database: &Planned, key: &str) -> DatabaseStatus {
+        attach(self, database, key)
+    }
+
+    fn detach(&self, name: &str) -> Result<(), ConnectorError> {
+        Ok(detach(self, name)?)
+    }
+
+    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
+        Ok(backup(self, name, path)?)
+    }
 }
 
 #[cfg(test)]

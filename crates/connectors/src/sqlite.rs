@@ -14,18 +14,24 @@
 //! by the key of the session: the connections of one session (its parallel
 //! queries) share them, and they end with the last of these connections.
 //!
-//! Each module holds one part: the databases of a connection (`databases`),
-//! the statements and their rows (`statement`), the catalog (`catalog`), the
-//! errors of the library (`failure`), and the engine behind the contracts of
-//! the family held in files (`driver`, `files::FileEngine`). The behaviours of the library it relies on are
+//! Each module holds one part, under the names every connector uses: what
+//! the engine is and how it opens (`driver`), the session on a connection
+//! (`session`), the statements and their rows (`statement`), the values and
+//! the columns (`values`), what a statement wrote (`outcome`), the catalog
+//! (`catalog`), the errors of the library (`failure`), and the databases of
+//! a connection (`databases`); `statistics` refreshes the statistics of the
+//! files, its own. The behaviours of the library it relies on are
 //! measured by `bench/sqlite` (`docs/SQL-COMPARISON.md`, section 6).
 
 mod catalog;
 mod databases;
 mod driver;
 mod failure;
+mod outcome;
+mod session;
 mod statement;
 mod statistics;
+mod values;
 
 pub(crate) use driver::DRIVER;
 pub use driver::capabilities;

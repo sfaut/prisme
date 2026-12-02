@@ -22,11 +22,12 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, Row};
 
-use crate::api::Namespace;
+use crate::api::{ConnectorError, Namespace};
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, PRIMARY,
     TableDetails, TableDetailsBuilder, TriggerInfo, indexed_column, mark_index_keys,
 };
+use crate::files::BlockingCatalog;
 use crate::sql_log::{self, traced_blocking};
 use prisme_dialects::sqlite_comments::{object_comment, table_comments};
 
@@ -510,6 +511,20 @@ fn words(sql: &str) -> Vec<String> {
         }
     }
     words
+}
+
+impl BlockingCatalog for Connection {
+    fn namespaces(&mut self) -> Result<Vec<NamespaceInfo>, ConnectorError> {
+        Ok(namespaces(self)?)
+    }
+
+    fn objects(&mut self, namespace: &Namespace) -> Result<Vec<ObjectInfo>, ConnectorError> {
+        Ok(objects(self, namespace.name())?)
+    }
+
+    fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError> {
+        Ok(details(self, namespace.name())?)
+    }
 }
 
 #[cfg(test)]

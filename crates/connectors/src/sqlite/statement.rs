@@ -8,67 +8,13 @@
 //! The first row is read before the head is sent: a statement fails at its
 //! first step as at its preparation (a constraint, a read-only database),
 //! and the type of a column without a declared type is that of its first
-//! value. A value becomes the text Prisme shows: an integer in decimal, a
-//! real with the fewest digits that read back the same value, in plain
-//! decimal (`docs/TODO-SQLITE.md`, decision 14), a text as it is, a blob in
-//! hexadecimal (`0x...`), as MySQL shows its binary data.
-//!
-//! The outcome of a write comes from `changes()`, which keeps the count of
-//! the last write after a statement that writes nothing: it counts only
-//! when `total_changes()` grew (`docs/SQL-COMPARISON.md`, section 6).
+//! value (`values`). What it wrote is read once it ran (`outcome`).
 
-use prisme_dialects::verb::StatementVerb;
-use rusqlite::types::{Type, ValueRef};
-use rusqlite::{Connection, Row, Statement};
+use rusqlite::Connection;
 
-use crate::api::ColumnMeta;
+use super::outcome::{Counters, Ending};
+use super::values::{cells, classes, columns, describe};
 use crate::blocking::{self, Head, HeadSender, Message, RowSender, Streamed};
-use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, hex, text_or_hex};
-use crate::number_text;
-use crate::outcome::{OutcomeCounts, StatementOutcome};
-
-/// What a statement wrote, read once it ran.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Ending {
-    /// Rows the statement wrote itself (`changes()`), 0 for a statement that
-    /// wrote none.
-    pub(super) changes: u64,
-    /// Did the statement write rows (`total_changes()` grew)?
-    pub(super) wrote: bool,
-    /// Row id of the row it inserted, when it inserted a single one.
-    pub(super) inserted_rowid: Option<i64>,
-}
-
-/// Counters of a connection, read before a statement to tell what it wrote.
-#[derive(Debug, Clone, Copy)]
-struct Counters {
-    /// `total_changes()`.
-    total: u64,
-    /// `last_insert_rowid()`.
-    rowid: i64,
-}
-
-impl Counters {
-    /// Counters of `connection` now.
-    fn of(connection: &Connection) -> Self {
-        Self {
-            total: connection.total_changes(),
-            rowid: connection.last_insert_rowid(),
-        }
-    }
-
-    /// What the statement run since these counters wrote.
-    fn ending(self, connection: &Connection) -> Ending {
-        let wrote = connection.total_changes() > self.total;
-        let changes = if wrote { connection.changes() } else { 0 };
-        let rowid = connection.last_insert_rowid();
-        Ending {
-            changes,
-            wrote,
-            inserted_rowid: (wrote && changes == 1 && rowid != self.rowid).then_some(rowid),
-        }
-    }
-}
 
 /// Runs `sql` on `connection`: sends its head through `head`, then its
 /// other rows and its end through `rows`. The server traces it, as it reads
@@ -127,198 +73,18 @@ pub(super) fn run(
     let _ = rows.blocking_send(message);
 }
 
-impl blocking::Ending for Ending {
-    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
-        outcome(verb, *self)
-    }
-}
-
-/// Outcome of a statement of verb `verb` from what it wrote. `changes()`
-/// counts the rows found by an `UPDATE`, changed or not, and, for an
-/// upsert or a replacement, the rows inserted and updated or replaced
-/// together: only their sum is told then.
-pub(super) fn outcome(verb: StatementVerb, ending: Ending) -> StatementOutcome {
-    let rows = ending.changes;
-    let counts = match verb {
-        StatementVerb::Insert => OutcomeCounts {
-            inserted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        StatementVerb::Update => OutcomeCounts {
-            matched: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        StatementVerb::Delete => OutcomeCounts {
-            deleted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        _ => OutcomeCounts::default(),
-    };
-    let data = matches!(
-        verb,
-        StatementVerb::Insert
-            | StatementVerb::Replace
-            | StatementVerb::Upsert
-            | StatementVerb::Update
-            | StatementVerb::Delete
-            | StatementVerb::Truncate
-    );
-    StatementOutcome {
-        affected: (data || ending.wrote).then_some(rows),
-        counts,
-        inserted_id: ending.inserted_rowid.map(|rowid| rowid.to_string()),
-        warnings: None,
-        notices: Vec::new(),
-    }
-}
-
-/// Column of a statement, before its first row: its name, its declared type
-/// and its origin.
-struct Described {
-    /// Name of the column.
-    name: String,
-    /// Declared type of the column it reads, `None` for an expression.
-    declared: Option<String>,
-    /// Column of a table it reads, if any.
-    origin: Option<ColumnOrigin>,
-}
-
-/// Columns of `statement`, with their origin: the schema, the table and the
-/// column they read, and whether that column is in the primary key.
-fn describe(connection: &Connection, statement: &Statement<'_>) -> Vec<Described> {
-    statement
-        .columns()
-        .zip(statement.columns_with_metadata())
-        .map(|(column, metadata)| {
-            let origin = match (
-                metadata.database_name(),
-                metadata.table_name(),
-                metadata.origin_name(),
-            ) {
-                (Some(schema), Some(table), Some(name)) => Some(ColumnOrigin {
-                    schema: schema.to_string(),
-                    table: table.to_string(),
-                    column: name.to_string(),
-                    primary_key: connection
-                        .column_metadata(Some(schema), table, name)
-                        .is_ok_and(|(_, _, _, primary_key, _)| primary_key),
-                }),
-                _ => None,
-            };
-            Described {
-                name: column.name().to_string(),
-                declared: column
-                    .decl_type()
-                    .filter(|declared| !declared.is_empty())
-                    .map(str::to_string),
-                origin,
-            }
-        })
-        .collect()
-}
-
-/// Columns of a result, typed by their declared type, else by the storage
-/// class of their value in the first row `classes`.
-fn columns(described: Vec<Described>, classes: Option<&[Type]>) -> Vec<ColumnMeta> {
-    described
-        .into_iter()
-        .enumerate()
-        .map(|(index, column)| {
-            let class = classes.and_then(|classes| classes.get(index)).copied();
-            let (family, name) = match &column.declared {
-                Some(declared) => (declared_family(declared), declared.clone()),
-                None => class_family(class),
-            };
-            ColumnMeta {
-                name: column.name,
-                right_aligned: family.is_right_aligned(),
-                type_info: ColumnTypeInfo {
-                    family,
-                    name,
-                    origin: column.origin,
-                },
-            }
-        })
-        .collect()
-}
-
-/// Family of a declared type, by the rules of the affinity of SQLite
-/// (section 3.1 of its documentation of the types): `INT` gives an integer;
-/// `CHAR`, `CLOB` or `TEXT` a text; `BLOB` binary data; `REAL`, `FLOA` or
-/// `DOUB` a floating-point number; anything else is numeric, a date or a
-/// time when its name says so (`DATE`, `DATETIME`, `TIMESTAMP`, `TIME`),
-/// else a decimal.
-fn declared_family(declared: &str) -> TypeFamily {
-    let upper = declared.to_ascii_uppercase();
-    let has = |part: &str| upper.contains(part);
-    let word = upper.split(['(', ' ']).next().unwrap_or("");
-    if has("INT") {
-        TypeFamily::Integer
-    } else if has("CHAR") || has("CLOB") || has("TEXT") {
-        TypeFamily::Text
-    } else if has("BLOB") {
-        TypeFamily::Binary
-    } else if has("REAL") || has("FLOA") || has("DOUB") {
-        TypeFamily::Float
-    } else {
-        match word {
-            "DATE" => TypeFamily::Date,
-            "DATETIME" | "TIMESTAMP" => TypeFamily::Datetime,
-            "TIME" => TypeFamily::Time,
-            "JSON" => TypeFamily::Json,
-            _ => TypeFamily::Decimal,
-        }
-    }
-}
-
-/// Family and name of a column without a declared type, from the storage
-/// class of its first value; `Other` without a value.
-fn class_family(class: Option<Type>) -> (TypeFamily, String) {
-    let (family, name) = match class {
-        Some(Type::Integer) => (TypeFamily::Integer, "INTEGER"),
-        Some(Type::Real) => (TypeFamily::Float, "REAL"),
-        Some(Type::Text) => (TypeFamily::Text, "TEXT"),
-        Some(Type::Blob) => (TypeFamily::Binary, "BLOB"),
-        Some(Type::Null) | None => (TypeFamily::Other, ""),
-    };
-    (family, name.to_string())
-}
-
-/// Storage classes of the values of a row.
-fn classes(row: &Row<'_>) -> Vec<Type> {
-    (0..row.as_ref().column_count())
-        .map(|index| {
-            row.get_ref(index)
-                .map_or(Type::Null, |value| value.data_type())
-        })
-        .collect()
-}
-
-/// Cells of a row, as Prisme shows them.
-fn cells(row: &Row<'_>) -> Vec<Cell> {
-    (0..row.as_ref().column_count())
-        .map(|index| row.get_ref(index).ok().and_then(cell))
-        .collect()
-}
-
-/// Text of a value, `None` for NULL.
-fn cell(value: ValueRef<'_>) -> Cell {
-    match value {
-        ValueRef::Null => None,
-        ValueRef::Integer(number) => Some(number.to_string()),
-        ValueRef::Real(number) => Some(number_text::float(number)),
-        ValueRef::Text(bytes) => Some(text_or_hex(bytes.to_vec())),
-        ValueRef::Blob(bytes) => Some(hex(bytes)),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use tokio::sync::{mpsc, oneshot};
 
+    use prisme_dialects::verb::StatementVerb;
+
+    use super::super::outcome::outcome;
     use super::*;
     use crate::api::ConnectorError;
     use crate::blocking::ROWS_AHEAD;
+    use crate::columns::{Cell, ColumnOrigin, TypeFamily};
+    use crate::outcome::{OutcomeCounts, StatementOutcome};
 
     /// Head, rows and end of a statement read by `read`.
     type Read = (Head<Ending>, Vec<Vec<Cell>>, Ending);

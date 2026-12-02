@@ -1,35 +1,25 @@
-//! The SQLite connector behind the contracts of `api`: the engine of the
-//! family held in files (`FileEngine`), over which the driver, the session
-//! and the catalog are written once (`files::FilesDriver`). Its canceller
-//! interrupts the running statement (`sqlite3_interrupt`, callable from any
-//! thread).
-
-use std::path::Path;
+//! SQLite as an engine of the family held in files (`files::FileEngine`):
+//! what it can do, the rules of its databases, and the opening of its main
+//! database. The driver, the session and the catalog reader are those of
+//! the family (`files::FilesDriver`), over the traits its connection
+//! implements in `session`, `databases` and `catalog`.
 
 use prisme_dialects::classify::WriteKind;
-use prisme_dialects::sqlite_files::{attached_paths, file_uri};
 use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
-use rusqlite::{Connection, InterruptHandle};
+use rusqlite::Connection;
 
 use super::MAIN_SCHEMA;
-use super::catalog;
-use super::databases::{self, connect, file_name};
-use super::failure::cause;
-use super::statement::{self, Ending};
+use super::databases::{connect, file_name};
 use super::statistics;
 use crate::api::{
-    Capabilities, ConnectorError, DatabaseStatus, DialectOptions, Engine, FileDatabase, FilesRules,
-    Namespace, NamespaceLevel, OpenOptions, Settings, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesRules, Namespace,
+    NamespaceLevel, OpenOptions, Settings, Target,
 };
-use crate::blocking::{HeadSender, Interrupt, RowSender};
-use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
-use crate::failure::{ConnectFailure, FailureCause};
-use crate::files::{
-    BlockingCatalog, BlockingSession, FileDatabases, FileEngine, FilesDriver, KnownDatabases,
-    Planned,
-};
+use crate::catalog::ObjectKind;
+use crate::failure::ConnectFailure;
+use crate::files::{FileEngine, FilesDriver};
 use crate::flavor::Flavor;
-use crate::location::{Local, Scheme};
+use crate::location::Local;
 
 /// Driver of SQLite.
 pub(crate) static DRIVER: SqliteDriver = FilesDriver::new();
@@ -151,107 +141,12 @@ impl FileEngine for SqliteFiles {
     }
 }
 
-impl BlockingSession for Connection {
-    type Ending = Ending;
-    type Handle = InterruptHandle;
-
-    fn interrupt_handle(&self) -> InterruptHandle {
-        self.get_interrupt_handle()
-    }
-
-    fn run_to_end(&self, sql: &str) -> Result<(), FailureCause> {
-        databases::run_to_end(self, sql).map_err(|error| cause(&error))
-    }
-
-    /// Refuses the text `sql` if it attaches a file by its path alone while
-    /// the main database is in memory: opened in the file system `memdb`,
-    /// that database would make SQLite attach an empty database in memory
-    /// under the name of the path, instead of the file. The error gives the
-    /// URI that names the file system of the disk.
-    fn check_text(known: &KnownDatabases, sql: &str) -> Result<(), ConnectorError> {
-        let in_memory = known
-            .location(MAIN_SCHEMA)
-            .is_some_and(|location| location.scheme == Scheme::Memory);
-        if !in_memory {
-            return Ok(());
-        }
-        match attached_paths(sql).into_iter().next() {
-            Some(path) => Err(ConnectorError::AttachPathInMemory {
-                uri: file_uri(&path, false),
-                path,
-            }),
-            None => Ok(()),
-        }
-    }
-
-    fn execute(&mut self, sql: &str, head: HeadSender<Ending>, rows: RowSender<Ending>) {
-        statement::run(self, sql, head, rows);
-    }
-
-    fn transaction_state(&mut self) -> Result<bool, ConnectorError> {
-        Ok(!self.is_autocommit())
-    }
-
-    /// Never read: SQLite does not change namespaces.
-    fn current_namespace(&mut self) -> Result<Option<Namespace>, ConnectorError> {
-        Ok(Some(Namespace::single(MAIN_SCHEMA)))
-    }
-
-    fn switch_namespace(&mut self, _namespace: &Namespace) -> Result<(), ConnectorError> {
-        Err(ConnectorError::Unsupported(
-            "changing the schema of a session",
-        ))
-    }
-}
-
-impl FileDatabases for Connection {
-    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
-        databases::state(self, MAIN_SCHEMA).map_err(|error| {
-            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
-        })
-    }
-
-    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError> {
-        Ok(databases::listed(self)?)
-    }
-
-    fn attach(&self, database: &Planned, key: &str) -> DatabaseStatus {
-        databases::attach(self, database, key)
-    }
-
-    fn detach(&self, name: &str) -> Result<(), ConnectorError> {
-        Ok(databases::detach(self, name)?)
-    }
-
-    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
-        Ok(databases::backup(self, name, path)?)
-    }
-}
-
-impl BlockingCatalog for Connection {
-    fn namespaces(&mut self) -> Result<Vec<NamespaceInfo>, ConnectorError> {
-        Ok(catalog::namespaces(self)?)
-    }
-
-    fn objects(&mut self, namespace: &Namespace) -> Result<Vec<ObjectInfo>, ConnectorError> {
-        Ok(catalog::objects(self, namespace.name())?)
-    }
-
-    fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError> {
-        Ok(catalog::details(self, namespace.name())?)
-    }
-}
-
-impl Interrupt for InterruptHandle {
-    fn interrupt(&self) {
-        InterruptHandle::interrupt(self);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
     use std::time::Duration;
+
+    use prisme_dialects::sqlite_files::file_uri;
 
     use super::*;
     use crate::api::{
