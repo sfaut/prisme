@@ -6,8 +6,8 @@
 //! transaction after an error, the outcome of a write, the text of each type
 //! (Arrow against DuckDB's own `CAST (... AS VARCHAR)`), the lexical rules,
 //! the keywords, the folders allowed with the configuration locked, the
-//! extensions, the errors, and what the DuckDB dialect of `sqlparser` reads
-//! of DuckDB 2.0. The results go to `docs/SQL-COMPARISON.md`, section
+//! extensions, the errors, what the DuckDB dialect of `sqlparser` reads
+//! of DuckDB 2.0, and the pragmas, settings and table functions. The results go to `docs/SQL-COMPARISON.md`, section
 //! "DuckDB embedded in Prisme".
 //!
 //! From the root of the repository:
@@ -30,6 +30,7 @@ fn main() {
         Some("parser") => return parser_coverage(),
         Some("keywords") => return keywords(&std::env::temp_dir()),
         Some("dialect") => return dialect(),
+        Some("pragmas") => return pragmas(),
         _ => {}
     }
     if let Some(count) = std::env::args()
@@ -74,6 +75,7 @@ fn main() {
     transaction_identity();
     splitting();
     dialect();
+    pragmas();
 
     std::fs::remove_dir_all(&folder).ok();
 }
@@ -1694,8 +1696,10 @@ fn instances(count: usize) {
 /// the last one of a text, so a value split there would fail or differ).
 /// Then the body of a trigger.
 fn splitting() {
-    println!("
-Splitting");
+    println!(
+        "
+Splitting"
+    );
     let connection = Connection::open_in_memory().unwrap();
     for sql in [
         "SELECT 'a;b'",
@@ -1751,9 +1755,9 @@ Splitting");
     }
     report(
         "rows of log after one insert",
-        connection.execute_batch("INSERT INTO t VALUES (0)").and_then(|_| {
-            texts(&connection, "SELECT list(a ORDER BY a) FROM log")
-        }),
+        connection
+            .execute_batch("INSERT INTO t VALUES (0)")
+            .and_then(|_| texts(&connection, "SELECT list(a ORDER BY a) FROM log")),
     );
     report(
         "duckdb_triggers()",
@@ -1833,6 +1837,117 @@ fn dialect() {
     );
     report(
         "SELECT FROM t3, temp.t3, temp.main.t3",
-        texts(&connection, "SELECT (FROM t3), (FROM temp.t3), (FROM temp.main.t3)"),
+        texts(
+            &connection,
+            "SELECT (FROM t3), (FROM temp.t3), (FROM temp.main.t3)",
+        ),
     );
+}
+
+/// The pragmas of the library, with their parameters, and what a few forms
+/// do: a pragma with a value against `SET`, an unknown pragma, `CALL` of a
+/// pragma.
+fn pragmas() {
+    println!("\nPragmas");
+    let connection = Connection::open_in_memory().unwrap();
+    report(
+        "pragma functions (name, parameters)",
+        texts(
+            &connection,
+            "SELECT function_name, list_aggr(parameter_types, 'string_agg', ', ') \
+             FROM duckdb_functions() WHERE function_type = 'pragma' ORDER BY 1, 2",
+        ),
+    );
+    match texts(
+        &connection,
+        "SELECT name, scope, input_type FROM duckdb_settings() ORDER BY name",
+    ) {
+        Ok(rows) => {
+            println!("  settings: {} (name, scope, type)", rows.len());
+            for row in rows {
+                println!("    {}", row.join("	"));
+            }
+        }
+        Err(error) => println!("  settings: error {error}"),
+    }
+    for sql in [
+        "PRAGMA threads = 3",
+        "SELECT current_setting('threads')",
+        "PRAGMA threads(2)",
+        "SELECT current_setting('threads')",
+        "PRAGMA threads",
+        "PRAGMA no_such_pragma",
+        "PRAGMA no_such_pragma = 1",
+        "PRAGMA enable_progress_bar",
+        "SELECT current_setting('enable_progress_bar')",
+        "PRAGMA disable_progress_bar",
+        "PRAGMA enable_profiling",
+        "SELECT current_setting('enable_profiling')",
+        "PRAGMA disable_profiling",
+        "PRAGMA version",
+        "PRAGMA database_size",
+        "PRAGMA show_tables",
+        "CALL pragma_version()",
+        "PRAGMA enable_external_access = false",
+        "SELECT current_setting('enable_external_access')",
+    ] {
+        report(sql, texts(&connection, sql));
+    }
+    table_functions();
+}
+
+/// The table functions of the library, and which of them write: `query`
+/// runs a text, `checkpoint` writes the file.
+fn table_functions() {
+    println!(
+        "
+Table functions"
+    );
+    let connection = Connection::open_in_memory().unwrap();
+    report(
+        "table functions",
+        texts(
+            &connection,
+            "SELECT DISTINCT function_name FROM duckdb_functions()              WHERE function_type = 'table' ORDER BY 1",
+        )
+        .map(|rows| rows.into_iter().map(|row| row[0].clone()).collect::<Vec<_>>().join(" ")),
+    );
+    report(
+        "scalar functions that may act",
+        texts(
+            &connection,
+            "SELECT DISTINCT function_name FROM duckdb_functions()              WHERE function_type IN ('scalar', 'aggregate', 'macro')              AND regexp_matches(function_name, 'write|execute|set|checkpoint|log|exec|nextval|seed|secret|extension|resource|file|attach|install|load')              ORDER BY 1",
+        )
+        .map(|rows| rows.into_iter().map(|row| row[0].clone()).collect::<Vec<_>>().join(" ")),
+    );
+    report(
+        "table",
+        connection.execute_batch("CREATE TABLE t (a INTEGER)"),
+    );
+    for sql in [
+        "SELECT * FROM query('INSERT INTO t VALUES (1) RETURNING *')",
+        "SELECT * FROM query('SELECT 1')",
+        "SELECT * FROM query_table('t')",
+        "SELECT count(*) FROM t",
+        "CALL checkpoint()",
+        "CALL force_checkpoint()",
+        "SELECT * FROM checkpoint()",
+        "CALL enable_logging()",
+        "CALL disable_logging()",
+        "CALL truncate_duckdb_logs()",
+        "SELECT * FROM json_execute_serialized_sql('x')",
+        "SELECT nextval('s')",
+        "SELECT * FROM query('WITH x AS (INSERT INTO t VALUES (2) RETURNING *) SELECT * FROM x')",
+        "SELECT * FROM query('SELECT * FROM (DELETE FROM t RETURNING *)')",
+        "SELECT count(*) FROM t",
+        "SELECT * FROM query('SELECT ' || '1')",
+        "CREATE SEQUENCE s",
+        "BEGIN TRANSACTION READ ONLY",
+        "SELECT nextval('s')",
+        "ROLLBACK",
+        "SELECT * FROM duckdb_external_resource_types()",
+        "SELECT * FROM duckdb_external_resources()",
+    ] {
+        report(sql, texts(&connection, sql));
+    }
 }
