@@ -22,6 +22,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
 - [Using Prisme](#using-prisme)
   - [Connections](#connections)
   - [SQLite databases](#sqlite-databases)
+  - [DuckDB databases](#duckdb-databases)
   - [Object navigator](#object-navigator)
   - [Editors](#editors)
   - [Running queries](#running-queries)
@@ -192,6 +193,55 @@ In the navigator and the editor:
   CREATE INDEX customer_name -- Search by name
   ON customer (name);
   ```
+
+### DuckDB databases
+
+> DuckDB is in preparation (`docs/TODO-DUCKDB.md`): this section says how it will behave, and follows the work.
+
+DuckDB 2.0.1 is built into Prisme: nothing to install. A DuckDB connection is a **main database** and **attached databases**, as for [SQLite](#sqlite-databases), read by Prisme on your computer:
+
+- **Base principale** (Main database): an existing `.duckdb` file, a **Nouveau fichier** (New file) that DuckDB creates when the connection is saved, or **En mémoire** (In memory). Its name in the queries is the one DuckDB gives it: the name of its file without its extension (`D:\data\shop.duckdb` gives `shop`), `memory` in memory. The form shows it; it cannot be changed.
+- **Bases attachées** (Attached databases): each one gets a name you choose, which qualifies its tables (`sales.main.orders`). `main`, `system`, `temp` and `memory` are taken by DuckDB, and two names that differ only by their case are the same name: the form refuses them.
+- A file on a web server (`https://…`) is copied into [your data](#your-data) and read from the copy, always read-only, as for SQLite.
+- An empty file is not a DuckDB database: to start a database, choose **Nouveau fichier**, or attach a missing file in SQL (`ATTACH 'D:\data\new.duckdb' AS new`), which DuckDB creates.
+
+**Catalogs and schemas.** A DuckDB database is a catalog, which holds schemas (`main` first), which can hold schemas of their own (`CREATE SCHEMA finance.reports`). The navigator shows them in that order. `USE shop.main` changes the current catalog and schema of the editor, and **Utiliser cette base** (Use this database) does the same.
+
+**One DuckDB per connection.** Every editor open on a DuckDB connection shares one DuckDB with the other editors of that connection (one for the read-only sessions, one for the others). DuckDB lets a file be opened only once by a program: this way, several editors work on the same file, under one limit of memory and one set of threads. It follows that:
+
+- every editor can write, as several sessions on a server: when two editors change the same row in two transactions, DuckDB refuses the second one;
+- the **databases in memory** and the **attachments** are those of the connection: a table created in memory, or a database attached or detached in one editor, is seen by the others. The **temporary tables** and the current catalog (`USE`) stay those of each editor;
+- a **global setting** (`SET threads`, `SET memory_limit`…) changed in one editor changes it for all the editors of the connection; the extensions loaded and the secrets created are common too;
+- one user in read-only sessions and another in read-write sessions on the same connection cannot hold its files at once: the second gets a clear error;
+- while Prisme holds a file in read-write, another program (the DuckDB command line, a script) cannot open it, not even to read: DuckDB allows one process at a time to write a file ([concurrency](https://duckdb.org/docs/2.0/connect/concurrency.html)).
+
+By default, DuckDB may use up to 80 % of the memory of the computer and all its cores, for each connection: `SET memory_limit = '4GB'` and `SET threads = 4` in **À la connexion** (On connect) set lower limits.
+
+**Files read and written in SQL.** DuckDB reads files directly: `SELECT * FROM 'D:\data\sales.parquet'`, `read_csv('D:\data\*.csv')`, `read_json`, and writes them with `COPY ... TO` and `EXPORT DATABASE`. As DuckDB runs inside Prisme, with Prisme's rights on your computer:
+
+- **Dossiers autorisés** (Allowed folders), a protection on by default: DuckDB only reaches the folders allowed by the connection (its field **Dossiers autorisés**) and the files of the connection. A file elsewhere, a relative path (`'sales.csv'`) or a path that leaves an allowed folder through `..` is refused by DuckDB itself: "Permission Error: ... file system operations are disabled by configuration". Turned off, DuckDB reaches every file Prisme reaches.
+- Writing a file (`COPY ... TO`, `EXPORT DATABASE`) needs the switch **Écriture de fichiers** (File writes).
+
+**Settings.** `SET` and `RESET` of a session are free (`SET TimeZone = 'Europe/Paris'`), as `SET SESSION` with MySQL, but for the settings that would lift a protection: external access, allowed folders, the settings of the extensions and of the secrets, the folder of the temporary files. These are refused while the protection **Réglages de sécurité** (Security settings), on by default, is on.
+
+**Extensions.** `json`, `parquet` and `icu` (time zones, collations) are built in. The others (`httpfs` for `https://` and `s3://` files, `postgres`, `mysql`, `sqlite`, `spatial`, `excel`…) come from the official repository of DuckDB:
+
+- `INSTALL httpfs` needs the switch **Extensions** and downloads the extension from the Internet (a few seconds to a minute); it is then kept in [your data](#your-data), for every connection. DuckDB never installs one by itself: a function of an extension not installed fails with the `INSTALL` to run.
+- An extension installed loads by itself when a query needs it; `LOAD` needs no switch.
+- The extensions of the `community` repository and the unsigned ones are refused.
+- Some extensions act outside DuckDB (`postgres_execute`, `mysql_execute` send their SQL to another server): Prisme counts them as writes.
+
+**Secrets.** `CREATE SECRET` keeps the keys of a cloud storage (`s3`, `gcs`, `azure`…) for the connection, until it closes. `CREATE PERSISTENT SECRET` saves it for the next sessions, which needs the switch **Secrets enregistrés** (Saved secrets): DuckDB writes it **in clear** in [your data](#your-data), unlike the passwords of the connections, which Prisme encrypts. The history of the queries masks the secrets.
+
+**Transactions.** `BEGIN` (or `START TRANSACTION`), `COMMIT`, `ROLLBACK`; DuckDB has no `SAVEPOINT`. Unlike MySQL, MariaDB and SQLite, **any error inside a transaction invalidates it**: every following statement fails with "Current transaction is aborted (please ROLLBACK)", and the badge of the editor says so, until a `ROLLBACK`. A `COMMIT` then rolls everything back. A query stopped inside a transaction invalidates it the same way.
+
+**Writes.** The switches of [Running queries](#running-queries), with those of DuckDB: **ATTACH** (`ATTACH`, `DETACH` and `CONNECT` written in SQL), **Maintenance** (`CHECKPOINT`, `FORCE CHECKPOINT`, `VACUUM`, `ANALYZE`), **Écriture de fichiers**, **Extensions** and **Secrets enregistrés**. A write tells its rows inserted, updated or deleted; DuckDB gives no identifier of the row inserted (`INSERT ... RETURNING id` shows it) and sends no warnings.
+
+**Values.** Each value is shown as DuckDB writes it (`CAST(x AS VARCHAR)`): lists `[1, 2, NULL]`, structures `{'a': 1, 'b': x}`, maps `{k=1, l=2}`, intervals `1 year 2 months 3 days 04:05:06.789`, dates before year 1 `0045-03-15 (BC)`, `infinity`, `HUGEINT` and `DECIMAL` exact, `VARIANT` included; numbers in plain decimal (`100000000000000000000`, where DuckDB writes `1e+20`). DuckDB does not tell which table a column of a result comes from.
+
+**Errors** name their kind, as DuckDB gives it: **DuckDB a répondu (Catalog Error)** (DuckDB answered), with the place of the error in the query.
+
+**Queries Prisme cannot read** are refused, as for the other engines: Prisme reads each query to check it is allowed (see [Running queries](#running-queries)), and a statement it does not know yet is not run.
 
 ### Object navigator
 
