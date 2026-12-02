@@ -681,6 +681,18 @@ Connections and instances:
 - A file opened by an instance cannot be opened by another instance of the same process, whatever their modes ("File is already open in ... (PID n)"), but for two instances that both only read. `ATTACH` of that file by another instance fails the same way; by a clone of the instance that holds it, it fails with "Unique file handle conflict". One file under two aliases of one instance: the same refusal.
 - An instance in read-only mode (`access_mode = READ_ONLY`) refuses every write in its main database ("attached in read-only mode") and attaches its databases read-only, without `READ_ONLY` written (`duckdb_databases().readonly` true). It refuses `ATTACH ':memory:'` ("Cannot launch in-memory database in read-only mode"), but writes in its temporary tables. `access_mode` cannot change once the instance runs.
 
+Cost of the instances: `duckdb-measures instances <n>` opens `n` instances, each on a file of its own with a table of a million rows read once, and the memory and the threads of the process are read from outside (`Get-Process`), on 22 cores:
+
+| Instances | Working set | Private memory | Threads |
+|---|---|---|---|
+| 0 | 8 MB | 2 MB | 4 |
+| 1 | 41 MB | 31 MB | 113 |
+| 2 | 55 MB | 44 MB | 222 |
+| 5 | 104 MB | 105 MB | 549 |
+| 10 | 176 MB | 182 MB | 1094 |
+
+Each instance adds about 15 to 20 MB at rest and 110 threads; each one has its own limit of memory (`memory_limit`, 80 % of the memory of the machine by default, [configuration](https://duckdb.org/docs/2.0/configuration/overview.html)), not measured under load.
+
 Files:
 
 - An empty file (0 bytes) is not a database: "exists, but it is not a valid DuckDB database file". A text file: the same error. A folder: "Accès refusé" (the message of the system).

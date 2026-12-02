@@ -605,7 +605,7 @@ The program works in a temporary folder of its own, deleted at the end, and prin
 cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures
 ```
 
-The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`. The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
+The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`. `target/duckdb-measures/release/duckdb-measures.exe instances <n>` opens `n` instances instead, then waits 20 seconds, for their memory and their threads to be read from outside (`Get-Process`). The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
 
 ## SQLite engine
 

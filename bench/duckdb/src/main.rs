@@ -25,6 +25,13 @@ use sqlparser::dialect::DuckDbDialect;
 use sqlparser::parser::Parser;
 
 fn main() {
+    if let Some(count) = std::env::args()
+        .nth(2)
+        .filter(|_| std::env::args().nth(1).as_deref() == Some("instances"))
+    {
+        instances(count.parse().expect("number of instances"));
+        return;
+    }
     let folder =
         std::env::temp_dir().join(format!("prisme-duckdb-measures-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("temporary folder");
@@ -1610,4 +1617,29 @@ fn transaction_identity() {
         "rows after a write dropped in autocommit",
         one(&connection, "SELECT count(*) FROM t"),
     );
+}
+
+/// Opens `count` instances, each on a file of its own with a table of a
+/// million rows read once, then waits 20 seconds, for the memory and the
+/// threads of the process to be read from outside
+/// (`duckdb-measures instances <count>`).
+fn instances(count: usize) {
+    let folder =
+        std::env::temp_dir().join(format!("prisme-duckdb-instances-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("temporary folder");
+    let mut held = Vec::new();
+    for index in 0..count {
+        let connection = Connection::open(folder.join(format!("i{index}.duckdb"))).unwrap();
+        connection
+            .execute_batch(
+                "CREATE TABLE t AS SELECT range AS a, range::VARCHAR AS b FROM range(1000000)",
+            )
+            .unwrap();
+        one(&connection, "SELECT sum(a), count(DISTINCT b) FROM t").unwrap();
+        held.push(connection);
+    }
+    println!("ready {count} {}", std::process::id());
+    thread::sleep(Duration::from_secs(20));
+    drop(held);
+    std::fs::remove_dir_all(&folder).ok();
 }
