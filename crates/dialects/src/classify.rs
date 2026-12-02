@@ -12,7 +12,9 @@
 //! trigger, account, file, server setting...) is forbidden.
 //!
 //! The structure of the temporary tables has its own switches, their data
-//! stays under the switches of the data. `CREATE TEMPORARY TABLE` and
+//! stays under the switches of the data. `CREATE OR REPLACE TABLE` drops
+//! the table it replaces, with its data: it needs the switch of the `DROP`
+//! too (`docs/TODO-DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
 //! `DROP TEMPORARY TABLE` need them by their syntax; `ALTER`, `RENAME` and
 //! `DROP TABLE` need them when all the tables they name are temporary tables
 //! known to the session (`classify_with`, `temporary.rs`). `TRUNCATE TABLE`
@@ -539,11 +541,15 @@ fn write_kinds(
         Statement::Explain { statement, .. } => {
             return write_kinds(statement, dialect, temporary);
         }
-        Statement::CreateTable(create) => vec![on(
-            create.temporary || named_in_temporary_schema(&create.name, dialect),
-            CreateTable,
-            CreateTemporaryTable,
-        )],
+        Statement::CreateTable(create) => {
+            let temporary = create.temporary || named_in_temporary_schema(&create.name, dialect);
+            let mut kinds = vec![on(temporary, CreateTable, CreateTemporaryTable)];
+            // The table it replaces is dropped, with its data.
+            if create.or_replace {
+                kinds.push(on(temporary, DropTable, DropTemporaryTable));
+            }
+            kinds
+        }
         // A virtual table of SQLite (fts5, rtree) is a table.
         Statement::CreateVirtualTable { name, .. } => vec![on(
             named_in_temporary_schema(name, dialect),
@@ -914,6 +920,14 @@ mod tests {
                 vec![CreateTemporaryTable],
             ),
             ("CREATE TABLE t AS SELECT 1", vec![CreateTable]),
+            (
+                "CREATE OR REPLACE TABLE t (a INT)",
+                vec![CreateTable, DropTable],
+            ),
+            (
+                "CREATE OR REPLACE TEMPORARY TABLE t AS SELECT 1",
+                vec![CreateTemporaryTable, DropTemporaryTable],
+            ),
             ("ALTER TABLE t ADD b INT", vec![AlterTable]),
             ("ALTER TABLE t ALTER INDEX i INVISIBLE", vec![AlterTable]),
             ("ALTER TABLE t RENAME KEY i TO j", vec![AlterTable]),
