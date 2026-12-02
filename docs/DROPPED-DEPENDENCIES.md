@@ -13,6 +13,7 @@ section "Held-back dependencies"; the workarounds of the dependencies still used
 
 | Dependency | Part | Used | First version | Last version | First Prisme | Last Prisme | Replaced by | Reason |
 |---|---|---|---|---|---|---|---|---|
+| `duckdb` | DuckDB connector | 2026-12-02 | 1.20001.0 | 1.20001.0 | — | — | `duckdb-neo` | its public interface reaches neither the data chunks, nor the steps of a statement, nor the code of an error |
 | `@tanstack/vue-virtual` | interface | 2026-10-12 to 2026-10-31 | 3.13.43 | 3.13.49 | v0.1.0 | v0.8.0 | windowing of the result grid | cost of each update, quadratic over a reception |
 | `testcontainers-modules` | tests of the server | 2026-10-12 to 2026-10-31 | 0.15.0 | 0.15.0 | v0.1.0 | v0.8.0 | the servers of `compose.yaml` | one set of servers for the tests, the screenshots and the measures, on every supported version |
 | `lucide-vue-next` | interface | 2026-10-14 to 2026-10-21 | 1.0.0 | 1.0.0 | v0.1.0 | v0.4.0 | `@lucide/vue` | published under a new name |
@@ -35,6 +36,56 @@ An entry gives, as far as they apply:
 - **Upstream**: the ticket posted or drafted (`docs/upstream/`);
 - **To reconsider**: the cases that would bring it back;
 - **Lessons**: what the experience teaches for the next choices.
+
+## `duckdb`
+
+- **Role**: the driver of DuckDB in the connector (`crates/connectors`, behind the feature
+  `duckdb`), at the version `=1.20001.0` (DuckDB 2.0.1), features `bundled`, `json`, `parquet`,
+  `bundled-icu`. Added on 2026-12-02 (`a345e78`), when the connector only gave the capabilities of
+  the engine and the version of its library; dropped the same day, before any session of DuckDB
+  went through it.
+- **Why it left**: the connector reads its results as the data chunks of DuckDB, every type as
+  DuckDB holds it (`docs/TODO-DUCKDB.md`, decision 16), runs a statement step by step, and tells
+  an error by its type; the public interface of the crate reaches none of them:
+    - the handles of the C interface (the connection, the prepared statement) are private fields:
+      reading the data chunks meant opening the databases through the C interface beside the crate;
+    - its results come as rows (`Row`, whose conversion of several types panics) or as batches of
+      Arrow, which lose `UHUGEINT` (`-1`), the offset of `TIMETZ`, and cannot read `VARIANT`
+      (`docs/SQL-COMPARISON.md`, section 7);
+    - a statement runs by one blocking call (`duckdb_execute_prepared_streaming`), never step by
+      step, and its type of result (rows, rows changed, nothing) is not told: a write given up
+      before its end is aborted in 2.0, its transaction with it, so the connector must tell a write
+      and drain it;
+    - its errors carry their type only at the start of their message;
+    - it builds Arrow 60 (12 crates `arrow*`), unused.
+
+  The work on these points stalls in the crate: reading `VARIANT` waits in a pull request open
+  since 2026-10-14 and marked stale (<https://github.com/duckdb/duckdb-rs/pull/899>), typing the
+  errors was closed as stale (<https://github.com/duckdb/duckdb-rs/pull/752>).
+- **Replaced by**: `duckdb-neo` (=0.20001.0), from the same repository and maintainers
+  (`duckdb/duckdb-rs`), the same library built the same way (`libduckdb-sys` =1.20001.0): it wraps
+  the C interface v2 of DuckDB 2.0, with the data chunks read column by column for every type, the
+  text DuckDB writes for a value, statements run step by step and interrupted at any step, `drain`,
+  the types of statement and of result, the errors typed by their code, the instances built with
+  their options, and no Arrow in the build. Measured before the switch (`bench/duckdb`, argument
+  `neo`, `docs/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`").
+- **What is lost**: the maturity of the crate (published since 2021, widely used) against a crate
+  in beta (0.x since 2026-10-22, written for the most part by one author, little used yet), whose
+  interface may change from one version to the next: its version is pinned and reviewed with each
+  version of DuckDB, its behaviours measured by `bench/duckdb`. Also its row API (`query_row`,
+  `FromSql`), convenient for the small queries of the catalog, and its `Appender`, functions in
+  Rust and Arrow, of which `duckdb-neo` has its own forms (appending chunks, scalar and table
+  functions, Arrow results).
+- **What stays**: `bench/duckdb` keeps the crate, through which the measures of step 0 were made,
+  beside `duckdb-neo`.
+- **To reconsider**: should `duckdb-neo` stop following DuckDB or fail a measure, `libduckdb-sys`
+  alone is the fallback, with a safe layer of Prisme; `duckdb` again only if its public interface
+  reached the data chunks and the steps of a statement.
+- **Lessons**: an official crate is not enough: check that its public interface reaches what the
+  design needs (here the native form of the values, chosen before the crate was), and look at the
+  other crates of its repository and at the interface it wraps before writing a layer of its own.
+  The interface of DuckDB itself (<https://github.com/duckdb/duckdb-ui>) showed the way: values
+  read from the data chunks, statements run step by step, writes run to their end.
 
 ## `@tanstack/vue-virtual`
 

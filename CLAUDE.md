@@ -33,7 +33,7 @@ This file is short. Detailed decisions are in `docs/`:
 ## Stack (decided)
 
 - **Backend**: Rust, `tokio` + `axum`, WebSocket for streaming results and cancellation.
-- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres`, `rusqlite`, `duckdb` (behind a Cargo feature, as it takes long to compile). `rusqlite` and `duckdb` are synchronous: run them in dedicated blocking tasks.
+- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres`, `rusqlite`, `duckdb-neo` (behind a Cargo feature, as it takes long to compile). `rusqlite` and `duckdb-neo` are synchronous: run them in dedicated blocking tasks.
 - **SQL parser**: `sqlparser-rs`. It has no MariaDB dialect and plans none: Prisme extends its MySQL dialect, and tells MySQL from MariaDB itself (`docs/DEVELOPER.md`, section "Workarounds").
 - **Internal database**: SQLite in WAL mode (connections, notebooks, metrics, users). Credentials encrypted (`aes-gcm`), passwords hashed (`argon2`).
 - **Frontend**: Vue 3 + TypeScript + Vite, `.vue` files with `<script setup lang="ts">`, `vue-tsc`, Pinia, Vitest, CodeMirror 6 (npm), Reka UI (component behaviour) and Tailwind CSS, `@lucide/vue` icons, ESLint + Prettier.

@@ -1,5 +1,6 @@
-//! Connector of DuckDB, the library embedded in Prisme (`duckdb`), with the
-//! feature of the same name (`docs/TODO-DUCKDB.md`, decision 4).
+//! Connector of DuckDB, the library embedded in Prisme through its C
+//! interface v2 (`duckdb-neo`, `docs/TODO-DUCKDB.md`, decision 38), with the
+//! feature `duckdb` (decision 4).
 //!
 //! A source of DuckDB is a main database and the databases attached to it,
 //! each at a location (`Settings::Files`), as for SQLite. Its engine exists
@@ -111,10 +112,7 @@ pub fn capabilities() -> Capabilities {
 /// Version of the library compiled in, without its `v` (`2.0.1`).
 #[cfg(feature = "duckdb")]
 pub fn version() -> &'static str {
-    // SAFETY: the library returns a string of its own, static and ended by
-    // a zero byte.
-    let version = unsafe { std::ffi::CStr::from_ptr(::duckdb::ffi::duckdb_library_version()) };
-    let version = version.to_str().unwrap_or_default();
+    let version = duckdb_neo::library_version().unwrap_or_default();
     version.strip_prefix('v').unwrap_or(version)
 }
 
@@ -128,12 +126,28 @@ pub fn version() -> &'static str {
 mod tests {
     use super::*;
 
+    use duckdb_neo::Parameters;
+    use duckdb_neo::environment::{Environment, StorageLocation};
+    use duckdb_neo::vector::Unknown;
+
     #[test]
     fn reads_the_version_of_the_library() {
-        let connection = ::duckdb::Connection::open_in_memory().unwrap();
-        let reported: String = connection
-            .query_row("SELECT version()", [], |row| row.get(0))
+        let environment = Environment::new().unwrap();
+        let connection = environment
+            .open(StorageLocation::InMemory)
+            .unwrap()
+            .connect()
             .unwrap();
+        let mut result = connection
+            .query("SELECT version()", Parameters::None)
+            .unwrap();
+        let chunk = result.next_chunk().unwrap().unwrap();
+        let reported = chunk
+            .get_vector_at::<Unknown>(0)
+            .unwrap()
+            .get_value_slow(0)
+            .unwrap()
+            .to_string();
         assert_eq!(reported.strip_prefix('v'), Some(version()));
         assert!(version().starts_with("2."), "{}", version());
     }

@@ -5,10 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-# Driver of DuckDB, the engine compiled in (`bundled`) with the extensions
-# json, parquet and icu (docs/TODO-DUCKDB.md, decisions 1, 4 and 6); behind
-# the feature `duckdb`, as its first build is long.
-duckdb = { version = "=1.20001.0", features = ["bundled", "json", "parquet", "bundled-icu"], optional = true }
+# Driver of DuckDB, through its C interface v2: the engine compiled in
+# (`bundled-*`) with the extensions json, parquet and icu, results read as
+# data chunks (docs/TODO-DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
+# feature `duckdb`, as its first build is long. In beta: pinned, reviewed with
+# each version of DuckDB.
+duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"], optional = true }
 # Boxed futures of the contracts of the connectors (api.rs), behind `dyn`.
 futures-util = "0.3.34"
 # Dates of the web servers (`Last-Modified`), read by the provider of the web files (location/http.rs).
@@ -39,7 +41,7 @@ url = "2.5.9"
 default = ["duckdb"]
 # DuckDB compiled in: without it, its sessions are not supported
 # (docs/TODO-DUCKDB.md, decision 4).
-duckdb = ["dep:duckdb"]
+duckdb = ["dep:duckdb-neo"]
 # The development servers of compose.yaml (src/test_servers.rs), for the
 # tests on real servers only.
 test-servers = []
