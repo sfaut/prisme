@@ -22,9 +22,9 @@ use std::time::Duration;
 use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, OpenFlags};
 
-use super::statement::traced;
 use crate::api::FileDatabase;
 use crate::location::Scheme;
+use crate::sql_log::traced_blocking;
 
 /// Statement that refreshes the statistics of a file: analyzes every table
 /// that needs it (`0x10000`: all the tables, as a new connection has run no
@@ -73,7 +73,7 @@ fn optimize(path: &str) -> rusqlite::Result<()> {
             | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     connection.busy_timeout(BUSY_TIMEOUT)?;
-    traced(OPTIMIZE, || connection.execute_batch(OPTIMIZE))
+    traced_blocking(OPTIMIZE, || connection.execute_batch(OPTIMIZE))
 }
 
 #[cfg(test)]

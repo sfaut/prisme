@@ -10,6 +10,7 @@ use rusqlite::ffi;
 use crate::api::ConnectorError;
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::location::Location;
+use crate::sql_log::TracedError;
 
 impl From<rusqlite::Error> for ConnectorError {
     fn from(error: rusqlite::Error) -> Self {
@@ -46,6 +47,16 @@ pub(super) fn opening(location: &Location, error: &rusqlite::Error) -> ConnectFa
 /// Did the statement stop on an interruption (`sqlite3_interrupt`)?
 pub(super) fn is_interruption(error: &rusqlite::Error) -> bool {
     error.sqlite_error_code() == Some(ffi::ErrorCode::OperationInterrupted)
+}
+
+impl TracedError for rusqlite::Error {
+    fn message(&self) -> String {
+        cause(self).to_string()
+    }
+
+    fn interrupted(&self) -> bool {
+        is_interruption(self)
+    }
 }
 
 /// Name of a result code of the library (`SQLITE_CONSTRAINT_UNIQUE`): that

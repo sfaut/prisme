@@ -20,11 +20,10 @@ use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, InterruptHandle, OpenFlags};
 
 use super::failure::{cause, opening};
-use super::statement::traced;
 use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, MAIN_SCHEMA};
 use crate::files::{FileEngine, Planned};
 use crate::location::Local;
-use crate::sql_log;
+use crate::sql_log::{self, traced_blocking};
 
 /// Flags of a connection: read-write, or read-only for a read-only session;
 /// never `SQLITE_OPEN_CREATE`; URIs read; one thread at a time.
@@ -130,7 +129,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
     let location = &database.database.location;
     let name = file_name(local, schema, key);
     let sql = "ATTACH ?1 AS ?2";
-    let attached = traced(&sql_log::bound(sql, &[&name, schema]), || {
+    let attached = traced_blocking(&sql_log::bound(sql, &[&name, schema]), || {
         connection.execute(sql, [name.as_str(), schema])
     });
     if let Err(error) = attached {
@@ -143,7 +142,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
         Err(error) => {
             let sql = "DETACH ?1";
             // Detached as it came: a failure leaves it attached, unreadable.
-            let _ = traced(&sql_log::bound(sql, &[schema]), || {
+            let _ = traced_blocking(&sql_log::bound(sql, &[schema]), || {
                 connection.execute(sql, [schema])
             });
             DatabaseStatus::Unavailable {
@@ -160,7 +159,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
 /// system (`docs/SQL-COMPARISON.md`, section 6).
 pub(super) fn listed(connection: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     let sql = "SELECT name, file FROM pragma_database_list WHERE name <> 'temp' ORDER BY seq";
-    traced(sql, || {
+    traced_blocking(sql, || {
         let mut statement = connection.prepare(sql)?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect()
@@ -170,7 +169,7 @@ pub(super) fn listed(connection: &Connection) -> rusqlite::Result<Vec<(String, S
 /// Detaches the database of the schema `schema`.
 pub(super) fn detach(connection: &Connection, schema: &str) -> rusqlite::Result<()> {
     let sql = "DETACH ?1";
-    traced(&sql_log::bound(sql, &[schema]), || {
+    traced_blocking(&sql_log::bound(sql, &[schema]), || {
         connection.execute(sql, [schema])
     })?;
     Ok(())
@@ -181,7 +180,7 @@ pub(super) fn detach(connection: &Connection, schema: &str) -> rusqlite::Result<
 /// the copy fails.
 pub(super) fn backup(connection: &Connection, schema: &str, path: &Path) -> rusqlite::Result<()> {
     let sql = format!("-- backup of {schema} into {}", path.display());
-    let copied = traced(&sql, || {
+    let copied = traced_blocking(&sql, || {
         connection.backup(schema, path, None::<fn(rusqlite::backup::Progress)>)
     });
     if copied.is_err() {
@@ -220,7 +219,7 @@ fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStat
     let sql = "SELECT (SELECT page_count FROM pragma_page_count(?1)) \
                * (SELECT page_size FROM pragma_page_size(?1)), \
                (SELECT journal_mode FROM pragma_journal_mode(?1))";
-    let (bytes, journal_mode) = traced(&sql_log::bound(sql, &[schema]), || {
+    let (bytes, journal_mode) = traced_blocking(&sql_log::bound(sql, &[schema]), || {
         connection.query_row(sql, [schema], |row| {
             Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
         })
@@ -235,7 +234,7 @@ fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStat
 /// Runs a statement of the target to its end, its rows dropped, and traces
 /// it.
 fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
-    traced(sql, || {
+    traced_blocking(sql, || {
         let mut statement = connection.prepare(sql)?;
         let mut rows = statement.raw_query();
         while rows.next()?.is_some() {}

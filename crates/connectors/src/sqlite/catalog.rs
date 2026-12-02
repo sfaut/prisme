@@ -22,13 +22,12 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, Row};
 
-use super::statement::traced;
 use crate::api::Namespace;
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, PRIMARY,
     TableDetails, TableDetailsBuilder, TriggerInfo, indexed_column, mark_index_keys,
 };
-use crate::sql_log;
+use crate::sql_log::{self, traced_blocking};
 use prisme_dialects::sqlite_comments::{object_comment, table_comments};
 
 /// Schema of the temporary tables of a connection.
@@ -402,7 +401,7 @@ fn query<T>(
     parameters: &[&str],
     read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<Vec<T>> {
-    traced(&sql_log::bound(sql, parameters), || {
+    traced_blocking(&sql_log::bound(sql, parameters), || {
         let mut statement = connection.prepare(sql)?;
         let rows = statement.query_map(rusqlite::params_from_iter(parameters), read)?;
         rows.collect()

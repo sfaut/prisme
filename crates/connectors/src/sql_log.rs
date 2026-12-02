@@ -6,8 +6,10 @@
 //!
 //! The connector traces the statements it sends itself, initialisation
 //! queries, server identity, current database, `USE`, `KILL QUERY` and the
-//! catalog; a result read in streaming (`execute`) is traced by its reader,
-//! which alone knows its transfer time and its end (`record`).
+//! catalog (`traced` for a driver that awaits, `traced_blocking` for one
+//! that blocks, the error of each driver told by `TracedError`); a result
+//! read in streaming (`execute`) is traced by its reader, which alone knows
+//! its transfer time and its end (`record`).
 //!
 //! The secrets of a statement (passwords of `CREATE USER`, `SET PASSWORD`...)
 //! are masked before it is traced (`secret_mask.rs`).
@@ -60,20 +62,32 @@ pub fn record(sent: &Sent<'_>) {
     );
 }
 
-/// Runs a statement and traces it, with the number of rows that `rows_of`
-/// counts in its result (`None` without a result set).
-pub(crate) async fn traced<T, F>(
+/// Error of a driver, as the trace tells it.
+pub(crate) trait TracedError {
+    /// Message of the failure.
+    fn message(&self) -> String;
+
+    /// Did the user stop the statement?
+    fn interrupted(&self) -> bool {
+        false
+    }
+}
+
+impl TracedError for mysql_async::Error {
+    fn message(&self) -> String {
+        self.to_string()
+    }
+}
+
+/// Traces the statement `sql`, run in `duration`, from its `result`, with
+/// the number of rows that `rows_of` counts in it.
+fn trace<T, E: TracedError>(
     sql: &str,
-    query: F,
-    rows_of: fn(&T) -> Option<u64>,
-) -> Result<T, mysql_async::Error>
-where
-    F: Future<Output = Result<T, mysql_async::Error>>,
-{
-    let started = Instant::now();
-    let result = query.await;
-    let duration = started.elapsed();
-    match &result {
+    duration: Duration,
+    result: &Result<T, E>,
+    rows_of: impl FnOnce(&T) -> Option<u64>,
+) {
+    match result {
         Ok(value) => record(&Sent {
             sql,
             duration,
@@ -83,28 +97,75 @@ where
         Err(error) => record(&Sent {
             sql,
             duration,
-            error: Some(&error.to_string()),
+            error: Some(&error.message()),
+            interrupted: error.interrupted(),
             ..Sent::default()
         }),
     }
+}
+
+/// Runs a statement and traces it, with the number of rows that `rows_of`
+/// counts in its result (`None` without a result set).
+pub(crate) async fn traced<T, E, F>(
+    sql: &str,
+    query: F,
+    rows_of: fn(&T) -> Option<u64>,
+) -> Result<T, E>
+where
+    E: TracedError,
+    F: Future<Output = Result<T, E>>,
+{
+    let started = Instant::now();
+    let result = query.await;
+    trace(sql, started.elapsed(), &result, rows_of);
     result
 }
 
-/// Text of a prepared statement with its parameters in place of the `?`, as
-/// quoted strings, for display only: the statement goes to the server with
-/// its parameters apart.
+/// Runs a statement with a driver that blocks, and traces it, without a
+/// count of rows.
+pub(crate) fn traced_blocking<T, E: TracedError>(
+    sql: &str,
+    run: impl FnOnce() -> Result<T, E>,
+) -> Result<T, E> {
+    let started = Instant::now();
+    let result = run();
+    trace(sql, started.elapsed(), &result, |_| None);
+    result
+}
+
+/// Text of a prepared statement with its parameters in place of their
+/// markers, as quoted strings, for display only: the statement goes to the
+/// server with its parameters apart. A `?` takes the next parameter; a
+/// numbered marker (`?1`, `$1`) the parameter of its number, from 1.
 pub(crate) fn bound(sql: &str, parameters: &[&str]) -> String {
-    let mut parameters = parameters.iter();
+    let quoted = |parameter: &str| format!("'{}'", parameter.replace('\'', "''"));
+    let mut next = parameters.iter();
     let mut text = String::with_capacity(sql.len());
-    for character in sql.chars() {
-        if character == '?'
-            && let Some(parameter) = parameters.next()
-        {
-            text.push('\'');
-            text.push_str(&parameter.replace('\'', "''"));
-            text.push('\'');
-        } else {
+    let mut characters = sql.char_indices().peekable();
+    while let Some((start, character)) = characters.next() {
+        if character != '?' && character != '$' {
             text.push(character);
+            continue;
+        }
+        let mut end = start + 1;
+        while let Some((at, digit)) = characters.peek().copied()
+            && digit.is_ascii_digit()
+        {
+            end = at + 1;
+            characters.next();
+        }
+        let number = &sql[start + 1..end];
+        let parameter = if number.is_empty() {
+            (character == '?').then(|| next.next()).flatten()
+        } else {
+            number
+                .parse::<usize>()
+                .ok()
+                .and_then(|number| parameters.get(number.checked_sub(1)?))
+        };
+        match parameter {
+            Some(parameter) => text.push_str(&quoted(parameter)),
+            None => text.push_str(&sql[start..end]),
         }
     }
     text
@@ -126,5 +187,17 @@ mod tests {
             "SELECT a FROM t WHERE s = 'x''y' AND u = 'z'"
         );
         assert_eq!(bound("SELECT ?", &[]), "SELECT ?");
+    }
+
+    #[test]
+    fn binds_the_numbered_parameters_by_their_number() {
+        assert_eq!(
+            bound("ATTACH ?1 AS ?2", &["a.db", "s"]),
+            "ATTACH 'a.db' AS 's'"
+        );
+        assert_eq!(
+            bound("SELECT f(?1), g(?1), $2, $3, $", &["x", "y"]),
+            "SELECT f('x'), g('x'), 'y', $3, $"
+        );
     }
 }

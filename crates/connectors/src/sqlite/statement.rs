@@ -17,19 +17,15 @@
 //! the last write after a statement that writes nothing: it counts only
 //! when `total_changes()` grew (`docs/SQL-COMPARISON.md`, section 6).
 
-use std::time::Instant;
-
 use prisme_dialects::verb::StatementVerb;
 use rusqlite::types::{Type, ValueRef};
 use rusqlite::{Connection, Row, Statement};
 
-use super::failure::{cause, is_interruption};
 use crate::api::ColumnMeta;
 use crate::blocking::{self, Head, HeadSender, Message, RowSender, Streamed};
 use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, hex, text_or_hex};
 use crate::number_text;
 use crate::outcome::{OutcomeCounts, StatementOutcome};
-use crate::sql_log::{self, Sent};
 
 /// What a statement wrote, read once it ran.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -129,25 +125,6 @@ pub(super) fn run(
         }
     };
     let _ = rows.blocking_send(message);
-}
-
-/// Runs a statement that the connector sends itself (an attachment, the
-/// state of a database...) with `run`, and traces it (`sql_log::record`).
-pub(super) fn traced<T>(
-    sql: &str,
-    run: impl FnOnce() -> rusqlite::Result<T>,
-) -> rusqlite::Result<T> {
-    let started = Instant::now();
-    let result = run();
-    let error = result.as_ref().err().map(|error| cause(error).to_string());
-    sql_log::record(&Sent {
-        sql,
-        duration: started.elapsed(),
-        error: error.as_deref(),
-        interrupted: result.as_ref().err().is_some_and(is_interruption),
-        ..Sent::default()
-    });
-    result
 }
 
 impl blocking::Ending for Ending {
