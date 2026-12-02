@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
-    AttachedDatabase, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesSettings,
-    Settings, SourceInfo, Target,
+    AttachedDatabase, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesRules,
+    FilesSettings, Settings, SourceInfo, Target,
 };
 use crate::blocking::Guarded;
 use crate::failure::ConnectFailure;
@@ -128,15 +128,23 @@ struct Known {
 }
 
 /// Databases a session attached itself, at its opening and by `attach`,
-/// still attached.
-#[derive(Default)]
-pub struct KnownDatabases(Vec<Known>);
+/// still attached, their aliases compared by the rules of their engine.
+pub struct KnownDatabases {
+    /// Rules of the engine, for the comparison of the aliases.
+    rules: FilesRules,
+    /// The databases.
+    known: Vec<Known>,
+}
 
 impl KnownDatabases {
     /// Databases of `states` that opened, each with its file in `listed`,
-    /// the databases attached to the connection.
-    pub fn of(states: &[DatabaseState], listed: &[(String, String)]) -> Self {
-        let mut known = Self::default();
+    /// the databases attached to the connection; `rules`, those of the
+    /// engine, compare their aliases.
+    pub fn of(rules: FilesRules, states: &[DatabaseState], listed: &[(String, String)]) -> Self {
+        let mut known = Self {
+            rules,
+            known: Vec::new(),
+        };
         known.add(states, listed);
         known
     }
@@ -144,14 +152,15 @@ impl KnownDatabases {
     /// Adds the databases of `states` that opened, each with its file in
     /// `listed`.
     fn add(&mut self, states: &[DatabaseState], listed: &[(String, String)]) {
-        self.0.extend(
+        let rules = &self.rules;
+        self.known.extend(
             states
                 .iter()
                 .filter(|state| matches!(state.status, DatabaseStatus::Open { .. }))
                 .filter_map(|state| {
                     let (_, file) = listed
                         .iter()
-                        .find(|(name, _)| name.eq_ignore_ascii_case(&state.alias))?;
+                        .find(|(name, _)| rules.same_name(name, &state.alias))?;
                     Some(Known {
                         database: FileDatabase {
                             alias: state.alias.clone(),
@@ -163,12 +172,11 @@ impl KnownDatabases {
         );
     }
 
-    /// Location of the database `name` the session attached, whatever the
-    /// case of the name.
+    /// Location of the database `name` the session attached.
     pub fn location(&self, name: &str) -> Option<&Location> {
-        self.0
+        self.known
             .iter()
-            .find(|known| known.database.alias.eq_ignore_ascii_case(name))
+            .find(|known| self.rules.same_name(&known.database.alias, name))
             .map(|known| &known.database.location)
     }
 
@@ -180,8 +188,8 @@ impl KnownDatabases {
         listed
             .into_iter()
             .map(|(alias, file)| {
-                let own = self.0.iter().find(|known| {
-                    known.database.alias.eq_ignore_ascii_case(&alias) && known.file == file
+                let own = self.known.iter().find(|known| {
+                    self.rules.same_name(&known.database.alias, &alias) && known.file == file
                 });
                 let location = match own {
                     Some(known) => Some(known.database.location.clone()),
@@ -243,9 +251,10 @@ pub async fn detach<E: FileEngine>(
     worker
         .run(move |connection| E::detach(connection, &detached))
         .await?;
+    let rules = known.rules.clone();
     known
-        .0
-        .retain(|known| !known.database.alias.eq_ignore_ascii_case(name));
+        .known
+        .retain(|known| !rules.same_name(&known.database.alias, name));
     Ok(())
 }
 
@@ -357,6 +366,17 @@ mod tests {
         }
     }
 
+    /// Rules of an engine whose names ignore their case or not.
+    fn rules(names_ignore_case: bool) -> FilesRules {
+        FilesRules {
+            main_name: "main".to_string(),
+            reserved_names: Vec::new(),
+            attached_max: 10,
+            names_ignore_case,
+            statistics: false,
+        }
+    }
+
     fn listed(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
         pairs
             .iter()
@@ -370,14 +390,15 @@ mod tests {
             open("main", Scheme::Memory, ""),
             open("sales", Scheme::Https, "https://example.com/sales.db"),
         ];
-        let known = KnownDatabases::of(
-            &states,
-            &listed(&[("main", ""), ("sales", "C:/cache/1.db")]),
-        );
+        let names = listed(&[("main", ""), ("sales", "C:/cache/1.db")]);
+        let known = KnownDatabases::of(rules(true), &states, &names);
         assert_eq!(
             known.location("MAIN").map(|location| location.scheme),
             Some(Scheme::Memory)
         );
+        let exact = KnownDatabases::of(rules(false), &states, &names);
+        assert!(exact.location("MAIN").is_none());
+        assert!(exact.location("main").is_some());
         let attached = known.attached(listed(&[
             ("main", ""),
             ("sales", "C:/cache/1.db"),
@@ -402,6 +423,7 @@ mod tests {
     #[test]
     fn forgets_a_database_attached_again_on_another_file() {
         let known = KnownDatabases::of(
+            rules(true),
             &[open("sales", Scheme::File, "D:/sales.db")],
             &listed(&[("sales", "D:/sales.db")]),
         );

@@ -120,15 +120,20 @@ pub fn capabilities() -> Capabilities {
         notices: false,
         rows_estimate: true,
         session_settings: SESSION_PRAGMAS.map(String::from).to_vec(),
-        // The limit of the library (`SQLITE_MAX_ATTACHED`); names compared
-        // without their case (ASCII); `temp` holds the temporary tables.
-        files: Some(FilesRules {
-            main_name: MAIN_SCHEMA.to_string(),
-            reserved_names: vec!["temp".to_string()],
-            attached_max: 10,
-            names_ignore_case: true,
-            statistics: true,
-        }),
+        files: Some(files_rules()),
+    }
+}
+
+/// Rules of the databases of SQLite: the limit of the library
+/// (`SQLITE_MAX_ATTACHED`), names compared without their case (ASCII),
+/// `temp` holding the temporary tables.
+fn files_rules() -> FilesRules {
+    FilesRules {
+        main_name: MAIN_SCHEMA.to_string(),
+        reserved_names: vec!["temp".to_string()],
+        attached_max: 10,
+        names_ignore_case: true,
+        statistics: true,
     }
 }
 
@@ -194,7 +199,7 @@ async fn open(target: &Target, options: OpenOptions) -> Result<SqliteSession, Co
         })
         .await??;
     let listed = worker.run(|connection| open::listed(connection)).await??;
-    let known = KnownDatabases::of(&prepared.databases, &listed);
+    let known = KnownDatabases::of(files_rules(), &prepared.databases, &listed);
     let info = SourceInfo {
         flavor: Flavor::Sqlite,
         version: rusqlite::version().to_string(),
