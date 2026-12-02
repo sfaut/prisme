@@ -46,12 +46,14 @@ pub enum Engine {
     Mysql,
     /// SQLite, embedded in Prisme, through `rusqlite`.
     Sqlite,
+    /// DuckDB, embedded in Prisme with the feature `duckdb`, through `duckdb`.
+    Duckdb,
 }
 
 impl Engine {
     /// Every engine, as the reference table `engines` of the internal
     /// database lists them.
-    pub const ALL: [Self; 2] = [Self::Mysql, Self::Sqlite];
+    pub const ALL: [Self; 3] = [Self::Mysql, Self::Sqlite, Self::Duckdb];
 
     /// Key of the engine, as the internal database stores it
     /// (`connections.engine`).
@@ -59,6 +61,7 @@ impl Engine {
         match self {
             Self::Mysql => "mysql",
             Self::Sqlite => "sqlite",
+            Self::Duckdb => "duckdb",
         }
     }
 
@@ -66,7 +69,7 @@ impl Engine {
     pub fn family(self) -> Family {
         match self {
             Self::Mysql => Family::Server,
-            Self::Sqlite => Family::Files,
+            Self::Sqlite | Self::Duckdb => Family::Files,
         }
     }
 

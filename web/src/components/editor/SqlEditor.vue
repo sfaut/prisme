@@ -36,6 +36,7 @@ import { type Diagnostic, setDiagnostics } from '@codemirror/lint'
 import {
   MariaSQL,
   MySQL,
+  PostgreSQL,
   SQLite,
   type SQLDialect,
   schemaCompletionSource,
@@ -256,6 +257,7 @@ const FALLBACK_DIALECTS: Record<Flavor, SQLDialect> = {
   mysql: MySQL,
   mariadb: MariaSQL,
   sqlite: SQLite,
+  duckdb: PostgreSQL,
 }
 
 /**

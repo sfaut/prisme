@@ -86,6 +86,7 @@ pub fn dialect_of(flavor: Flavor) -> Dialect {
         Flavor::MySql => Dialect::MySql,
         Flavor::MariaDb => Dialect::MariaDb,
         Flavor::Sqlite => Dialect::Sqlite,
+        Flavor::Duckdb => Dialect::Duckdb,
     }
 }
 

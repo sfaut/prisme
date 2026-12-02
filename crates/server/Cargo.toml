@@ -8,6 +8,12 @@ license.workspace = true
 name = "prisme"
 path = "src/main.rs"
 
+[features]
+default = ["duckdb"]
+# DuckDB compiled in (docs/TODO-DUCKDB.md, decision 4): `cargo build
+# --no-default-features` builds Prisme without it.
+duckdb = ["prisme-connectors/duckdb"]
+
 [dependencies]
 aes-gcm = "0.11.1"
 anyhow = "1.0.105"
@@ -17,7 +23,7 @@ base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 dirs = "7.0.0"
 futures-util = "0.3.34"
-prisme-connectors = { path = "../connectors" }
+prisme-connectors = { path = "../connectors", default-features = false }
 prisme-dialects = { path = "../dialects" }
 prisme-splitter = { path = "../splitter" }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
@@ -36,7 +42,7 @@ ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 
 [dev-dependencies]
 # The development servers of compose.yaml, for the tests on real servers.
-prisme-connectors = { path = "../connectors", features = ["test-servers"] }
+prisme-connectors = { path = "../connectors", default-features = false, features = ["test-servers"] }
 tempfile = "3.27.0"
 tokio-tungstenite = "0.30.0"
 tower = { version = "0.5.3", features = ["util"] }

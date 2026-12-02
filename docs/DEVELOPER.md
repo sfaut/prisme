@@ -397,6 +397,8 @@ cargo build --release
 
 `target/release/prisme.exe` then contains `web/dist` and runs on its own, without Node.js. On Windows, the C runtime is linked statically (`.cargo/config.toml`): the executable does not need the Visual C++ Redistributable.
 
+DuckDB is compiled in by the Cargo feature `duckdb`, on by default (`crates/server`, `crates/connectors`). Its first build compiles the C++ of DuckDB, about half an hour; the next builds reuse it. `cargo build --no-default-features` builds Prisme without it: the engine DuckDB stays listed, and its sessions are refused as not supported.
+
 ## Development servers
 
 `compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [V1.md](V1.md)), the latest LTS and the latest version. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.

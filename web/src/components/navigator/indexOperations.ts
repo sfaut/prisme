@@ -73,17 +73,19 @@ export interface IndexTarget {
 
 /**
  * First versions that know the visibility of an index, then its renaming,
- * by flavor; `null` for a flavor that knows neither (SQLite).
+ * by flavor; `null` for a flavor that knows neither (SQLite, DuckDB).
  */
 const VISIBILITY_SINCE: Record<Flavor, Version | null> = {
   mysql: [8, 0, 0],
   mariadb: [10, 6, 0],
   sqlite: null,
+  duckdb: null,
 }
 const RENAME_SINCE: Record<Flavor, Version | null> = {
   mysql: [5, 7, 0],
   mariadb: [10, 5, 2],
   sqlite: null,
+  duckdb: null,
 }
 
 /**
@@ -93,6 +95,7 @@ const VISIBILITY_KEYWORDS: Record<Flavor, [string, string] | null> = {
   mysql: ['VISIBLE', 'INVISIBLE'],
   mariadb: ['NOT IGNORED', 'IGNORED'],
   sqlite: null,
+  duckdb: null,
 }
 
 /**
@@ -125,6 +128,7 @@ const STATEMENTS: Record<Flavor, (target: IndexTarget, server: IndexServer) => s
   mysql: alterTableOperations,
   mariadb: alterTableOperations,
   sqlite: createIndexOperations,
+  duckdb: duckdbIndexOperations,
 }
 
 /**
@@ -219,6 +223,29 @@ function createIndexOperations(target: IndexTarget, server: IndexServer): string
     if (!target.name.toLowerCase().startsWith(SQLITE_RESERVED)) {
       statements.push(`DROP INDEX ${index}`)
     }
+  }
+  return statements
+}
+
+/**
+ * Operations of DuckDB: creating a unique index, an index, then, for an
+ * index other than the primary key, its removal. Its index is named
+ * unqualified, in the schema of its table; it renames none and rebuilds
+ * none (`docs/SQL-COMPARISON.md`, section 7).
+ *
+ * @param target Index the operations act on.
+ * @param server Server the operations are written for.
+ */
+function duckdbIndexOperations(target: IndexTarget, server: IndexServer): string[] {
+  const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
+  const schema = quote(target.schema)
+  const on = `ON ${schema}.${quote(target.table)} (column_name /* , ... */)`
+  const statements = [
+    `CREATE UNIQUE INDEX new_index_name ${on}`,
+    `CREATE INDEX new_index_name ${on}`,
+  ]
+  if (target.name !== PRIMARY) {
+    statements.push(`DROP INDEX ${schema}.${quote(target.name)}`)
   }
   return statements
 }

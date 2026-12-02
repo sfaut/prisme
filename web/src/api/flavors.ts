@@ -154,6 +154,26 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       readSince: null,
     },
   },
+  duckdb: {
+    name: 'DuckDB',
+    driver: 'duckdb',
+    editor: {
+      operatorChars: '*+-/%<>!=&|^~@',
+      charSetCasts: false,
+      unquotedBitLiterals: false,
+      specialVar: '$?',
+    },
+    // Measured (`docs/SQL-COMPARISON.md`, section 7): rows in `VALUES (…)`,
+    // typed temporal literals, a type `JSON`, bytes in `X'…'` only.
+    cte: {
+      rowConstructor: false,
+      zeroDatesAsStrings: false,
+      castsJson: true,
+      typedTemporals: true,
+      binaryStrings: false,
+      readSince: null,
+    },
+  },
 }
 
 /**

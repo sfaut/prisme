@@ -117,7 +117,7 @@ Nothing visible changes.
 
 ## 4. DuckDB connector
 
-- ⬜ Cargo feature `duckdb`, on by default; `Engine::Duckdb`, `Flavor::Duckdb`
+- ✅ Cargo feature `duckdb`, on by default; `Engine::Duckdb`, `Flavor::Duckdb`
 - ⬜ Registry of the instances, one per connection and mode, shared by its editors
 - ⬜ `FileEngine`: opening, attaching, detaching, state, list of the databases
 - ⬜ Data chunks of the C interface to cells, in a module of their own; new `TypeFamily` variants
@@ -132,8 +132,10 @@ Nothing visible changes.
 
 ## 5. Server, DuckDB part
 
-- ⬜ Migration: `engines`, `flavors`, `write_kinds` (`allowed_folders`; the kinds of the statements came with the classification, migrations 0050 and 0051), allowed folders of a connection (comments, lengths, `CHECK`s)
-- ⬜ `dialect_of`; validation of the connections by engine
+- ✅ Migration of `engines` and `flavors` (0052)
+- ⬜ Migration: `write_kinds` (`allowed_folders`; the kinds of the statements came with the classification, migrations 0050 and 0051), allowed folders of a connection (comments, lengths, `CHECK`s)
+- ✅ `dialect_of`
+- ⬜ Validation of the connections by engine
 - ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
 - ⬜ Import of a remote database into a local file, for both engines (decision 35)
@@ -143,8 +145,9 @@ Nothing visible changes.
 Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale.
 
 - ⬜ Kind of source `duckdb` ready; form of the files with the allowed folders; step **Vérification**
-- ⬜ Badge, light and dark
-- ⬜ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes, structures), operations on the indexes
+- ⬜ Badge, light and dark (colors in place, to check on screen)
+- ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
+- ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
 - ⬜ Icons of the new families of types in the grid
 - ⬜ Groups of the switches, messages of the errors

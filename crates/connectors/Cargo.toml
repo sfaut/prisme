@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Driver of DuckDB, the engine compiled in (`bundled`) with the extensions
+# json, parquet and icu (docs/TODO-DUCKDB.md, decisions 1, 4 and 6); behind
+# the feature `duckdb`, as its first build is long.
+duckdb = { version = "=1.20001.0", features = ["bundled", "json", "parquet", "bundled-icu"], optional = true }
 # Boxed futures of the contracts of the connectors (api.rs), behind `dyn`.
 futures-util = "0.3.34"
 # Dates of the web servers (`Last-Modified`), read by the provider of the web files (location/http.rs).
@@ -32,6 +36,10 @@ ts-rs = "12.0.1"
 url = "2.5.9"
 
 [features]
+default = ["duckdb"]
+# DuckDB compiled in: without it, its sessions are not supported
+# (docs/TODO-DUCKDB.md, decision 4).
+duckdb = ["dep:duckdb"]
 # The development servers of compose.yaml (src/test_servers.rs), for the
 # tests on real servers only.
 test-servers = []
@@ -40,7 +48,7 @@ test-servers = []
 # Local web server of the tests of the web files (location/http.rs).
 axum = "0.8.9"
 # The crate itself, with the development servers for its tests on real servers.
-prisme-connectors = { path = ".", features = ["test-servers"] }
+prisme-connectors = { path = ".", default-features = false, features = ["test-servers"] }
 # Generated TypeScript types formatted (dprint), only in the tests that write them.
 # Temporary folders of the tests of the locations.
 tempfile = "3.27.0"

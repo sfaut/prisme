@@ -164,11 +164,33 @@ export const SQLITE: ReadySourceType = {
 }
 
 /**
+ * Kind of the DuckDB connections: a main database and those attached to it,
+ * in files or in memory. Not offered yet: its connector is being built
+ * (`docs/TODO-DUCKDB.md`).
+ */
+export const DUCKDB: ReadySourceType = {
+  key: 'duckdb',
+  label: 'DuckDB',
+  description: 'Base dans un fichier .duckdb.',
+  icon: HardDrive,
+  ready: false,
+  engine: 'duckdb',
+  connection: {
+    initDescription: 'Réglages exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    initPlaceholder: 'SET threads = 4;',
+    systemNamespaces:
+      'system, temp : les catalogues du moteur ; information_schema, pg_catalog : les schémas du système.',
+    statistics: null,
+  },
+}
+
+/**
  * Kind of source of each engine: a new engine is forgotten nowhere.
  */
 export const ENGINE_TYPES: Record<Engine, ReadySourceType> = {
   mysql: MYSQL,
   sqlite: SQLITE,
+  duckdb: DUCKDB,
 }
 
 /**
@@ -205,13 +227,7 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
     ready: true,
     types: [
       SQLITE,
-      {
-        key: 'duckdb',
-        label: 'DuckDB',
-        description: 'Base dans un fichier .duckdb.',
-        icon: HardDrive,
-        ready: false,
-      },
+      DUCKDB,
       {
         key: 'csv',
         label: 'CSV',

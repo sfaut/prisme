@@ -1,8 +1,9 @@
 //! Prisme's connectors: access to each target database engine.
 //!
 //! One module per family of engines, each with its native driver (see
-//! `docs/V1.md`, section 3.2). For now: MySQL and MariaDB (`mysql`), and
-//! SQLite (`sqlite`). What every
+//! `docs/V1.md`, section 3.2). For now: MySQL and MariaDB (`mysql`),
+//! SQLite (`sqlite`) and DuckDB (`duckdb`, its library compiled in with the
+//! feature of the same name). What every
 //! engine gives takes a neutral form, that each connector fills: the
 //! flavor of its source (`flavor`), the columns and cells of a result
 //! (`columns`), the outcome of a statement (`outcome`), its failures
@@ -18,6 +19,7 @@ pub mod blocking;
 pub mod catalog;
 pub mod columns;
 pub mod drivers;
+pub mod duckdb;
 pub mod failure;
 pub mod files;
 pub mod flavor;
