@@ -6,28 +6,30 @@ DuckDB 2.0.0 was released on 2026-10-21 (long-term support), 2.0.1 on 2026-11-20
 
 ## Decisions
 
-Settled:
+Settled on 2026-12-02, the measures of step 0 behind them (`docs/SQL-COMPARISON.md`, section 7):
 
-1. **Extensions**: `json`, `parquet` and `icu` are compiled into the executable. The others are installed and loaded (`INSTALL`, `LOAD`) from the official repository `core` only, under a switch **Extensions**: no automatic installation, no unsigned extension, no repository `community`; the extensions go into the data folder. The functions of extensions that write outside DuckDB (`postgres_execute`, `mysql_execute`...) are listed, and the list is reviewed with each version of DuckDB.
-2. **Files read or written in SQL** (`read_csv`, `read_parquet`, globs, `COPY ... TO`, `EXPORT DATABASE`): only the folders allowed by the connection are reachable, which DuckDB enforces itself (`enable_external_access = false`, `allowed_directories`, `lock_configuration = true`, set once the session opened). Writing a file needs a switch **Écriture de fichiers**.
-3. **Cargo feature `duckdb`, on by default**: build, tests, release and CI include DuckDB; `--no-default-features` builds without it. `Engine::Duckdb` and `Flavor::Duckdb` exist in both cases (reference tables, generated TypeScript types); without the feature, the registry answers `Unsupported`.
-4. **Parsing**: the `DuckDbDialect` of `sqlparser`, completed by Prisme for the statements it does not read, as `mysql_parser.rs` and `sqlite_statements.rs` do. A statement that stays unparsed is refused (`UnparsedQueryRefused`), as for the other engines.
-
-Proposed, each settled at its step:
-
-5. **Version**: DuckDB 2.0.1, embedded (`duckdb = "=1.20001.0"`, features `bundled`, `json`, `parquet`, `bundled-icu`), read by `SELECT version()`; no oldest supported version, as for SQLite.
-6. **Family `files`**, shared with SQLite: a main database and the databases attached to it, each at a location (`file`, `http`, `https`, `memory`). The databases of the connection go through the providers of Prisme: a remote database is a read-only copy in the cache. An `ATTACH 'https://...'` written in SQL needs `httpfs`, hence the switch **Extensions**.
-7. **One DuckDB instance per session** (`OpenOptions::session_key`): its parallel connections, the navigator and the exports are clones of its connection (`try_clone`). The databases in memory are shared by the session without a file system of their own, and a file is never opened twice by one session.
-8. **Namespaces of two levels**: catalog, then schema (`NamespaceLevel::Catalog`, `Schema`). The current namespace changes (`USE catalog.schema`, `switch_namespace`).
-9. **Read-only**: a read-only session opens its instance with `access_mode = READ_ONLY` and attaches its databases `READ_ONLY`; a remote copy is always read-only.
-10. **Switches**: **ATTACH / DETACH** for `ATTACH`, `DETACH`, `USE` and `CONNECT` written in SQL, `TYPE sqlite | postgres | mysql` included, `READ_ONLY` in a read-only session; **Maintenance** for `CHECKPOINT`, `FORCE CHECKPOINT`, `VACUUM`, `ANALYZE`; two new kinds of write, `FileWrite` and `Extensions`.
-11. **Settings**: `SET` and `RESET` of the session, as `SET SESSION` for MySQL; `SET GLOBAL` refused. A closed list of the pragmas gives each its role, as `sqlite_pragmas.rs`. A temporary `CREATE SECRET` is accepted; the trace of the statements masks its secrets (`secret_mask.rs`, rule 7 of `CLAUDE.md`).
-12. **Values**: read as Arrow batches (`stream_arrow`): the `Value` of `duckdb` panics on several Arrow types (`row.rs`). The text of each type is measured against DuckDB's own `CAST (... AS VARCHAR)`: numbers in plain decimal, `HUGEINT` and `DECIMAL` exact, nested types in DuckDB's writing (`[1, 2]`, `{'a': 1}`). `TypeFamily` gains `Boolean`, `Uuid`, `Interval`, `List`, `Struct`, `Map`, `Union`, `Variant`, each with its icon in the grid. DuckDB gives no origin of a result column.
-13. **Outcome of a write**: the row `Count` that DuckDB returns for a write of data; no identifier of the row inserted (`RETURNING` exists), no notices.
-14. **Catalog**: `duckdb_databases()`, `duckdb_schemas()`, `duckdb_tables()`, `duckdb_views()`, `duckdb_columns()`, `duckdb_constraints()`, `duckdb_indexes()`, `duckdb_sequences()`, `duckdb_functions()` (macros), `duckdb_types()`, `duckdb_triggers()` (2.0); comments by `COMMENT ON`; rows estimated by `estimated_size`. `ObjectKind` gains `Sequence`, `Macro`, `TableMacro`, `Type`. Of the system: the catalogs `system` and `temp`, the schemas `information_schema` and `pg_catalog`.
-15. **Cancellation**: the `InterruptHandle` of `duckdb`; ending the session as for SQLite.
-16. **Errors**: an error of the library is an answer of the engine (`FailureCause::Engine`), named by the type DuckDB gives it (`Catalog Error`, `Binder Error`...). The interface writes "DuckDB a répondu (Catalog Error)".
-17. **Copy of a database in memory into a file**: `ATTACH` of the new file, `COPY FROM DATABASE`, `DETACH`.
+1. **Extensions**: `json`, `parquet` and `icu` are compiled into the executable. The others are installed (`INSTALL`, `FORCE INSTALL`, `UPDATE EXTENSIONS`) from the official repository `core` only, under a switch **Extensions**; the folder of the extensions (in the data folder), no automatic installation, no repository `community` and no unsigned extension are set when the instance opens, before any file (a SQLite file opened by DuckDB would install its extension from the network). The extensions installed load by themselves on their first use, and `LOAD` needs no switch. The functions of extensions that write outside DuckDB (`postgres_execute`, `mysql_execute`...) are listed, and the list is reviewed with each version of DuckDB.
+2. **Files read or written in SQL** (`read_csv`, `read_parquet`, globs, `COPY ... TO`, `EXPORT DATABASE`, `ATTACH`): only the folders allowed by the connection, and its own files, are reachable, which DuckDB enforces itself (`allowed_directories`, `allowed_paths`, `enable_external_access = false`), under a switch **Dossiers autorisés**, on by default: off, DuckDB reaches every file Prisme reaches. Writing a file needs a switch **Écriture de fichiers**. The configuration is not locked (`lock_configuration`): a lock refuses every setting of the session, `TimeZone` included.
+3. **Settings of security**: a `SET`, `RESET` or `PRAGMA` of a closed list of settings (external access, allowed folders and paths, `lock_configuration`, the settings of the extensions, `secret_directory`, `temp_directory`) is refused under a switch **Réglages de sécurité**, on by default. Every other setting of the session is free, as `SET SESSION` for MySQL.
+4. **Cargo feature `duckdb`, on by default**, the first build taking 27 minutes: build, tests, release and CI include DuckDB; `--no-default-features` builds without it. `Engine::Duckdb` and `Flavor::Duckdb` exist in both cases (reference tables, generated TypeScript types); without the feature, the registry answers `Unsupported`.
+5. **Parsing**: the `DuckDbDialect` of `sqlparser`, completed by Prisme for the statements it does not read (23 of the 121 measured), as `mysql_parser.rs` and `sqlite_statements.rs` do. A statement that stays unparsed is refused (`UnparsedQueryRefused`), as for the other engines.
+6. **Version**: DuckDB 2.0.1, embedded (`duckdb = "=1.20001.0"`, features `bundled`, `json`, `parquet`, `bundled-icu`), read by `SELECT version()`; no oldest supported version, as for SQLite.
+7. **Family `files`**, shared with SQLite: a main database and the databases attached to it, each at a location (`file`, `http`, `https`, `memory`). The databases of the connection go through the providers of Prisme: a remote database is a read-only copy in the cache. An `ATTACH 'https://...'` written in SQL needs `httpfs`, hence the switch **Extensions**.
+8. **One DuckDB instance per connection and mode** (read-only or not), shared by every editor open on it: their sessions, parallel queries, navigators and exports are clones of its connection (`try_clone`). Several editors use one file without conflict, under one limit of memory and one set of threads (an instance takes about 15 to 20 MB and 110 threads on 22 cores). The databases in memory, the attachments, the extensions loaded and the secrets are those of the instance, common to its editors; the temporary tables and the current namespace are those of each connection. A session in the other mode on a file the instance holds gets a clear error: a file held by an instance cannot be opened by another one of the process.
+9. **Namespaces of variable depth**: catalog, schema, then the nested schemas of 2.0 (`NamespaceLevel::Catalog`, `Schema`). The current namespace changes (`USE catalog.schema`, `switch_namespace`).
+10. **Name of the catalogs**: the main database takes the name DuckDB gives it (its file without extension, `memory` in memory), shown and not editable in the form; the attached databases are named by the user. `main`, `system`, `temp` and `memory` are refused by the form, whatever their case, as DuckDB refuses them.
+11. **New DuckDB database**: **Nouveau fichier** asks the engine to create it (the driver creates the database when the connection is saved; an empty file is not a DuckDB database); an `ATTACH` written in SQL of a missing file creates it too, under **ATTACH / DETACH**, in the allowed folders.
+12. **Read-only**: a read-only session opens its instance with `access_mode = READ_ONLY`, whose attachments are read-only too; a remote copy is always read-only.
+13. **Switches**: **ATTACH / DETACH** for `ATTACH`, `DETACH`, `USE` and `CONNECT` written in SQL, `TYPE sqlite | postgres | mysql` included; **Maintenance** for `CHECKPOINT`, `FORCE CHECKPOINT`, `VACUUM`, `ANALYZE`; new kinds of write **Écriture de fichiers**, **Extensions**, **Secrets enregistrés**, and the protections **Dossiers autorisés** and **Réglages de sécurité** (decisions 2 and 3).
+14. **Secrets**: a temporary `CREATE SECRET` is free; `CREATE PERSISTENT SECRET` and `DROP PERSISTENT SECRET` need **Secrets enregistrés**, the secrets saved in the data folder by DuckDB (`secret_directory`), in clear as DuckDB writes them. The trace of the statements masks the secrets (`secret_mask.rs`, rule 7 of `CLAUDE.md`).
+15. **Pragmas**: a closed list gives each its role, as `sqlite_pragmas.rs`.
+16. **Values**: read in their native form, the data chunks of DuckDB through its C interface (`libduckdb-sys`), in a module of their own, its `unsafe` code isolated there: every type as DuckDB holds it, `VARIANT`, `UHUGEINT` and `TIMETZ` included, which the batches of Arrow of the crate lose or cannot read. Prisme writes each value as DuckDB writes it (`CAST (... AS VARCHAR)`), numbers in plain decimal. Whether the module deserves a crate of its own is told once it is written. `TypeFamily` gains `Boolean`, `Uuid`, `Interval`, `List`, `Struct`, `Map`, `Union`, `Variant`, each with its icon in the grid. DuckDB gives no origin of a result column.
+17. **Transaction state**: read on the engine after each request (`txid_current()` twice: the same identifier inside a transaction), as `is_autocommit()` of the crate always answers true. A transaction invalidated by an error (2.0) shows as such in the interface, until its `ROLLBACK`.
+18. **Outcome of a write**: the row `Count` that DuckDB returns for a write of data; no identifier of the row inserted (`RETURNING` exists), no notices.
+19. **Catalog**: `duckdb_databases()`, `duckdb_schemas()`, `duckdb_tables()`, `duckdb_views()`, `duckdb_columns()`, `duckdb_constraints()`, `duckdb_indexes()`, `duckdb_sequences()`, `duckdb_functions()` (macros), `duckdb_types()`, `duckdb_triggers()` (2.0); comments by `COMMENT ON`; rows estimated by `estimated_size`. `ObjectKind` gains `Sequence`, `Macro`, `TableMacro`, `Type`. Of the system: the catalogs `system` and `temp`, the schemas `information_schema` and `pg_catalog`.
+20. **Cancellation**: the `InterruptHandle` of `duckdb`; ending the session as for SQLite.
+21. **Errors**: an error of the library is an answer of the engine (`FailureCause::Engine`), named by the type that starts its message (`Catalog Error`, `Binder Error`...). The interface writes "DuckDB a répondu (Catalog Error)".
+22. **Copy of a database in memory into a file**: `ATTACH` of the new file, `COPY FROM DATABASE`, `DETACH`.
 
 ## Contracts
 
@@ -91,26 +93,26 @@ Nothing visible changes.
 - ⬜ `duckdb_statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 (`PRAGMA`, `INSTALL`, `LOAD`, `CHECKPOINT`, `USE`, `CONNECT`, `EXPORT DATABASE`, `IMPORT DATABASE`, `SUMMARIZE`, `DESCRIBE`, `SHOW`...)
 - ⬜ `duckdb_pragmas.rs`; list of the functions of extensions that write outside DuckDB
 - ⬜ Default limit (`FROM` first, `DESCRIBE`, `SUMMARIZE`...)
-- ⬜ Classification: `FileWrite`, `Extensions`, `Attach`, `Maintenance`, settings of the session, `ends_transaction`; verbs
+- ⬜ Classification: `FileWrite`, `Extensions`, `PersistentSecrets`, settings of security, `Attach`, `Maintenance`, settings of the session, `ends_transaction`; verbs
 - ⬜ `keywords/duckdb.yaml`, checked against `duckdb_keywords()`
 
 ## 4. DuckDB connector
 
 - ⬜ Cargo feature `duckdb`, on by default; `Engine::Duckdb`, `Flavor::Duckdb`
-- ⬜ Registry of the instances of the sessions
+- ⬜ Registry of the instances, one per connection and mode, shared by its editors
 - ⬜ `FileEngine`: opening, attaching, detaching, state, list of the databases
-- ⬜ Arrow batches to cells; new `TypeFamily` variants
-- ⬜ Outcome, errors, canceller
-- ⬜ Configuration locked: allowed folders, extensions
+- ⬜ Data chunks of the C interface to cells, in a module of their own; new `TypeFamily` variants
+- ⬜ Outcome, errors, canceller, transaction state read on the engine
+- ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths
 - ⬜ Catalog in two levels: catalogs, schemas, objects, details, comments, rows
 - ⬜ `attach`, `detach`, `databases`, `backup`
 - ⬜ `Fixture` DuckDB in the contract suite
 
 ## 5. Server, DuckDB part
 
-- ⬜ Migration: `engines`, `flavors`, `write_kinds` (`file_write`, `extensions`), allowed folders of a connection (comments, lengths, `CHECK`s)
+- ⬜ Migration: `engines`, `flavors`, `write_kinds` (`file_write`, `extensions`, `persistent_secrets`, `allowed_folders`, `security_settings`), allowed folders of a connection (comments, lengths, `CHECK`s)
 - ⬜ `dialect_of`; validation of the connections by engine
-- ⬜ Folder of the extensions in the data folder
+- ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
 
 ## 6. DuckDB interface
@@ -158,15 +160,5 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-Raised or sharpened by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 7):
-
-- **Text of the values**: the formatter of Arrow differs from DuckDB's own text on many types (lists, structures, maps, unions, blobs, `BIT`, intervals, `DOUBLE` exponents, dates before year 1), misreads `UHUGEINT` (`-1`), loses the offset of `TIMETZ`, fails on `TIMESTAMPTZ` with a named zone and on infinite dates, and the crate cannot read `VARIANT` at all. Decision 12 needs a writer of its own for each Arrow type (with `arrow_lossless_conversion`), or the data chunks of the C interface read by Prisme.
-- **Configuration locked against settings of the session**: once locked, DuckDB refuses every `SET` but `search_path`, `schema` and the variables (`TimeZone` included). Decisions 2 and 11 conflict: settings only in the SQL run at connection (before the lock), or no lock and the security settings refused by the classification.
-- **Transaction state**: `is_autocommit()` of the crate always answers true; an error invalidates the transaction (2.0). The state is to read by `txid_current()` (two calls), or to follow from the statements run and their errors; the interface shows an aborted transaction.
-- **Two sessions on one file**: a file held read-write by an instance cannot be opened by another one of the process, not even read-only. An instance shared by file between sessions, or a clear error.
-- **Name of the catalog of the main database**: the name of its file without extension, `memory` in memory; `main`, `system`, `temp` reserved; names compared without their case. Settings that name the main database, or the name DuckDB gives.
-- **New DuckDB database**: an empty file is not a DuckDB database; the file is created by DuckDB itself (opening read-write, or `ATTACH`), not by the provider `file`.
-- **A SQLite file opened by DuckDB** goes through the extension `sqlite`, installed from the network by default: the folder of the extensions and the automatic installation are set when the instance opens, before any file.
-- Nested schemas of 2.0: namespaces of variable depth.
-- Automatic loading of the extensions already installed.
-- Persistent secrets.
+- A main database whose file is named `main.duckdb`: its catalog name, to measure at step 4.
+- Conflicts of writes between the editors of one instance (optimistic concurrency of DuckDB), and the settings of scope `GLOBAL` changed by one editor for all: to measure at step 4.
