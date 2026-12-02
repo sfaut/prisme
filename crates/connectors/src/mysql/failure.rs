@@ -31,6 +31,16 @@ impl crate::failure::DriverError for mysql_async::Error {
     fn cause(&self) -> FailureCause {
         FailureCause::from(self)
     }
+
+    /// Not told: the statements it traces are short.
+    fn interrupted(&self) -> bool {
+        false
+    }
+
+    /// Never: a server holds no file that Prisme opens.
+    fn not_a_database(&self) -> bool {
+        false
+    }
 }
 
 impl From<&mysql_async::Error> for FailureCause {
@@ -263,4 +273,5 @@ mod tests {
             FailureCause::Driver { .. }
         ));
     }
+
 }

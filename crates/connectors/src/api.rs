@@ -535,39 +535,27 @@ pub trait Session: Send {
     /// `Capabilities::attachments`.
     fn attach<'a>(
         &'a mut self,
-        _database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("attaching a database")) })
-    }
+        database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>>;
 
     /// Detaches the database of alias `alias` from the session. Only for an
     /// engine with `Capabilities::attachments`.
-    fn detach<'a>(&'a mut self, _alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("detaching a database")) })
-    }
+    fn detach<'a>(&'a mut self, alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>>;
 
     /// Databases attached to the connection of the session now, the main
     /// one first, in the order of their attachment, `temp` left out: those
     /// of its opening and of `attach`, and those of the `ATTACH` written in
     /// SQL. Only for an engine with `Capabilities::attachments`.
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "listing the attached databases",
-            ))
-        })
-    }
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>>;
 
     /// Copies the database of alias `alias` into a new file at
     /// `location`, which must not exist (a database in memory saved). Only
     /// for an engine with `Capabilities::attachments`.
     fn backup<'a>(
         &'a mut self,
-        _alias: &'a str,
-        _location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("copying a database")) })
-    }
+        alias: &'a str,
+        location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>>;
 
     /// Stops the running statement of the session, from another task.
     fn canceller(&self) -> Arc<dyn Canceller>;

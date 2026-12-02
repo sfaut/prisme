@@ -15,8 +15,12 @@ use super::driver::{MysqlTarget, connect};
 use super::failure::MysqlError;
 use super::outcome;
 use super::statement::{MysqlRows, columns_of, execute};
-use crate::api::{Canceller, CatalogReader, ConnectorError, Namespace, Rows, Session, SourceInfo};
+use crate::api::{
+    AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, FileDatabase,
+    Namespace, Rows, Session, SourceInfo,
+};
 use crate::flavor::Flavor;
+use crate::location::Location;
 use crate::outcome::Notice;
 use crate::sql_log;
 
@@ -66,6 +70,38 @@ impl Session for MysqlSession {
 
     fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
         Box::pin(async move { Ok(read_warnings(&mut self.connection).await?) })
+    }
+
+    /// Refused: a server has no databases to attach
+    /// (`Capabilities::attachments` is false).
+    fn attach<'a>(
+        &'a mut self,
+        _database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported("attaching a database")) })
+    }
+
+    /// Refused, as `attach`.
+    fn detach<'a>(&'a mut self, _alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported("detaching a database")) })
+    }
+
+    /// Refused, as `attach`.
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
+        Box::pin(async {
+            Err(ConnectorError::Unsupported(
+                "listing the attached databases",
+            ))
+        })
+    }
+
+    /// Refused, as `attach`.
+    fn backup<'a>(
+        &'a mut self,
+        _alias: &'a str,
+        _location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported("copying a database")) })
     }
 
     fn canceller(&self) -> Arc<dyn Canceller> {

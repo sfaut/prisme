@@ -22,14 +22,10 @@ pub(crate) trait DriverError {
     fn cause(&self) -> FailureCause;
 
     /// Did the user stop the statement?
-    fn interrupted(&self) -> bool {
-        false
-    }
+    fn interrupted(&self) -> bool;
 
     /// Is the file the driver opened not a database of its engine?
-    fn not_a_database(&self) -> bool {
-        false
-    }
+    fn not_a_database(&self) -> bool;
 }
 
 impl ConnectFailure {
