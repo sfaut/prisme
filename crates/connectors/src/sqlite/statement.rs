@@ -26,7 +26,8 @@ use rusqlite::{Connection, Row, Statement};
 use super::failure::{cause, is_interruption};
 use crate::api::ColumnMeta;
 use crate::blocking::{self, Head, HeadSender, Message, RowSender, Streamed};
-use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily};
+use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, hex, text_or_hex};
+use crate::number_text;
 use crate::outcome::{OutcomeCounts, StatementOutcome};
 use crate::sql_log::{self, Sent};
 
@@ -253,7 +254,7 @@ fn columns(described: Vec<Described>, classes: Option<&[Type]>) -> Vec<ColumnMet
             };
             ColumnMeta {
                 name: column.name,
-                right_aligned: is_right_aligned(family),
+                right_aligned: family.is_right_aligned(),
                 type_info: ColumnTypeInfo {
                     family,
                     name,
@@ -306,20 +307,6 @@ fn class_family(class: Option<Type>) -> (TypeFamily, String) {
     (family, name.to_string())
 }
 
-/// Are the values of a family right-aligned: numbers, dates and times?
-fn is_right_aligned(family: TypeFamily) -> bool {
-    matches!(
-        family,
-        TypeFamily::Integer
-            | TypeFamily::Decimal
-            | TypeFamily::Float
-            | TypeFamily::Date
-            | TypeFamily::Time
-            | TypeFamily::Datetime
-            | TypeFamily::Year
-    )
-}
-
 /// Storage classes of the values of a row.
 fn classes(row: &Row<'_>) -> Vec<Type> {
     (0..row.as_ref().column_count())
@@ -342,25 +329,10 @@ fn cell(value: ValueRef<'_>) -> Cell {
     match value {
         ValueRef::Null => None,
         ValueRef::Integer(number) => Some(number.to_string()),
-        // Rust writes a `f64` in plain decimal, with the fewest digits that
-        // read back the same value.
-        ValueRef::Real(number) => Some(number.to_string()),
-        ValueRef::Text(bytes) => Some(match std::str::from_utf8(bytes) {
-            Ok(text) => text.to_string(),
-            Err(_) => hex(bytes),
-        }),
+        ValueRef::Real(number) => Some(number_text::float(number)),
+        ValueRef::Text(bytes) => Some(text_or_hex(bytes.to_vec())),
         ValueRef::Blob(bytes) => Some(hex(bytes)),
     }
-}
-
-/// Bytes in uppercase hexadecimal, after `0x`.
-fn hex(bytes: &[u8]) -> String {
-    let mut text = String::with_capacity(2 + 2 * bytes.len());
-    text.push_str("0x");
-    for byte in bytes {
-        text.push_str(&format!("{byte:02X}"));
-    }
-    text
 }
 
 #[cfg(test)]

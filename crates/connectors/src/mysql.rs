@@ -19,7 +19,7 @@ use mysql_async::{Conn, OptsBuilder, QueryResult, TextProtocol, Value};
 use prisme_dialects::verb::StatementVerb;
 use secrecy::{ExposeSecret, SecretString};
 
-use crate::columns::{Cell, ColumnTypeInfo};
+use crate::columns::{Cell, ColumnTypeInfo, text_or_hex};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::number_text;
@@ -337,17 +337,6 @@ impl ResultStream<'_> {
             .collect()
     }
 
-    /// For each column, are its values right-aligned? Yes for numbers
-    /// (integer, decimal, floating, year), dates and times, from the type
-    /// announced by the server with the result.
-    pub fn right_aligned_columns(&self) -> Vec<bool> {
-        self.result
-            .columns_ref()
-            .iter()
-            .map(|column| is_right_aligned(column.column_type()))
-            .collect()
-    }
-
     /// Type and origin of each column, from the result's metadata (see the
     /// `column_type` module).
     pub fn column_types(&self) -> Vec<ColumnTypeInfo> {
@@ -423,22 +412,6 @@ impl ResultStream<'_> {
     }
 }
 
-/// A type whose values are right-aligned: number, date or time.
-fn is_right_aligned(column_type: ColumnType) -> bool {
-    column_type.is_numeric_type()
-        || matches!(
-            column_type,
-            ColumnType::MYSQL_TYPE_DATE
-                | ColumnType::MYSQL_TYPE_NEWDATE
-                | ColumnType::MYSQL_TYPE_DATETIME
-                | ColumnType::MYSQL_TYPE_DATETIME2
-                | ColumnType::MYSQL_TYPE_TIMESTAMP
-                | ColumnType::MYSQL_TYPE_TIMESTAMP2
-                | ColumnType::MYSQL_TYPE_TIME
-                | ColumnType::MYSQL_TYPE_TIME2
-        )
-}
-
 /// A floating-point type, whose values the server may write in scientific
 /// notation (`1e20`): Prisme shows them in plain decimal (`number_text`).
 fn is_floating(column_type: ColumnType) -> bool {
@@ -452,15 +425,12 @@ fn is_floating(column_type: ColumnType) -> bool {
 fn cell(value: Value) -> Cell {
     match value {
         Value::NULL => None,
-        Value::Bytes(bytes) => Some(match String::from_utf8(bytes) {
-            Ok(text) => text,
-            // Binary data (BLOB, BINARY...): shown in hexadecimal, as MySQL does.
-            Err(error) => format!("0x{}", hex(error.as_bytes())),
-        }),
+        // Binary data (BLOB, BINARY...): shown in hexadecimal, as MySQL does.
+        Value::Bytes(bytes) => Some(text_or_hex(bytes)),
         Value::Int(number) => Some(number.to_string()),
         Value::UInt(number) => Some(number.to_string()),
-        Value::Float(number) => Some(number.to_string()),
-        Value::Double(number) => Some(number.to_string()),
+        Value::Float(number) => Some(number_text::float(f64::from(number))),
+        Value::Double(number) => Some(number_text::float(number)),
         Value::Date(year, month, day, hour, minute, second, micro) => Some(format!(
             "{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{micro:06}"
         )),
@@ -474,25 +444,9 @@ fn cell(value: Value) -> Cell {
     }
 }
 
-/// Writes bytes in uppercase hexadecimal.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02X}")).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn aligns_numbers_dates_and_times_to_the_right() {
-        assert!(is_right_aligned(ColumnType::MYSQL_TYPE_LONGLONG));
-        assert!(is_right_aligned(ColumnType::MYSQL_TYPE_NEWDECIMAL));
-        assert!(is_right_aligned(ColumnType::MYSQL_TYPE_DATE));
-        assert!(is_right_aligned(ColumnType::MYSQL_TYPE_DATETIME));
-        assert!(is_right_aligned(ColumnType::MYSQL_TYPE_TIME));
-        assert!(!is_right_aligned(ColumnType::MYSQL_TYPE_VAR_STRING));
-        assert!(!is_right_aligned(ColumnType::MYSQL_TYPE_BLOB));
-    }
 
     #[test]
     fn detects_ansi_quotes_in_sql_mode() {

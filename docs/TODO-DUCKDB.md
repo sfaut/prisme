@@ -72,7 +72,7 @@ Nothing visible changes: SQLite and MySQL move onto the shared modules, the cont
 
 - ✅ `blocking`: reading in a stream, `BlockingRows`, `Interrupt`, `BlockingCanceller`, `Guarded`
 - ✅ Module `files` and trait `FileEngine`, implemented by SQLite
-- ⬜ Neutral values: alignment, hexadecimal, real numbers through `number_text`
+- ✅ Neutral values: alignment, hexadecimal, real numbers through `number_text`
 - ⬜ `TableDetailsBuilder`, used by MySQL and SQLite
 - ⬜ `sql_log::traced` for any driver; numbered parameters in the trace
 - ⬜ `api`: state of an open database, namespace of a target given by its driver, name of a database in its session

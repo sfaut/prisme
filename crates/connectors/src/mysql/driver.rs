@@ -242,17 +242,14 @@ impl Session for MysqlSession {
 
 /// Columns of a result, from the metadata the server sent with it.
 fn columns_of(stream: &ResultStream<'_>) -> Vec<ColumnMeta> {
-    let names = stream.column_names();
-    let aligned = stream.right_aligned_columns();
-    let types = stream.column_types();
-    names
+    stream
+        .column_names()
         .into_iter()
-        .zip(aligned)
-        .zip(types)
-        .map(|((name, right_aligned), type_info)| ColumnMeta {
+        .zip(stream.column_types())
+        .map(|(name, type_info)| ColumnMeta {
             name,
+            right_aligned: type_info.family.is_right_aligned(),
             type_info,
-            right_aligned,
         })
         .collect()
 }
