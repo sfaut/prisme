@@ -42,6 +42,7 @@ Settled on 2026-12-02 for the classification (step 3):
 29. **Functions of extensions that write outside DuckDB** (`postgres_execute`, `mysql_execute`...): under the switch **Extensions**, the list and its behaviour documented (`README.md`, `docs/DEVELOPER.md`).
 30. **`MERGE INTO`** needs the switches of the actions of its clauses (**INSERT**, **UPDATE**, **DELETE**), for every dialect that reads it.
 31. **`COMMENT ON`** needs the switch that changes its object: **ALTER TABLE** for a table or a column, **CREATE VIEW** for a view, **CREATE FUNCTION** for a macro, **ALTER TABLE** for a sequence or an index, **Schémas** for a schema.
+32. **Sequences advanced**: `nextval` and `setval` need no switch, though they change a sequence and DuckDB refuses them in a read-only transaction. They stay listed in `duckdb_functions.rs` with the role `Free`: putting them under a switch later only takes a change of that role.
 
 ## Contracts
 

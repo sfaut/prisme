@@ -19,9 +19,13 @@ pub(crate) enum FunctionRole {
     /// Changes the journal or the profiling of the instance, which may
     /// write files (`enable_logging`): switch "Réglages de sécurité".
     SecuritySettings,
-    /// Advances or sets a sequence (`nextval`), which DuckDB refuses in a
-    /// read-only transaction.
-    Sequence,
+    /// Changes a state DuckDB keeps, yet needs no switch, by decision
+    /// (`docs/TODO-DUCKDB.md`, decision 32): a sequence advanced or set
+    /// (`nextval`, `setval`), which DuckDB refuses in a read-only
+    /// transaction. Listed so that putting them under a switch later only
+    /// takes a change of their role here and in `duckdb_classify.rs`
+    /// (`Functions::called`).
+    Free,
     /// Runs the query written in its first argument (`query`): its text is
     /// classified in turn, refused unless it is a literal.
     Query,
@@ -55,12 +59,12 @@ const FUNCTIONS: [(&str, FunctionRole); 41] = {
         ("enable_profiling", SecuritySettings),
         ("force_checkpoint", Maintenance),
         ("json_execute_serialized_sql", Forbidden),
-        ("nextval", Sequence),
+        ("nextval", Free),
         ("query", Query),
         ("register_external_resource", Forbidden),
         ("register_external_resource_type", Forbidden),
         ("remove_grammar_extension", Extensions),
-        ("setval", Sequence),
+        ("setval", Free),
         ("truncate_duckdb_logs", SecuritySettings),
         // Extension ducklake: maintenance of a DuckLake.
         ("ducklake_cleanup_old_files", Extensions),
@@ -117,7 +121,7 @@ mod tests {
             Some(FunctionRole::Extensions)
         );
         assert_eq!(function_role("query"), Some(FunctionRole::Query));
-        assert_eq!(function_role("nextval"), Some(FunctionRole::Sequence));
+        assert_eq!(function_role("nextval"), Some(FunctionRole::Free));
         assert_eq!(function_role("arrow_scan"), Some(FunctionRole::Forbidden));
         assert_eq!(function_role("read_csv"), None);
         assert_eq!(function_role("upper"), None);

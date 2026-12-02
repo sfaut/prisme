@@ -23,7 +23,9 @@
 //! - `COPY FROM DATABASE`, `IMPORT DATABASE`: the switches of all they
 //!   create, and `INSERT`;
 //! - `COMMENT ON`: the switch that changes its object;
-//! - a pragma: the role its list gives it; triggers are refused.
+//! - a pragma: the role its list gives it; triggers are refused;
+//! - `nextval` and `setval`: free, by decision (decision 32), though they
+//!   change a sequence.
 //!
 //! A function anywhere in a statement adds the switch of its role
 //! (`duckdb_functions.rs`): `SELECT * FROM checkpoint()` is a maintenance.
@@ -278,9 +280,10 @@ impl Functions {
             Some(FunctionRole::SecuritySettings) => WriteKind::SecuritySettings,
             Some(FunctionRole::Extensions) => WriteKind::Extensions,
             Some(FunctionRole::Query) => return self.query(first),
-            Some(FunctionRole::Sequence | FunctionRole::Forbidden) => {
-                return ControlFlow::Break(());
-            }
+            // By decision, without a switch (`docs/TODO-DUCKDB.md`, decision
+            // 32): a switch here would put them under it.
+            Some(FunctionRole::Free) => return ControlFlow::Continue(()),
+            Some(FunctionRole::Forbidden) => return ControlFlow::Break(()),
         };
         self.kinds.push(kind);
         ControlFlow::Continue(())
@@ -371,6 +374,8 @@ mod tests {
             "EXPLAIN SELECT 1",
             "SELECT * FROM query('SELECT 1')",
             "SELECT * FROM duckdb_settings()",
+            // Free by decision (`docs/TODO-DUCKDB.md`, decision 32).
+            "SELECT nextval('q'), setval('q', 1)",
         ] {
             assert_eq!(kind(sql), StatementKind::Read, "{sql}");
         }
@@ -524,7 +529,7 @@ mod tests {
             "SELECT * FROM json_execute_serialized_sql('x')",
             "SELECT * FROM arrow_scan(1, 2, 3)",
             "SELECT * FROM query('SELECT ' || '1')",
-            "SELECT nextval('q')",
+            "SELECT * FROM create_external_resource('t')",
             "CREATE DATABASE d",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "{sql}");
