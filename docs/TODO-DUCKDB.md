@@ -76,7 +76,7 @@ Nothing visible changes: SQLite and MySQL move onto the shared modules, the cont
 - ✅ `TableDetailsBuilder`, used by MySQL and SQLite
 - ✅ `sql_log::traced` for any driver; numbered parameters in the trace
 - ✅ `api`: namespace of a target given by its driver (`Driver::namespace`)
-- ⬜ Checks and MySQL / SQLite walk-through on screen
+- ✅ Checks and MySQL / SQLite walk-through on screen
 
 ## 2. Factoring of the dialects, the server and the interface
 
