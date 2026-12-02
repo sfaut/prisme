@@ -251,7 +251,7 @@ pub fn classify_with(
     let mut setting = false;
     let mut transaction = None;
     for statement in &statements {
-        if writes_by_pragma_function(statement, dialect) {
+        if writes_by_table_function(statement, dialect) {
             kinds.insert(WriteKind::Maintenance);
         }
         match need(statement, dialect, &temporary) {
@@ -363,28 +363,26 @@ fn named_in_temporary_schema(name: &ObjectName, dialect: Dialect) -> bool {
     table_name(name).is_some_and(|table| in_temporary_schema(&table, dialect))
 }
 
-/// Does the statement read the table function of a pragma that writes in
-/// the file (`SELECT * FROM pragma_optimize`, SQLite)?
-fn writes_by_pragma_function(statement: &Parsed, dialect: Dialect) -> bool {
+/// Does the statement read a table function that writes, in the dialect
+/// (`SELECT * FROM pragma_optimize` of SQLite, which writes in the file)?
+fn writes_by_table_function(statement: &Parsed, dialect: Dialect) -> bool {
     let Parsed::Sql(statement) = statement else {
         return false;
     };
-    dialect.spec().statements == crate::Statements::Sqlite
-        && visit_relations(statement, |name| {
-            let writes = name
-                .0
-                .last()
-                .and_then(|part| part.as_ident())
-                .is_some_and(|ident| {
-                    sqlite_pragmas::function_writes(&ident.value.to_ascii_lowercase())
-                });
-            if writes {
-                ControlFlow::Break(())
-            } else {
-                ControlFlow::Continue(())
-            }
-        })
-        .is_break()
+    let writes_by = dialect.spec().writing_table_function;
+    visit_relations(statement, |name| {
+        let writes = name
+            .0
+            .last()
+            .and_then(|part| part.as_ident())
+            .is_some_and(|ident| writes_by(&ident.value.to_ascii_lowercase()));
+        if writes {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .is_break()
 }
 
 /// Can an `ATTACH` of SQLite name this file? A literal that
@@ -501,7 +499,7 @@ fn write_kinds(
     temporary: &dyn Fn(&TableName) -> bool,
 ) -> Option<Vec<WriteKind>> {
     use WriteKind::*;
-    let sqlite = dialect.spec().statements == crate::Statements::Sqlite;
+    let spec = dialect.spec();
     let kinds = match statement {
         Statement::Insert(insert) => {
             let mut kinds = vec![Insert];
@@ -554,8 +552,8 @@ fn write_kinds(
         )],
         Statement::AttachDatabase {
             database_file_name, ..
-        } if sqlite && attachable(database_file_name) => vec![Attach],
-        Statement::Analyze(_) if sqlite => vec![Maintenance],
+        } if spec.attaches && attachable(database_file_name) => vec![Attach],
+        Statement::Analyze(_) if spec.analyze_maintains => vec![Maintenance],
         Statement::AlterTable(alter) => vec![on(
             all_temporary([&alter.name], temporary),
             AlterTable,

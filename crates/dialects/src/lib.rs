@@ -71,6 +71,26 @@ pub struct DialectSpec {
     /// (`temp.t` in SQLite); `None` where a schema is a database like any
     /// other.
     temporary_schema: Option<&'static str>,
+    /// Does an `ATTACH` written in SQL attach a database, under the switch
+    /// `Attach` (SQLite)? Elsewhere `sqlparser` may read the word, but no
+    /// switch allows it.
+    attaches: bool,
+    /// Is `ANALYZE` a maintenance of the files, under the switch
+    /// `Maintenance` (SQLite)?
+    analyze_maintains: bool,
+    /// Does the table function of this name (lowercase) write, though read
+    /// in a `FROM` (`pragma_optimize` of SQLite)? Such a query is a
+    /// maintenance.
+    writing_table_function: fn(&str) -> bool,
+    /// Are the lexical options of its sessions fixed by the engine, double
+    /// quotes for the names and no backslash escapes (SQLite), rather than
+    /// read on the source (the modes of MySQL)?
+    fixed_options: bool,
+}
+
+/// No table function writes.
+fn no_writing_table_function(_name: &str) -> bool {
+    false
 }
 
 /// Statements of a dialect that Prisme parses itself (`parse.rs`).
@@ -106,6 +126,10 @@ static MYSQL: DialectSpec = DialectSpec {
     statements: Statements::MySql,
     values_take_limit: true,
     temporary_schema: None,
+    attaches: false,
+    analyze_maintains: false,
+    writing_table_function: no_writing_table_function,
+    fixed_options: false,
 };
 
 /// MariaDB, read as MySQL with keywords of its own.
@@ -116,6 +140,10 @@ static MARIADB: DialectSpec = DialectSpec {
     statements: Statements::MySql,
     values_take_limit: true,
     temporary_schema: None,
+    attaches: false,
+    analyze_maintains: false,
+    writing_table_function: no_writing_table_function,
+    fixed_options: false,
 };
 
 /// SQLite, as measured on the library Prisme ships (`docs/SQL-COMPARISON.md`,
@@ -137,6 +165,10 @@ static SQLITE: DialectSpec = DialectSpec {
     statements: Statements::Sqlite,
     values_take_limit: false,
     temporary_schema: Some("temp"),
+    attaches: true,
+    analyze_maintains: true,
+    writing_table_function: sqlite_pragmas::function_writes,
+    fixed_options: true,
 };
 
 impl Dialect {
@@ -171,7 +203,7 @@ impl Dialect {
     /// MySQL and MariaDB without their modes, those of SQLite, which has no
     /// others.
     pub fn default_options(self) -> DialectOptions {
-        let fixed = self == Self::Sqlite;
+        let fixed = self.spec().fixed_options;
         DialectOptions {
             ansi_quotes: fixed,
             no_backslash_escapes: fixed,
