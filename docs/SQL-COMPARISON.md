@@ -800,7 +800,27 @@ Where a text ends a statement, measured on 2026-12-02 by the value of a text who
 
 Triggers (2.0): the body of a `CREATE TRIGGER` is one statement, without `BEGIN ... END` (a syntax error at `BEGIN`), so no `;` stands inside a trigger. A trigger `FOR EACH ROW` must name a column of `NEW` or `OLD` ("must reference at least one NEW or OLD column"), and the triggers `FOR EACH STATEMENT` and `FOR EACH ROW` cannot mix on one table ("not yet supported"). `duckdb_triggers()` lists them with the text of their `CREATE TRIGGER`.
 
-Keywords: `duckdb_keywords()` lists 508 words: 75 `reserved`, 342 `unreserved`, 55 `column_name`, 36 `type_function`.
+Keywords: `duckdb_keywords()` lists 508 rows: 75 `reserved`, 342 `unreserved`, 55 `column_name`, 36 `type_function`; six words stand in both `column_name` and `type_function` (`columns`, `generated`, `map`, `struct`, `try_cast`, `tuple`), hence 502 keywords. Several names of types are keywords (`int`, `integer`, `varchar`, `time`: `column_name`; `double`, `text`, `enum`, `json`: `unreserved`), `array` and `union` reserved words. `duckdb_types()` gives 85 names of the catalog `system` (aliases included: `int4`, `string`, `datetime`...), among them the internal `TYPE`, `TUPLE`, `PARQUET_VARIANT` and the two names of several words `TIME WITH TIME ZONE`, `TIMESTAMP WITH TIME ZONE`. `current_date`, `current_time`, `current_timestamp`, `localtime`, `localtimestamp`, `current_catalog`, `current_schema`, `current_user`, `current_role`, `session_user` and `user` give a value without parentheses, and only `user` is a keyword; `today` and `now` need theirs.
+
+What the dialect of Prisme needs, measured on 2026-12-02:
+
+| Text | DuckDB |
+|---|---|
+| `VALUES (1), (2), (3) LIMIT 1`, `SELECT 1 UNION ALL VALUES (2), (3) LIMIT 1` | 1 row: a `LIMIT` follows a `VALUES` |
+| `FROM t LIMIT 1`, `FROM t SELECT a LIMIT 1` | 1 row |
+| `PIVOT t ON a USING sum(b) LIMIT 1`, `UNPIVOT t ON a, b INTO NAME n VALUE v LIMIT 1` | 1 row |
+| `SUMMARIZE SELECT * FROM t LIMIT 1` | 2 rows: the `LIMIT` belongs to the `SELECT` |
+| `DESCRIBE t LIMIT 1`, `SHOW TABLES LIMIT 1`, `SUMMARIZE t LIMIT 1` | "... with ORDER BY not allowed - wrap the statement in a subquery instead" |
+| `CALL range(5) LIMIT 1`, `PRAGMA table_info('t') LIMIT 1` | syntax error at `LIMIT` |
+| `EXPLAIN SELECT 1 LIMIT 1` | the plan |
+| `SELECT * FROM t WHERE a > 0 USING SAMPLE 50% (bernoulli, 3) LIMIT 1`, `... USING SAMPLE reservoir(2 ROWS) REPEATABLE (1) ORDER BY a LIMIT 1`, `... USING SAMPLE 2 ROWS LIMIT 1` | rows: `USING SAMPLE` comes after `WHERE`, before `ORDER BY` and `LIMIT` |
+| `SELECT * FROM t USING SAMPLE 50% (bernoulli) WHERE a > 0` | syntax error at `WHERE` |
+| `SELECT * FROM t TABLESAMPLE 50%`, `TABLESAMPLE reservoir(2 ROWS)` | rows: the sample of one table |
+| `x ASOF JOIN y ON x.a >= y.a`, `x ASOF LEFT JOIN y USING (a)` | rows; `x LEFT ASOF JOIN y` is a syntax error |
+| `SELECT 2 ** 3 ** 2`, `SELECT -2 ** 2`, `SELECT 2 * 3 ** 2` | a value |
+| `CREATE TABLE temp.t1 (a INTEGER)`, `CREATE TABLE temp.main.t2`, `CREATE VIEW temp.v1` | "Only TEMPORARY table names can use the "temp" catalog" |
+| `CREATE SCHEMA temp.s` | "Cannot create non-temporary entry "s" in temporary catalog" |
+| `CREATE TEMP TABLE t3`, `CREATE TEMP VIEW v2`, `CREATE TEMP SEQUENCE q1`, `CREATE TEMP MACRO m1(x) AS x` | created: the tables and views in the catalog `temp`, schema `main` (`duckdb_tables().temporary` true); `t3`, `temp.t3` and `temp.main.t3` name the same table |
 
 Folders allowed, external access off and the configuration locked (`SET allowed_directories = ['<folder>\']`, `SET enable_external_access = false`, `SET lock_configuration = true`, in that order on an open connection):
 

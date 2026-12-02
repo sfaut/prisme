@@ -28,6 +28,8 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("splitting") => return splitting(),
         Some("parser") => return parser_coverage(),
+        Some("keywords") => return keywords(&std::env::temp_dir()),
+        Some("dialect") => return dialect(),
         _ => {}
     }
     if let Some(count) = std::env::args()
@@ -71,6 +73,7 @@ fn main() {
     progress();
     transaction_identity();
     splitting();
+    dialect();
 
     std::fs::remove_dir_all(&folder).ok();
 }
@@ -868,6 +871,42 @@ fn keywords(folder: &Path) {
             rows.len(),
             target.display()
         );
+    }
+    // Names of the types, for the category `types` of the keyword file.
+    if let Ok(rows) = texts(
+        &connection,
+        "SELECT DISTINCT upper(type_name), logical_type FROM duckdb_types() \
+         WHERE database_name = 'system' ORDER BY ALL",
+    ) {
+        let text: String = rows
+            .iter()
+            .map(|row| format!("{}\t{}\n", row[0], row[1]))
+            .collect();
+        let target = Path::new("target/duckdb-measures/types.tsv");
+        let written = std::fs::write(target, &text);
+        println!(
+            "  {} names of types written to {} ({written:?})",
+            rows.len(),
+            target.display()
+        );
+    }
+    // Words that designate a value, written without parentheses.
+    for word in [
+        "current_date",
+        "current_time",
+        "current_timestamp",
+        "localtime",
+        "localtimestamp",
+        "current_catalog",
+        "current_schema",
+        "current_user",
+        "current_role",
+        "session_user",
+        "user",
+        "today",
+        "now",
+    ] {
+        report(word, one(&connection, &format!("SELECT typeof({word})")));
     }
 }
 
@@ -1719,5 +1758,73 @@ Splitting");
     report(
         "duckdb_triggers()",
         texts(&connection, "SELECT * FROM duckdb_triggers()"),
+    );
+}
+
+/// What the dialect of Prisme needs: which statements that return rows take
+/// a `LIMIT` after them, and where a table named in the catalog `temp` goes.
+fn dialect() {
+    println!("\nDialect");
+    let connection = Connection::open_in_memory().unwrap();
+    report(
+        "tables",
+        connection.execute_batch(
+            "CREATE TABLE t (a INTEGER, b INTEGER); INSERT INTO t VALUES (1, 2), (3, 4), (5, 6)",
+        ),
+    );
+    for sql in [
+        "VALUES (1), (2), (3) LIMIT 1",
+        "SELECT 1 UNION ALL VALUES (2), (3) LIMIT 1",
+        "FROM t LIMIT 1",
+        "FROM t SELECT a LIMIT 1",
+        "DESCRIBE t LIMIT 1",
+        "SHOW TABLES LIMIT 1",
+        "SUMMARIZE t LIMIT 1",
+        "SUMMARIZE SELECT * FROM t LIMIT 1",
+        "PIVOT t ON a USING sum(b) LIMIT 1",
+        "UNPIVOT t ON a, b INTO NAME n VALUE v LIMIT 1",
+        "CALL range(5) LIMIT 1",
+        "PRAGMA table_info('t') LIMIT 1",
+        "EXPLAIN SELECT 1 LIMIT 1",
+        "SELECT * FROM t USING SAMPLE 2 ROWS LIMIT 1",
+        "SELECT * FROM t USING SAMPLE 50% (bernoulli) WHERE a > 0 LIMIT 1",
+        "SELECT * FROM t WHERE a > 0 USING SAMPLE 50% (bernoulli, 3) LIMIT 1",
+        "SELECT * FROM t USING SAMPLE reservoir(2 ROWS) REPEATABLE (1) ORDER BY a LIMIT 1",
+        "SELECT * FROM t TABLESAMPLE 50% LIMIT 1",
+        "SELECT * FROM t TABLESAMPLE reservoir(2 ROWS) LIMIT 1",
+        "SELECT * FROM t AS x ASOF JOIN t AS y ON x.a >= y.a LIMIT 1",
+        "SELECT * FROM t AS x ASOF LEFT JOIN t AS y USING (a) LIMIT 1",
+        "SELECT * FROM t AS x LEFT ASOF JOIN t AS y USING (a) LIMIT 1",
+        "SELECT 2 ** 3 ** 2",
+        "SELECT -2 ** 2",
+        "SELECT 2 * 3 ** 2",
+    ] {
+        report(sql, texts(&connection, sql).map(|rows| rows.len()));
+    }
+    for sql in [
+        "CREATE TABLE temp.t1 (a INTEGER)",
+        "CREATE TABLE temp.main.t2 (a INTEGER)",
+        "CREATE TEMP TABLE t3 (a INTEGER)",
+        "CREATE TABLE main.t4 (a INTEGER)",
+        "CREATE SCHEMA temp.s",
+        "CREATE VIEW temp.v1 AS SELECT 1",
+        "CREATE TEMP VIEW v2 AS SELECT 1",
+        "CREATE TEMP SEQUENCE q1",
+        "CREATE TEMP MACRO m1(x) AS x",
+    ] {
+        report(sql, connection.execute_batch(sql));
+    }
+    report(
+        "where they went",
+        texts(
+            &connection,
+            "SELECT database_name, schema_name, table_name, temporary FROM duckdb_tables() \
+             UNION ALL SELECT database_name, schema_name, view_name, temporary FROM duckdb_views() \
+             WHERE NOT internal ORDER BY ALL",
+        ),
+    );
+    report(
+        "SELECT FROM t3, temp.t3, temp.main.t3",
+        texts(&connection, "SELECT (FROM t3), (FROM temp.t3), (FROM temp.main.t3)"),
     );
 }
