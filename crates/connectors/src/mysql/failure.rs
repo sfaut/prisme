@@ -1,5 +1,5 @@
-//! Connection failures to a MySQL or MariaDB server, and what the driver or
-//! the server said about them.
+//! Errors of the MySQL / MariaDB connector (`MysqlError`), connection
+//! failures to a server, and what the driver or the server said about them.
 //!
 //! The driver returns technical errors ("Input/output error: os error
 //! 10061", "Server error: ERROR 1045..."). `describe` turns them into a
@@ -10,7 +10,8 @@
 use std::io::ErrorKind;
 use std::time::Duration;
 
-use super::MysqlTarget;
+use super::driver::MysqlTarget;
+use crate::api::ConnectorError;
 use crate::failure::{ConnectFailure, FailureCause};
 use mysql_async::{DriverError, IoError};
 
@@ -103,6 +104,60 @@ pub fn describe(target: &MysqlTarget, error: &mysql_async::Error) -> ConnectFail
 /// Address of the server, as `host:port`.
 fn address(target: &MysqlTarget) -> String {
     format!("{}:{}", target.host, target.port)
+}
+
+/// Errors of the MySQL / MariaDB connector.
+#[derive(Debug, thiserror::Error)]
+pub enum MysqlError {
+    /// Connection impossible (refused, unreachable, no answer within
+    /// `CONNECT_TIMEOUT`, access denied...): what is wrong and what to check.
+    #[error("{0}")]
+    Connect(ConnectFailure),
+
+    /// Driver error on an open connection: failed query, lost connection...
+    #[error("{0}")]
+    Driver(#[from] mysql_async::Error),
+
+    /// The server returned no version.
+    #[error("the server returned no version")]
+    MissingVersion,
+
+    /// A query initialising the connection failed.
+    #[error("on-connect query \"{statement}\" failed: {cause}")]
+    Init {
+        /// The failed query.
+        statement: String,
+        /// Answer of the server, or message of the driver.
+        cause: FailureCause,
+    },
+}
+
+impl MysqlError {
+    /// Text written outside Prisme that explains the failure: the server's
+    /// answer, or the driver's or the system's message. A failure that Prisme
+    /// itself describes (`Connect`, `MissingVersion`) gives its English text,
+    /// as the driver's.
+    pub fn cause(&self) -> FailureCause {
+        match self {
+            Self::Driver(error) => FailureCause::from(error),
+            Self::Init { cause, .. } => cause.clone(),
+            Self::Connect(_) | Self::MissingVersion => FailureCause::Driver {
+                message: self.to_string(),
+            },
+        }
+    }
+}
+
+impl From<MysqlError> for ConnectorError {
+    /// Sorts a failure of the connector into its neutral form.
+    fn from(error: MysqlError) -> Self {
+        match error {
+            MysqlError::Connect(failure) => Self::Connect(failure),
+            MysqlError::Driver(error) => Self::Query(FailureCause::from(&error)),
+            MysqlError::MissingVersion => Self::MissingVersion,
+            MysqlError::Init { statement, cause } => Self::Init { statement, cause },
+        }
+    }
 }
 
 #[cfg(test)]

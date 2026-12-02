@@ -1,32 +1,70 @@
-//! The MySQL / MariaDB connector behind the contracts of `crate::api`: the
-//! driver (`DRIVER`), its sessions, the rows of their results and the
-//! stopping of their statements. The work itself stays in the functions of
-//! the `mysql` module; this module only puts them behind the traits, and
-//! applies the read-only mode of a session.
+//! MySQL and MariaDB as an engine of Prisme: what they can do, and how a
+//! session opens on a server (`Driver`): the connection, within
+//! `CONNECT_TIMEOUT`, its initialisation queries, then the identity of the
+//! server, whose flavor comes from `SELECT VERSION()`.
 
-use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::future::BoxFuture;
 use mysql_async::Conn;
+use mysql_async::OptsBuilder;
+use mysql_async::prelude::Queryable;
 use prisme_dialects::classify::WriteKind;
-use prisme_dialects::verb::StatementVerb;
+use secrecy::{ExposeSecret, SecretString};
 
-use super::catalog::MysqlCatalog;
-use super::{
-    MysqlError, MysqlTarget, ResultStream, ServerInfo, connect, current_database, execute,
-    in_transaction, kill_connection, kill_query, read_warnings, server_info, use_database,
-};
+use super::failure::{self, MysqlError};
+use super::session::{MysqlSession, first_row};
 use crate::api::{
-    Canceller, Capabilities, CatalogReader, ColumnMeta, ConnectorError, DialectOptions, Driver,
-    Engine, Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings, SourceInfo, Target,
+    Capabilities, ConnectorError, DialectOptions, Driver, Engine, Namespace, NamespaceLevel,
+    OpenOptions, Session, Settings, SourceInfo, Target,
 };
 use crate::catalog::ObjectKind;
-use crate::columns::Cell;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::outcome::{Notice, StatementOutcome};
+use crate::sql_log;
 
-/// Driver of MySQL and MariaDB, for the registry (`drivers::of`).
+/// Maximum delay to open a connection to the server.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Connection settings for a MySQL or MariaDB server.
+#[derive(Clone)]
+pub struct MysqlTarget {
+    /// Host name or IP address of the server.
+    pub host: String,
+    /// TCP port of the server (usually 3306).
+    pub port: u16,
+    /// Connection account.
+    pub username: String,
+    /// Password of the account, never shown in a log.
+    pub password: SecretString,
+    /// Database selected on connection. Empty string: none.
+    pub database_name: String,
+    /// Queries run when each connection opens, in order
+    /// (`SET NAMES utf8mb4`, `SET SESSION sql_mode = ...`).
+    pub init_statements: Vec<String>,
+}
+
+/// Identity of a server, obtained on connection; the server and the
+/// interface see it as a `SourceInfo` (`driver::source_info`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerInfo {
+    /// MySQL or MariaDB.
+    pub flavor: Flavor,
+    /// Raw result of `SELECT VERSION()`, for example `8.1.0` or `11.3.2-MariaDB-1:11.3.2+maria~ubu2204`.
+    pub version: String,
+    /// Is the `ANSI_QUOTES` mode active on the session (directly, or through
+    /// the `ANSI` mode)? Double quotes then delimit identifiers, no longer
+    /// strings.
+    pub ansi_quotes: bool,
+    /// Is the `NO_BACKSLASH_ESCAPES` mode active on the session? The backslash
+    /// is then an ordinary character in strings, no longer an escape.
+    pub no_backslash_escapes: bool,
+    /// Oldest version of the flavor that Prisme supports
+    /// (`Flavor::oldest_supported`), only when the server is older: it then
+    /// gets a warning. `None` for a supported server.
+    pub oldest_supported: Option<String>,
+}
+
 pub static DRIVER: MysqlDriver = MysqlDriver;
 
 /// Statement that puts a connection in read-only mode: the server then
@@ -184,151 +222,166 @@ fn mysql_target(target: &Target, options: &OpenOptions) -> Result<MysqlTarget, C
     })
 }
 
-impl From<MysqlError> for ConnectorError {
-    /// Sorts a failure of the connector into its neutral form.
-    fn from(error: MysqlError) -> Self {
-        match error {
-            MysqlError::Connect(failure) => Self::Connect(failure),
-            MysqlError::Driver(error) => Self::Query(FailureCause::from(&error)),
-            MysqlError::MissingVersion => Self::MissingVersion,
-            MysqlError::Init { statement, cause } => Self::Init { statement, cause },
+/// Deduces the server's flavor from the result of `SELECT VERSION()`.
+pub fn detect_flavor(version: &str) -> Flavor {
+    if version.to_ascii_lowercase().contains("mariadb") {
+        Flavor::MariaDb
+    } else {
+        Flavor::MySql
+    }
+}
+
+/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, then
+/// runs the target's initialisation queries on it, in order.
+///
+/// On failure, the message says what is wrong (server unreachable, access
+/// denied, unknown database, initialisation query refused...) and what to
+/// check.
+pub async fn connect(target: &MysqlTarget) -> Result<Conn, MysqlError> {
+    let database_name = Some(target.database_name.as_str()).filter(|name| !name.is_empty());
+    let options = OptsBuilder::default()
+        .ip_or_hostname(target.host.as_str())
+        .tcp_port(target.port)
+        .user(Some(target.username.as_str()))
+        .pass(Some(target.password.expose_secret()))
+        .db_name(database_name);
+    let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
+        Ok(Ok(connection)) => connection,
+        Ok(Err(error)) => return Err(MysqlError::Connect(failure::describe(target, &error))),
+        Err(_) => {
+            return Err(MysqlError::Connect(failure::timeout(
+                target,
+                CONNECT_TIMEOUT,
+            )));
+        }
+    };
+    for statement in &target.init_statements {
+        let sent = connection.query_drop(statement.as_str());
+        if let Err(error) = sql_log::traced(statement, sent, |_| None).await {
+            let _ = connection.disconnect().await;
+            return Err(MysqlError::Init {
+                statement: statement.clone(),
+                cause: FailureCause::from(&error),
+            });
         }
     }
+    Ok(connection)
 }
 
-/// Session on a MySQL or MariaDB server: one connection.
-struct MysqlSession {
-    /// Connection to the server.
-    connection: Conn,
-    /// Settings the connection opened with, for the connection of a stop.
-    target: MysqlTarget,
-    /// Identity of the server, read when the session opened.
-    info: SourceInfo,
+/// Reads the server's identity on an open connection.
+pub async fn server_info(connection: &mut Conn) -> Result<ServerInfo, MysqlError> {
+    let sql = "SELECT VERSION(), @@SESSION.sql_mode";
+    let row: Option<(String, String)> =
+        sql_log::traced(sql, connection.query_first(sql), first_row).await?;
+    let (version, sql_mode) = row.ok_or(MysqlError::MissingVersion)?;
+    let flavor = detect_flavor(&version);
+    Ok(ServerInfo {
+        flavor,
+        ansi_quotes: has_mode(&sql_mode, "ANSI_QUOTES"),
+        no_backslash_escapes: has_mode(&sql_mode, "NO_BACKSLASH_ESCAPES"),
+        oldest_supported: (!is_supported(flavor, &version))
+            .then(|| flavor.oldest_supported().to_string()),
+        version,
+    })
 }
 
-impl Session for MysqlSession {
-    fn info(&self) -> &SourceInfo {
-        &self.info
-    }
-
-    fn execute<'a>(
-        &'a mut self,
-        sql: &'a str,
-    ) -> BoxFuture<'a, Result<Box<dyn Rows<'a> + 'a>, ConnectorError>> {
-        Box::pin(async move {
-            let stream = execute(&mut self.connection, sql).await?;
-            let columns = columns_of(&stream);
-            Ok(Box::new(MysqlRows { stream, columns }) as Box<dyn Rows<'a> + 'a>)
-        })
-    }
-
-    fn current_namespace(&mut self) -> BoxFuture<'_, Result<Option<Namespace>, ConnectorError>> {
-        Box::pin(async move {
-            let database = current_database(&mut self.connection).await?;
-            Ok(database.map(Namespace::single))
-        })
-    }
-
-    fn switch_namespace<'a>(
-        &'a mut self,
-        namespace: &'a Namespace,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(use_database(&mut self.connection, namespace.name()).await?) })
-    }
-
-    fn transaction_state(&mut self, check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
-        Box::pin(async move { Ok(in_transaction(&mut self.connection, check).await?) })
-    }
-
-    fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
-        Box::pin(async move { Ok(read_warnings(&mut self.connection).await?) })
-    }
-
-    fn canceller(&self) -> Arc<dyn Canceller> {
-        Arc::new(MysqlCanceller {
-            target: self.target.clone(),
-            connection_id: self.connection.id(),
-        })
-    }
-
-    fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
-        let mariadb = self.info.flavor == Flavor::MariaDb;
-        Box::new(MysqlCatalog::new(&mut self.connection, mariadb))
-    }
-
-    fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
-        Box::pin(async move {
-            // The session ends: a failure to disconnect changes nothing.
-            let _ = self.connection.disconnect().await;
-        })
-    }
+/// Is `version`, as `SELECT VERSION()` gives it, at least the oldest version
+/// of `flavor` that Prisme supports?
+pub fn is_supported(flavor: Flavor, version: &str) -> bool {
+    version_numbers(version) >= version_numbers(flavor.oldest_supported())
 }
 
-/// Columns of a result, from the metadata the server sent with it.
-fn columns_of(stream: &ResultStream<'_>) -> Vec<ColumnMeta> {
-    stream
-        .column_names()
-        .into_iter()
-        .zip(stream.column_types())
-        .map(|(name, type_info)| ColumnMeta {
-            name,
-            right_aligned: type_info.family.is_right_aligned(),
-            type_info,
-        })
-        .collect()
+/// Numbers of a version (`10.11.11-MariaDB` gives `[10, 11, 11]`), to compare
+/// two versions; missing numbers count as 0.
+fn version_numbers(version: &str) -> [u32; 3] {
+    let mut parts = version
+        .split(|character: char| !character.is_ascii_digit())
+        .take_while(|part| !part.is_empty())
+        .map(|part| part.parse().unwrap_or(0));
+    [
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    ]
 }
 
-/// Result of a statement being read.
-struct MysqlRows<'a> {
-    /// Result of the driver.
-    stream: ResultStream<'a>,
-    /// Its columns, read once.
-    columns: Vec<ColumnMeta>,
+/// Does `sql_mode` contain the mode `name`? The server expands the combined
+/// modes into their components in `@@sql_mode` (`ANSI` gives `ANSI_QUOTES`,
+/// among others).
+fn has_mode(sql_mode: &str, name: &str) -> bool {
+    sql_mode
+        .split(',')
+        .any(|mode| mode.trim().eq_ignore_ascii_case(name))
 }
 
-impl<'a> Rows<'a> for MysqlRows<'a> {
-    fn columns(&self) -> &[ColumnMeta] {
-        &self.columns
-    }
-
-    fn next_row(&mut self) -> BoxFuture<'_, Result<Option<Vec<Cell>>, ConnectorError>> {
-        Box::pin(async move { Ok(self.stream.next_row().await?) })
-    }
-
-    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
-        self.stream.outcome(verb)
-    }
-
-    fn discard(self: Box<Self>) -> BoxFuture<'a, ()> {
-        Box::pin(self.stream.discard())
-    }
-}
-
-/// Stop of the statement of a session, through a second connection: the
-/// first one is busy reading.
-struct MysqlCanceller {
-    /// Settings of the session's connection.
-    target: MysqlTarget,
-    /// Id of the session's connection on the server (`Conn::id()`).
-    connection_id: u32,
-}
-
-impl Canceller for MysqlCanceller {
-    fn interrupt(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(kill_query(&self.target, self.connection_id).await?) })
-    }
-
-    fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(kill_connection(&self.target, self.connection_id).await?) })
-    }
+/// Connects to the server, reads its identity, then disconnects.
+pub async fn probe(target: &MysqlTarget) -> Result<ServerInfo, MysqlError> {
+    let mut connection = connect(target).await?;
+    let info = server_info(&mut connection).await?;
+    connection.disconnect().await?;
+    Ok(info)
 }
 
 #[cfg(test)]
 mod tests {
-    use secrecy::SecretString;
-
     use super::*;
     use crate::api::ServerSettings;
+
+    #[test]
+    fn detects_ansi_quotes_in_sql_mode() {
+        assert!(has_mode(
+            "REAL_AS_FLOAT,PIPES_AS_CONCAT,ANSI_QUOTES,IGNORE_SPACE,ANSI",
+            "ANSI_QUOTES"
+        ));
+        assert!(has_mode("ANSI_QUOTES", "ANSI_QUOTES"));
+        assert!(!has_mode(
+            "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+            "ANSI_QUOTES"
+        ));
+        assert!(!has_mode("", "ANSI_QUOTES"));
+    }
+
+    #[test]
+    fn detects_no_backslash_escapes_in_sql_mode() {
+        assert!(has_mode(
+            "STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES",
+            "NO_BACKSLASH_ESCAPES"
+        ));
+        assert!(!has_mode(
+            "STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION",
+            "NO_BACKSLASH_ESCAPES"
+        ));
+    }
+
+    #[test]
+    fn detects_mariadb() {
+        assert_eq!(
+            detect_flavor("11.3.2-MariaDB-1:11.3.2+maria~ubu2204"),
+            Flavor::MariaDb
+        );
+        assert_eq!(detect_flavor("10.6.18-mariadb-log"), Flavor::MariaDb);
+    }
+
+    #[test]
+    fn detects_mysql() {
+        assert_eq!(detect_flavor("8.1.0"), Flavor::MySql);
+        assert_eq!(detect_flavor("5.7.44-log"), Flavor::MySql);
+    }
+
+    #[test]
+    fn supports_the_versions_from_the_oldest_supported_one() {
+        assert!(is_supported(Flavor::MySql, "8.0.11"));
+        assert!(is_supported(Flavor::MySql, "8.4.11-log"));
+        assert!(!is_supported(Flavor::MySql, "8.0.4-rc"));
+        assert!(!is_supported(Flavor::MySql, "5.7.44"));
+        assert!(is_supported(
+            Flavor::MariaDb,
+            "10.6.3-MariaDB-1:10.6.3+maria~focal"
+        ));
+        assert!(is_supported(Flavor::MariaDb, "11.4.2-MariaDB"));
+        assert!(!is_supported(Flavor::MariaDb, "10.6.2-MariaDB"));
+        assert!(!is_supported(Flavor::MariaDb, "10.5.29-MariaDB"));
+    }
 
     fn target() -> Target {
         Target {

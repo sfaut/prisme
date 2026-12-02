@@ -1,7 +1,7 @@
 //! Columns and cells of a result, whatever the engine: the family and the
 //! native name of a column's type, the column of a table it reads, and the
 //! text of its cells. Each connector describes its columns in these terms
-//! (`mysql::column_type` for MySQL and MariaDB), aligns them by their family
+//! (`mysql::values` for MySQL and MariaDB), aligns them by their family
 //! (`TypeFamily::is_right_aligned`), and writes binary data alike
 //! (`hex`, `text_or_hex`).
 
