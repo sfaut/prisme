@@ -42,11 +42,11 @@ describe('versions', () => {
 
 describe('databases not opened', () => {
   /**
-   * Database `schema` of the file at `address`, missing.
+   * Database `alias` of the file at `address`, missing.
    */
-  function missing(schema: string, address: string): DatabaseState {
+  function missing(alias: string, address: string): DatabaseState {
     return {
-      schema,
+      alias,
       location: { scheme: 'file', address },
       status: 'unavailable',
       failure: { reason: 'file_not_found', location: address },
@@ -54,11 +54,11 @@ describe('databases not opened', () => {
   }
 
   /**
-   * Database `schema`, open.
+   * Database `alias`, open.
    */
-  function open(schema: string): DatabaseState {
+  function open(alias: string): DatabaseState {
     return {
-      schema,
+      alias,
       location: { scheme: 'memory', address: '' },
       status: 'open',
       bytes: 0,

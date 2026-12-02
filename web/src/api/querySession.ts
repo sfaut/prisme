@@ -409,7 +409,7 @@ export interface SessionState {
    * Last copy of a database into a file, told by the server; `null` if
    * none.
    */
-  backedUp: { schema: string; location: DatabaseLocation } | null
+  backedUp: { alias: string; location: DatabaseLocation } | null
   /**
    * Tabs: the pinned ones of the previous batches, then the queries of the current batch.
    */
@@ -672,7 +672,7 @@ export function applyMessage(
       state.databases = message.databases
       break
     case 'backed_up':
-      state.backedUp = { schema: message.schema, location: message.location }
+      state.backedUp = { alias: message.alias, location: message.location }
       break
     case 'resume':
       resumeBatch(state, message.queries, message.running, now)
@@ -1790,12 +1790,12 @@ export function useQuerySession(
    * Copies a database of the session into a new file (`backup`); the
    * server answers `backed_up`, or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    * @param location Location of the file, as typed.
    */
-  function backupDatabase(schema: string, location: string): void {
+  function backupDatabase(alias: string, location: string): void {
     if (state.status === 'ready') {
-      send({ type: 'backup', schema, location })
+      send({ type: 'backup', alias, location })
     }
   }
 
@@ -1804,13 +1804,13 @@ export function useQuerySession(
    * connection too; the server answers with the databases of the session,
    * or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    * @param location Location of the database, as typed, or `:memory:`.
    * @param save Is it also added to the connection?
    */
-  function attachDatabase(schema: string, location: string, save: boolean): void {
+  function attachDatabase(alias: string, location: string, save: boolean): void {
     if (state.status === 'ready') {
-      send({ type: 'attach', schema, location, save })
+      send({ type: 'attach', alias, location, save })
     }
   }
 
@@ -1818,11 +1818,11 @@ export function useQuerySession(
    * Detaches a database from the session (`detach`); the server answers
    * with the databases left, or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    */
-  function detachDatabase(schema: string): void {
+  function detachDatabase(alias: string): void {
     if (state.status === 'ready') {
-      send({ type: 'detach', schema })
+      send({ type: 'detach', alias })
     }
   }
 

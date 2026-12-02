@@ -108,25 +108,25 @@ pub(super) async fn serve(
                         .instrument(console::action_span(Action::Use))
                         .await
                 }
-                SessionRequest::Backup { schema, location } => {
+                SessionRequest::Backup { alias, location } => {
                     session
-                        .backup(connection.as_mut(), language, &schema, &location)
+                        .backup(connection.as_mut(), language, &alias, &location)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
                 SessionRequest::Attach {
-                    schema,
+                    alias,
                     location,
                     save,
                 } => {
                     session
-                        .attach(connection.as_mut(), language, &schema, &location, save)
+                        .attach(connection.as_mut(), language, &alias, &location, save)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
-                SessionRequest::Detach(schema) => {
+                SessionRequest::Detach(alias) => {
                     session
-                        .detach(connection.as_mut(), language, &schema)
+                        .detach(connection.as_mut(), language, &alias)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
@@ -334,7 +334,7 @@ impl Session<'_> {
         }
     }
 
-    /// Copies the database of the schema `schema` into a new file at
+    /// Copies the database of the alias `alias` into a new file at
     /// `location`, as typed, and tells the client; a location refused or a
     /// copy that fails goes as a session error. Allowed in a read-only
     /// session: the copy writes no database of the session.
@@ -342,21 +342,18 @@ impl Session<'_> {
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        schema: &str,
+        alias: &str,
         location: &str,
     ) -> Result<(), SessionStopped> {
         let copied = match Location::parse(location) {
-            Ok(location) => connection
-                .backup(schema, &location)
-                .await
-                .map(|()| location),
+            Ok(location) => connection.backup(alias, &location).await.map(|()| location),
             Err(error) => Err(ConnectorError::Location(error)),
         };
         match copied {
             Ok(location) => {
-                let schema = schema.to_string();
+                let alias = alias.to_string();
                 self.outbox
-                    .send(ServerMessage::BackedUp { schema, location })
+                    .send(ServerMessage::BackedUp { alias, location })
                     .await
             }
             Err(error) => {
@@ -366,8 +363,8 @@ impl Session<'_> {
         }
     }
 
-    /// Attaches the database at `location`, as typed, under the schema
-    /// `schema`, with `save` also to the databases of the connection, and
+    /// Attaches the database at `location`, as typed, under the alias
+    /// `alias`, with `save` also to the databases of the connection, and
     /// tells the client the databases of the session; a database refused,
     /// or that cannot be opened, goes as a session error. No switch: the
     /// request comes from the navigator, not from SQL.
@@ -375,14 +372,14 @@ impl Session<'_> {
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        schema: &str,
+        alias: &str,
         location: &str,
         save: bool,
     ) -> Result<(), SessionStopped> {
         let Some(rules) = connection.info().capabilities.files.clone() else {
             return self.outbox.error(None, ErrorDetail::Internal).await;
         };
-        let database = match connections::attachment(&rules, schema, location) {
+        let database = match connections::attachment(&rules, alias, location) {
             Ok(database) => database,
             Err(ConnectionsError::Invalid(detail)) => return self.outbox.error(None, detail).await,
             Err(_) => return self.outbox.error(None, ErrorDetail::Internal).await,
@@ -394,7 +391,7 @@ impl Session<'_> {
             }) => {
                 if save && let Err(detail) = self.save_database(&rules, &database).await {
                     // Not saved: the session goes back to its databases.
-                    let _ = connection.detach(&database.schema).await;
+                    let _ = connection.detach(&database.alias).await;
                     return self.outbox.error(None, detail).await;
                 }
                 self.tell_databases(connection).await
@@ -435,15 +432,15 @@ impl Session<'_> {
         }
     }
 
-    /// Detaches the database of the schema `schema`, and tells the client
+    /// Detaches the database of the alias `alias`, and tells the client
     /// the databases of the session; a failure goes as a session error.
     async fn detach(
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        schema: &str,
+        alias: &str,
     ) -> Result<(), SessionStopped> {
-        match connection.detach(schema).await {
+        match connection.detach(alias).await {
             Ok(()) => self.tell_databases(connection).await,
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(language.flavor));

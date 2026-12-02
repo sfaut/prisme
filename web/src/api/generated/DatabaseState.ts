@@ -9,9 +9,9 @@ import type { Location } from "./Location";
 export type DatabaseState =
   & {
     /**
-     * Name of its schema in the session.
+     * Its name in the session.
      */
-    schema: string;
+    alias: string;
     /**
      * Where the database is.
      */

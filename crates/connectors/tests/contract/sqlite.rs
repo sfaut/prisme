@@ -24,7 +24,7 @@ pub fn fixtures() -> impl Iterator<Item = Sqlite> {
 /// Database `schema` of the file at `path`.
 fn file(schema: &str, path: &Path) -> FileDatabase {
     FileDatabase {
-        schema: schema.to_string(),
+        alias: schema.to_string(),
         location: Location {
             scheme: Scheme::File,
             address: path.to_string_lossy().into_owned(),

@@ -86,7 +86,7 @@ export type ServerMessage =
   }
   | { "type": "batch_done" }
   | { "type": "database"; database: string | null }
-  | { "type": "backed_up"; schema: string; location: Location }
+  | { "type": "backed_up"; alias: string; location: Location }
   | { "type": "transaction"; open: boolean }
   | { "type": "databases"; databases: Array<AttachedDatabase> }
   | {

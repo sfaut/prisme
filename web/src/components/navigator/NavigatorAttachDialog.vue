@@ -1,7 +1,7 @@
 <!--
   Window "Attacher une base", asked by the "⋮" menu of a source that
   attaches databases (`Capabilities.attachments`) in the navigator: the origin of the database
-  (an existing file, or a database in memory), its schema and its location.
+  (an existing file, or a database in memory), its alias and its location.
   "Pour cette session" attaches it to the editor's session until it ends;
   "Dans la connexion" also adds it to the connection, which attaches it to
   every session, without closing this one. A database refused (schema taken,
@@ -66,7 +66,7 @@ const emit = defineEmits<{
    * The user attaches the database: to the session, and with `save` to the
    * connection too.
    */
-  attach: [schema: string, location: string, save: boolean]
+  attach: [alias: string, location: string, save: boolean]
 }>()
 
 /**
@@ -77,7 +77,7 @@ const origin = ref<AttachOrigin>('existing')
 /**
  * Schema typed.
  */
-const schema = ref('')
+const alias = ref('')
 
 /**
  * Location typed, for an existing file.
@@ -87,7 +87,7 @@ const location = ref('')
 // Each opening starts from empty fields.
 watch(source, () => {
   origin.value = 'existing'
-  schema.value = ''
+  alias.value = ''
   location.value = ''
 })
 
@@ -124,7 +124,7 @@ const reservedText = computed(() => {
  * missing or reserved, a location missing.
  */
 const blocker = computed(() => {
-  const name = schema.value.trim()
+  const name = alias.value.trim()
   if (name === '') {
     return 'schema'
   }
@@ -145,7 +145,7 @@ function attach(save: boolean): void {
   }
   const typed = origin.value === 'memory' ? ':memory:' : location.value.trim()
   source.value = null
-  emit('attach', schema.value.trim(), typed, save)
+  emit('attach', alias.value.trim(), typed, save)
 }
 </script>
 
@@ -161,8 +161,8 @@ function attach(save: boolean): void {
       </ui-field>
       <ui-field label="Schéma">
         <ui-input
-          v-model="schema"
-          :maxlength="LENGTHS.schema"
+          v-model="alias"
+          :maxlength="LENGTHS.alias"
           placeholder="archive"
           spellcheck="false"
         />

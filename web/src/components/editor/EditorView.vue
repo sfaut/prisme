@@ -812,7 +812,7 @@ watch(
   () => state.backedUp,
   (copy) => {
     if (copy !== null) {
-      notify(`Base « ${copy.schema} » enregistrée dans ${copy.location.address}`)
+      notify(`Base « ${copy.alias} » enregistrée dans ${copy.location.address}`)
     }
   },
 )

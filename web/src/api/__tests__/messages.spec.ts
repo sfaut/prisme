@@ -111,23 +111,23 @@ describe('messages of the errors', () => {
     expect(describeError({ code: 'too_many_databases', max: 10 })).toBe(
       '10 bases attachées au plus, en plus de la base principale.',
     )
-    expect(describeError({ code: 'duplicate_schema', schema: 'Ventes' })).toBe(
+    expect(describeError({ code: 'duplicate_alias', alias: 'Ventes' })).toBe(
       'Le schéma « Ventes » est donné deux fois (sans tenir compte de la casse).',
     )
-    expect(describeError({ code: 'reserved_schema', schema: 'temp' })).toBe(
+    expect(describeError({ code: 'reserved_alias', alias: 'temp' })).toBe(
       'Le schéma « temp » est réservé par le moteur : choisir un autre nom.',
     )
     expect(
       describeError({
         code: 'location',
-        schema: 'ventes',
+        alias: 'ventes',
         error: { code: 'already_exists', address: '/srv/v.db' },
       }),
     ).toBe(
       `Schéma « ventes » : ${locationMessage({ code: 'already_exists', address: '/srv/v.db' })}`,
     )
     expect(
-      describeError({ code: 'field_length', field: 'schema_name', min: 1, max: 64, length: 0 }),
+      describeError({ code: 'field_length', field: 'alias', min: 1, max: 64, length: 0 }),
     ).toBe('Schéma : entre 1 et 64 caractères, 0 reçus.')
   })
 

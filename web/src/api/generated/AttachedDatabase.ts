@@ -7,9 +7,9 @@ import type { Location } from "./Location";
  */
 export type AttachedDatabase = {
   /**
-   * Name of its schema.
+   * Its name in the session.
    */
-  schema: string;
+  alias: string;
   /**
    * Where it is, for another connection to attach it too; `None` for a
    * database private to this connection (an `ATTACH ':memory:'` written

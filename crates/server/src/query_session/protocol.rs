@@ -27,22 +27,22 @@ pub(crate) enum ClientMessage {
     CancelQuery { query: u32 },
     /// Change the session's current database, like `USE`, without a result to show.
     Use { database: String },
-    /// Copy the database of the schema `schema` (a database in memory) into
-    /// a new file at `location`, as typed: an absolute path, of a file that
-    /// does not exist.
-    Backup { schema: String, location: String },
+    /// Copy the database of alias `alias` (a database in memory) into a new
+    /// file at `location`, as typed: an absolute path, of a file that does
+    /// not exist.
+    Backup { alias: String, location: String },
     /// Attach the database at `location`, as typed (an absolute path, a URL
-    /// or `:memory:`), to the session, under the schema `schema`; with
-    /// `save`, also add it to the databases of the connection.
+    /// or `:memory:`), to the session, under the alias `alias`; with `save`,
+    /// also add it to the databases of the connection.
     Attach {
-        schema: String,
+        alias: String,
         location: String,
         #[serde(default)]
         #[ts(optional, as = "Option<bool>")]
         save: bool,
     },
-    /// Detach the database of the schema `schema` from the session.
-    Detach { schema: String },
+    /// Detach the database of alias `alias` from the session.
+    Detach { alias: String },
 }
 
 /// Request passed to the session by the reading of the client's messages.
@@ -59,21 +59,21 @@ pub(crate) enum SessionRequest {
     Use(String),
     /// Copy a database into a new file.
     Backup {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Location of the file, as typed.
         location: String,
     },
     /// Attach a database.
     Attach {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Location of the database, as typed.
         location: String,
         /// Also add it to the databases of the connection?
         save: bool,
     },
-    /// Detach the database of a schema.
+    /// Detach the database of an alias.
     Detach(String),
 }
 
@@ -229,10 +229,10 @@ pub(crate) enum ServerMessage {
     BatchDone,
     /// Current database of the session, after a successful `use` request.
     Database { database: Option<String> },
-    /// The database of the schema `schema` was copied into the file at
+    /// The database of alias `alias` was copied into the file at
     /// `location`, after a `backup` request; a failure comes as a session
     /// `error`.
-    BackedUp { schema: String, location: Location },
+    BackedUp { alias: String, location: Location },
     /// A transaction opened (`open`) or ended on the session's connection,
     /// at the end of a request, before `batch_done`.
     Transaction { open: bool },

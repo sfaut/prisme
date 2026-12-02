@@ -45,7 +45,7 @@ pub async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsE
         if let Err(error) = locations::of(location.scheme).create(location).await {
             created.discard();
             return Err(ConnectionsError::Invalid(ErrorDetail::Location {
-                schema: database.schema,
+                alias: database.alias,
                 error,
             }));
         }
@@ -74,12 +74,12 @@ mod tests {
                 optimize: false,
                 databases: vec![
                     NewFileDatabase {
-                        schema: "main".to_string(),
+                        alias: "main".to_string(),
                         location: ":memory:".to_string(),
                         create: false,
                     },
                     NewFileDatabase {
-                        schema: "other".to_string(),
+                        alias: "other".to_string(),
                         location: path.to_string_lossy().into_owned(),
                         create: true,
                     },

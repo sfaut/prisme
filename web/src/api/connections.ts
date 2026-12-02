@@ -112,7 +112,7 @@ export function versionWarning(info: SourceInfo): string | null {
 export function unavailableWarning(info: SourceInfo): string | null {
   const unavailable = (info.databases ?? []).flatMap((database) =>
     database.status === 'unavailable'
-      ? [{ schema: database.schema, why: connectMessage(database.failure) }]
+      ? [{ schema: database.alias, why: connectMessage(database.failure) }]
       : [],
   )
   if (unavailable.length === 0) {

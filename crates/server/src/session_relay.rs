@@ -388,19 +388,19 @@ async fn read_messages(
                     break;
                 }
             }
-            Ok(ClientMessage::Backup { schema, location }) => {
-                let request = SessionRequest::Backup { schema, location };
+            Ok(ClientMessage::Backup { alias, location }) => {
+                let request = SessionRequest::Backup { alias, location };
                 if requests.send(request).await.is_err() {
                     break;
                 }
             }
             Ok(ClientMessage::Attach {
-                schema,
+                alias,
                 location,
                 save,
             }) => {
                 let request = SessionRequest::Attach {
-                    schema,
+                    alias,
                     location,
                     save,
                 };
@@ -408,8 +408,8 @@ async fn read_messages(
                     break;
                 }
             }
-            Ok(ClientMessage::Detach { schema }) => {
-                if requests.send(SessionRequest::Detach(schema)).await.is_err() {
+            Ok(ClientMessage::Detach { alias }) => {
+                if requests.send(SessionRequest::Detach(alias)).await.is_err() {
                     break;
                 }
             }

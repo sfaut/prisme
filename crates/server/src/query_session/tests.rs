@@ -1103,7 +1103,7 @@ async fn the_parallel_queries_of_a_sqlite_session_see_its_attached_databases() {
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
             databases: vec![NewFileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 location: main.to_string_lossy().into_owned(),
                 create: false,
             }],
@@ -1172,7 +1172,7 @@ async fn tells_the_databases_of_a_sqlite_session_at_once_and_when_they_change() 
     let schemas: Vec<Value> = databases(&attached)
         .iter()
         .flat_map(|list| list.as_array().unwrap().clone())
-        .map(|database| database["schema"].clone())
+        .map(|database| database["alias"].clone())
         .collect();
     assert_eq!(schemas, [json!("main"), json!("other")]);
     // A read changes nothing: no message.
@@ -1200,7 +1200,7 @@ async fn copies_a_database_of_a_sqlite_session_into_a_file() {
     run_one(&mut socket, "INSERT INTO t VALUES (1), (2)", None).await;
 
     let mut backup = async |location: &str| -> Value {
-        let request = json!({ "type": "backup", "schema": "main", "location": location });
+        let request = json!({ "type": "backup", "alias": "main", "location": location });
         socket
             .send(ClientMessage::Text(request.to_string().into()))
             .await
@@ -1233,7 +1233,7 @@ async fn a_read_only_sqlite_session_copies_its_databases() {
     opened(&mut socket).await;
     let request = json!({
         "type": "backup",
-        "schema": "main",
+        "alias": "main",
         "location": copy.to_string_lossy(),
     });
     socket
@@ -1269,10 +1269,10 @@ async fn attaches_and_detaches_a_database_of_a_sqlite_session() {
             .as_array()
             .unwrap()
             .iter()
-            .map(|database| database["schema"].as_str().unwrap().to_string())
+            .map(|database| database["alias"].as_str().unwrap().to_string())
             .collect()
     };
-    let attached = send(json!({ "type": "attach", "schema": "other", "location": other })).await;
+    let attached = send(json!({ "type": "attach", "alias": "other", "location": other })).await;
     assert_eq!(schemas(&attached), ["main", "other"]);
     assert_eq!(attached["databases"][1]["location"]["scheme"], "file");
     let missing = folder
@@ -1280,14 +1280,13 @@ async fn attaches_and_detaches_a_database_of_a_sqlite_session() {
         .join("missing.db")
         .to_string_lossy()
         .into_owned();
-    for (schema, location) in [("gone", missing.as_str()), ("temp", other.as_str())] {
-        let refused =
-            send(json!({ "type": "attach", "schema": schema, "location": location })).await;
+    for (alias, location) in [("gone", missing.as_str()), ("temp", other.as_str())] {
+        let refused = send(json!({ "type": "attach", "alias": alias, "location": location })).await;
         assert_eq!(refused["type"], "error", "{refused}");
     }
-    let detached = send(json!({ "type": "detach", "schema": "other" })).await;
+    let detached = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(schemas(&detached), ["main"]);
-    let refused = send(json!({ "type": "detach", "schema": "other" })).await;
+    let refused = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(refused["type"], "error", "{refused}");
 }
 
@@ -1299,7 +1298,7 @@ async fn the_parallel_queries_see_a_database_the_navigator_attached() {
     let url = format!("ws://{address}/api/editors/{editor_id}/session");
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
-    let request = json!({ "type": "attach", "schema": "other", "location": other });
+    let request = json!({ "type": "attach", "alias": "other", "location": other });
     socket
         .send(ClientMessage::Text(request.to_string().into()))
         .await
@@ -1326,18 +1325,19 @@ async fn saves_a_database_attached_in_the_connection() {
             .unwrap();
         next_json(&mut socket).await
     };
-    let attach = |schema: &str| json!({ "type": "attach", "schema": schema, "location": other, "save": true });
+    let attach =
+        |alias: &str| json!({ "type": "attach", "alias": alias, "location": other, "save": true });
     assert_eq!(send(attach("other")).await["type"], "databases");
     assert_eq!(send(attach("other_again")).await["type"], "databases");
     // Detached from the session only, it stays in the connection: saved
     // again, whatever its case, it is refused, and detached again from the
     // session.
-    let detached = send(json!({ "type": "detach", "schema": "other" })).await;
+    let detached = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(detached["type"], "databases", "{detached}");
     let refused = send(attach("OTHER")).await;
     assert_eq!(refused["type"], "error", "{refused}");
-    assert_eq!(refused["detail"]["code"], "duplicate_schema", "{refused}");
-    let detached = send(json!({ "type": "detach", "schema": "OTHER" })).await;
+    assert_eq!(refused["detail"]["code"], "duplicate_alias", "{refused}");
+    let detached = send(json!({ "type": "detach", "alias": "OTHER" })).await;
     assert_eq!(detached["type"], "error", "{detached}");
 
     // The connection holds the databases saved, in their order.
@@ -1361,7 +1361,7 @@ async fn saves_a_database_attached_in_the_connection() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|database| database["schema"].as_str().unwrap())
+        .map(|database| database["alias"].as_str().unwrap())
         .collect();
     assert_eq!(schemas, ["main", "other", "other_again"]);
 }

@@ -104,6 +104,10 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         )),
         M::up(include_str!("../migrations/0046_editors_name_required.sql")),
         M::up(include_str!("../migrations/0047_editors_rebuilt.sql")).foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/0048_connection_files_alias.sql"
+        ))
+        .foreign_key_check(),
     ])
 });
 

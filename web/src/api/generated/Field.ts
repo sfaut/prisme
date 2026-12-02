@@ -23,4 +23,4 @@ export type Field =
   | "remote_download_timeout_minutes"
   | "remote_max_mebibytes"
   | "remote_cache_days"
-  | "schema_name";
+  | "alias";

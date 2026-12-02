@@ -153,14 +153,15 @@ pub struct FilesSettings {
     pub optimize: bool,
 }
 
-/// Database of a source held in files: its schema in the sessions, and where
+/// Database of a source held in files: its alias in the sessions, and where
 /// it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct FileDatabase {
-    /// Name of its schema in the sessions: `main` for the main database, the
-    /// name of its `ATTACH` for another one.
-    pub schema: String,
+    /// Its name in the sessions (`FilesRules::main_name` for the main
+    /// database, the alias of its `ATTACH … AS` for another one): a schema in
+    /// SQLite, a catalog in DuckDB.
+    pub alias: String,
     /// Where the database is.
     pub location: Location,
 }
@@ -331,8 +332,8 @@ pub struct SourceInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct AttachedDatabase {
-    /// Name of its schema.
-    pub schema: String,
+    /// Its name in the session.
+    pub alias: String,
     /// Where it is, for another connection to attach it too; `None` for a
     /// database private to this connection (an `ATTACH ':memory:'` written
     /// in SQL).
@@ -344,8 +345,8 @@ pub struct AttachedDatabase {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct DatabaseState {
-    /// Name of its schema in the session.
-    pub schema: String,
+    /// Its name in the session.
+    pub alias: String,
     /// Where the database is.
     pub location: Location,
     /// Is it open, or why not.
@@ -525,9 +526,9 @@ pub trait Session: Send {
         Box::pin(async { Err(ConnectorError::Unsupported("attaching a database")) })
     }
 
-    /// Detaches the database of the schema `schema` from the session. Only
-    /// for an engine with `Capabilities::attachments`.
-    fn detach<'a>(&'a mut self, _schema: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
+    /// Detaches the database of alias `alias` from the session. Only for an
+    /// engine with `Capabilities::attachments`.
+    fn detach<'a>(&'a mut self, _alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
         Box::pin(async { Err(ConnectorError::Unsupported("detaching a database")) })
     }
 
@@ -543,12 +544,12 @@ pub trait Session: Send {
         })
     }
 
-    /// Copies the database of the schema `schema` into a new file at
+    /// Copies the database of alias `alias` into a new file at
     /// `location`, which must not exist (a database in memory saved). Only
     /// for an engine with `Capabilities::attachments`.
     fn backup<'a>(
         &'a mut self,
-        _schema: &'a str,
+        _alias: &'a str,
         _location: &'a Location,
     ) -> BoxFuture<'a, Result<(), ConnectorError>> {
         Box::pin(async { Err(ConnectorError::Unsupported("copying a database")) })

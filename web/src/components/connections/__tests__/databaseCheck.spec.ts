@@ -9,19 +9,19 @@ import { checkOf, reviewText, stateOf } from '../databaseCheck'
  * Input of the database `schema` at `location`.
  */
 function input(
-  schema: string,
+  alias: string,
   origin: DatabaseInput['origin'],
   location = 'D:\\data\\v.db',
 ): DatabaseInput {
-  return { schema, origin, location, saved: false, removed: false }
+  return { alias, origin, location, saved: false, removed: false }
 }
 
 /**
  * State of an open database of 2 ko, in journal `wal`.
  */
-function open(schema: string, read_only = false): DatabaseState {
+function open(alias: string, read_only = false): DatabaseState {
   return {
-    schema,
+    alias,
     location: { scheme: 'file', address: 'D:\\data\\v.db' },
     status: 'open',
     bytes: 2048,
@@ -33,9 +33,9 @@ function open(schema: string, read_only = false): DatabaseState {
 /**
  * State of a database whose file is missing.
  */
-function missing(schema: string, scheme: 'file' | 'https' = 'file'): DatabaseState {
+function missing(alias: string, scheme: 'file' | 'https' = 'file'): DatabaseState {
   return {
-    schema,
+    alias,
     location: { scheme, address: 'D:\\data\\v.db' },
     status: 'unavailable',
     failure: { reason: 'file_not_found', location: 'D:\\data\\v.db' },
@@ -45,7 +45,7 @@ function missing(schema: string, scheme: 'file' | 'https' = 'file'): DatabaseSta
 describe('databaseCheck', () => {
   it('finds the state of a database by its rank', () => {
     const states = [open('main'), open('Ref')]
-    expect(stateOf(states, 1)?.schema).toBe('Ref')
+    expect(stateOf(states, 1)?.alias).toBe('Ref')
     expect(stateOf(states, 2)).toBeUndefined()
   })
 
@@ -94,7 +94,7 @@ describe('databaseCheck', () => {
 
   it('quotes any other failure', () => {
     const state: DatabaseState = {
-      schema: 'ref',
+      alias: 'ref',
       location: { scheme: 'file', address: 'D:\\data\\v.db' },
       status: 'unavailable',
       failure: {

@@ -99,15 +99,15 @@ impl fmt::Display for Received<'_> {
             Some(ClientMessage::Cancel) => f.write_str("cancel"),
             Some(ClientMessage::CancelQuery { query }) => write!(f, "cancel_query, query {query}"),
             Some(ClientMessage::Use { .. }) => f.write_str("use"),
-            Some(ClientMessage::Backup { schema, .. }) => write!(f, "backup, schema {schema}"),
-            Some(ClientMessage::Attach { schema, save, .. }) => {
-                write!(f, "attach, schema {schema}")?;
+            Some(ClientMessage::Backup { alias, .. }) => write!(f, "backup, alias {alias}"),
+            Some(ClientMessage::Attach { alias, save, .. }) => {
+                write!(f, "attach, alias {alias}")?;
                 if *save {
                     f.write_str(", saved in the connection")?;
                 }
                 Ok(())
             }
-            Some(ClientMessage::Detach { schema }) => write!(f, "detach, schema {schema}"),
+            Some(ClientMessage::Detach { alias }) => write!(f, "detach, alias {alias}"),
         }
     }
 }
@@ -172,7 +172,7 @@ impl fmt::Display for Sent<'_> {
             ServerMessage::Database { .. } => f.write_str("database"),
             ServerMessage::Transaction { open: true } => f.write_str("transaction, open"),
             ServerMessage::Transaction { open: false } => f.write_str("transaction, ended"),
-            ServerMessage::BackedUp { schema, .. } => write!(f, "backed_up, schema {schema}"),
+            ServerMessage::BackedUp { alias, .. } => write!(f, "backed_up, alias {alias}"),
             ServerMessage::Databases { databases } => {
                 write!(
                     f,

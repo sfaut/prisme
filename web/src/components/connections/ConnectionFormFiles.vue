@@ -11,7 +11,7 @@
 
   The main database (named by its engine) comes from an existing file, a new file
   created empty when the connection is saved, or memory: empty at each
-  session, lost when it closes. Each attached database has its schema, its
+  session, lost when it closes. Each attached database has its alias, its
   origin and its location; every one attaches at each opening of a session.
   An attached database of the saved connection that is removed stays struck
   through, its file left on the disk, and "Rétablir" brings it back until
@@ -175,7 +175,7 @@ const kept = computed(() => attached.value.filter((database) => !database.remove
  */
 function attach(): void {
   form.value.databases.push({
-    schema: '',
+    alias: '',
     origin: 'existing',
     location: '',
     saved: false,
@@ -314,7 +314,7 @@ function restore(index: number): void {
         <div v-if="database.removed" class="flex items-center gap-3 px-4 py-3">
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <div class="flex min-w-0 items-center gap-2 text-fg-secondary">
-              <span class="font-mono line-through">{{ database.schema }}</span>
+              <span class="font-mono line-through">{{ database.alias }}</span>
               <connection-scheme-badge
                 v-if="schemeOfInput(database)"
                 :scheme="schemeOfInput(database)!"
@@ -338,8 +338,8 @@ function restore(index: number): void {
         </div>
         <div v-else class="flex items-center gap-3 px-4 py-3">
           <ui-input
-            v-model="database.schema"
-            :maxlength="LENGTHS.schema"
+            v-model="database.alias"
+            :maxlength="LENGTHS.alias"
             placeholder="schéma"
             spellcheck="false"
             :aria-label="`Schéma de la base attachée ${index + 1}`"
@@ -371,7 +371,7 @@ function restore(index: number): void {
           <ui-button
             :icon="Trash2"
             variant="ghost"
-            :aria-label="`Retirer la base attachée ${database.schema || index + 1}`"
+            :aria-label="`Retirer la base attachée ${database.alias || index + 1}`"
             @click="remove(index)"
           />
         </div>

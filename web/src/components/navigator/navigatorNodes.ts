@@ -68,12 +68,12 @@ export type DatabaseLocations = ReadonlyMap<string, Location | null>
 /**
  * Locations of databases, by schema in lowercase.
  *
- * @param databases Databases, each with its schema and its location.
+ * @param databases Databases, each with its alias and its location.
  */
 export function locationsByName(
-  databases: { schema: string; location: Location | null }[],
+  databases: { alias: string; location: Location | null }[],
 ): DatabaseLocations {
-  return new Map(databases.map(({ schema, location }) => [schema.toLowerCase(), location]))
+  return new Map(databases.map(({ alias, location }) => [alias.toLowerCase(), location]))
 }
 
 /**

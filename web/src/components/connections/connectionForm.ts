@@ -44,9 +44,10 @@ export type DatabaseOrigin = 'existing' | 'new' | 'memory'
  */
 export interface DatabaseInput {
   /**
-   * Name of its schema in the sessions: `main` for the first one.
+   * Its alias in the sessions; that of the first one, the main database,
+   * is given by its engine (`FilesRules.main_name`).
    */
-  schema: string
+  alias: string
   /**
    * Where it comes from.
    */
@@ -94,7 +95,7 @@ export const LENGTHS = {
   username: 80,
   databaseName: 64,
   initSql: 4000,
-  schema: 64,
+  alias: 64,
   location: 2048,
 } as const
 
@@ -121,7 +122,7 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     init_sql: '',
     session_timeout_minutes: 5,
     show_system_schemas: true,
-    databases: [{ schema: '', origin: 'existing', location: '', saved: false, removed: false }],
+    databases: [{ alias: '', origin: 'existing', location: '', saved: false, removed: false }],
     optimize: false,
   }
 }
@@ -138,11 +139,11 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
   const { host, port, username, database_name } = settings.family === 'server' ? settings : empty
   const databases: DatabaseInput[] =
     settings.family === 'files'
-      ? settings.databases.map(({ schema, location }) =>
+      ? settings.databases.map(({ alias, location }) =>
           location.scheme === 'memory'
-            ? { schema, origin: 'memory', location: '', saved: true, removed: false }
+            ? { alias, origin: 'memory', location: '', saved: true, removed: false }
             : {
-                schema,
+                alias,
                 origin: 'existing',
                 location: location.address,
                 saved: true,
@@ -174,8 +175,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
  */
 function databaseOf(input: DatabaseInput): NewFileDatabase {
   return input.origin === 'memory'
-    ? { schema: input.schema, location: ':memory:' }
-    : { schema: input.schema, location: input.location, create: input.origin === 'new' }
+    ? { alias: input.alias, location: ':memory:' }
+    : { alias: input.alias, location: input.location, create: input.origin === 'new' }
 }
 
 /**
@@ -233,7 +234,7 @@ function sameDatabases(left: DatabaseInput[], right: DatabaseInput[]): boolean {
     left.every(
       (database, index) =>
         database.removed === right[index]!.removed &&
-        database.schema === right[index]!.schema &&
+        database.alias === right[index]!.alias &&
         database.origin === right[index]!.origin &&
         (database.origin === 'memory' || database.location === right[index]!.location),
     )

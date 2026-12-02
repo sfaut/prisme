@@ -30,7 +30,7 @@ pub fn memory_connection() -> NewConnection {
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
             databases: vec![NewFileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 location: ":memory:".to_string(),
                 create: false,
             }],
@@ -47,7 +47,7 @@ pub fn files_connection(folder: &Path) -> NewConnection {
     let main = folder.join("main.db");
     rusqlite::Connection::open(&main).unwrap();
     let database = |schema: &str, location: String| NewFileDatabase {
-        schema: schema.to_string(),
+        alias: schema.to_string(),
         location,
         create: false,
     };

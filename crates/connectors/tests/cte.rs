@@ -198,7 +198,7 @@ async fn sqlite_reads_back_the_cte() {
         settings: Settings::Files(FilesSettings {
             optimize: false,
             databases: vec![FileDatabase {
-                schema: MAIN_SCHEMA.to_string(),
+                alias: MAIN_SCHEMA.to_string(),
                 location: Location {
                     scheme: Scheme::File,
                     address: main.to_string_lossy().into_owned(),

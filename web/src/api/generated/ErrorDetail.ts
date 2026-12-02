@@ -82,25 +82,25 @@ export type ErrorDetail =
     max: number;
   }
   | {
-    "code": "duplicate_schema";
+    "code": "duplicate_alias";
     /**
-     * Name given twice.
+     * Alias given twice.
      */
-    schema: string;
+    alias: string;
   }
   | {
-    "code": "reserved_schema";
+    "code": "reserved_alias";
     /**
-     * Name refused.
+     * Alias refused.
      */
-    schema: string;
+    alias: string;
   }
   | {
     "code": "location";
     /**
-     * Schema of the database.
+     * Alias of the database.
      */
-    schema: string;
+    alias: string;
     /**
      * Why the location is refused.
      */

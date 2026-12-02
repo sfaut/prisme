@@ -279,7 +279,7 @@ pub async fn lists_the_attached_databases(fixture: &impl Fixture) {
                         .databases
                         .iter()
                         .map(|database| AttachedDatabase {
-                            schema: database.schema.clone(),
+                            alias: database.alias.clone(),
                             location: Some(database.location.clone()),
                         })
                         .collect();

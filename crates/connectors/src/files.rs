@@ -151,10 +151,10 @@ impl KnownDatabases {
                 .filter_map(|state| {
                     let (_, file) = listed
                         .iter()
-                        .find(|(name, _)| name.eq_ignore_ascii_case(&state.schema))?;
+                        .find(|(name, _)| name.eq_ignore_ascii_case(&state.alias))?;
                     Some(Known {
                         database: FileDatabase {
-                            schema: state.schema.clone(),
+                            alias: state.alias.clone(),
                             location: state.location.clone(),
                         },
                         file: file.clone(),
@@ -168,7 +168,7 @@ impl KnownDatabases {
     pub fn location(&self, name: &str) -> Option<&Location> {
         self.0
             .iter()
-            .find(|known| known.database.schema.eq_ignore_ascii_case(name))
+            .find(|known| known.database.alias.eq_ignore_ascii_case(name))
             .map(|known| &known.database.location)
     }
 
@@ -179,9 +179,9 @@ impl KnownDatabases {
     pub fn attached(&self, listed: Vec<(String, String)>) -> Vec<AttachedDatabase> {
         listed
             .into_iter()
-            .map(|(schema, file)| {
+            .map(|(alias, file)| {
                 let own = self.0.iter().find(|known| {
-                    known.database.schema.eq_ignore_ascii_case(&schema) && known.file == file
+                    known.database.alias.eq_ignore_ascii_case(&alias) && known.file == file
                 });
                 let location = match own {
                     Some(known) => Some(known.database.location.clone()),
@@ -191,7 +191,7 @@ impl KnownDatabases {
                         address: file,
                     }),
                 };
-                AttachedDatabase { schema, location }
+                AttachedDatabase { alias, location }
             })
             .collect()
     }
@@ -217,7 +217,7 @@ pub async fn attach<E: FileEngine>(
         .run(move |connection| Ok(E::attach(connection, &planned, &key)))
         .await?;
     let state = DatabaseState {
-        schema: database.schema.clone(),
+        alias: database.alias.clone(),
         location: database.location.clone(),
         status,
     };
@@ -245,7 +245,7 @@ pub async fn detach<E: FileEngine>(
         .await?;
     known
         .0
-        .retain(|known| !known.database.schema.eq_ignore_ascii_case(name));
+        .retain(|known| !known.database.alias.eq_ignore_ascii_case(name));
     Ok(())
 }
 
@@ -342,9 +342,9 @@ where
 mod tests {
     use super::*;
 
-    fn open(schema: &str, scheme: Scheme, address: &str) -> DatabaseState {
+    fn open(alias: &str, scheme: Scheme, address: &str) -> DatabaseState {
         DatabaseState {
-            schema: schema.to_string(),
+            alias: alias.to_string(),
             location: Location {
                 scheme,
                 address: address.to_string(),

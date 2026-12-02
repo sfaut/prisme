@@ -92,13 +92,13 @@ pub(super) fn prepare(
     let main_state = state(connection, MAIN_SCHEMA)
         .map_err(|error| ConnectorError::Connect(opening(&main.location, &error)))?;
     let mut databases = vec![DatabaseState {
-        schema: main.schema.clone(),
+        alias: main.alias.clone(),
         location: main.location.clone(),
         status: main_state,
     }];
     for database in planned {
         databases.push(DatabaseState {
-            schema: database.database.schema.clone(),
+            alias: database.database.alias.clone(),
             location: database.database.location.clone(),
             status: attach(connection, database, key),
         });
@@ -126,7 +126,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
             };
         }
     };
-    let schema = database.database.schema.as_str();
+    let schema = database.database.alias.as_str();
     let location = &database.database.location;
     let name = file_name(local, schema, key);
     let sql = "ATTACH ?1 AS ?2";

@@ -63,8 +63,9 @@ pub enum Field {
     RemoteMaxMebibytes,
     /// Days after which an unused copy of a remote file is deleted.
     RemoteCacheDays,
-    /// Name of the schema of a database of a source held in files.
-    SchemaName,
+    /// Alias of a database of a source held in files, its name in the
+    /// sessions.
+    Alias,
 }
 
 impl fmt::Display for Field {
@@ -144,25 +145,25 @@ pub enum ErrorDetail {
         /// Databases attached at most.
         max: u32,
     },
-    /// A name of schema given twice in a connection, whatever its case.
-    #[error("schema {schema}: given twice")]
-    DuplicateSchema {
-        /// Name given twice.
-        schema: String,
+    /// An alias given twice in a connection, as its engine compares them.
+    #[error("alias {alias}: given twice")]
+    DuplicateAlias {
+        /// Alias given twice.
+        alias: String,
     },
-    /// A name of schema the engine keeps for itself: `temp`, or `main` for
-    /// an attached database.
-    #[error("schema {schema}: reserved by the engine")]
-    ReservedSchema {
-        /// Name refused.
-        schema: String,
+    /// An alias the engine keeps for itself (`FilesRules`): that of the main
+    /// database for an attached one, or a reserved name.
+    #[error("alias {alias}: reserved by the engine")]
+    ReservedAlias {
+        /// Alias refused.
+        alias: String,
     },
     /// The location of a database refused, or where an empty database could
     /// not be created.
-    #[error("schema {schema}: {error}")]
+    #[error("alias {alias}: {error}")]
     Location {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Why the location is refused.
         error: LocationError,
     },

@@ -205,8 +205,8 @@ describe('applyMessage', () => {
     const state = readyState()
     expect(state.databases).toBeNull()
     const databases = [
-      { schema: 'main', location: { scheme: 'memory' as const, address: '' } },
-      { schema: 'scratch', location: null },
+      { alias: 'main', location: { scheme: 'memory' as const, address: '' } },
+      { alias: 'scratch', location: null },
     ]
     applyMessage(state, { type: 'databases', databases })
     expect(state.databases).toEqual(databases)
@@ -217,8 +217,8 @@ describe('applyMessage', () => {
     const state = readyState()
     expect(state.backedUp).toBeNull()
     const location = { scheme: 'file' as const, address: 'D:/data/copie.db' }
-    applyMessage(state, { type: 'backed_up', schema: 'main', location })
-    expect(state.backedUp).toEqual({ schema: 'main', location })
+    applyMessage(state, { type: 'backed_up', alias: 'main', location })
+    expect(state.backedUp).toEqual({ alias: 'main', location })
     expect(state.status).toBe('ready')
   })
 

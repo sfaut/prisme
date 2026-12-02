@@ -309,7 +309,7 @@ const summary = computed(() => {
   const settings =
     ENGINE_FAMILIES[input.engine] === 'files'
       ? (checked.value === null ? input.databases : []).map((database) => ({
-          label: database.schema || '(sans schéma)',
+          label: database.alias || '(sans schéma)',
           value:
             database.origin === 'memory'
               ? 'en mémoire'
@@ -530,7 +530,7 @@ async function nameMainDatabase(form: Form): Promise<void> {
     return
   }
   try {
-    main.schema = filesRulesOf(await fetchEngines(), form.engine)?.main_name ?? ''
+    main.alias = filesRulesOf(await fetchEngines(), form.engine)?.main_name ?? ''
   } catch {
     // Server unreachable: the creation goes on, the server names it.
   }

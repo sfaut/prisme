@@ -67,7 +67,7 @@ const DATABASE_NAME_MAX_LENGTH: usize = 64;
 
 /// Maximum length of the name of a schema of a source held in files, in
 /// characters (`connection_files`).
-const SCHEMA_NAME_MAX_LENGTH: usize = 64;
+const ALIAS_MAX_LENGTH: usize = 64;
 
 /// Maximum length of the on-connect queries, in characters.
 const INIT_SQL_MAX_LENGTH: usize = 4000;
@@ -147,8 +147,9 @@ pub struct NewFilesSettings {
 #[derive(Deserialize, TS)]
 #[ts(export)]
 pub struct NewFileDatabase {
-    /// Name of its schema in the sessions: `main` for the first one.
-    pub schema: String,
+    /// Its alias in the sessions; that of the first one, the main
+    /// database, is given by its engine (`FilesRules::main_name`).
+    pub alias: String,
     /// Location as typed: absolute path, URL, or `:memory:`.
     pub location: String,
     /// Is an empty database to be created there when the connection is
@@ -383,28 +384,28 @@ impl NewFilesSettings {
             // The first database is the main one, named by its engine
             // whatever the input says.
             let main = position == 0;
-            let schema = if main {
+            let alias = if main {
                 rules.main_name.as_str()
             } else {
-                database.schema.trim()
+                database.alias.trim()
             };
-            check_length(Field::SchemaName, schema, 1, SCHEMA_NAME_MAX_LENGTH)?;
-            if !main && (rules.is_main(schema) || rules.is_reserved(schema)) {
-                return invalid(ErrorDetail::ReservedSchema {
-                    schema: schema.to_string(),
+            check_length(Field::Alias, alias, 1, ALIAS_MAX_LENGTH)?;
+            if !main && (rules.is_main(alias) || rules.is_reserved(alias)) {
+                return invalid(ErrorDetail::ReservedAlias {
+                    alias: alias.to_string(),
                 });
             }
             if read
                 .iter()
-                .any(|(other, _)| rules.same_name(&other.schema, schema))
+                .any(|(other, _)| rules.same_name(&other.alias, alias))
             {
-                return invalid(ErrorDetail::DuplicateSchema {
-                    schema: schema.to_string(),
+                return invalid(ErrorDetail::DuplicateAlias {
+                    alias: alias.to_string(),
                 });
             }
             let location_error = |error| {
                 ConnectionsError::Invalid(ErrorDetail::Location {
-                    schema: schema.to_string(),
+                    alias: alias.to_string(),
                     error,
                 })
             };
@@ -416,7 +417,7 @@ impl NewFilesSettings {
             }
             read.push((
                 FileDatabase {
-                    schema: schema.to_string(),
+                    alias: alias.to_string(),
                     location,
                 },
                 database.create,
@@ -431,28 +432,28 @@ impl NewFilesSettings {
 
 /// Database to attach to a session from the navigator, as typed: checked
 /// as an attached database of `connection_files` by the rules of its engine
-/// (name of its schema, those of the main database and the reserved ones
+/// (name of its alias, those of the main database and the reserved ones
 /// refused), its location read.
 pub fn attachment(
     rules: &FilesRules,
-    schema: &str,
+    alias: &str,
     location: &str,
 ) -> Result<FileDatabase, ConnectionsError> {
-    let schema = schema.trim();
-    check_length(Field::SchemaName, schema, 1, SCHEMA_NAME_MAX_LENGTH)?;
-    if rules.is_main(schema) || rules.is_reserved(schema) {
-        return Err(ConnectionsError::Invalid(ErrorDetail::ReservedSchema {
-            schema: schema.to_string(),
+    let alias = alias.trim();
+    check_length(Field::Alias, alias, 1, ALIAS_MAX_LENGTH)?;
+    if rules.is_main(alias) || rules.is_reserved(alias) {
+        return Err(ConnectionsError::Invalid(ErrorDetail::ReservedAlias {
+            alias: alias.to_string(),
         }));
     }
     let location = Location::parse(location).map_err(|error| {
         ConnectionsError::Invalid(ErrorDetail::Location {
-            schema: schema.to_string(),
+            alias: alias.to_string(),
             error,
         })
     })?;
     Ok(FileDatabase {
-        schema: schema.to_string(),
+        alias: alias.to_string(),
         location,
     })
 }
@@ -621,12 +622,12 @@ fn insert_files(
 ) -> Result<(), ConnectionsError> {
     for (position, (database, _)) in files.databases(engine)?.into_iter().enumerate() {
         db.execute(
-            "INSERT INTO connection_files (connection_id, position, schema_name, scheme, location)
+            "INSERT INTO connection_files (connection_id, position, alias, scheme, location)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
                 id,
                 u32::try_from(position).unwrap_or(u32::MAX),
-                database.schema,
+                database.alias,
                 database.location.scheme.key(),
                 database.location.address,
             ],
@@ -676,19 +677,19 @@ pub fn append_file(
     }
     if saved
         .iter()
-        .any(|other| rules.same_name(&other.schema, &database.schema))
+        .any(|other| rules.same_name(&other.alias, &database.alias))
     {
-        return Err(ConnectionsError::Invalid(ErrorDetail::DuplicateSchema {
-            schema: database.schema.clone(),
+        return Err(ConnectionsError::Invalid(ErrorDetail::DuplicateAlias {
+            alias: database.alias.clone(),
         }));
     }
     db.execute(
-        "INSERT INTO connection_files (connection_id, position, schema_name, scheme, location)
+        "INSERT INTO connection_files (connection_id, position, alias, scheme, location)
          VALUES (?1, ?2, ?3, ?4, ?5)",
         params![
             id,
             u32::try_from(saved.len()).unwrap_or(u32::MAX),
-            database.schema,
+            database.alias,
             database.location.scheme.key(),
             database.location.address,
         ],
@@ -808,7 +809,7 @@ fn files_of(
     only: Option<i64>,
 ) -> rusqlite::Result<BTreeMap<i64, Vec<FileDatabase>>> {
     let mut statement = db.prepare(
-        "SELECT f.connection_id, f.schema_name, f.scheme, f.location
+        "SELECT f.connection_id, f.alias, f.scheme, f.location
          FROM connection_files f JOIN connections c ON c.id = f.connection_id
          WHERE c.user_id = ?1 AND (?2 IS NULL OR c.id = ?2)
          ORDER BY f.connection_id, f.position",
@@ -817,7 +818,7 @@ fn files_of(
         Ok((
             row.get::<_, i64>(0)?,
             FileDatabase {
-                schema: row.get(1)?,
+                alias: row.get(1)?,
                 location: Location {
                     scheme: scheme_at(row, 2)?,
                     address: row.get(3)?,
@@ -1448,7 +1449,7 @@ mod tests {
                 databases: databases
                     .iter()
                     .map(|(schema, location)| NewFileDatabase {
-                        schema: (*schema).to_string(),
+                        alias: (*schema).to_string(),
                         location: (*location).to_string(),
                         create: false,
                     })
@@ -1504,7 +1505,7 @@ mod tests {
             .iter()
             .map(|database| {
                 (
-                    database.schema.as_str(),
+                    database.alias.as_str(),
                     database.location.scheme,
                     database.location.address.as_str(),
                 )
@@ -1586,14 +1587,14 @@ mod tests {
             .unwrap()
             .remove(&id)
             .unwrap();
-        assert_eq!(saved[0].schema, "main");
+        assert_eq!(saved[0].alias, "main");
         assert_eq!(
             refusal(&files_connection(
                 "f",
                 &[("main", ":memory:"), ("Temp", ":memory:")]
             )),
-            ErrorDetail::ReservedSchema {
-                schema: "Temp".to_string()
+            ErrorDetail::ReservedAlias {
+                alias: "Temp".to_string()
             }
         );
         assert_eq!(
@@ -1601,8 +1602,8 @@ mod tests {
                 "f",
                 &[("main", ":memory:"), ("a", ":memory:"), ("A", ":memory:")]
             )),
-            ErrorDetail::DuplicateSchema {
-                schema: "A".to_string()
+            ErrorDetail::DuplicateAlias {
+                alias: "A".to_string()
             }
         );
         let attached_max = files_rules(Engine::Sqlite).unwrap().attached_max;
@@ -1660,7 +1661,7 @@ mod tests {
                 &attachment(&rules, "OTHER", ":memory:").unwrap()
             ),
             Err(ConnectionsError::Invalid(
-                ErrorDetail::DuplicateSchema { .. }
+                ErrorDetail::DuplicateAlias { .. }
             ))
         ));
         assert!(!append_file(&db, user_id, id + 1, &rules, &other).unwrap());
@@ -1670,19 +1671,17 @@ mod tests {
             .unwrap();
         let schemas: Vec<&str> = saved
             .iter()
-            .map(|database| database.schema.as_str())
+            .map(|database| database.alias.as_str())
             .collect();
         assert_eq!(schemas, ["main", "other"]);
         assert_eq!(
-            attachment(&rules, " other ", ":memory:").unwrap().schema,
+            attachment(&rules, " other ", ":memory:").unwrap().alias,
             "other"
         );
         for schema in ["Main", "temp"] {
             assert!(matches!(
                 attachment(&rules, schema, ":memory:"),
-                Err(ConnectionsError::Invalid(
-                    ErrorDetail::ReservedSchema { .. }
-                ))
+                Err(ConnectionsError::Invalid(ErrorDetail::ReservedAlias { .. }))
             ));
         }
         assert!(matches!(

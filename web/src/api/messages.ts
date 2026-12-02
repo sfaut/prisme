@@ -48,7 +48,7 @@ const FIELD_LABELS: Record<Field, string> = {
   remote_download_timeout_minutes: 'Durée d’un téléchargement',
   remote_max_mebibytes: 'Taille la plus grande',
   remote_cache_days: 'Copies inutilisées',
-  schema_name: 'Schéma',
+  alias: 'Schéma',
 }
 
 /**
@@ -236,12 +236,12 @@ export function describe(detail: ErrorDetail): string {
       return 'La base principale est requise.'
     case 'too_many_databases':
       return `${number(detail.max)} bases attachées au plus, en plus de la base principale.`
-    case 'duplicate_schema':
-      return `Le schéma « ${detail.schema} » est donné deux fois (sans tenir compte de la casse).`
-    case 'reserved_schema':
-      return `Le schéma « ${detail.schema} » est réservé par le moteur : choisir un autre nom.`
+    case 'duplicate_alias':
+      return `Le schéma « ${detail.alias} » est donné deux fois (sans tenir compte de la casse).`
+    case 'reserved_alias':
+      return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
     case 'location':
-      return `Schéma « ${detail.schema} » : ${locationMessage(detail.error)}`
+      return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
     case 'init_sql_not_understood':
       return `À la connexion : Prisme ne comprend pas la requête « ${detail.statement} ».`
     case 'init_sql_global_setting':

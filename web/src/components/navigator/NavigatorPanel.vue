@@ -526,7 +526,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   const attached = !isTakenName(rules, node.schema)
   const saved =
     connection.settings.family === 'files' &&
-    connection.settings.databases.some((database) => sameName(rules, database.schema, node.schema))
+    connection.settings.databases.some((database) => sameName(rules, database.alias, node.schema))
   const items: MenuItem[] = []
   if (node.pill === 'memdb' || node.pill === 'memory') {
     items.push({

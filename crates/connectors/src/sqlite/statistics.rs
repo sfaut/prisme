@@ -84,7 +84,7 @@ mod tests {
     /// Database of schema `schema` at `location`.
     fn database(schema: &str, scheme: Scheme, address: &str) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: schema.to_string(),
             location: Location {
                 scheme,
                 address: address.to_string(),

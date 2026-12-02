@@ -1,6 +1,6 @@
 <!--
   Result of the test of a source held in files, database by database, at
-  the "Vérification" step of a creation: each database with its schema, the
+  the "Vérification" step of a creation: each database with its alias, the
   protocol and the location of its file, then its state (`databaseCheck.ts`)
   and the fixes it offers. "Le créer" turns a missing file into a new one,
   created empty at saving; "L’ouvrir tel quel" turns a new file that exists
@@ -92,7 +92,7 @@ function apply(index: number, fix: DatabaseFix): void {
   <ui-setting-list title="Bases">
     <div
       v-for="({ database, check, scheme }, index) in rows"
-      :key="`${index}-${database.schema}`"
+      :key="`${index}-${database.alias}`"
       class="flex items-start gap-3 px-4 py-3"
     >
       <component
@@ -103,7 +103,7 @@ function apply(index: number, fix: DatabaseFix): void {
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex min-w-0 items-center gap-2">
-          <span class="font-mono font-medium text-fg-strong">{{ database.schema }}</span>
+          <span class="font-mono font-medium text-fg-strong">{{ database.alias }}</span>
           <connection-scheme-badge v-if="scheme" :scheme="scheme" />
           <span
             v-if="database.origin !== 'memory'"

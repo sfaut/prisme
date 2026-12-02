@@ -417,7 +417,7 @@ mod tests {
     /// Database `schema` of the file at `path`.
     fn file(schema: &str, path: &Path) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: schema.to_string(),
             location: Location {
                 scheme: Scheme::File,
                 address: path.to_string_lossy().into_owned(),
@@ -428,7 +428,7 @@ mod tests {
     /// Database `schema` in memory.
     fn memory(schema: &str) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: schema.to_string(),
             location: Location {
                 scheme: Scheme::Memory,
                 address: String::new(),
@@ -511,7 +511,7 @@ mod tests {
         let statuses: Vec<(&str, &DatabaseStatus)> = info
             .databases
             .iter()
-            .map(|state| (state.schema.as_str(), &state.status))
+            .map(|state| (state.alias.as_str(), &state.status))
             .collect();
         assert_eq!(statuses[0], ("main", &open(0, "delete")));
         assert_eq!(statuses[1], ("other", &open(8192, "delete")));
@@ -615,7 +615,7 @@ mod tests {
         let states: Vec<_> = info
             .databases
             .iter()
-            .map(|state| (state.schema.as_str(), &state.location, &state.status))
+            .map(|state| (state.alias.as_str(), &state.location, &state.status))
             .collect();
         assert!(matches!(
             states[0],
@@ -727,7 +727,7 @@ mod tests {
         let address = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let remote = FileDatabase {
-            schema: "remote".to_string(),
+            alias: "remote".to_string(),
             location: Location::parse(&format!("http://{address}/r.db")).unwrap(),
         };
         // A file attached to a main database in memory is read from the disk.
@@ -769,7 +769,7 @@ mod tests {
         // The main database itself can be remote.
         if let Settings::Files(files) = &mut target.settings {
             files.databases = vec![FileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 ..remote
             }];
         }
@@ -970,10 +970,10 @@ mod tests {
         let listed = |databases: Vec<AttachedDatabase>| -> Vec<(String, Option<Location>)> {
             databases
                 .into_iter()
-                .map(|database| (database.schema, database.location))
+                .map(|database| (database.alias, database.location))
                 .collect()
         };
-        let at = |database: FileDatabase| (database.schema, Some(database.location));
+        let at = |database: FileDatabase| (database.alias, Some(database.location));
         assert_eq!(
             listed(session.databases().await.unwrap()),
             [

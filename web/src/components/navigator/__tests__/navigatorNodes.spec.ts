@@ -213,10 +213,10 @@ describe('receiving', () => {
 describe('placePill', () => {
   it('tells where each database held in files lies', () => {
     const locations = locationsByName([
-      { schema: 'main', location: { scheme: 'memory', address: ':memory:' } },
-      { schema: 'Ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
-      { schema: 'stats', location: { scheme: 'file', address: 'D:/data/stats.db' } },
-      { schema: 'scratch', location: null },
+      { alias: 'main', location: { scheme: 'memory', address: ':memory:' } },
+      { alias: 'Ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
+      { alias: 'stats', location: { scheme: 'file', address: 'D:/data/stats.db' } },
+      { alias: 'scratch', location: null },
     ])
     expect(
       ['main', 'ref', 'STATS', 'scratch', 'temp'].map((name) => placePill(locations, name)),
