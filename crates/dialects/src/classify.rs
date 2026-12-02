@@ -330,6 +330,7 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
+        Parsed::Duckdb(_) => Need::Forbidden,
     }
 }
 

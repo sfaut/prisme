@@ -102,7 +102,7 @@ Nothing visible changes.
 ## 3. DuckDB dialect
 
 - ✅ `Dialect::Duckdb`, `DialectSpec`, `LexicalRules` (new flags: nested comments, strings in dollars, `E` strings)
-- ⬜ `duckdb_statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 (`PRAGMA`, `INSTALL`, `LOAD`, `CHECKPOINT`, `USE`, `CONNECT`, `EXPORT DATABASE`, `IMPORT DATABASE`, `SUMMARIZE`, `DESCRIBE`, `SHOW`...)
+- ✅ `duckdb_statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 and the forms measured since (`SET VARIABLE`, `RESET GLOBAL`, `PIVOT`, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`, `ALTER SEQUENCE`, `ATTACH`, `CONNECT`, `INSTALL`, `COPY FROM DATABASE`, `EXPORT` / `IMPORT DATABASE`, `CHECKPOINT`, `VACUUM`); `duckdb_tokens.rs`: the syntax inside a query (`ASOF`, `POSITIONAL`, `**`, samples, `LIMIT 10%`, `#1`, `GLOB`, list comprehensions, `AT (VERSION => ...)`)
 - ⬜ `duckdb_pragmas.rs`; list of the functions of extensions that write outside DuckDB
 - ⬜ Default limit (`FROM` first, `DESCRIBE`, `SUMMARIZE`...)
 - ⬜ Classification: `FileWrite`, `Extensions`, `PersistentSecrets`, settings of security, `Attach`, `Maintenance`, settings of the session, `ends_transaction`; verbs

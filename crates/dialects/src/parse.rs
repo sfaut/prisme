@@ -2,8 +2,8 @@
 //!
 //! `parse_statements` parses like `Parser::parse_sql`, plus the statements
 //! of the dialect that `sqlparser` does not know (`mysql_statements.rs`,
-//! `sqlite_statements.rs`): the classification, the syntax errors and the
-//! default limit rely on it.
+//! `sqlite_statements.rs`, `duckdb_statements.rs`): the classification, the
+//! syntax errors and the default limit rely on it.
 //!
 //! `parse_each` parses query by query, for the beautifier. Several of its rules rely on the AST (aliases, function names). An
 //! editor text often contains a query that the parser does not understand,
@@ -14,8 +14,9 @@
 
 use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
-use sqlparser::tokenizer::Token;
+use sqlparser::tokenizer::{Token, Tokenizer};
 
+use crate::duckdb_statements::{DuckdbStatement, parse_duckdb_statement};
 use crate::mysql_statements::{self, MySqlStatement};
 use crate::sqlite_statements::{SqliteStatement, parse_replace, parse_sqlite_statement};
 use crate::words::expect_end;
@@ -34,11 +35,14 @@ pub(crate) enum Parsed {
     MySql(MySqlStatement),
     /// `PRAGMA`, `DETACH`, `VACUUM` or `REINDEX` of SQLite.
     Sqlite(SqliteStatement),
+    /// Statement of DuckDB that `sqlparser` does not parse.
+    Duckdb(DuckdbStatement),
 }
 
 /// Parses the queries of the text, separated by `;`, as `Parser::parse_sql`
-/// does, with the statements of `mysql_statements.rs`, in the lexical
-/// settings of the session (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
+/// does, with the statements Prisme parses itself and the tokens its dialect
+/// rewrites (`duckdb_tokens.rs`), in the lexical settings of the session
+/// (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
 ///
 /// # Errors
 ///
@@ -49,7 +53,13 @@ pub(crate) fn parse_statements(
 ) -> Result<Vec<Parsed>, ParserError> {
     let session: SessionDialect = dialect.into();
     let parser_dialect = session.parser_dialect();
-    let mut parser = Parser::new(parser_dialect.as_ref()).try_with_sql(sql)?;
+    let tokens = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location()?;
+    let mut parser = Parser::new(parser_dialect.as_ref()).with_tokens_with_locations((session
+        .dialect
+        .spec()
+        .tokens)(
+        tokens
+    ));
     let mut statements = Vec::new();
     loop {
         while parser.consume_token(&Token::SemiColon) {}
@@ -119,8 +129,15 @@ fn parse_sqlite(parser: &mut Parser) -> Result<Parsed, ParserError> {
 }
 
 /// Parses the DuckDB statement at the position of the parser, up to its `;`
-/// or the end of the text.
+/// or the end of the text: a statement of `duckdb_statements.rs`, else a
+/// statement of `sqlparser`.
+///
+/// Workaround: the statements `sqlparser` does not parse (`docs/DEVELOPER.md`,
+/// section "Workarounds").
 fn parse_duckdb(parser: &mut Parser) -> Result<Parsed, ParserError> {
+    if let Some(statement) = parse_duckdb_statement(parser) {
+        return statement.map(Parsed::Duckdb);
+    }
     let statement = parser.parse_statement()?;
     expect_end(parser)?;
     Ok(Parsed::Sql(statement))
@@ -203,6 +220,56 @@ mod tests {
         }
         // `#` opens no comment in DuckDB, and square brackets make a list.
         assert!(parse_statements("SELECT 1 # comment", Dialect::Duckdb).is_err());
+    }
+
+    #[test]
+    fn parses_the_duckdb_statements_sqlparser_misses() {
+        // The 23 statements of the corpus of `bench/duckdb` that `sqlparser`
+        // 0.64 does not read (`docs/SQL-COMPARISON.md`, section 7), then the
+        // other forms measured since.
+        for sql in [
+            "SET VARIABLE x = 1",
+            "SELECT * FROM t1 ASOF JOIN t2 USING (k, ts)",
+            "PIVOT t ON a USING sum(b)",
+            "UNPIVOT t ON a, b INTO NAME n VALUE v",
+            "CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a)",
+            "COMMENT ON TABLE t IS 'x'",
+            "COMMENT ON COLUMN t.a IS 'x'",
+            "ATTACH 'ducklake:x.ducklake' AS l (DATA_PATH 'd')",
+            "CONNECT 'quack:host' AS r",
+            "INSTALL h3 FROM community",
+            "FORCE INSTALL httpfs",
+            "UPDATE EXTENSIONS",
+            "SUMMARIZE t",
+            "SUMMARIZE SELECT 1",
+            "COPY FROM DATABASE a TO b",
+            "EXPORT DATABASE 'dir' (FORMAT parquet)",
+            "IMPORT DATABASE 'dir'",
+            "CHECKPOINT",
+            "FORCE CHECKPOINT",
+            "CHECKPOINT x",
+            "VACUUM ANALYZE t",
+            "SELECT * FROM t USING SAMPLE 10%",
+            "SELECT 2 ** 3",
+            "RESET GLOBAL threads",
+            "DROP MACRO TABLE m",
+            "ALTER SEQUENCE s RESTART WITH 1",
+            "ATTACH OR REPLACE 'a.duckdb' AS a",
+            "SELECT * FROM t AS x ASOF LEFT JOIN t AS y ON x.a >= y.a",
+            "SELECT * FROM t AS x POSITIONAL JOIN t AS y",
+            "SELECT * FROM t TABLESAMPLE 50%",
+            "SELECT * FROM t LIMIT 10%",
+            "SELECT #1 FROM t",
+            "SELECT 1 WHERE 'a' GLOB 'a*'",
+            "SELECT [x * 2 FOR x IN [1, 2]]",
+            "SELECT * FROM t AT (VERSION => 1)",
+        ] {
+            assert!(
+                parse_statements(sql, Dialect::Duckdb).is_ok(),
+                "{sql}: {:?}",
+                parse_statements(sql, Dialect::Duckdb)
+            );
+        }
     }
 
     #[test]

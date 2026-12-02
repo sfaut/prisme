@@ -17,6 +17,8 @@ mod alias;
 pub mod analysis;
 pub mod beautify;
 pub mod classify;
+pub mod duckdb_statements;
+mod duckdb_tokens;
 mod functions;
 pub mod keywords;
 mod layout;
@@ -39,6 +41,7 @@ mod words;
 
 use prisme_splitter::LexicalRules;
 use serde::{Deserialize, Serialize};
+use sqlparser::tokenizer::TokenWithSpan;
 use ts_rs::TS;
 
 /// SQL dialect of a query.
@@ -66,6 +69,9 @@ pub struct DialectSpec {
     keywords: &'static str,
     /// Statements Prisme parses itself, which `sqlparser` misses.
     statements: Statements,
+    /// Tokens of a text rewritten into a form `sqlparser` parses, before
+    /// they are parsed (`duckdb_tokens.rs`); unchanged for most dialects.
+    tokens: fn(Vec<TokenWithSpan>) -> Vec<TokenWithSpan>,
     /// Does a `LIMIT` follow a `VALUES` (MySQL, MariaDB)? SQLite refuses it:
     /// its `LIMIT` belongs to a `SELECT`.
     values_take_limit: bool,
@@ -90,6 +96,11 @@ pub struct DialectSpec {
     fixed_options: bool,
 }
 
+/// Tokens kept as they are.
+fn same_tokens(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
+    tokens
+}
+
 /// No table function writes.
 fn no_writing_table_function(_name: &str) -> bool {
     false
@@ -103,7 +114,8 @@ enum Statements {
     MySql,
     /// `PRAGMA`, `DETACH`, `VACUUM`, `REINDEX` of SQLite (`sqlite_statements.rs`).
     Sqlite,
-    /// Those of DuckDB.
+    /// Variables, pivots, extensions, databases, checkpoints of DuckDB
+    /// (`duckdb_statements.rs`).
     Duckdb,
 }
 
@@ -131,6 +143,7 @@ static MYSQL: DialectSpec = DialectSpec {
     parser: || Box::new(mysql_parser::MySqlParserDialect::default()),
     keywords: include_str!("../keywords/mysql.yaml"),
     statements: Statements::MySql,
+    tokens: same_tokens,
     values_take_limit: true,
     temporary_schema: None,
     attaches: false,
@@ -145,6 +158,7 @@ static MARIADB: DialectSpec = DialectSpec {
     parser: || Box::new(mysql_parser::MySqlParserDialect::default()),
     keywords: include_str!("../keywords/mariadb.yaml"),
     statements: Statements::MySql,
+    tokens: same_tokens,
     values_take_limit: true,
     temporary_schema: None,
     attaches: false,
@@ -173,6 +187,7 @@ static SQLITE: DialectSpec = DialectSpec {
     parser: || Box::new(sqlparser::dialect::SQLiteDialect {}),
     keywords: include_str!("../keywords/sqlite.yaml"),
     statements: Statements::Sqlite,
+    tokens: same_tokens,
     values_take_limit: false,
     temporary_schema: Some("temp"),
     attaches: true,
@@ -203,6 +218,7 @@ static DUCKDB: DialectSpec = DialectSpec {
     parser: || Box::new(sqlparser::dialect::DuckDbDialect {}),
     keywords: include_str!("../keywords/duckdb.yaml"),
     statements: Statements::Duckdb,
+    tokens: duckdb_tokens::rewrite,
     values_take_limit: true,
     temporary_schema: Some("temp"),
     attaches: false,
