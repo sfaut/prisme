@@ -42,6 +42,8 @@ mod words;
 use prisme_splitter::LexicalRules;
 use serde::{Deserialize, Serialize};
 use sqlparser::tokenizer::TokenWithSpan;
+
+use crate::parse::Parsed;
 use ts_rs::TS;
 
 /// SQL dialect of a query.
@@ -75,6 +77,10 @@ pub struct DialectSpec {
     /// Does a `LIMIT` follow a `VALUES` (MySQL, MariaDB)? SQLite refuses it:
     /// its `LIMIT` belongs to a `SELECT`.
     values_take_limit: bool,
+    /// Does the statement, other than a query, return rows that no `LIMIT`
+    /// can follow (`DESCRIBE`, `SHOW`, `CALL` of DuckDB)? Its reading then
+    /// stops by itself after the extra row (`LimitOutcome::Capped`).
+    rows_without_limit: fn(&Parsed) -> bool,
     /// Schema of the temporary tables, whose name says they are temporary
     /// (`temp.t` in SQLite); `None` where a schema is a database like any
     /// other.
@@ -94,6 +100,11 @@ pub struct DialectSpec {
     /// quotes for the names and no backslash escapes (SQLite), rather than
     /// read on the source (the modes of MySQL)?
     fixed_options: bool,
+}
+
+/// No statement other than a query has its reading capped.
+fn no_rows_without_limit(_statement: &Parsed) -> bool {
+    false
 }
 
 /// Tokens kept as they are.
@@ -145,6 +156,7 @@ static MYSQL: DialectSpec = DialectSpec {
     statements: Statements::MySql,
     tokens: same_tokens,
     values_take_limit: true,
+    rows_without_limit: no_rows_without_limit,
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
@@ -160,6 +172,7 @@ static MARIADB: DialectSpec = DialectSpec {
     statements: Statements::MySql,
     tokens: same_tokens,
     values_take_limit: true,
+    rows_without_limit: no_rows_without_limit,
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
@@ -189,6 +202,7 @@ static SQLITE: DialectSpec = DialectSpec {
     statements: Statements::Sqlite,
     tokens: same_tokens,
     values_take_limit: false,
+    rows_without_limit: no_rows_without_limit,
     temporary_schema: Some("temp"),
     attaches: true,
     analyze_maintains: true,
@@ -220,6 +234,7 @@ static DUCKDB: DialectSpec = DialectSpec {
     statements: Statements::Duckdb,
     tokens: duckdb_tokens::rewrite,
     values_take_limit: true,
+    rows_without_limit: duckdb_statements::returns_rows_without_limit,
     temporary_schema: Some("temp"),
     attaches: false,
     analyze_maintains: false,

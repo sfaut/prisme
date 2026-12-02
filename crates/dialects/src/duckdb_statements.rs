@@ -18,7 +18,7 @@
 //!
 //! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
 
-use sqlparser::ast::{ObjectName, Query, TableFactor};
+use sqlparser::ast::{ObjectName, Query, Statement, TableFactor};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;
 
@@ -79,6 +79,36 @@ pub enum DuckdbStatement {
     Checkpoint,
     /// `VACUUM [ANALYZE] [table [(columns)]]`.
     Vacuum,
+}
+
+/// Does the statement, other than a query, return rows that no `LIMIT` can
+/// follow? `DESCRIBE`, `EXPLAIN`, `SHOW`, `SUMMARIZE`, `CALL`, `PRAGMA`,
+/// `EXECUTE` (measured, `docs/SQL-COMPARISON.md`, section 7): their reading
+/// stops by itself after the extra row. `PIVOT` takes a `LIMIT`, as a query.
+pub(crate) fn returns_rows_without_limit(statement: &crate::parse::Parsed) -> bool {
+    use crate::parse::Parsed;
+    match statement {
+        Parsed::Duckdb(DuckdbStatement::Summarize { .. }) => true,
+        Parsed::Sql(statement) => matches!(
+            statement,
+            Statement::ExplainTable { .. }
+                | Statement::Explain { .. }
+                | Statement::ShowFunctions { .. }
+                | Statement::ShowVariable { .. }
+                | Statement::ShowVariables { .. }
+                | Statement::ShowColumns { .. }
+                | Statement::ShowCatalogs { .. }
+                | Statement::ShowDatabases { .. }
+                | Statement::ShowSchemas { .. }
+                | Statement::ShowObjects(_)
+                | Statement::ShowTables { .. }
+                | Statement::ShowViews { .. }
+                | Statement::Call(_)
+                | Statement::Pragma { .. }
+                | Statement::Execute { .. }
+        ),
+        _ => false,
+    }
 }
 
 /// Kind of the object of a `COMMENT ON`.
