@@ -4,12 +4,47 @@
 //! interface writes its message in the user's language, and quotes as they
 //! are the texts written elsewhere (the server's answer, the driver's or the
 //! system's message). Their `Display` is the English text of the logs. Each
-//! connector sorts the errors of its driver into these forms.
+//! connector sorts the errors of its driver into these forms, through the
+//! same trait (`DriverError`): the trace of the statements and the opening
+//! of a database held in files (`ConnectFailure::opening`) read every driver
+//! alike.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::location::LocationError;
+use crate::location::{Location, LocationError};
+
+/// Error of a driver, as every connector tells it: the trace of its
+/// statements (`sql_log`), and the opening of a database held in files.
+pub(crate) trait DriverError {
+    /// Text written outside Prisme that explains the error: the answer of
+    /// the source, or the message of the driver or of the system.
+    fn cause(&self) -> FailureCause;
+
+    /// Did the user stop the statement?
+    fn interrupted(&self) -> bool {
+        false
+    }
+
+    /// Is the file the driver opened not a database of its engine?
+    fn not_a_database(&self) -> bool {
+        false
+    }
+}
+
+impl ConnectFailure {
+    /// Why the database at `location` could not be opened, from the error
+    /// of its driver: not a database, or a file it cannot open.
+    pub(crate) fn opening(location: &Location, error: &impl DriverError) -> Self {
+        let location = location.input().to_string();
+        let cause = error.cause();
+        if error.not_a_database() {
+            Self::NotADatabase { location, cause }
+        } else {
+            Self::FileUnreadable { location, cause }
+        }
+    }
+}
 
 /// Text written outside Prisme that explains a failure, as it was written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]

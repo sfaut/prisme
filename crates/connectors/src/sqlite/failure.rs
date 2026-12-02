@@ -1,16 +1,13 @@
 //! Errors of SQLite in the neutral forms of `crate::failure`: an error of the
 //! library is an answer of the engine (`FailureCause::Engine`), with its
 //! extended code and the name of that code; the other errors of `rusqlite`
-//! (a value it cannot convert, a statement it refuses) are the driver's. An
-//! error while a database opens tells what is wrong with its file
-//! (`ConnectFailure`).
+//! (a value it cannot convert, a statement it refuses) are the driver's
+//! (`DriverError`).
 
 use rusqlite::ffi;
 
 use crate::api::ConnectorError;
-use crate::failure::{ConnectFailure, FailureCause};
-use crate::location::Location;
-use crate::sql_log::TracedError;
+use crate::failure::{DriverError, FailureCause};
 
 impl From<rusqlite::Error> for ConnectorError {
     fn from(error: rusqlite::Error) -> Self {
@@ -33,29 +30,18 @@ pub(super) fn cause(error: &rusqlite::Error) -> FailureCause {
     }
 }
 
-/// Why the database at `location` could not be opened, from the error of
-/// the library: not a database, or a file it cannot open.
-pub(super) fn opening(location: &Location, error: &rusqlite::Error) -> ConnectFailure {
-    let location = location.input().to_string();
-    let cause = cause(error);
-    match error.sqlite_error_code() {
-        Some(ffi::ErrorCode::NotADatabase) => ConnectFailure::NotADatabase { location, cause },
-        _ => ConnectFailure::FileUnreadable { location, cause },
-    }
-}
-
-/// Did the statement stop on an interruption (`sqlite3_interrupt`)?
-pub(super) fn is_interruption(error: &rusqlite::Error) -> bool {
-    error.sqlite_error_code() == Some(ffi::ErrorCode::OperationInterrupted)
-}
-
-impl TracedError for rusqlite::Error {
-    fn message(&self) -> String {
-        cause(self).to_string()
+impl DriverError for rusqlite::Error {
+    fn cause(&self) -> FailureCause {
+        cause(self)
     }
 
+    /// Stopped by `sqlite3_interrupt`.
     fn interrupted(&self) -> bool {
-        is_interruption(self)
+        self.sqlite_error_code() == Some(ffi::ErrorCode::OperationInterrupted)
+    }
+
+    fn not_a_database(&self) -> bool {
+        self.sqlite_error_code() == Some(ffi::ErrorCode::NotADatabase)
     }
 }
 

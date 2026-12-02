@@ -7,7 +7,7 @@
 //! The connector traces the statements it sends itself, initialisation
 //! queries, server identity, current database, `USE`, `KILL QUERY` and the
 //! catalog (`traced` for a driver that awaits, `traced_blocking` for one
-//! that blocks, the error of each driver told by `TracedError`); a result
+//! that blocks, the error of each driver told by `DriverError`); a result
 //! read in streaming (`execute`) is traced by its reader, which alone knows
 //! its transfer time and its end (`record`).
 //!
@@ -17,6 +17,7 @@
 use std::future::Future;
 use std::time::{Duration, Instant};
 
+use crate::failure::DriverError;
 use crate::secret_mask::masked;
 
 /// Target of the trace events, and of the spans that give their context.
@@ -62,26 +63,9 @@ pub fn record(sent: &Sent<'_>) {
     );
 }
 
-/// Error of a driver, as the trace tells it.
-pub(crate) trait TracedError {
-    /// Message of the failure.
-    fn message(&self) -> String;
-
-    /// Did the user stop the statement?
-    fn interrupted(&self) -> bool {
-        false
-    }
-}
-
-impl TracedError for mysql_async::Error {
-    fn message(&self) -> String {
-        self.to_string()
-    }
-}
-
 /// Traces the statement `sql`, run in `duration`, from its `result`, with
 /// the number of rows that `rows_of` counts in it.
-fn trace<T, E: TracedError>(
+fn trace<T, E: DriverError>(
     sql: &str,
     duration: Duration,
     result: &Result<T, E>,
@@ -97,7 +81,7 @@ fn trace<T, E: TracedError>(
         Err(error) => record(&Sent {
             sql,
             duration,
-            error: Some(&error.message()),
+            error: Some(&error.cause().to_string()),
             interrupted: error.interrupted(),
             ..Sent::default()
         }),
@@ -112,7 +96,7 @@ pub(crate) async fn traced<T, E, F>(
     rows_of: fn(&T) -> Option<u64>,
 ) -> Result<T, E>
 where
-    E: TracedError,
+    E: DriverError,
     F: Future<Output = Result<T, E>>,
 {
     let started = Instant::now();
@@ -123,7 +107,7 @@ where
 
 /// Runs a statement with a driver that blocks, and traces it, without a
 /// count of rows.
-pub(crate) fn traced_blocking<T, E: TracedError>(
+pub(crate) fn traced_blocking<T, E: DriverError>(
     sql: &str,
     run: impl FnOnce() -> Result<T, E>,
 ) -> Result<T, E> {

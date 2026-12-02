@@ -20,8 +20,9 @@ use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, InterruptHandle, OpenFlags};
 
 use super::MAIN_SCHEMA;
-use super::failure::{cause, opening};
+use super::failure::cause;
 use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase};
+use crate::failure::ConnectFailure;
 use crate::files::{FileEngine, Planned};
 use crate::location::Local;
 use crate::sql_log::{self, traced_blocking};
@@ -89,8 +90,9 @@ pub(super) fn prepare(
     key: &str,
     init_statements: &[String],
 ) -> Result<Prepared, ConnectorError> {
-    let main_state = state(connection, MAIN_SCHEMA)
-        .map_err(|error| ConnectorError::Connect(opening(&main.location, &error)))?;
+    let main_state = state(connection, MAIN_SCHEMA).map_err(|error| {
+        ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
+    })?;
     let mut databases = vec![DatabaseState {
         alias: main.alias.clone(),
         location: main.location.clone(),
@@ -135,7 +137,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
     });
     if let Err(error) = attached {
         return DatabaseStatus::Unavailable {
-            failure: opening(location, &error),
+            failure: ConnectFailure::opening(location, &error),
         };
     }
     match state(connection, schema) {
@@ -147,7 +149,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
                 connection.execute(sql, [schema])
             });
             DatabaseStatus::Unavailable {
-                failure: opening(location, &error),
+                failure: ConnectFailure::opening(location, &error),
             }
         }
     }

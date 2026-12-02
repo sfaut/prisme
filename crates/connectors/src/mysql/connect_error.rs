@@ -26,6 +26,12 @@ const ER_BAD_DB: u16 = 1049;
 /// MySQL error code: connection refused for this host.
 const ER_HOST_NOT_PRIVILEGED: u16 = 1130;
 
+impl crate::failure::DriverError for mysql_async::Error {
+    fn cause(&self) -> FailureCause {
+        FailureCause::from(self)
+    }
+}
+
 impl From<&mysql_async::Error> for FailureCause {
     /// Sorts a driver error by the author of its text.
     fn from(error: &mysql_async::Error) -> Self {

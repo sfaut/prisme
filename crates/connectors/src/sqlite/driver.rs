@@ -18,7 +18,6 @@ use rusqlite::{Connection, InterruptHandle};
 
 use super::MAIN_SCHEMA;
 use super::catalog;
-use super::failure::opening;
 use super::open::{self, SqliteFiles, connect, file_name, prepare};
 use super::statement;
 use super::statistics;
@@ -29,6 +28,7 @@ use crate::api::{
 };
 use crate::blocking::{BlockingCanceller, Guarded, Interrupt, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
+use crate::failure::ConnectFailure;
 use crate::files::{self, KnownDatabases};
 use crate::flavor::Flavor;
 use crate::location::{Location, Remote, Scheme};
@@ -181,7 +181,7 @@ async fn open(target: &Target, options: OpenOptions) -> Result<SqliteSession, Co
     let location = main.database.location.clone();
     let worker = Worker::spawn("prisme-sqlite", move || {
         connect(&name, read_only)
-            .map_err(|error| ConnectorError::Connect(opening(&location, &error)))
+            .map_err(|error| ConnectorError::Connect(ConnectFailure::opening(&location, &error)))
     })
     .await??;
     let init_statements = target.init_statements.clone();
@@ -415,7 +415,6 @@ mod tests {
     use super::*;
     use crate::api::{DatabaseStatus, FileDatabase, FilesSettings};
     use crate::columns::Cell;
-    use crate::failure::ConnectFailure;
     use crate::location::LocationError;
     use crate::location::{Location, Remote, RemoteLimits, Scheme};
 
