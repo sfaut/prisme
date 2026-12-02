@@ -47,21 +47,21 @@ What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.m
 
 Through `bench/duckdb/` (the crate `duckdb` at the version and with the features of Prisme, as `bench/sqlite`), recorded in `docs/SQL-COMPARISON.md`, new section "DuckDB embedded in Prisme", with their date.
 
-- ⬜ Build on Windows: duration, length of the `--target-dir`
-- ⬜ Instance per session: clones of a connection (`try_clone`), databases in memory seen by the clones
-- ⬜ One file opened by two instances of one process, read-write and read-only
-- ⬜ Empty file (0 bytes) opened as a database; file created by an `ATTACH`
-- ⬜ Name of the catalog of the main database: its alias, `main` allowed or not
-- ⬜ Read-only (`access_mode = READ_ONLY`) inherited by an `ATTACH`
-- ⬜ Interruption of a running query, connection kept
-- ⬜ Transaction state after an error (invalidation of 2.0, `default_transaction_invalidation_policy`)
-- ⬜ Outcome of a write: the row `Count` of `INSERT`, `UPDATE`, `DELETE`
-- ⬜ Text of every type, Arrow against `CAST (... AS VARCHAR)` (`HUGEINT`, `DECIMAL`, `DOUBLE`, `UUID`, `INTERVAL`, `TIMESTAMP WITH TIME ZONE`, `TIME WITH TIME ZONE`, `BIT`, `BIGNUM`, `VARIANT`, `GEOMETRY`, `ENUM`, `LIST`, `ARRAY`, `STRUCT`, `MAP`, `UNION`)
-- ⬜ Lexical rules: nested block comments, `$$` strings, `E''` strings, backslash
-- ⬜ Keywords: `duckdb_keywords()`
-- ⬜ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
-- ⬜ Extensions: folder, installation from `core`, loading, offline machine
-- ⬜ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
+- ✅ Build on Windows: duration, length of the `--target-dir`
+- ✅ Instance per session: clones of a connection (`try_clone`), databases in memory seen by the clones
+- ✅ One file opened by two instances of one process, read-write and read-only
+- ✅ Empty file (0 bytes) opened as a database; file created by an `ATTACH`
+- ✅ Name of the catalog of the main database: its alias, `main` allowed or not
+- ✅ Read-only (`access_mode = READ_ONLY`) inherited by an `ATTACH`
+- ✅ Interruption of a running query, connection kept
+- ✅ Transaction state after an error (invalidation of 2.0, `default_transaction_invalidation_policy`)
+- ✅ Outcome of a write: the row `Count` of `INSERT`, `UPDATE`, `DELETE`
+- ✅ Text of every type, Arrow against `CAST (... AS VARCHAR)` (`HUGEINT`, `DECIMAL`, `DOUBLE`, `UUID`, `INTERVAL`, `TIMESTAMP WITH TIME ZONE`, `TIME WITH TIME ZONE`, `BIT`, `BIGNUM`, `VARIANT`, `GEOMETRY`, `ENUM`, `LIST`, `ARRAY`, `STRUCT`, `MAP`, `UNION`)
+- ✅ Lexical rules: nested block comments, `$$` strings, `E''` strings, backslash
+- ✅ Keywords: `duckdb_keywords()`
+- ✅ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
+- ✅ Extensions: folder, installation from `core`, loading, without automatic installation
+- ✅ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
 - ⬜ `@duckdb/node-api` of `bench/sql` at 2.0.1
 
 ## 1. Factoring of the connectors
@@ -158,10 +158,15 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-- Name of the catalog of the main database.
-- Two sessions on one file, read-write: a clear error, or an instance shared by file.
+Raised or sharpened by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 7):
+
+- **Text of the values**: the formatter of Arrow differs from DuckDB's own text on many types (lists, structures, maps, unions, blobs, `BIT`, intervals, `DOUBLE` exponents, dates before year 1), misreads `UHUGEINT` (`-1`), loses the offset of `TIMETZ`, fails on `TIMESTAMPTZ` with a named zone and on infinite dates, and the crate cannot read `VARIANT` at all. Decision 12 needs a writer of its own for each Arrow type (with `arrow_lossless_conversion`), or the data chunks of the C interface read by Prisme.
+- **Configuration locked against settings of the session**: once locked, DuckDB refuses every `SET` but `search_path`, `schema` and the variables (`TimeZone` included). Decisions 2 and 11 conflict: settings only in the SQL run at connection (before the lock), or no lock and the security settings refused by the classification.
+- **Transaction state**: `is_autocommit()` of the crate always answers true; an error invalidates the transaction (2.0). The state is to read by `txid_current()` (two calls), or to follow from the statements run and their errors; the interface shows an aborted transaction.
+- **Two sessions on one file**: a file held read-write by an instance cannot be opened by another one of the process, not even read-only. An instance shared by file between sessions, or a clear error.
+- **Name of the catalog of the main database**: the name of its file without extension, `memory` in memory; `main`, `system`, `temp` reserved; names compared without their case. Settings that name the main database, or the name DuckDB gives.
+- **New DuckDB database**: an empty file is not a DuckDB database; the file is created by DuckDB itself (opening read-write, or `ATTACH`), not by the provider `file`.
+- **A SQLite file opened by DuckDB** goes through the extension `sqlite`, installed from the network by default: the folder of the extensions and the automatic installation are set when the instance opens, before any file.
 - Nested schemas of 2.0: namespaces of variable depth.
-- Transaction invalidated by an error: its state in the interface.
 - Automatic loading of the extensions already installed.
 - Persistent secrets.
-- New DuckDB database: the empty file that the provider `file` creates.

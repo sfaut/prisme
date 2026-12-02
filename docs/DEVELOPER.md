@@ -597,6 +597,16 @@ cargo run --release --manifest-path bench/sqlite/Cargo.toml --target-dir target/
 
 The program works in a temporary folder of its own, deleted at the end, and prints each measure with what SQLite answered.
 
+### DuckDB embedded in Prisme
+
+`bench/duckdb/` measures the DuckDB library that Prisme will ship, through the crate `duckdb` at the version and with the features of `docs/TODO-DUCKDB.md` (decision 5), as the DuckDB connector will call it: clones of a connection, one file opened by two instances, empty and missing files, names of the catalogs, read-only instance, interruption, transactions after an error (and `txid_current()`, as `is_autocommit()` of the crate always answers true), outcome of each statement, errors, text of each type through Arrow against DuckDB's own, lexical rules, keywords, folders allowed with the configuration locked, settings once locked, extensions (one `INSTALL httpfs` from the network), copy of a database in memory, progress of a query, and what the DuckDB dialect of `sqlparser` reads of DuckDB 2.0. Its results are in `docs/SQL-COMPARISON.md`, section 7. From the root of the repository:
+
+```
+cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures
+```
+
+The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`. The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
+
 ## SQLite engine
 
 SQLite is the library that Prisme embeds (`rusqlite` 0.43.0, `bundled`: SQLite 3.54.1), the first engine of the family of the sources held in files. Its connector is `crates/connectors/src/sqlite/`, its dialect the `Dialect::Sqlite` of `crates/dialects`. Each behaviour of the library that a rule below relies on is measured by `bench/sqlite` and recorded in `docs/SQL-COMPARISON.md`, section 6; the decisions are in `docs/TODO-SQLITE.md`.
@@ -1097,6 +1107,7 @@ web/               Vue interface
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
+  duckdb/          behaviours of the DuckDB embedded in Prisme that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
   parser/          sqlparser compiled to WebAssembly: size of the module, time of a parse (run.mjs)
   pivot/           engine of the Pivoteur: native, WebAssembly, JavaScript (run.mjs)
   reload/          saved results: their save, and their reading again by the page (run.mjs)
