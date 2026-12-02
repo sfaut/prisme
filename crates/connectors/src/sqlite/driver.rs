@@ -13,8 +13,8 @@ use rusqlite::{Connection, InterruptHandle};
 
 use super::MAIN_SCHEMA;
 use super::catalog;
+use super::databases::{self, connect, file_name};
 use super::failure::cause;
-use super::open::{self, connect, file_name};
 use super::statement::{self, Ending};
 use super::statistics;
 use crate::api::{
@@ -24,7 +24,10 @@ use crate::api::{
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
 use crate::failure::{ConnectFailure, FailureCause};
-use crate::files::{FileEngine, FilesDriver, KnownDatabases, Planned};
+use crate::files::{
+    BlockingCatalog, BlockingSession, FileDatabases, FileEngine, FilesDriver, KnownDatabases,
+    Planned,
+};
 use crate::flavor::Flavor;
 use crate::location::{Local, Scheme};
 
@@ -91,14 +94,11 @@ fn files_rules() -> FilesRules {
     }
 }
 
-/// SQLite, the engine of the family held in files: its statements on the
-/// databases of a connection, its statements and its catalog.
+/// SQLite, an engine of the family held in files.
 pub(crate) struct SqliteFiles;
 
 impl FileEngine for SqliteFiles {
     type Connection = Connection;
-    type Ending = Ending;
-    type Handle = InterruptHandle;
 
     const ENGINE: Engine = Engine::Sqlite;
     const THREAD: &'static str = "prisme-sqlite";
@@ -139,37 +139,28 @@ impl FileEngine for SqliteFiles {
         })
     }
 
-    fn main_state(
-        connection: &Connection,
-        main: &FileDatabase,
-    ) -> Result<DatabaseStatus, ConnectorError> {
-        open::state(connection, MAIN_SCHEMA).map_err(|error| {
-            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
-        })
+    /// Refreshes the statistics of the local files of a query session whose
+    /// settings ask for it (`FilesSettings::optimize`).
+    fn opened(target: &Target, options: &OpenOptions) {
+        if let Settings::Files(files) = &target.settings
+            && options.refresh_statistics
+            && files.optimize
+        {
+            statistics::refresh(files.databases.clone());
+        }
+    }
+}
+
+impl BlockingSession for Connection {
+    type Ending = Ending;
+    type Handle = InterruptHandle;
+
+    fn interrupt_handle(&self) -> InterruptHandle {
+        self.get_interrupt_handle()
     }
 
-    fn run_to_end(connection: &Connection, sql: &str) -> Result<(), FailureCause> {
-        open::run_to_end(connection, sql).map_err(|error| cause(&error))
-    }
-
-    fn interrupt_handle(connection: &Connection) -> InterruptHandle {
-        connection.get_interrupt_handle()
-    }
-
-    fn listed(connection: &Connection) -> Result<Vec<(String, String)>, ConnectorError> {
-        Ok(open::listed(connection)?)
-    }
-
-    fn attach(connection: &Connection, database: &Planned, key: &str) -> DatabaseStatus {
-        open::attach(connection, database, key)
-    }
-
-    fn detach(connection: &Connection, name: &str) -> Result<(), ConnectorError> {
-        Ok(open::detach(connection, name)?)
-    }
-
-    fn backup(connection: &Connection, name: &str, path: &Path) -> Result<(), ConnectorError> {
-        Ok(open::backup(connection, name, path)?)
+    fn run_to_end(&self, sql: &str) -> Result<(), FailureCause> {
+        databases::run_to_end(self, sql).map_err(|error| cause(&error))
     }
 
     /// Refuses the text `sql` if it attaches a file by its path alone while
@@ -193,46 +184,61 @@ impl FileEngine for SqliteFiles {
         }
     }
 
-    fn execute(
-        connection: &mut Connection,
-        sql: &str,
-        head: HeadSender<Ending>,
-        rows: RowSender<Ending>,
-    ) {
-        statement::run(connection, sql, head, rows);
+    fn execute(&mut self, sql: &str, head: HeadSender<Ending>, rows: RowSender<Ending>) {
+        statement::run(self, sql, head, rows);
     }
 
-    fn transaction_state(connection: &mut Connection) -> Result<bool, ConnectorError> {
-        Ok(!connection.is_autocommit())
+    fn transaction_state(&mut self) -> Result<bool, ConnectorError> {
+        Ok(!self.is_autocommit())
     }
 
-    fn namespaces(connection: &mut Connection) -> Result<Vec<NamespaceInfo>, ConnectorError> {
-        Ok(catalog::namespaces(connection)?)
+    /// Never read: SQLite does not change namespaces.
+    fn current_namespace(&mut self) -> Result<Option<Namespace>, ConnectorError> {
+        Ok(Some(Namespace::single(MAIN_SCHEMA)))
     }
 
-    fn objects(
-        connection: &mut Connection,
-        namespace: &Namespace,
-    ) -> Result<Vec<ObjectInfo>, ConnectorError> {
-        Ok(catalog::objects(connection, namespace.name())?)
+    fn switch_namespace(&mut self, _namespace: &Namespace) -> Result<(), ConnectorError> {
+        Err(ConnectorError::Unsupported(
+            "changing the schema of a session",
+        ))
+    }
+}
+
+impl FileDatabases for Connection {
+    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
+        databases::state(self, MAIN_SCHEMA).map_err(|error| {
+            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
+        })
     }
 
-    fn details(
-        connection: &mut Connection,
-        namespace: &Namespace,
-    ) -> Result<Vec<TableDetails>, ConnectorError> {
-        Ok(catalog::details(connection, namespace.name())?)
+    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError> {
+        Ok(databases::listed(self)?)
     }
 
-    /// Refreshes the statistics of the local files of a query session whose
-    /// settings ask for it (`FilesSettings::optimize`).
-    fn opened(target: &Target, options: &OpenOptions) {
-        if let Settings::Files(files) = &target.settings
-            && options.refresh_statistics
-            && files.optimize
-        {
-            statistics::refresh(files.databases.clone());
-        }
+    fn attach(&self, database: &Planned, key: &str) -> DatabaseStatus {
+        databases::attach(self, database, key)
+    }
+
+    fn detach(&self, name: &str) -> Result<(), ConnectorError> {
+        Ok(databases::detach(self, name)?)
+    }
+
+    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
+        Ok(databases::backup(self, name, path)?)
+    }
+}
+
+impl BlockingCatalog for Connection {
+    fn namespaces(&mut self) -> Result<Vec<NamespaceInfo>, ConnectorError> {
+        Ok(catalog::namespaces(self)?)
+    }
+
+    fn objects(&mut self, namespace: &Namespace) -> Result<Vec<ObjectInfo>, ConnectorError> {
+        Ok(catalog::objects(self, namespace.name())?)
+    }
+
+    fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError> {
+        Ok(catalog::details(self, namespace.name())?)
     }
 }
 

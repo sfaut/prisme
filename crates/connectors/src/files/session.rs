@@ -16,7 +16,10 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 
-use super::{FileEngine, KnownDatabases, Planned, plan, private_key, probe};
+use super::{
+    BlockingCatalog, BlockingSession, FileDatabases, FileEngine, KnownDatabases, Planned, plan,
+    private_key, probe,
+};
 use crate::api::{
     AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
     Driver, Engine, FileDatabase, Namespace, OpenOptions, Rows, Session, Settings, SourceInfo,
@@ -131,18 +134,20 @@ async fn open<E: FileEngine>(
         .run(move |connection| {
             let databases = prepare::<E>(connection, &database, &planned, &order_key)?;
             for statement in &init_statements {
-                E::run_to_end(connection, statement).map_err(|cause| ConnectorError::Init {
-                    statement: statement.clone(),
-                    cause,
-                })?;
+                connection
+                    .run_to_end(statement)
+                    .map_err(|cause| ConnectorError::Init {
+                        statement: statement.clone(),
+                        cause,
+                    })?;
             }
             if let Some(namespace) = &namespace {
-                E::switch_namespace(connection, namespace)?;
+                connection.switch_namespace(namespace)?;
             }
-            Ok::<_, ConnectorError>((databases, E::interrupt_handle(connection)))
+            Ok::<_, ConnectorError>((databases, connection.interrupt_handle()))
         })
         .await??;
-    let listed = worker.run(|connection| E::listed(connection)).await??;
+    let listed = worker.run(|connection| connection.listed()).await??;
     let known = KnownDatabases::of(E::rules(), &databases, &listed);
     let info = SourceInfo {
         flavor: E::flavor(),
@@ -181,13 +186,13 @@ fn prepare<E: FileEngine>(
     let mut databases = vec![DatabaseState {
         alias: main.alias.clone(),
         location: main.location.clone(),
-        status: E::main_state(connection, main)?,
+        status: connection.main_state(main)?,
     }];
     for database in planned {
         databases.push(DatabaseState {
             alias: database.database.alias.clone(),
             location: database.database.location.clone(),
-            status: E::attach(connection, database, key),
+            status: connection.attach(database, key),
         });
     }
     Ok(databases)
@@ -212,7 +217,7 @@ pub struct FilesSession<E: FileEngine> {
     /// not change namespaces.
     main_namespace: Option<Namespace>,
     /// Interruption of the running statement.
-    canceller: Arc<BlockingCanceller<E::Handle>>,
+    canceller: Arc<BlockingCanceller<<E::Connection as BlockingSession>::Handle>>,
 }
 
 impl<E: FileEngine> FilesSession<E> {
@@ -240,11 +245,11 @@ impl<E: FileEngine> Session for FilesSession<E> {
         sql: &'a str,
     ) -> BoxFuture<'a, Result<Box<dyn Rows<'a> + 'a>, ConnectorError>> {
         Box::pin(async move {
-            E::check_text(&self.known, sql)?;
+            <E::Connection as BlockingSession>::check_text(&self.known, sql)?;
             let sql = sql.to_string();
             let rows = self
                 .worker
-                .execute(move |connection, head, rows| E::execute(connection, &sql, head, rows))
+                .execute(move |connection, head, rows| connection.execute(&sql, head, rows))
                 .await?;
             let rows: Box<dyn Rows<'a> + 'a> = Box::new(rows);
             Ok(rows)
@@ -256,7 +261,7 @@ impl<E: FileEngine> Session for FilesSession<E> {
             let namespace = self.main_namespace.clone();
             return Box::pin(async { Ok(namespace) });
         }
-        Box::pin(self.run(|connection| E::current_namespace(connection)))
+        Box::pin(self.run(|connection| connection.current_namespace()))
     }
 
     fn switch_namespace<'a>(
@@ -271,11 +276,11 @@ impl<E: FileEngine> Session for FilesSession<E> {
             });
         }
         let namespace = namespace.clone();
-        Box::pin(self.run(move |connection| E::switch_namespace(connection, &namespace)))
+        Box::pin(self.run(move |connection| connection.switch_namespace(&namespace)))
     }
 
     fn transaction_state(&mut self, _check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
-        Box::pin(self.run(|connection| E::transaction_state(connection)))
+        Box::pin(self.run(|connection| connection.transaction_state()))
     }
 
     fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
@@ -334,7 +339,7 @@ struct FilesCatalog<'a, E: FileEngine> {
 
 impl<E: FileEngine> CatalogReader for FilesCatalog<'_, E> {
     fn namespaces(&mut self) -> BoxFuture<'_, Result<Vec<NamespaceInfo>, ConnectorError>> {
-        Box::pin(self.session.run(|connection| E::namespaces(connection)))
+        Box::pin(self.session.run(|connection| connection.namespaces()))
     }
 
     fn objects<'a>(
@@ -344,7 +349,7 @@ impl<E: FileEngine> CatalogReader for FilesCatalog<'_, E> {
         let namespace = namespace.clone();
         Box::pin(
             self.session
-                .run(move |connection| E::objects(connection, &namespace)),
+                .run(move |connection| connection.objects(&namespace)),
         )
     }
 
@@ -355,7 +360,7 @@ impl<E: FileEngine> CatalogReader for FilesCatalog<'_, E> {
         let namespace = namespace.clone();
         Box::pin(
             self.session
-                .run(move |connection| E::details(connection, &namespace)),
+                .run(move |connection| connection.details(&namespace)),
         )
     }
 }

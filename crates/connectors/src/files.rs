@@ -35,17 +35,14 @@ mod session;
 pub use session::{FilesDriver, FilesSession};
 
 /// An engine whose sources are held in files, and whose library blocks:
-/// what differs from one engine of the family to the next. The driver, the
-/// session and the catalog are written once over it (`FilesDriver`,
-/// `FilesSession`); every function runs on the thread of a connection,
-/// but those that describe the engine.
+/// what it is, and how a connection opens on its main database. The other
+/// concerns are traits of its connection (`BlockingSession`,
+/// `FileDatabases`, `BlockingCatalog`); the driver, the session and the
+/// catalog reader of `api` are written once over them (`FilesDriver`,
+/// `FilesSession`).
 pub trait FileEngine: Send + Sync + 'static {
-    /// Connection of the library.
-    type Connection: 'static;
-    /// What a statement wrote, read once it ran.
-    type Ending: Ending;
-    /// Interruption of the running statement, from another thread.
-    type Handle: Interrupt;
+    /// Connection of the library, held by the thread of a session.
+    type Connection: BlockingSession + FileDatabases + BlockingCatalog + 'static;
 
     /// The engine.
     const ENGINE: Engine;
@@ -84,53 +81,28 @@ pub trait FileEngine: Send + Sync + 'static {
         key: &str,
     ) -> Result<Self::Connection, ConnectorError>;
 
-    /// State of the main database `main` of `connection`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if it is not a database (`ConnectorError::Connect`).
-    fn main_state(
-        connection: &Self::Connection,
-        main: &FileDatabase,
-    ) -> Result<DatabaseStatus, ConnectorError>;
+    /// Once a session of `target` opened with `options`: SQLite refreshes
+    /// the statistics of its files there.
+    fn opened(target: &Target, options: &OpenOptions);
+}
+
+/// A connection of a library that blocks, as a session uses it, on the
+/// thread of the connection: the counterpart of `api::Session`.
+pub trait BlockingSession {
+    /// What a statement wrote, read once it ran.
+    type Ending: Ending;
+    /// Interruption of the running statement, from another thread.
+    type Handle: Interrupt;
+
+    /// Interruption of the statements of the connection.
+    fn interrupt_handle(&self) -> Self::Handle;
 
     /// Runs a statement of the target to its end, its rows dropped.
     ///
     /// # Errors
     ///
     /// Fails with the cause of its failure.
-    fn run_to_end(connection: &Self::Connection, sql: &str) -> Result<(), FailureCause>;
-
-    /// Interruption of the statements of `connection`.
-    fn interrupt_handle(connection: &Self::Connection) -> Self::Handle;
-
-    /// Databases attached to `connection`, the main one first, each with
-    /// its name and the file the library lists for it (empty in memory).
-    ///
-    /// # Errors
-    ///
-    /// Fails if the library cannot list them.
-    fn listed(connection: &Self::Connection) -> Result<Vec<(String, String)>, ConnectorError>;
-
-    /// Attaches `database` to `connection`, its databases in memory named by
-    /// `key`, and tells its state: open, or why not.
-    fn attach(connection: &Self::Connection, database: &Planned, key: &str) -> DatabaseStatus;
-
-    /// Detaches the database `name`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the library refuses it.
-    fn detach(connection: &Self::Connection, name: &str) -> Result<(), ConnectorError>;
-
-    /// Copies the database `name` into the file at `path`, reserved by
-    /// `reserve`.
-    ///
-    /// # Errors
-    ///
-    /// Fails if the copy fails; the file is then removed.
-    fn backup(connection: &Self::Connection, name: &str, path: &Path)
-    -> Result<(), ConnectorError>;
+    fn run_to_end(&self, sql: &str) -> Result<(), FailureCause>;
 
     /// Refuses the text `sql` before it runs, when the engine would read it
     /// otherwise than its user means, given the databases the session
@@ -139,83 +111,97 @@ pub trait FileEngine: Send + Sync + 'static {
     /// # Errors
     ///
     /// Fails with the reason of the refusal.
-    fn check_text(_known: &KnownDatabases, _sql: &str) -> Result<(), ConnectorError> {
-        Ok(())
-    }
+    fn check_text(known: &KnownDatabases, sql: &str) -> Result<(), ConnectorError>;
 
-    /// Runs `sql` on `connection`: sends its head through `head`, then its
-    /// other rows and its end through `rows` (`blocking::Guarded::execute`).
-    fn execute(
-        connection: &mut Self::Connection,
-        sql: &str,
-        head: HeadSender<Self::Ending>,
-        rows: RowSender<Self::Ending>,
-    );
+    /// Runs `sql`: sends its head through `head`, then its other rows and
+    /// its end through `rows` (`blocking::Guarded::execute`).
+    fn execute(&mut self, sql: &str, head: HeadSender<Self::Ending>, rows: RowSender<Self::Ending>);
 
-    /// Is a transaction open on `connection`?
+    /// Is a transaction open?
     ///
     /// # Errors
     ///
     /// Fails if the engine cannot tell.
-    fn transaction_state(connection: &mut Self::Connection) -> Result<bool, ConnectorError>;
+    fn transaction_state(&mut self) -> Result<bool, ConnectorError>;
 
-    /// Current namespace of `connection`, read only for an engine that
-    /// changes namespaces (`Capabilities::switch_namespace`).
+    /// Current namespace, read only for an engine that changes namespaces
+    /// (`Capabilities::switch_namespace`).
     ///
     /// # Errors
     ///
     /// Fails if the engine cannot tell.
-    fn current_namespace(
-        _connection: &mut Self::Connection,
-    ) -> Result<Option<Namespace>, ConnectorError> {
-        Ok(None)
-    }
+    fn current_namespace(&mut self) -> Result<Option<Namespace>, ConnectorError>;
 
-    /// Makes `namespace` the current namespace of `connection`, called only
-    /// for an engine that changes namespaces.
+    /// Makes `namespace` the current namespace, called only for an engine
+    /// that changes namespaces.
     ///
     /// # Errors
     ///
     /// Fails if the engine refuses it.
-    fn switch_namespace(
-        _connection: &mut Self::Connection,
-        _namespace: &Namespace,
-    ) -> Result<(), ConnectorError> {
-        Err(ConnectorError::Unsupported(
-            "changing the namespace of a session",
-        ))
-    }
+    fn switch_namespace(&mut self, namespace: &Namespace) -> Result<(), ConnectorError>;
+}
 
-    /// Namespaces of the catalog of `connection`.
+/// The databases of a connection held in files: the main one, and those
+/// attached to it.
+pub trait FileDatabases {
+    /// State of the main database `main`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is not a database (`ConnectorError::Connect`).
+    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError>;
+
+    /// Databases attached, the main one first, each with its name and the
+    /// file the library lists for it (empty in memory).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library cannot list them.
+    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError>;
+
+    /// Attaches `database`, its databases in memory named by `key`, and
+    /// tells its state: open, or why not.
+    fn attach(&self, database: &Planned, key: &str) -> DatabaseStatus;
+
+    /// Detaches the database `name`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library refuses it.
+    fn detach(&self, name: &str) -> Result<(), ConnectorError>;
+
+    /// Copies the database `name` into the file at `path`, reserved by
+    /// `reserve`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the copy fails; the file is then removed.
+    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError>;
+}
+
+/// Catalog read on a connection of a library that blocks: the counterpart
+/// of `api::CatalogReader`.
+pub trait BlockingCatalog {
+    /// Namespaces of the catalog.
     ///
     /// # Errors
     ///
     /// Fails if the catalog cannot be read.
-    fn namespaces(connection: &mut Self::Connection) -> Result<Vec<NamespaceInfo>, ConnectorError>;
+    fn namespaces(&mut self) -> Result<Vec<NamespaceInfo>, ConnectorError>;
 
     /// Objects of the namespace `namespace`.
     ///
     /// # Errors
     ///
     /// Fails if the catalog cannot be read.
-    fn objects(
-        connection: &mut Self::Connection,
-        namespace: &Namespace,
-    ) -> Result<Vec<ObjectInfo>, ConnectorError>;
+    fn objects(&mut self, namespace: &Namespace) -> Result<Vec<ObjectInfo>, ConnectorError>;
 
     /// Details of the tables of the namespace `namespace`.
     ///
     /// # Errors
     ///
     /// Fails if the catalog cannot be read.
-    fn details(
-        connection: &mut Self::Connection,
-        namespace: &Namespace,
-    ) -> Result<Vec<TableDetails>, ConnectorError>;
-
-    /// Called once a session of `target` opened with `options` (SQLite
-    /// refreshes the statistics of its files there).
-    fn opened(_target: &Target, _options: &OpenOptions) {}
+    fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError>;
 }
 
 /// A database of the settings, in the form the library opens.
@@ -380,7 +366,7 @@ pub async fn attach<E: FileEngine>(
     let planned = plan_one(database, remote).await;
     let key = key.to_string();
     let status = worker
-        .run(move |connection| Ok(E::attach(connection, &planned, &key)))
+        .run(move |connection| Ok(connection.attach(&planned, &key)))
         .await?;
     let state = DatabaseState {
         alias: database.alias.clone(),
@@ -388,7 +374,7 @@ pub async fn attach<E: FileEngine>(
         status,
     };
     if matches!(state.status, DatabaseStatus::Open { .. }) {
-        let listed = worker.run(|connection| E::listed(connection)).await?;
+        let listed = worker.run(|connection| connection.listed()).await?;
         known.add(std::slice::from_ref(&state), &listed);
     }
     Ok(state)
@@ -407,7 +393,7 @@ pub async fn detach<E: FileEngine>(
 ) -> Result<(), ConnectorError> {
     let detached = name.to_string();
     worker
-        .run(move |connection| E::detach(connection, &detached))
+        .run(move |connection| connection.detach(&detached))
         .await?;
     let rules = known.rules.clone();
     known
@@ -425,7 +411,7 @@ pub async fn databases<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     known: &KnownDatabases,
 ) -> Result<Vec<AttachedDatabase>, ConnectorError> {
-    let listed = worker.run(|connection| E::listed(connection)).await?;
+    let listed = worker.run(|connection| connection.listed()).await?;
     Ok(known.attached(listed))
 }
 
@@ -444,7 +430,7 @@ pub async fn backup<E: FileEngine>(
     let path = reserve(location).await?;
     let name = name.to_string();
     worker
-        .run(move |connection| E::backup(connection, &name, &path))
+        .run(move |connection| connection.backup(&name, &path))
         .await
 }
 

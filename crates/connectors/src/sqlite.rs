@@ -14,16 +14,16 @@
 //! by the key of the session: the connections of one session (its parallel
 //! queries) share them, and they end with the last of these connections.
 //!
-//! Each module holds one part: the opening of a connection (`open`), the
-//! statements and their rows (`statement`), the catalog (`catalog`), the
-//! errors of the library (`failure`), and the driver behind the contracts of
-//! `api` (`driver`). The behaviours of the library it relies on are
+//! Each module holds one part: the databases of a connection (`databases`),
+//! the statements and their rows (`statement`), the catalog (`catalog`), the
+//! errors of the library (`failure`), and the engine behind the contracts of
+//! the family held in files (`driver`, `files::FileEngine`). The behaviours of the library it relies on are
 //! measured by `bench/sqlite` (`docs/SQL-COMPARISON.md`, section 6).
 
 mod catalog;
+mod databases;
 mod driver;
 mod failure;
-mod open;
 mod statement;
 mod statistics;
 
