@@ -11,25 +11,98 @@
 //! database run on the thread of the connection (`blocking::Guarded`), each
 //! through the statements of its engine (`FileEngine`). A source whose main
 //! database cannot be opened is still tested, its other databases attached
-//! to a main database in memory (`probe`).
+//! to a main database in memory (`probe`). The driver and the session of
+//! every engine of the family are written once over its `FileEngine`
+//! (`session`).
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
-    AttachedDatabase, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesRules,
-    FilesSettings, Settings, SourceInfo, Target,
+    AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
+    Engine, FileDatabase, FilesRules, FilesSettings, Namespace, OpenOptions, Settings, SourceInfo,
+    Target,
 };
-use crate::blocking::Guarded;
-use crate::failure::ConnectFailure;
+use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
+use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
+use crate::failure::{ConnectFailure, FailureCause};
+use crate::flavor::Flavor;
 use crate::location::{Local, Location, LocationError, Remote, Scheme, locations};
 
-/// The statements of an engine of the family on the databases of a
-/// connection, run on the thread of the connection.
-pub trait FileEngine: 'static {
+mod session;
+
+pub use session::{FilesDriver, FilesSession};
+
+/// An engine whose sources are held in files, and whose library blocks:
+/// what differs from one engine of the family to the next. The driver, the
+/// session and the catalog are written once over it (`FilesDriver`,
+/// `FilesSession`); every function runs on the thread of a connection,
+/// but those that describe the engine.
+pub trait FileEngine: Send + Sync + 'static {
     /// Connection of the library.
     type Connection: 'static;
+    /// What a statement wrote, read once it ran.
+    type Ending: Ending;
+    /// Interruption of the running statement, from another thread.
+    type Handle: Interrupt;
+
+    /// The engine.
+    const ENGINE: Engine;
+    /// Name of the threads of its connections.
+    const THREAD: &'static str;
+
+    /// What the engine can do.
+    fn capabilities() -> Capabilities;
+
+    /// Rules of its databases.
+    fn rules() -> FilesRules;
+
+    /// Namespace a session of `target` opens on: that of its main database.
+    fn namespace(target: &Target) -> Option<Namespace>;
+
+    /// Flavor of its sources.
+    fn flavor() -> Flavor;
+
+    /// Version of its library.
+    fn version() -> String;
+
+    /// Lexical settings of every session.
+    fn dialect_options() -> DialectOptions;
+
+    /// Opens a connection on the main database `main`, in its local form
+    /// `local`, read-only or not, its databases in memory named by `key`
+    /// (the key of the session).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library cannot open it (`ConnectorError::Connect`).
+    fn connect(
+        main: &FileDatabase,
+        local: &Local,
+        read_only: bool,
+        key: &str,
+    ) -> Result<Self::Connection, ConnectorError>;
+
+    /// State of the main database `main` of `connection`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if it is not a database (`ConnectorError::Connect`).
+    fn main_state(
+        connection: &Self::Connection,
+        main: &FileDatabase,
+    ) -> Result<DatabaseStatus, ConnectorError>;
+
+    /// Runs a statement of the target to its end, its rows dropped.
+    ///
+    /// # Errors
+    ///
+    /// Fails with the cause of its failure.
+    fn run_to_end(connection: &Self::Connection, sql: &str) -> Result<(), FailureCause>;
+
+    /// Interruption of the statements of `connection`.
+    fn interrupt_handle(connection: &Self::Connection) -> Self::Handle;
 
     /// Databases attached to `connection`, the main one first, each with
     /// its name and the file the library lists for it (empty in memory).
@@ -58,6 +131,91 @@ pub trait FileEngine: 'static {
     /// Fails if the copy fails; the file is then removed.
     fn backup(connection: &Self::Connection, name: &str, path: &Path)
     -> Result<(), ConnectorError>;
+
+    /// Refuses the text `sql` before it runs, when the engine would read it
+    /// otherwise than its user means, given the databases the session
+    /// attached (`known`).
+    ///
+    /// # Errors
+    ///
+    /// Fails with the reason of the refusal.
+    fn check_text(_known: &KnownDatabases, _sql: &str) -> Result<(), ConnectorError> {
+        Ok(())
+    }
+
+    /// Runs `sql` on `connection`: sends its head through `head`, then its
+    /// other rows and its end through `rows` (`blocking::Guarded::execute`).
+    fn execute(
+        connection: &mut Self::Connection,
+        sql: &str,
+        head: HeadSender<Self::Ending>,
+        rows: RowSender<Self::Ending>,
+    );
+
+    /// Is a transaction open on `connection`?
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine cannot tell.
+    fn transaction_state(connection: &mut Self::Connection) -> Result<bool, ConnectorError>;
+
+    /// Current namespace of `connection`, read only for an engine that
+    /// changes namespaces (`Capabilities::switch_namespace`).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine cannot tell.
+    fn current_namespace(
+        _connection: &mut Self::Connection,
+    ) -> Result<Option<Namespace>, ConnectorError> {
+        Ok(None)
+    }
+
+    /// Makes `namespace` the current namespace of `connection`, called only
+    /// for an engine that changes namespaces.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine refuses it.
+    fn switch_namespace(
+        _connection: &mut Self::Connection,
+        _namespace: &Namespace,
+    ) -> Result<(), ConnectorError> {
+        Err(ConnectorError::Unsupported(
+            "changing the namespace of a session",
+        ))
+    }
+
+    /// Namespaces of the catalog of `connection`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the catalog cannot be read.
+    fn namespaces(connection: &mut Self::Connection) -> Result<Vec<NamespaceInfo>, ConnectorError>;
+
+    /// Objects of the namespace `namespace`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the catalog cannot be read.
+    fn objects(
+        connection: &mut Self::Connection,
+        namespace: &Namespace,
+    ) -> Result<Vec<ObjectInfo>, ConnectorError>;
+
+    /// Details of the tables of the namespace `namespace`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the catalog cannot be read.
+    fn details(
+        connection: &mut Self::Connection,
+        namespace: &Namespace,
+    ) -> Result<Vec<TableDetails>, ConnectorError>;
+
+    /// Called once a session of `target` opened with `options` (SQLite
+    /// refreshes the statistics of its files there).
+    fn opened(_target: &Target, _options: &OpenOptions) {}
 }
 
 /// A database of the settings, in the form the library opens.

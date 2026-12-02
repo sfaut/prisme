@@ -1,0 +1,361 @@
+//! Driver, session and catalog of every engine held in files, written once
+//! over its `FileEngine`: what differs between SQLite and DuckDB is the
+//! library behind that trait, not the way a session opens, attaches its
+//! databases, runs its statements or reads its catalog.
+//!
+//! A session opens on the thread of its connection (`blocking`): the main
+//! database, which fails the opening if it cannot be read, then the
+//! attached ones, each with its state, then the statements of the target,
+//! then the namespace asked for. It keeps the databases it attached itself
+//! (`KnownDatabases`), and its canceller interrupts the running statement;
+//! ending the session (`terminate`) also makes the orders still waiting
+//! fail (`blocking::Guarded`).
+
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use futures_util::future::BoxFuture;
+
+use super::{FileEngine, KnownDatabases, Planned, plan, private_key, probe};
+use crate::api::{
+    AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
+    Driver, Engine, FileDatabase, Namespace, OpenOptions, Rows, Session, Settings, SourceInfo,
+    Target,
+};
+use crate::blocking::{BlockingCanceller, Guarded, Worker};
+use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
+use crate::location::{Location, Remote};
+use crate::outcome::Notice;
+
+/// Driver of the engine `E`, held in files.
+pub struct FilesDriver<E> {
+    /// The engine, known by its type only.
+    engine: PhantomData<fn() -> E>,
+}
+
+impl<E> FilesDriver<E> {
+    /// Driver of the engine `E`, for the registry (`drivers::of`).
+    pub const fn new() -> Self {
+        Self {
+            engine: PhantomData,
+        }
+    }
+}
+
+impl<E> Default for FilesDriver<E> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<E: FileEngine> Driver for FilesDriver<E> {
+    fn engine(&self) -> Engine {
+        E::ENGINE
+    }
+
+    fn capabilities(&self) -> Capabilities {
+        E::capabilities()
+    }
+
+    fn namespace(&self, target: &Target) -> Option<Namespace> {
+        E::namespace(target)
+    }
+
+    fn probe<'a>(
+        &'a self,
+        target: &'a Target,
+    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
+        Box::pin(probe(target, |target| async move {
+            Ok(open::<E>(&target, OpenOptions::default()).await?.info)
+        }))
+    }
+
+    fn open<'a>(
+        &'a self,
+        target: &'a Target,
+        options: OpenOptions,
+    ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
+        Box::pin(async move {
+            let session = open::<E>(target, options.clone()).await?;
+            E::opened(target, &options);
+            let session: Box<dyn Session> = Box::new(session);
+            Ok(session)
+        })
+    }
+}
+
+/// Opens a session on the databases of `target`.
+///
+/// # Errors
+///
+/// Fails if the target is not held in files, if its main database cannot be
+/// read, if a statement of the target fails, or if the namespace asked for
+/// cannot be reached.
+async fn open<E: FileEngine>(
+    target: &Target,
+    options: OpenOptions,
+) -> Result<FilesSession<E>, ConnectorError> {
+    let Settings::Files(files) = &target.settings else {
+        return Err(ConnectorError::Unsupported("a source on a server"));
+    };
+    let main_namespace = E::namespace(target);
+    let switches = E::capabilities().switch_namespace;
+    let namespace = options
+        .namespace
+        .clone()
+        .filter(|namespace| Some(namespace) != main_namespace.as_ref());
+    if namespace.is_some() && !switches {
+        return Err(ConnectorError::Unsupported(
+            "a session opened on another namespace than that of its main database",
+        ));
+    }
+    let mut planned = plan(files).await;
+    if planned.is_empty() {
+        return Err(ConnectorError::Unsupported(
+            "a source without a main database",
+        ));
+    }
+    let main = planned.remove(0);
+    let local = main.local.map_err(ConnectorError::Connect)?;
+    let key = options.session_key.unwrap_or_else(private_key);
+    let read_only = options.read_only;
+    let database = main.database;
+    let (connect_key, connect_database) = (key.clone(), database.clone());
+    let worker = Worker::spawn(E::THREAD, move || {
+        E::connect(&connect_database, &local, read_only, &connect_key)
+    })
+    .await??;
+    let init_statements = target.init_statements.clone();
+    let order_key = key.clone();
+    let (databases, handle) = worker
+        .run(move |connection| {
+            let databases = prepare::<E>(connection, &database, &planned, &order_key)?;
+            for statement in &init_statements {
+                E::run_to_end(connection, statement).map_err(|cause| ConnectorError::Init {
+                    statement: statement.clone(),
+                    cause,
+                })?;
+            }
+            if let Some(namespace) = &namespace {
+                E::switch_namespace(connection, namespace)?;
+            }
+            Ok::<_, ConnectorError>((databases, E::interrupt_handle(connection)))
+        })
+        .await??;
+    let listed = worker.run(|connection| E::listed(connection)).await??;
+    let known = KnownDatabases::of(E::rules(), &databases, &listed);
+    let info = SourceInfo {
+        flavor: E::flavor(),
+        version: E::version(),
+        dialect_options: E::dialect_options(),
+        oldest_supported: None,
+        capabilities: E::capabilities(),
+        databases,
+    };
+    let worker = Guarded::new(worker);
+    let canceller = worker.canceller(handle);
+    Ok(FilesSession {
+        worker,
+        info,
+        known,
+        key,
+        remote: files.remote.clone(),
+        main_namespace,
+        canceller,
+    })
+}
+
+/// State of each database of a connection whose main database is `main`:
+/// that of the main database, which fails the opening if it is not a
+/// database, then each of `planned`, attached or left out.
+///
+/// # Errors
+///
+/// Fails if the main database cannot be read.
+fn prepare<E: FileEngine>(
+    connection: &E::Connection,
+    main: &FileDatabase,
+    planned: &[Planned],
+    key: &str,
+) -> Result<Vec<DatabaseState>, ConnectorError> {
+    let mut databases = vec![DatabaseState {
+        alias: main.alias.clone(),
+        location: main.location.clone(),
+        status: E::main_state(connection, main)?,
+    }];
+    for database in planned {
+        databases.push(DatabaseState {
+            alias: database.database.alias.clone(),
+            location: database.database.location.clone(),
+            status: E::attach(connection, database, key),
+        });
+    }
+    Ok(databases)
+}
+
+/// Session of an engine held in files: a connection held by a thread of
+/// its own.
+pub struct FilesSession<E: FileEngine> {
+    /// Thread of the connection, until the session is ended.
+    worker: Guarded<E::Connection>,
+    /// Identity of the source and state of its databases, read at the
+    /// opening.
+    info: SourceInfo,
+    /// Databases the session attached itself, at its opening and by
+    /// `attach`, still attached.
+    known: KnownDatabases,
+    /// Name of its databases in memory (`OpenOptions::session_key`).
+    key: String,
+    /// Where its remote databases are copied, and the limits of a download.
+    remote: Remote,
+    /// Namespace of its main database, the only one of an engine that does
+    /// not change namespaces.
+    main_namespace: Option<Namespace>,
+    /// Interruption of the running statement.
+    canceller: Arc<BlockingCanceller<E::Handle>>,
+}
+
+impl<E: FileEngine> FilesSession<E> {
+    /// Runs `order` on the connection, unless the session was ended.
+    async fn run<R: Send + 'static>(
+        &self,
+        order: impl FnOnce(&mut E::Connection) -> Result<R, ConnectorError> + Send + 'static,
+    ) -> Result<R, ConnectorError> {
+        self.worker.run(order).await
+    }
+
+    /// Does the engine change the namespace of a session?
+    fn switches() -> bool {
+        E::capabilities().switch_namespace
+    }
+}
+
+impl<E: FileEngine> Session for FilesSession<E> {
+    fn info(&self) -> &SourceInfo {
+        &self.info
+    }
+
+    fn execute<'a>(
+        &'a mut self,
+        sql: &'a str,
+    ) -> BoxFuture<'a, Result<Box<dyn Rows<'a> + 'a>, ConnectorError>> {
+        Box::pin(async move {
+            E::check_text(&self.known, sql)?;
+            let sql = sql.to_string();
+            let rows = self
+                .worker
+                .execute(move |connection, head, rows| E::execute(connection, &sql, head, rows))
+                .await?;
+            let rows: Box<dyn Rows<'a> + 'a> = Box::new(rows);
+            Ok(rows)
+        })
+    }
+
+    fn current_namespace(&mut self) -> BoxFuture<'_, Result<Option<Namespace>, ConnectorError>> {
+        if !Self::switches() {
+            let namespace = self.main_namespace.clone();
+            return Box::pin(async { Ok(namespace) });
+        }
+        Box::pin(self.run(|connection| E::current_namespace(connection)))
+    }
+
+    fn switch_namespace<'a>(
+        &'a mut self,
+        namespace: &'a Namespace,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        if !Self::switches() {
+            return Box::pin(async {
+                Err(ConnectorError::Unsupported(
+                    "changing the namespace of a session",
+                ))
+            });
+        }
+        let namespace = namespace.clone();
+        Box::pin(self.run(move |connection| E::switch_namespace(connection, &namespace)))
+    }
+
+    fn transaction_state(&mut self, _check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
+        Box::pin(self.run(|connection| E::transaction_state(connection)))
+    }
+
+    fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
+        // No engine of the family keeps notices of a statement.
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn attach<'a>(
+        &'a mut self,
+        database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
+        Box::pin(super::attach::<E>(
+            &self.worker,
+            &mut self.known,
+            database,
+            &self.remote,
+            &self.key,
+        ))
+    }
+
+    fn detach<'a>(&'a mut self, name: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(super::detach::<E>(&self.worker, &mut self.known, name))
+    }
+
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
+        Box::pin(super::databases::<E>(&self.worker, &self.known))
+    }
+
+    fn backup<'a>(
+        &'a mut self,
+        name: &'a str,
+        location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(super::backup::<E>(&self.worker, name, location))
+    }
+
+    fn canceller(&self) -> Arc<dyn Canceller> {
+        self.canceller.clone()
+    }
+
+    fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
+        Box::new(FilesCatalog { session: self })
+    }
+
+    fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
+        // The thread closes the connection once its last order ran.
+        Box::pin(async move { drop(self) })
+    }
+}
+
+/// Catalog of a session held in files, read on its connection.
+struct FilesCatalog<'a, E: FileEngine> {
+    /// Session whose connection reads the catalog.
+    session: &'a mut FilesSession<E>,
+}
+
+impl<E: FileEngine> CatalogReader for FilesCatalog<'_, E> {
+    fn namespaces(&mut self) -> BoxFuture<'_, Result<Vec<NamespaceInfo>, ConnectorError>> {
+        Box::pin(self.session.run(|connection| E::namespaces(connection)))
+    }
+
+    fn objects<'a>(
+        &'a mut self,
+        namespace: &'a Namespace,
+    ) -> BoxFuture<'a, Result<Vec<ObjectInfo>, ConnectorError>> {
+        let namespace = namespace.clone();
+        Box::pin(
+            self.session
+                .run(move |connection| E::objects(connection, &namespace)),
+        )
+    }
+
+    fn details<'a>(
+        &'a mut self,
+        namespace: &'a Namespace,
+    ) -> BoxFuture<'a, Result<Vec<TableDetails>, ConnectorError>> {
+        let namespace = namespace.clone();
+        Box::pin(
+            self.session
+                .run(move |connection| E::details(connection, &namespace)),
+        )
+    }
+}

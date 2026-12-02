@@ -1,8 +1,8 @@
-//! Opening of a SQLite connection, on the thread of the connection, once
-//! each database of the settings took its local form (`files::plan`): the
-//! main database (`connect`), the attached ones and the statements of the
-//! target (`prepare`); then the statements of SQLite on the databases of a
-//! connection (`SqliteFiles`, its `FileEngine`).
+//! Statements of SQLite on the databases of a connection, on the thread of
+//! the connection, once each database of the settings took its local form
+//! (`files::plan`): opening the main database (`connect`), its state,
+//! attaching, listing, detaching and copying the others; `SqliteFiles`
+//! (`driver.rs`) gives them to the session of the family (`FileEngine`).
 //!
 //! The connection never creates a file: it opens without
 //! `SQLITE_OPEN_CREATE`, which its attachments inherit
@@ -17,13 +17,11 @@
 use std::path::Path;
 
 use prisme_dialects::sqlite_files::file_uri;
-use rusqlite::{Connection, InterruptHandle, OpenFlags};
+use rusqlite::{Connection, OpenFlags};
 
-use super::MAIN_SCHEMA;
-use super::failure::cause;
-use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase};
+use crate::api::DatabaseStatus;
 use crate::failure::ConnectFailure;
-use crate::files::{FileEngine, Planned};
+use crate::files::Planned;
 use crate::location::Local;
 use crate::sql_log::{self, traced_blocking};
 
@@ -65,56 +63,6 @@ fn encoded(text: &str) -> String {
 /// Fails if the library cannot open it.
 pub(super) fn connect(name: &str, read_only: bool) -> rusqlite::Result<Connection> {
     Connection::open_with_flags(name, flags(read_only))
-}
-
-/// What the opening of a connection gives: the way to interrupt it, and
-/// the state of each of its databases.
-pub(super) struct Prepared {
-    /// Interruption of the running statement, from another thread.
-    pub(super) handle: InterruptHandle,
-    /// State of each database, in the order of the settings.
-    pub(super) databases: Vec<DatabaseState>,
-}
-
-/// Prepares the connection whose main database is `main`: attaches the
-/// other databases of `planned`, then runs the statements of the target.
-///
-/// # Errors
-///
-/// Fails if the main database is not a database, or if a statement of the
-/// target fails.
-pub(super) fn prepare(
-    connection: &Connection,
-    main: &FileDatabase,
-    planned: &[Planned],
-    key: &str,
-    init_statements: &[String],
-) -> Result<Prepared, ConnectorError> {
-    let main_state = state(connection, MAIN_SCHEMA).map_err(|error| {
-        ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
-    })?;
-    let mut databases = vec![DatabaseState {
-        alias: main.alias.clone(),
-        location: main.location.clone(),
-        status: main_state,
-    }];
-    for database in planned {
-        databases.push(DatabaseState {
-            alias: database.database.alias.clone(),
-            location: database.database.location.clone(),
-            status: attach(connection, database, key),
-        });
-    }
-    for statement in init_statements {
-        run_to_end(connection, statement).map_err(|error| ConnectorError::Init {
-            statement: statement.clone(),
-            cause: cause(&error),
-        })?;
-    }
-    Ok(Prepared {
-        handle: connection.get_interrupt_handle(),
-        databases,
-    })
 }
 
 /// Attaches `database` to `connection`, and tells its state: open, or why
@@ -192,33 +140,10 @@ pub(super) fn backup(connection: &Connection, schema: &str, path: &Path) -> rusq
     copied
 }
 
-/// The statements of SQLite on the databases of a connection.
-pub(super) struct SqliteFiles;
-
-impl FileEngine for SqliteFiles {
-    type Connection = Connection;
-
-    fn listed(connection: &Connection) -> Result<Vec<(String, String)>, ConnectorError> {
-        Ok(listed(connection)?)
-    }
-
-    fn attach(connection: &Connection, database: &Planned, key: &str) -> DatabaseStatus {
-        attach(connection, database, key)
-    }
-
-    fn detach(connection: &Connection, name: &str) -> Result<(), ConnectorError> {
-        Ok(detach(connection, name)?)
-    }
-
-    fn backup(connection: &Connection, name: &str, path: &Path) -> Result<(), ConnectorError> {
-        Ok(backup(connection, name, path)?)
-    }
-}
-
 /// State of the open database `schema`: its size, its journal, and whether
 /// it is read-only. Reading it reads the header of the file: a file that is
 /// not a database fails here.
-fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStatus> {
+pub(super) fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStatus> {
     let sql = "SELECT (SELECT page_count FROM pragma_page_count(?1)) \
                * (SELECT page_size FROM pragma_page_size(?1)), \
                (SELECT journal_mode FROM pragma_journal_mode(?1))";
@@ -236,7 +161,7 @@ fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStat
 
 /// Runs a statement of the target to its end, its rows dropped, and traces
 /// it.
-fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
+pub(super) fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
     traced_blocking(sql, || {
         let mut statement = connection.prepare(sql)?;
         let mut rows = statement.raw_query();
