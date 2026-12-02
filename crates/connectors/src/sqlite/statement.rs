@@ -375,10 +375,7 @@ mod tests {
     type Read = (Head<Ending>, Vec<Vec<Cell>>, Ending);
 
     /// Head and rows of `sql` on `connection`, run as a session runs it.
-    fn read(
-        connection: &Connection,
-        sql: &str,
-    ) -> Result<Read, ConnectorError> {
+    fn read(connection: &Connection, sql: &str) -> Result<Read, ConnectorError> {
         let (head_sender, head) = oneshot::channel();
         let (rows_sender, mut rows) = mpsc::channel(ROWS_AHEAD);
         // The rows are read after the statement ran: enough room for them.

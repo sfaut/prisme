@@ -1,0 +1,414 @@
+//! Sources held in files (SQLite, later DuckDB): what their connectors share
+//! above their library.
+//!
+//! A source of the family is a main database and the databases attached to
+//! it, each at a location. Before a connection opens, each database takes
+//! the local form its library opens (`plan`, on the async side, as a remote
+//! file is copied into the cache first). A session then keeps the databases
+//! it attached itself (`KnownDatabases`), to give back their location when
+//! it lists the databases of its connection: those attached in SQL have only
+//! the file the library lists. Attaching, detaching, listing and copying a
+//! database run on the thread of the connection (`blocking::Guarded`), each
+//! through the statements of its engine (`FileEngine`). A source whose main
+//! database cannot be opened is still tested, its other databases attached
+//! to a main database in memory (`probe`).
+
+use std::future::Future;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::api::{
+    AttachedDatabase, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesSettings,
+    Settings, SourceInfo, Target,
+};
+use crate::blocking::Guarded;
+use crate::failure::ConnectFailure;
+use crate::location::{Local, Location, LocationError, Remote, Scheme, locations};
+
+/// The statements of an engine of the family on the databases of a
+/// connection, run on the thread of the connection.
+pub trait FileEngine: 'static {
+    /// Connection of the library.
+    type Connection: 'static;
+
+    /// Databases attached to `connection`, the main one first, each with
+    /// its name and the file the library lists for it (empty in memory).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library cannot list them.
+    fn listed(connection: &Self::Connection) -> Result<Vec<(String, String)>, ConnectorError>;
+
+    /// Attaches `database` to `connection`, its databases in memory named by
+    /// `key`, and tells its state: open, or why not.
+    fn attach(connection: &Self::Connection, database: &Planned, key: &str) -> DatabaseStatus;
+
+    /// Detaches the database `name`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library refuses it.
+    fn detach(connection: &Self::Connection, name: &str) -> Result<(), ConnectorError>;
+
+    /// Copies the database `name` into the file at `path`, reserved by
+    /// `reserve`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the copy fails; the file is then removed.
+    fn backup(connection: &Self::Connection, name: &str, path: &Path)
+    -> Result<(), ConnectorError>;
+}
+
+/// A database of the settings, in the form the library opens.
+#[derive(Debug, Clone)]
+pub struct Planned {
+    /// Name and location of the database.
+    pub database: FileDatabase,
+    /// Its local form, or why it cannot be reached.
+    pub local: Result<Local, ConnectFailure>,
+}
+
+/// Local forms of the databases of `files`: a file as it is (it must
+/// exist), a remote file copied into the cache, a database in memory.
+pub async fn plan(files: &FilesSettings) -> Vec<Planned> {
+    let mut planned = Vec::with_capacity(files.databases.len());
+    for database in &files.databases {
+        planned.push(plan_one(database, &files.remote).await);
+    }
+    planned
+}
+
+/// Local form of `database`, its remote file read within `remote`.
+pub async fn plan_one(database: &FileDatabase, remote: &Remote) -> Planned {
+    Planned {
+        database: database.clone(),
+        local: local_form(&database.location, remote).await,
+    }
+}
+
+/// Local form of the database at `location`.
+async fn local_form(location: &Location, remote: &Remote) -> Result<Local, ConnectFailure> {
+    let provider = locations::of(location.scheme);
+    let unreachable = |error| ConnectFailure::Location { error };
+    // A local file is checked first: the library would not tell a missing
+    // file from one it cannot open.
+    if provider.capabilities().local {
+        let report = provider
+            .probe(location, remote)
+            .await
+            .map_err(unreachable)?;
+        if !report.exists {
+            return Err(ConnectFailure::FileNotFound {
+                location: location.input().to_string(),
+            });
+        }
+    }
+    provider
+        .materialize(location, remote)
+        .await
+        .map_err(unreachable)
+}
+
+/// Name of the resources of a connection outside any session: its own
+/// databases in memory.
+pub fn private_key() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    format!("connection-{}", NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// Database a session attached itself, with the file its library lists for
+/// it: a database attached again in SQL under its name, on another file, is
+/// no longer it.
+struct Known {
+    /// The database, as the session attached it.
+    database: FileDatabase,
+    /// Its file in the list of the library.
+    file: String,
+}
+
+/// Databases a session attached itself, at its opening and by `attach`,
+/// still attached.
+#[derive(Default)]
+pub struct KnownDatabases(Vec<Known>);
+
+impl KnownDatabases {
+    /// Databases of `states` that opened, each with its file in `listed`,
+    /// the databases attached to the connection.
+    pub fn of(states: &[DatabaseState], listed: &[(String, String)]) -> Self {
+        let mut known = Self::default();
+        known.add(states, listed);
+        known
+    }
+
+    /// Adds the databases of `states` that opened, each with its file in
+    /// `listed`.
+    fn add(&mut self, states: &[DatabaseState], listed: &[(String, String)]) {
+        self.0.extend(
+            states
+                .iter()
+                .filter(|state| matches!(state.status, DatabaseStatus::Open { .. }))
+                .filter_map(|state| {
+                    let (_, file) = listed
+                        .iter()
+                        .find(|(name, _)| name.eq_ignore_ascii_case(&state.schema))?;
+                    Some(Known {
+                        database: FileDatabase {
+                            schema: state.schema.clone(),
+                            location: state.location.clone(),
+                        },
+                        file: file.clone(),
+                    })
+                }),
+        );
+    }
+
+    /// Location of the database `name` the session attached, whatever the
+    /// case of the name.
+    pub fn location(&self, name: &str) -> Option<&Location> {
+        self.0
+            .iter()
+            .find(|known| known.database.schema.eq_ignore_ascii_case(name))
+            .map(|known| &known.database.location)
+    }
+
+    /// Databases of `listed`, attached to a connection, with their location:
+    /// that of the database the session attached itself under the name and
+    /// to the file listed, else the file listed, else none: a database in
+    /// memory attached in SQL, private to its connection.
+    pub fn attached(&self, listed: Vec<(String, String)>) -> Vec<AttachedDatabase> {
+        listed
+            .into_iter()
+            .map(|(schema, file)| {
+                let own = self.0.iter().find(|known| {
+                    known.database.schema.eq_ignore_ascii_case(&schema) && known.file == file
+                });
+                let location = match own {
+                    Some(known) => Some(known.database.location.clone()),
+                    None if file.is_empty() => None,
+                    None => Some(Location {
+                        scheme: Scheme::File,
+                        address: file,
+                    }),
+                };
+                AttachedDatabase { schema, location }
+            })
+            .collect()
+    }
+}
+
+/// Attaches `database` to the connection of `worker`, its remote file read
+/// within `remote`, its databases in memory named by `key`, and keeps it in
+/// `known` once open.
+///
+/// # Errors
+///
+/// Fails if the session was ended, or if the databases cannot be listed.
+pub async fn attach<E: FileEngine>(
+    worker: &Guarded<E::Connection>,
+    known: &mut KnownDatabases,
+    database: &FileDatabase,
+    remote: &Remote,
+    key: &str,
+) -> Result<DatabaseState, ConnectorError> {
+    let planned = plan_one(database, remote).await;
+    let key = key.to_string();
+    let status = worker
+        .run(move |connection| Ok(E::attach(connection, &planned, &key)))
+        .await?;
+    let state = DatabaseState {
+        schema: database.schema.clone(),
+        location: database.location.clone(),
+        status,
+    };
+    if matches!(state.status, DatabaseStatus::Open { .. }) {
+        let listed = worker.run(|connection| E::listed(connection)).await?;
+        known.add(std::slice::from_ref(&state), &listed);
+    }
+    Ok(state)
+}
+
+/// Detaches the database `name` from the connection of `worker`, and drops
+/// it from `known`.
+///
+/// # Errors
+///
+/// Fails if the session was ended, or if the library refuses it.
+pub async fn detach<E: FileEngine>(
+    worker: &Guarded<E::Connection>,
+    known: &mut KnownDatabases,
+    name: &str,
+) -> Result<(), ConnectorError> {
+    let detached = name.to_string();
+    worker
+        .run(move |connection| E::detach(connection, &detached))
+        .await?;
+    known
+        .0
+        .retain(|known| !known.database.schema.eq_ignore_ascii_case(name));
+    Ok(())
+}
+
+/// Databases attached to the connection of `worker`, with their location.
+///
+/// # Errors
+///
+/// Fails if the session was ended, or if the databases cannot be listed.
+pub async fn databases<E: FileEngine>(
+    worker: &Guarded<E::Connection>,
+    known: &KnownDatabases,
+) -> Result<Vec<AttachedDatabase>, ConnectorError> {
+    let listed = worker.run(|connection| E::listed(connection)).await?;
+    Ok(known.attached(listed))
+}
+
+/// Copies the database `name` of the connection of `worker` into a new
+/// file at `location`, reserved first: a file that exists is refused.
+///
+/// # Errors
+///
+/// Fails if the location cannot be created on this computer, if the file
+/// exists, or if the copy fails.
+pub async fn backup<E: FileEngine>(
+    worker: &Guarded<E::Connection>,
+    name: &str,
+    location: &Location,
+) -> Result<(), ConnectorError> {
+    let path = reserve(location).await?;
+    let name = name.to_string();
+    worker
+        .run(move |connection| E::backup(connection, &name, &path))
+        .await
+}
+
+/// Reserves the new file at `location`, created empty: a location that
+/// cannot be created on this computer, or a file that exists, is refused.
+async fn reserve(location: &Location) -> Result<PathBuf, ConnectorError> {
+    let provider = locations::of(location.scheme);
+    if !provider.capabilities().creatable || !provider.capabilities().local {
+        return Err(ConnectorError::Location(LocationError::NotCreatable {
+            scheme: location.scheme,
+        }));
+    }
+    provider
+        .create(location)
+        .await
+        .map_err(ConnectorError::Location)?;
+    Ok(PathBuf::from(&location.address))
+}
+
+/// Tests `target` by `open`, which opens a session on it and gives its
+/// identity. A main database that cannot be opened (missing, to create, not
+/// a database) gets its state, the others theirs, attached to a main
+/// database in memory in its place; a session, though, does not open
+/// without it.
+///
+/// # Errors
+///
+/// Fails if a statement of the target fails.
+pub async fn probe<F, O>(target: &Target, open: O) -> Result<SourceInfo, ConnectorError>
+where
+    O: Fn(Target) -> F,
+    F: Future<Output = Result<SourceInfo, ConnectorError>>,
+{
+    let failure = match open(target.clone()).await {
+        Ok(info) => return Ok(info),
+        Err(ConnectorError::Connect(failure)) => failure,
+        Err(error) => return Err(error),
+    };
+    let mut standing = target.clone();
+    let Settings::Files(files) = &mut standing.settings else {
+        return Err(ConnectorError::Connect(failure));
+    };
+    let Some(main) = files.databases.first_mut() else {
+        return Err(ConnectorError::Connect(failure));
+    };
+    let location = std::mem::replace(
+        &mut main.location,
+        Location {
+            scheme: Scheme::Memory,
+            address: String::new(),
+        },
+    );
+    let mut info = open(standing).await?;
+    if let Some(state) = info.databases.first_mut() {
+        state.location = location;
+        state.status = DatabaseStatus::Unavailable { failure };
+    }
+    Ok(info)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn open(schema: &str, scheme: Scheme, address: &str) -> DatabaseState {
+        DatabaseState {
+            schema: schema.to_string(),
+            location: Location {
+                scheme,
+                address: address.to_string(),
+            },
+            status: DatabaseStatus::Open {
+                bytes: 0,
+                journal_mode: String::new(),
+                read_only: false,
+            },
+        }
+    }
+
+    fn listed(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(name, file)| (name.to_string(), file.to_string()))
+            .collect()
+    }
+
+    #[test]
+    fn gives_back_the_location_of_the_databases_it_attached() {
+        let states = [
+            open("main", Scheme::Memory, ""),
+            open("sales", Scheme::Https, "https://example.com/sales.db"),
+        ];
+        let known = KnownDatabases::of(
+            &states,
+            &listed(&[("main", ""), ("sales", "C:/cache/1.db")]),
+        );
+        assert_eq!(
+            known.location("MAIN").map(|location| location.scheme),
+            Some(Scheme::Memory)
+        );
+        let attached = known.attached(listed(&[
+            ("main", ""),
+            ("sales", "C:/cache/1.db"),
+            ("other", "D:/other.db"),
+            ("scratch", ""),
+        ]));
+        let locations: Vec<Option<&str>> = attached
+            .iter()
+            .map(|database| database.location.as_ref().map(|l| l.address.as_str()))
+            .collect();
+        assert_eq!(
+            locations,
+            [
+                Some(""),
+                Some("https://example.com/sales.db"),
+                Some("D:/other.db"),
+                None,
+            ]
+        );
+    }
+
+    #[test]
+    fn forgets_a_database_attached_again_on_another_file() {
+        let known = KnownDatabases::of(
+            &[open("sales", Scheme::File, "D:/sales.db")],
+            &listed(&[("sales", "D:/sales.db")]),
+        );
+        let attached = known.attached(listed(&[("sales", "D:/elsewhere.db")]));
+        assert_eq!(
+            attached[0].location.as_ref().map(|l| l.address.as_str()),
+            Some("D:/elsewhere.db")
+        );
+    }
+}

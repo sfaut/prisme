@@ -36,7 +36,7 @@ Settled on 2026-12-02, the measures of step 0 behind them (`docs/SQL-COMPARISON.
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
 
 - **Synchronous engines** (`crates/connectors/src/blocking.rs`): besides the `Worker`, the reading of a result in a stream (`Message`, `Head`, the loop that sends the rows, `BlockingRows`, which implements `Rows`), the `Interrupt` trait and its `BlockingCanceller`, and the worker guarded by the end of its session (`Guarded`).
-- **Sources held in files** (new module `crates/connectors/src/files/`): the local form of each database (`plan`, the protocols an engine reads natively left as they are), the databases a session attached itself (`known_of`, `attached_of`), the test of a source without its main database, the reservation of the file of a copy, and the opening and attaching of the databases, behind a trait `FileEngine` that each engine of the family implements.
+- **Sources held in files** (new module `crates/connectors/src/files.rs`): the local form of each database (`plan`), the databases a session attached itself (`KnownDatabases`), the test of a source without its main database (`probe`), the reservation of the file of a copy, and attaching, detaching, listing and copying the databases of a connection (`attach`, `detach`, `databases`, `backup`), through the statements of a trait `FileEngine` that each engine of the family implements.
 - **Neutral values**: alignment of a family of types (`TypeFamily::is_right_aligned`), bytes in hexadecimal, a text that is not UTF-8 in hexadecimal, real numbers through `number_text`, for every engine.
 - **Catalog**: a builder of the details of the tables (`TableDetailsBuilder`), shared by the readers of every engine.
 - **Trace of the statements**: `sql_log::traced` for any error of a driver; the numbered parameters (`?1`, `$1`) written in the trace.
@@ -71,7 +71,7 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 Nothing visible changes: SQLite and MySQL move onto the shared modules, the contract suite stays green.
 
 - ✅ `blocking`: reading in a stream, `BlockingRows`, `Interrupt`, `BlockingCanceller`, `Guarded`
-- ⬜ Module `files` and trait `FileEngine`, implemented by SQLite
+- ✅ Module `files` and trait `FileEngine`, implemented by SQLite
 - ⬜ Neutral values: alignment, hexadecimal, real numbers through `number_text`
 - ⬜ `TableDetailsBuilder`, used by MySQL and SQLite
 - ⬜ `sql_log::traced` for any driver; numbered parameters in the trace

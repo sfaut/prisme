@@ -10,7 +10,8 @@
 //! are written alike for every engine (`number_text`). The databases held in
 //! files are reached through the providers of their locations (`location`).
 //! The engines whose driver blocks run each connection on a thread of its
-//! own (`blocking`).
+//! own (`blocking`); the sources held in files share the handling of their
+//! databases (`files`).
 
 pub mod api;
 pub mod blocking;
@@ -18,6 +19,7 @@ pub mod catalog;
 pub mod columns;
 pub mod drivers;
 pub mod failure;
+pub mod files;
 pub mod flavor;
 pub mod location;
 pub mod mysql;

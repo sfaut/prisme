@@ -1,8 +1,8 @@
-//! Opening of a SQLite connection: the local form of each database of the
-//! settings (`plan`, on the async side, as a remote file is copied into the
-//! cache first), then, on the thread of the connection, the main database
-//! (`connect`), the attached ones and the statements of the target
-//! (`prepare`).
+//! Opening of a SQLite connection, on the thread of the connection, once
+//! each database of the settings took its local form (`files::plan`): the
+//! main database (`connect`), the attached ones and the statements of the
+//! target (`prepare`); then the statements of SQLite on the databases of a
+//! connection (`SqliteFiles`, its `FileEngine`).
 //!
 //! The connection never creates a file: it opens without
 //! `SQLITE_OPEN_CREATE`, which its attachments inherit
@@ -15,69 +15,16 @@
 //! opening.
 
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, InterruptHandle, OpenFlags};
 
 use super::failure::{cause, opening};
 use super::statement::traced;
-use crate::api::{
-    ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesSettings, MAIN_SCHEMA,
-};
-use crate::failure::ConnectFailure;
-use crate::location::{Local, Location, Remote, locations};
+use crate::api::{ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, MAIN_SCHEMA};
+use crate::files::{FileEngine, Planned};
+use crate::location::Local;
 use crate::sql_log;
-
-/// A database of the settings, in the form the library opens.
-#[derive(Debug, Clone)]
-pub(super) struct Planned {
-    /// Schema and location of the database.
-    pub(super) database: FileDatabase,
-    /// Its local form, or why it cannot be reached.
-    pub(super) local: Result<Local, ConnectFailure>,
-}
-
-/// Local forms of the databases of `files`: a file as it is (it must
-/// exist), a remote file copied into the cache, a database in memory.
-pub(super) async fn plan(files: &FilesSettings) -> Vec<Planned> {
-    let mut planned = Vec::with_capacity(files.databases.len());
-    for database in &files.databases {
-        planned.push(plan_one(database, &files.remote).await);
-    }
-    planned
-}
-
-/// Local form of `database`, its remote file read within `remote`.
-pub(super) async fn plan_one(database: &FileDatabase, remote: &Remote) -> Planned {
-    Planned {
-        database: database.clone(),
-        local: local_form(&database.location, remote).await,
-    }
-}
-
-/// Local form of the database at `location`.
-async fn local_form(location: &Location, remote: &Remote) -> Result<Local, ConnectFailure> {
-    let provider = locations::of(location.scheme);
-    let unreachable = |error| ConnectFailure::Location { error };
-    // A local file is checked first: the library would not tell a missing
-    // file from one it cannot open.
-    if provider.capabilities().local {
-        let report = provider
-            .probe(location, remote)
-            .await
-            .map_err(unreachable)?;
-        if !report.exists {
-            return Err(ConnectFailure::FileNotFound {
-                location: location.input().to_string(),
-            });
-        }
-    }
-    provider
-        .materialize(location, remote)
-        .await
-        .map_err(unreachable)
-}
 
 /// Flags of a connection: read-write, or read-only for a read-only session;
 /// never `SQLITE_OPEN_CREATE`; URIs read; one thread at a time.
@@ -88,13 +35,6 @@ fn flags(read_only: bool) -> OpenFlags {
         OpenFlags::SQLITE_OPEN_READ_WRITE
     };
     mode | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX
-}
-
-/// Name of the resources of a connection outside any session: its own
-/// databases in memory.
-pub(super) fn private_key() -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    format!("connection-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
 /// URI the library opens for the database `schema` in the local form
@@ -250,6 +190,29 @@ pub(super) fn backup(connection: &Connection, schema: &str, path: &Path) -> rusq
     copied
 }
 
+/// The statements of SQLite on the databases of a connection.
+pub(super) struct SqliteFiles;
+
+impl FileEngine for SqliteFiles {
+    type Connection = Connection;
+
+    fn listed(connection: &Connection) -> Result<Vec<(String, String)>, ConnectorError> {
+        Ok(listed(connection)?)
+    }
+
+    fn attach(connection: &Connection, database: &Planned, key: &str) -> DatabaseStatus {
+        attach(connection, database, key)
+    }
+
+    fn detach(connection: &Connection, name: &str) -> Result<(), ConnectorError> {
+        Ok(detach(connection, name)?)
+    }
+
+    fn backup(connection: &Connection, name: &str, path: &Path) -> Result<(), ConnectorError> {
+        Ok(backup(connection, name, path)?)
+    }
+}
+
 /// State of the open database `schema`: its size, its journal, and whether
 /// it is read-only. Reading it reads the header of the file: a file that is
 /// not a database fails here.
@@ -285,6 +248,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::files::private_key;
 
     #[test]
     fn names_the_file_of_each_local_form() {
