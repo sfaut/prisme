@@ -27,14 +27,18 @@ const ER_BAD_DB: u16 = 1049;
 /// MySQL error code: connection refused for this host.
 const ER_HOST_NOT_PRIVILEGED: u16 = 1130;
 
+/// MySQL error code: statement stopped by `KILL QUERY`, the same in
+/// MariaDB.
+const ER_QUERY_INTERRUPTED: u16 = 1317;
+
 impl crate::failure::DriverError for mysql_async::Error {
     fn cause(&self) -> FailureCause {
         FailureCause::from(self)
     }
 
-    /// Not told: the statements it traces are short.
+    /// Stopped by `KILL QUERY` (`kill_query`).
     fn interrupted(&self) -> bool {
-        false
+        matches!(self, mysql_async::Error::Server(server) if server.code == ER_QUERY_INTERRUPTED)
     }
 
     /// Never: a server holds no file that Prisme opens.
@@ -274,4 +278,12 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn tells_a_statement_stopped_by_kill_query() {
+        use crate::failure::DriverError;
+
+        assert!(server_error(ER_QUERY_INTERRUPTED).interrupted());
+        assert!(!server_error(1045).interrupted());
+        assert!(!server_error(ER_QUERY_INTERRUPTED).not_a_database());
+    }
 }
