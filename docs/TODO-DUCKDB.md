@@ -118,6 +118,7 @@ Nothing visible changes.
 ## 4. DuckDB connector
 
 - ✅ Cargo feature `duckdb`, on by default; `Engine::Duckdb`, `Flavor::Duckdb`
+- ✅ Contracts by concern, without default behaviour (`FileEngine`, `BlockingSession`, `FileDatabases`, `BlockingCatalog`, `Session`, `DriverError`); every connector arranged under the same file names (`docs/DEVELOPER.md`, section "Adding an engine"); each declared capability checked by the contract suite
 - ⬜ Registry of the instances, one per connection and mode, shared by its editors
 - ⬜ `FileEngine`: opening, attaching, detaching, state, list of the databases
 - ⬜ Data chunks of the C interface to cells, in a module of their own; new `TypeFamily` variants
