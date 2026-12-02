@@ -3,7 +3,9 @@
 //! Serves the write switches (see `docs/V1.md`, section 2.4). Classification
 //! works on the AST, never on the text: `WITH ... DELETE` or
 //! `SELECT ... INTO` are writes, even though they start like a read. An allow
-//! list decides what a read is: everything else is a write.
+//! list decides what a read is: everything else is a write. A write nested
+//! in a statement counts too: `WITH x AS (DELETE ... RETURNING *) SELECT ...`
+//! deletes in DuckDB (`docs/SQL-COMPARISON.md`, section 7).
 //!
 //! A write has the kinds of the switches it needs (`WriteKind`): `REPLACE`
 //! inserts and deletes, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
@@ -59,7 +61,7 @@ use serde::{Deserialize, Serialize};
 use sqlparser::ast::{
     ContextModifier, Expr, ObjectName, ObjectType, OnConflict, OnConflictAction, OnInsert, Set,
     SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode, Value,
-    visit_relations,
+    visit_relations, visit_statements,
 };
 use ts_rs::TS;
 
@@ -256,6 +258,10 @@ pub fn classify_with(
         if writes_by_table_function(statement, dialect) {
             kinds.insert(WriteKind::Maintenance);
         }
+        match nested_write_kinds(statement, dialect, &temporary) {
+            Some(nested) => kinds.extend(nested),
+            None => return StatementKind::Forbidden,
+        }
         match need(statement, dialect, &temporary) {
             Need::Read => {}
             Need::Setting => setting = true,
@@ -348,6 +354,39 @@ fn sqlite_need(statement: &SqliteStatement) -> Need {
             Need::Write(vec![WriteKind::Maintenance])
         }
     }
+}
+
+/// Kinds of the writes nested in a statement of `sqlparser`, at any depth
+/// (`WITH x AS (DELETE ... RETURNING *) SELECT ...`), the statement itself
+/// apart; `None` if no switch allows one of them.
+fn nested_write_kinds(
+    statement: &Parsed,
+    dialect: Dialect,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Option<Vec<WriteKind>> {
+    let Parsed::Sql(outer) = statement else {
+        return Some(Vec::new());
+    };
+    // EXPLAIN without ANALYZE runs nothing.
+    if matches!(outer, Statement::Explain { analyze: false, .. }) {
+        return Some(Vec::new());
+    }
+    let mut kinds = Vec::new();
+    let forbidden = visit_statements(outer, |inner| {
+        if std::ptr::eq(inner, outer) {
+            return ControlFlow::Continue(());
+        }
+        match write_kinds(inner, dialect, temporary) {
+            Some(nested) => {
+                kinds.extend(nested);
+                ControlFlow::Continue(())
+            }
+            None if is_read(inner) => ControlFlow::Continue(()),
+            None => ControlFlow::Break(()),
+        }
+    })
+    .is_break();
+    (!forbidden).then_some(kinds)
 }
 
 /// Is the table a table of the temporary schema of the dialect (`temp.t` in
@@ -972,6 +1011,41 @@ mod tests {
                 "query: {sql}"
             );
         }
+    }
+
+    #[test]
+    fn writes_nested_in_a_query_need_their_switches() {
+        use WriteKind::*;
+        let kind = |sql| classify(sql, Dialect::Duckdb);
+        for (sql, kinds) in [
+            (
+                "WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x",
+                vec![Delete],
+            ),
+            (
+                "WITH x AS (INSERT INTO t VALUES (1) RETURNING *) SELECT * FROM x",
+                vec![Insert],
+            ),
+            (
+                "SELECT * FROM (WITH x AS (UPDATE t SET a = 1 RETURNING *) SELECT * FROM x)",
+                vec![Update],
+            ),
+            (
+                "WITH x AS (DELETE FROM t RETURNING *) INSERT INTO u SELECT * FROM x",
+                vec![Insert, Delete],
+            ),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.into_iter().collect()),
+                "query: {sql}"
+            );
+        }
+        assert_eq!(
+            kind("WITH x AS (SELECT 1) SELECT * FROM x"),
+            StatementKind::Read
+        );
+        assert_eq!(kind("EXPLAIN DELETE FROM t"), StatementKind::Read);
     }
 
     #[test]
