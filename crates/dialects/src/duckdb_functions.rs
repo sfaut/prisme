@@ -20,11 +20,12 @@ pub(crate) enum FunctionRole {
     /// write files (`enable_logging`): switch "Réglages de sécurité".
     SecuritySettings,
     /// Changes a state DuckDB keeps, yet needs no switch, by decision
-    /// (`docs/TODO-DUCKDB.md`, decision 32): a sequence advanced or set
-    /// (`nextval`, `setval`), which DuckDB refuses in a read-only
-    /// transaction. Listed so that putting them under a switch later only
-    /// takes a change of their role here and in `duckdb_classify.rs`
-    /// (`Functions::called`).
+    /// (`docs/TODO-DUCKDB.md`, decisions 32 and 33): a sequence advanced or
+    /// set (`nextval`, `setval`), which DuckDB refuses in a read-only
+    /// transaction; an external resource of 2.0 registered, created or
+    /// destroyed (`create_external_resource`). Listed so that putting them
+    /// under a switch later only takes a change of their role here and in
+    /// `duckdb_classify.rs` (`Functions::called`).
     Free,
     /// Runs the query written in its first argument (`query`): its text is
     /// classified in turn, refused unless it is a literal.
@@ -34,9 +35,7 @@ pub(crate) enum FunctionRole {
     /// switch "Extensions".
     Extensions,
     /// Refused: runs a statement Prisme cannot read
-    /// (`json_execute_serialized_sql`), reads raw memory (`arrow_scan`), or
-    /// handles the external resources of 2.0, which no documentation
-    /// describes yet.
+    /// (`json_execute_serialized_sql`), or reads raw memory (`arrow_scan`).
     Forbidden,
 }
 
@@ -50,9 +49,9 @@ const FUNCTIONS: [(&str, FunctionRole); 41] = {
         ("arrow_scan", Forbidden),
         ("arrow_scan_dumb", Forbidden),
         ("checkpoint", Maintenance),
-        ("create_external_resource", Forbidden),
-        ("deregister_external_resource", Forbidden),
-        ("destroy_external_resource", Forbidden),
+        ("create_external_resource", Free),
+        ("deregister_external_resource", Free),
+        ("destroy_external_resource", Free),
         ("disable_logging", SecuritySettings),
         ("disable_profiling", SecuritySettings),
         ("enable_logging", SecuritySettings),
@@ -61,8 +60,8 @@ const FUNCTIONS: [(&str, FunctionRole); 41] = {
         ("json_execute_serialized_sql", Forbidden),
         ("nextval", Free),
         ("query", Query),
-        ("register_external_resource", Forbidden),
-        ("register_external_resource_type", Forbidden),
+        ("register_external_resource", Free),
+        ("register_external_resource_type", Free),
         ("remove_grammar_extension", Extensions),
         ("setval", Free),
         ("truncate_duckdb_logs", SecuritySettings),

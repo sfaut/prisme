@@ -43,6 +43,7 @@ Settled on 2026-12-02 for the classification (step 3):
 30. **`MERGE INTO`** needs the switches of the actions of its clauses (**INSERT**, **UPDATE**, **DELETE**), for every dialect that reads it.
 31. **`COMMENT ON`** needs the switch that changes its object: **ALTER TABLE** for a table or a column, **CREATE VIEW** for a view, **CREATE FUNCTION** for a macro, **ALTER TABLE** for a sequence or an index, **Schémas** for a schema.
 32. **Sequences advanced**: `nextval` and `setval` need no switch, though they change a sequence and DuckDB refuses them in a read-only transaction. They stay listed in `duckdb_functions.rs` with the role `Free`: putting them under a switch later only takes a change of that role.
+33. **External resources** (2.0, <https://duckdb.org/docs/2.0/resources/overview>): their functions (`register_external_resource_type`, `create_external_resource`, `destroy_external_resource`, `register_external_resource`, `deregister_external_resource`, and the lists `duckdb_external_resources()`, `duckdb_external_resource_types()`) need no switch, listed with the role `Free` as the sequences. The statements of the resources (`CREATE`, `REGISTER`, `DESTROY EXTERNAL RESOURCE`, `ATTACH TO` and `CONNECT TO ... EXTERNAL RESOURCE`) are not parsed, hence refused.
 
 ## Contracts
 
