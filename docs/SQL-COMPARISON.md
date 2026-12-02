@@ -14,7 +14,7 @@ Measured on 2026-11-02, and on 2026-11-05 for the cases of `GROUP_CONCAT` added 
 | MariaDB | 10.6.3, 12.3.3, 13.0.2 | servers `mariadb-oldest`, `mariadb-lts`, `mariadb-latest` of `compose.yaml` |
 | PostgreSQL | 18.6 | container `prisme-probe-postgres-18.6` (image `postgres:latest` of 2026-10-06) |
 | SQLite | 3.53.4 | `node:sqlite` of Node 26.7.0, in memory; Prisme bundles SQLite 3.54.1 (`libsqlite3-sys` 0.40.0), measured in section 6 |
-| DuckDB | 2.0.0 | `@duckdb/node-api` 2.0.0-r.1, in memory |
+| DuckDB | 2.0.0, 2.0.1 | `@duckdb/node-api` 2.0.0-r.1, in memory; 2.0.1-r.1 measured again on 2026-12-02: the same values; Prisme embeds 2.0.1, measured in section 7 |
 
 Settings the values depend on, as the engines start (cases `info.*`):
 

@@ -62,7 +62,7 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 - ✅ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
 - ✅ Extensions: folder, installation from `core`, loading, without automatic installation
 - ✅ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
-- ⬜ `@duckdb/node-api` of `bench/sql` at 2.0.1
+- ✅ `@duckdb/node-api` of `bench/sql` at 2.0.1
 
 ## 1. Factoring of the connectors
 

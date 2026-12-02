@@ -28,7 +28,7 @@ import { CASES, expression } from './cases.mjs'
 /**
  * Version of `@duckdb/node-api` measured; changing it changes the DuckDB of the comparison.
  */
-const DUCKDB_PACKAGE = '@duckdb/node-api@2.0.0-r.1'
+const DUCKDB_PACKAGE = '@duckdb/node-api@2.0.1-r.1'
 
 /**
  * Services of `compose.yaml` measured, in the order of the columns.
