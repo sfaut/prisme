@@ -31,6 +31,18 @@ Settled on 2026-12-02, the measures of step 0 behind them (`docs/SQL-COMPARISON.
 21. **Errors**: an error of the library is an answer of the engine (`FailureCause::Engine`), named by the type that starts its message (`Catalog Error`, `Binder Error`...). The interface writes "DuckDB a répondu (Catalog Error)".
 22. **Copy of a database in memory into a file**: `ATTACH` of the new file, `COPY FROM DATABASE`, `DETACH`.
 
+Settled on 2026-12-02 for the classification (step 3):
+
+23. **Sequences and types**: `CREATE SEQUENCE`, `CREATE TYPE` need **CREATE TABLE**, their `DROP` **DROP TABLE**, `ALTER SEQUENCE` **ALTER TABLE**.
+24. **Schemas**: `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` need a new switch **Schémas**. The databases of MySQL and MariaDB (`CREATE DATABASE`, `DROP DATABASE`), refused today, are to review against it.
+25. **Macros**: `CREATE MACRO` needs **CREATE FUNCTION**, `DROP MACRO` and `DROP MACRO TABLE` **DROP FUNCTION**.
+26. **`CREATE OR REPLACE TABLE`** drops the table it replaces, with its data: it needs **DROP TABLE** too (**DROP TEMPORARY TABLE** for a temporary table), for every dialect, MariaDB included.
+27. **`COPY FROM DATABASE`** and **`IMPORT DATABASE`** need the switches of all they create (**CREATE TABLE**, for the tables, sequences and types, **CREATE VIEW**, **CREATE FUNCTION** for the macros) and **INSERT**.
+28. **`CALL`**: a new switch **CALL**, for every engine: a table function of DuckDB (`CALL duckdb_settings()`), a procedure of MySQL and MariaDB, refused today.
+29. **Functions of extensions that write outside DuckDB** (`postgres_execute`, `mysql_execute`...): under the switch **Extensions**, the list and its behaviour documented (`README.md`, `docs/DEVELOPER.md`).
+30. **`MERGE INTO`** needs the switches of the actions of its clauses (**INSERT**, **UPDATE**, **DELETE**), for every dialect that reads it.
+31. **`COMMENT ON`** needs the switch that changes its object: **ALTER TABLE** for a table or a column, **CREATE VIEW** for a view, **CREATE FUNCTION** for a macro, **ALTER TABLE** for a sequence or an index, **Schémas** for a schema.
+
 ## Contracts
 
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
