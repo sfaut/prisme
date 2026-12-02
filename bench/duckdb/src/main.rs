@@ -31,6 +31,7 @@ fn main() {
         Some("keywords") => return keywords(&std::env::temp_dir()),
         Some("dialect") => return dialect(),
         Some("pragmas") => return pragmas(),
+        Some("literals") => return literals(),
         _ => {}
     }
     if let Some(count) = std::env::args()
@@ -76,6 +77,7 @@ fn main() {
     splitting();
     dialect();
     pragmas();
+    literals();
 
     std::fs::remove_dir_all(&folder).ok();
 }
@@ -1947,6 +1949,56 @@ Table functions"
         "ROLLBACK",
         "SELECT * FROM duckdb_external_resource_types()",
         "SELECT * FROM duckdb_external_resources()",
+    ] {
+        report(sql, texts(&connection, sql));
+    }
+}
+
+/// The literals a CTE of a result writes for DuckDB (`web/src/components/result/cte.ts`):
+/// rows of `VALUES`, typed dates and times, bytes, JSON, floats, and the
+/// backslash in a string.
+fn literals() {
+    println!(
+        "
+Literals"
+    );
+    let connection = Connection::open_in_memory().unwrap();
+    for sql in [
+        "WITH t (a, b) AS (VALUES (1, 'x'), (2, 'y')) SELECT ALL a, b FROM t",
+        "WITH t (a) AS (VALUES ROW (1)) SELECT a FROM t",
+        "SELECT DATE '2024-01-02', TIMESTAMP '2024-01-02 03:04:05.123456', TIME '03:04:05'",
+        "SELECT typeof(DATE '2024-01-02'), typeof(TIMESTAMP '2024-01-02 03:04:05'), typeof(TIME '03:04:05')",
+        "SELECT DATE '2024-00-00'",
+        "SELECT X'FF00', typeof(X'FF00')",
+        "SELECT x'616263'",
+        "SELECT '\\xFF\\x00'::BLOB, typeof('\\xFF\\x00'::BLOB)",
+        "SELECT CAST('{\"a\": 1}' AS JSON), typeof(CAST('{\"a\": 1}' AS JSON))",
+        "SELECT 1.5E0, typeof(1.5E0), 1.5, typeof(1.5)",
+        "SELECT 'a\\b', length('a\\b'), 'it''s'",
+        "SELECT _binary'abc'",
+        "SELECT b'101'",
+    ] {
+        report(sql, texts(&connection, sql));
+    }
+    println!("\nIndexes");
+    report(
+        "tables",
+        connection.execute_batch(
+            "CREATE SCHEMA s; CREATE TABLE s.t (a INTEGER PRIMARY KEY, b INTEGER UNIQUE, c INTEGER)",
+        ),
+    );
+    for sql in [
+        "CREATE INDEX i1 ON s.t (c)",
+        "CREATE UNIQUE INDEX i2 ON s.t (c)",
+        "CREATE INDEX s.i3 ON t (c)",
+        "CREATE INDEX memory.s.i4 ON memory.s.t (c)",
+        "SELECT database_name, schema_name, index_name, is_unique, is_primary, sql FROM duckdb_indexes() ORDER BY index_name",
+        "SELECT constraint_type, constraint_name FROM duckdb_constraints() WHERE table_name = 't'",
+        "ALTER INDEX s.i1 RENAME TO j1",
+        "REINDEX s.i1",
+        "DROP INDEX s.i1",
+        "DROP INDEX memory.s.i2",
+        "SELECT index_name FROM duckdb_indexes() ORDER BY index_name",
     ] {
         report(sql, texts(&connection, sql));
     }
