@@ -10,8 +10,8 @@
 //! A write has the kinds of the switches it needs (`WriteKind`): `REPLACE`
 //! inserts and deletes, `MERGE` does the actions of its clauses, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
 //! updates, `CREATE INDEX` / `DROP INDEX` change the table, `ALTER VIEW`
-//! creates the view again. A write that no switch covers (`CALL`, database,
-//! trigger, account, file, server setting...) is forbidden.
+//! creates the view again. A `CALL` needs its switch. A write that no switch
+//! covers (database, trigger, account, file, server setting...) is forbidden.
 //!
 //! The structure of the temporary tables has its own switches, their data
 //! stays under the switches of the data. `CREATE OR REPLACE TABLE` drops
@@ -157,11 +157,13 @@ pub enum WriteKind {
     /// `VACUUM`, `REINDEX`, `ANALYZE` of SQLite, and its pragmas that write
     /// in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`).
     Maintenance,
+    /// `CALL` of a procedure (MySQL, MariaDB).
+    Call,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -180,6 +182,7 @@ impl WriteKind {
         Self::DropFunction,
         Self::CreateProcedure,
         Self::DropProcedure,
+        Self::Call,
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
@@ -213,6 +216,7 @@ impl WriteKind {
             Self::DropEvent => "drop_event",
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
+            Self::Call => "call",
         }
     }
 
@@ -662,6 +666,7 @@ fn write_kinds(
         },
         Statement::DropFunction(_) => vec![DropFunction],
         Statement::DropProcedure { .. } => vec![DropProcedure],
+        Statement::Call(_) => vec![Call],
         _ => return None,
     };
     Some(kinds)
@@ -1127,7 +1132,6 @@ mod tests {
     #[test]
     fn forbids_the_writes_without_a_switch() {
         for sql in [
-            "CALL p()",
             "CREATE DATABASE d",
             "DROP DATABASE d",
             "DROP TRIGGER g",
@@ -1138,11 +1142,21 @@ mod tests {
             "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
             "SET GLOBAL autocommit = 0",
             "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; CALL p()",
-            "COMMIT; CALL p()",
+            "DELETE FROM t; DROP DATABASE d",
+            "COMMIT; DROP DATABASE d",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
         }
+        // A procedure called needs the switch CALL (`docs/TODO-DUCKDB.md`,
+        // decision 28).
+        assert_eq!(
+            kind("CALL p()"),
+            StatementKind::Write([WriteKind::Call].into())
+        );
+        assert_eq!(
+            kind("DELETE FROM t; CALL p()"),
+            StatementKind::Write([WriteKind::Delete, WriteKind::Call].into())
+        );
         // Refused too, as `sqlparser` does not parse their MySQL syntax.
         for sql in [
             "LOAD DATA INFILE 'f.csv' INTO TABLE t",

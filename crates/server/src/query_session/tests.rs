@@ -421,8 +421,16 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
             kinds: vec![WriteKind::Delete]
         })
     );
+    // A procedure called needs the switch CALL.
+    assert_eq!(refusal("CALL p()", Some(&WriteKind::ALL)), None);
     assert_eq!(
-        refusal("CALL p()", Some(&WriteKind::ALL)),
+        refusal("CALL p()", Some(&[])),
+        Some(ErrorDetail::WriteNotAllowed {
+            kinds: vec![WriteKind::Call]
+        })
+    );
+    assert_eq!(
+        refusal("DROP DATABASE d", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(

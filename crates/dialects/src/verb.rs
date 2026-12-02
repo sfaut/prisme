@@ -31,7 +31,7 @@ pub enum StatementVerb {
     /// Change of the schema: table, view, routine, event.
     Schema,
     /// Anything else: read, setting, control of a transaction, several
-    /// kinds of write at once, or a statement that cannot be parsed.
+    /// kinds of write at once, a call, or a statement that cannot be parsed.
     #[default]
     Other,
 }
@@ -43,11 +43,14 @@ impl StatementKind {
             return StatementVerb::Other;
         };
         let has = |kind| kinds.contains(&kind);
-        let data = [
+        // Kinds that change no schema: the data, and a call, whose effect is
+        // unknown.
+        let other = [
             WriteKind::Insert,
             WriteKind::Update,
             WriteKind::Delete,
             WriteKind::TruncateTable,
+            WriteKind::Call,
         ];
         match kinds.len() {
             1 if has(WriteKind::Insert) => StatementVerb::Insert,
@@ -56,7 +59,7 @@ impl StatementKind {
             1 if has(WriteKind::TruncateTable) => StatementVerb::Truncate,
             2 if has(WriteKind::Insert) && has(WriteKind::Delete) => StatementVerb::Replace,
             2 if has(WriteKind::Insert) && has(WriteKind::Update) => StatementVerb::Upsert,
-            _ if kinds.iter().all(|kind| !data.contains(kind)) => StatementVerb::Schema,
+            _ if kinds.iter().all(|kind| !other.contains(kind)) => StatementVerb::Schema,
             _ => StatementVerb::Other,
         }
     }

@@ -30,6 +30,7 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   drop_function: 'DROP FUNCTION',
   create_procedure: 'CREATE PROCEDURE',
   drop_procedure: 'DROP PROCEDURE',
+  call: 'CALL',
   create_event: 'CREATE EVENT',
   alter_event: 'ALTER EVENT',
   drop_event: 'DROP EVENT',
@@ -62,6 +63,7 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   alter_temporary_table: 'Aussi CREATE INDEX et DROP INDEX',
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
   create_view: 'Aussi ALTER VIEW',
+  call: 'Une procédure (MySQL, MariaDB), qui peut tout faire',
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste.',
   maintenance:
@@ -137,6 +139,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     kinds: [
       { kind: 'create_procedure', verb: 'CREATE' },
       { kind: 'drop_procedure', verb: 'DROP' },
+      { kind: 'call', verb: 'CALL' },
     ],
   },
   {

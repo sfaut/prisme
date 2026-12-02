@@ -26,4 +26,5 @@ export type WriteKind =
   | "alter_event"
   | "drop_event"
   | "attach"
-  | "maintenance";
+  | "maintenance"
+  | "call";
