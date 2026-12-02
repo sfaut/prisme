@@ -23,19 +23,19 @@
 //! Protocol, as JSON text:
 //!
 //! ```text
-//! server → client  {"type": "ready", "server": {"flavor": "mariadb", "version": "11.3.2-MariaDB", "ansi_quotes": false}, "database": "xlist"}
+//! server → client  {"type": "ready", "server": {"flavor": "mariadb", "version": "11.3.2-MariaDB", "ansi_quotes": false}, "namespace": ["xlist"]}
 //! client → server  {"type": "run", "sql": "SELECT 1; SELECT 2", "cursor": 3, "row_limit": 2000}   cursor and row_limit optional
 //! client → server  {"type": "run", "sql": "SELECT 1", "tab": 12}       refreshes the saved result tab 12 with its query
 //! client → server  {"type": "run", "sql": "SELECT 1 FROM t WHERE x", "selection": [{"start": 0, "end": 15}], "exact": true}   runs "SELECT 1 FROM t"
 //! client → server  {"type": "cancel"}                                  stops all the running queries
 //! client → server  {"type": "cancel_query", "query": 2}                stops a single query of the running batch
-//! client → server  {"type": "use", "database": "xlist"}               changes the session's current database
-//! server → client  {"type": "database", "database": "xlist"}          answer to use: the current database
+//! client → server  {"type": "use", "namespace": ["xlist"]}            changes the session's current namespace
+//! server → client  {"type": "namespace", "namespace": ["xlist"]}      answer to use: the current namespace
 //! server → client  {"type": "batch", "queries": [{"query": 0, "sql": "SELECT 1", "start": 0, "end": 9}]}
 //! server → client  {"type": "started", "query": 0}                  the query starts (in parallel, it may wait for its turn)
 //! server → client  {"type": "columns", "query": 0, "columns": ["1"], "types": [{"family": "integer", "name": "INT"}], "sql": "SELECT 1 LIMIT 1001", "limit": "added", "expected_rows": 1000, "execution_us": 830, "executed_at": 1792500000000}
 //! server → client  {"type": "rows", "query": 0, "rows": [["1"]]}       as many batches as needed
-//! server → client  {"type": "done", "query": 0, "row_count": 1, "truncated": false, "verb": "other", "outcome": {"affected": 0}, "elapsed_ms": 2, "database": "xlist"}
+//! server → client  {"type": "done", "query": 0, "row_count": 1, "truncated": false, "verb": "other", "outcome": {"affected": 0}, "elapsed_ms": 2, "namespace": ["xlist"]}
 //! server → client  {"type": "error", "query": 0, "message": "..."}     instead of the rest, on failure
 //! server → client  {"type": "batch_done"}                               all the queries have ended
 //! server → client  {"type": "resume", "running": true, "queries": [...]}  on reattaching: the last batch, where it stands
@@ -57,8 +57,9 @@
 //! these stops in time.
 //!
 //! An error that concerns no query (invalid message, connection to the target
-//! server impossible) has `"query": null`. `database` is the session's current
-//! database (`SELECT DATABASE()`, `null` if none): that of the saved
+//! server impossible) has `"query": null`. `namespace` is the session's current
+//! namespace, from the outermost level to the innermost one (for MySQL, the
+//! database of `SELECT DATABASE()`, `[]` if none): that of the saved
 //! connection at first, then the one chosen by `USE`.
 //!
 //! The row limit follows `docs/V1.md`, section 2.3: the request's

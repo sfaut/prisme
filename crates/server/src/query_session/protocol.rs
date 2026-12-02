@@ -1,7 +1,7 @@
 //! Messages of the query session, as JSON text: what the client sends, and
 //! what the session answers. The types are exported to the interface by `ts-rs`.
 
-use prisme_connectors::api::{AttachedDatabase, SourceInfo};
+use prisme_connectors::api::{AttachedDatabase, Namespace, SourceInfo};
 use prisme_connectors::columns::{Cell, ColumnTypeInfo};
 use prisme_connectors::location::Location;
 use prisme_connectors::outcome::StatementOutcome;
@@ -25,8 +25,9 @@ pub(crate) enum ClientMessage {
     Cancel,
     /// Stop a single query of the running batch, designated by its number.
     CancelQuery { query: u32 },
-    /// Change the session's current database, like `USE`, without a result to show.
-    Use { database: String },
+    /// Change the session's current namespace, like `USE`, without a result
+    /// to show.
+    Use { namespace: Namespace },
     /// Copy the database of alias `alias` (a database in memory) into a new
     /// file at `location`, as typed: an absolute path, of a file that does
     /// not exist.
@@ -55,8 +56,8 @@ pub(crate) enum SessionRequest {
         /// Queries to run.
         request: QueryRequest,
     },
-    /// Change the current database.
-    Use(String),
+    /// Change the current namespace.
+    Use(Namespace),
     /// Copy a database into a new file.
     Backup {
         /// Alias of the database.
@@ -171,7 +172,8 @@ pub(crate) enum ServerMessage {
     /// The connection to the target server is open.
     Ready {
         server: SourceInfo,
-        database: Option<String>,
+        /// Current namespace of the session, empty if none.
+        namespace: Namespace,
         /// Is a transaction open on the session's connection? Always false
         /// when it opens; true for a WebSocket that reattaches during one.
         transaction: bool,
@@ -215,8 +217,9 @@ pub(crate) enum ServerMessage {
         /// What the statement did, as its engine reports it.
         outcome: StatementOutcome,
         elapsed_ms: u128,
-        /// Current database of the session after the query (it changes with `USE`).
-        database: Option<String>,
+        /// Current namespace of the session after the query (it changes
+        /// with `USE`), empty if none.
+        namespace: Namespace,
     },
     /// Failure of a query, or of the session if `query` is absent: the
     /// English message of the logs, and the detail for the interface.
@@ -227,8 +230,9 @@ pub(crate) enum ServerMessage {
     },
     /// All the queries of the batch have ended.
     BatchDone,
-    /// Current database of the session, after a successful `use` request.
-    Database { database: Option<String> },
+    /// Current namespace of the session, after a successful `use` request,
+    /// empty if none.
+    Namespace { namespace: Namespace },
     /// The database of alias `alias` was copied into the file at
     /// `location`, after a `backup` request; a failure comes as a session
     /// `error`.

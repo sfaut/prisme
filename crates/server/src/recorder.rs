@@ -22,11 +22,11 @@
 //! reads them again as the server received them, chunk by chunk. At the end
 //! of the session, an unfinished query is saved as failed.
 //!
-//! The current database of the session (`ready`, `database`, `done`) is
+//! The current namespace of the session (`ready`, `namespace`, `done`) is
 //! saved on the editor as it changes: the editor's next session opens on it
-//! (`editors::database_of`). A database that no longer opens (dropped,
-//! access withdrawn) is forgotten, so that the next session opens on the
-//! connection's.
+//! (`editors::namespace_of`). A namespace whose database no longer opens
+//! (dropped, access withdrawn) is forgotten, so that the next session opens
+//! on the connection's.
 //!
 //! The state of the last batch stays in memory until the next one, finished
 //! queries included: a WebSocket that reattaches to the session receives it
@@ -37,6 +37,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
+use prisme_connectors::api::Namespace;
 use prisme_connectors::columns::Cell;
 use serde::Serialize;
 use tokio::sync::Mutex;
@@ -120,9 +121,9 @@ pub struct Recorder {
     editor_id: i64,
     /// Queries of the last batch, by number.
     records: Mutex<HashMap<u32, Record>>,
-    /// Current database last saved for the editor (empty: none), `None`
+    /// Current namespace last saved for the editor (empty: none), `None`
     /// before the first one: saved again only when it changes.
-    database: Mutex<Option<String>>,
+    namespace: Mutex<Option<Namespace>>,
 }
 
 /// Result of a query being recorded.
@@ -165,14 +166,14 @@ impl Recorder {
             state,
             editor_id,
             records: Mutex::new(HashMap::new()),
-            database: Mutex::new(None),
+            namespace: Mutex::new(None),
         }
     }
 
     /// Takes note of a message before it is sent to the client. For `batch`,
     /// completes each query with the id of its tab.
     pub async fn observe(&self, message: &mut ServerMessage) {
-        self.follow_database(message).await;
+        self.follow_namespace(message).await;
         let mut records = self.records.lock().await;
         let bytes = serde_json::to_vec(message).map_or(0, |json| json.len() as u64);
         match message {
@@ -263,29 +264,28 @@ impl Recorder {
         }
     }
 
-    /// Saves the current database of the session on the editor when a
-    /// message gives it and it has changed, and forgets the saved database
+    /// Saves the current namespace of the session on the editor when a
+    /// message gives it and it has changed, and forgets the saved namespace
     /// when the session cannot open on it. A failure is logged, without
     /// interrupting the session.
-    async fn follow_database(&self, message: &ServerMessage) {
+    async fn follow_namespace(&self, message: &ServerMessage) {
         match message {
-            ServerMessage::Ready { database, .. }
-            | ServerMessage::Database { database }
-            | ServerMessage::Done { database, .. } => {
-                let database = database.clone().unwrap_or_default();
-                let mut saved = self.database.lock().await;
-                if saved.as_ref() == Some(&database) {
+            ServerMessage::Ready { namespace, .. }
+            | ServerMessage::Namespace { namespace }
+            | ServerMessage::Done { namespace, .. } => {
+                let mut saved = self.namespace.lock().await;
+                if saved.as_ref() == Some(namespace) {
                     return;
                 }
-                let (editor_id, value) = (self.editor_id, database.clone());
+                let (editor_id, value) = (self.editor_id, namespace.clone());
                 let written = self
                     .state
-                    .with_db(move |db, _| editors::save_database(db, editor_id, &value))
+                    .with_db(move |db, _| editors::save_namespace(db, editor_id, &value))
                     .await;
                 if written.is_ok() {
-                    *saved = Some(database);
+                    *saved = Some(namespace.clone());
                 } else {
-                    tracing::warn!("current database not saved, editor {editor_id}");
+                    tracing::warn!("current namespace not saved, editor {editor_id}");
                 }
             }
             ServerMessage::Error {
@@ -301,10 +301,10 @@ impl Recorder {
                 let (editor_id, database) = (self.editor_id, database.clone());
                 let forgotten = self
                     .state
-                    .with_db(move |db, _| editors::forget_database(db, editor_id, &database))
+                    .with_db(move |db, _| editors::forget_namespace(db, editor_id, &database))
                     .await;
                 if forgotten.is_err() {
-                    tracing::warn!("saved database not forgotten, editor {editor_id}");
+                    tracing::warn!("saved namespace not forgotten, editor {editor_id}");
                 }
             }
             _ => {}
@@ -645,7 +645,7 @@ mod tests {
             verb: StatementVerb::Other,
             outcome: StatementOutcome::default(),
             elapsed_ms: 1,
-            database: None,
+            namespace: Namespace::default(),
         }
     }
 
@@ -908,24 +908,25 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn saves_the_current_database_and_forgets_one_that_no_longer_opens() {
+    async fn saves_the_current_namespace_and_forgets_one_that_no_longer_opens() {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "test@example.com").unwrap();
         let editor = create_editor(&db, user_id);
         let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
         let recorder = Recorder::new(state.clone(), editor);
-        let saved = || state.with_db(move |db, _| editors::database_of(db, user_id, editor));
+        let saved = || state.with_db(move |db, _| editors::namespace_of(db, user_id, editor));
 
-        let mut used = ServerMessage::Database {
-            database: Some("shop".to_string()),
+        let shop = Namespace::single("shop");
+        let mut used = ServerMessage::Namespace {
+            namespace: shop.clone(),
         };
         recorder.observe(&mut used).await;
-        assert_eq!(saved().await.unwrap(), "shop");
+        assert_eq!(saved().await.unwrap(), shop);
 
         // A query that leaves the session without a database.
         let mut ended = done();
         recorder.observe(&mut ended).await;
-        assert_eq!(saved().await.unwrap(), "");
+        assert_eq!(saved().await.unwrap(), Namespace::default());
 
         recorder.observe(&mut used).await;
         let mut refused = ServerMessage::Error {
@@ -939,7 +940,7 @@ mod tests {
             },
         };
         recorder.observe(&mut refused).await;
-        assert_eq!(saved().await.unwrap(), "");
+        assert_eq!(saved().await.unwrap(), Namespace::default());
     }
 
     /// Creates an editor of the user, and returns its id.

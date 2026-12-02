@@ -84,7 +84,7 @@ Nothing visible changes.
 
 - ✅ `DialectSpec`: attachments, maintenance, functions that write, fixed lexical options
 - ✅ Rules of the family `files` per engine in the capabilities; server (`connections.rs`) and interface (navigator, window **Attacher une base**, form of the files, groups of the switches) on them
-- ⬜ Namespaces of several levels in the server; migration of the current namespace of the editors and of the history; the name of a database in its session neutral (`FileDatabase::schema`, saved and sent to the interface, renamed with this migration)
+- ✅ Namespaces of several levels in the server; migration of the current namespace of the editors (the history saves none); the name of a database in its session neutral (`FileDatabase::schema`, saved and sent to the interface, renamed `alias` by migration 0048)
 - ⬜ Checks and MySQL / SQLite walk-through on screen
 
 ## 3. DuckDB dialect

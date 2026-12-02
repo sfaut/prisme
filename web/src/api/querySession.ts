@@ -55,6 +55,7 @@ import type { ColumnTypeInfo } from './generated/ColumnTypeInfo'
 import type { GridDisplay } from './generated/GridDisplay'
 import type { LimitReport } from './generated/LimitReport'
 import type { ClientMessage } from './generated/ClientMessage'
+import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResumedQuery } from './generated/ResumedQuery'
 import type { SelectionRange } from './generated/SelectionRange'
@@ -391,9 +392,11 @@ export interface SessionState {
    */
   server: SourceInfo | null
   /**
-   * Current database on the target server (it changes with `USE`), `null` if none.
+   * Current namespace on the target server (it changes with `USE`), from
+   * the outermost level to the innermost one: `["shop"]` for a MySQL
+   * database, `[]` if none.
    */
-  database: string | null
+  namespace: Namespace
   /**
    * Is a transaction open on the session's connection? Told by the server
    * at the end of each batch; false once the WebSocket closes, until a
@@ -484,7 +487,7 @@ export function initialState(): SessionState {
   return {
     status: 'connecting',
     server: null,
-    database: null,
+    namespace: [],
     transaction: false,
     databases: null,
     backedUp: null,
@@ -540,7 +543,7 @@ export function applyMessage(
     case 'ready':
       state.status = 'ready'
       state.server = message.server
-      state.database = message.database
+      state.namespace = message.namespace
       state.transaction = message.transaction
       break
     case 'batch': {
@@ -627,7 +630,7 @@ export function applyMessage(
           tab.result.elapsedMs = message.elapsed_ms
         }
       }
-      state.database = message.database
+      state.namespace = message.namespace
       if (message.verb === 'schema') {
         state.schemaChanged = true
       }
@@ -662,8 +665,8 @@ export function applyMessage(
     case 'batch_done':
       state.status = 'ready'
       break
-    case 'database':
-      state.database = message.database
+    case 'namespace':
+      state.namespace = message.namespace
       break
     case 'transaction':
       state.transaction = message.open
@@ -1527,13 +1530,17 @@ export function resumedTab(
  *
  * @param editorId Id of the editor.
  * @param location Address of the page.
- * @param database
- *     Database to open a new session on, in place of the connection's;
- *     ignored by a session still open, which the WebSocket reattaches to.
+ * @param namespace
+ *     Namespace to open a new session on, in place of the connection's
+ *     (`[]`: none); ignored by a session still open, which the WebSocket
+ *     reattaches to.
  */
-export function sessionUrl(editorId: number, location: Location, database?: string): string {
+export function sessionUrl(editorId: number, location: Location, namespace?: Namespace): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const query = database === undefined ? '' : `?${new URLSearchParams({ database })}`
+  const query =
+    namespace === undefined
+      ? ''
+      : `?${new URLSearchParams({ namespace: JSON.stringify(namespace) })}`
   return `${protocol}//${location.host}/api/editors/${editorId}/session${query}`
 }
 
@@ -1552,10 +1559,10 @@ export function sessionUrl(editorId: number, location: Location, database?: stri
  * @param loadSaved Reading of the editor's saved result tabs, without their rows.
  * @param loadChunk Reading of a chunk of the saved rows of a tab, by its id and its rank.
  * @param shownTab Id of the tab shown, whose rows are read first.
- * @param database
- *     Database to open a new session on, in place of the connection's (see
+ * @param namespace
+ *     Namespace to open a new session on, in place of the connection's (see
  *     `sessionUrl`); the first opening only: a session opened again opens
- *     on the last current database of the editor, which the server saved.
+ *     on the last current namespace of the editor, which the server saved.
  * @returns
  *     The reactive state of the session, and the functions to run queries,
  *     reopen and close the session.
@@ -1565,7 +1572,7 @@ export function useQuerySession(
   loadSaved: () => Promise<ResultTab[]>,
   loadChunk: (tab: number, position: number) => Promise<Cell[][]>,
   shownTab: () => number | undefined,
-  database?: string,
+  namespace?: Namespace,
 ) {
   const state = reactive(initialState())
 
@@ -1580,9 +1587,9 @@ export function useQuerySession(
   let closed = false
 
   /**
-   * Database of the first opening, forgotten once the WebSocket is opened.
+   * Namespace of the first opening, forgotten once the WebSocket is opened.
    */
-  let opening = database
+  let opening = namespace
 
   /**
    * Run asked while the session was closed, with its arguments: sent once
@@ -1774,15 +1781,15 @@ export function useQuerySession(
   }
 
   /**
-   * Changes the session's current database, like `USE`, without a result
+   * Changes the session's current namespace, like `USE`, without a result
    * tab. During a batch, the change waits for its end. A failure arrives as a
    * session error.
    *
-   * @param database Name of the database.
+   * @param namespace Path of the namespace, the outermost level first.
    */
-  function changeDatabase(database: string): void {
+  function changeNamespace(namespace: Namespace): void {
     if (state.status === 'ready' || state.status === 'running') {
-      send({ type: 'use', database })
+      send({ type: 'use', namespace })
     }
   }
 
@@ -1963,7 +1970,7 @@ export function useQuerySession(
     state,
     run,
     reopen,
-    changeDatabase,
+    changeNamespace,
     backupDatabase,
     attachDatabase,
     detachDatabase,

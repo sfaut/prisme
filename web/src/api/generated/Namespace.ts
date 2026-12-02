@@ -4,6 +4,7 @@
  * Path of a namespace of a source, from the outermost level to the
  * innermost one: a database of MySQL (`["shop"]`), a schema of SQLite
  * (`["main"]`), a catalog and a schema of DuckDB (`["db", "main"]`). The
- * levels are those of `Capabilities::namespace_levels`.
+ * levels are those of `Capabilities::namespace_levels`; an empty path, no
+ * namespace (a MySQL session without a database).
  */
 export type Namespace = Array<string>;

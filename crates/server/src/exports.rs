@@ -103,10 +103,10 @@ pub enum ExportsError {
 pub struct ExportRequest {
     /// Connection to run the query on.
     pub connection_id: i64,
-    /// Database selected on connection, in place of the connection's.
+    /// Namespace selected on connection, in place of the connection's.
     #[serde(default)]
     #[ts(optional)]
-    pub database: Option<String>,
+    pub namespace: Option<Namespace>,
     /// Query, a read, run as it is written: without the limit of Prisme.
     pub sql: String,
     /// Index of each exported column in the result, in the displayed order;
@@ -479,17 +479,13 @@ async fn start_export(
         .await?
         .ok_or(ApiError::NotFound)?;
     // A connection of its own, read-only whatever the settings of the
-    // sessions, on the database of the query when the engine changes
-    // databases, and on the databases of the session of its editor, those in
+    // sessions, on the namespace of the query when the engine changes
+    // namespaces, and on the databases of the session of its editor, those in
     // memory and those it attached.
     let switches = drivers::of(target.engine).capabilities().switch_namespace;
     let options = OpenOptions {
         read_only: true,
-        namespace: request
-            .database
-            .as_deref()
-            .filter(|_| switches)
-            .map(Namespace::single),
+        namespace: request.namespace.clone().filter(|_| switches),
         ..OpenOptions::default()
     };
     let (target, options) =

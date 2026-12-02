@@ -60,7 +60,7 @@
   rows are all selected on the same columns; otherwise its choices stay
   inactive, their tooltip saying why. The menu also offers the full result:
   the server runs the query again, as it is written, without the limit of Prisme, on
-  the current database of the editor, and writes its rows in the displayed
+  the current namespace of the editor, and writes its rows in the displayed
   order of the columns, neither sorted nor filtered by the grid; the exports
   manager of the top bar follows it (`stores/exports.ts`). Its total, when
   known in advance, gives a completed share: the number of rows of a
@@ -83,6 +83,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import { ALL_FLAVORS, FLAVORS } from '@/api/flavors'
 import type { Flavor } from '@/api/generated/Flavor'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import { fetchDialectSyntax } from '@/api/dialectSyntax'
@@ -142,9 +143,9 @@ const props = defineProps<{
    */
   editorId: number
   /**
-   * Current database of the editor, `null` if none.
+   * Current namespace of the editor, `[]` if none.
    */
-  database: string | null
+  namespace: Namespace
   /**
    * Server of the editor, `null` until its session is ready: its flavor,
    * its version and its modes write the CTE.
@@ -704,7 +705,7 @@ async function exportFull(): Promise<void> {
   try {
     await exports.begin({
       connection_id: props.connectionId,
-      database: props.database ?? undefined,
+      namespace: props.namespace,
       sql: props.tab.sql,
       columns,
       name,

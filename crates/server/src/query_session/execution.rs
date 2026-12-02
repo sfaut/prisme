@@ -24,7 +24,7 @@ use tracing::Instrument;
 use super::limits::{RunLimits, limit_error, qualified_refusal, report, write_refusal};
 use super::outbox::SessionStopped;
 use super::protocol::{SelectionRange, ServerMessage};
-use super::session::{Language, Session, Summary, database_of};
+use super::session::{Language, Session, Summary};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
 
@@ -47,7 +47,7 @@ const MAX_PARALLEL: usize = 8;
 
 impl Session<'_> {
     /// Runs the query `query` of the batch on the session's connection. The
-    /// current database is read again only if the query can change it.
+    /// current namespace is read again only if the query can change it.
     ///
     /// Returns `false` if the query failed (the error has then already gone
     /// to the client).
@@ -66,12 +66,12 @@ impl Session<'_> {
         else {
             return Ok(false);
         };
-        let database = if changes_database(sql, language.dialect) {
+        let namespace = if changes_database(sql, language.dialect) {
             match connection.current_namespace().await {
                 Ok(namespace) => {
-                    let database = database_of(namespace);
-                    self.remember_database(&database);
-                    database
+                    let namespace = namespace.unwrap_or_default();
+                    self.remember_namespace(&namespace);
+                    namespace
                 }
                 Err(error) => {
                     let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
@@ -80,9 +80,9 @@ impl Session<'_> {
                 }
             }
         } else {
-            self.current_database()
+            self.current_namespace()
         };
-        self.done(query, summary, database).await?;
+        self.done(query, summary, namespace).await?;
         Ok(true)
     }
 
@@ -115,13 +115,13 @@ impl Session<'_> {
     }
 
     /// Runs all the queries in parallel, `MAX_PARALLEL` at most at a time, each
-    /// on its own connection opened on the database `database`.
+    /// on its own connection opened on the namespace `namespace`.
     pub(super) async fn run_in_parallel(
         &self,
         statements: &[&Statement],
         language: Language,
         limits: &RunLimits,
-        database: &Option<String>,
+        namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
         // All the queries start, but wait for a permit before opening their connection.
         let permits = Semaphore::new(MAX_PARALLEL);
@@ -133,7 +133,7 @@ impl Session<'_> {
                 query,
                 &statement.sql,
                 limits,
-                database,
+                namespace,
             ));
         }
         let results = join_all(runs).await;
@@ -148,7 +148,7 @@ impl Session<'_> {
         query: u32,
         sql: &str,
         limits: &RunLimits,
-        database: &Option<String>,
+        namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
         let _permit = permits.acquire().await.map_err(|_| SessionStopped)?;
         if self.is_cancelled(query) {
@@ -158,12 +158,12 @@ impl Session<'_> {
                 .await;
         }
         self.outbox.send(ServerMessage::Started { query }).await?;
-        self.run_on_new_connection(language, query, sql, limits, database)
+        self.run_on_new_connection(language, query, sql, limits, namespace)
             .await
     }
 
     /// Runs a query on a new connection, opened like the session's on the
-    /// database `database` (none when absent), without a `USE` of its own;
+    /// namespace `namespace` (none when empty), without a `USE` of its own;
     /// an engine that does not change namespaces opens it on that of its
     /// settings, and attaches the databases of the session's connection.
     pub(super) async fn run_on_new_connection(
@@ -172,16 +172,12 @@ impl Session<'_> {
         query: u32,
         sql: &str,
         limits: &RunLimits,
-        database: &Option<String>,
+        namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
         let target = self.source.shared.target(&self.source.target);
         let options = OpenOptions {
             // An empty path opens on no database.
-            namespace: self.source.switches_namespace().then(|| {
-                database
-                    .as_ref()
-                    .map_or_else(|| Namespace(Vec::new()), Namespace::single)
-            }),
+            namespace: self.source.switches_namespace().then(|| namespace.clone()),
             ..self.source.options.clone()
         };
         let mut connection = match drivers::of(target.engine).open(&target, options).await {
@@ -195,7 +191,7 @@ impl Session<'_> {
             .run_query(connection.as_mut(), language, query, sql, limits)
             .await
         {
-            Ok(Some(summary)) => self.done(query, summary, database.clone()).await,
+            Ok(Some(summary)) => self.done(query, summary, namespace.clone()).await,
             Ok(None) => Ok(()),
             Err(stopped) => Err(stopped),
         };
@@ -218,8 +214,9 @@ impl Session<'_> {
         limits: &RunLimits,
     ) -> Result<Option<Summary>, SessionStopped> {
         let max_rows = limits.max_rows;
-        let database = self.current_database();
-        let temporary = |table: &TableName| self.is_temporary(table, database.as_deref());
+        let namespace = self.current_namespace();
+        let database = namespace.innermost();
+        let temporary = |table: &TableName| self.is_temporary(table, database);
         let kind = classify_with(sql, language.dialect, &temporary);
         if let Some(refusal) = write_refusal(&kind, &limits.writes) {
             self.outbox.error(Some(query), refusal).await?;
@@ -258,8 +255,7 @@ impl Session<'_> {
         }
         let executing = Instant::now();
         // Only the session's connection writes: the parallel queries only read.
-        let follow =
-            |succeeded| self.follow_temporary(sql, language, database.as_deref(), succeeded);
+        let follow = |succeeded| self.follow_temporary(sql, language, database, succeeded);
         let mut stream = match connection.execute(&limited.sql).await {
             Ok(stream) => {
                 follow(true);
@@ -448,7 +444,7 @@ impl Session<'_> {
         &self,
         query: u32,
         summary: Summary,
-        database: Option<String>,
+        namespace: Namespace,
     ) -> Result<(), SessionStopped> {
         self.outbox
             .send(ServerMessage::Done {
@@ -458,7 +454,7 @@ impl Session<'_> {
                 verb: summary.verb,
                 outcome: summary.outcome,
                 elapsed_ms: summary.elapsed_ms,
-                database,
+                namespace,
             })
             .await
     }

@@ -83,6 +83,7 @@ import {
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { DialectOptions } from '@/api/generated/DialectOptions'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
 import {
@@ -145,11 +146,11 @@ const props = defineProps<{
    */
   connection: ConnectionSummary
   /**
-   * Database to open the session on, in place of the connection's: the one
+   * Namespace to open the session on, in place of the connection's: the one
    * chosen in the navigator when its choice opens the session. Read once,
    * when the view is mounted.
    */
-  openingDatabase?: string
+  openingNamespace?: Namespace
 }>()
 
 const emit = defineEmits<{
@@ -205,7 +206,7 @@ const session = useQuerySession(
   () => listResults(props.editorId),
   readResultChunk,
   () => (typeof selectedTab.value === 'number' ? selectedTab.value : undefined),
-  props.openingDatabase,
+  props.openingNamespace,
 )
 const catalog = useCatalogStore()
 const connections = useConnectionsStore()
@@ -692,13 +693,20 @@ function insertIn(clause: string): void {
 }
 
 /**
- * Changes the session's current database (like `USE`) as soon as it is ready.
+ * Changes the session's current namespace (like `USE`) as soon as it is
+ * ready.
  *
- * @param database Name of the database.
+ * @param namespace Path of the namespace, the outermost level first.
  */
-function changeDatabaseWhenReady(database: string): void {
-  whenReady(() => session.changeDatabase(database))
+function changeNamespaceWhenReady(namespace: Namespace): void {
+  whenReady(() => session.changeNamespace(namespace))
 }
+
+/**
+ * Innermost level of the current namespace, the one the statements see
+ * unqualified (the database of MySQL), `null` if none.
+ */
+const currentName = computed(() => state.namespace[state.namespace.length - 1] ?? null)
 
 /**
  * Databases of the connection's catalog (loaded by the navigator), offered
@@ -784,7 +792,7 @@ onMounted(async () => {
 
 // Immediate: a reopened session starts without the database of the previous one.
 watch(
-  () => state.database,
+  () => currentName.value,
   (database) => emit('database', database),
   { immediate: true },
 )
@@ -922,7 +930,7 @@ defineExpose({
   runWhenReady,
   showTableWhenReady,
   writeIndexOperationsWhenReady,
-  changeDatabaseWhenReady,
+  changeNamespaceWhenReady,
   backupDatabase,
   attachDatabase,
   detachDatabase,
@@ -1042,7 +1050,7 @@ defineExpose({
           :dialect-options="dialectOptions"
           :schemas="catalogSchemas"
           :level="innerLevel(state.server?.capabilities)"
-          :default-schema="state.database"
+          :default-schema="currentName"
           :indent-size="indentSize"
           @run="run"
           @run-all="runAll"
@@ -1160,7 +1168,7 @@ defineExpose({
             :displayed="active && selectedTab === tab.id"
             :connection-id="connection.id"
             :editor-id="editorId"
-            :database="state.database"
+            :namespace="state.namespace"
             :server="state.server"
             :indent-size="indentSize"
             @insert-cte="insertCte"

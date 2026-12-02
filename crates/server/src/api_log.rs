@@ -169,7 +169,7 @@ impl fmt::Display for Sent<'_> {
             } => write!(f, "error, query {query}"),
             ServerMessage::Error { query: None, .. } => f.write_str("error, session"),
             ServerMessage::BatchDone => f.write_str("batch_done"),
-            ServerMessage::Database { .. } => f.write_str("database"),
+            ServerMessage::Namespace { .. } => f.write_str("namespace"),
             ServerMessage::Transaction { open: true } => f.write_str("transaction, open"),
             ServerMessage::Transaction { open: false } => f.write_str("transaction, ended"),
             ServerMessage::BackedUp { alias, .. } => write!(f, "backed_up, alias {alias}"),
@@ -223,6 +223,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::Router;
+    use prisme_connectors::api::Namespace;
     use prisme_connectors::outcome::StatementOutcome;
     use prisme_dialects::verb::StatementVerb;
 
@@ -271,7 +272,7 @@ mod tests {
             client(r#"{"type": "cancel_query", "query": 2}"#),
             "cancel_query, query 2"
         );
-        assert_eq!(client(r#"{"type": "use", "database": "shop"}"#), "use");
+        assert_eq!(client(r#"{"type": "use", "namespace": ["shop"]}"#), "use");
         assert_eq!(Received(None).to_string(), "an unreadable message");
     }
 
@@ -287,7 +288,7 @@ mod tests {
                     capabilities: capabilities(),
                     databases: Vec::new(),
                 },
-                database: Some("shop".to_string()),
+                namespace: Namespace::single("shop"),
                 transaction: false,
             }),
             "ready, server 10.6.28-MariaDB"
@@ -325,7 +326,7 @@ mod tests {
                 verb: StatementVerb::Other,
                 outcome: StatementOutcome::default(),
                 elapsed_ms: 160,
-                database: None,
+                namespace: Namespace::default(),
             }),
             "done, query 0, 1000 rows, truncated, 160 ms"
         );
@@ -340,7 +341,7 @@ mod tests {
                     ..StatementOutcome::default()
                 },
                 elapsed_ms: 3,
-                database: None,
+                namespace: Namespace::default(),
             }),
             "done, query 1, 0 rows, 1 affected row, 3 ms"
         );

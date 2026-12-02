@@ -55,7 +55,7 @@ pub(super) async fn serve(
     source: Source,
     cancellation: Arc<Cancellation>,
 ) {
-    let database = Mutex::new(None);
+    let namespace = Mutex::new(Namespace::default());
     let temporary = Mutex::new(TemporaryTables::default());
     let transaction = AtomicBool::new(false);
     let session = Session {
@@ -64,7 +64,7 @@ pub(super) async fn serve(
         state: &state,
         user_id,
         cancellation: &cancellation,
-        database: &database,
+        namespace: &namespace,
         temporary: &temporary,
         transaction: &transaction,
         batch: 0,
@@ -102,9 +102,9 @@ pub(super) async fn serve(
                         .instrument(span)
                         .await
                 }
-                SessionRequest::Use(database) => {
+                SessionRequest::Use(namespace) => {
                     session
-                        .use_database(connection.as_mut(), language, &database)
+                        .use_namespace(connection.as_mut(), language, &namespace)
                         .instrument(console::action_span(Action::Use))
                         .await
                 }
@@ -177,8 +177,8 @@ pub(super) struct Session<'a> {
     pub(super) user_id: i64,
     /// Stopping of the running queries, requested by the client.
     pub(super) cancellation: &'a Cancellation,
-    /// Current database of the session's connection, as last read.
-    pub(super) database: &'a Mutex<Option<String>>,
+    /// Current namespace of the session's connection, as last read.
+    pub(super) namespace: &'a Mutex<Namespace>,
     /// Temporary tables of the session's connection.
     pub(super) temporary: &'a Mutex<TemporaryTables>,
     /// Is a transaction open on the session's connection, as last told to
@@ -198,17 +198,17 @@ pub(super) struct Summary {
 }
 
 impl Session<'_> {
-    /// Current database of the session's connection, as last read.
-    pub(super) fn current_database(&self) -> Option<String> {
-        self.database
+    /// Current namespace of the session's connection, as last read.
+    pub(super) fn current_namespace(&self) -> Namespace {
+        self.namespace
             .lock()
-            .map_or(None, |database| database.clone())
+            .map_or_else(|_| Namespace::default(), |namespace| namespace.clone())
     }
 
-    /// Remembers the current database, just read from the server.
-    pub(super) fn remember_database(&self, database: &Option<String>) {
-        if let Ok(mut current) = self.database.lock() {
-            current.clone_from(database);
+    /// Remembers the current namespace, just read from the server.
+    pub(super) fn remember_namespace(&self, namespace: &Namespace) {
+        if let Ok(mut current) = self.namespace.lock() {
+            current.clone_from(namespace);
         }
     }
 
@@ -260,18 +260,18 @@ impl Session<'_> {
     }
 
     /// Announces the session to the client: identity of the source and current
-    /// database. Returns the language of the source.
+    /// namespace. Returns the language of the source.
     async fn ready(&self, connection: &mut dyn api::Session) -> Result<Language, SessionStopped> {
         let info = connection.info().clone();
-        let database = match connection.current_namespace().await {
-            Ok(namespace) => database_of(namespace),
+        let namespace = match connection.current_namespace().await {
+            Ok(namespace) => namespace.unwrap_or_default(),
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(info.flavor));
                 self.outbox.error(None, detail).await?;
                 return Err(SessionStopped);
             }
         };
-        self.remember_database(&database);
+        self.remember_namespace(&namespace);
         let language = Language {
             flavor: info.flavor,
             dialect: session_dialect(&info),
@@ -279,7 +279,7 @@ impl Session<'_> {
         self.outbox
             .send(ServerMessage::Ready {
                 server: info,
-                database,
+                namespace,
                 transaction: false,
             })
             .await?;
@@ -307,25 +307,26 @@ impl Session<'_> {
         self.outbox.send(ServerMessage::Transaction { open }).await
     }
 
-    /// Changes the session's current database and announces the new database
-    /// to the client; a failure (unknown database, privileges) goes as a
+    /// Changes the session's current namespace and announces the new one to
+    /// the client; a failure (unknown database, privileges) goes as a
     /// session error.
-    async fn use_database(
+    async fn use_namespace(
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        database: &str,
+        namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
-        let namespace = Namespace::single(database);
-        let changed = match connection.switch_namespace(&namespace).await {
+        let changed = match connection.switch_namespace(namespace).await {
             Ok(()) => connection.current_namespace().await,
             Err(error) => Err(error),
         };
         match changed {
             Ok(namespace) => {
-                let database = database_of(namespace);
-                self.remember_database(&database);
-                self.outbox.send(ServerMessage::Database { database }).await
+                let namespace = namespace.unwrap_or_default();
+                self.remember_namespace(&namespace);
+                self.outbox
+                    .send(ServerMessage::Namespace { namespace })
+                    .await
             }
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
@@ -518,8 +519,8 @@ impl Session<'_> {
             self.run_on_session(connection, language, 0, &chosen[0].sql, &limits)
                 .await?;
         } else if self.parallel(connection) && reads_only(&chosen, language) {
-            let database = self.current_database();
-            self.run_in_parallel(&chosen, language, &limits, &database)
+            let namespace = self.current_namespace();
+            self.run_in_parallel(&chosen, language, &limits, &namespace)
                 .await?;
         } else {
             self.run_in_sequence(connection, &chosen, language, &limits)
@@ -578,10 +579,4 @@ fn attaches(sql: &str, language: Language) -> bool {
         classify(sql, language.dialect),
         StatementKind::Write(kinds) if kinds.contains(&WriteKind::Attach)
     )
-}
-
-/// Current database of the session, as the protocol carries it: the
-/// innermost level of the namespace, the only level of a MySQL database.
-pub(super) fn database_of(namespace: Option<Namespace>) -> Option<String> {
-    namespace.map(|namespace| namespace.name().to_string())
 }

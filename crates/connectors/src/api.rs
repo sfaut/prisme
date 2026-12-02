@@ -189,8 +189,9 @@ pub struct OpenOptions {
 /// Path of a namespace of a source, from the outermost level to the
 /// innermost one: a database of MySQL (`["shop"]`), a schema of SQLite
 /// (`["main"]`), a catalog and a schema of DuckDB (`["db", "main"]`). The
-/// levels are those of `Capabilities::namespace_levels`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+/// levels are those of `Capabilities::namespace_levels`; an empty path, no
+/// namespace (a MySQL session without a database).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Namespace(pub Vec<String>);
 
@@ -203,6 +204,16 @@ impl Namespace {
     /// Name of the innermost level, the one statements see unqualified.
     pub fn name(&self) -> &str {
         self.0.last().map_or("", String::as_str)
+    }
+
+    /// Name of the innermost level, `None` for an empty path.
+    pub fn innermost(&self) -> Option<&str> {
+        self.0.last().map(String::as_str)
+    }
+
+    /// Is the path empty, no namespace?
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 }
 

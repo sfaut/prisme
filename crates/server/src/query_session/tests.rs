@@ -643,7 +643,7 @@ async fn streams_results_with_the_default_limit() {
                 assert_eq!(ready["type"], "ready");
                 assert_eq!(ready["server"]["flavor"], "mariadb");
                 assert_eq!(ready["server"]["ansi_quotes"], true);
-                assert_eq!(ready["database"], target.database_name);
+                assert_eq!(ready["namespace"][0], target.database_name);
 
                 // No limit written: 1,000 rows shown out of 2,500, truncated result.
                 let result =
@@ -692,11 +692,11 @@ async fn streams_results_with_the_default_limit() {
 
                 // USE changes the current database, announced at the end of the query.
                 let result = run_one(&mut socket, "USE mysql", None).await;
-                assert_eq!(result.end["database"], "mysql");
+                assert_eq!(result.end["namespace"][0], "mysql");
 
                 // use changes the current database without a result; an unknown database gives a session error.
                 for database in [target.database_name.as_str(), "missing", "mysql"] {
-                    let request = json!({ "type": "use", "database": database });
+                    let request = json!({ "type": "use", "namespace": [database] });
                     socket
                         .send(ClientMessage::Text(request.to_string().into()))
                         .await
@@ -708,7 +708,10 @@ async fn streams_results_with_the_default_limit() {
                             (Some("error"), true)
                         );
                     } else {
-                        assert_eq!(answer, json!({ "type": "database", "database": database }));
+                        assert_eq!(
+                            answer,
+                            json!({ "type": "namespace", "namespace": [database] })
+                        );
                     }
                 }
 
@@ -741,7 +744,7 @@ async fn streams_results_with_the_default_limit() {
                     .map(|column| &column["family"])
                     .collect();
                 assert_eq!(families, [&json!("text"), &json!("integer")]);
-                assert_eq!(results[1].end["database"], "mysql");
+                assert_eq!(results[1].end["namespace"][0], "mysql");
                 assert!(results.iter().all(|result| result.started));
 
                 // Selected text only: the WHERE clause outside the selection does not run.
@@ -832,11 +835,11 @@ async fn closing_the_editor_session_ends_it_at_once() {
         let url = format!("ws://{address}/api/editors/{editor_id}/session");
         let (mut socket, _) = connect_async(&url).await.unwrap();
         assert_eq!(
-            next_json(&mut socket).await["database"],
+            next_json(&mut socket).await["namespace"][0],
             target.database_name
         );
         let result = run_one(&mut socket, "USE mysql", None).await;
-        assert_eq!(result.end["database"], "mysql");
+        assert_eq!(result.end["namespace"][0], "mysql");
 
         // DELETE on the session, in plain HTTP: no HTTP client among the dependencies.
         let mut http = TcpStream::connect(&address).await.unwrap();
@@ -864,7 +867,7 @@ async fn closing_the_editor_session_ends_it_at_once() {
         let (mut socket, _) = connect_async(&url).await.unwrap();
         let ready = next_json(&mut socket).await;
         assert_eq!(
-            (ready["type"].as_str(), ready["database"].as_str()),
+            (ready["type"].as_str(), ready["namespace"][0].as_str()),
             (Some("ready"), Some("mysql"))
         );
         }).await;
@@ -878,13 +881,15 @@ async fn editor_session_opens_on_the_requested_database() {
         server
             .with_database("session_requested_database", async |target| {
                 let (address, _, editor_id) = start(&target).await;
-                let url = format!("ws://{address}/api/editors/{editor_id}/session?database=mysql");
+                let url = format!(
+                    "ws://{address}/api/editors/{editor_id}/session?namespace=%5B%22mysql%22%5D"
+                );
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 // Ready on the requested database at once, without going through the
                 // connection's database.
                 let ready = next_json(&mut socket).await;
                 assert_eq!(
-                    (ready["type"].as_str(), ready["database"].as_str()),
+                    (ready["type"].as_str(), ready["namespace"][0].as_str()),
                     (Some("ready"), Some("mysql"))
                 );
             })
@@ -902,13 +907,13 @@ async fn editor_session_survives_a_disconnect() {
                 let url = format!("ws://{address}/api/editors/{editor_id}/session");
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 assert_eq!(
-                    next_json(&mut socket).await["database"],
+                    next_json(&mut socket).await["namespace"][0],
                     target.database_name
                 );
 
                 // The current database changes on the session's connection.
                 let result = run_one(&mut socket, "USE mysql", None).await;
-                assert_eq!(result.end["database"], "mysql");
+                assert_eq!(result.end["namespace"][0], "mysql");
 
                 // A batch starts, then the page disappears before its end.
                 let request = json!({ "type": "run", "sql": "SELECT SLEEP(2); SELECT 1;" });
@@ -926,7 +931,7 @@ async fn editor_session_survives_a_disconnect() {
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 let ready = next_json(&mut socket).await;
                 assert_eq!(
-                    (ready["type"].as_str(), ready["database"].as_str()),
+                    (ready["type"].as_str(), ready["namespace"][0].as_str()),
                     (Some("ready"), Some("mysql"))
                 );
                 let resume = next_json(&mut socket).await;

@@ -39,6 +39,7 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
+use prisme_connectors::api::Namespace;
 use prisme_connectors::columns::ColumnTypeInfo;
 use prisme_connectors::outcome::StatementOutcome;
 use prisme_dialects::verb::StatementVerb;
@@ -430,40 +431,50 @@ pub fn connection_of(
         .optional()?)
 }
 
-/// Last current database saved for the open editor `id` (see
-/// `save_database`), empty if none was, or if the editor does not exist or
-/// belongs to another user: its session then opens on the database of the
+/// Last current namespace saved for the open editor `id` (see
+/// `save_namespace`), empty if none was, or if the editor does not exist or
+/// belongs to another user: its session then opens on the namespace of the
 /// connection.
-pub fn database_of(db: &Connection, user_id: i64, id: i64) -> Result<String, EditorsError> {
-    Ok(db
+pub fn namespace_of(db: &Connection, user_id: i64, id: i64) -> Result<Namespace, EditorsError> {
+    let saved: Option<String> = db
         .query_row(
-            "SELECT database_name FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+            "SELECT namespace FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
             |row| row.get(0),
         )
-        .optional()?
+        .optional()?;
+    // The column holds a JSON array of names, checked by the table.
+    Ok(saved
+        .and_then(|text| serde_json::from_str(&text).ok())
         .unwrap_or_default())
 }
 
-/// Saves the current database of the query session of editor `id` (empty:
+/// Saves the current namespace of the query session of editor `id` (empty:
 /// none), on which its next session opens when none is chosen.
-pub fn save_database(db: &Connection, id: i64, database: &str) -> Result<(), EditorsError> {
+pub fn save_namespace(db: &Connection, id: i64, namespace: &Namespace) -> Result<(), EditorsError> {
     db.execute(
-        "UPDATE editors SET database_name = ?2 WHERE id = ?1",
-        params![id, database],
+        "UPDATE editors SET namespace = ?2 WHERE id = ?1",
+        params![id, json_of(namespace)],
     )?;
     Ok(())
 }
 
-/// Forgets the database saved for editor `id` if it is `database`, which no
-/// longer opens (dropped, access withdrawn): its next session opens on the
-/// database of the connection.
-pub fn forget_database(db: &Connection, id: i64, database: &str) -> Result<(), EditorsError> {
+/// Forgets the namespace saved for editor `id` if one of its levels is
+/// `name`, which no longer opens (database dropped, access withdrawn): its
+/// next session opens on the namespace of the connection.
+pub fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), EditorsError> {
     db.execute(
-        "UPDATE editors SET database_name = '' WHERE id = ?1 AND database_name = ?2",
-        params![id, database],
+        "UPDATE editors SET namespace = '[]'
+         WHERE id = ?1 AND EXISTS (SELECT 1 FROM json_each(namespace) WHERE value = ?2)",
+        params![id, name],
     )?;
     Ok(())
+}
+
+/// Text of a namespace in the column `editors.namespace`: a JSON array of
+/// names.
+fn json_of(namespace: &Namespace) -> String {
+    serde_json::to_string(namespace).unwrap_or_else(|_| "[]".to_string())
 }
 
 /// Creates an empty editor after the open editors and returns it. Its name is
@@ -503,7 +514,7 @@ pub fn update(
     let updated = db.execute(
         &format!(
             "UPDATE editors SET name = ?3, sql = ?4, connection_id = ?5,
-             database_name = CASE WHEN connection_id IS ?5 THEN database_name ELSE '' END,
+             namespace = CASE WHEN connection_id IS ?5 THEN namespace ELSE '[]' END,
              updated_at = {NOW}
              WHERE id = ?1 AND user_id = ?2 AND closed_at = ''"
         ),
@@ -1580,12 +1591,15 @@ mod tests {
     }
 
     #[test]
-    fn keeps_the_current_database_while_the_connection_stays() {
+    fn keeps_the_current_namespace_while_the_connection_stays() {
         let (db, user_id) = setup();
         let local = create_connection(&db, user_id, "local");
         let prod = create_connection(&db, user_id, "prod");
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "");
+        let none = Namespace::default();
+        let shop = Namespace::single("shop");
+        let nested = Namespace(vec!["ventes".to_string(), "public".to_string()]);
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), none);
 
         let mut changed = EditorUpdate {
             name: String::new(),
@@ -1593,29 +1607,35 @@ mod tests {
             connection_id: Some(local),
         };
         assert!(update(&db, user_id, editor.id, &changed).unwrap());
-        save_database(&db, editor.id, "shop").unwrap();
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "shop");
+        save_namespace(&db, editor.id, &shop).unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), shop);
 
-        // Same connection (text typed): the database stays.
+        // Same connection (text typed): the namespace stays.
         changed.sql = "SELECT 1".to_string();
         assert!(update(&db, user_id, editor.id, &changed).unwrap());
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "shop");
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), shop);
 
         // Another database than the saved one no longer opening: kept.
-        forget_database(&db, editor.id, "billing").unwrap();
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "shop");
-        forget_database(&db, editor.id, "shop").unwrap();
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "");
+        forget_namespace(&db, editor.id, "billing").unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), shop);
+        forget_namespace(&db, editor.id, "shop").unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), none);
+
+        // A path of several levels, forgotten by any of them.
+        save_namespace(&db, editor.id, &nested).unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), nested);
+        forget_namespace(&db, editor.id, "ventes").unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), none);
 
         // Another connection forgets it.
-        save_database(&db, editor.id, "shop").unwrap();
+        save_namespace(&db, editor.id, &shop).unwrap();
         changed.connection_id = Some(prod);
         assert!(update(&db, user_id, editor.id, &changed).unwrap());
-        assert_eq!(database_of(&db, user_id, editor.id).unwrap(), "");
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), none);
 
         // Another user does not read it.
-        save_database(&db, editor.id, "billing").unwrap();
+        save_namespace(&db, editor.id, &shop).unwrap();
         let other = store::ensure_user(&db, "other@example.com").unwrap();
-        assert_eq!(database_of(&db, other, editor.id).unwrap(), "");
+        assert_eq!(namespace_of(&db, other, editor.id).unwrap(), none);
     }
 }
