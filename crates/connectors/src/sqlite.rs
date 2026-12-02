@@ -27,7 +27,8 @@ mod open;
 mod statement;
 mod statistics;
 
-pub use driver::{DRIVER, SqliteDriver, capabilities};
+pub(crate) use driver::DRIVER;
+pub use driver::capabilities;
 
 /// Name of the schema of the main database, in SQLite.
 pub const MAIN_SCHEMA: &str = "main";
