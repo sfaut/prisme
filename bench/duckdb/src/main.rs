@@ -24,6 +24,8 @@ use duckdb::{AccessMode, Config, Connection};
 use sqlparser::dialect::DuckDbDialect;
 use sqlparser::parser::Parser;
 
+mod neo;
+
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("splitting") => return splitting(),
@@ -32,6 +34,13 @@ fn main() {
         Some("dialect") => return dialect(),
         Some("pragmas") => return pragmas(),
         Some("literals") => return literals(),
+        Some("neo") => {
+            let folder = std::env::temp_dir().join(format!("prisme-neo-{}", std::process::id()));
+            std::fs::create_dir_all(&folder).expect("temporary folder");
+            neo::neo(&folder);
+            std::fs::remove_dir_all(&folder).ok();
+            return;
+        }
         _ => {}
     }
     if let Some(count) = std::env::args()

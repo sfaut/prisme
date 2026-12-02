@@ -885,3 +885,51 @@ External resources (new in 2.0, from the documentation, <https://duckdb.org/docs
 Literals of a CTE of a result (`duckdb-measures literals`, measured on 2026-12-02), as the interface writes them (`web/src/components/result/cte.ts`): `WITH t (a, b) AS (VALUES (1, 'x'), (2, 'y'))` is read; `VALUES ROW (1)` is a syntax error. `DATE '2024-01-02'`, `TIMESTAMP '...'` and `TIME '...'` give the types `DATE`, `TIMESTAMP` and `TIME`; `DATE '2024-00-00'` fails ("date field value out of range"). `X'FF00'` is a `BLOB`; `_binary'abc'` fails (no type `_binary`), and `b'101'` gives the blob `05fd`, not a bit value. `CAST('{"a": 1}' AS JSON)` is a `JSON`. `1.5E0` is a `DOUBLE`, `1.5` a `DECIMAL(2,1)`. The backslash escapes nothing in a string (`'a\b'` has 3 characters); a quote doubles (`'it''s'`).
 
 Indexes (same measure): `CREATE [UNIQUE] INDEX i ON s.t (c)` names its index unqualified, in the schema of its table: `CREATE INDEX s.i ON t (c)` and `CREATE INDEX memory.s.i ON memory.s.t (c)` are syntax errors. `DROP INDEX s.i` and `DROP INDEX memory.s.i` work. `ALTER INDEX ... RENAME` and `REINDEX` are syntax errors. `duckdb_indexes()` lists the indexes created, not those of the constraints: a `PRIMARY KEY` and a `UNIQUE` are in `duckdb_constraints()` (`t_a_pkey`, `t_b_key`).
+
+### Through `duckdb-neo`
+
+The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/TODO-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
+
+Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
+
+Types of statement and of result (`statement_type`, `result_type`), with the rows changed that `drain` gives:
+
+| Statement | Type of statement | Type of result | `drain` |
+|---|---|---|---|
+| `CREATE TABLE`, `DROP TABLE` | `Create`, `Drop` | `Nothing` | 0 |
+| `INSERT` (2 rows), `UPDATE` (3 rows), `COPY ... TO` (2 rows) | `Insert`, `Update`, `Copy` | `ChangedRows` | 2, 3, 2 |
+| `INSERT ... RETURNING`, `DELETE ... RETURNING` | `Insert`, `Delete` | `QueryResult` | 0 |
+| `SELECT`, `FROM t`, `DESCRIBE`, `SUMMARIZE`, `PRAGMA version` | `Select` | `QueryResult` | 0 |
+| `EXPLAIN`, `CALL duckdb_settings()`, `CHECKPOINT` | `Explain`, `Call`, `Call` | `QueryResult` | 0 |
+| `SET`, `BEGIN`, `COMMIT` | `Set`, `Transaction`, `Transaction` | `Nothing` | 0 |
+
+Interruption: a long query run step by step (`step`, `wait` while it waits) and interrupted from another thread after 300 ms ends with the step `Canceled` after 4 steps, 302 ms after its start; the connection runs the next query; interrupting an idle connection does nothing.
+
+A result given up (dropped) before its end:
+
+- a write whose result is never read (`INSERT ... SELECT` of 100,000 rows, with or without `RETURNING`) is aborted: no row is kept;
+- the same `INSERT ... RETURNING` dropped after its first chunk (2,048 rows) keeps its 100,000 rows: the statement had run to its end before its first rows came;
+- drained (`drain`), it keeps its 100,000 rows;
+- inside a transaction, a write dropped unread aborts the transaction: every next statement fails ("Current transaction is aborted (please ROLLBACK)", code `DatabaseTransaction`), `COMMIT` included, until a `ROLLBACK`, which undoes the writes of the transaction;
+- inside a transaction, a read dropped after its first chunk, or unread, aborts nothing: the writes before it are committed.
+
+Errors: each one carries a code besides its message, which keeps the type DuckDB writes at its start:
+
+| Statement | Code | Start of the message |
+|---|---|---|
+| `SELECT * FROM missing_table`, `SET missing_setting = 1` | `DatabaseCatalog` | `Catalog Error` |
+| `SELECT missing_column FROM t` | `QueryBinder` | `Binder Error` |
+| `SELEC 1` | `QueryParser` | `Parser Error` |
+| `INSERT` of a duplicate key | `DatabaseConstraint` | `Constraint Error` |
+| `SELECT 'x'::INTEGER` | `TypeConversion` | `Conversion Error` |
+| `read_csv` of a missing file, `ATTACH` in a missing folder, `LOAD` of a missing extension | `IoGeneral` | `IO Error` |
+| a statement after a write given up in a transaction | `DatabaseTransaction` | `TransactionContext Error` |
+
+`SELECT 1 / 0::INTEGER` is no error: its value is `NULL`.
+
+Instances (an `Environment` holds the instances of the process):
+
+- two connections of one instance see the tables of each other;
+- the main catalog is named `memory` in memory, after its file without extension for a file (`neo_shop`), or after the alias it is attached under (`AttachBuilder::alias`, `shop`);
+- a second instance of the same environment on a file the first one holds fails ("Unique file handle conflict", code `ResourceInUse`); an instance of another environment fails as through `duckdb` ("File is already open in ... (PID n)", code `IoGeneral`);
+- an instance with the option `access_mode = READ_ONLY` reads its file and refuses a write ("attached in read-only mode", `Invalid Input Error`).

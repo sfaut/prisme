@@ -52,7 +52,7 @@ Settled on 2026-12-02 for the remote databases (step 4), towards flexibility, ha
 
 Settled on 2026-12-02 from the reading of DuckDB UI (<https://github.com/duckdb/duckdb-ui>, `src/utils/statement_execution.cpp`), the interface of DuckDB written as an extension of it:
 
-36. **A statement that writes runs to its end before its rows are read**: in 2.0, closing a result before its end rolls back what its statement wrote, so an `INSERT ... RETURNING` given up while read (limit of rows, editor closed) would be undone without a word. Only a statement that reads and returns rows is read as a stream, as DuckDB UI does (`CanStream`); the measure of step 0 settles it first.
+36. **A statement that writes is never given up**: in 2.0, a write whose result is dropped before it ran to its end is aborted, and inside a transaction it aborts the transaction, every next statement failing until a `ROLLBACK` (measured, `docs/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`"); a read dropped aborts nothing. A write whose reader goes away (limit of rows, editor closed) is drained to its end (`drain`), never dropped; its rows (`RETURNING`) are read as a stream as those of a read, the statement having run to its end before its first rows come. DuckDB UI runs a write to its end before reading it (<https://github.com/duckdb/duckdb-ui>, `CanStream`).
 37. **Typed errors**: the type of an error comes from its code in the C interface (`DuckDBError` of `duckdb-neo`, decision 38), not from the start of its message.
 
 Settled on 2026-12-02 for the library behind the connector (step 4):
@@ -108,8 +108,8 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 - ✅ Keywords: `duckdb_keywords()`
 - ✅ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
 - ✅ Extensions: folder, installation from `core`, loading, without automatic installation
-- ⬜ A write with `RETURNING` given up before its end: rolled back or kept (decision 36)
-- ⬜ `duckdb-neo` (decision 38): text of each value read from the data chunks, types of statement and of result, interruption step by step, codes of the errors, instances of one environment on one file, read-only, build
+- ✅ A write with `RETURNING` given up before its end: rolled back or kept (decision 36)
+- ✅ `duckdb-neo` (decision 38): text of each value read from the data chunks, types of statement and of result, interruption step by step, codes of the errors, instances of one environment on one file, read-only
 - ✅ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
 - ✅ `@duckdb/node-api` of `bench/sql` at 2.0.1
 
@@ -220,3 +220,4 @@ Each one proposed and validated on its own before it starts.
 - The state of an open DuckDB database (`DatabaseStatus::Open`): what DuckDB tells in place of the journal of SQLite (`journal_mode`), to measure at step 4; the field stays as it is until then.
 - A main database whose file is named `main.duckdb`: its catalog name, to measure at step 4.
 - Conflicts of writes between the editors of one instance (optimistic concurrency of DuckDB), and the settings of scope `GLOBAL` changed by one editor for all: to measure at step 4.
+- The time zone of a `TIMESTAMPTZ`: the text DuckDB gives for a value read from a data chunk (`duckdb_v2_value_to_string`) is in UTC (`2026-12-02 13:45:30+00`), that of `CAST (... AS VARCHAR)` in the time zone of the session (`2026-12-02 14:45:30+01`, measured, `docs/SQL-COMPARISON.md`, section 7): which one Prisme shows, to settle with the values of step 4.
