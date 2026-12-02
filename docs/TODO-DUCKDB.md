@@ -89,12 +89,12 @@ Nothing visible changes.
 
 ## 3. DuckDB dialect
 
-- ⬜ `Dialect::Duckdb`, `DialectSpec`, `LexicalRules` (new flags if the measures ask for them: nested comments, `$$`)
+- ✅ `Dialect::Duckdb`, `DialectSpec`, `LexicalRules` (new flags: nested comments, strings in dollars, `E` strings)
 - ⬜ `duckdb_statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 (`PRAGMA`, `INSTALL`, `LOAD`, `CHECKPOINT`, `USE`, `CONNECT`, `EXPORT DATABASE`, `IMPORT DATABASE`, `SUMMARIZE`, `DESCRIBE`, `SHOW`...)
 - ⬜ `duckdb_pragmas.rs`; list of the functions of extensions that write outside DuckDB
 - ⬜ Default limit (`FROM` first, `DESCRIBE`, `SUMMARIZE`...)
 - ⬜ Classification: `FileWrite`, `Extensions`, `PersistentSecrets`, settings of security, `Attach`, `Maintenance`, settings of the session, `ends_transaction`; verbs
-- ⬜ `keywords/duckdb.yaml`, checked against `duckdb_keywords()`
+- ✅ `keywords/duckdb.yaml`, written from `duckdb_keywords()` and `duckdb_types()` (`bench/duckdb`)
 
 ## 4. DuckDB connector
 
@@ -107,6 +107,7 @@ Nothing visible changes.
 - ⬜ Catalog in two levels: catalogs, schemas, objects, details, comments, rows
 - ⬜ `attach`, `detach`, `databases`, `backup`
 - ⬜ `Fixture` DuckDB in the contract suite
+- ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
 
 ## 5. Server, DuckDB part
 

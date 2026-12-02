@@ -52,6 +52,8 @@ pub enum Dialect {
     MariaDb,
     /// SQLite.
     Sqlite,
+    /// DuckDB.
+    Duckdb,
 }
 
 /// What defines a dialect: how its texts are read and parsed.
@@ -101,6 +103,8 @@ enum Statements {
     MySql,
     /// `PRAGMA`, `DETACH`, `VACUUM`, `REINDEX` of SQLite (`sqlite_statements.rs`).
     Sqlite,
+    /// Those of DuckDB.
+    Duckdb,
 }
 
 /// Lexical rules of MySQL and MariaDB: `#` comments, `--` followed by a
@@ -177,9 +181,39 @@ static SQLITE: DialectSpec = DialectSpec {
     fixed_options: true,
 };
 
+/// DuckDB, as measured on the library Prisme ships (`docs/SQL-COMPARISON.md`,
+/// section 7): `--` without a space, no backslash escape but in an `E`
+/// string, names in double quotes or backticks, block comments that nest,
+/// strings in dollars. A trigger has a single statement for body. Tables
+/// are temporary in the catalog `temp`, and a `LIMIT` follows a `VALUES`.
+static DUCKDB: DialectSpec = DialectSpec {
+    lexical: LexicalRules {
+        hash_comments: false,
+        space_after_dashes: false,
+        backslash_escapes: false,
+        double_quoted_strings: false,
+        identifier_quotes: "\"`",
+        bracket_identifiers: false,
+        delimiter_command: false,
+        trigger_bodies: false,
+        nested_comments: true,
+        dollar_quoted_strings: true,
+        escape_strings: true,
+    },
+    parser: || Box::new(sqlparser::dialect::DuckDbDialect {}),
+    keywords: include_str!("../keywords/duckdb.yaml"),
+    statements: Statements::Duckdb,
+    values_take_limit: true,
+    temporary_schema: Some("temp"),
+    attaches: false,
+    analyze_maintains: false,
+    writing_table_function: no_writing_table_function,
+    fixed_options: true,
+};
+
 impl Dialect {
     /// Every dialect.
-    pub const ALL: [Self; 3] = [Self::MySql, Self::MariaDb, Self::Sqlite];
+    pub const ALL: [Self; 4] = [Self::MySql, Self::MariaDb, Self::Sqlite, Self::Duckdb];
 
     /// Description of the dialect.
     pub fn spec(self) -> &'static DialectSpec {
@@ -187,6 +221,7 @@ impl Dialect {
             Self::MySql => &MYSQL,
             Self::MariaDb => &MARIADB,
             Self::Sqlite => &SQLITE,
+            Self::Duckdb => &DUCKDB,
         }
     }
 
@@ -206,8 +241,8 @@ impl Dialect {
     }
 
     /// Lexical settings of a session that changed none of them: those of
-    /// MySQL and MariaDB without their modes, those of SQLite, which has no
-    /// others.
+    /// MySQL and MariaDB without their modes, those of SQLite and DuckDB,
+    /// which have no others.
     pub fn default_options(self) -> DialectOptions {
         let fixed = self.spec().fixed_options;
         DialectOptions {
@@ -219,7 +254,7 @@ impl Dialect {
 
 /// Lexical settings of a session that change how its text reads, read on the
 /// source when the session opens (MySQL's modes), or fixed by its engine
-/// (SQLite: double quotes for the names, no backslash escapes).
+/// (SQLite, DuckDB: double quotes for the names, no backslash escapes).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DialectOptions {
@@ -264,7 +299,7 @@ impl SessionDialect {
             Dialect::MySql | Dialect::MariaDb => {
                 Box::new(mysql_parser::MySqlParserDialect::new(self.options))
             }
-            Dialect::Sqlite => self.dialect.parser_dialect(),
+            Dialect::Sqlite | Dialect::Duckdb => self.dialect.parser_dialect(),
         }
     }
 }

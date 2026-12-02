@@ -59,6 +59,7 @@ pub(crate) fn parse_statements(
         statements.push(match session.dialect.spec().statements {
             Statements::MySql => parse_mysql_statement(&mut parser, session.dialect)?,
             Statements::Sqlite => parse_sqlite(&mut parser)?,
+            Statements::Duckdb => parse_duckdb(&mut parser)?,
         });
     }
 }
@@ -113,6 +114,14 @@ fn parse_sqlite(parser: &mut Parser) -> Result<Parsed, ParserError> {
         Some(statement) => statement?,
         None => parser.parse_statement()?,
     };
+    expect_end(parser)?;
+    Ok(Parsed::Sql(statement))
+}
+
+/// Parses the DuckDB statement at the position of the parser, up to its `;`
+/// or the end of the text.
+fn parse_duckdb(parser: &mut Parser) -> Result<Parsed, ParserError> {
+    let statement = parser.parse_statement()?;
     expect_end(parser)?;
     Ok(Parsed::Sql(statement))
 }
@@ -173,6 +182,27 @@ mod tests {
         assert!(parse_statements("SELECT 1 # comment", Dialect::Sqlite).is_err());
         // The statements of SQLite are none of MySQL.
         assert!(parse_statements("PRAGMA table_info(t)", Dialect::MySql).is_err());
+    }
+
+    #[test]
+    fn parses_the_statements_of_duckdb() {
+        for sql in [
+            "FROM t",
+            "FROM t SELECT a WHERE b > 1",
+            "SELECT * EXCLUDE (a) FROM t; SELECT * REPLACE (a + 1 AS a) FROM t",
+            "SELECT a FROM t GROUP BY ALL ORDER BY ALL",
+            "SELECT {'a': 1}, [1, 2][1], MAP {'a': 1}, list_transform([1], lambda x: x + 1)",
+            "SELECT /* a /* nested */ b */ $$it's$$, $tag$a $$ b$tag$",
+            "SELECT \"a\", `b` FROM 'data.parquet'",
+            "CREATE OR REPLACE TABLE t AS FROM read_csv('a.csv')",
+            "ATTACH 'a.duckdb' AS a (READ_ONLY); USE a; DETACH a",
+            "INSTALL httpfs; LOAD httpfs",
+            "DESCRIBE t; SHOW TABLES; EXPLAIN ANALYZE SELECT 1",
+        ] {
+            assert!(parse_statements(sql, Dialect::Duckdb).is_ok(), "{sql}");
+        }
+        // `#` opens no comment in DuckDB, and square brackets make a list.
+        assert!(parse_statements("SELECT 1 # comment", Dialect::Duckdb).is_err());
     }
 
     #[test]
