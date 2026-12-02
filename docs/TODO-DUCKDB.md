@@ -50,6 +50,11 @@ Settled on 2026-12-02 for the remote databases (step 4), towards flexibility, ha
 34. **Name of a remote main database**: for DuckDB, the name it gives the file of its copy (decision 10), the copy keeping in the cache the name of the file of its URL, for both engines (`https://.../shop.duckdb` gives `shop`); a URL whose path ends without a file name takes its last segment that is not empty, else the name of its host. SQLite keeps `main`. The form shows the name, not editable, for a local or remote main database alike. Dropped: the user naming it (an instance in memory, `ATTACH ... AS`, `USE`), which leaves an empty catalog `memory` beside it, makes the form differ between a local and a remote main database, and would leave SQLite an empty `main` that takes the tables created without a schema.
 35. **Import of a remote database**: a remote database (the main one or an attached one, SQLite or DuckDB) can be imported: Prisme downloads it, within the limits of the preferences, into a local file chosen by the user, which must not exist yet, and its location becomes that file: a local database as any other, written unless the session is read-only. The download is that of the copies of the cache (`location/http.rs`).
 
+Settled on 2026-12-02 from the reading of DuckDB UI (<https://github.com/duckdb/duckdb-ui>, `src/utils/statement_execution.cpp`), the interface of DuckDB written as an extension of it:
+
+36. **A statement that writes runs to its end before its rows are read**: in 2.0, closing a result before its end rolls back what its statement wrote, so an `INSERT ... RETURNING` given up while read (limit of rows, editor closed) would be undone without a word. Only a statement that reads and returns rows is read as a stream, as DuckDB UI does (`CanStream`); the measure of step 0 settles it first.
+37. **Typed errors**: the type of an error comes from the C interface (`duckdb_result_error_type`), not from the start of its message.
+
 ## Contracts
 
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
@@ -82,6 +87,7 @@ Through `bench/duckdb/` (the crate `duckdb` at the version and with the features
 - ✅ Keywords: `duckdb_keywords()`
 - ✅ `allowed_directories` with `lock_configuration`: reads, writes, `ATTACH`, globs
 - ✅ Extensions: folder, installation from `core`, loading, without automatic installation
+- ⬜ A write with `RETURNING` given up before its end: rolled back or kept (decision 36)
 - ✅ `DuckDbDialect` of `sqlparser` 0.64 on a corpus of DuckDB 2.0 statements
 - ✅ `@duckdb/node-api` of `bench/sql` at 2.0.1
 
@@ -122,7 +128,8 @@ Nothing visible changes.
 - ⬜ Registry of the instances, one per connection and mode, shared by its editors
 - ⬜ `FileEngine`: opening, attaching, detaching, state, list of the databases
 - ⬜ Data chunks of the C interface to cells, in a module of their own; new `TypeFamily` variants
-- ⬜ Outcome, errors, canceller, transaction state read on the engine
+- ⬜ Outcome, errors typed by the C interface (decision 37), canceller, transaction state read on the engine
+- ⬜ A statement that writes run to its end before its rows are read (decision 36)
 - ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths
 - ⬜ Catalog in two levels: catalogs, schemas, objects, details, comments, rows
 - ⬜ `attach`, `detach`, `databases`, `backup`
