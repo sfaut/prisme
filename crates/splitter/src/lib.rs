@@ -4,8 +4,9 @@
 //!
 //! Splitting follows the lexical rules of the dialect (`LexicalRules`),
 //! without parsing the SQL: a `;` separates two queries, except inside a
-//! string (`'…'`, `"…"`), a quoted name (`` `…` ``, `[…]` in SQLite) or a
-//! comment (`-- …`, `# …` in MySQL, `/* … */`). In MySQL, the `DELIMITER`
+//! string (`'…'`, `"…"`, `$$…$$` and `E'…'` in DuckDB), a quoted name
+//! (`` `…` ``, `[…]` in SQLite) or a comment (`-- …`, `# …` in MySQL,
+//! `/* … */`, nested in DuckDB). In MySQL, the `DELIMITER`
 //! command of the `mysql` client is recognised: it changes the separator (for
 //! example `//` around a `CREATE PROCEDURE`) and is never sent to the server.
 //! In SQLite, the body of a `CREATE TRIGGER` keeps its `;` up to its `END`.
@@ -234,12 +235,30 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
                 i = line_end(bytes, i);
             }
             b'#' if rules.hash_comments => i = line_end(bytes, i),
-            b'/' if bytes.get(i + 1) == Some(&b'*') => i = block_comment_end(bytes, i),
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                i = block_comment_end(bytes, i, rules.nested_comments);
+            }
             quote @ (b'\'' | b'"' | b'`') => {
                 start.get_or_insert(i);
                 let escapes = rules.backslash_escapes
                     && (quote == b'\'' || quote == b'"' && rules.double_quoted_strings);
                 i = quoted_end(bytes, i, quote, escapes);
+                token_end = i;
+                body = body.other();
+            }
+            b'$' if rules.dollar_quoted_strings && dollar_tag(bytes, i).is_some() => {
+                start.get_or_insert(i);
+                i = dollar_quoted_end(bytes, i);
+                token_end = i;
+                body = body.other();
+            }
+            b'E' | b'e'
+                if rules.escape_strings
+                    && bytes.get(i + 1) == Some(&b'\'')
+                    && !follows_word(bytes, i) =>
+            {
+                start.get_or_insert(i);
+                i = quoted_end(bytes, i + 1, b'\'', true);
                 token_end = i;
                 body = body.other();
             }
@@ -433,11 +452,61 @@ fn line_end(bytes: &[u8], i: usize) -> usize {
 }
 
 /// Position following the end of the `/* … */` comment opened at byte `i`.
-fn block_comment_end(bytes: &[u8], i: usize) -> usize {
-    bytes[i + 2..]
-        .windows(2)
-        .position(|pair| pair == b"*/")
-        .map_or(bytes.len(), |offset| i + 2 + offset + 2)
+/// With `nested`, each `/*` inside it needs its own `*/`.
+fn block_comment_end(bytes: &[u8], i: usize, nested: bool) -> usize {
+    let mut depth = 0;
+    let mut j = i;
+    while j + 1 < bytes.len() {
+        match &bytes[j..j + 2] {
+            b"/*" if depth == 0 || nested => {
+                depth += 1;
+                j += 2;
+            }
+            b"*/" => {
+                depth -= 1;
+                j += 2;
+                if depth == 0 {
+                    return j;
+                }
+            }
+            _ => j += 1,
+        }
+    }
+    bytes.len()
+}
+
+/// Does byte `i` follow a character of a name? An `E` or a `$` there is part
+/// of the name, and opens no string.
+fn follows_word(bytes: &[u8], i: usize) -> bool {
+    i > 0 && is_word_byte(bytes[i - 1])
+}
+
+/// Opening `$$` or `$tag$` of a string at byte `i`, `None` if none starts
+/// there: a `$` that follows no character of a name, then a tag of letters,
+/// digits and `_` that starts with no digit, then a `$`.
+fn dollar_tag(bytes: &[u8], i: usize) -> Option<&[u8]> {
+    if follows_word(bytes, i) {
+        return None;
+    }
+    let tag_end = bytes[i + 1..]
+        .iter()
+        .position(|&byte| byte == b'$' || !is_word_byte(byte))
+        .map(|offset| i + 1 + offset)?;
+    let starts_with_digit = bytes.get(i + 1).is_some_and(u8::is_ascii_digit);
+    (bytes[tag_end] == b'$' && !starts_with_digit).then(|| &bytes[i..=tag_end])
+}
+
+/// Position following the end of the string in dollars opened at byte `i`:
+/// after the next occurrence of its opening tag, or end of the text.
+fn dollar_quoted_end(bytes: &[u8], i: usize) -> usize {
+    let Some(tag) = dollar_tag(bytes, i) else {
+        return i + 1;
+    };
+    let content = i + tag.len();
+    bytes[content..]
+        .windows(tag.len())
+        .position(|window| window == tag)
+        .map_or(bytes.len(), |offset| content + offset + tag.len())
 }
 
 /// Position following the end of the string or identifier opened by `quote` at byte `i`.
@@ -476,6 +545,9 @@ mod tests {
         bracket_identifiers: false,
         delimiter_command: true,
         trigger_bodies: false,
+        nested_comments: false,
+        dollar_quoted_strings: false,
+        escape_strings: false,
     };
 
     /// Rules of SQLite (`prisme_dialects`).
@@ -488,6 +560,24 @@ mod tests {
         bracket_identifiers: true,
         delimiter_command: false,
         trigger_bodies: true,
+        nested_comments: false,
+        dollar_quoted_strings: false,
+        escape_strings: false,
+    };
+
+    /// Rules of DuckDB (`prisme_dialects`).
+    const DUCKDB: LexicalRules = LexicalRules {
+        hash_comments: false,
+        space_after_dashes: false,
+        backslash_escapes: false,
+        double_quoted_strings: false,
+        identifier_quotes: "\"`",
+        bracket_identifiers: false,
+        delimiter_command: false,
+        trigger_bodies: false,
+        nested_comments: true,
+        dollar_quoted_strings: true,
+        escape_strings: true,
     };
 
     /// Queries of a MySQL text.
@@ -522,6 +612,52 @@ mod tests {
         assert_eq!(
             sqls_of("DELIMITER //\nSELECT 1//", &SQLITE),
             ["DELIMITER //\nSELECT 1//"]
+        );
+    }
+
+    #[test]
+    fn follows_the_lexical_rules_of_duckdb() {
+        // Strings in dollars end at their own tag only.
+        assert_eq!(
+            sqls_of("SELECT $$a;b$$; SELECT $t$a;$$;b$t$, $T1$;$T1$; 3", &DUCKDB),
+            ["SELECT $$a;b$$", "SELECT $t$a;$$;b$t$, $T1$;$T1$", "3"]
+        );
+        // A `$` after a name, or before a digit, opens no string.
+        assert_eq!(
+            sqls_of(
+                "SELECT 1 AS a$b$c; SELECT x$$; SELECT $1; SELECT $1$;$",
+                &DUCKDB
+            ),
+            [
+                "SELECT 1 AS a$b$c",
+                "SELECT x$$",
+                "SELECT $1",
+                "SELECT $1$",
+                "$"
+            ]
+        );
+        // Block comments nest.
+        assert_eq!(
+            sqls_of("SELECT 1 /* a /* ; */ ; */; SELECT 2", &DUCKDB),
+            ["SELECT 1 /* a /* ; */ ; */", "SELECT 2"]
+        );
+        // The backslash escapes in an `E` string only.
+        assert_eq!(
+            sqls_of("SELECT E'\\';', e'\\';'; SELECT 'a\\'", &DUCKDB),
+            ["SELECT E'\\';', e'\\';'", "SELECT 'a\\'"]
+        );
+        // `#` opens no comment, `[` quotes no name, a trigger has no body.
+        assert_eq!(
+            sqls_of("SELECT [1, 2] # x; CREATE TRIGGER g BEGIN; END", &DUCKDB),
+            ["SELECT [1, 2] # x", "CREATE TRIGGER g BEGIN", "END"]
+        );
+    }
+
+    #[test]
+    fn nests_no_comment_where_the_dialect_does_not() {
+        assert_eq!(
+            sqls("SELECT 1 /* a /* b */; SELECT 2"),
+            ["SELECT 1 /* a /* b */", "SELECT 2"]
         );
     }
 

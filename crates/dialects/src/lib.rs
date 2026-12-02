@@ -116,6 +116,9 @@ const MYSQL_LEXICAL: LexicalRules = LexicalRules {
     bracket_identifiers: false,
     delimiter_command: true,
     trigger_bodies: false,
+    nested_comments: false,
+    dollar_quoted_strings: false,
+    escape_strings: false,
 };
 
 /// MySQL.
@@ -159,6 +162,9 @@ static SQLITE: DialectSpec = DialectSpec {
         bracket_identifiers: true,
         delimiter_command: false,
         trigger_bodies: true,
+        nested_comments: false,
+        dollar_quoted_strings: false,
+        escape_strings: false,
     },
     parser: || Box::new(sqlparser::dialect::SQLiteDialect {}),
     keywords: include_str!("../keywords/sqlite.yaml"),

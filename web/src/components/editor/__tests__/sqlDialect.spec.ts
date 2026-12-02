@@ -16,6 +16,9 @@ const MYSQL: LexicalRules = {
   bracket_identifiers: false,
   delimiter_command: true,
   trigger_bodies: false,
+  nested_comments: false,
+  dollar_quoted_strings: false,
+  escape_strings: false,
 }
 
 /**
@@ -30,6 +33,9 @@ const SQLITE: LexicalRules = {
   bracket_identifiers: true,
   delimiter_command: false,
   trigger_bodies: true,
+  nested_comments: false,
+  dollar_quoted_strings: false,
+  escape_strings: false,
 }
 
 /**
