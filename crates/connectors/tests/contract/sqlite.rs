@@ -67,4 +67,12 @@ impl Fixture for Sqlite {
     fn long_statement(&self) -> &'static str {
         "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c"
     }
+
+    fn noticed_statement(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn analyze_statement(&self) -> &'static str {
+        "ANALYZE"
+    }
 }

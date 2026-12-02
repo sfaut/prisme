@@ -54,4 +54,13 @@ impl Fixture for Server {
     fn long_statement(&self) -> &'static str {
         "SELECT SLEEP(30)"
     }
+
+    /// Warning 1292: a text cast to an integer is truncated.
+    fn noticed_statement(&self) -> Option<&'static str> {
+        Some("SELECT CAST('x' AS SIGNED)")
+    }
+
+    fn analyze_statement(&self) -> &'static str {
+        "ANALYZE TABLE t"
+    }
 }

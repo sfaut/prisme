@@ -2,7 +2,9 @@
 //! the traits of `prisme_connectors::api`, run on every engine. An engine
 //! joins the suite with its `Fixture` (a module of this folder) and a line
 //! of `contract_tests!` below (`docs/DEVELOPER.md`, section "Adding an
-//! engine").
+//! engine"). Each capability an engine declares (`Capabilities`) is checked
+//! against what its sessions do, both ways: what it claims works, what it
+//! denies is refused.
 //!
 //! The MySQL and MariaDB tests need the development servers, so they are
 //! ignored by default: `cargo test -p prisme-connectors -- --include-ignored`
@@ -30,6 +32,12 @@ macro_rules! contract_tests {
                 switches_the_namespace,
                 lists_the_attached_databases,
                 reads_the_catalog,
+                runs_parallel_sessions,
+                tells_the_notices,
+                estimates_the_rows,
+                lists_the_object_kinds,
+                names_the_namespaces_by_level,
+                attaches_by_the_rules_of_its_files,
             );
         }
     };

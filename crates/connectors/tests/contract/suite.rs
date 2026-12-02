@@ -5,11 +5,13 @@
 use std::time::{Duration, Instant};
 
 use prisme_connectors::api::{
-    AttachedDatabase, ConnectorError, Namespace, OpenOptions, Session, Settings, Target,
+    AttachedDatabase, ConnectorError, DatabaseStatus, FileDatabase, Namespace, OpenOptions,
+    Session, Settings, Target,
 };
 use prisme_connectors::catalog::ObjectKind;
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
+use prisme_connectors::location::{Location, Scheme};
 use prisme_dialects::verb::StatementVerb;
 
 /// What the suite needs to know of an engine, and of one of its sources.
@@ -27,6 +29,14 @@ pub trait Fixture {
 
     /// Statement that runs long enough to be stopped (30 seconds at least).
     fn long_statement(&self) -> &'static str;
+
+    /// Statement that reads and leaves a notice (a warning), for an engine
+    /// that tells them (`Capabilities::notices`); `None` for another one.
+    fn noticed_statement(&self) -> Option<&'static str>;
+
+    /// Statement that computes the statistics of the table `t`, from which
+    /// the catalog estimates its rows (`Capabilities::rows_estimate`).
+    fn analyze_statement(&self) -> &'static str;
 }
 
 /// Opens a session on `target` through the driver of its engine.
@@ -152,10 +162,14 @@ pub async fn fails_a_statement_and_stays_usable(fixture: &impl Fixture) {
         .await;
 }
 
-/// The session tells when a transaction opens and ends.
+/// The session of an engine with transactions tells when a transaction
+/// opens and ends, and a rollback undoes its writes.
 pub async fn follows_the_transaction(fixture: &impl Fixture) {
     fixture
         .with_source("transaction", async |target, _| {
+            if !drivers::of(target.engine).capabilities().transactions {
+                return;
+            }
             let mut session = open(&target, OpenOptions::default()).await;
             fill(session.as_mut()).await;
             assert!(!session.transaction_state(false).await.unwrap());
@@ -173,14 +187,25 @@ pub async fn follows_the_transaction(fixture: &impl Fixture) {
         .await;
 }
 
-/// The canceller stops a long statement from another task; the session goes
-/// on. Interrupted, a statement may end with an error or with a result,
-/// depending on the moment: only the duration counts.
+/// The canceller of an engine with cancellation stops a long statement from
+/// another task; the session goes on. Interrupted, a statement may end with
+/// an error or with a result, depending on the moment: only the duration
+/// counts. Another engine refuses the stop with `Unsupported`.
 pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
     fixture
         .with_source("interrupts", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
             let canceller = session.canceller();
+            if !session.info().capabilities.cancellation {
+                let refused = canceller.interrupt().await;
+                assert!(
+                    matches!(refused, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+                session.close().await;
+                return;
+            }
             let stopping = tokio::spawn(async move {
                 tokio::time::sleep(Duration::from_millis(500)).await;
                 canceller.interrupt().await.unwrap();
@@ -359,4 +384,254 @@ pub async fn reads_the_catalog(fixture: &impl Fixture) {
             session.close().await;
         })
         .await;
+}
+
+/// Two sessions of an engine with parallel sessions are open at once on the
+/// same source: each sees what the other wrote, once written.
+pub async fn runs_parallel_sessions(fixture: &impl Fixture) {
+    fixture
+        .with_source("parallel", async |target, _| {
+            if !drivers::of(target.engine).capabilities().parallel_sessions {
+                return;
+            }
+            let mut writer = open(&target, OpenOptions::default()).await;
+            let mut reader = open(&target, OpenOptions::default()).await;
+            fill(writer.as_mut()).await;
+            assert_eq!(
+                rows_of(reader.as_mut(), "SELECT COUNT(*) FROM t").await,
+                [[Some("2".to_string())]],
+                "{}",
+                fixture.name()
+            );
+            run(reader.as_mut(), "DELETE FROM t", StatementVerb::Delete).await;
+            assert_eq!(
+                rows_of(writer.as_mut(), "SELECT COUNT(*) FROM t").await,
+                [[Some("0".to_string())]],
+                "{}",
+                fixture.name()
+            );
+            reader.close().await;
+            writer.close().await;
+        })
+        .await;
+}
+
+/// An engine with notices tells those of the last statement; another one
+/// tells none.
+pub async fn tells_the_notices(fixture: &impl Fixture) {
+    fixture
+        .with_source("notices", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let declared = session.info().capabilities.notices;
+            assert_eq!(
+                declared,
+                fixture.noticed_statement().is_some(),
+                "{}",
+                fixture.name()
+            );
+            let sql = fixture.noticed_statement().unwrap_or("SELECT 1");
+            rows_of(session.as_mut(), sql).await;
+            let notices = session.notices().await.unwrap();
+            assert_eq!(!notices.is_empty(), declared, "{}", fixture.name());
+            session.close().await;
+        })
+        .await;
+}
+
+/// The catalog of an engine with rows estimates gives one for a table with
+/// statistics; another one gives none.
+pub async fn estimates_the_rows(fixture: &impl Fixture) {
+    fixture
+        .with_source("estimates", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            fill(session.as_mut()).await;
+            rows_of(session.as_mut(), fixture.analyze_statement()).await;
+            let declared = session.info().capabilities.rows_estimate;
+            let namespace = drivers::of(target.engine)
+                .namespace(&target)
+                .expect("the source opens on a namespace");
+            let mut catalog = session.catalog();
+            let objects = catalog.objects(&namespace).await.unwrap();
+            let table = objects.iter().find(|object| object.name == "t");
+            assert_eq!(
+                table.and_then(|table| table.rows).is_some(),
+                declared,
+                "{}",
+                fixture.name()
+            );
+            drop(catalog);
+            session.close().await;
+        })
+        .await;
+}
+
+/// The catalog lists only the kinds of objects the engine declares, a view
+/// as a view.
+pub async fn lists_the_object_kinds(fixture: &impl Fixture) {
+    fixture
+        .with_source("kinds", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            fill(session.as_mut()).await;
+            let kinds = session.info().capabilities.object_kinds.clone();
+            if kinds.contains(&ObjectKind::View) {
+                run(
+                    session.as_mut(),
+                    "CREATE VIEW v AS SELECT id FROM t",
+                    StatementVerb::Other,
+                )
+                .await;
+            }
+            let namespace = drivers::of(target.engine)
+                .namespace(&target)
+                .expect("the source opens on a namespace");
+            let mut catalog = session.catalog();
+            let objects = catalog.objects(&namespace).await.unwrap();
+            for object in &objects {
+                assert!(
+                    kinds.contains(&object.kind),
+                    "{}: {} is a {:?}",
+                    fixture.name(),
+                    object.name,
+                    object.kind
+                );
+            }
+            if kinds.contains(&ObjectKind::View) {
+                let view = objects.iter().find(|object| object.name == "v");
+                assert_eq!(view.map(|view| view.kind), Some(ObjectKind::View));
+            }
+            drop(catalog);
+            session.close().await;
+        })
+        .await;
+}
+
+/// Each namespace has a name per level the engine declares: the one a
+/// session opens on, the current one, and those of the catalog.
+pub async fn names_the_namespaces_by_level(fixture: &impl Fixture) {
+    fixture
+        .with_source("levels", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let levels = session.info().capabilities.namespace_levels.len();
+            assert!(levels > 0, "{}", fixture.name());
+            let opened = drivers::of(target.engine).namespace(&target);
+            let current = session.current_namespace().await.unwrap();
+            let mut catalog = session.catalog();
+            let listed = catalog.namespaces().await.unwrap();
+            let namespaces = listed
+                .iter()
+                .map(|info| &info.namespace)
+                .chain(opened.iter())
+                .chain(current.iter());
+            for namespace in namespaces {
+                assert_eq!(
+                    namespace.0.len(),
+                    levels,
+                    "{}: {namespace:?}",
+                    fixture.name()
+                );
+            }
+            drop(catalog);
+            session.close().await;
+        })
+        .await;
+}
+
+/// An engine with attachments takes as many databases as its rules allow,
+/// the main one first under its name, and refuses a reserved name, or a
+/// name taken when the names ignore their case; it detaches them. Another
+/// engine refuses attaching, detaching and copying with `Unsupported`.
+pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
+    fixture
+        .with_source("rules", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let capabilities = session.info().capabilities.clone();
+            let (Settings::Files(files), Some(rules), true) = (
+                &target.settings,
+                &capabilities.files,
+                capabilities.attachments,
+            ) else {
+                assert!(capabilities.files.is_none(), "{}", fixture.name());
+                let folder = tempfile::tempdir().unwrap();
+                let database = new_database(folder.path(), "extra");
+                assert!(matches!(
+                    session.attach(&database).await,
+                    Err(ConnectorError::Unsupported(_))
+                ));
+                assert!(matches!(
+                    session.detach("extra").await,
+                    Err(ConnectorError::Unsupported(_))
+                ));
+                assert!(matches!(
+                    session.backup("extra", &database.location).await,
+                    Err(ConnectorError::Unsupported(_))
+                ));
+                session.close().await;
+                return;
+            };
+
+            let listed = session.databases().await.unwrap();
+            assert_eq!(listed[0].alias, rules.main_name, "{}", fixture.name());
+
+            let folder = tempfile::tempdir().unwrap();
+            let attached = files.databases.len() - 1;
+            let room = usize::try_from(rules.attached_max).unwrap() - attached;
+            for index in 0..room {
+                let database = new_database(folder.path(), &format!("extra{index}"));
+                let state = session.attach(&database).await.unwrap();
+                assert!(
+                    matches!(state.status, DatabaseStatus::Open { .. }),
+                    "{}: {state:?}",
+                    fixture.name()
+                );
+            }
+            let listed = session.databases().await.unwrap();
+            assert_eq!(
+                listed.len(),
+                usize::try_from(rules.attached_max).unwrap() + 1,
+                "{}",
+                fixture.name()
+            );
+            let over = new_database(folder.path(), "over");
+            assert!(!opened(session.attach(&over).await), "{}", fixture.name());
+            session.detach("extra0").await.unwrap();
+
+            for name in &rules.reserved_names {
+                let reserved = FileDatabase {
+                    alias: name.clone(),
+                    ..new_database(folder.path(), "reserved")
+                };
+                assert!(
+                    !opened(session.attach(&reserved).await),
+                    "{}: {name}",
+                    fixture.name()
+                );
+            }
+            if rules.names_ignore_case {
+                let taken = FileDatabase {
+                    alias: files.databases[1].alias.to_ascii_uppercase(),
+                    ..new_database(folder.path(), "taken")
+                };
+                assert!(!opened(session.attach(&taken).await), "{}", fixture.name());
+            }
+            session.close().await;
+        })
+        .await;
+}
+
+/// A new database `alias`, an empty file of `folder`.
+fn new_database(folder: &std::path::Path, alias: &str) -> FileDatabase {
+    let path = folder.join(format!("{alias}.db"));
+    std::fs::File::create(&path).unwrap();
+    FileDatabase {
+        alias: alias.to_string(),
+        location: Location {
+            scheme: Scheme::File,
+            address: path.to_string_lossy().into_owned(),
+        },
+    }
+}
+
+/// Did an attachment open its database?
+fn opened(attached: Result<prisme_connectors::api::DatabaseState, ConnectorError>) -> bool {
+    attached.is_ok_and(|state| matches!(state.status, DatabaseStatus::Open { .. }))
 }
