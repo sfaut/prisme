@@ -183,7 +183,7 @@ Nothing visible changes.
 - ✅ A change of the allowed folders opens the instance again (decision 43): a change of a connection stops its sessions, and the instance closes with its last one; an instance another connection holds on the same file keeps its folders until it closes
 - ✅ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41): `time_zone` and `zoned_text` of the user (migration 0054), checked (a name of letters, digits, `/`, `_`, `+`, `-`; DuckDB refuses an unknown zone when a session opens), given to the sessions and the exports (`Settings::open_options`); their fields in the preferences at step 6
 - ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
-- ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
+- ✅ Sessions: `USE` written in SQL changes the current database of the session (`changes_database`), `ATTACH` and `DETACH` send the databases again (`WriteKind::Attach`), checked on a DuckDB session (`a_duckdb_session_follows_its_attachments_and_its_current_database`); the navigator reads its catalogs again at step 6
 - ⬜ Import of a remote database into a local file, for both engines (decision 35)
 
 ## 6. DuckDB interface

@@ -1421,3 +1421,67 @@ async fn refuses_a_path_alone_on_a_main_database_in_memory() {
     let result = run_one(&mut socket, "SELECT a FROM other.u", None).await;
     assert_eq!(result.rows, 3);
 }
+
+#[tokio::test]
+async fn a_duckdb_session_follows_its_attachments_and_its_current_database() {
+    let mut connection = memory_connection();
+    connection.engine = Engine::Duckdb;
+    let writes = [WriteKind::Attach];
+    let (address, _, editor_id) = start_connection(&connection, Some(&writes)).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    let ready = next_json(&mut socket).await;
+    assert_eq!(ready["type"], "ready", "{ready}");
+    assert_eq!(ready["namespace"], json!(["memory", "main"]));
+    assert_eq!(next_json(&mut socket).await["type"], "databases");
+
+    // Messages of a batch, from `batch` to `batch_done`.
+    let mut messages_of = async |sql: &str| -> Vec<Value> {
+        let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
+        socket
+            .send(ClientMessage::Text(request.to_string().into()))
+            .await
+            .unwrap();
+        let mut messages = Vec::new();
+        loop {
+            let message = next_json(&mut socket).await;
+            if message["type"] == "batch_done" {
+                return messages;
+            }
+            messages.push(message);
+        }
+    };
+    let of_type = |messages: &[Value], kind: &str| -> Vec<Value> {
+        messages
+            .iter()
+            .filter(|message| message["type"] == kind)
+            .cloned()
+            .collect()
+    };
+    let attached = messages_of("ATTACH ':memory:' AS scratch").await;
+    let listed = of_type(&attached, "databases");
+    assert_eq!(listed.len(), 1, "{attached:?}");
+    let aliases: Vec<&str> = listed[0]["databases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|database| database["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(aliases, ["memory", "scratch"]);
+
+    // `USE` written in SQL changes the current database of the session.
+    let used = messages_of("USE scratch").await;
+    let done = of_type(&used, "done");
+    assert_eq!(done.len(), 1, "{used:?}");
+    assert_eq!(done[0]["namespace"], json!(["scratch", "main"]));
+
+    let back = messages_of("USE memory").await;
+    assert_eq!(
+        of_type(&back, "done")[0]["namespace"],
+        json!(["memory", "main"])
+    );
+    let detached = messages_of("DETACH scratch").await;
+    let listed = of_type(&detached, "databases");
+    assert_eq!(listed.len(), 1, "{detached:?}");
+    assert_eq!(listed[0]["databases"].as_array().unwrap().len(), 1);
+}
