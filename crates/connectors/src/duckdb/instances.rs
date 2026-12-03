@@ -2,14 +2,16 @@
 //! connections opened under that key (`docs/TODO-DUCKDB.md`, decision 8).
 //! The key of an instance whose main database is a file is that file, as
 //! one instance of the process holds a file; that of a database in memory
-//! is the key of its sessions.
+//! is the key of its source, shared by its editors
+//! (`OpenOptions::source_key`), else that of its session.
 //!
 //! An instance of DuckDB holds its databases, those in memory included, its
 //! limit of memory and its threads; its connections see its databases and
 //! their writes. Two instances of one process cannot open the same file for
 //! writing (`docs/SQL-COMPARISON.md`, section 7): the connections that share
 //! a key share an instance instead, the key given by the server
-//! (`OpenOptions::session_key`, else one of the connection alone). The mode
+//! (`OpenOptions::source_key`, else `OpenOptions::session_key`, else one of
+//! the connection alone). The mode
 //! is part of the key, as a read-only instance (`access_mode = READ_ONLY`)
 //! refuses every write.
 //!
@@ -32,8 +34,9 @@ static ENVIRONMENT: LazyLock<Result<Environment>> = LazyLock::new(Environment::n
 /// Key of an instance: the key of its sessions, and its mode.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Key {
-    /// The file of the main database, or the key of the sessions of a
-    /// database in memory (`OpenOptions::session_key`).
+    /// The file of the main database, or the key of the source or of the
+    /// session of a database in memory (`OpenOptions::source_key`,
+    /// `OpenOptions::session_key`).
     session: String,
     /// Is the instance read-only?
     read_only: bool,

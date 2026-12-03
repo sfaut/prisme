@@ -203,6 +203,11 @@ pub struct OpenOptions {
     /// Name of the resources that the connections of one session share (a
     /// database in memory), so that its parallel queries see them.
     pub session_key: Option<String>,
+    /// Name of the resources that the sessions of one saved connection
+    /// share, for an engine that shares them between its editors: the
+    /// instance of DuckDB of a main database in memory (`docs/TODO-DUCKDB.md`,
+    /// decisions 8 and 42). `None`: those of the session.
+    pub source_key: Option<String>,
     /// Is this the opening of a query session, the moment its source
     /// refreshes the statistics of its query planner when its settings ask
     /// for it (`FilesSettings::optimize`)? Not for its other connections,

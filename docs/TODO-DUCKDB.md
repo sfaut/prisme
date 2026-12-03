@@ -178,9 +178,9 @@ Nothing visible changes.
 - ✅ `dialect_of`
 - ⬜ Validation of the connections by engine
 - ✅ Name of the main database asked to the engine (`Driver::namespace`), in place of `FilesRules::main_name`, when the server checks and saves the databases of a connection (decision 39); an attached database cannot take it
-- ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
+- ✅ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42): `OpenOptions::source_key` (`connection-<id>`), given by the server to the sessions, the navigator and the exports, read by DuckDB for a main database in memory; SQLite keeps its databases in memory per session
 - ✅ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44), saved, read and checked by the server (absolute paths, each one once), kept by the form of the interface when a connection changes
-- ⬜ A change of the allowed folders opens the instance again (decision 43)
+- ✅ A change of the allowed folders opens the instance again (decision 43): a change of a connection stops its sessions, and the instance closes with its last one; an instance another connection holds on the same file keeps its folders until it closes
 - ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
 - ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL

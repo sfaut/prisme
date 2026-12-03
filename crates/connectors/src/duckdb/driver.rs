@@ -97,7 +97,7 @@ impl FileEngine for DuckdbFiles {
                 let path = path.canonicalize().unwrap_or_else(|_| path.clone());
                 format!("file:{}", path.display())
             }
-            Local::Memory => key.to_string(),
+            Local::Memory => options.source_key.as_deref().unwrap_or(key).to_string(),
         };
         let (instance, connection) = instances::connect(&key, read_only, |environment| {
             open_instance(environment, local, &name, read_only, access)
@@ -269,6 +269,37 @@ mod tests {
         );
         second.close().await;
         session.close().await;
+    }
+
+    #[tokio::test]
+    async fn shares_a_database_in_memory_between_the_sessions_of_a_source() {
+        let on = |session: &str, source: Option<&str>| OpenOptions {
+            session_key: Some(session.to_string()),
+            source_key: source.map(str::to_string),
+            ..OpenOptions::default()
+        };
+        let mut first = DRIVER
+            .open(&in_memory(), on("one", Some("source-shared")))
+            .await
+            .unwrap();
+        outcome_of(first.as_mut(), "CREATE TABLE t AS SELECT 1 AS a")
+            .await
+            .unwrap();
+        // Another session of the same source sees the table.
+        let mut second = DRIVER
+            .open(&in_memory(), on("two", Some("source-shared")))
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome_of(second.as_mut(), "SELECT a FROM t").await,
+            Ok(vec![vec![Some("1".to_string())]])
+        );
+        // A session without the key of the source has its own database.
+        let mut alone = DRIVER.open(&in_memory(), on("three", None)).await.unwrap();
+        assert!(outcome_of(alone.as_mut(), "SELECT a FROM t").await.is_err());
+        for session in [first, second, alone] {
+            session.close().await;
+        }
     }
 
     #[tokio::test]

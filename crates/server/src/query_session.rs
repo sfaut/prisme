@@ -141,6 +141,7 @@ impl Source {
             options: shared.options(OpenOptions {
                 read_only,
                 namespace: namespace.filter(|_| switches),
+                source_key: Some(crate::sessions::source_key(connection_id)),
                 ..OpenOptions::default()
             }),
             shared: Arc::new(shared),
