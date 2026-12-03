@@ -177,7 +177,7 @@ Nothing visible changes.
 - ✅ Migration of `engines` and `flavors` (0052)
 - ✅ Migration of the allowed folders of a connection (0053): `allowed_folders_only` in `connection_file_options`, on by default, and the table `connection_allowed_folders`; no kind of write, the switch **Dossiers autorisés** being a setting of the connection (decision 43); the kinds of the statements came with the classification (0050, 0051)
 - ✅ `dialect_of`
-- ⬜ Validation of the connections by engine
+- ✅ Validation of the connections by engine: the allowed folders are accepted for both engines, as SQLite reads them too (its CSV files and its `ATTACH`, `docs/TODO-SQLITE.md`, decisions 22 and 23)
 - ✅ Name of the main database asked to the engine (`Driver::namespace`), in place of `FilesRules::main_name`, when the server checks and saves the databases of a connection (decision 39); an attached database cannot take it
 - ✅ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42): `OpenOptions::source_key` (`connection-<id>`), given by the server to the sessions, the navigator and the exports, read by DuckDB for a main database in memory; SQLite keeps its databases in memory per session
 - ✅ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44), saved, read and checked by the server (absolute paths, each one once), kept by the form of the interface when a connection changes

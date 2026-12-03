@@ -552,6 +552,101 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reaches_only_the_allowed_folders_and_its_databases() {
+        let root = tempfile::tempdir().unwrap();
+        let [databases, allowed, other] = ["databases", "allowed", "other"].map(|name| {
+            let folder = root.path().join(name);
+            std::fs::create_dir(&folder).unwrap();
+            folder
+        });
+        for folder in [&allowed, &other] {
+            std::fs::write(
+                folder.join("t.csv"),
+                "a
+1
+",
+            )
+            .unwrap();
+            create(&folder.join("t.db"));
+        }
+        let [main, sales] = ["main.db", "sales.db"].map(|name| databases.join(name));
+        create(&main);
+        create(&sales);
+        let mut restricted = target(
+            vec![
+                file("main", &main),
+                file("sales", &sales),
+                memory("scratch"),
+            ],
+            &[],
+        );
+        let Settings::Files(files) = &mut restricted.settings else {
+            unreachable!()
+        };
+        files.access.allowed_folders = Some(vec![allowed.clone()]);
+        let csv = |name: &str, folder: &Path| {
+            format!(
+                "CREATE VIRTUAL TABLE temp.{name} USING csv(filename = '{}', header = yes)",
+                folder.join("t.csv").display()
+            )
+        };
+        let attach = |name: &str, folder: &Path| {
+            format!("ATTACH '{}' AS {name}", folder.join("t.db").display())
+        };
+
+        let mut session = DRIVER
+            .open(&restricted, OpenOptions::default())
+            .await
+            .unwrap();
+        // Its databases, in memory or out of the allowed folders, are open.
+        assert_eq!(
+            rows_of(session.as_mut(), "SELECT count(*) FROM sales.t")
+                .await
+                .unwrap(),
+            [[cell("1")]]
+        );
+        rows_of(session.as_mut(), &csv("inside", &allowed))
+            .await
+            .unwrap();
+        assert_eq!(
+            rows_of(session.as_mut(), "SELECT a FROM temp.inside")
+                .await
+                .unwrap(),
+            [[cell("1")]]
+        );
+        rows_of(session.as_mut(), &attach("near", &allowed))
+            .await
+            .unwrap();
+        for refused in [csv("outside", &other), attach("far", &other)] {
+            let error = rows_of(session.as_mut(), &refused).await;
+            assert!(error.is_err(), "{refused}: {error:?}");
+        }
+        let state = session
+            .attach(&file("far", &other.join("t.db")))
+            .await
+            .unwrap();
+        assert!(
+            matches!(state.status, DatabaseStatus::Unavailable { .. }),
+            "{state:?}"
+        );
+
+        // Without allowed folders, every file.
+        let mut free = DRIVER
+            .open(
+                &target(vec![file("main", &main)], &[]),
+                OpenOptions::default(),
+            )
+            .await
+            .unwrap();
+        rows_of(free.as_mut(), &csv("outside", &other))
+            .await
+            .unwrap();
+        rows_of(free.as_mut(), &attach("far", &other))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
     async fn attaches_detaches_and_copies_a_database_for_the_session() {
         let folder = tempfile::tempdir().unwrap();
         let other = folder.path().join("other.db");

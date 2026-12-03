@@ -14,14 +14,18 @@
 //! telling why; the main database is the only one whose failure fails the
 //! opening.
 //!
-//! Once its databases are attached, the connection registers the module
-//! `csv` (`csv_table.rs`, `restrict`), which reads only the files of
-//! `Reach` for a source with allowed folders.
+//! Once its databases are attached, a connection of a source with allowed
+//! folders reaches no other file (`restrict`): the module `csv`
+//! (`csv_table.rs`) reads only the files of `Reach`, and an authorizer
+//! refuses an `ATTACH` of any other file, written in SQL or asked from the
+//! navigator. Prisme names its own files by a literal for that check, as an
+//! `ATTACH` by a parameter gives the authorizer no name.
 
 use std::path::{Path, PathBuf};
 
-use prisme_dialects::sqlite_files::file_uri;
-use rusqlite::{Connection, OpenFlags};
+use prisme_dialects::sqlite_files::{AttachedFile, attached_file, file_uri};
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::{Connection, OpenFlags, ffi};
 
 use super::MAIN_SCHEMA;
 use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
@@ -84,9 +88,10 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
     let schema = database.database.alias.as_str();
     let location = &database.database.location;
     let name = file_name(local, schema, key);
-    let sql = "ATTACH ?1 AS ?2";
-    let attached = traced_blocking(&sql_log::bound(sql, &[&name, schema]), || {
-        connection.execute(sql, [name.as_str(), schema])
+    // A literal, which the authorizer reads (`restrict`).
+    let sql = format!("ATTACH '{}' AS ?1", name.replace('\'', "''"));
+    let attached = traced_blocking(&sql_log::bound(&sql, &[schema]), || {
+        connection.execute(&sql, [schema])
     });
     if let Err(error) = attached {
         return DatabaseStatus::Unavailable {
@@ -195,14 +200,46 @@ impl FileDatabases for Connection {
     }
 
     /// Registers the module `csv`, its files limited to the reach of the
-    /// session.
+    /// session; with allowed folders, refuses besides any `ATTACH` of a
+    /// file out of it.
     fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
-        super::csv_table::register(self, Reach::of(access, files))?;
+        let reach = Reach::of(access, files);
+        super::csv_table::register(self, reach.clone())?;
+        if let Some(reach) = reach {
+            self.authorizer(Some(move |context: AuthContext<'_>| {
+                match context.action {
+                    AuthAction::Attach { filename } if !attachable(filename, &reach) => {
+                        Authorization::Deny
+                    }
+                    // An `ATTACH` by an expression gives no name.
+                    AuthAction::Unknown { code, .. } if code == ffi::SQLITE_ATTACH => {
+                        Authorization::Deny
+                    }
+                    _ => Authorization::Allow,
+                }
+            }))?;
+        }
         Ok(())
     }
 
     fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
         Ok(backup(self, name, path)?)
+    }
+}
+
+/// Can a restricted connection attach the database named `name`: a
+/// database in memory (`':memory:'`, `''` for a temporary one, a database
+/// of Prisme in `memdb`), or a file `reach` allows, named by a path or by a
+/// URI of the default file system (`mode=ro` of the remote copies
+/// included)?
+fn attachable(name: &str, reach: &Reach) -> bool {
+    if name.is_empty() || (name.starts_with("file:/prisme/") && name.ends_with("?vfs=memdb")) {
+        return true;
+    }
+    match attached_file(name.strip_suffix("&mode=ro").unwrap_or(name)) {
+        Some(AttachedFile::Memory) => true,
+        Some(AttachedFile::Path(path) | AttachedFile::Uri(path)) => reach.allows(Path::new(&path)),
+        None => false,
     }
 }
 

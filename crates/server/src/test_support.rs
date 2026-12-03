@@ -22,14 +22,15 @@ use crate::settings::{self, SettingsUpdate};
 /// WebSocket of a query session, on the client side.
 pub type ClientSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-/// Connection of SQLite to a main database in memory.
+/// Connection of SQLite to a main database in memory, which reaches every
+/// file.
 pub fn memory_connection() -> NewConnection {
     NewConnection {
         name: "memory".to_string(),
         engine: Engine::Sqlite,
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
-            allowed_folders_only: true,
+            allowed_folders_only: false,
             allowed_folders: Vec::new(),
             databases: vec![NewFileDatabase {
                 alias: "main".to_string(),
@@ -44,7 +45,8 @@ pub fn memory_connection() -> NewConnection {
 }
 
 /// Connection of SQLite to a main database in the file `main.db` of
-/// `folder`, created empty, and a database in memory attached as `scratch`.
+/// `folder`, created empty, and a database in memory attached as `scratch`;
+/// its statements reach the files of `folder` alone.
 pub fn files_connection(folder: &Path) -> NewConnection {
     let main = folder.join("main.db");
     rusqlite::Connection::open(&main).unwrap();
@@ -58,7 +60,7 @@ pub fn files_connection(folder: &Path) -> NewConnection {
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
             allowed_folders_only: true,
-            allowed_folders: Vec::new(),
+            allowed_folders: vec![folder.to_string_lossy().into_owned()],
             databases: vec![
                 database("main", main.to_string_lossy().into_owned()),
                 database("scratch", ":memory:".to_string()),
