@@ -668,6 +668,13 @@ Operations on an index, which the navigator writes (`web/src/components/navigato
 | `ALTER INDEX other.u RENAME TO v` | error: syntax, near `INDEX` |
 
 `pragma_index_list` gives the index of a constraint under the name `sqlite_autoindex_<table>_<n>`, with its origin (`u` for `UNIQUE`, `pk` for a primary key that is not an `INTEGER PRIMARY KEY`), and the others with the origin `c` and `partial` 1 for a partial index. SQLite reserves the names that start with `sqlite_`: an index of that name is always one of a constraint. Its `ALTER TABLE` neither adds nor drops a key ([ALTER TABLE](https://sqlite.org/lang_altertable.html)), and an index is neither renamed nor hidden.
+CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/TODO-SQLITE.md`, decision 22) whose parameter `flexible = yes` reads the rows as it does:
+
+- the width of the table is `columns = N`, or the count of values of the first line, whatever `schema` declares;
+- a row with fewer values than the width is read, each missing value an empty text (`''`), not `NULL`;
+- a row with more values than the width is read, the values beyond ignored, without an error;
+- a column a `schema` declares beyond the width is `NULL`;
+- no parameter changes this.
 
 ## 7. DuckDB embedded in Prisme
 

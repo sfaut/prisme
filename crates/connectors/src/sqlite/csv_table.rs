@@ -16,7 +16,10 @@
 //!   in any case by SQLite, but given as written).
 //! - `columns = N` with `header = yes` names the first N columns after the
 //!   header, the others `cN`, where rusqlite failed with "no column
-//!   specified".
+//!   specified";
+//! - a parameter `flexible`, for the rows of another width than the table
+//!   (below).
+
 //!
 //! The alternative, a check of the text of `CREATE VIRTUAL TABLE` by Prisme
 //! with the module of rusqlite as it is, left the tables kept in a file
@@ -32,11 +35,19 @@
 //! - `schema`: a `CREATE TABLE` that names and types the columns (their
 //!   values stay texts);
 //! - `delimiter`: separator of the values, one byte (`,` by default);
-//! - `quote`: quote of the values, one byte (`"` by default), `0` for none.
+//! - `quote`: quote of the values, one byte (`"` by default), `0` for none;
+//! - `flexible`: are rows of another width than the table read (`no` by
+//!   default, same values as `header`)?
 //!
 //! Every value is a text, an empty one for an empty field; a UTF-8 BOM is
-//! skipped. A row with another count of values than the first, or a value
-//! that is not UTF-8, fails the read. The table is read-only.
+//! skipped. A value that is not UTF-8 fails the read. The width of the
+//! table is `columns`, or the count of values of the first row (header
+//! included). By default, a row of another count of values than the first,
+//! or a table wider than its rows, fails the read. With `flexible = yes`,
+//! the rows are read as the extension `csv` of SQLite reads them
+//! (`ext/misc/csv.c`, `docs/SQL-COMPARISON.md`, section 6): a missing value
+//! is an empty text, a value beyond the width is ignored, and a column a
+//! `schema` declares beyond the width is `NULL`. The table is read-only.
 
 use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_int};
@@ -90,6 +101,11 @@ struct CsvTable {
     delimiter: u8,
     /// Quote of the values, 0 for none.
     quote: u8,
+    /// Are rows of another width than the table read?
+    flexible: bool,
+    /// Width of the table: `columns`, or the count of values of the first
+    /// row.
+    width: usize,
     /// Where the first row of data starts.
     offset_first_row: csv::Position,
 }
@@ -101,6 +117,7 @@ impl CsvTable {
             .has_headers(self.has_headers)
             .delimiter(self.delimiter)
             .quote(self.quote)
+            .flexible(self.flexible)
             .from_path(&self.filename)
             .map_err(|error| csv_error(&error))
     }
@@ -136,6 +153,8 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTable {
             has_headers: false,
             delimiter: b',',
             quote: b'"',
+            flexible: false,
+            width: 0,
             offset_first_row: csv::Position::new(),
         };
         let mut schema = None;
@@ -173,11 +192,12 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTable {
                         )));
                     }
                 },
-                "header" => match parse_boolean(value) {
-                    Some(b) => vtab.has_headers = b,
+                "header" | "flexible" => match parse_boolean(value) {
+                    Some(b) if param == "header" => vtab.has_headers = b,
+                    Some(b) => vtab.flexible = b,
                     None => {
                         return Err(module_error(format!(
-                            "unrecognized argument to 'header': {value}"
+                            "unrecognized argument to '{param}': {value}"
                         )));
                     }
                 },
@@ -206,42 +226,40 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTable {
             return Err(module_error("no CSV file specified"));
         }
 
-        let mut cols: Vec<String> = Vec::new();
-        if vtab.has_headers || (n_col.is_none() && schema.is_none()) {
-            let mut reader = vtab.reader()?;
-            if vtab.has_headers {
-                let headers = reader.headers().map_err(|error| csv_error(&error))?;
-                // The header names the columns, unless a schema does; with
-                // `columns`, the first ones, the others `cN`.
-                if schema.is_none() {
-                    let count = n_col.map_or(headers.len(), usize::from);
-                    cols = (0..count)
-                        .map(|i| match headers.get(i) {
-                            Some(header) => escape_double_quote(header).into_owned(),
-                            None => format!("c{i}"),
-                        })
-                        .collect();
-                }
-                vtab.offset_first_row = reader.position().clone();
-            } else {
+        // The names of the header, and the width of the first row.
+        let mut reader = vtab.reader()?;
+        let headers: Vec<String> = if vtab.has_headers {
+            let headers = reader
+                .headers()
+                .map_err(|error| csv_error(&error))?
+                .iter()
+                .map(|header| escape_double_quote(header).into_owned())
+                .collect();
+            vtab.offset_first_row = reader.position().clone();
+            headers
+        } else {
+            Vec::new()
+        };
+        vtab.width = match n_col {
+            Some(n_col) => usize::from(n_col),
+            None if vtab.has_headers => headers.len(),
+            None => {
                 let mut record = csv::ByteRecord::new();
-                if reader
+                reader
                     .read_byte_record(&mut record)
-                    .map_err(|error| csv_error(&error))?
-                {
-                    cols = (0..record.len()).map(|i| format!("c{i}")).collect();
-                }
+                    .map_err(|error| csv_error(&error))?;
+                record.len()
             }
-        } else if let Some(n_col) = n_col {
-            cols = (0..n_col).map(|i| format!("c{i}")).collect();
-        }
-
-        if cols.is_empty() && schema.is_none() {
-            return Err(module_error("no column specified"));
-        }
+        };
         let schema = match schema {
             Some(schema) => schema,
+            None if vtab.width == 0 => return Err(module_error("no column specified")),
             None => {
+                // The header names the columns; with `columns`, the first
+                // ones, the others `cN`.
+                let cols: Vec<String> = (0..vtab.width)
+                    .map(|i| headers.get(i).cloned().unwrap_or_else(|| format!("c{i}")))
+                    .collect();
                 let columns: Vec<String> =
                     cols.iter().map(|col| format!("\"{col}\" TEXT")).collect();
                 CString::new(format!("CREATE TABLE x({});", columns.join(", ")))?
@@ -338,6 +356,15 @@ unsafe impl VTabCursor for CsvCursor<'_> {
     }
 
     fn column(&self, ctx: &mut Context, col: c_int) -> Result<()> {
+        let vtab = self.vtab();
+        if vtab.flexible {
+            // As the extension of SQLite: an empty text up to the width,
+            // `NULL` beyond.
+            return match usize::try_from(col) {
+                Ok(col) if col < vtab.width => ctx.set_result(self.cols.get(col).unwrap_or("")),
+                _ => ctx.set_result(Null),
+            };
+        }
         let Some(value) = usize::try_from(col)
             .ok()
             .filter(|col| *col < self.cols.len())
@@ -681,6 +708,77 @@ mod tests {
                 "{module}"
             );
         }
+    }
+
+    #[test]
+    fn reads_rows_of_another_width_when_flexible() {
+        let files = Files::new();
+        let uneven = b"a,b\n1\n1,2,3\n";
+        // By default, the read fails.
+        assert!(error(files.read(uneven, ", header = yes")).contains("found record with 1 fields"));
+        // Flexible: an empty text for a missing value, the others ignored.
+        for yes in ["yes", "on", "1"] {
+            assert_eq!(
+                files
+                    .read(uneven, &format!(", header = yes, flexible = {yes}"))
+                    .unwrap(),
+                (
+                    names(&["a", "b"]),
+                    vec![texts(&["1", ""]), texts(&["1", "2"])]
+                ),
+                "{yes}"
+            );
+        }
+        assert_eq!(
+            files
+                .rows("SELECT typeof(b), b IS NULL FROM temp.t LIMIT 1")
+                .unwrap()
+                .1,
+            [vec![Value::Text("text".to_string()), Value::Integer(0)]]
+        );
+        assert!(
+            error(files.read(uneven, ", header = yes, flexible = no"))
+                .contains("found record with 1 fields")
+        );
+        assert!(
+            error(files.read(uneven, ", flexible = maybe"))
+                .contains("unrecognized argument to 'flexible': maybe")
+        );
+        // Without a header, the width is that of the first row.
+        assert_eq!(
+            files.read(b"a\n1,2\n", ", flexible = yes").unwrap(),
+            (names(&["c0"]), vec![texts(&["a"]), texts(&["1"])])
+        );
+        // `columns` wider or narrower than the rows.
+        assert_eq!(
+            files
+                .read(b"a,b\n1,2\n", ", header = yes, columns = 3, flexible = yes")
+                .unwrap(),
+            (names(&["a", "b", "c2"]), vec![texts(&["1", "2", ""])])
+        );
+        assert_eq!(
+            files
+                .read(b"a,b\n1,2\n", ", header = yes, columns = 1, flexible = yes")
+                .unwrap(),
+            (names(&["a"]), vec![texts(&["1"])])
+        );
+        // A column of the schema beyond the width: `NULL` when flexible, an
+        // error otherwise.
+        let schema = ", header = yes, schema = 'CREATE TABLE x(a, b, c)'";
+        assert_eq!(
+            files
+                .read(b"a,b\n1,2\n", &format!("{schema}, flexible = yes"))
+                .unwrap(),
+            (
+                names(&["a", "b", "c"]),
+                vec![vec![
+                    Value::Text("1".to_string()),
+                    Value::Text("2".to_string()),
+                    Value::Null
+                ]]
+            )
+        );
+        assert!(error(files.read(b"a,b\n1,2\n", schema)).contains("column index out of bounds: 2"));
     }
 
     #[test]
