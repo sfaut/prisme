@@ -11,7 +11,6 @@ use prisme_connectors::api::{
 use prisme_connectors::catalog::ObjectKind;
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
-use prisme_connectors::location::{Location, Scheme};
 use prisme_dialects::verb::StatementVerb;
 
 /// What the suite needs to know of an engine, and of one of its sources.
@@ -26,6 +25,10 @@ pub trait Fixture {
     /// opened on its namespace; a second namespace, empty too, is given for
     /// the engines that change namespaces.
     async fn with_source(&self, name: &str, test: impl AsyncFnOnce(Target, Namespace));
+
+    /// A new database `alias`, a file of `folder` that the engine opens,
+    /// for an engine held in files.
+    fn new_database(&self, folder: &std::path::Path, alias: &str) -> FileDatabase;
 
     /// Statement that runs long enough to be stopped (30 seconds at least).
     fn long_statement(&self) -> &'static str;
@@ -552,7 +555,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             ) else {
                 assert!(capabilities.files.is_none(), "{}", fixture.name());
                 let folder = tempfile::tempdir().unwrap();
-                let database = new_database(folder.path(), "extra");
+                let database = fixture.new_database(folder.path(), "extra");
                 assert!(matches!(
                     session.attach(&database).await,
                     Err(ConnectorError::Unsupported(_))
@@ -569,8 +572,11 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                 return;
             };
 
+            // The main database comes first, under the name its engine gives
+            // it: that of the first level of the namespace of the target.
             let listed = session.databases().await.unwrap();
-            assert_eq!(listed[0].alias, rules.main_name, "{}", fixture.name());
+            let main = drivers::of(target.engine).namespace(&target).unwrap();
+            assert_eq!(listed[0].alias, main.0[0], "{}", fixture.name());
 
             let folder = tempfile::tempdir().unwrap();
             let attached = files.databases.len() - 1;
@@ -578,7 +584,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             let limit = rules.attached_max.map(|max| usize::try_from(max).unwrap());
             let room = limit.map_or(2, |max| max - attached);
             for index in 0..room {
-                let database = new_database(folder.path(), &format!("extra{index}"));
+                let database = fixture.new_database(folder.path(), &format!("extra{index}"));
                 let state = session.attach(&database).await.unwrap();
                 assert!(
                     matches!(state.status, DatabaseStatus::Open { .. }),
@@ -589,7 +595,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             let listed = session.databases().await.unwrap();
             assert_eq!(listed.len(), attached + room + 1, "{}", fixture.name());
             if limit.is_some() {
-                let over = new_database(folder.path(), "over");
+                let over = fixture.new_database(folder.path(), "over");
                 assert!(!opened(session.attach(&over).await), "{}", fixture.name());
             }
             session.detach("extra0").await.unwrap();
@@ -597,7 +603,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             for name in &rules.reserved_names {
                 let reserved = FileDatabase {
                     alias: name.clone(),
-                    ..new_database(folder.path(), "reserved")
+                    ..fixture.new_database(folder.path(), "reserved")
                 };
                 assert!(
                     !opened(session.attach(&reserved).await),
@@ -608,26 +614,13 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             if rules.names_ignore_case {
                 let taken = FileDatabase {
                     alias: files.databases[1].alias.to_ascii_uppercase(),
-                    ..new_database(folder.path(), "taken")
+                    ..fixture.new_database(folder.path(), "taken")
                 };
                 assert!(!opened(session.attach(&taken).await), "{}", fixture.name());
             }
             session.close().await;
         })
         .await;
-}
-
-/// A new database `alias`, an empty file of `folder`.
-fn new_database(folder: &std::path::Path, alias: &str) -> FileDatabase {
-    let path = folder.join(format!("{alias}.db"));
-    std::fs::File::create(&path).unwrap();
-    FileDatabase {
-        alias: alias.to_string(),
-        location: Location {
-            scheme: Scheme::File,
-            address: path.to_string_lossy().into_owned(),
-        },
-    }
 }
 
 /// Did an attachment open its database?

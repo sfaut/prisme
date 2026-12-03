@@ -64,6 +64,13 @@ impl Fixture for Sqlite {
         test(target, Namespace::single(OTHER_SCHEMA)).await;
     }
 
+    /// An empty file: SQLite reads it as an empty database.
+    fn new_database(&self, folder: &Path, alias: &str) -> FileDatabase {
+        let path = folder.join(format!("{alias}.db"));
+        std::fs::File::create(&path).unwrap();
+        file(alias, &path)
+    }
+
     fn long_statement(&self) -> &'static str {
         "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c"
     }
