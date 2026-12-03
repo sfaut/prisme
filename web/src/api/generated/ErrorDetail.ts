@@ -107,6 +107,13 @@ export type ErrorDetail =
     error: LocationError;
   }
   | {
+    "code": "not_remote";
+    /**
+     * Alias of the database.
+     */
+    alias: string;
+  }
+  | {
     "code": "invalid_time_zone";
     /**
      * Time zone refused.

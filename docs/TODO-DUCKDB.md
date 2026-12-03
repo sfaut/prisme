@@ -185,7 +185,7 @@ Nothing visible changes.
 - ✅ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41): `time_zone` and `zoned_text` of the user (migration 0054), checked (a name of letters, digits, `/`, `_`, `+`, `-`; DuckDB refuses an unknown zone when a session opens), given to the sessions and the exports (`Settings::open_options`); their fields in the preferences at step 6
 - ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
 - ✅ Sessions: `USE` written in SQL changes the current database of the session (`changes_database`), `ATTACH` and `DETACH` send the databases again (`WriteKind::Attach`), checked on a DuckDB session (`a_duckdb_session_follows_its_attachments_and_its_current_database`); the navigator reads its catalogs again at step 6
-- ⬜ Import of a remote database into a local file, for both engines (decision 35)
+- ✅ Import of a remote database into a local file, for both engines (decision 35): `location::import` (download through the cache, copy into a new file, removed on a failure) and `POST /api/connections/{id}/imports`, which changes the location of the database and closes the sessions of the connection
 
 ## 6. DuckDB interface
 
@@ -196,6 +196,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
+- ⬜ Import of a remote database into a local file from the form of a connection (decision 35)
 - ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41); allowed folders in the form of a connection (decision 43)
 - ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind` and their folders in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)

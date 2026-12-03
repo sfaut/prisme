@@ -171,6 +171,13 @@ pub enum ErrorDetail {
         /// Why the location is refused.
         error: LocationError,
     },
+    /// A database to import that is not remote: only a copy of a web file
+    /// is imported into a local file.
+    #[error("alias {alias}: not a remote database")]
+    NotRemote {
+        /// Alias of the database.
+        alias: String,
+    },
     /// A time zone that is no name of the IANA database.
     #[error("time_zone: \"{value}\" is no name of a time zone")]
     InvalidTimeZone {

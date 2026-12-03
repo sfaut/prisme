@@ -59,7 +59,8 @@ use crate::api_error::ApiError;
 use crate::api_log;
 use crate::auth::CurrentUser;
 use crate::connections::{
-    self, ConnectionSummary, ConnectionsError, NewConnection, ProbeRequest, SourceFolders,
+    self, ConnectionSummary, ConnectionsError, ImportRequest, NewConnection, ProbeRequest,
+    SourceFolders,
 };
 use crate::console::{self, Action, ConsoleEvent};
 use crate::editors;
@@ -217,6 +218,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/connections/{id}/probe", post(probe_connection))
         .route("/api/connections/{id}/copies", post(copy_connection))
+        .route("/api/connections/{id}/imports", post(import_database))
         .route("/api/connections/{id}/query", get(query_socket))
         .route(
             "/api/editors/{id}/session",
@@ -355,6 +357,48 @@ async fn update_connection(
     // The sessions opened with the old settings close.
     state.sessions.stop_connection(id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// `POST /api/connections/{id}/imports`: downloads a remote database of a
+/// connection of the current user into a new local file, within the limits
+/// of their preferences, then makes that file its location; returns the
+/// connection changed. Its sessions close, as after any change.
+async fn import_database(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    Json(request): Json<ImportRequest>,
+) -> Result<Json<ConnectionSummary>, ApiError> {
+    let user_id = user.id;
+    let folders = state.sources();
+    let alias = request.alias.clone();
+    let import = state
+        .with_db(move |db, _key| connections::import_of(db, user_id, id, &request, &folders))
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    prisme_connectors::location::import(&import.from, &import.to, &import.remote)
+        .await
+        .map_err(|error| {
+            ApiError::BadRequest(ErrorDetail::Location {
+                alias: alias.clone(),
+                error,
+            })
+        })?;
+    let to = import.to;
+    let summary = state
+        .with_db(move |db, _key| {
+            if !connections::imported(db, user_id, id, &alias, &to)? {
+                return Ok(None);
+            }
+            let summary = connections::list(db, user_id)?
+                .into_iter()
+                .find(|summary| summary.id == id);
+            Ok::<_, ConnectionsError>(summary)
+        })
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    state.sessions.stop_connection(id);
+    Ok(Json(summary))
 }
 
 /// `DELETE /api/connections/{id}`: deletes a connection of the current user (204).

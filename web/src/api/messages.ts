@@ -244,6 +244,8 @@ export function describe(detail: ErrorDetail): string {
       return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
     case 'location':
       return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
+    case 'not_remote':
+      return `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`
     case 'invalid_time_zone':
       return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
     case 'relative_folder':

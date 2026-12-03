@@ -506,6 +506,87 @@ impl NewFilesSettings {
     }
 }
 
+/// Import of a remote database of a connection into a local file, as
+/// asked (`docs/TODO-DUCKDB.md`, decision 35).
+#[derive(Deserialize, TS)]
+#[ts(export)]
+pub struct ImportRequest {
+    /// Alias of the database, remote.
+    pub alias: String,
+    /// Absolute path of the file to create, which must not exist yet.
+    pub path: String,
+}
+
+/// An import checked: the remote database, the file it is copied into, and
+/// how its user reads the web.
+pub struct Import {
+    /// Location of the remote database.
+    pub from: Location,
+    /// Location of the file to create.
+    pub to: Location,
+    /// Cache and limits of the downloads of the user.
+    pub remote: Remote,
+}
+
+/// Checks the import `request` of a database of connection `id` of user
+/// `user_id`: a remote database, into a file. Returns `None` if the
+/// connection does not exist, belongs to another user, or has no database
+/// of that alias.
+pub fn import_of(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+    request: &ImportRequest,
+    folders: &SourceFolders,
+) -> Result<Option<Import>, ConnectionsError> {
+    let Some(database) = files_of(db, user_id, Some(id))?
+        .remove(&id)
+        .unwrap_or_default()
+        .into_iter()
+        .find(|database| database.alias == request.alias)
+    else {
+        return Ok(None);
+    };
+    let alias = database.alias;
+    if !matches!(database.location.scheme, Scheme::Http | Scheme::Https) {
+        return Err(ConnectionsError::Invalid(ErrorDetail::NotRemote { alias }));
+    }
+    let refused = |error| {
+        ConnectionsError::Invalid(ErrorDetail::Location {
+            alias: alias.clone(),
+            error,
+        })
+    };
+    let to = Location::parse(request.path.trim()).map_err(refused)?;
+    if to.scheme != Scheme::File {
+        return Err(refused(LocationError::NotCreatable { scheme: to.scheme }));
+    }
+    Ok(Some(Import {
+        from: database.location,
+        to,
+        remote: remote_of(db, user_id, folders)?,
+    }))
+}
+
+/// Points the database `alias` of connection `id` of user `user_id` to the
+/// file `to`, where it was imported. Returns `false` if there is no such
+/// database.
+pub fn imported(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+    alias: &str,
+    to: &Location,
+) -> Result<bool, ConnectionsError> {
+    let changed = db.execute(
+        "UPDATE connection_files SET scheme = ?1, location = ?2
+         WHERE connection_id = ?3 AND alias = ?4
+           AND connection_id IN (SELECT id FROM connections WHERE user_id = ?5)",
+        params![to.scheme.key(), to.address, id, alias, user_id],
+    )?;
+    Ok(changed == 1)
+}
+
 /// Database to attach to a session from the navigator, as typed: checked
 /// as an attached database of `connection_files` by the rules of its engine
 /// (name of its alias, those of the main database and the reserved ones
@@ -1861,6 +1942,59 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn imports_a_remote_database_into_a_file() {
+        let db = store::open_in_memory();
+        let key = MasterKey::generate();
+        let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+        let folders = SourceFolders::of(Path::new(UNUSED));
+        let connection = files_connection(
+            "files",
+            &[("main", ":memory:"), ("web", "https://example.com/v.db")],
+        );
+        let id = insert(&db, &key, user_id, &connection).unwrap();
+        let path = absolute("v.db");
+        let request = |alias: &str, path: &str| ImportRequest {
+            alias: alias.to_string(),
+            path: path.to_string(),
+        };
+
+        let import = import_of(&db, user_id, id, &request("web", &path), &folders)
+            .unwrap()
+            .unwrap();
+        assert_eq!(import.from.address, "https://example.com/v.db");
+        assert_eq!(import.to.scheme, Scheme::File);
+        assert_eq!(import.to.address, path);
+        // Only a remote database, of the connection, into a file.
+        assert!(matches!(
+            import_of(&db, user_id, id, &request("main", &path), &folders),
+            Err(ConnectionsError::Invalid(ErrorDetail::NotRemote { .. }))
+        ));
+        assert!(matches!(
+            import_of(&db, user_id, id, &request("web", "v.db"), &folders),
+            Err(ConnectionsError::Invalid(ErrorDetail::Location { .. }))
+        ));
+        assert!(
+            import_of(&db, user_id, id, &request("other", &path), &folders)
+                .unwrap()
+                .is_none()
+        );
+        let bob = store::ensure_user(&db, "b@example.com").unwrap();
+        assert!(
+            import_of(&db, bob, id, &request("web", &path), &folders)
+                .unwrap()
+                .is_none()
+        );
+
+        // Imported, the database is the file.
+        assert!(!imported(&db, bob, id, "web", &import.to).unwrap());
+        assert!(imported(&db, user_id, id, "web", &import.to).unwrap());
+        let SavedSettings::Files(saved) = list(&db, user_id).unwrap().remove(0).settings else {
+            panic!("settings of files expected");
+        };
+        assert_eq!(saved.databases[1].location, import.to);
     }
 
     #[test]
