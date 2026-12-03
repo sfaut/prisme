@@ -177,7 +177,7 @@ Nothing visible changes.
 - ✅ Migration of the allowed folders of a connection (0053): `allowed_folders_only` in `connection_file_options`, on by default, and the table `connection_allowed_folders`; no kind of write, the switch **Dossiers autorisés** being a setting of the connection (decision 43); the kinds of the statements came with the classification (0050, 0051)
 - ✅ `dialect_of`
 - ⬜ Validation of the connections by engine
-- ⬜ Name of the main database asked to the engine, in place of `FilesRules::main_name` (decision 39)
+- ✅ Name of the main database asked to the engine (`Driver::namespace`), in place of `FilesRules::main_name`, when the server checks and saves the databases of a connection (decision 39); an attached database cannot take it
 - ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
 - ✅ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44), saved, read and checked by the server (absolute paths, each one once), kept by the form of the interface when a connection changes
 - ⬜ A change of the allowed folders opens the instance again (decision 43)

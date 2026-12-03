@@ -40,7 +40,7 @@ use prisme_connectors::api::{
 };
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
-use prisme_connectors::location::{Location, LocationError, Remote, Scheme};
+use prisme_connectors::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
 use prisme_dialects::Dialect;
 use prisme_dialects::classify::{SettingRefusal, session_setting_refusal};
 use rusqlite::types::Type;
@@ -392,6 +392,33 @@ pub fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError> {
     })
 }
 
+/// Name the engine `engine` gives its main database at `location`: the first
+/// level of the namespace its driver opens a session on (`main` for
+/// SQLite, the name of the file for DuckDB; `docs/TODO-DUCKDB.md`,
+/// decision 39).
+fn main_name_of(engine: Engine, location: &Location) -> String {
+    let target = Target {
+        engine,
+        settings: Settings::Files(FilesSettings {
+            databases: vec![FileDatabase {
+                alias: String::new(),
+                location: location.clone(),
+            }],
+            remote: Remote {
+                cache_dir: PathBuf::new(),
+                limits: RemoteLimits::default(),
+            },
+            optimize: false,
+            access: FilesAccess::default(),
+        }),
+        init_statements: Vec::new(),
+    };
+    drivers::of(engine)
+        .namespace(&target)
+        .and_then(|namespace| namespace.0.into_iter().next())
+        .unwrap_or_default()
+}
+
 impl NewFilesSettings {
     /// Allowed folders of the settings, trimmed, checked with the same
     /// limits as `connection_allowed_folders`: absolute paths, each one
@@ -435,47 +462,42 @@ impl NewFilesSettings {
         }
         let mut read: Vec<(FileDatabase, bool)> = Vec::with_capacity(self.databases.len());
         for (position, database) in self.databases.iter().enumerate() {
-            // The first database is the main one, named by its engine
-            // whatever the input says.
-            let main = position == 0;
-            let alias = if main {
-                rules.main_name.as_str()
-            } else {
-                database.alias.trim()
-            };
-            check_length(Field::Alias, alias, 1, ALIAS_MAX_LENGTH)?;
-            if !main && (rules.is_main(alias) || rules.is_reserved(alias)) {
-                return invalid(ErrorDetail::ReservedAlias {
-                    alias: alias.to_string(),
-                });
-            }
-            if read
-                .iter()
-                .any(|(other, _)| rules.same_name(&other.alias, alias))
-            {
-                return invalid(ErrorDetail::DuplicateAlias {
-                    alias: alias.to_string(),
-                });
-            }
-            let location_error = |error| {
+            let typed = database.alias.trim();
+            let location_error = |alias: &str, error| {
                 ConnectionsError::Invalid(ErrorDetail::Location {
                     alias: alias.to_string(),
                     error,
                 })
             };
-            let location = Location::parse(&database.location).map_err(location_error)?;
-            if database.create && location.scheme != Scheme::File {
-                return Err(location_error(LocationError::NotCreatable {
-                    scheme: location.scheme,
-                }));
+            let location = Location::parse(&database.location)
+                .map_err(|error| location_error(typed, error))?;
+            // The first database is the main one, named by its engine
+            // whatever the input says (`docs/TODO-DUCKDB.md`, decision 39).
+            let main = position == 0;
+            let alias = if main {
+                main_name_of(engine, &location)
+            } else {
+                typed.to_string()
+            };
+            check_length(Field::Alias, &alias, 1, ALIAS_MAX_LENGTH)?;
+            if !main && rules.is_reserved(&alias) {
+                return invalid(ErrorDetail::ReservedAlias { alias });
             }
-            read.push((
-                FileDatabase {
-                    alias: alias.to_string(),
-                    location,
-                },
-                database.create,
-            ));
+            if read
+                .iter()
+                .any(|(other, _)| rules.same_name(&other.alias, &alias))
+            {
+                return invalid(ErrorDetail::DuplicateAlias { alias });
+            }
+            if database.create && location.scheme != Scheme::File {
+                return Err(location_error(
+                    &alias,
+                    LocationError::NotCreatable {
+                        scheme: location.scheme,
+                    },
+                ));
+            }
+            read.push((FileDatabase { alias, location }, database.create));
         }
         if read.is_empty() {
             return invalid(ErrorDetail::MainDatabaseFirst);
@@ -1839,6 +1861,37 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn names_the_main_database_as_its_engine_does() {
+        let shop = absolute("shop.v2.duckdb");
+        let mut connection = files_connection("d", &[("main", &shop), ("other", ":memory:")]);
+        connection.engine = Engine::Duckdb;
+        let NewSettings::Files(files) = &connection.settings else {
+            unreachable!()
+        };
+        let aliases: Vec<String> = files
+            .databases(Engine::Duckdb)
+            .unwrap()
+            .into_iter()
+            .map(|(database, _)| database.alias)
+            .collect();
+        assert_eq!(aliases, ["shop", "other"]);
+        // An attached database cannot take the name of the main one.
+        let mut taken = files_connection("d", &[("main", &shop), ("SHOP", ":memory:")]);
+        taken.engine = Engine::Duckdb;
+        assert_eq!(
+            refusal(&taken),
+            ErrorDetail::DuplicateAlias {
+                alias: "SHOP".to_string()
+            }
+        );
+        // SQLite keeps `main`.
+        let NewSettings::Files(files) = &files_connection("s", &[("x", &shop)]).settings else {
+            unreachable!()
+        };
+        assert_eq!(files.databases(Engine::Sqlite).unwrap()[0].0.alias, "main");
     }
 
     #[test]
