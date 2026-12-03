@@ -17,9 +17,8 @@
 //! - `columns = N` with `header = yes` names the first N columns after the
 //!   header, the others `cN`, where rusqlite failed with "no column
 //!   specified";
-//! - a parameter `flexible`, for the rows of another width than the table
-//!   (below).
-
+//! - a parameter `flexible = no`, which refuses the rows of another width
+//!   than the table (below).
 //!
 //! The alternative, a check of the text of `CREATE VIRTUAL TABLE` by Prisme
 //! with the module of rusqlite as it is, left the tables kept in a file
@@ -36,18 +35,18 @@
 //!   values stay texts);
 //! - `delimiter`: separator of the values, one byte (`,` by default);
 //! - `quote`: quote of the values, one byte (`"` by default), `0` for none;
-//! - `flexible`: are rows of another width than the table read (`no` by
-//!   default, same values as `header`)?
+//! - `flexible`: are rows of another width than the table read (`yes` by
+//!   default, as SQLite; same values as `header`)?
 //!
 //! Every value is a text, an empty one for an empty field; a UTF-8 BOM is
 //! skipped. A value that is not UTF-8 fails the read. The width of the
 //! table is `columns`, or the count of values of the first row (header
-//! included). By default, a row of another count of values than the first,
-//! or a table wider than its rows, fails the read. With `flexible = yes`,
-//! the rows are read as the extension `csv` of SQLite reads them
-//! (`ext/misc/csv.c`, `docs/SQL-COMPARISON.md`, section 6): a missing value
-//! is an empty text, a value beyond the width is ignored, and a column a
-//! `schema` declares beyond the width is `NULL`. The table is read-only.
+//! included). By default, the rows are read as the extension `csv` of
+//! SQLite reads them (`ext/misc/csv.c`, `docs/SQL-COMPARISON.md`, section
+//! 6): a missing value is an empty text, a value beyond the width is
+//! ignored, and a column a `schema` declares beyond the width is `NULL`.
+//! With `flexible = no`, a row of another count of values than the first,
+//! or a table wider than its rows, fails the read. The table is read-only.
 
 use std::borrow::Cow;
 use std::ffi::{CStr, CString, c_int};
@@ -153,7 +152,7 @@ unsafe impl<'vtab> VTab<'vtab> for CsvTable {
             has_headers: false,
             delimiter: b',',
             quote: b'"',
-            flexible: false,
+            flexible: true,
             width: 0,
             offset_first_row: csv::Position::new(),
         };
@@ -588,9 +587,10 @@ mod tests {
             files.rows("SELECT * FROM temp.t LIMIT 0").unwrap().0,
             names(&["a", "b", "c2"])
         );
-        // More columns than values: the read fails.
-        assert!(
-            error(files.rows("SELECT * FROM temp.t")).contains("column index out of bounds: 2")
+        // More columns than values: an empty text.
+        assert_eq!(
+            files.rows("SELECT * FROM temp.t").unwrap().1,
+            [texts(&["1", "2", ""])]
         );
         for (columns, message) in [
             ("0", "must have at least one column"),
@@ -711,24 +711,15 @@ mod tests {
     }
 
     #[test]
-    fn reads_rows_of_another_width_when_flexible() {
+    fn reads_rows_of_another_width_as_sqlite_unless_strict() {
         let files = Files::new();
         let uneven = b"a,b\n1\n1,2,3\n";
-        // By default, the read fails.
-        assert!(error(files.read(uneven, ", header = yes")).contains("found record with 1 fields"));
-        // Flexible: an empty text for a missing value, the others ignored.
-        for yes in ["yes", "on", "1"] {
-            assert_eq!(
-                files
-                    .read(uneven, &format!(", header = yes, flexible = {yes}"))
-                    .unwrap(),
-                (
-                    names(&["a", "b"]),
-                    vec![texts(&["1", ""]), texts(&["1", "2"])]
-                ),
-                "{yes}"
-            );
-        }
+        let read = (
+            names(&["a", "b"]),
+            vec![texts(&["1", ""]), texts(&["1", "2"])],
+        );
+        // By default, an empty text for a missing value, the others ignored.
+        assert_eq!(files.read(uneven, ", header = yes").unwrap(), read);
         assert_eq!(
             files
                 .rows("SELECT typeof(b), b IS NULL FROM temp.t LIMIT 1")
@@ -736,9 +727,26 @@ mod tests {
                 .1,
             [vec![Value::Text("text".to_string()), Value::Integer(0)]]
         );
+        for yes in ["yes", "on", "1"] {
+            assert_eq!(
+                files
+                    .read(uneven, &format!(", header = yes, flexible = {yes}"))
+                    .unwrap(),
+                read,
+                "{yes}"
+            );
+        }
+        // Strict: the read fails.
+        for no in ["no", "off", "0"] {
+            assert!(
+                error(files.read(uneven, &format!(", header = yes, flexible = {no}")))
+                    .contains("found record with 1 fields"),
+                "{no}"
+            );
+        }
         assert!(
-            error(files.read(uneven, ", header = yes, flexible = no"))
-                .contains("found record with 1 fields")
+            error(files.read(b"a,b\n1,2,3\n", ", header = yes, flexible = no"))
+                .contains("found record with 3 fields")
         );
         assert!(
             error(files.read(uneven, ", flexible = maybe"))
@@ -746,29 +754,31 @@ mod tests {
         );
         // Without a header, the width is that of the first row.
         assert_eq!(
-            files.read(b"a\n1,2\n", ", flexible = yes").unwrap(),
+            files.read(b"a\n1,2\n", "").unwrap(),
             (names(&["c0"]), vec![texts(&["a"]), texts(&["1"])])
         );
         // `columns` wider or narrower than the rows.
         assert_eq!(
             files
-                .read(b"a,b\n1,2\n", ", header = yes, columns = 3, flexible = yes")
+                .read(b"a,b\n1,2\n", ", header = yes, columns = 3")
                 .unwrap(),
             (names(&["a", "b", "c2"]), vec![texts(&["1", "2", ""])])
         );
+        assert!(
+            error(files.read(b"a,b\n1,2\n", ", header = yes, columns = 3, flexible = no"))
+                .contains("column index out of bounds: 2")
+        );
         assert_eq!(
             files
-                .read(b"a,b\n1,2\n", ", header = yes, columns = 1, flexible = yes")
+                .read(b"a,b\n1,2\n", ", header = yes, columns = 1")
                 .unwrap(),
             (names(&["a"]), vec![texts(&["1"])])
         );
-        // A column of the schema beyond the width: `NULL` when flexible, an
-        // error otherwise.
+        // A column of the schema beyond the width: `NULL`, an error when
+        // strict.
         let schema = ", header = yes, schema = 'CREATE TABLE x(a, b, c)'";
         assert_eq!(
-            files
-                .read(b"a,b\n1,2\n", &format!("{schema}, flexible = yes"))
-                .unwrap(),
+            files.read(b"a,b\n1,2\n", schema).unwrap(),
             (
                 names(&["a", "b", "c"]),
                 vec![vec![
@@ -778,7 +788,10 @@ mod tests {
                 ]]
             )
         );
-        assert!(error(files.read(b"a,b\n1,2\n", schema)).contains("column index out of bounds: 2"));
+        assert!(
+            error(files.read(b"a,b\n1,2\n", &format!("{schema}, flexible = no")))
+                .contains("column index out of bounds: 2")
+        );
     }
 
     #[test]
@@ -797,7 +810,7 @@ mod tests {
             (b"a\n\xE9t\xE9\n", "invalid utf-8"),
         ] {
             assert!(
-                error(files.read(bytes, ", header = yes")).contains(message),
+                error(files.read(bytes, ", header = yes, flexible = no")).contains(message),
                 "{bytes:?}"
             );
         }
