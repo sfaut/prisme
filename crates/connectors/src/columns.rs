@@ -20,7 +20,9 @@ pub type Cell = Option<String>;
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeFamily {
-    /// `TINYINT` to `BIGINT`.
+    /// `BOOLEAN` (DuckDB).
+    Boolean,
+    /// `TINYINT` to `BIGINT`, `HUGEINT` and `BIGNUM` of DuckDB.
     Integer,
     /// `DECIMAL`.
     Decimal,
@@ -48,6 +50,20 @@ pub enum TypeFamily {
     Set,
     /// `GEOMETRY` and its derivatives.
     Geometry,
+    /// `UUID` (DuckDB).
+    Uuid,
+    /// `INTERVAL` (DuckDB).
+    Interval,
+    /// `LIST` and `ARRAY` (DuckDB): `[1, 2]`.
+    List,
+    /// `STRUCT` (DuckDB): `{'a': 1}`.
+    Struct,
+    /// `MAP` (DuckDB): `{k=1}`.
+    Map,
+    /// `UNION` (DuckDB).
+    Union,
+    /// `VARIANT` (DuckDB 2.0): a value of any type.
+    Variant,
     /// Other type, or `NULL` (column of a `NULL` expression).
     Other,
 }
@@ -65,6 +81,7 @@ impl TypeFamily {
                 | Self::Time
                 | Self::Datetime
                 | Self::Year
+                | Self::Interval
         )
     }
 }

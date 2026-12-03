@@ -14,7 +14,10 @@
 
 import {
   Binary,
+  Blocks,
+  BookKey,
   Braces,
+  Brackets,
   Calendar,
   CalendarClock,
   CalendarDays,
@@ -22,11 +25,16 @@ import {
   CircleDashed,
   Clock,
   CodeXml,
+  Combine,
+  Fingerprint,
   Hash,
   Link,
   List,
   ListChecks,
   Shapes,
+  Shuffle,
+  SquareCheck,
+  Timer,
   ToggleRight,
 } from '@lucide/vue'
 import type { Component } from 'vue'
@@ -45,6 +53,7 @@ export type TypeMark = Component | string
  * Mark of each family of types.
  */
 export const TYPE_ICONS: Record<TypeFamily, TypeMark> = {
+  boolean: SquareCheck,
   integer: '123',
   decimal: '.00',
   float: Hash,
@@ -59,6 +68,13 @@ export const TYPE_ICONS: Record<TypeFamily, TypeMark> = {
   enum: List,
   set: ListChecks,
   geometry: Shapes,
+  uuid: Fingerprint,
+  interval: Timer,
+  list: Brackets,
+  struct: Blocks,
+  map: BookKey,
+  union: Combine,
+  variant: Shuffle,
   other: CircleDashed,
 }
 
