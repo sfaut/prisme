@@ -167,8 +167,8 @@ Nothing visible changes.
 - ✅ `attach`, `detach`, `databases`, `backup`
 - ✅ Main database of DuckDB named after the file of its URL, its last segment or its host (decision 34): the name is given as the alias of its attachment, whatever the name of its copy in the cache, which stays the digest of its URL; SQLite keeps `main`
 - ✅ `Fixture` DuckDB in the contract suite: the 16 tests pass
-- ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
-- ⬜ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against `duckdb_functions()` and `duckdb_settings()` of the library, as `knows_every_pragma_of_the_library` for SQLite
+- ✅ Test of `keywords/duckdb.yaml` against `duckdb_keywords()` and `duckdb_types()`, in the connector (`duckdb/library.rs`), where DuckDB is built once in the workspace
+- ✅ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against the library: the pragma functions are those of `duckdb_functions()`, each setting of security is a setting, each function of the library given a role exists
 
 ## 5. Server, DuckDB part
 

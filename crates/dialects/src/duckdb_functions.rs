@@ -39,12 +39,11 @@ pub(crate) enum FunctionRole {
     Forbidden,
 }
 
-/// Functions of the library and of the extensions, in lowercase, with their
-/// role.
-const FUNCTIONS: [(&str, FunctionRole); 41] = {
+/// Functions of the library, in lowercase, with their role: the list the
+/// connector checks against the library (`duckdb_functions()`).
+const LIBRARY_FUNCTIONS: [(&str, FunctionRole); 20] = {
     use FunctionRole::*;
     [
-        // Library.
         ("add_grammar_extension", Extensions),
         ("arrow_scan", Forbidden),
         ("arrow_scan_dumb", Forbidden),
@@ -65,6 +64,13 @@ const FUNCTIONS: [(&str, FunctionRole); 41] = {
         ("remove_grammar_extension", Extensions),
         ("setval", Free),
         ("truncate_duckdb_logs", SecuritySettings),
+    ]
+};
+
+/// Functions of the extensions, in lowercase, with their role.
+const EXTENSION_FUNCTIONS: [(&str, FunctionRole); 21] = {
+    use FunctionRole::*;
+    [
         // Extension ducklake: maintenance of a DuckLake.
         ("ducklake_cleanup_old_files", Extensions),
         ("ducklake_delete_orphaned_files", Extensions),
@@ -94,10 +100,16 @@ const FUNCTIONS: [(&str, FunctionRole); 41] = {
     ]
 };
 
+/// Names of the functions of the library Prisme gives a role.
+pub fn library_functions() -> impl Iterator<Item = &'static str> {
+    LIBRARY_FUNCTIONS.iter().map(|(name, _)| *name)
+}
+
 /// Role of the function `name` (in lowercase), `None` for a computation.
 pub(crate) fn function_role(name: &str) -> Option<FunctionRole> {
-    FUNCTIONS
+    LIBRARY_FUNCTIONS
         .iter()
+        .chain(&EXTENSION_FUNCTIONS)
         .find(|(function, _)| *function == name)
         .map(|(_, role)| *role)
 }
@@ -108,8 +120,15 @@ mod tests {
 
     #[test]
     fn functions_are_distinct() {
-        let names: std::collections::BTreeSet<_> = FUNCTIONS.iter().map(|(name, _)| name).collect();
-        assert_eq!(names.len(), FUNCTIONS.len());
+        let names: std::collections::BTreeSet<_> = LIBRARY_FUNCTIONS
+            .iter()
+            .chain(&EXTENSION_FUNCTIONS)
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            names.len(),
+            LIBRARY_FUNCTIONS.len() + EXTENSION_FUNCTIONS.len()
+        );
     }
 
     #[test]

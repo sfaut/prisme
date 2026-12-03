@@ -85,9 +85,30 @@ const SETTING_PRAGMAS: [&str; 19] = [
 /// (`docs/SQL-COMPARISON.md`, section 7): full-text search, vector search.
 const EXTENSION_PRAGMAS: [&str; 3] = ["create_fts_index", "drop_fts_index", "hnsw_compact_index"];
 
+/// Pragma functions of the library that write or copy a database, each
+/// with its role.
+const WRITE_PRAGMAS: [(&str, PragmaRole); 3] = [
+    ("force_checkpoint", PragmaRole::Maintenance),
+    ("copy_database", PragmaRole::CopyDatabase),
+    ("import_database", PragmaRole::ImportDatabase),
+];
+
+/// Pragma functions of the library refused: `json_execute_serialized_sql`
+/// runs a statement written in JSON, and nothing tells what it does.
+const REFUSED_PRAGMAS: [&str; 1] = ["json_execute_serialized_sql"];
+
+/// Pragma functions of the library Prisme ships, known or refused: the list
+/// the connector checks against the library (`duckdb_functions()`).
+pub fn library_pragmas() -> Vec<&'static str> {
+    [&READ_PRAGMAS[..], &SETTING_PRAGMAS, &REFUSED_PRAGMAS]
+        .concat()
+        .into_iter()
+        .chain(WRITE_PRAGMAS.iter().map(|(name, _)| *name))
+        .collect()
+}
+
 /// Role of the pragma function `name` (in lowercase); `None` for a pragma
-/// Prisme does not know, refused. `json_execute_serialized_sql`, which runs
-/// a statement written in JSON, is refused: nothing tells what it does.
+/// Prisme does not know or refuses (`REFUSED_PRAGMAS`).
 pub(crate) fn pragma_role(name: &str) -> Option<PragmaRole> {
     if READ_PRAGMAS.contains(&name) {
         Some(PragmaRole::Read)
@@ -96,12 +117,10 @@ pub(crate) fn pragma_role(name: &str) -> Option<PragmaRole> {
     } else if EXTENSION_PRAGMAS.contains(&name) {
         Some(PragmaRole::Extensions)
     } else {
-        match name {
-            "force_checkpoint" => Some(PragmaRole::Maintenance),
-            "copy_database" => Some(PragmaRole::CopyDatabase),
-            "import_database" => Some(PragmaRole::ImportDatabase),
-            _ => None,
-        }
+        WRITE_PRAGMAS
+            .iter()
+            .find(|(pragma, _)| *pragma == name)
+            .map(|(_, role)| *role)
     }
 }
 
@@ -151,6 +170,12 @@ const SECURITY_SETTINGS: [&str; 35] = [
     "http_proxy_username",
     "redact_http_logs",
 ];
+
+/// Settings of security, the list the connector checks against the library
+/// (`duckdb_settings()`).
+pub fn security_settings() -> &'static [&'static str] {
+    &SECURITY_SETTINGS
+}
 
 /// Is `name` (in any case) a setting of security?
 pub(crate) fn is_security_setting(name: &str) -> bool {

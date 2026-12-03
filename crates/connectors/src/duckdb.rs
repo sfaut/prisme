@@ -25,6 +25,8 @@ mod driver;
 mod failure;
 #[cfg(feature = "duckdb")]
 mod instances;
+#[cfg(all(test, feature = "duckdb"))]
+mod library;
 #[cfg(feature = "duckdb")]
 mod outcome;
 #[cfg(feature = "duckdb")]
