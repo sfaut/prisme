@@ -574,7 +574,9 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
 
             let folder = tempfile::tempdir().unwrap();
             let attached = files.databases.len() - 1;
-            let room = usize::try_from(rules.attached_max).unwrap() - attached;
+            // An engine without limit attaches two more.
+            let limit = rules.attached_max.map(|max| usize::try_from(max).unwrap());
+            let room = limit.map_or(2, |max| max - attached);
             for index in 0..room {
                 let database = new_database(folder.path(), &format!("extra{index}"));
                 let state = session.attach(&database).await.unwrap();
@@ -585,14 +587,11 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                 );
             }
             let listed = session.databases().await.unwrap();
-            assert_eq!(
-                listed.len(),
-                usize::try_from(rules.attached_max).unwrap() + 1,
-                "{}",
-                fixture.name()
-            );
-            let over = new_database(folder.path(), "over");
-            assert!(!opened(session.attach(&over).await), "{}", fixture.name());
+            assert_eq!(listed.len(), attached + room + 1, "{}", fixture.name());
+            if limit.is_some() {
+                let over = new_database(folder.path(), "over");
+                assert!(!opened(session.attach(&over).await), "{}", fixture.name());
+            }
             session.detach("extra0").await.unwrap();
 
             for name in &rules.reserved_names {

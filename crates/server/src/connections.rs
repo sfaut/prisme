@@ -373,8 +373,9 @@ impl NewFilesSettings {
     pub fn databases(&self, engine: Engine) -> Result<Vec<(FileDatabase, bool)>, ConnectionsError> {
         let rules = files_rules(engine)?;
         let invalid = |detail| Err(ConnectionsError::Invalid(detail));
-        let attached_max = rules.attached_max as usize;
-        if self.databases.len() > attached_max + 1 {
+        if let Some(attached_max) = rules.attached_max.map(|max| max as usize)
+            && self.databases.len() > attached_max + 1
+        {
             return invalid(ErrorDetail::TooManyDatabases {
                 max: count(attached_max),
             });
@@ -669,8 +670,9 @@ pub fn append_file(
     let Some(saved) = files_of(db, user_id, Some(id))?.remove(&id) else {
         return Ok(false);
     };
-    let attached_max = rules.attached_max as usize;
-    if saved.len() > attached_max {
+    if let Some(attached_max) = rules.attached_max.map(|max| max as usize)
+        && saved.len() > attached_max
+    {
         return Err(ConnectionsError::Invalid(ErrorDetail::TooManyDatabases {
             max: count(attached_max),
         }));
@@ -1606,7 +1608,7 @@ mod tests {
                 alias: "A".to_string()
             }
         );
-        let attached_max = files_rules(Engine::Sqlite).unwrap().attached_max;
+        let attached_max = files_rules(Engine::Sqlite).unwrap().attached_max.unwrap();
         let many: Vec<(String, &str)> = (0..=attached_max)
             .map(|index| (format!("s{index}"), ":memory:"))
             .collect();

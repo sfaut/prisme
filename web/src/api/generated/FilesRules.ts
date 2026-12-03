@@ -16,9 +16,10 @@ export type FilesRules = {
    */
   reserved_names: Array<string>;
   /**
-   * Databases attached to the main one at most.
+   * Databases attached to the main one at most, `None` for an engine
+   * without limit (DuckDB).
    */
-  attached_max: number;
+  attached_max: number | null;
   /**
    * Are two names that differ only by their case the same name (ASCII)?
    */

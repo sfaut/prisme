@@ -78,7 +78,7 @@ fn files_rules() -> FilesRules {
     FilesRules {
         main_name: MAIN_SCHEMA.to_string(),
         reserved_names: vec!["temp".to_string()],
-        attached_max: 10,
+        attached_max: Some(10),
         names_ignore_case: true,
         statistics: true,
     }

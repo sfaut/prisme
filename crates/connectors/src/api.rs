@@ -283,8 +283,9 @@ pub struct FilesRules {
     /// Names no attached database takes, besides that of the main one
     /// (`temp` for SQLite).
     pub reserved_names: Vec<String>,
-    /// Databases attached to the main one at most.
-    pub attached_max: u32,
+    /// Databases attached to the main one at most, `None` for an engine
+    /// without limit (DuckDB).
+    pub attached_max: Option<u32>,
     /// Are two names that differ only by their case the same name (ASCII)?
     pub names_ignore_case: bool,
     /// Can a session refresh the statistics of the query planner of its

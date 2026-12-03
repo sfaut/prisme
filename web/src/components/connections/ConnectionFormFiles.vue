@@ -132,9 +132,17 @@ onMounted(async () => {
 const rules = computed(() => filesRulesOf(engines.value, form.value.engine))
 
 /**
- * Databases the engine attaches to the main one at most, none until read.
+ * Databases the engine attaches to the main one at most, none until read,
+ * `null` for an engine without limit.
  */
-const attachedMax = computed(() => rules.value?.attached_max ?? 0)
+const attachedMax = computed(() => (rules.value === null ? 0 : rules.value.attached_max))
+
+/**
+ * Can one more database be attached, `kept` being attached?
+ */
+function roomFor(kept: number): boolean {
+  return attachedMax.value === null || kept < attachedMax.value
+}
 
 /**
  * Texts of the form that name the statements of the engine.
@@ -332,7 +340,7 @@ function restore(index: number): void {
             :icon="Undo2"
             label="Rétablir"
             small
-            :disabled="kept >= attachedMax"
+            :disabled="!roomFor(kept)"
             @click="restore(index)"
           />
         </div>
@@ -381,11 +389,13 @@ function restore(index: number): void {
       <ui-button
         :icon="Plus"
         label="Attacher une base"
-        :disabled="kept >= attachedMax"
+        :disabled="!roomFor(kept)"
         @click="attach"
       />
       <span class="text-sm text-fg-secondary">
-        Chacune s’attache à chaque session ; {{ attachedMax }} au plus.
+        Chacune s’attache à chaque session<template v-if="attachedMax !== null">
+          ; {{ attachedMax }} au plus</template
+        >.
       </span>
     </div>
   </div>

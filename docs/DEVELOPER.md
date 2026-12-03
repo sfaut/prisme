@@ -619,7 +619,7 @@ The version is that of the library shipped, read by `sqlite_version()` when a se
 
 ### Source and locations
 
-A connection is a main database (schema `main`) and 0 to 10 databases attached to it, each one a schema and a location (`connection_files`, `Settings::Files`). Ten is the limit of SQLite (`SQLITE_MAX_ATTACHED`). The schema `temp` is reserved, and two databases cannot share a schema, whatever its case. A location (`crates/connectors/src/location.rs`) is:
+A connection is a main database (schema `main`) and 0 to 10 databases attached to it, each one a schema and a location (`connection_files`, `Settings::Files`). Ten is the limit of SQLite (`SQLITE_MAX_ATTACHED`), given by its rules (`FilesRules::attached_max`); an engine without limit gives none, and the form then attaches as many databases as asked. The schema `temp` is reserved, and two databases cannot share a schema, whatever its case. A location (`crates/connectors/src/location.rs`) is:
 
 | Protocol | Typed | Opened |
 |---|---|---|

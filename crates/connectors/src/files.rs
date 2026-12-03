@@ -515,7 +515,7 @@ mod tests {
         FilesRules {
             main_name: "main".to_string(),
             reserved_names: Vec::new(),
-            attached_max: 10,
+            attached_max: Some(10),
             names_ignore_case,
             statistics: false,
         }
