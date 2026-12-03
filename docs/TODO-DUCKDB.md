@@ -157,7 +157,7 @@ Nothing visible changes.
 - ✅ Registry of the instances, one per main file and mode, shared by its sessions (decision 42)
 - ✅ `FileEngine`: opening, attaching, detaching, state, list of the databases; a reserved name refused before the library sees it, for both engines
 - ✅ Data chunks of the C interface to cells, in a module of their own (`duckdb/values.rs`); new `TypeFamily` variants, with provisional icons
-- ⬜ Text of a `TIMESTAMPTZ` in the time zone of the session, or in UTC, by a setting (decision 41)
+- ✅ Text of a `TIMESTAMPTZ` in the time zone of the session, or in UTC, and the time zone of the session, by the options of the opening (`OpenOptions::zoned_text`, `time_zone`; decision 41)
 - ✅ Outcome, errors typed by the C interface (decision 37), canceller, transaction state read on the engine
 - ✅ A statement that writes run to its end when its reader goes away (decision 36)
 - ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths

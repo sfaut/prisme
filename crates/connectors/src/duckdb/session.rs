@@ -18,7 +18,7 @@ use super::failure::cause;
 use super::outcome::Ending;
 use super::statement;
 use super::values::texts;
-use crate::api::{ConnectorError, Namespace};
+use crate::api::{ConnectorError, Namespace, ZonedText};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -32,6 +32,8 @@ pub struct DuckdbConnection {
     pub(super) _instance: Arc<Instance>,
     /// Name of the catalog of the main database.
     pub(super) main: String,
+    /// How its timestamps with time zone are written.
+    pub(super) zoned_text: ZonedText,
 }
 
 impl BlockingSession for DuckdbConnection {
@@ -55,7 +57,7 @@ impl BlockingSession for DuckdbConnection {
     }
 
     fn execute(&mut self, sql: &str, head: HeadSender<Ending>, rows: RowSender<Ending>) {
-        statement::run(&self.connection, sql, head, rows);
+        statement::run(&self.connection, self.zoned_text, sql, head, rows);
     }
 
     /// Two statements in a row see the same transaction only inside an
@@ -122,6 +124,7 @@ mod tests {
             connection: instance.connect().unwrap(),
             _instance: instance,
             main: "memory".to_string(),
+            zoned_text: ZonedText::Session,
         }
     }
 

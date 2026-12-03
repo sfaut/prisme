@@ -91,7 +91,7 @@ pub(super) fn open_instance(
 }
 
 /// A text as a literal of DuckDB, between single quotes.
-fn literal(text: &str) -> String {
+pub(super) fn literal(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
@@ -301,6 +301,7 @@ mod tests {
             connection: instance.connect().unwrap(),
             _instance: instance,
             main: MEMORY.to_string(),
+            zoned_text: crate::api::ZonedText::Session,
         };
         session
             .connection

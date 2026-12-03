@@ -68,16 +68,17 @@ pub trait FileEngine: Send + Sync + 'static {
     fn dialect_options() -> DialectOptions;
 
     /// Opens a connection on the main database `main`, in its local form
-    /// `local`, read-only or not, its databases in memory named by `key`
-    /// (the key of the session).
+    /// `local`, as `options` ask (read-only or not, time zone...), its
+    /// databases in memory named by `key` (the key of the session).
     ///
     /// # Errors
     ///
-    /// Fails if the library cannot open it (`ConnectorError::Connect`).
+    /// Fails if the library cannot open it (`ConnectorError::Connect`), or
+    /// refuses a setting of `options`.
     fn connect(
         main: &FileDatabase,
         local: &Local,
-        read_only: bool,
+        options: &OpenOptions,
         key: &str,
     ) -> Result<Self::Connection, ConnectorError>;
 

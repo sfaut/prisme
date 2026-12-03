@@ -120,12 +120,12 @@ async fn open<E: FileEngine>(
     }
     let main = planned.remove(0);
     let local = main.local.map_err(ConnectorError::Connect)?;
-    let key = options.session_key.unwrap_or_else(private_key);
-    let read_only = options.read_only;
+    let key = options.session_key.clone().unwrap_or_else(private_key);
     let database = main.database;
-    let (connect_key, connect_database) = (key.clone(), database.clone());
+    let (connect_key, connect_database, connect_options) =
+        (key.clone(), database.clone(), options.clone());
     let worker = Worker::spawn(E::THREAD, move || {
-        E::connect(&connect_database, &local, read_only, &connect_key)
+        E::connect(&connect_database, &local, &connect_options, &connect_key)
     })
     .await??;
     let init_statements = target.init_statements.clone();

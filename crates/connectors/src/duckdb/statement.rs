@@ -15,12 +15,13 @@
 use duckdb_neo::connection::Connection;
 use duckdb_neo::data_chunk::DataChunk;
 use duckdb_neo::error::DuckDBError;
+use duckdb_neo::logical_type::LogicalType;
 use duckdb_neo::query_result::{QueryResult, ResultType, StatementType};
 use duckdb_neo::{Parameters, Result};
 
 use super::outcome::Ending;
-use super::values::{Column, cells, columns};
-use crate::api::ConnectorError;
+use super::values::{Column, cells, columns, varchar};
+use crate::api::{ConnectorError, ZonedText};
 use crate::blocking::{self, Head, HeadSender, Message, RowSender, Streamed};
 use crate::columns::Cell;
 
@@ -29,6 +30,7 @@ use crate::columns::Cell;
 /// it (`Session::execute`).
 pub(super) fn run(
     connection: &Connection,
+    zoned_text: ZonedText,
     sql: &str,
     head: HeadSender<Ending>,
     rows: RowSender<Ending>,
@@ -66,14 +68,24 @@ pub(super) fn run(
         );
         return;
     }
-    stream(result, head, rows);
+    stream(connection, zoned_text, result, head, rows);
 }
 
-/// Sends the rows of `result` as a stream, then its end; drains a statement
-/// that is not a read when its reader goes away.
-fn stream(result: QueryResult<'_>, head: HeadSender<Ending>, rows: RowSender<Ending>) {
+/// Sends the rows of `result`, a result of `connection`, as a stream, then
+/// its end; drains a statement that is not a read when its reader goes
+/// away.
+fn stream<'a>(
+    connection: &'a Connection,
+    zoned_text: ZonedText,
+    result: QueryResult<'a>,
+    head: HeadSender<Ending>,
+    rows: RowSender<Ending>,
+) {
     let read = is_read(&result);
     let mut reader = Reader {
+        connection,
+        zoned_text,
+        varchar: None,
         result,
         chunk: None,
         row: 0,
@@ -126,6 +138,13 @@ fn is_read(result: &QueryResult<'_>) -> bool {
 
 /// Rows of a result, read one data chunk after the other.
 struct Reader<'a> {
+    /// Connection of the result, which casts the values in the time zone of
+    /// the session.
+    connection: &'a Connection,
+    /// How the timestamps with time zone are written.
+    zoned_text: ZonedText,
+    /// `VARCHAR`, once a column is written in the time zone of the session.
+    varchar: Option<LogicalType>,
     /// The result.
     result: QueryResult<'a>,
     /// Chunk being read.
@@ -141,7 +160,10 @@ impl Reader<'_> {
     /// an expanding statement tells its columns once it ran.
     fn first(&mut self) -> Result<Option<Vec<Cell>>> {
         self.chunk = self.result.next_chunk()?;
-        self.columns = columns(&self.result.schema()?)?;
+        self.columns = columns(&self.result.schema()?, self.zoned_text)?;
+        if self.columns.iter().any(Column::in_session) {
+            self.varchar = Some(varchar(self.connection)?);
+        }
         self.next()
     }
 
@@ -152,7 +174,11 @@ impl Reader<'_> {
                 return Ok(None);
             };
             if self.row < chunk.row_count()? {
-                let row = cells(chunk, &self.columns, self.row)?;
+                let session = self
+                    .varchar
+                    .as_ref()
+                    .map(|varchar| (self.connection, varchar));
+                let row = cells(chunk, &self.columns, self.row, session)?;
                 self.row += 1;
                 return Ok(Some(row));
             }
@@ -199,7 +225,13 @@ mod tests {
         let (head_sender, head) = oneshot::channel();
         let (rows_sender, mut rows) = mpsc::channel(ROWS_AHEAD * 64);
         // The rows are read after the statement ran: enough room for them.
-        run(connection, sql, head_sender, rows_sender);
+        run(
+            connection,
+            ZonedText::Session,
+            sql,
+            head_sender,
+            rows_sender,
+        );
         let head = head.blocking_recv().unwrap()?;
         let mut read: Vec<Vec<Cell>> = head.first.iter().cloned().collect();
         let mut ending = head.ending;
@@ -277,6 +309,36 @@ mod tests {
     }
 
     #[test]
+    fn writes_a_timestamp_with_time_zone_as_the_session_asks() {
+        let connection = connection();
+        connection
+            .execute("SET SESSION TimeZone = 'Europe/Paris'", Parameters::None)
+            .unwrap();
+        let sql = "SELECT TIMESTAMPTZ '2026-12-02 13:45:30+00', \
+                   [TIMESTAMPTZ '2026-07-02 13:45:30+00'], TIMESTAMP '2026-12-02 13:45:30'";
+        let (_, rows, _) = read(&connection, sql).unwrap();
+        assert_eq!(
+            rows,
+            [[
+                text("2026-12-02 14:45:30+01"),
+                text("['2026-07-02 15:45:30+02']"),
+                text("2026-12-02 13:45:30"),
+            ]]
+        );
+        let (head_sender, head) = oneshot::channel();
+        let (rows_sender, _rows) = mpsc::channel(ROWS_AHEAD);
+        run(&connection, ZonedText::Utc, sql, head_sender, rows_sender);
+        assert_eq!(
+            head.blocking_recv().unwrap().ok().unwrap().first,
+            Some(vec![
+                text("2026-12-02 13:45:30+00"),
+                text("['2026-07-02 13:45:30+00']"),
+                text("2026-12-02 13:45:30"),
+            ])
+        );
+    }
+
+    #[test]
     fn reads_every_chunk_of_a_long_result() {
         let (head, rows, ending) = read(&connection(), "SELECT range FROM range(5000)").unwrap();
         assert_eq!(head.columns.len(), 1);
@@ -316,7 +378,13 @@ mod tests {
             let (head_sender, head) = oneshot::channel();
             let (rows_sender, rows) = mpsc::channel(1);
             drop(rows);
-            run(&connection, sql, head_sender, rows_sender);
+            run(
+                &connection,
+                ZonedText::Session,
+                sql,
+                head_sender,
+                rows_sender,
+            );
             head.blocking_recv().unwrap().ok().unwrap();
         }
         // The transaction is still valid: the write ran to its end.

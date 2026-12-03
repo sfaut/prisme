@@ -118,13 +118,14 @@ impl FileEngine for SqliteFiles {
         DIALECT_OPTIONS
     }
 
+    /// SQLite keeps no time zone: only the mode counts.
     fn connect(
         main: &FileDatabase,
         local: &Local,
-        read_only: bool,
+        options: &OpenOptions,
         key: &str,
     ) -> Result<Connection, ConnectorError> {
-        connect(&file_name(local, MAIN_SCHEMA, key), read_only).map_err(|error| {
+        connect(&file_name(local, MAIN_SCHEMA, key), options.read_only).map_err(|error| {
             ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
         })
     }

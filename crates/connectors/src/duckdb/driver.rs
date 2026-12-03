@@ -5,9 +5,10 @@
 //! (`files::FilesDriver`), over the traits its connection implements in
 //! `session`, `databases` and `catalog`.
 
-use super::databases::{main_catalog, open_instance};
+use super::databases::{literal, main_catalog, open_instance};
 use super::instances;
 use super::session::DuckdbConnection;
+use super::values::texts;
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesRules, Namespace,
     OpenOptions, Settings, Target,
@@ -79,12 +80,16 @@ impl FileEngine for DuckdbFiles {
     /// opened with it if no session holds it: a file is held by one instance
     /// of the process, whatever the session (`instances`); a database in
     /// memory is that of the key `key`.
+    ///
+    /// The time zone of `options` is that of the connection, else that of
+    /// the system, which DuckDB takes by default.
     fn connect(
         main: &FileDatabase,
         local: &Local,
-        read_only: bool,
+        options: &OpenOptions,
         key: &str,
     ) -> Result<DuckdbConnection, ConnectorError> {
+        let read_only = options.read_only;
         let name = main_catalog(&main.location);
         let key = match local {
             Local::File { path, .. } => {
@@ -99,14 +104,83 @@ impl FileEngine for DuckdbFiles {
         .map_err(|error| {
             ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
         })?;
+        if let Some(time_zone) = &options.time_zone {
+            texts(
+                &connection,
+                &format!("SET SESSION TimeZone = {}", literal(time_zone)),
+                &[],
+            )?;
+        }
         Ok(DuckdbConnection {
             connection,
             _instance: instance,
             main: name,
+            zoned_text: options.zoned_text,
         })
     }
 
     fn opened(_target: &Target, _options: &OpenOptions) {
         //
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::{Driver, FilesSettings, Session};
+    use crate::columns::Cell;
+    use crate::location::{Location, Remote, RemoteLimits, Scheme};
+
+    /// A source of one database in memory.
+    fn in_memory() -> Target {
+        Target {
+            engine: Engine::Duckdb,
+            settings: Settings::Files(FilesSettings {
+                databases: vec![FileDatabase {
+                    alias: "memory".to_string(),
+                    location: Location {
+                        scheme: Scheme::Memory,
+                        address: String::new(),
+                    },
+                }],
+                optimize: false,
+                remote: Remote {
+                    cache_dir: std::env::temp_dir(),
+                    limits: RemoteLimits::default(),
+                },
+            }),
+            init_statements: Vec::new(),
+        }
+    }
+
+    /// Rows of `sql` on `session`.
+    async fn rows_of(session: &mut dyn Session, sql: &str) -> Vec<Vec<Cell>> {
+        let mut rows = session.execute(sql).await.unwrap();
+        let mut read = Vec::new();
+        while let Some(row) = rows.next_row().await.unwrap() {
+            read.push(row);
+        }
+        read
+    }
+
+    #[tokio::test]
+    async fn opens_in_the_time_zone_asked() {
+        let options = OpenOptions {
+            time_zone: Some("America/New_York".to_string()),
+            ..OpenOptions::default()
+        };
+        let mut session = DRIVER.open(&in_memory(), options).await.unwrap();
+        assert_eq!(
+            rows_of(
+                session.as_mut(),
+                "SELECT current_setting('TimeZone'), TIMESTAMPTZ '2026-12-02 13:45:30+00'"
+            )
+            .await,
+            [[
+                Some("America/New_York".to_string()),
+                Some("2026-12-02 08:45:30-05".to_string())
+            ]]
+        );
+        session.close().await;
     }
 }

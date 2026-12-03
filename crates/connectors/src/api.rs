@@ -187,6 +187,24 @@ pub struct OpenOptions {
     /// for it (`FilesSettings::optimize`)? Not for its other connections,
     /// nor for a test of the source.
     pub refresh_statistics: bool,
+    /// Time zone of the session (an IANA name, `Europe/Paris`), for an
+    /// engine that keeps one per session (DuckDB); `None`, that of the
+    /// system.
+    pub time_zone: Option<String>,
+    /// How a timestamp with time zone is written (`TIMESTAMPTZ` of DuckDB).
+    pub zoned_text: ZonedText,
+}
+
+/// How a timestamp with time zone is written in a result
+/// (`docs/TODO-DUCKDB.md`, decision 41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ZonedText {
+    /// In the time zone of the session (`2026-12-02 14:45:30+01`), as
+    /// `CAST (... AS VARCHAR)` writes it.
+    #[default]
+    Session,
+    /// In UTC (`2026-12-02 13:45:30+00`).
+    Utc,
 }
 
 /// Path of a namespace of a source, from the outermost level to the
