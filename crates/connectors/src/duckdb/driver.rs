@@ -181,8 +181,8 @@ mod tests {
     #[tokio::test]
     async fn reaches_only_the_allowed_folders_and_its_databases() {
         let root = tempfile::tempdir().unwrap();
-        let [databases, allowed, other, extensions] =
-            ["databases", "allowed", "other", "extensions"].map(|name| {
+        let [databases, allowed, other, extensions, secrets] =
+            ["databases", "allowed", "other", "extensions", "secrets"].map(|name| {
                 let folder = root.path().join(name);
                 std::fs::create_dir(&folder).unwrap();
                 folder
@@ -223,6 +223,7 @@ mod tests {
                 optimize: false,
                 access: FilesAccess {
                     extensions_dir: Some(extensions.clone()),
+                    secrets_dir: Some(secrets.clone()),
                     allowed_folders: Some(vec![allowed.clone()]),
                 },
                 remote: Remote {
@@ -251,11 +252,12 @@ mod tests {
         assert_eq!(
             outcome_of(
                 session.as_mut(),
-                "SELECT current_setting('extension_directory'),                  current_setting('autoinstall_known_extensions')"
+                "SELECT current_setting('extension_directory'),                  current_setting('secret_directory'),                  current_setting('autoinstall_known_extensions')"
             )
             .await,
             Ok(vec![vec![
                 Some(extensions.to_string_lossy().into_owned()),
+                Some(secrets.to_string_lossy().into_owned()),
                 Some("false".to_string())
             ]])
         );

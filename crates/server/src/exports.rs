@@ -469,10 +469,10 @@ async fn start_export(
     }
     let user_id = user.id;
     let connection_id = request.connection_id;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, connection_name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, connection_id, &locations)?;
+            let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let name = connections::name_of(db, user_id, connection_id)?;
             Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
         })

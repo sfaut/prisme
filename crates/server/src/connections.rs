@@ -30,11 +30,11 @@
 //! limits of their preferences (`settings::remote_limits`).
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prisme_connectors::api::{
-    Engine, Family, FileDatabase, FilesRules, FilesSettings, ServerSettings, Settings, SourceInfo,
-    Target,
+    Engine, Family, FileDatabase, FilesAccess, FilesRules, FilesSettings, ServerSettings, Settings,
+    SourceInfo, Target,
 };
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
@@ -902,19 +902,52 @@ pub fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, Connection
     Ok(deleted == 1)
 }
 
+/// Folders of the data folder the sources read and write.
+#[derive(Debug, Clone)]
+pub struct SourceFolders {
+    /// Cache of the copies of the remote databases, one folder per user
+    /// (`cache/locations`).
+    pub locations: PathBuf,
+    /// Extensions of DuckDB, shared by the users (`duckdb/extensions`).
+    pub extensions: PathBuf,
+    /// Secrets DuckDB keeps, one folder per user (`duckdb/secrets`).
+    pub secrets: PathBuf,
+}
+
+impl SourceFolders {
+    /// Folders of the data folder `data_dir`.
+    pub fn of(data_dir: &Path) -> Self {
+        Self {
+            locations: data_dir.join("cache").join("locations"),
+            extensions: data_dir.join("duckdb").join("extensions"),
+            secrets: data_dir.join("duckdb").join("secrets"),
+        }
+    }
+}
+
 /// Where the remote databases of user `user_id` are read: their folder in
-/// the cache of the locations `locations` (`cache/locations` in the data
-/// folder), the limits of their preferences.
-fn remote_of(db: &Connection, user_id: i64, locations: &Path) -> rusqlite::Result<Remote> {
+/// the cache of the locations of `folders`, the limits of their
+/// preferences.
+fn remote_of(db: &Connection, user_id: i64, folders: &SourceFolders) -> rusqlite::Result<Remote> {
     Ok(Remote {
-        cache_dir: locations.join(user_id.to_string()),
+        cache_dir: folders.locations.join(user_id.to_string()),
         limits: settings::remote_limits(db, user_id)?,
     })
 }
 
+/// Files and extensions the statements of user `user_id` reach, in the
+/// folders `folders` (`docs/TODO-DUCKDB.md`, decisions 1, 3 and 44).
+fn access_of(user_id: i64, folders: &SourceFolders) -> FilesAccess {
+    FilesAccess {
+        extensions_dir: Some(folders.extensions.clone()),
+        secrets_dir: Some(folders.secrets.join(user_id.to_string())),
+        allowed_folders: None,
+    }
+}
+
 /// Loads the settings of the source of connection `id`, password decrypted;
-/// its remote databases are copied into the cache of the locations
-/// `locations`.
+/// its remote databases are copied into the cache of `folders`, its
+/// extensions and secrets kept in theirs.
 ///
 /// Returns `None` if the connection does not exist or belongs to another user.
 pub fn load_target(
@@ -922,7 +955,7 @@ pub fn load_target(
     key: &MasterKey,
     user_id: i64,
     id: i64,
-    locations: &Path,
+    folders: &SourceFolders,
 ) -> Result<Option<Target>, ConnectionsError> {
     let row = db
         .query_row(
@@ -962,9 +995,9 @@ pub fn load_target(
             databases: files_of(db, user_id, Some(id))?
                 .remove(&id)
                 .unwrap_or_default(),
-            remote: remote_of(db, user_id, locations)?,
+            remote: remote_of(db, user_id, folders)?,
             optimize: optimize_of(db, id)?,
-            access: prisme_connectors::api::FilesAccess::default(),
+            access: access_of(user_id, folders),
         }),
     };
     Ok(Some(Target {
@@ -1027,7 +1060,7 @@ pub fn session_timeout(
 
 /// Connection settings of a test of typed settings. An empty password takes
 /// that of the saved connection `saved_id`, if there is one; the remote
-/// databases are copied into the cache of the locations `locations`.
+/// databases are copied into the cache of `folders`.
 ///
 /// Returns `None` if `saved_id` designates a missing connection or one
 /// belonging to another user.
@@ -1036,7 +1069,7 @@ pub fn probe_target(
     key: &MasterKey,
     user_id: i64,
     request: ProbeRequest,
-    locations: &Path,
+    folders: &SourceFolders,
 ) -> Result<Option<Target>, ConnectionsError> {
     let ProbeRequest {
         connection,
@@ -1047,7 +1080,7 @@ pub fn probe_target(
         NewSettings::Server(server) => {
             let password = match saved_id {
                 Some(id) if server.password.expose_secret().is_empty() => {
-                    match load_target(db, key, user_id, id, locations)? {
+                    match load_target(db, key, user_id, id, folders)? {
                         Some(Target {
                             settings: Settings::Server(saved),
                             ..
@@ -1072,9 +1105,9 @@ pub fn probe_target(
                 .into_iter()
                 .map(|(database, _)| database)
                 .collect(),
-            remote: remote_of(db, user_id, locations)?,
+            remote: remote_of(db, user_id, folders)?,
             optimize: files.optimize,
-            access: prisme_connectors::api::FilesAccess::default(),
+            access: access_of(user_id, folders),
         }),
     };
     Ok(Some(Target {
@@ -1138,9 +1171,15 @@ mod tests {
             "SET NAMES utf8mb4;\nSET SESSION sql_mode = 'ANSI_QUOTES';".to_string();
         let id = insert(&db, &key, user_id, &connection).unwrap();
         assert_eq!(list(&db, user_id).unwrap()[0].init_sql, connection.init_sql);
-        let target = load_target(&db, &key, user_id, id, Path::new(UNUSED))
-            .unwrap()
-            .unwrap();
+        let target = load_target(
+            &db,
+            &key,
+            user_id,
+            id,
+            &SourceFolders::of(Path::new(UNUSED)),
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(
             target.init_statements,
             ["SET NAMES utf8mb4", "SET SESSION sql_mode = 'ANSI_QUOTES'"]
@@ -1175,9 +1214,15 @@ mod tests {
         };
         assert_eq!((saved.host.as_str(), saved.port), ("localhost", 3306));
 
-        let target = load_target(&db, &key, user_id, id, Path::new(UNUSED))
-            .unwrap()
-            .unwrap();
+        let target = load_target(
+            &db,
+            &key,
+            user_id,
+            id,
+            &SourceFolders::of(Path::new(UNUSED)),
+        )
+        .unwrap()
+        .unwrap();
         assert_eq!(password(&target), "secret");
     }
 
@@ -1221,7 +1266,7 @@ mod tests {
 
         assert!(list(&db, bob).unwrap().is_empty());
         assert!(
-            load_target(&db, &key, bob, id, Path::new(UNUSED))
+            load_target(&db, &key, bob, id, &SourceFolders::of(Path::new(UNUSED)))
                 .unwrap()
                 .is_none()
         );
@@ -1263,14 +1308,14 @@ mod tests {
         server(&mut changed).password = SecretString::from("");
         assert!(update(&db, &key, alice, id, &changed).unwrap());
         assert_eq!(list(&db, alice).unwrap()[0].name, "staging");
-        let target = load_target(&db, &key, alice, id, Path::new(UNUSED))
+        let target = load_target(&db, &key, alice, id, &SourceFolders::of(Path::new(UNUSED)))
             .unwrap()
             .unwrap();
         assert_eq!(password(&target), "secret");
 
         server(&mut changed).password = SecretString::from("new");
         assert!(update(&db, &key, alice, id, &changed).unwrap());
-        let target = load_target(&db, &key, alice, id, Path::new(UNUSED))
+        let target = load_target(&db, &key, alice, id, &SourceFolders::of(Path::new(UNUSED)))
             .unwrap()
             .unwrap();
         assert_eq!(password(&target), "new");
@@ -1291,7 +1336,7 @@ mod tests {
         let id = insert_copy(&db, &key, alice, source, &copy)
             .unwrap()
             .unwrap();
-        let target = load_target(&db, &key, alice, id, Path::new(UNUSED))
+        let target = load_target(&db, &key, alice, id, &SourceFolders::of(Path::new(UNUSED)))
             .unwrap()
             .unwrap();
         assert_eq!(password(&target), "secret");
@@ -1301,7 +1346,7 @@ mod tests {
         let id = insert_copy(&db, &key, alice, source, &copy)
             .unwrap()
             .unwrap();
-        let target = load_target(&db, &key, alice, id, Path::new(UNUSED))
+        let target = load_target(&db, &key, alice, id, &SourceFolders::of(Path::new(UNUSED)))
             .unwrap()
             .unwrap();
         assert_eq!(password(&target), "other");
@@ -1349,22 +1394,40 @@ mod tests {
             }
         };
 
-        let target = probe_target(&db, &key, alice, request("", Some(id)), Path::new(UNUSED));
+        let target = probe_target(
+            &db,
+            &key,
+            alice,
+            request("", Some(id)),
+            &SourceFolders::of(Path::new(UNUSED)),
+        );
         assert_eq!(password(&target.unwrap().unwrap()), "secret");
         let target = probe_target(
             &db,
             &key,
             alice,
             request("other", Some(id)),
-            Path::new(UNUSED),
+            &SourceFolders::of(Path::new(UNUSED)),
         );
         assert_eq!(password(&target.unwrap().unwrap()), "other");
-        let target = probe_target(&db, &key, alice, request("", None), Path::new(UNUSED));
+        let target = probe_target(
+            &db,
+            &key,
+            alice,
+            request("", None),
+            &SourceFolders::of(Path::new(UNUSED)),
+        );
         assert_eq!(password(&target.unwrap().unwrap()), "");
         assert!(
-            probe_target(&db, &key, bob, request("", Some(id)), Path::new(UNUSED))
-                .unwrap()
-                .is_none()
+            probe_target(
+                &db,
+                &key,
+                bob,
+                request("", Some(id)),
+                &SourceFolders::of(Path::new(UNUSED))
+            )
+            .unwrap()
+            .is_none()
         );
     }
 
@@ -1524,8 +1587,8 @@ mod tests {
             ]
         );
 
-        let locations = Path::new("data").join("cache");
-        let target = load_target(&db, &key, user_id, id, &locations)
+        let folders = SourceFolders::of(Path::new("data"));
+        let target = load_target(&db, &key, user_id, id, &folders)
             .unwrap()
             .unwrap();
         assert_eq!(target.init_statements, ["PRAGMA foreign_keys = ON"]);
@@ -1533,7 +1596,22 @@ mod tests {
             panic!("settings of files expected");
         };
         assert_eq!(files.databases, saved.databases);
-        assert_eq!(files.remote.cache_dir, locations.join(user_id.to_string()));
+        assert_eq!(
+            files.remote.cache_dir,
+            Path::new("data")
+                .join("cache")
+                .join("locations")
+                .join(user_id.to_string())
+        );
+        assert_eq!(
+            files.access.secrets_dir,
+            Some(
+                Path::new("data")
+                    .join("duckdb")
+                    .join("secrets")
+                    .join(user_id.to_string())
+            )
+        );
         assert_eq!(files.remote.limits.max_bytes, 1 << 30);
         // The statistics are not refreshed by default.
         assert!(!saved.optimize);
@@ -1545,7 +1623,7 @@ mod tests {
             files.optimize = true;
         }
         assert!(update(&db, &key, user_id, id, &changed).unwrap());
-        let Settings::Files(files) = load_target(&db, &key, user_id, id, &locations)
+        let Settings::Files(files) = load_target(&db, &key, user_id, id, &folders)
             .unwrap()
             .unwrap()
             .settings

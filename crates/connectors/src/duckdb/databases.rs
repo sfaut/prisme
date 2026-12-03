@@ -142,6 +142,9 @@ pub(super) fn open_instance(
     if let Some(folder) = &access.extensions_dir {
         builder = builder.option("extension_directory", folder.to_string_lossy());
     }
+    if let Some(folder) = &access.secrets_dir {
+        builder = builder.option("secret_directory", folder.to_string_lossy());
+    }
     if read_only {
         builder = builder.option("access_mode", "READ_ONLY");
     }

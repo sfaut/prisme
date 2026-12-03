@@ -58,7 +58,9 @@ use crate::analyze::{self, Analysis, AnalyzeRequest, dialect_of};
 use crate::api_error::ApiError;
 use crate::api_log;
 use crate::auth::CurrentUser;
-use crate::connections::{self, ConnectionSummary, ConnectionsError, NewConnection, ProbeRequest};
+use crate::connections::{
+    self, ConnectionSummary, ConnectionsError, NewConnection, ProbeRequest, SourceFolders,
+};
 use crate::console::{self, Action, ConsoleEvent};
 use crate::editors;
 use crate::error_detail::ErrorDetail;
@@ -90,30 +92,24 @@ pub struct AppState {
     pub console: broadcast::Sender<ConsoleEvent>,
     /// Exports of full results to CSV files (`exports.rs`).
     pub exports: Arc<Exports>,
-    /// Cache of the copies of the remote databases, one folder per user
-    /// (`connections::load_target`).
-    locations: Arc<PathBuf>,
+    /// Folders the sources read and write (`connections::load_target`).
+    sources: Arc<SourceFolders>,
 }
 
 /// Folders of the data folder the server writes into.
 pub struct Folders {
     /// Exports of full results (`exports::FOLDER`).
     pub exports: PathBuf,
-    /// Cache of the copies of the remote databases (`LOCATIONS_FOLDER`).
-    pub locations: PathBuf,
+    /// Folders the sources read and write.
+    pub sources: SourceFolders,
 }
-
-/// Folder of the cache of the remote databases, in the data folder.
-const LOCATIONS_FOLDER: [&str; 2] = ["cache", "locations"];
 
 impl Folders {
     /// Folders of the data folder `data_dir`.
     pub fn of(data_dir: &std::path::Path) -> Self {
         Self {
             exports: data_dir.join(exports::FOLDER),
-            locations: LOCATIONS_FOLDER
-                .iter()
-                .fold(data_dir.to_path_buf(), |path, part| path.join(part)),
+            sources: SourceFolders::of(data_dir),
         }
     }
 
@@ -136,13 +132,13 @@ impl AppState {
             sessions: Arc::default(),
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
-            locations: Arc::new(folders.locations),
+            sources: Arc::new(folders.sources),
         }
     }
 
-    /// Folder of the cache of the remote databases (`Folders::locations`).
-    pub fn locations(&self) -> Arc<PathBuf> {
-        Arc::clone(&self.locations)
+    /// Folders the sources read and write (`Folders::sources`).
+    pub fn sources(&self) -> Arc<SourceFolders> {
+        Arc::clone(&self.sources)
     }
 
     /// Internal database, for the console's writer: it must not write to the
@@ -387,10 +383,10 @@ async fn query_socket(
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     let user_id = user.id;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, read_only, name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &locations)?;
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
             let read_only = settings::load(db, user_id)?.read_only_session;
             let name = connections::name_of(db, user_id, id)?;
             Ok::<_, ApiError>((target, read_only, name))
@@ -455,10 +451,10 @@ async fn editor_session(
         .ok_or(ApiError::NotFound)?
         .ok_or(ApiError::BadRequest(ErrorDetail::NoConnection))?;
     let chosen = chosen_namespace(query.namespace.as_deref())?;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, minutes, read_only, name, saved_namespace) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, connection_id, &locations)?;
+            let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let minutes = connections::session_timeout(db, user_id, connection_id)?;
             let read_only = settings::load(db, user_id)?.read_only_session;
             let name = connections::name_of(db, user_id, connection_id)?;
@@ -721,9 +717,9 @@ async fn probe_settings(
 ) -> Result<Json<SourceInfo>, ApiError> {
     let user_id = user.id;
     let name = request.connection.name.clone();
-    let locations = state.locations();
+    let folders = state.sources();
     let target = state
-        .with_db(move |db, key| connections::probe_target(db, key, user_id, request, &locations))
+        .with_db(move |db, key| connections::probe_target(db, key, user_id, request, &folders))
         .await?
         .ok_or(ApiError::NotFound)?;
 
@@ -739,10 +735,10 @@ async fn probe_connection(
     Path(id): Path<i64>,
 ) -> Result<Json<SourceInfo>, ApiError> {
     let user_id = user.id;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &locations)?;
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
             let name = connections::name_of(db, user_id, id)?;
             Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
         })

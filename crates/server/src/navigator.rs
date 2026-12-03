@@ -106,10 +106,10 @@ async fn stream_catalog(
     Query(query): Query<CatalogQuery>,
 ) -> Result<Response, ApiError> {
     let user_id = user.id;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &locations)?;
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
             let name = connections::name_of(db, user_id, id)?;
             Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
         })

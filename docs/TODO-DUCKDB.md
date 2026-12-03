@@ -181,7 +181,7 @@ Nothing visible changes.
 - ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
 - ⬜ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44); a change of the allowed folders opens the instance again (decision 43)
 - ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
-- ⬜ Folders of the extensions and of the secrets in the data folder
+- ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
 - ⬜ Import of a remote database into a local file, for both engines (decision 35)
 

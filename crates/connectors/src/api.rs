@@ -168,6 +168,9 @@ pub struct FilesAccess {
     /// Folder of the extensions, in the data folder; `None`, the folder the
     /// engine takes by default.
     pub extensions_dir: Option<PathBuf>,
+    /// Folder of the secrets the engine keeps (`CREATE PERSISTENT SECRET`),
+    /// in the data folder; `None`, the folder the engine takes by default.
+    pub secrets_dir: Option<PathBuf>,
     /// Folders the statements reach (`read_csv`, `COPY ... TO`,
     /// `ATTACH`...), besides the files of the databases of the source;
     /// `None`, every file Prisme reaches (switch **Dossiers autorisés** off).
