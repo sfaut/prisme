@@ -30,6 +30,7 @@ Architecture:
 19. Connectors through **traits and a registry**, no dispatch enum.
 20. Settings of an engine in **columns and tables** of the internal database, with their `CHECK`s; reference tables `engines`, `flavors`, `schemes`.
 21. Catalog of the navigator in **namespaces of variable depth** and **open kinds of objects**, labels given by the engine.
+22. CSV files are read by a module `csv` of Prisme (`CREATE VIRTUAL TABLE temp.t USING csv(filename = 'D:\data\t.csv', header = yes)`), every value as text (rule 6), adapted from the module `csvtab` of `rusqlite`. With **Dossiers autorisés**, the module checks the path of the file against the allowed folders and the files of the connection each time a table opens: when it is created, and when a table kept in a database file is read, described or dropped, wherever it was written. The alternative, the module of `rusqlite` as it is with a check of the text of `CREATE VIRTUAL TABLE` by Prisme, was set aside: it leaves unchecked the tables kept in a file written by another tool or a session without the restriction, and the module of `rusqlite` stops the process on `USING CSV` in capitals (a `debug_assert` in a function that cannot unwind). It can come back if the module of `rusqlite` gains a hook on the path; a table kept in a file out of the allowed folders is then dropped from a session without the restriction, as today.
 
 ## Contracts
 

@@ -321,7 +321,7 @@ impl FileDatabases for DuckdbConnection {
     /// access off, for the life of the instance: DuckDB changes neither
     /// once it is off (`docs/TODO-DUCKDB.md`, decision 43). An instance
     /// another session restricted is left as it is.
-    fn restrict(&self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
+    fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
         let Some(folders) = &access.allowed_folders else {
             return Ok(());
         };

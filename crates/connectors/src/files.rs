@@ -16,7 +16,7 @@
 //! (`session`).
 
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
@@ -175,13 +175,13 @@ pub trait FileDatabases {
 
     /// Restricts the files its statements reach to the allowed folders of
     /// `access` and to `files`, those of its databases, once they are
-    /// attached: an engine whose statements read no other file does
-    /// nothing.
+    /// attached (`Reach`); with no allowed folders, sets what reads files
+    /// without a restriction.
     ///
     /// # Errors
     ///
     /// Fails if the library refuses the restriction.
-    fn restrict(&self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError>;
+    fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError>;
 
     /// Copies the database `name` into the file at `path`, reserved by
     /// `reserve`.
@@ -190,6 +190,42 @@ pub trait FileDatabases {
     ///
     /// Fails if the copy fails; the file is then removed.
     fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError>;
+}
+
+/// Files the statements of a restricted session reach: those of the
+/// allowed folders, and those of its databases.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Reach {
+    /// Allowed folders: every file under them.
+    pub folders: Vec<PathBuf>,
+    /// Files of the databases of the source, wherever they are.
+    pub files: Vec<PathBuf>,
+}
+
+impl Reach {
+    /// What the statements of a session reach with `access`, the files of
+    /// its databases being `files`; `None` when the source restricts
+    /// nothing.
+    pub fn of(access: &FilesAccess, files: &[PathBuf]) -> Option<Self> {
+        access.allowed_folders.as_ref().map(|folders| Self {
+            folders: folders.clone(),
+            files: files.to_vec(),
+        })
+    }
+
+    /// Is the file at `path` reached: an absolute path, without `..`, one
+    /// of the files or under an allowed folder? A `.` inside the path is
+    /// dropped by its components; the others are compared as written: a
+    /// path written otherwise (another case, a short name, `\\?\`) is
+    /// refused.
+    pub fn allows(&self, path: &Path) -> bool {
+        path.is_absolute()
+            && !path
+                .components()
+                .any(|component| component == Component::ParentDir)
+            && (self.files.iter().any(|file| file == path)
+                || self.folders.iter().any(|folder| path.starts_with(folder)))
+    }
 }
 
 /// Catalog read on a connection of a library that blocks: the counterpart
@@ -515,6 +551,27 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reaches_the_allowed_folders_and_the_files_of_its_databases() {
+        let root = if cfg!(windows) { "D:\\" } else { "/" };
+        let path = |rest: &str| PathBuf::from(format!("{root}{rest}"));
+        let access = FilesAccess {
+            allowed_folders: Some(vec![path("data")]),
+            ..FilesAccess::default()
+        };
+        assert_eq!(Reach::of(&FilesAccess::default(), &[]), None);
+        let reach = Reach::of(&access, &[path("shop/main.db")]).unwrap();
+        for reached in ["data/t.csv", "data/2026/t.csv", "shop/main.db"] {
+            assert!(reach.allows(&path(reached)), "{reached}");
+        }
+        for refused in ["database/t.csv", "shop/other.db", "data/../shop/other.db"] {
+            assert!(!reach.allows(&path(refused)), "{refused}");
+        }
+        assert!(!reach.allows(Path::new("data/t.csv")));
+        // `.` inside a path names the same file.
+        assert!(reach.allows(&path("data/./t.csv")));
+    }
 
     fn open(alias: &str, scheme: Scheme, address: &str) -> DatabaseState {
         DatabaseState {

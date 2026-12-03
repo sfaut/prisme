@@ -11,6 +11,8 @@ license.workspace = true
 # feature `duckdb`, as its first build is long. In beta: pinned, reviewed with
 # each version of DuckDB.
 duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"], optional = true }
+# Reader of the CSV files of the module `csv` of SQLite (sqlite/csv_table.rs).
+csv = "1.4.0"
 # Boxed futures of the contracts of the connectors (api.rs), behind `dyn`.
 futures-util = "0.3.34"
 # Dates of the web servers (`Last-Modified`), read by the provider of the web files (location/http.rs).
@@ -20,8 +22,9 @@ mysql_async = "0.37.1"
 prisme-dialects = { path = "../dialects" }
 # Driver of SQLite, the library compiled in (`bundled`), at the version of the
 # internal database of the server (a single libsqlite3-sys): declared types
-# and origins of the columns of a result, copy of a database into a file.
-rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_decltype", "column_metadata"] }
+# and origins of the columns of a result, copy of a database into a file,
+# the module `csv` (`vtab`).
+rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_decltype", "column_metadata", "vtab"] }
 # Client of the web files (location/http.rs), TLS by rustls: nothing to install on the system.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 secrecy = "0.10.3"

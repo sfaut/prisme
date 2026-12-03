@@ -24,6 +24,7 @@
 //! measured by `bench/sqlite` (`docs/SQL-COMPARISON.md`, section 6).
 
 mod catalog;
+mod csv_table;
 mod databases;
 mod driver;
 mod failure;

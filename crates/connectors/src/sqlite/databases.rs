@@ -13,6 +13,10 @@
 //! database in memory in `memdb`. A database that cannot be attached is left out, its state
 //! telling why; the main database is the only one whose failure fails the
 //! opening.
+//!
+//! Once its databases are attached, the connection registers the module
+//! `csv` (`csv_table.rs`, `restrict`), which reads only the files of
+//! `Reach` for a source with allowed folders.
 
 use std::path::{Path, PathBuf};
 
@@ -22,7 +26,7 @@ use rusqlite::{Connection, OpenFlags};
 use super::MAIN_SCHEMA;
 use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
-use crate::files::{FileDatabases, Planned};
+use crate::files::{FileDatabases, Planned, Reach};
 use crate::location::Local;
 use crate::sql_log::{self, traced_blocking};
 
@@ -190,9 +194,10 @@ impl FileDatabases for Connection {
         Ok(detach(self, name)?)
     }
 
-    /// Nothing to restrict: the statements of SQLite read no file but the
-    /// databases it attaches.
-    fn restrict(&self, _access: &FilesAccess, _files: &[PathBuf]) -> Result<(), ConnectorError> {
+    /// Registers the module `csv`, its files limited to the reach of the
+    /// session.
+    fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
+        super::csv_table::register(self, Reach::of(access, files))?;
         Ok(())
     }
 
