@@ -29,6 +29,8 @@ pub fn memory_connection() -> NewConnection {
         engine: Engine::Sqlite,
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: true,
+            allowed_folders: Vec::new(),
             databases: vec![NewFileDatabase {
                 alias: "main".to_string(),
                 location: ":memory:".to_string(),
@@ -55,6 +57,8 @@ pub fn files_connection(folder: &Path) -> NewConnection {
         name: "files".to_string(),
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: true,
+            allowed_folders: Vec::new(),
             databases: vec![
                 database("main", main.to_string_lossy().into_owned()),
                 database("scratch", ":memory:".to_string()),

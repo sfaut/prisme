@@ -59,6 +59,8 @@ function savedFiles(): ConnectionSummary {
         { alias: 'brouillon', location: { scheme: 'memory', address: '' } },
       ],
       optimize: true,
+      allowed_folders_only: true,
+      allowed_folders: ['D:\\data'],
     },
     init_sql: 'PRAGMA foreign_keys = ON;',
     session_timeout_minutes: 5,
@@ -124,6 +126,9 @@ describe('connectionForm', () => {
     expect(form.optimize).toBe(true)
     expect(isChanged(form, savedFiles())).toBe(false)
     expect(isChanged({ ...form, optimize: false }, savedFiles())).toBe(true)
+    expect(isChanged({ ...form, allowed_folders: ['D:\\data'] }, savedFiles())).toBe(false)
+    expect(isChanged({ ...form, allowed_folders: ['D:\\other'] }, savedFiles())).toBe(true)
+    expect(isChanged({ ...form, allowed_folders_only: false }, savedFiles())).toBe(true)
     form.databases[1]!.alias = 'refs'
     expect(isChanged(form, savedFiles())).toBe(true)
     form.databases[1]!.alias = 'ref'
@@ -159,6 +164,8 @@ describe('connectionForm', () => {
           { alias: 'stats', location: 'D:\\data\\stats.db', create: true },
         ],
         optimize: true,
+        allowed_folders_only: true,
+        allowed_folders: ['D:\\data'],
       },
       init_sql: 'PRAGMA foreign_keys = ON;',
       session_timeout_minutes: 5,

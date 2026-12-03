@@ -15,4 +15,13 @@ export type NewFilesSettings = {
    * files when it opens (`PRAGMA optimize`)? Absent: no.
    */
   optimize?: boolean;
+  /**
+   * Do the statements reach only the allowed folders and the files of
+   * the databases (switch **Dossiers autorisés**, DuckDB)? Absent: yes.
+   */
+  allowed_folders_only?: boolean;
+  /**
+   * Folders the statements reach (DuckDB), absolute paths. Absent: none.
+   */
+  allowed_folders?: Array<string>;
 };

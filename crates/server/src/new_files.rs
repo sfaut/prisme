@@ -72,6 +72,8 @@ mod tests {
             engine: Engine::Sqlite,
             settings: NewSettings::Files(NewFilesSettings {
                 optimize: false,
+                allowed_folders_only: true,
+                allowed_folders: Vec::new(),
                 databases: vec![
                     NewFileDatabase {
                         alias: "main".to_string(),

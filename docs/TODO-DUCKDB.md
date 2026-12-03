@@ -174,12 +174,13 @@ Nothing visible changes.
 ## 5. Server, DuckDB part
 
 - ✅ Migration of `engines` and `flavors` (0052)
-- ⬜ Migration: `write_kinds` (`allowed_folders`; the kinds of the statements came with the classification, migrations 0050 and 0051), allowed folders of a connection (comments, lengths, `CHECK`s)
+- ✅ Migration of the allowed folders of a connection (0053): `allowed_folders_only` in `connection_file_options`, on by default, and the table `connection_allowed_folders`; no kind of write, the switch **Dossiers autorisés** being a setting of the connection (decision 43); the kinds of the statements came with the classification (0050, 0051)
 - ✅ `dialect_of`
 - ⬜ Validation of the connections by engine
 - ⬜ Name of the main database asked to the engine, in place of `FilesRules::main_name` (decision 39)
 - ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
-- ⬜ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44); a change of the allowed folders opens the instance again (decision 43)
+- ✅ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44), saved, read and checked by the server (absolute paths, each one once), kept by the form of the interface when a connection changes
+- ⬜ A change of the allowed folders opens the instance again (decision 43)
 - ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
 - ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL

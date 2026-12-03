@@ -49,6 +49,7 @@ const FIELD_LABELS: Record<Field, string> = {
   remote_max_mebibytes: 'Taille la plus grande',
   remote_cache_days: 'Copies inutilisées',
   alias: 'Schéma',
+  allowed_folder: 'Dossier autorisé',
 }
 
 /**
@@ -242,6 +243,10 @@ export function describe(detail: ErrorDetail): string {
       return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
     case 'location':
       return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
+    case 'relative_folder':
+      return `Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`
+    case 'duplicate_folder':
+      return `Le dossier autorisé « ${detail.folder} » est donné deux fois.`
     case 'init_sql_not_understood':
       return `À la connexion : Prisme ne comprend pas la requête « ${detail.statement} ».`
     case 'init_sql_global_setting':

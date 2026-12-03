@@ -107,6 +107,20 @@ export type ErrorDetail =
     error: LocationError;
   }
   | {
+    "code": "relative_folder";
+    /**
+     * Folder refused.
+     */
+    folder: string;
+  }
+  | {
+    "code": "duplicate_folder";
+    /**
+     * Folder given twice.
+     */
+    folder: string;
+  }
+  | {
     "code": "init_sql_not_understood";
     /**
      * Query refused.

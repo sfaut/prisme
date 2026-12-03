@@ -23,9 +23,11 @@
 //! saved connection does not change.
 //!
 //! The databases of a source held in files are in `connection_files`, the
-//! main one first, the options of the whole connection in
-//! `connection_file_options` (`optimize`, without a row: the default): each at a location typed by the user (`Location::parse`),
-//! under a name of schema. Their remote copies go into the cache of their
+//! main one first, each at a location typed by the user (`Location::parse`),
+//! under a name of schema; the options of the whole connection in
+//! `connection_file_options` (`optimize`, `allowed_folders_only`, without a
+//! row: the defaults), and its allowed folders in
+//! `connection_allowed_folders`. Their remote copies go into the cache of their
 //! user (`cache/locations/<user>` in the data folder), read within the
 //! limits of their preferences (`settings::remote_limits`).
 
@@ -68,6 +70,10 @@ const DATABASE_NAME_MAX_LENGTH: usize = 64;
 /// Maximum length of the name of a schema of a source held in files, in
 /// characters (`connection_files`).
 const ALIAS_MAX_LENGTH: usize = 64;
+
+/// Maximum length of the path of an allowed folder, in characters
+/// (`connection_allowed_folders`).
+const FOLDER_MAX_LENGTH: usize = 2048;
 
 /// Maximum length of the on-connect queries, in characters.
 const INIT_SQL_MAX_LENGTH: usize = 4000;
@@ -141,6 +147,20 @@ pub struct NewFilesSettings {
     #[serde(default)]
     #[ts(optional, as = "Option<bool>")]
     pub optimize: bool,
+    /// Do the statements reach only the allowed folders and the files of
+    /// the databases (switch **Dossiers autorisés**, DuckDB)? Absent: yes.
+    #[serde(default = "yes")]
+    #[ts(optional, as = "Option<bool>")]
+    pub allowed_folders_only: bool,
+    /// Folders the statements reach (DuckDB), absolute paths. Absent: none.
+    #[serde(default)]
+    #[ts(optional, as = "Option<Vec<String>>")]
+    pub allowed_folders: Vec<String>,
+}
+
+/// `true`, the value of an option on by default.
+fn yes() -> bool {
+    true
 }
 
 /// Database of a source held in files, as typed by the user.
@@ -247,6 +267,11 @@ pub struct SavedFilesSettings {
     /// Does each session refresh the statistics of the query planner of the
     /// files when it opens (`PRAGMA optimize`)?
     pub optimize: bool,
+    /// Do the statements reach only the allowed folders and the files of
+    /// the databases (DuckDB)?
+    pub allowed_folders_only: bool,
+    /// Folders the statements reach (DuckDB), in their order.
+    pub allowed_folders: Vec<String>,
 }
 
 /// Saved settings of a server, without its password.
@@ -309,6 +334,7 @@ impl NewConnection {
             NewSettings::Server(server) => server.validate()?,
             NewSettings::Files(files) => {
                 files.databases(self.engine)?;
+                files.folders()?;
             }
         }
         check_length(Field::InitSql, &self.init_sql, 0, INIT_SQL_MAX_LENGTH)?;
@@ -367,6 +393,33 @@ pub fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError> {
 }
 
 impl NewFilesSettings {
+    /// Allowed folders of the settings, trimmed, checked with the same
+    /// limits as `connection_allowed_folders`: absolute paths, each one
+    /// once.
+    pub fn folders(&self) -> Result<Vec<String>, ConnectionsError> {
+        let mut read: Vec<String> = Vec::with_capacity(self.allowed_folders.len());
+        for folder in &self.allowed_folders {
+            let folder = folder.trim();
+            check_length(Field::AllowedFolder, folder, 1, FOLDER_MAX_LENGTH)?;
+            let detail = if !Path::new(folder).is_absolute() {
+                Some(ErrorDetail::RelativeFolder {
+                    folder: folder.to_string(),
+                })
+            } else if read.iter().any(|other| other == folder) {
+                Some(ErrorDetail::DuplicateFolder {
+                    folder: folder.to_string(),
+                })
+            } else {
+                None
+            };
+            if let Some(detail) = detail {
+                return Err(ConnectionsError::Invalid(detail));
+            }
+            read.push(folder.to_string());
+        }
+        Ok(read)
+    }
+
     /// Databases of the settings for the engine `engine`, checked by its
     /// rules and with the same limits as `connection_files`, each with its
     /// location read; `create` asked only for a file.
@@ -635,24 +688,59 @@ fn insert_files(
         )?;
     }
     db.execute(
-        "INSERT INTO connection_file_options (connection_id, optimize) VALUES (?1, ?2)
-         ON CONFLICT (connection_id) DO UPDATE SET optimize = excluded.optimize",
-        params![id, files.optimize],
+        "INSERT INTO connection_file_options (connection_id, optimize, allowed_folders_only)
+         VALUES (?1, ?2, ?3)
+         ON CONFLICT (connection_id) DO UPDATE
+         SET optimize = excluded.optimize, allowed_folders_only = excluded.allowed_folders_only",
+        params![id, files.optimize, files.allowed_folders_only],
     )?;
+    db.execute(
+        "DELETE FROM connection_allowed_folders WHERE connection_id = ?1",
+        params![id],
+    )?;
+    for (position, folder) in files.folders()?.into_iter().enumerate() {
+        db.execute(
+            "INSERT INTO connection_allowed_folders (connection_id, position, path)
+             VALUES (?1, ?2, ?3)",
+            params![id, u32::try_from(position).unwrap_or(u32::MAX), folder],
+        )?;
+    }
     Ok(())
 }
 
-/// Does connection `id` refresh the statistics of its files when a session
-/// opens? No when it has no options saved.
-fn optimize_of(db: &Connection, id: i64) -> rusqlite::Result<bool> {
-    Ok(db
+/// Options of a connection held in files, as saved.
+struct FileOptions {
+    /// Does a session refresh the statistics of its files when it opens?
+    optimize: bool,
+    /// Do the statements reach only the allowed folders?
+    allowed_folders_only: bool,
+    /// Allowed folders, in their order.
+    allowed_folders: Vec<String>,
+}
+
+/// Options of connection `id`, held in files; the defaults when it has
+/// none saved: no refresh of the statistics, the allowed folders only.
+fn file_options_of(db: &Connection, id: i64) -> rusqlite::Result<FileOptions> {
+    let (optimize, allowed_folders_only) = db
         .query_row(
-            "SELECT optimize FROM connection_file_options WHERE connection_id = ?1",
+            "SELECT optimize, allowed_folders_only FROM connection_file_options
+             WHERE connection_id = ?1",
             params![id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?
-        .unwrap_or(false))
+        .unwrap_or((false, true));
+    let mut statement = db.prepare(
+        "SELECT path FROM connection_allowed_folders WHERE connection_id = ?1 ORDER BY position",
+    )?;
+    let allowed_folders = statement
+        .query_map(params![id], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(FileOptions {
+        optimize,
+        allowed_folders_only,
+        allowed_folders,
+    })
 }
 
 /// Adds `database` after the databases of connection `id` of user
@@ -842,10 +930,9 @@ pub fn list(db: &Connection, user_id: i64) -> Result<Vec<ConnectionSummary>, Con
     let mut statement = db.prepare(
         "SELECT c.id, c.name, c.engine, s.host, s.port, s.username, s.database_name, c.init_sql,
                 c.session_timeout_minutes, c.show_system_schemas, p.flavor, p.version,
-                p.connected_at, c.created_at, COALESCE(o.optimize, 0)
+                p.connected_at, c.created_at
          FROM connections c
          LEFT JOIN connection_servers s ON s.connection_id = c.id
-         LEFT JOIN connection_file_options o ON o.connection_id = c.id
          LEFT JOIN connection_probes p ON p.connection_id = c.id
          WHERE c.user_id = ?1 ORDER BY c.name",
     )?;
@@ -871,10 +958,15 @@ pub fn list(db: &Connection, user_id: i64) -> Result<Vec<ConnectionSummary>, Con
                 username: row.get(5)?,
                 database_name: row.get(6)?,
             }),
-            Family::Files => SavedSettings::Files(SavedFilesSettings {
-                databases: files.remove(&id).unwrap_or_default(),
-                optimize: row.get(14)?,
-            }),
+            Family::Files => {
+                let options = file_options_of(db, id)?;
+                SavedSettings::Files(SavedFilesSettings {
+                    databases: files.remove(&id).unwrap_or_default(),
+                    optimize: options.optimize,
+                    allowed_folders_only: options.allowed_folders_only,
+                    allowed_folders: options.allowed_folders,
+                })
+            }
         };
         Ok(ConnectionSummary {
             id,
@@ -935,13 +1027,20 @@ fn remote_of(db: &Connection, user_id: i64, folders: &SourceFolders) -> rusqlite
     })
 }
 
-/// Files and extensions the statements of user `user_id` reach, in the
-/// folders `folders` (`docs/TODO-DUCKDB.md`, decisions 1, 3 and 44).
-fn access_of(user_id: i64, folders: &SourceFolders) -> FilesAccess {
+/// Files and extensions the statements of user `user_id` reach: the
+/// extensions and secrets in the folders `folders`, the allowed folders
+/// `allowed` only if `allowed_only` (`docs/TODO-DUCKDB.md`, decisions 1, 3,
+/// 43 and 44).
+fn access_of(
+    user_id: i64,
+    folders: &SourceFolders,
+    allowed_only: bool,
+    allowed: Vec<String>,
+) -> FilesAccess {
     FilesAccess {
         extensions_dir: Some(folders.extensions.clone()),
         secrets_dir: Some(folders.secrets.join(user_id.to_string())),
-        allowed_folders: None,
+        allowed_folders: allowed_only.then(|| allowed.into_iter().map(PathBuf::from).collect()),
     }
 }
 
@@ -991,14 +1090,22 @@ pub fn load_target(
                 database_name,
             })
         }
-        Family::Files => Settings::Files(FilesSettings {
-            databases: files_of(db, user_id, Some(id))?
-                .remove(&id)
-                .unwrap_or_default(),
-            remote: remote_of(db, user_id, folders)?,
-            optimize: optimize_of(db, id)?,
-            access: access_of(user_id, folders),
-        }),
+        Family::Files => {
+            let options = file_options_of(db, id)?;
+            Settings::Files(FilesSettings {
+                databases: files_of(db, user_id, Some(id))?
+                    .remove(&id)
+                    .unwrap_or_default(),
+                remote: remote_of(db, user_id, folders)?,
+                optimize: options.optimize,
+                access: access_of(
+                    user_id,
+                    folders,
+                    options.allowed_folders_only,
+                    options.allowed_folders,
+                ),
+            })
+        }
     };
     Ok(Some(Target {
         engine,
@@ -1107,7 +1214,12 @@ pub fn probe_target(
                 .collect(),
             remote: remote_of(db, user_id, folders)?,
             optimize: files.optimize,
-            access: access_of(user_id, folders),
+            access: access_of(
+                user_id,
+                folders,
+                files.allowed_folders_only,
+                files.folders()?,
+            ),
         }),
     };
     Ok(Some(Target {
@@ -1513,6 +1625,8 @@ mod tests {
             engine: Engine::Sqlite,
             settings: NewSettings::Files(NewFilesSettings {
                 optimize: false,
+                allowed_folders_only: true,
+                allowed_folders: Vec::new(),
                 databases: databases
                     .iter()
                     .map(|(schema, location)| NewFileDatabase {
@@ -1542,6 +1656,85 @@ mod tests {
             Err(ConnectionsError::Invalid(detail)) => detail,
             other => panic!("refusal expected: {other:?}"),
         }
+    }
+
+    #[test]
+    fn saves_the_allowed_folders() {
+        let db = store::open_in_memory();
+        let key = MasterKey::generate();
+        let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+        let folders = SourceFolders::of(Path::new(UNUSED));
+        let (data, exports) = (absolute("data"), absolute("exports"));
+        let mut connection = files_connection("files", &[("main", ":memory:")]);
+        let NewSettings::Files(files) = &mut connection.settings else {
+            unreachable!()
+        };
+        files.allowed_folders = vec![format!(" {data} "), exports.clone()];
+        let id = insert(&db, &key, user_id, &connection).unwrap();
+
+        let SavedSettings::Files(saved) = list(&db, user_id).unwrap().remove(0).settings else {
+            panic!("settings of files expected");
+        };
+        assert!(saved.allowed_folders_only);
+        assert_eq!(saved.allowed_folders, [data.clone(), exports.clone()]);
+        let Settings::Files(target) = load_target(&db, &key, user_id, id, &folders)
+            .unwrap()
+            .unwrap()
+            .settings
+        else {
+            panic!("settings of files expected");
+        };
+        assert_eq!(
+            target.access.allowed_folders,
+            Some(vec![PathBuf::from(&data), PathBuf::from(&exports)])
+        );
+        assert_eq!(
+            target.access.extensions_dir,
+            Some(folders.extensions.clone())
+        );
+
+        // Off, every file is reached: no folder is given to the connector.
+        let NewSettings::Files(files) = &mut connection.settings else {
+            unreachable!()
+        };
+        files.allowed_folders_only = false;
+        files.allowed_folders = vec![exports.clone()];
+        assert!(update(&db, &key, user_id, id, &connection).unwrap());
+        let SavedSettings::Files(saved) = list(&db, user_id).unwrap().remove(0).settings else {
+            panic!("settings of files expected");
+        };
+        assert!(!saved.allowed_folders_only);
+        assert_eq!(saved.allowed_folders, std::slice::from_ref(&exports));
+        let Settings::Files(target) = load_target(&db, &key, user_id, id, &folders)
+            .unwrap()
+            .unwrap()
+            .settings
+        else {
+            panic!("settings of files expected");
+        };
+        assert_eq!(target.access.allowed_folders, None);
+
+        // A relative path, a folder given twice: refused.
+        let NewSettings::Files(files) = &mut connection.settings else {
+            unreachable!()
+        };
+        files.allowed_folders = vec!["data".to_string()];
+        assert!(matches!(
+            connection.validate(),
+            Err(ConnectionsError::Invalid(
+                ErrorDetail::RelativeFolder { .. }
+            ))
+        ));
+        let NewSettings::Files(files) = &mut connection.settings else {
+            unreachable!()
+        };
+        files.allowed_folders = vec![exports.clone(), format!("{exports} ")];
+        assert!(matches!(
+            connection.validate(),
+            Err(ConnectionsError::Invalid(
+                ErrorDetail::DuplicateFolder { .. }
+            ))
+        ));
     }
 
     #[test]

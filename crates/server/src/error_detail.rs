@@ -66,6 +66,8 @@ pub enum Field {
     /// Alias of a database of a source held in files, its name in the
     /// sessions.
     Alias,
+    /// Folder the statements of a source held in files reach.
+    AllowedFolder,
 }
 
 impl fmt::Display for Field {
@@ -166,6 +168,18 @@ pub enum ErrorDetail {
         alias: String,
         /// Why the location is refused.
         error: LocationError,
+    },
+    /// An allowed folder given by a relative path.
+    #[error("allowed folder {folder}: an absolute path is expected")]
+    RelativeFolder {
+        /// Folder refused.
+        folder: String,
+    },
+    /// An allowed folder given twice in a connection.
+    #[error("allowed folder {folder}: given twice")]
+    DuplicateFolder {
+        /// Folder given twice.
+        folder: String,
     },
     /// A query of `init_sql` is not understood by Prisme.
     #[error("init_sql: \"{statement}\": query not understood by Prisme")]

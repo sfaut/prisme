@@ -112,6 +112,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!("../migrations/0050_write_kinds_call.sql")),
         M::up(include_str!("../migrations/0051_write_kinds_duckdb.sql")),
         M::up(include_str!("../migrations/0052_engine_duckdb.sql")),
+        M::up(include_str!(
+            "../migrations/0053_connection_allowed_folders.sql"
+        )),
     ])
 });
 

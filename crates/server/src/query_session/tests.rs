@@ -1134,6 +1134,8 @@ async fn the_parallel_queries_of_a_sqlite_session_see_its_attached_databases() {
         name: "files".to_string(),
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: true,
+            allowed_folders: Vec::new(),
             databases: vec![NewFileDatabase {
                 alias: "main".to_string(),
                 location: main.to_string_lossy().into_owned(),

@@ -84,6 +84,15 @@ export type ConnectionForm = Required<Omit<NewConnection, 'settings'>> &
      * of their query planner when it opens?
      */
     optimize: boolean
+    /**
+     * Do the statements reach only the allowed folders and the files of the
+     * databases (DuckDB)?
+     */
+    allowed_folders_only: boolean
+    /**
+     * Folders the statements reach (DuckDB), absolute paths.
+     */
+    allowed_folders: string[]
   }
 
 /**
@@ -125,6 +134,8 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     show_system_schemas: true,
     databases: [{ alias: '', origin: 'existing', location: '', saved: false, removed: false }],
     optimize: false,
+    allowed_folders_only: true,
+    allowed_folders: [],
   }
 }
 
@@ -165,6 +176,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
     show_system_schemas,
     databases,
     optimize: settings.family === 'files' ? settings.optimize : false,
+    allowed_folders_only: settings.family === 'files' ? settings.allowed_folders_only : true,
+    allowed_folders: settings.family === 'files' ? [...settings.allowed_folders] : [],
   }
 }
 
@@ -194,6 +207,8 @@ export function connectionOf(form: ConnectionForm): NewConnection {
           family: 'files',
           databases: form.databases.filter((database) => !database.removed).map(databaseOf),
           optimize: form.optimize,
+          allowed_folders_only: form.allowed_folders_only,
+          allowed_folders: form.allowed_folders,
         }
       : { family: 'server', host, port, username, password, database_name }
   return {
@@ -215,11 +230,19 @@ export function connectionOf(form: ConnectionForm): NewConnection {
  */
 export function isChanged(form: ConnectionForm, connection: ConnectionSummary): boolean {
   const saved = formOf(connection)
-  return (Object.keys(saved) as (keyof ConnectionForm)[]).some((key) =>
-    key === 'databases'
-      ? !sameDatabases(form.databases, saved.databases)
-      : form[key] !== saved[key],
-  )
+  return (Object.keys(saved) as (keyof ConnectionForm)[]).some((key) => {
+    switch (key) {
+      case 'databases':
+        return !sameDatabases(form.databases, saved.databases)
+      case 'allowed_folders':
+        return (
+          form.allowed_folders.length !== saved.allowed_folders.length ||
+          form.allowed_folders.some((folder, index) => folder !== saved.allowed_folders[index])
+        )
+      default:
+        return form[key] !== saved[key]
+    }
+  })
 }
 
 /**
