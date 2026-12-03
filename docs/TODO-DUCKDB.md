@@ -165,7 +165,7 @@ Nothing visible changes.
 - ✅ Settings at the opening: folder of the extensions, no automatic installation, neither `community` nor unsigned extensions (decision 1); allowed folders and the files of the databases, then the external access off, once the databases are attached (decision 43)
 - ✅ Catalog in two levels: catalogs, schemas, tables and views, details (columns, keys, indexes, triggers), comments, rows
 - ✅ `attach`, `detach`, `databases`, `backup`
-- ⬜ Copies of the cache named after the file of their URL, for both engines (decision 34)
+- ✅ Main database of DuckDB named after the file of its URL, its last segment or its host (decision 34): the name is given as the alias of its attachment, whatever the name of its copy in the cache, which stays the digest of its URL; SQLite keeps `main`
 - ✅ `Fixture` DuckDB in the contract suite: the 16 tests pass
 - ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
 - ⬜ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against `duckdb_functions()` and `duckdb_settings()` of the library, as `knows_every_pragma_of_the_library` for SQLite

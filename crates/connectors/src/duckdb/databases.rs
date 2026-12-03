@@ -30,23 +30,61 @@ use crate::location::{Local, Location, Scheme};
 /// Name of the main database in memory, as DuckDB names it.
 pub(super) const MEMORY: &str = "memory";
 
-/// Name of the catalog of the main database at `location`: the name of its
-/// file without extension (that of its URL for a remote file), `memory` in
-/// memory.
+/// Name of the catalog of the main database at `location`
+/// (`docs/TODO-DUCKDB.md`, decisions 10 and 34): the name of its file
+/// without extension, that of the file of its URL for a remote database,
+/// whatever the name of its copy in the cache; a URL whose path ends
+/// without a file name takes its last segment that is not empty, else the
+/// name of its host; `memory` in memory.
 pub(super) fn main_catalog(location: &Location) -> String {
-    if location.scheme == Scheme::Memory {
-        return MEMORY.to_string();
+    let stem = |file: &str| {
+        Path::new(file)
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+            .filter(|stem| !stem.is_empty())
+    };
+    let name = match location.scheme {
+        Scheme::Memory => None,
+        Scheme::File => location
+            .address
+            .rsplit(['/', '\\'])
+            .find(|segment| !segment.is_empty())
+            .and_then(stem),
+        Scheme::Http | Scheme::Https => url::Url::parse(&location.address).ok().and_then(|url| {
+            let last = url
+                .path_segments()
+                .and_then(|mut segments| segments.rfind(|segment| !segment.is_empty()))
+                .map(decoded);
+            last.as_deref()
+                .and_then(stem)
+                .or_else(|| url.host_str().map(str::to_string))
+        }),
+    };
+    name.unwrap_or_else(|| MEMORY.to_string())
+}
+
+/// `segment` of the path of a URL, its escapes (`%C3%A9`) decoded.
+fn decoded(segment: &str) -> String {
+    let bytes = segment.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        let escaped = (bytes[index] == b'%')
+            .then(|| segment.get(index + 1..index + 3))
+            .flatten()
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        match escaped {
+            Some(byte) => {
+                out.push(byte);
+                index += 3;
+            }
+            None => {
+                out.push(bytes[index]);
+                index += 1;
+            }
+        }
     }
-    let address = location
-        .address
-        .split(['?', '#'])
-        .next()
-        .unwrap_or_default();
-    let file = address.rsplit(['/', '\\']).next().unwrap_or_default();
-    match Path::new(file).file_stem() {
-        Some(stem) if !stem.is_empty() => stem.to_string_lossy().into_owned(),
-        _ => MEMORY.to_string(),
-    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// Where the library opens the local form `local`.
@@ -407,6 +445,25 @@ mod tests {
                 "https://example.com/files/stock.duckdb?v=2"
             )),
             "stock"
+        );
+        assert_eq!(
+            main_catalog(&location(Scheme::Https, "https://example.com/data/sales/")),
+            "sales"
+        );
+        assert_eq!(
+            main_catalog(&location(Scheme::Http, "http://example.com/")),
+            "example.com"
+        );
+        assert_eq!(
+            main_catalog(&location(
+                Scheme::Https,
+                "https://example.com/caf%C3%A9.duckdb"
+            )),
+            "café"
+        );
+        assert_eq!(
+            main_catalog(&location(Scheme::Https, "https://example.com/a&b=c.duckdb")),
+            "a&b=c"
         );
     }
 }
