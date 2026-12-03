@@ -701,7 +701,7 @@ Files:
 
 Names of the catalogs:
 
-- The catalog of a file is named after the file without its extension (`shop.duckdb` gives `shop`), that of a database in memory `memory`; the current schema is `main`. `duckdb_databases()` also lists `system` and `temp` (`internal` true).
+- The catalog of a file is named after the name of the file up to its first dot, its leading dots skipped (`shop.duckdb` and `shop.v2.duckdb` give `shop`, `.hidden.duckdb` gives `hidden`); a file named `main`, `temp` or `system`, whatever its case, gives that name followed by `_db` (`main.duckdb` gives `main_db`, `Temp.x.duckdb` gives `Temp_db`), and `memory.duckdb` gives `memory` (measured on 2026-12-03, DuckDB 2.0.1, through `duckdb-neo`). A database in memory is named `memory`; the current schema is `main`. `duckdb_databases()` also lists `system` and `temp` (`internal` true).
 - `main`, `system` and `temp` are reserved names ("cannot be used because it is a reserved name"); `memory` is taken by the database in memory. An alias can hold a space (quoted). Two aliases that differ by their case collide: names of catalogs are compared without their case.
 - The current database cannot be detached ("it is the default database", `USE` another first).
 - Nested schemas (2.0): `CREATE SCHEMA finance.reports` creates `reports` in `finance`; `duckdb_schemas()` gives its parent (`parent_schema`).
@@ -831,6 +831,7 @@ Folders allowed, external access off and the configuration locked (`SET allowed_
 - `allowed_directories` also holds the folder of the temporary files of the database (`<file>.tmp/`), added by DuckDB.
 - Once locked, every setting is refused ("the configuration has been locked"), those of a session too (`TimeZone`, `Calendar`, `default_collation`, `errors_as_json`, `enable_progress_bar`, `explain_output`, `profiling_mode`, `preserve_insertion_order`, `arrow_lossless_conversion`...), but `search_path`, `schema` and the variables (`SET VARIABLE`); `INSTALL` fails as it writes outside the allowed folders. A setting made before the lock stays. `duckdb_settings()` gives 147 settings of scope `GLOBAL` and 17 `LOCAL`.
 - `allowed_directories` given at the opening (`Config::with`) is refused, as a list or as a path: it is set by `SET` once the instance is open.
+- Without the lock, the external access off cannot be turned on again ("Cannot enable external access while database is running"), nor `allowed_directories` changed ("Cannot change allowed_directories when enable_external_access is disabled"); `SET SESSION enable_external_access` is refused, the setting being global only (measured on 2026-12-03, DuckDB 2.0.1, through `duckdb-neo`). A new instance starts with `extension_directory` empty and `autoinstall_known_extensions`, `autoload_known_extensions` true.
 
 Extensions:
 
@@ -927,7 +928,11 @@ Errors: each one carries a code besides its message, which keeps the type DuckDB
 
 `SELECT 1 / 0::INTEGER` is no error: its value is `NULL`.
 
-Instances (an `Environment` holds the instances of the process):
+Instances (an `Environment` holds the instances of the process), measured on 2026-12-02 and 2026-12-03:
+
+- two connections of one instance that update the same row, each in its transaction: the second `UPDATE` fails at once ("TransactionContext Error: Conflict on update!"), its transaction then aborted, and its `COMMIT` rolls it back; the first one commits;
+- `SET threads = 3` on a connection is seen by the others (scope `GLOBAL`); `SET TimeZone = 'UTC'` on a connection leaves the others in their time zone;
+- an open database tells no mode of journal: DuckDB always writes a WAL (`<file>.wal`), checkpointed by itself past `checkpoint_threshold` (16 MiB by default); `pragma_database_size()` gives its size (`wal_size`);
 
 - two connections of one instance see the tables of each other;
 - the main catalog is named `memory` in memory, after its file without extension for a file (`neo_shop`), or after the alias it is attached under (`AttachBuilder::alias`, `shop`);

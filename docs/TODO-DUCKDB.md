@@ -84,6 +84,7 @@ Settled on 2026-12-03, with the connector (step 4):
 42. **Key of an instance**: one instance of the process holds a file (`docs/SQL-COMPARISON.md`, section 7), so the instance of a main database held in a file is that of its file and mode, whatever the session; that of a main database in memory is that of the key of the session (`OpenOptions::session_key`), private to one editor until the server gives a key per connection (step 5), which decision 8 asks for.
 43. **Allowed folders, a setting of the connection**: DuckDB changes neither `enable_external_access` once it is off ("Cannot enable external access while database is running") nor `allowed_directories` then, and both are global to the instance (measured on 2026-12-03, DuckDB 2.0.1). **Dossiers autorisés** is therefore a setting of the connection, set when its instance opens, after its databases are attached: the allowed folders, and the files of its databases, are all its statements reach. Changing it opens the instance again, for every editor of the file. It amends decision 2, which made it a switch of the session.
 44. **What the server gives the connector**: the folder of the extensions, one for the application in the data folder, and the allowed folders of the connection, in the settings of its files (`FilesSettings::access`); the server fills them at step 5, and gives none until then (the folder DuckDB takes by default, every file reachable).
+45. **Name of the main catalog of a file**: the name DuckDB gives it, up to the first dot of the name of its file, `_db` added to `main`, `temp` and `system` (`main.duckdb` gives `main_db`; `docs/SQL-COMPARISON.md`, section 7). It amends decision 34, which took the name without its extension (`sales.2026.duckdb` gave `sales.2026`, now `sales`).
 
 ## Contracts
 
@@ -233,6 +234,5 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-- The state of an open DuckDB database (`DatabaseStatus::Open`): what DuckDB tells in place of the journal of SQLite (`journal_mode`), to measure at step 4; the field stays as it is until then.
-- A main database whose file is named `main.duckdb`: its catalog name, to measure at step 4.
-- Conflicts of writes between the editors of one instance (optimistic concurrency of DuckDB), and the settings of scope `GLOBAL` changed by one editor for all: to measure at step 4.
+- The state of an open DuckDB database (`DatabaseStatus::Open`): DuckDB has no mode of journal, it always writes a WAL (measured on 2026-12-03); `journal_mode` stays empty for DuckDB, to settle at step 6 (show the size of the WAL, or nothing).
+- Conflicts of writes between the editors of one instance: DuckDB refuses the second write of a row at once ("Conflict on update!") and aborts its transaction; the settings of scope `GLOBAL` (`threads`) are shared by the editors, `TimeZone` stays per connection (measured on 2026-12-03). What the interface tells of it, at step 6.

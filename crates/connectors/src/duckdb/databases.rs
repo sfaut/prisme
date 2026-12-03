@@ -30,34 +30,53 @@ use crate::location::{Local, Location, Scheme};
 /// Name of the main database in memory, as DuckDB names it.
 pub(super) const MEMORY: &str = "memory";
 
+/// Names DuckDB keeps for itself, which it suffixes with `_db` when a file
+/// bears one, whatever its case (measured on 2026-12-03, DuckDB 2.0.1).
+const KEPT_NAMES: [&str; 3] = ["main", "temp", "system"];
+
+/// Name DuckDB gives the database of the file `file`: its name up to its
+/// first dot, its leading dots skipped (`shop.v2.duckdb` gives `shop`,
+/// `.hidden.duckdb` gives `hidden`), `main.duckdb` giving `main_db`.
+fn database_name(file: &str) -> Option<String> {
+    file.split('.')
+        .find(|piece| !piece.is_empty())
+        .map(unreserved)
+}
+
+/// `name`, suffixed with `_db` when DuckDB keeps it for itself.
+fn unreserved(name: &str) -> String {
+    if KEPT_NAMES
+        .iter()
+        .any(|kept| kept.eq_ignore_ascii_case(name))
+    {
+        format!("{name}_db")
+    } else {
+        name.to_string()
+    }
+}
+
 /// Name of the catalog of the main database at `location`
-/// (`docs/TODO-DUCKDB.md`, decisions 10 and 34): the name of its file
-/// without extension, that of the file of its URL for a remote database,
-/// whatever the name of its copy in the cache; a URL whose path ends
-/// without a file name takes its last segment that is not empty, else the
-/// name of its host; `memory` in memory.
+/// (`docs/TODO-DUCKDB.md`, decisions 10, 34 and 45): the name DuckDB gives
+/// its file, that of the file of its URL for a remote database, whatever
+/// the name of its copy in the cache; a URL whose path ends without a file
+/// name takes its last segment that is not empty, else the name of its
+/// host; `memory` in memory.
 pub(super) fn main_catalog(location: &Location) -> String {
-    let stem = |file: &str| {
-        Path::new(file)
-            .file_stem()
-            .map(|stem| stem.to_string_lossy().into_owned())
-            .filter(|stem| !stem.is_empty())
-    };
     let name = match location.scheme {
         Scheme::Memory => None,
         Scheme::File => location
             .address
             .rsplit(['/', '\\'])
             .find(|segment| !segment.is_empty())
-            .and_then(stem),
+            .and_then(database_name),
         Scheme::Http | Scheme::Https => url::Url::parse(&location.address).ok().and_then(|url| {
             let last = url
                 .path_segments()
                 .and_then(|mut segments| segments.rfind(|segment| !segment.is_empty()))
                 .map(decoded);
             last.as_deref()
-                .and_then(stem)
-                .or_else(|| url.host_str().map(str::to_string))
+                .and_then(database_name)
+                .or_else(|| url.host_str().map(unreserved))
         }),
     };
     name.unwrap_or_else(|| MEMORY.to_string())
@@ -437,7 +456,7 @@ mod tests {
         );
         assert_eq!(
             main_catalog(&location(Scheme::File, "/data/sales.2026.duckdb")),
-            "sales.2026"
+            "sales"
         );
         assert_eq!(
             main_catalog(&location(
@@ -465,5 +484,17 @@ mod tests {
             main_catalog(&location(Scheme::Https, "https://example.com/a&b=c.duckdb")),
             "a&b=c"
         );
+        for (file, name) in [
+            ("main.duckdb", "main_db"),
+            ("Temp.x.duckdb", "Temp_db"),
+            ("SYSTEM.duckdb", "SYSTEM_db"),
+            ("memory.duckdb", "memory"),
+            (".hidden.duckdb", "hidden"),
+        ] {
+            assert_eq!(
+                main_catalog(&location(Scheme::File, &format!("/data/{file}"))),
+                name
+            );
+        }
     }
 }
