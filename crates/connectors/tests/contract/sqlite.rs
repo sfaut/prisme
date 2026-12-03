@@ -54,6 +54,7 @@ impl Fixture for Sqlite {
             settings: Settings::Files(FilesSettings {
                 databases: vec![file(MAIN_SCHEMA, &main), file(OTHER_SCHEMA, &other)],
                 optimize: false,
+                access: prisme_connectors::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: folder.path().join("cache"),
                     limits: RemoteLimits::default(),

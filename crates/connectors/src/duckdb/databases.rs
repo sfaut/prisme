@@ -14,7 +14,7 @@
 //! A database is copied into a new file by attaching it, then
 //! `COPY FROM DATABASE`, then detaching it (decision 22).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use duckdb_neo::environment::{Environment, StorageLocation};
 use duckdb_neo::instance::{AttachBuilder, Instance, InstanceBuilder};
@@ -22,7 +22,7 @@ use duckdb_neo::instance::{AttachBuilder, Instance, InstanceBuilder};
 use super::failure::cause;
 use super::session::{DuckdbConnection, quoted};
 use super::values::texts;
-use crate::api::{ConnectorError, DatabaseStatus, FileDatabase};
+use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
 use crate::files::{FileDatabases, Planned};
 use crate::location::{Local, Location, Scheme};
@@ -57,8 +57,19 @@ fn storage(local: &Local) -> StorageLocation {
     }
 }
 
-/// Opens an instance in `environment`, read-only or not, its main database
-/// `local` attached under the name `name`.
+/// Settings of the extensions of every instance (`docs/TODO-DUCKDB.md`,
+/// decision 1): none installed by itself, those installed loaded on their
+/// first use, neither the repository `community` nor an unsigned one.
+const EXTENSION_SETTINGS: [(&str, &str); 4] = [
+    ("autoinstall_known_extensions", "false"),
+    ("autoload_known_extensions", "true"),
+    ("allow_community_extensions", "false"),
+    ("allow_unsigned_extensions", "false"),
+];
+
+/// Opens an instance in `environment`, read-only or not, its extensions set
+/// as `access` asks, its main database `local` attached under the name
+/// `name`.
 ///
 /// # Errors
 ///
@@ -68,8 +79,12 @@ pub(super) fn open_instance(
     local: &Local,
     name: &str,
     read_only: bool,
+    access: &FilesAccess,
 ) -> duckdb_neo::Result<Instance> {
-    let mut builder = InstanceBuilder::new();
+    let mut builder = InstanceBuilder::new().options(EXTENSION_SETTINGS);
+    if let Some(folder) = &access.extensions_dir {
+        builder = builder.option("extension_directory", folder.to_string_lossy());
+    }
     if read_only {
         builder = builder.option("access_mode", "READ_ONLY");
     }
@@ -242,6 +257,39 @@ impl FileDatabases for DuckdbConnection {
         }
     }
 
+    /// Allows the folders of `access` and `files`, then turns the external
+    /// access off, for the life of the instance: DuckDB changes neither
+    /// once it is off (`docs/TODO-DUCKDB.md`, decision 43). An instance
+    /// another session restricted is left as it is.
+    fn restrict(&self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
+        let Some(folders) = &access.allowed_folders else {
+            return Ok(());
+        };
+        let open = texts(
+            &self.connection,
+            "SELECT current_setting('enable_external_access')",
+            &[],
+        )?;
+        if open.first().and_then(|row| row[0].as_deref()) == Some("false") {
+            return Ok(());
+        }
+        let list = |paths: &[PathBuf]| {
+            let items: Vec<String> = paths
+                .iter()
+                .map(|path| literal(&path.to_string_lossy()))
+                .collect();
+            format!("[{}]", items.join(", "))
+        };
+        for sql in [
+            format!("SET GLOBAL allowed_directories = {}", list(folders)),
+            format!("SET GLOBAL allowed_paths = {}", list(files)),
+            "SET GLOBAL enable_external_access = false".to_string(),
+        ] {
+            texts(&self.connection, &sql, &[])?;
+        }
+        Ok(())
+    }
+
     fn detach(&self, name: &str) -> Result<(), ConnectorError> {
         texts(&self.connection, &format!("DETACH {}", quoted(name)), &[])?;
         Ok(())
@@ -295,8 +343,16 @@ mod tests {
     #[test]
     fn copies_a_database_into_a_new_file() {
         let environment = Environment::new().unwrap();
-        let instance =
-            Arc::new(open_instance(&environment, &Local::Memory, MEMORY, false).unwrap());
+        let instance = Arc::new(
+            open_instance(
+                &environment,
+                &Local::Memory,
+                MEMORY,
+                false,
+                &FilesAccess::default(),
+            )
+            .unwrap(),
+        );
         let session = DuckdbConnection {
             connection: instance.connect().unwrap(),
             _instance: instance,

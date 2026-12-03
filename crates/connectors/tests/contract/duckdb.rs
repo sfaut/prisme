@@ -59,6 +59,7 @@ impl Fixture for Duckdb {
                     file(OTHER_CATALOG, &folder.path().join("other.duckdb")),
                 ],
                 optimize: false,
+                access: prisme_connectors::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: folder.path().join("cache"),
                     limits: RemoteLimits::default(),

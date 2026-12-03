@@ -12,6 +12,7 @@
 //! fail (`blocking::Guarded`).
 
 use std::marker::PhantomData;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -27,7 +28,7 @@ use crate::api::{
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
-use crate::location::{Location, Remote};
+use crate::location::{Local, Location, Remote};
 use crate::outcome::Notice;
 
 /// Driver of the engine `E`, held in files.
@@ -120,12 +121,36 @@ async fn open<E: FileEngine>(
     }
     let main = planned.remove(0);
     let local = main.local.map_err(ConnectorError::Connect)?;
+    // The files of its databases, which the statements reach whatever the
+    // allowed folders.
+    let files_of_databases: Vec<PathBuf> = std::iter::once(&local)
+        .chain(
+            planned
+                .iter()
+                .filter_map(|planned| planned.local.as_ref().ok()),
+        )
+        .filter_map(|local| match local {
+            Local::File { path, .. } => Some(path.clone()),
+            Local::Memory => None,
+        })
+        .collect();
     let key = options.session_key.clone().unwrap_or_else(private_key);
     let database = main.database;
-    let (connect_key, connect_database, connect_options) =
-        (key.clone(), database.clone(), options.clone());
+    let access = files.access.clone();
+    let (connect_key, connect_database, connect_options, connect_access) = (
+        key.clone(),
+        database.clone(),
+        options.clone(),
+        access.clone(),
+    );
     let worker = Worker::spawn(E::THREAD, move || {
-        E::connect(&connect_database, &local, &connect_options, &connect_key)
+        E::connect(
+            &connect_database,
+            &local,
+            &connect_access,
+            &connect_options,
+            &connect_key,
+        )
     })
     .await??;
     let init_statements = target.init_statements.clone();
@@ -133,6 +158,7 @@ async fn open<E: FileEngine>(
     let (databases, handle) = worker
         .run(move |connection| {
             let databases = prepare::<E>(connection, &database, &planned, &order_key)?;
+            connection.restrict(&access, &files_of_databases)?;
             for statement in &init_statements {
                 connection
                     .run_to_end(statement)

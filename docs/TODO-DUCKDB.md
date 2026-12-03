@@ -82,6 +82,8 @@ Settled on 2026-12-03, with the connector (step 4):
 40. **Databases attached without limit**: `FilesRules::attached_max` is optional, `None` for DuckDB, which has no limit; the server and the form check the limit only when there is one.
 41. **Text of a `TIMESTAMPTZ`**: a setting of the user chooses it, in the time zone of the session by default, as `CAST (... AS VARCHAR)` writes it, or in UTC, as the value of a data chunk is written; the time zone of the session is a setting too, that of the system by default. Saved in the database, as every setting (`docs/DEVELOPER.md`, section "Saved display").
 42. **Key of an instance**: one instance of the process holds a file (`docs/SQL-COMPARISON.md`, section 7), so the instance of a main database held in a file is that of its file and mode, whatever the session; that of a main database in memory is that of the key of the session (`OpenOptions::session_key`), private to one editor until the server gives a key per connection (step 5), which decision 8 asks for.
+43. **Allowed folders, a setting of the connection**: DuckDB changes neither `enable_external_access` once it is off ("Cannot enable external access while database is running") nor `allowed_directories` then, and both are global to the instance (measured on 2026-12-03, DuckDB 2.0.1). **Dossiers autorisés** is therefore a setting of the connection, set when its instance opens, after its databases are attached: the allowed folders, and the files of its databases, are all its statements reach. Changing it opens the instance again, for every editor of the file. It amends decision 2, which made it a switch of the session.
+44. **What the server gives the connector**: the folder of the extensions, one for the application in the data folder, and the allowed folders of the connection, in the settings of its files (`FilesSettings::access`); the server fills them at step 5, and gives none until then (the folder DuckDB takes by default, every file reachable).
 
 ## Contracts
 
@@ -160,9 +162,8 @@ Nothing visible changes.
 - ✅ Text of a `TIMESTAMPTZ` in the time zone of the session, or in UTC, and the time zone of the session, by the options of the opening (`OpenOptions::zoned_text`, `time_zone`; decision 41)
 - ✅ Outcome, errors typed by the C interface (decision 37), canceller, transaction state read on the engine
 - ✅ A statement that writes run to its end when its reader goes away (decision 36)
-- ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths
+- ✅ Settings at the opening: folder of the extensions, no automatic installation, neither `community` nor unsigned extensions (decision 1); allowed folders and the files of the databases, then the external access off, once the databases are attached (decision 43)
 - ✅ Catalog in two levels: catalogs, schemas, tables and views, details (columns, keys, indexes, triggers), comments, rows
-- ⬜ Sequences, macros and types in the catalog, with their `ObjectKind` (decision 19)
 - ✅ `attach`, `detach`, `databases`, `backup`
 - ⬜ Copies of the cache named after the file of their URL, for both engines (decision 34)
 - ✅ `Fixture` DuckDB in the contract suite: the 16 tests pass
@@ -177,6 +178,7 @@ Nothing visible changes.
 - ⬜ Validation of the connections by engine
 - ⬜ Name of the main database asked to the engine, in place of `FilesRules::main_name` (decision 39)
 - ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
+- ⬜ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44); a change of the allowed folders opens the instance again (decision 43)
 - ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
 - ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
@@ -191,6 +193,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
+- ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind` and their folders in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)
 - ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)
 - ⬜ Groups of the switches, messages of the errors

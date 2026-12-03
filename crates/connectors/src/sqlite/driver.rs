@@ -12,8 +12,8 @@ use super::MAIN_SCHEMA;
 use super::databases::{connect, file_name};
 use super::statistics;
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesRules, Namespace,
-    NamespaceLevel, OpenOptions, Settings, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesAccess, FilesRules,
+    Namespace, NamespaceLevel, OpenOptions, Settings, Target,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::ConnectFailure;
@@ -122,6 +122,7 @@ impl FileEngine for SqliteFiles {
     fn connect(
         main: &FileDatabase,
         local: &Local,
+        _access: &FilesAccess,
         options: &OpenOptions,
         key: &str,
     ) -> Result<Connection, ConnectorError> {
@@ -186,6 +187,7 @@ mod tests {
             settings: Settings::Files(FilesSettings {
                 databases,
                 optimize: false,
+                access: crate::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: std::env::temp_dir(),
                     limits: RemoteLimits::default(),

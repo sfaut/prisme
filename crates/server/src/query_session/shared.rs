@@ -143,6 +143,7 @@ mod tests {
             settings: Settings::Files(FilesSettings {
                 databases: vec![main.clone(), file("gone", "/data/gone.db")],
                 optimize: false,
+                access: prisme_connectors::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: std::env::temp_dir(),
                     limits: RemoteLimits::default(),

@@ -19,6 +19,7 @@
 //! The server names no engine: it gets a driver from the registry, then
 //! only uses these traits.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -154,6 +155,23 @@ pub struct FilesSettings {
     /// Does a session refresh the statistics of the query planner of its
     /// local files when it opens (`OpenOptions::refresh_statistics`)?
     pub optimize: bool,
+    /// Files and extensions its statements reach (DuckDB).
+    pub access: FilesAccess,
+}
+
+/// Files and extensions the statements of a source held in files reach,
+/// besides its databases: read by DuckDB, which sets them when its instance
+/// opens, for the life of the instance (`docs/TODO-DUCKDB.md`, decisions 1,
+/// 2 and 43). SQLite reads no file in SQL but the databases it attaches.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilesAccess {
+    /// Folder of the extensions, in the data folder; `None`, the folder the
+    /// engine takes by default.
+    pub extensions_dir: Option<PathBuf>,
+    /// Folders the statements reach (`read_csv`, `COPY ... TO`,
+    /// `ATTACH`...), besides the files of the databases of the source;
+    /// `None`, every file Prisme reaches (switch **Dossiers autorisés** off).
+    pub allowed_folders: Option<Vec<PathBuf>>,
 }
 
 /// Database of a source held in files: its alias in the sessions, and where

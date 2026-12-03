@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
     AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
-    Engine, FileDatabase, FilesRules, FilesSettings, Namespace, OpenOptions, Settings, SourceInfo,
-    Target,
+    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Namespace, OpenOptions, Settings,
+    SourceInfo, Target,
 };
 use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
 use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
@@ -68,16 +68,18 @@ pub trait FileEngine: Send + Sync + 'static {
     fn dialect_options() -> DialectOptions;
 
     /// Opens a connection on the main database `main`, in its local form
-    /// `local`, as `options` ask (read-only or not, time zone...), its
-    /// databases in memory named by `key` (the key of the session).
+    /// `local`, as `options` ask (read-only or not, time zone...), the
+    /// extensions as `access` sets them, its databases in memory named by
+    /// `key` (the key of the session).
     ///
     /// # Errors
     ///
     /// Fails if the library cannot open it (`ConnectorError::Connect`), or
-    /// refuses a setting of `options`.
+    /// refuses a setting of `options` or `access`.
     fn connect(
         main: &FileDatabase,
         local: &Local,
+        access: &FilesAccess,
         options: &OpenOptions,
         key: &str,
     ) -> Result<Self::Connection, ConnectorError>;
@@ -170,6 +172,16 @@ pub trait FileDatabases {
     ///
     /// Fails if the library refuses it.
     fn detach(&self, name: &str) -> Result<(), ConnectorError>;
+
+    /// Restricts the files its statements reach to the allowed folders of
+    /// `access` and to `files`, those of its databases, once they are
+    /// attached: an engine whose statements read no other file does
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the library refuses the restriction.
+    fn restrict(&self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError>;
 
     /// Copies the database `name` into the file at `path`, reserved by
     /// `reserve`.

@@ -10,8 +10,8 @@ use super::instances;
 use super::session::DuckdbConnection;
 use super::values::texts;
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesRules, Namespace,
-    OpenOptions, Settings, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesAccess, FilesRules,
+    Namespace, OpenOptions, Settings, Target,
 };
 use crate::failure::ConnectFailure;
 use crate::files::{FileEngine, FilesDriver};
@@ -86,6 +86,7 @@ impl FileEngine for DuckdbFiles {
     fn connect(
         main: &FileDatabase,
         local: &Local,
+        access: &FilesAccess,
         options: &OpenOptions,
         key: &str,
     ) -> Result<DuckdbConnection, ConnectorError> {
@@ -99,7 +100,7 @@ impl FileEngine for DuckdbFiles {
             Local::Memory => key.to_string(),
         };
         let (instance, connection) = instances::connect(&key, read_only, |environment| {
-            open_instance(environment, local, &name, read_only)
+            open_instance(environment, local, &name, read_only, access)
         })
         .map_err(|error| {
             ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
@@ -144,6 +145,7 @@ mod tests {
                     },
                 }],
                 optimize: false,
+                access: FilesAccess::default(),
                 remote: Remote {
                     cache_dir: std::env::temp_dir(),
                     limits: RemoteLimits::default(),
@@ -161,6 +163,110 @@ mod tests {
             read.push(row);
         }
         read
+    }
+
+    /// Rows of `sql` on `session`, or the message of its error.
+    async fn outcome_of(session: &mut dyn Session, sql: &str) -> Result<Vec<Vec<Cell>>, String> {
+        let mut rows = session
+            .execute(sql)
+            .await
+            .map_err(|error| error.to_string())?;
+        let mut read = Vec::new();
+        while let Some(row) = rows.next_row().await.map_err(|error| error.to_string())? {
+            read.push(row);
+        }
+        Ok(read)
+    }
+
+    #[tokio::test]
+    async fn reaches_only_the_allowed_folders_and_its_databases() {
+        let root = tempfile::tempdir().unwrap();
+        let [databases, allowed, other, extensions] =
+            ["databases", "allowed", "other", "extensions"].map(|name| {
+                let folder = root.path().join(name);
+                std::fs::create_dir(&folder).unwrap();
+                folder
+            });
+        std::fs::write(
+            allowed.join("in.csv"),
+            "a
+1
+",
+        )
+        .unwrap();
+        std::fs::write(
+            other.join("out.csv"),
+            "a
+2
+",
+        )
+        .unwrap();
+        let path = databases.join("shop.duckdb");
+        drop(
+            duckdb_neo::environment::Environment::new()
+                .unwrap()
+                .open(duckdb_neo::environment::StorageLocation::OnDisk(
+                    path.to_string_lossy().into_owned(),
+                ))
+                .unwrap(),
+        );
+        let target = Target {
+            engine: Engine::Duckdb,
+            settings: Settings::Files(FilesSettings {
+                databases: vec![FileDatabase {
+                    alias: "shop".to_string(),
+                    location: Location {
+                        scheme: Scheme::File,
+                        address: path.to_string_lossy().into_owned(),
+                    },
+                }],
+                optimize: false,
+                access: FilesAccess {
+                    extensions_dir: Some(extensions.clone()),
+                    allowed_folders: Some(vec![allowed.clone()]),
+                },
+                remote: Remote {
+                    cache_dir: root.path().join("cache"),
+                    limits: RemoteLimits::default(),
+                },
+            }),
+            init_statements: Vec::new(),
+        };
+        let csv = |folder: &std::path::Path, file: &str| {
+            format!(
+                "SELECT a FROM read_csv('{}')",
+                folder.join(file).to_string_lossy()
+            )
+        };
+        let mut session = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        outcome_of(session.as_mut(), "CREATE TABLE t AS SELECT 1 AS a")
+            .await
+            .unwrap();
+        assert_eq!(
+            outcome_of(session.as_mut(), &csv(&allowed, "in.csv")).await,
+            Ok(vec![vec![Some("1".to_string())]])
+        );
+        let refused = outcome_of(session.as_mut(), &csv(&other, "out.csv")).await;
+        assert!(refused.is_err(), "{refused:?}");
+        assert_eq!(
+            outcome_of(
+                session.as_mut(),
+                "SELECT current_setting('extension_directory'),                  current_setting('autoinstall_known_extensions')"
+            )
+            .await,
+            Ok(vec![vec![
+                Some(extensions.to_string_lossy().into_owned()),
+                Some("false".to_string())
+            ]])
+        );
+        // A second session on the file shares the instance, restricted.
+        let mut second = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        assert_eq!(
+            outcome_of(second.as_mut(), "SELECT count(*) FROM t").await,
+            Ok(vec![vec![Some("1".to_string())]])
+        );
+        second.close().await;
+        session.close().await;
     }
 
     #[tokio::test]

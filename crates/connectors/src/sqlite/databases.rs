@@ -14,13 +14,13 @@
 //! telling why; the main database is the only one whose failure fails the
 //! opening.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use prisme_dialects::sqlite_files::file_uri;
 use rusqlite::{Connection, OpenFlags};
 
 use super::MAIN_SCHEMA;
-use crate::api::{ConnectorError, DatabaseStatus, FileDatabase};
+use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
 use crate::files::{FileDatabases, Planned};
 use crate::location::Local;
@@ -188,6 +188,12 @@ impl FileDatabases for Connection {
 
     fn detach(&self, name: &str) -> Result<(), ConnectorError> {
         Ok(detach(self, name)?)
+    }
+
+    /// Nothing to restrict: the statements of SQLite read no file but the
+    /// databases it attaches.
+    fn restrict(&self, _access: &FilesAccess, _files: &[PathBuf]) -> Result<(), ConnectorError> {
+        Ok(())
     }
 
     fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {

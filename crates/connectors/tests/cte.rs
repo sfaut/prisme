@@ -197,6 +197,7 @@ async fn sqlite_reads_back_the_cte() {
         engine: Engine::Sqlite,
         settings: Settings::Files(FilesSettings {
             optimize: false,
+            access: prisme_connectors::api::FilesAccess::default(),
             databases: vec![FileDatabase {
                 alias: MAIN_SCHEMA.to_string(),
                 location: Location {

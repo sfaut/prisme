@@ -964,6 +964,7 @@ pub fn load_target(
                 .unwrap_or_default(),
             remote: remote_of(db, user_id, locations)?,
             optimize: optimize_of(db, id)?,
+            access: prisme_connectors::api::FilesAccess::default(),
         }),
     };
     Ok(Some(Target {
@@ -1073,6 +1074,7 @@ pub fn probe_target(
                 .collect(),
             remote: remote_of(db, user_id, locations)?,
             optimize: files.optimize,
+            access: prisme_connectors::api::FilesAccess::default(),
         }),
     };
     Ok(Some(Target {
