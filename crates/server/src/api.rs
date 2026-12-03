@@ -384,15 +384,15 @@ async fn query_socket(
 ) -> Result<Response, ApiError> {
     let user_id = user.id;
     let folders = state.sources();
-    let (target, read_only, name) = state
+    let (target, opening, name) = state
         .with_db(move |db, key| {
             let target = connections::load_target(db, key, user_id, id, &folders)?;
-            let read_only = settings::load(db, user_id)?.read_only_session;
+            let opening = settings::load(db, user_id)?.open_options();
             let name = connections::name_of(db, user_id, id)?;
-            Ok::<_, ApiError>((target, read_only, name))
+            Ok::<_, ApiError>((target, opening, name))
         })
         .await?;
-    let source = Source::new(id, target.ok_or(ApiError::NotFound)?, read_only, None);
+    let source = Source::new(id, target.ok_or(ApiError::NotFound)?, opening, None);
     Ok(upgrade.on_upgrade(move |socket| {
         let span = api_log::connection_span(id);
         let history = span.in_scope(|| console::connection_span(user_id, &name));
@@ -452,23 +452,23 @@ async fn editor_session(
         .ok_or(ApiError::BadRequest(ErrorDetail::NoConnection))?;
     let chosen = chosen_namespace(query.namespace.as_deref())?;
     let folders = state.sources();
-    let (target, minutes, read_only, name, saved_namespace) = state
+    let (target, minutes, opening, name, saved_namespace) = state
         .with_db(move |db, key| {
             let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let minutes = connections::session_timeout(db, user_id, connection_id)?;
-            let read_only = settings::load(db, user_id)?.read_only_session;
+            let opening = settings::load(db, user_id)?.open_options();
             let name = connections::name_of(db, user_id, connection_id)?;
             let saved_namespace = editors::namespace_of(db, user_id, id)?;
             Ok::<_, ApiError>(
                 target
                     .zip(minutes)
-                    .map(|(target, minutes)| (target, minutes, read_only, name, saved_namespace)),
+                    .map(|(target, minutes)| (target, minutes, opening, name, saved_namespace)),
             )
         })
         .await?
         .ok_or(ApiError::NotFound)?;
     let namespace = opening_namespace(chosen, saved_namespace);
-    let source = Source::new(connection_id, target, read_only, namespace);
+    let source = Source::new(connection_id, target, opening, namespace);
     let keep_alive = Duration::from_secs(u64::from(minutes) * 60);
     Ok(upgrade.on_upgrade(move |socket| {
         let span = api_log::editor_span(id);
@@ -1140,12 +1140,16 @@ mod tests {
                 "remote_download_timeout_minutes": 5,
                 "remote_max_mebibytes": 1024,
                 "remote_cache_days": 30,
+                "time_zone": "Europe/Paris",
+                "zoned_text": "utc",
             })
         };
         let (status, settings) = send(&app, "PUT", "/api/settings", Some(update(10000, 90))).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(settings["row_limit"], 10000);
         assert_eq!(settings["read_only_session"], false);
+        assert_eq!(settings["time_zone"], "Europe/Paris");
+        assert_eq!(settings["zoned_text"], "utc");
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         // In the order of the kinds, the others switched off.
         assert_eq!(

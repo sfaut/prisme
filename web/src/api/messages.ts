@@ -50,6 +50,7 @@ const FIELD_LABELS: Record<Field, string> = {
   remote_cache_days: 'Copies inutilisées',
   alias: 'Schéma',
   allowed_folder: 'Dossier autorisé',
+  time_zone: 'Fuseau horaire',
 }
 
 /**
@@ -243,6 +244,8 @@ export function describe(detail: ErrorDetail): string {
       return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
     case 'location':
       return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
+    case 'invalid_time_zone':
+      return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
     case 'relative_folder':
       return `Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`
     case 'duplicate_folder':

@@ -107,6 +107,13 @@ export type ErrorDetail =
     error: LocationError;
   }
   | {
+    "code": "invalid_time_zone";
+    /**
+     * Time zone refused.
+     */
+    value: string;
+  }
+  | {
     "code": "relative_folder";
     /**
      * Folder refused.

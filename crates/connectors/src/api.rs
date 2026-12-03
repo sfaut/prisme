@@ -223,7 +223,9 @@ pub struct OpenOptions {
 
 /// How a timestamp with time zone is written in a result
 /// (`docs/TODO-DUCKDB.md`, decision 41).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
 pub enum ZonedText {
     /// In the time zone of the session (`2026-12-02 14:45:30+01`), as
     /// `CAST (... AS VARCHAR)` writes it.
@@ -231,6 +233,23 @@ pub enum ZonedText {
     Session,
     /// In UTC (`2026-12-02 13:45:30+00`).
     Utc,
+}
+
+impl ZonedText {
+    /// Its key, in the API and in the internal database.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Utc => "utc",
+        }
+    }
+
+    /// The way of key `key`; `None` for an unknown key.
+    pub fn from_key(key: &str) -> Option<Self> {
+        [Self::Session, Self::Utc]
+            .into_iter()
+            .find(|way| way.key() == key)
+    }
 }
 
 /// Path of a namespace of a source, from the outermost level to the

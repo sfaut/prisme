@@ -97,6 +97,8 @@ pub fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind
         remote_download_timeout_minutes: current.remote_download_timeout_minutes,
         remote_max_mebibytes: current.remote_max_mebibytes,
         remote_cache_days: current.remote_cache_days,
+        time_zone: current.time_zone,
+        zoned_text: current.zoned_text,
     };
     settings::update(db, user_id, &update).unwrap();
 }

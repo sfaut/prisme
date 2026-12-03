@@ -24,4 +24,5 @@ export type Field =
   | "remote_max_mebibytes"
   | "remote_cache_days"
   | "alias"
-  | "allowed_folder";
+  | "allowed_folder"
+  | "time_zone";

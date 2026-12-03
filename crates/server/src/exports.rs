@@ -68,10 +68,11 @@ use crate::analyze::session_dialect;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
-use crate::connections::{self, ConnectionsError};
+use crate::connections;
 use crate::console::{self, Action};
 use crate::error_detail::{ErrorDetail, Field};
 use crate::query_session::limit_error;
+use crate::settings;
 
 use self::job::{Job, Outcome};
 use self::table::NewExport;
@@ -470,23 +471,24 @@ async fn start_export(
     let user_id = user.id;
     let connection_id = request.connection_id;
     let folders = state.sources();
-    let (target, connection_name) = state
+    let (target, connection_name, opening) = state
         .with_db(move |db, key| {
             let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let name = connections::name_of(db, user_id, connection_id)?;
-            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
+            let opening = settings::load(db, user_id)?.open_options();
+            Ok::<_, ApiError>(target.map(|target| (target, name, opening)))
         })
         .await?
         .ok_or(ApiError::NotFound)?;
     // A connection of its own, read-only whatever the settings of the
-    // sessions, on the namespace of the query when the engine changes
-    // namespaces, and on the databases of the session of its editor, those in
-    // memory and those it attached.
+    // sessions, in their time zone, on the namespace of the query when the
+    // engine changes namespaces, and on the databases of the session of its
+    // editor, those in memory and those it attached.
     let switches = drivers::of(target.engine).capabilities().switch_namespace;
     let options = OpenOptions {
         read_only: true,
         namespace: request.namespace.clone().filter(|_| switches),
-        ..OpenOptions::default()
+        ..opening
     };
     let (target, options) =
         state

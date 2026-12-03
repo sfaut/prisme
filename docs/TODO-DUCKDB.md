@@ -181,7 +181,7 @@ Nothing visible changes.
 - ✅ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42): `OpenOptions::source_key` (`connection-<id>`), given by the server to the sessions, the navigator and the exports, read by DuckDB for a main database in memory; SQLite keeps its databases in memory per session
 - ✅ Folder of the extensions and allowed folders of a connection given to the connector (`FilesAccess`, decision 44), saved, read and checked by the server (absolute paths, each one once), kept by the form of the interface when a connection changes
 - ✅ A change of the allowed folders opens the instance again (decision 43): a change of a connection stops its sessions, and the instance closes with its last one; an instance another connection holds on the same file keeps its folders until it closes
-- ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
+- ✅ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41): `time_zone` and `zoned_text` of the user (migration 0054), checked (a name of letters, digits, `/`, `_`, `+`, `-`; DuckDB refuses an unknown zone when a session opens), given to the sessions and the exports (`Settings::open_options`); their fields in the preferences at step 6
 - ✅ Folders of the extensions (`duckdb/extensions`, shared by the users) and of the secrets (`duckdb/secrets/<user>`) in the data folder, given to the connector (`FilesAccess`), which sets them when the instance opens
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
 - ⬜ Import of a remote database into a local file, for both engines (decision 35)
@@ -195,6 +195,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
+- ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41); allowed folders in the form of a connection (decision 43)
 - ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind` and their folders in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)
 - ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)

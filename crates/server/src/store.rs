@@ -115,6 +115,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0053_connection_allowed_folders.sql"
         )),
+        M::up(include_str!("../migrations/0054_users_time_zone.sql")),
     ])
 });
 

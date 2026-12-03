@@ -68,6 +68,8 @@ pub enum Field {
     Alias,
     /// Folder the statements of a source held in files reach.
     AllowedFolder,
+    /// Time zone of the sessions.
+    TimeZone,
 }
 
 impl fmt::Display for Field {
@@ -168,6 +170,12 @@ pub enum ErrorDetail {
         alias: String,
         /// Why the location is refused.
         error: LocationError,
+    },
+    /// A time zone that is no name of the IANA database.
+    #[error("time_zone: \"{value}\" is no name of a time zone")]
+    InvalidTimeZone {
+        /// Time zone refused.
+        value: String,
     },
     /// An allowed folder given by a relative path.
     #[error("allowed folder {folder}: an absolute path is expected")]

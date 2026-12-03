@@ -26,6 +26,8 @@ const SAVED: Settings = {
   remote_download_timeout_minutes: 5,
   remote_max_mebibytes: 1024,
   remote_cache_days: 30,
+  time_zone: '',
+  zoned_text: 'session',
 }
 
 const settingsApi = vi.hoisted(() => ({

@@ -105,7 +105,8 @@ impl From<SettingsError> for ApiError {
             | SettingsError::IndentSizeOutOfRange
             | SettingsError::ConcatMaxBytesOutOfRange
             | SettingsError::PivotRefreshMsOutOfRange
-            | SettingsError::RemoteOutOfRange { .. } => Self::BadRequest(error.detail()),
+            | SettingsError::RemoteOutOfRange { .. }
+            | SettingsError::InvalidTimeZone(_) => Self::BadRequest(error.detail()),
             SettingsError::Sqlite(_) => {
                 tracing::error!("{error}");
                 Self::Internal

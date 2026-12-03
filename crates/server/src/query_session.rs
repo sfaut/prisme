@@ -123,14 +123,15 @@ static SESSIONS: AtomicU64 = AtomicU64::new(0);
 
 impl Source {
     /// Source of a session on `target`, of the saved connection
-    /// `connection_id`, read-only or not, opened on
+    /// `connection_id`, opened as the settings of its user ask (`opening`:
+    /// read-only or not, time zone, `settings::Settings::open_options`), on
     /// `namespace` when the engine changes namespaces (`USE`), else on the
     /// namespace of its settings. The session gets a key of its own, that
     /// its parallel connections share (`OpenOptions::session_key`).
     pub(crate) fn new(
         connection_id: i64,
         target: Target,
-        read_only: bool,
+        opening: OpenOptions,
         namespace: Option<Namespace>,
     ) -> Self {
         let switches = drivers::of(target.engine).capabilities().switch_namespace;
@@ -139,10 +140,9 @@ impl Source {
         Self {
             target,
             options: shared.options(OpenOptions {
-                read_only,
                 namespace: namespace.filter(|_| switches),
                 source_key: Some(crate::sessions::source_key(connection_id)),
-                ..OpenOptions::default()
+                ..opening
             }),
             shared: Arc::new(shared),
             connection_id,
