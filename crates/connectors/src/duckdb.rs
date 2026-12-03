@@ -6,66 +6,92 @@
 //! each at a location (`Settings::Files`), as for SQLite. Its engine exists
 //! whether the library is compiled in or not, so that the reference tables
 //! of the internal database and the types of the interface stay the same;
-//! without the library, its sessions are not supported. The sessions are
-//! built step by step (`docs/TODO-DUCKDB.md`, step 4): until then, the
-//! driver gives the capabilities of the engine and opens nothing.
+//! without the library, its sessions are not supported. With it, its
+//! sessions are those of the family held in files (`files`), each on a
+//! connection of the instance its key shares (`instances`).
 
-use futures_util::future::BoxFuture;
 use prisme_dialects::classify::WriteKind;
 
-use crate::api::{
-    Capabilities, ConnectorError, Driver, Engine, Namespace, NamespaceLevel, OpenOptions, Session,
-    SourceInfo, Target,
-};
+use crate::api::{Capabilities, FilesRules, NamespaceLevel};
 use crate::catalog::ObjectKind;
 
-/// Driver of DuckDB.
-pub static DRIVER: DuckdbDriver = DuckdbDriver;
+#[cfg(feature = "duckdb")]
+mod catalog;
+#[cfg(feature = "duckdb")]
+mod databases;
+#[cfg(feature = "duckdb")]
+mod driver;
+#[cfg(feature = "duckdb")]
+mod failure;
+#[cfg(feature = "duckdb")]
+mod instances;
+#[cfg(feature = "duckdb")]
+mod outcome;
+#[cfg(feature = "duckdb")]
+mod session;
+#[cfg(feature = "duckdb")]
+mod statement;
+#[cfg(feature = "duckdb")]
+mod values;
 
-/// Driver of DuckDB, embedded in Prisme.
-pub struct DuckdbDriver;
+#[cfg(feature = "duckdb")]
+pub use driver::{DRIVER, DuckdbDriver};
+#[cfg(not(feature = "duckdb"))]
+pub use unsupported::{DRIVER, DuckdbDriver};
 
-impl Driver for DuckdbDriver {
-    fn engine(&self) -> Engine {
-        Engine::Duckdb
-    }
+/// The engine in a build without its library: its capabilities, and no
+/// session.
+#[cfg(not(feature = "duckdb"))]
+mod unsupported {
+    use futures_util::future::BoxFuture;
 
-    fn capabilities(&self) -> Capabilities {
-        capabilities()
-    }
+    use crate::api::{
+        Capabilities, ConnectorError, Driver, Engine, Namespace, OpenOptions, Session, SourceInfo,
+        Target,
+    };
 
-    fn namespace(&self, _target: &Target) -> Option<Namespace> {
-        None
-    }
+    /// Driver of DuckDB.
+    pub static DRIVER: DuckdbDriver = DuckdbDriver;
 
-    fn probe<'a>(
-        &'a self,
-        _target: &'a Target,
-    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported(UNSUPPORTED)) })
-    }
+    /// Driver of DuckDB, without its library.
+    pub struct DuckdbDriver;
 
-    fn open<'a>(
-        &'a self,
-        _target: &'a Target,
-        _options: OpenOptions,
-    ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported(UNSUPPORTED)) })
+    /// What a session of DuckDB is, for the error of an engine that opens
+    /// none.
+    const UNSUPPORTED: &str = "a DuckDB session, in a build without the feature duckdb,";
+
+    impl Driver for DuckdbDriver {
+        fn engine(&self) -> Engine {
+            Engine::Duckdb
+        }
+
+        fn capabilities(&self) -> Capabilities {
+            super::capabilities()
+        }
+
+        fn namespace(&self, _target: &Target) -> Option<Namespace> {
+            None
+        }
+
+        fn probe<'a>(
+            &'a self,
+            _target: &'a Target,
+        ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
+            Box::pin(async { Err(ConnectorError::Unsupported(UNSUPPORTED)) })
+        }
+
+        fn open<'a>(
+            &'a self,
+            _target: &'a Target,
+            _options: OpenOptions,
+        ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
+            Box::pin(async { Err(ConnectorError::Unsupported(UNSUPPORTED)) })
+        }
     }
 }
 
-/// What a session of DuckDB is, for the error of an engine that opens none.
-#[cfg(feature = "duckdb")]
-const UNSUPPORTED: &str = "a DuckDB session, whose connector is not complete yet,";
-
-/// What a session of DuckDB is, for the error of an engine that opens none.
-#[cfg(not(feature = "duckdb"))]
-const UNSUPPORTED: &str = "a DuckDB session, in a build without the feature duckdb,";
-
 /// What DuckDB can do. A session sees the catalogs of its instance and their
-/// schemas, and changes its current namespace (`USE`). The rules of its
-/// databases held in files come with its sessions: until then, no
-/// connection of DuckDB is saved.
+/// schemas, and changes its current namespace (`USE`).
 pub fn capabilities() -> Capabilities {
     use WriteKind::*;
     Capabilities {
@@ -105,7 +131,23 @@ pub fn capabilities() -> Capabilities {
         notices: false,
         rows_estimate: true,
         session_settings: Vec::new(),
-        files: None,
+        files: Some(files_rules()),
+    }
+}
+
+/// Rules of the databases of DuckDB: no limit of attachments, names
+/// compared without their case, the names DuckDB keeps for itself refused
+/// (`docs/TODO-DUCKDB.md`, decision 10). The main database is named after
+/// its file (`databases::main_catalog`), `memory` in memory.
+fn files_rules() -> FilesRules {
+    FilesRules {
+        main_name: "memory".to_string(),
+        reserved_names: ["main", "system", "temp", "memory"]
+            .map(String::from)
+            .to_vec(),
+        attached_max: None,
+        names_ignore_case: true,
+        statistics: false,
     }
 }
 

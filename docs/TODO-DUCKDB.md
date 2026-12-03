@@ -76,6 +76,13 @@ Settled on 2026-12-02 for the library behind the connector (step 4):
     - **Set aside**: `libduckdb-sys` alone, whose safe layer the connector would write and keep itself, though `duckdb-neo` is that layer, by the maintainers of the library; `duckdb` with databases opened through the C interface (`Connection::open_from_raw`), two layers on one instance, Arrow still built.
     - **Risks**: `duckdb-neo` is in beta (0.x), published since 2026-10-22 (DuckDB 2.0.0), written for the most part by one author, little used yet; its interface may change from one version to the next. Its version is pinned (`=`) and reviewed with each version of DuckDB, its behaviours measured by `bench/duckdb` (`neo`) before the connector relies on them; should it fail, `libduckdb-sys` is the fallback.
 
+Settled on 2026-12-03, with the connector (step 4):
+
+39. **Name of the main database given by the engine**: `FilesRules::main_name`, a fixed name (`main` for SQLite), gives way to the name the engine gives the main database of each target, the first level of its namespace (`Driver::namespace`): `main` for SQLite, the name of the file without extension or `memory` for DuckDB (decision 10). The contract suite checks it so; the server and the interface ask the engine for it at steps 5 and 6.
+40. **Databases attached without limit**: `FilesRules::attached_max` is optional, `None` for DuckDB, which has no limit; the server and the form check the limit only when there is one.
+41. **Text of a `TIMESTAMPTZ`**: a setting of the user chooses it, in the time zone of the session by default, as `CAST (... AS VARCHAR)` writes it, or in UTC, as the value of a data chunk is written; the time zone of the session is a setting too, that of the system by default. Saved in the database, as every setting (`docs/DEVELOPER.md`, section "Saved display").
+42. **Key of an instance**: one instance of the process holds a file (`docs/SQL-COMPARISON.md`, section 7), so the instance of a main database held in a file is that of its file and mode, whatever the session; that of a main database in memory is that of the key of the session (`OpenOptions::session_key`), private to one editor until the server gives a key per connection (step 5), which decision 8 asks for.
+
 ## Contracts
 
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
@@ -147,16 +154,18 @@ Nothing visible changes.
 
 - ✅ Cargo feature `duckdb`, on by default; `Engine::Duckdb`, `Flavor::Duckdb`
 - ✅ Contracts by concern, without default behaviour (`FileEngine`, `BlockingSession`, `FileDatabases`, `BlockingCatalog`, `Session`, `DriverError`); every connector arranged under the same file names (`docs/DEVELOPER.md`, section "Adding an engine"); each declared capability checked by the contract suite
-- ⬜ Registry of the instances, one per connection and mode, shared by its editors
-- ⬜ `FileEngine`: opening, attaching, detaching, state, list of the databases
-- ⬜ Data chunks of the C interface to cells, in a module of their own; new `TypeFamily` variants
-- ⬜ Outcome, errors typed by the C interface (decision 37), canceller, transaction state read on the engine
-- ⬜ A statement that writes run to its end before its rows are read (decision 36)
+- ✅ Registry of the instances, one per main file and mode, shared by its sessions (decision 42)
+- ✅ `FileEngine`: opening, attaching, detaching, state, list of the databases; a reserved name refused before the library sees it, for both engines
+- ✅ Data chunks of the C interface to cells, in a module of their own (`duckdb/values.rs`); new `TypeFamily` variants, with provisional icons
+- ⬜ Text of a `TIMESTAMPTZ` in the time zone of the session, or in UTC, by a setting (decision 41)
+- ✅ Outcome, errors typed by the C interface (decision 37), canceller, transaction state read on the engine
+- ✅ A statement that writes run to its end when its reader goes away (decision 36)
 - ⬜ Settings at the opening: folder of the extensions, no automatic installation, allowed folders and paths
-- ⬜ Catalog in two levels: catalogs, schemas, objects, details, comments, rows
-- ⬜ `attach`, `detach`, `databases`, `backup`
+- ✅ Catalog in two levels: catalogs, schemas, tables and views, details (columns, keys, indexes, triggers), comments, rows
+- ⬜ Sequences, macros and types in the catalog, with their `ObjectKind` (decision 19)
+- ✅ `attach`, `detach`, `databases`, `backup`
 - ⬜ Copies of the cache named after the file of their URL, for both engines (decision 34)
-- ⬜ `Fixture` DuckDB in the contract suite
+- ✅ `Fixture` DuckDB in the contract suite: the 16 tests pass
 - ⬜ Test of `keywords/duckdb.yaml` against `duckdb_keywords()`, as `sqlite_keywords_are_those_of_the_library`: DuckDB is built once in the workspace, by the connector
 - ⬜ Test of the lists of `duckdb_pragmas.rs` and `duckdb_functions.rs` against `duckdb_functions()` and `duckdb_settings()` of the library, as `knows_every_pragma_of_the_library` for SQLite
 
@@ -166,6 +175,9 @@ Nothing visible changes.
 - ⬜ Migration: `write_kinds` (`allowed_folders`; the kinds of the statements came with the classification, migrations 0050 and 0051), allowed folders of a connection (comments, lengths, `CHECK`s)
 - ✅ `dialect_of`
 - ⬜ Validation of the connections by engine
+- ⬜ Name of the main database asked to the engine, in place of `FilesRules::main_name` (decision 39)
+- ⬜ A key per connection for the instances of DuckDB, shared by its editors (decisions 8 and 42)
+- ⬜ Settings of the time zone and of the text of a `TIMESTAMPTZ` (decision 41)
 - ⬜ Folders of the extensions and of the secrets in the data folder
 - ⬜ Sessions: `USE`, catalogs read again after `ATTACH`, `DETACH`, `USE` written in SQL
 - ⬜ Import of a remote database into a local file, for both engines (decision 35)
@@ -179,7 +191,8 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
-- ⬜ Icons of the new families of types in the grid
+- ⬜ Icons of the new families of types in the grid (provisional ones in place)
+- ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)
 - ⬜ Groups of the switches, messages of the errors
 - ⬜ **Importer** on a remote database of the form and of the navigator (decision 35)
 
@@ -220,4 +233,3 @@ Each one proposed and validated on its own before it starts.
 - The state of an open DuckDB database (`DatabaseStatus::Open`): what DuckDB tells in place of the journal of SQLite (`journal_mode`), to measure at step 4; the field stays as it is until then.
 - A main database whose file is named `main.duckdb`: its catalog name, to measure at step 4.
 - Conflicts of writes between the editors of one instance (optimistic concurrency of DuckDB), and the settings of scope `GLOBAL` changed by one editor for all: to measure at step 4.
-- The time zone of a `TIMESTAMPTZ`: the text DuckDB gives for a value read from a data chunk (`duckdb_v2_value_to_string`) is in UTC (`2026-12-02 13:45:30+00`), that of `CAST (... AS VARCHAR)` in the time zone of the session (`2026-12-02 14:45:30+01`, measured, `docs/SQL-COMPARISON.md`, section 7): which one Prisme shows, to settle with the values of step 4.

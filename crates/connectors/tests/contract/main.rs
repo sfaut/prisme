@@ -9,8 +9,11 @@
 //! The MySQL and MariaDB tests need the development servers, so they are
 //! ignored by default: `cargo test -p prisme-connectors -- --include-ignored`
 //! after `docker compose up --detach --wait`. The SQLite tests run on files
-//! of a temporary folder.
+//! of a temporary folder, the DuckDB tests too, in a build with the feature
+//! `duckdb`.
 
+#[cfg(feature = "duckdb")]
+mod duckdb;
 mod mysql;
 mod sqlite;
 mod suite;
@@ -62,3 +65,6 @@ contract_tests!(
 );
 
 contract_tests!(on_sqlite, super::sqlite::fixtures(), []);
+
+#[cfg(feature = "duckdb")]
+contract_tests!(on_duckdb, super::duckdb::fixtures(), []);

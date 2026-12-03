@@ -1,0 +1,355 @@
+//! The databases of a DuckDB connection (`files::FileDatabases`): its main
+//! database, opened with its instance, and those attached to it, each a
+//! catalog of the instance (`docs/TODO-DUCKDB.md`, decisions 7 to 12).
+//!
+//! The main database takes the name DuckDB gives a file, its name without
+//! extension, `memory` in memory (decision 10), given as its alias when the
+//! instance attaches it: a copy of a remote file in the cache keeps the
+//! name of the file of its URL. The databases attached belong to the
+//! instance, common to the sessions of its key (decision 8): a database a
+//! session attaches that another one already attached, to the same file, is
+//! the same. A read-only instance (`access_mode = READ_ONLY`) attaches only
+//! read-only databases (decision 12); a copy of a remote file is read-only.
+//!
+//! A database is copied into a new file by attaching it, then
+//! `COPY FROM DATABASE`, then detaching it (decision 22).
+
+use std::path::Path;
+
+use duckdb_neo::environment::{Environment, StorageLocation};
+use duckdb_neo::instance::{AttachBuilder, Instance, InstanceBuilder};
+
+use super::failure::cause;
+use super::session::{DuckdbConnection, quoted};
+use super::values::texts;
+use crate::api::{ConnectorError, DatabaseStatus, FileDatabase};
+use crate::failure::ConnectFailure;
+use crate::files::{FileDatabases, Planned};
+use crate::location::{Local, Location, Scheme};
+
+/// Name of the main database in memory, as DuckDB names it.
+pub(super) const MEMORY: &str = "memory";
+
+/// Name of the catalog of the main database at `location`: the name of its
+/// file without extension (that of its URL for a remote file), `memory` in
+/// memory.
+pub(super) fn main_catalog(location: &Location) -> String {
+    if location.scheme == Scheme::Memory {
+        return MEMORY.to_string();
+    }
+    let address = location
+        .address
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default();
+    let file = address.rsplit(['/', '\\']).next().unwrap_or_default();
+    match Path::new(file).file_stem() {
+        Some(stem) if !stem.is_empty() => stem.to_string_lossy().into_owned(),
+        _ => MEMORY.to_string(),
+    }
+}
+
+/// Where the library opens the local form `local`.
+fn storage(local: &Local) -> StorageLocation {
+    match local {
+        Local::File { path, .. } => StorageLocation::OnDisk(path.to_string_lossy().into_owned()),
+        Local::Memory => StorageLocation::InMemory,
+    }
+}
+
+/// Opens an instance in `environment`, read-only or not, its main database
+/// `local` attached under the name `name`.
+///
+/// # Errors
+///
+/// Fails if the library refuses the instance or the database.
+pub(super) fn open_instance(
+    environment: &Environment,
+    local: &Local,
+    name: &str,
+    read_only: bool,
+) -> duckdb_neo::Result<Instance> {
+    let mut builder = InstanceBuilder::new();
+    if read_only {
+        builder = builder.option("access_mode", "READ_ONLY");
+    }
+    let instance = builder.build(environment)?;
+    let mut main = AttachBuilder::new(storage(local))
+        .alias(name)
+        .make_default();
+    if matches!(
+        local,
+        Local::File {
+            read_only: true,
+            ..
+        }
+    ) {
+        main = main.option("read_only", "true");
+    }
+    instance.attach(main)?;
+    Ok(instance)
+}
+
+/// A text as a literal of DuckDB, between single quotes.
+fn literal(text: &str) -> String {
+    format!("'{}'", text.replace('\'', "''"))
+}
+
+impl DuckdbConnection {
+    /// State of the open database `name`: its size, and whether it is
+    /// read-only.
+    fn state(&self, name: &str) -> duckdb_neo::Result<Option<DatabaseStatus>> {
+        let rows = texts(
+            &self.connection,
+            "SELECT d.readonly, s.block_size * s.total_blocks \
+             FROM duckdb_databases() d JOIN pragma_database_size() s USING (database_name) \
+             WHERE d.database_name = $1",
+            &[name],
+        )?;
+        Ok(rows.into_iter().next().map(|row| DatabaseStatus::Open {
+            bytes: row[1]
+                .as_deref()
+                .and_then(|bytes| bytes.parse().ok())
+                .unwrap_or(0),
+            // DuckDB keeps a write-ahead log for every file: an open point of
+            // `docs/TODO-DUCKDB.md` settles what the state shows instead.
+            journal_mode: String::new(),
+            read_only: row[0].as_deref() == Some("true"),
+        }))
+    }
+
+    /// File of the database `name` in the list of the library, empty in
+    /// memory, `None` if no database has that name.
+    fn file_of(&self, name: &str) -> duckdb_neo::Result<Option<String>> {
+        let rows = texts(
+            &self.connection,
+            "SELECT coalesce(path, '') FROM duckdb_databases() WHERE database_name = $1",
+            &[name],
+        )?;
+        Ok(rows
+            .into_iter()
+            .next()
+            .map(|row| row.into_iter().next().flatten().unwrap_or_default()))
+    }
+
+    /// Attaches `local` under the name `name`, unless the instance already
+    /// has it there.
+    fn attach_local(&self, local: &Local, name: &str) -> duckdb_neo::Result<()> {
+        let file = match local {
+            Local::File { path, .. } => path.to_string_lossy().into_owned(),
+            Local::Memory => String::new(),
+        };
+        if self
+            .file_of(name)?
+            .is_some_and(|attached| same_file(&attached, &file))
+        {
+            return Ok(());
+        }
+        let source = match local {
+            Local::File { .. } => literal(&file),
+            Local::Memory => literal(":memory:"),
+        };
+        let options = match local {
+            Local::File {
+                read_only: true, ..
+            } => " (READ_ONLY)",
+            _ => "",
+        };
+        texts(
+            &self.connection,
+            &format!("ATTACH {source} AS {}{options}", quoted(name)),
+            &[],
+        )?;
+        Ok(())
+    }
+}
+
+/// Are `attached` and `file` the same file, the list of the library giving
+/// its own form of a path?
+fn same_file(attached: &str, file: &str) -> bool {
+    if attached.is_empty() || file.is_empty() {
+        return attached.is_empty() && file.is_empty();
+    }
+    match (
+        Path::new(attached).canonicalize(),
+        Path::new(file).canonicalize(),
+    ) {
+        (Ok(attached), Ok(file)) => attached == file,
+        _ => attached == file,
+    }
+}
+
+impl FileDatabases for DuckdbConnection {
+    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
+        let opening =
+            |error| ConnectorError::Connect(ConnectFailure::opening(&main.location, &error));
+        let name = main_catalog(&main.location);
+        self.state(&name)
+            .map_err(opening)?
+            .ok_or(ConnectorError::Unsupported(
+                "a main database missing from its instance",
+            ))
+    }
+
+    /// The databases of the instance, the main one first, then in the order
+    /// they were attached; neither `system` nor `temp`.
+    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError> {
+        let rows = texts(
+            &self.connection,
+            "SELECT database_name, coalesce(path, '') FROM duckdb_databases() \
+             WHERE NOT internal ORDER BY database_name <> $1, database_oid",
+            &[&self.main],
+        )?;
+        Ok(rows
+            .into_iter()
+            .map(|row| {
+                let mut row = row.into_iter().map(Option::unwrap_or_default);
+                (
+                    row.next().unwrap_or_default(),
+                    row.next().unwrap_or_default(),
+                )
+            })
+            .collect())
+    }
+
+    fn attach(&self, database: &Planned, _key: &str) -> DatabaseStatus {
+        let local = match &database.local {
+            Ok(local) => local,
+            Err(failure) => {
+                return DatabaseStatus::Unavailable {
+                    failure: failure.clone(),
+                };
+            }
+        };
+        let name = database.database.alias.as_str();
+        let location = &database.database.location;
+        let opened = self
+            .attach_local(local, name)
+            .and_then(|()| self.state(name));
+        match opened {
+            Ok(Some(status)) => status,
+            Ok(None) => DatabaseStatus::Unavailable {
+                failure: ConnectFailure::FileUnreadable {
+                    location: location.input().to_string(),
+                    cause: crate::failure::FailureCause::Driver {
+                        message: format!("{name} is not in the list of the databases"),
+                    },
+                },
+            },
+            Err(error) => DatabaseStatus::Unavailable {
+                failure: ConnectFailure::opening(location, &error),
+            },
+        }
+    }
+
+    fn detach(&self, name: &str) -> Result<(), ConnectorError> {
+        texts(&self.connection, &format!("DETACH {}", quoted(name)), &[])?;
+        Ok(())
+    }
+
+    /// Copies the database `name` into the file at `path`, reserved empty:
+    /// an empty file is not a DuckDB database, so it is removed before the
+    /// library creates the file, and removed again if the copy fails.
+    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
+        let target = format!("prisme_backup_{}", std::process::id());
+        let copy = || -> duckdb_neo::Result<()> {
+            let _ = std::fs::remove_file(path);
+            texts(
+                &self.connection,
+                &format!(
+                    "ATTACH {} AS {}",
+                    literal(&path.to_string_lossy()),
+                    quoted(&target)
+                ),
+                &[],
+            )?;
+            let copied = texts(
+                &self.connection,
+                &format!("COPY FROM DATABASE {} TO {}", quoted(name), quoted(&target)),
+                &[],
+            );
+            let detached = texts(
+                &self.connection,
+                &format!("DETACH {}", quoted(&target)),
+                &[],
+            );
+            copied?;
+            detached?;
+            Ok(())
+        };
+        copy().map_err(|error| {
+            let _ = std::fs::remove_file(path);
+            ConnectorError::Query(cause(&error))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use duckdb_neo::Parameters;
+
+    use super::*;
+
+    #[test]
+    fn copies_a_database_into_a_new_file() {
+        let environment = Environment::new().unwrap();
+        let instance =
+            Arc::new(open_instance(&environment, &Local::Memory, MEMORY, false).unwrap());
+        let session = DuckdbConnection {
+            connection: instance.connect().unwrap(),
+            _instance: instance,
+            main: MEMORY.to_string(),
+        };
+        session
+            .connection
+            .execute(
+                "CREATE TABLE t AS SELECT range AS i FROM range(3)",
+                Parameters::None,
+            )
+            .unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("copy.duckdb");
+        // Reserved empty, as `files::backup` does.
+        std::fs::File::create(&path).unwrap();
+        session.backup(MEMORY, &path).unwrap();
+        assert_eq!(session.listed().unwrap().len(), 1);
+        let copy = environment
+            .open(StorageLocation::OnDisk(path.to_string_lossy().into_owned()))
+            .unwrap()
+            .connect()
+            .unwrap();
+        assert_eq!(
+            texts(&copy, "SELECT count(*) FROM t", &[]).unwrap(),
+            [[Some("3".to_string())]]
+        );
+    }
+
+    fn location(scheme: Scheme, address: &str) -> Location {
+        Location {
+            scheme,
+            address: address.to_string(),
+        }
+    }
+
+    #[test]
+    fn names_the_main_catalog_after_its_file() {
+        assert_eq!(main_catalog(&location(Scheme::Memory, "")), "memory");
+        assert_eq!(
+            main_catalog(&location(Scheme::File, "C:\\data\\shop.duckdb")),
+            "shop"
+        );
+        assert_eq!(
+            main_catalog(&location(Scheme::File, "/data/sales.2026.duckdb")),
+            "sales.2026"
+        );
+        assert_eq!(
+            main_catalog(&location(
+                Scheme::Https,
+                "https://example.com/files/stock.duckdb?v=2"
+            )),
+            "stock"
+        );
+    }
+}
