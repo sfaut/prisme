@@ -351,11 +351,14 @@ impl KnownDatabases {
 
 /// Attaches `database` to the connection of `worker`, its remote file read
 /// within `remote`, its databases in memory named by `key`, and keeps it in
-/// `known` once open.
+/// `known` once open. A name the engine reserves is refused here, whether
+/// the library refuses it or not (DuckDB attaches `memory` beside a main
+/// database held in a file).
 ///
 /// # Errors
 ///
-/// Fails if the session was ended, or if the databases cannot be listed.
+/// Fails if the name is reserved, if the session was ended, or if the
+/// databases cannot be listed.
 pub async fn attach<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     known: &mut KnownDatabases,
@@ -363,6 +366,11 @@ pub async fn attach<E: FileEngine>(
     remote: &Remote,
     key: &str,
 ) -> Result<DatabaseState, ConnectorError> {
+    if known.rules.is_reserved(&database.alias) {
+        return Err(ConnectorError::Query(FailureCause::Driver {
+            message: format!("the name {} is reserved by the engine", database.alias),
+        }));
+    }
     let planned = plan_one(database, remote).await;
     let key = key.to_string();
     let status = worker
