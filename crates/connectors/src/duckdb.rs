@@ -151,7 +151,6 @@ pub fn capabilities() -> Capabilities {
 /// its file (`databases::main_catalog`), `memory` in memory.
 fn files_rules() -> FilesRules {
     FilesRules {
-        main_name: "memory".to_string(),
         reserved_names: ["main", "system", "temp", "memory"]
             .map(String::from)
             .to_vec(),

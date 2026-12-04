@@ -1,7 +1,8 @@
 /**
  * Rules of the databases of a source held in files, as its engine gives
- * them (`Capabilities.files`): name of the main database, names reserved,
- * databases attached at most, case of the names. The connection form, the
+ * them (`Capabilities.files`): names reserved, databases attached at most,
+ * case of the names. The name of the main database is that its engine gives
+ * it for each source, read in the session (`SourceInfo.databases`). The connection form, the
  * navigator and the window that attaches a database check the names with
  * them, as the server does, without testing an engine themselves.
  */
@@ -33,23 +34,15 @@ export function sameName(rules: FilesRules, a: string, b: string): boolean {
 }
 
 /**
- * Is `name` that of the main database?
- *
- * @param rules Rules of the engine.
- * @param name Name of a database.
- */
-export function isMainName(rules: FilesRules, name: string): boolean {
-  return sameName(rules, name, rules.main_name)
-}
-
-/**
  * Is `name` taken by the engine, for the main database or for none?
  *
  * @param rules Rules of the engine.
+ * @param main Name of the main database, as its engine gives it.
  * @param name Name of a database.
  */
-export function isTakenName(rules: FilesRules, name: string): boolean {
+export function isTakenName(rules: FilesRules, main: string, name: string): boolean {
   return (
-    isMainName(rules, name) || rules.reserved_names.some((taken) => sameName(rules, name, taken))
+    sameName(rules, name, main) ||
+    rules.reserved_names.some((taken) => sameName(rules, name, taken))
   )
 }

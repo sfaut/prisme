@@ -7,9 +7,9 @@ import type { Location } from "./Location";
  */
 export type FileDatabase = {
   /**
-   * Its name in the sessions (`FilesRules::main_name` for the main
-   * database, the alias of its `ATTACH … AS` for another one): a schema in
-   * SQLite, a catalog in DuckDB.
+   * Its name in the sessions (that its engine gives the main database,
+   * the first level of `Driver::namespace`; the alias of its `ATTACH …
+   * AS` for another one): a schema in SQLite, a catalog in DuckDB.
    */
   alias: string;
   /**

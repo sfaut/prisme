@@ -40,6 +40,7 @@ macro_rules! contract_tests {
                 estimates_the_rows,
                 lists_the_object_kinds,
                 names_the_namespaces_by_level,
+                names_the_main_database_by_its_engine,
                 attaches_by_the_rules_of_its_files,
             );
         }

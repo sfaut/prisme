@@ -168,7 +168,8 @@ fn yes() -> bool {
 #[ts(export)]
 pub struct NewFileDatabase {
     /// Its alias in the sessions; that of the first one, the main
-    /// database, is given by its engine (`FilesRules::main_name`).
+    /// database, is given by its engine (`Driver::namespace`), whatever
+    /// typed here.
     pub alias: String,
     /// Location as typed: absolute path, URL, or `:memory:`.
     pub location: String,
@@ -589,16 +590,17 @@ pub fn imported(
 
 /// Database to attach to a session from the navigator, as typed: checked
 /// as an attached database of `connection_files` by the rules of its engine
-/// (name of its alias, those of the main database and the reserved ones
-/// refused), its location read.
+/// (name of its alias, `main`, that of the main database of the session, and
+/// the reserved ones refused), its location read.
 pub fn attachment(
     rules: &FilesRules,
+    main: &str,
     alias: &str,
     location: &str,
 ) -> Result<FileDatabase, ConnectionsError> {
     let alias = alias.trim();
     check_length(Field::Alias, alias, 1, ALIAS_MAX_LENGTH)?;
-    if rules.is_main(alias) || rules.is_reserved(alias) {
+    if rules.same_name(alias, main) || rules.is_reserved(alias) {
         return Err(ConnectionsError::Invalid(ErrorDetail::ReservedAlias {
             alias: alias.to_string(),
         }));
@@ -2112,7 +2114,7 @@ mod tests {
         )
         .unwrap();
         let rules = files_rules(Engine::Sqlite).unwrap();
-        let other = attachment(&rules, "other", ":memory:").unwrap();
+        let other = attachment(&rules, "main", "other", ":memory:").unwrap();
         assert!(append_file(&db, user_id, id, &rules, &other).unwrap());
         assert!(matches!(
             append_file(
@@ -2120,7 +2122,7 @@ mod tests {
                 user_id,
                 id,
                 &rules,
-                &attachment(&rules, "OTHER", ":memory:").unwrap()
+                &attachment(&rules, "main", "OTHER", ":memory:").unwrap()
             ),
             Err(ConnectionsError::Invalid(
                 ErrorDetail::DuplicateAlias { .. }
@@ -2137,17 +2139,19 @@ mod tests {
             .collect();
         assert_eq!(schemas, ["main", "other"]);
         assert_eq!(
-            attachment(&rules, " other ", ":memory:").unwrap().alias,
+            attachment(&rules, "main", " other ", ":memory:")
+                .unwrap()
+                .alias,
             "other"
         );
         for schema in ["Main", "temp"] {
             assert!(matches!(
-                attachment(&rules, schema, ":memory:"),
+                attachment(&rules, "main", schema, ":memory:"),
                 Err(ConnectionsError::Invalid(ErrorDetail::ReservedAlias { .. }))
             ));
         }
         assert!(matches!(
-            attachment(&rules, "other", "relative.db"),
+            attachment(&rules, "main", "other", "relative.db"),
             Err(ConnectionsError::Invalid(ErrorDetail::Location { .. }))
         ));
         // The settings of SQLite at connection are its pragmas, not those of MySQL.

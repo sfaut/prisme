@@ -43,8 +43,6 @@ import { ArrowLeft, ArrowRight, CopyPlus, PlugZap, Trash2 } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { probeConnection, probeMessage, probeSettings } from '@/api/connections'
-import { fetchEngines } from '@/api/engines'
-import { filesRulesOf } from '@/api/filesRules'
 import { serverName } from '@/api/flavors'
 import { errorMessage } from '@/api/errorMessage'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
@@ -518,25 +516,6 @@ function duplicate(): void {
 }
 
 /**
- * Names the main database of a new source held in files as its engine
- * names it (`FilesRules.main_name`). Engines not read leave it unnamed: the
- * server names it in any case.
- *
- * @param form Input of the creation, its engine chosen.
- */
-async function nameMainDatabase(form: Form): Promise<void> {
-  const main = form.databases[0]
-  if (main === undefined || main.saved) {
-    return
-  }
-  try {
-    main.alias = filesRulesOf(await fetchEngines(), form.engine)?.main_name ?? ''
-  } catch {
-    // Server unreachable: the creation goes on, the server names it.
-  }
-}
-
-/**
  * Goes to the next step of the creation. From the settings, tests them, and
  * shows the result at the last step, success or failure.
  */
@@ -548,7 +527,6 @@ async function next(): Promise<void> {
   clearMessages()
   if (current.step === 1) {
     current.form.engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
-    await nameMainDatabase(current.form)
     current.step = 2
     return
   }

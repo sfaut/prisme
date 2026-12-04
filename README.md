@@ -213,7 +213,7 @@ In the navigator and the editor:
 
 DuckDB 2.0.1 is built into Prisme: nothing to install. A DuckDB connection is a **main database** and **attached databases**, as for [SQLite](#sqlite-databases), read by Prisme on your computer:
 
-- **Base principale** (Main database): an existing `.duckdb` file, a **Nouveau fichier** (New file) that DuckDB creates when the connection is saved, or **En mémoire** (In memory). Its name in the queries is the one DuckDB gives it: the name of its file without its extension (`D:\data\shop.duckdb` gives `shop`), `memory` in memory. The form shows it; it cannot be changed.
+- **Base principale** (Main database): an existing `.duckdb` file, a **Nouveau fichier** (New file) that DuckDB creates when the connection is saved, or **En mémoire** (In memory). Its name in the queries is the one DuckDB gives it: the name of its file without its extension (`D:\data\shop.duckdb` gives `shop`), `memory` in memory. The **Vérification** (Check) step shows it; it cannot be changed, and no attached database takes it.
 - **Bases attachées** (Attached databases): each one gets a name you choose, which qualifies its tables (`sales.main.orders`). `main`, `system`, `temp` and `memory` are taken by DuckDB, and two names that differ only by their case are the same name: the form refuses them.
 - A file on a web server (`https://…`) is copied into [your data](#your-data) and read from the copy, always read-only, as for SQLite.
 - **Accès aux fichiers** (Access to files): the switch **Dossiers autorisés** and the list of the folders, as for SQLite; they limit every file DuckDB reads or writes (see below). Changing them closes the sessions of the connection, as DuckDB fixes them when it opens.

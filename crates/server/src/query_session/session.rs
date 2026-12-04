@@ -380,7 +380,14 @@ impl Session<'_> {
         let Some(rules) = connection.info().capabilities.files.clone() else {
             return self.outbox.error(None, ErrorDetail::Internal).await;
         };
-        let database = match connections::attachment(&rules, alias, location) {
+        // The main database, named by its engine, is the first of the session.
+        let main = connection
+            .info()
+            .databases
+            .first()
+            .map(|state| state.alias.clone())
+            .unwrap_or_default();
+        let database = match connections::attachment(&rules, &main, alias, location) {
             Ok(database) => database,
             Err(ConnectionsError::Invalid(detail)) => return self.outbox.error(None, detail).await,
             Err(_) => return self.outbox.error(None, ErrorDetail::Internal).await,

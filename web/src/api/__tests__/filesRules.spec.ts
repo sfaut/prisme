@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { FilesRules } from '@/api/generated/FilesRules'
 
-import { filesRulesOf, isMainName, isTakenName, sameName } from '../filesRules'
+import { filesRulesOf, isTakenName, sameName } from '../filesRules'
 import { MYSQL_CAPABILITIES } from './capabilities'
 
 /**
  * Rules of SQLite, as its driver gives them.
  */
 const SQLITE_RULES: FilesRules = {
-  main_name: 'main',
   reserved_names: ['temp'],
   attached_max: 10,
   names_ignore_case: true,
@@ -37,8 +36,10 @@ describe('filesRules', () => {
   })
 
   it('tells the names the engine takes', () => {
-    expect(isMainName(SQLITE_RULES, 'MAIN')).toBe(true)
-    expect(isTakenName(SQLITE_RULES, 'Temp')).toBe(true)
-    expect(isTakenName(SQLITE_RULES, 'ref')).toBe(false)
+    expect(isTakenName(SQLITE_RULES, 'main', 'MAIN')).toBe(true)
+    expect(isTakenName(SQLITE_RULES, 'main', 'Temp')).toBe(true)
+    expect(isTakenName(SQLITE_RULES, 'main', 'ref')).toBe(false)
+    // DuckDB names its main database after its file.
+    expect(isTakenName({ ...SQLITE_RULES, reserved_names: [] }, 'shop', 'Shop')).toBe(true)
   })
 })

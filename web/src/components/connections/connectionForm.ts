@@ -46,7 +46,8 @@ export type DatabaseOrigin = 'existing' | 'new' | 'memory'
 export interface DatabaseInput {
   /**
    * Its alias in the sessions; that of the first one, the main database,
-   * is given by its engine (`FilesRules.main_name`).
+   * is given by its engine, empty here: the server names it, and the
+   * "Vérification" step shows that name.
    */
   alias: string
   /**
@@ -118,7 +119,7 @@ export const SESSION_TIMEOUT_MAX = 1440
 
 /**
  * Empty input, with MySQL's default port, and a main database to open from
- * an existing file, named once its engine is chosen (`FilesRules.main_name`).
+ * an existing file, which its engine names.
  *
  * @param engine Engine of the connection.
  */

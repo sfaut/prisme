@@ -147,8 +147,9 @@ pub struct ServerSettings {
 /// attached to it in each session.
 #[derive(Clone)]
 pub struct FilesSettings {
-    /// Databases, the main one first (named `FilesRules::main_name`), then those
-    /// attached, in the order of their attachment.
+    /// Databases, the main one first (named by its engine, the first level
+    /// of `Driver::namespace`), then those attached, in the order of their
+    /// attachment.
     pub databases: Vec<FileDatabase>,
     /// Where the remote databases are copied, and the limits of a download.
     pub remote: Remote,
@@ -182,9 +183,9 @@ pub struct FilesAccess {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct FileDatabase {
-    /// Its name in the sessions (`FilesRules::main_name` for the main
-    /// database, the alias of its `ATTACH … AS` for another one): a schema in
-    /// SQLite, a catalog in DuckDB.
+    /// Its name in the sessions (that its engine gives the main database,
+    /// the first level of `Driver::namespace`; the alias of its `ATTACH …
+    /// AS` for another one): a schema in SQLite, a catalog in DuckDB.
     pub alias: String,
     /// Where the database is.
     pub location: Location,
@@ -341,10 +342,9 @@ pub struct Capabilities {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct FilesRules {
-    /// Name of the main database in the sessions (`main` for SQLite).
-    pub main_name: String,
-    /// Names no attached database takes, besides that of the main one
-    /// (`temp` for SQLite).
+    /// Names no attached database takes, besides that of the main one,
+    /// which its engine gives it for each target (`Driver::namespace`):
+    /// `temp` for SQLite.
     pub reserved_names: Vec<String>,
     /// Databases attached to the main one at most, `None` for an engine
     /// without limit (DuckDB).
@@ -364,11 +364,6 @@ impl FilesRules {
         } else {
             a == b
         }
-    }
-
-    /// Is `name` that of the main database?
-    pub fn is_main(&self, name: &str) -> bool {
-        self.same_name(name, &self.main_name)
     }
 
     /// Is `name` reserved, taken by the engine for no attached database?

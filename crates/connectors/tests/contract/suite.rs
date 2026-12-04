@@ -105,6 +105,25 @@ pub async fn probes_the_source(fixture: &impl Fixture) {
         .await;
 }
 
+/// The main database of a source held in files takes the name its engine
+/// gives it, the first level of the namespace of its sessions, whatever its
+/// settings say (`docs/TODO-DUCKDB.md`, decision 39).
+pub async fn names_the_main_database_by_its_engine(fixture: &impl Fixture) {
+    fixture
+        .with_source("main_name", async |mut target, _| {
+            let driver = drivers::of(target.engine);
+            let Settings::Files(files) = &mut target.settings else {
+                return;
+            };
+            files.databases[0].alias = "typed_by_the_user".to_string();
+            let expected = driver.namespace(&target).unwrap().0[0].clone();
+            let info = driver.probe(&target).await.unwrap();
+            let main = &info.databases[0];
+            assert_eq!(main.alias, expected, "{}", fixture.name());
+        })
+        .await;
+}
+
 /// A write tells its rows; a read gives its columns and its rows, text and
 /// NULL as they are.
 pub async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {

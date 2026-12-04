@@ -201,7 +201,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
 - ✅ Sequences, macros and types in the catalog of the connector, with their `ObjectKind`, their folders and their icons in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)
-- ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)
+- ✅ Name of the main database given by the engine in the form (decision 39), `FilesRules::main_name` removed: the session names it (contract suite), the "Vérification" step and the navigator read it there; no limit of attachments shown for DuckDB (decision 40)
 - ⬜ Groups of the switches, messages of the errors
 - ⬜ **Importer** on a remote database of the form and of the navigator (decision 35)
 

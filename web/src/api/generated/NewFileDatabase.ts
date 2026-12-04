@@ -6,7 +6,8 @@
 export type NewFileDatabase = {
   /**
    * Its alias in the sessions; that of the first one, the main
-   * database, is given by its engine (`FilesRules::main_name`).
+   * database, is given by its engine (`Driver::namespace`), whatever
+   * typed here.
    */
   alias: string;
   /**

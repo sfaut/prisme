@@ -298,15 +298,7 @@ function restore(index: number): void {
   </ui-setting-list>
 
   <ui-setting-list title="Base principale">
-    <ui-setting-row
-      label="Origine"
-      :description="
-        rules === null
-          ? ''
-          : `Sous le schéma ${rules.main_name}, où se crée une table écrite sans schéma.`
-      "
-      stacked
-    >
+    <ui-setting-row label="Origine" description="Où se crée une table écrite sans schéma." stacked>
       <radio-group-root
         v-model="main.origin"
         orientation="horizontal"

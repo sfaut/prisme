@@ -59,6 +59,10 @@ const props = defineProps<{
    * the server then alone refuses a name it takes.
    */
   rules: FilesRules | null
+  /**
+   * Name of the main database of the session, as its engine gives it.
+   */
+  main: string
 }>()
 
 const emit = defineEmits<{
@@ -113,7 +117,7 @@ const scheme = computed(() => schemeOf(location.value))
  * `Les schémas main et temp sont réservés.`
  */
 const reservedText = computed(() => {
-  const names = props.rules === null ? [] : [props.rules.main_name, ...props.rules.reserved_names]
+  const names = props.rules === null ? [] : [props.main, ...props.rules.reserved_names]
   return names.length === 1
     ? `Le schéma ${names[0]} est réservé.`
     : `Les schémas ${names.slice(0, -1).join(', ')} et ${names[names.length - 1]} sont réservés.`
@@ -128,7 +132,7 @@ const blocker = computed(() => {
   if (name === '') {
     return 'schema'
   }
-  if (props.rules !== null && isTakenName(props.rules, name)) {
+  if (props.rules !== null && isTakenName(props.rules, props.main, name)) {
     return 'reserved'
   }
   return origin.value === 'existing' && location.value.trim() === '' ? 'location' : null

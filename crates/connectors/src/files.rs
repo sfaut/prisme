@@ -600,7 +600,6 @@ mod tests {
     /// Rules of an engine whose names ignore their case or not.
     fn rules(names_ignore_case: bool) -> FilesRules {
         FilesRules {
-            main_name: "main".to_string(),
             reserved_names: Vec::new(),
             attached_max: Some(10),
             names_ignore_case,

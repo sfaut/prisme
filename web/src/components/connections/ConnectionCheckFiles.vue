@@ -67,6 +67,8 @@ const FIXES = {
 const rows = computed(() =>
   form.value.databases.map((database, index) => ({
     database,
+    // Its name in the session: the main one named by its engine.
+    name: stateOf(props.states, index)?.alias ?? database.alias,
     check: checkOf(database, index === 0, stateOf(props.states, index)),
     scheme: database.origin === 'memory' ? 'memory' : schemeOf(database.location),
   })),
@@ -91,7 +93,7 @@ function apply(index: number, fix: DatabaseFix): void {
 <template>
   <ui-setting-list title="Bases">
     <div
-      v-for="({ database, check, scheme }, index) in rows"
+      v-for="({ database, name, check, scheme }, index) in rows"
       :key="`${index}-${database.alias}`"
       class="flex items-start gap-3 px-4 py-3"
     >
@@ -103,7 +105,7 @@ function apply(index: number, fix: DatabaseFix): void {
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex min-w-0 items-center gap-2">
-          <span class="font-mono font-medium text-fg-strong">{{ database.alias }}</span>
+          <span class="font-mono font-medium text-fg-strong">{{ name }}</span>
           <connection-scheme-badge v-if="scheme" :scheme="scheme" />
           <span
             v-if="database.origin !== 'memory'"

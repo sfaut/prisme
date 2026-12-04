@@ -272,6 +272,22 @@ const attaching = ref<string | null>(null)
 const attachingRules = ref<FilesRules | null>(null)
 
 /**
+ * Name of the main database of the source that waits for a database to
+ * attach, as its engine gives it.
+ */
+const attachingMain = ref('')
+
+/**
+ * Name of the main database of a source, as its engine gives it, read in its
+ * catalog; empty while unknown.
+ *
+ * @param connectionId Connection of the source.
+ */
+function mainNameOf(connectionId: number): string {
+  return catalog.catalogOf(connectionId)?.source?.databases?.[0]?.alias ?? ''
+}
+
+/**
  * Database in memory whose copy into a file waits for its location
  * ("Enregistrer dans un fichier…"), `null` if none.
  */
@@ -481,6 +497,7 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
                 onSelect: () => {
                   attachingRules.value =
                     catalog.catalogOf(node.connectionId)?.source?.capabilities.files ?? null
+                  attachingMain.value = mainNameOf(node.connectionId)
                   attaching.value = connection.name
                 },
               },
@@ -527,7 +544,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   }
   const name = node.namespace[0]!
   const ready = sessionOf(node.connectionId) === 'ready'
-  const attached = !isTakenName(rules, name)
+  const attached = !isTakenName(rules, mainNameOf(node.connectionId), name)
   const saved =
     connection.settings.family === 'files' &&
     connection.settings.databases.some((database) => sameName(rules, database.alias, name))
@@ -939,6 +956,7 @@ watch(() => visible.value.rows.length, retryScroll)
     <navigator-attach-dialog
       v-model:source="attaching"
       :rules="attachingRules"
+      :main="attachingMain"
       @attach="(schema, location, save) => emit('attach', schema, location, save)"
     />
     <navigator-backup-dialog

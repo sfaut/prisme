@@ -7,12 +7,9 @@
  */
 export type FilesRules = {
   /**
-   * Name of the main database in the sessions (`main` for SQLite).
-   */
-  main_name: string;
-  /**
-   * Names no attached database takes, besides that of the main one
-   * (`temp` for SQLite).
+   * Names no attached database takes, besides that of the main one,
+   * which its engine gives it for each target (`Driver::namespace`):
+   * `temp` for SQLite.
    */
   reserved_names: Array<string>;
   /**
