@@ -195,11 +195,11 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Badge as the logo of DuckDB, black on a solid yellow (`yellow-300` in light mode, `yellow-400` in dark mode), told apart from the brown one of MariaDB in both modes
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ✅ Literals of the structures, lists and maps in the CTE of a result, and in the `IN` clause of a selection: `CAST('[1, 2]' AS INTEGER[])`, with the type of their column; unions and variants stay strings (`docs/SQL-COMPARISON.md`, section 7)
-- ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
+- ✅ Navigator: each catalog (its location, the menu of its database), then its schemas, always both; `USE` of a catalog or a schema; the path of the namespace in the content query of a table and the operations on an index
 - ⬜ Import of a remote database into a local file from the form of a connection (decision 35)
 - ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)
 - ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
-- ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind` and their folders in the navigator (decision 19)
+- ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind`, their folders and their icons in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)
 - ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)
 - ⬜ Groups of the switches, messages of the errors

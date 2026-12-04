@@ -136,7 +136,7 @@ const Navigator = defineComponent({
     return () => [
       h('button', { id: 'select', onClick: () => emit('select', 1) }),
       h('button', { id: 'select-other', onClick: () => emit('select', 2) }),
-      h('button', { id: 'use', onClick: () => emit('use-database', 1, 'shop') }),
+      h('button', { id: 'use', onClick: () => emit('use-database', 1, ['shop']) }),
       h('button', { id: 'disconnect', onClick: () => emit('disconnect') }),
     ]
   },

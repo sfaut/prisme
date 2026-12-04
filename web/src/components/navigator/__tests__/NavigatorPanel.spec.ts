@@ -5,6 +5,7 @@ import { nextTick } from 'vue'
 
 import { mount } from '@vue/test-utils'
 
+import type { Namespace } from '@/api/generated/Namespace'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import { useConnectionsStore } from '@/stores/connections'
 
@@ -126,7 +127,7 @@ function connection(id: number, name: string): ConnectionSummary {
  */
 function mountNavigator(props: {
   selectedId: number | null
-  currentDatabase: string | null
+  currentNamespace: Namespace | null
   editorId?: number
   active?: boolean
 }) {
@@ -196,7 +197,7 @@ afterEach(() => {
 describe('NavigatorPanel', () => {
   it('puts the sources at the root and opens that of the chosen connection', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     expect(wrapper.find('h2').text()).toBe('Navigateur d’objets')
     await vi.waitFor(() => expect(labels(wrapper)).toEqual(['Origen 2', 'a', 'b', 'c', 'Autre']))
     wrapper.unmount()
@@ -204,7 +205,7 @@ describe('NavigatorPanel', () => {
 
   it('shows the comments with the button of the title, hidden by default', async () => {
     savedConnections = [connection(1, 'Origen 2')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'b')).toBeDefined())
     const toggle = wrapper.find('[aria-label="Afficher les commentaires"]')
     expect(toggle.attributes('aria-pressed')).toBe('false')
@@ -223,7 +224,7 @@ describe('NavigatorPanel', () => {
 
   it('says so when there is no connection', async () => {
     savedConnections = []
-    const wrapper = mountNavigator({ selectedId: null, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: null, currentNamespace: null })
     await vi.waitFor(() => expect(wrapper.text()).toContain('Aucune connexion.'))
     expect(wrapper.find('[role="tree"]').exists()).toBe(false)
     wrapper.unmount()
@@ -231,7 +232,7 @@ describe('NavigatorPanel', () => {
 
   it('offers a button on the title and a menu on each source', async () => {
     savedConnections = [connection(1, 'Origen 2')]
-    const wrapper = mountNavigator({ selectedId: null, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: null, currentNamespace: null })
     await vi.waitFor(() => expect(wrapper.findAll('.node-menu')).toHaveLength(1))
     expect(wrapper.find('[aria-label="Rafraîchir"]').exists()).toBe(true)
     // Connections are added in the connections manager, from the top bar.
@@ -250,7 +251,7 @@ describe('NavigatorPanel', () => {
 
   it('opens a source with a click on its line and chooses it with a Ctrl+click', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'Autre')).toBeDefined())
     await click(row(wrapper, 'Autre'), 1)
     expect(wrapper.emitted('select')).toBeUndefined()
@@ -264,7 +265,7 @@ describe('NavigatorPanel', () => {
     // Cmd+click on a database: it becomes the current database of its source,
     // and stays closed.
     await modifiedClick(row(wrapper, 'a'), 'metaKey')
-    expect(wrapper.emitted('use-database')).toEqual([[1, 'a']])
+    expect(wrapper.emitted('use-database')).toEqual([[1, ['a']]])
     expect(row(wrapper, 'a')?.attributes('aria-expanded')).toBe('false')
     // A double click is two clicks: the database opens and closes, nothing more.
     await click(row(wrapper, 'a'), 1)
@@ -273,8 +274,8 @@ describe('NavigatorPanel', () => {
     // Enter on the focused line acts on it.
     await row(wrapper, 'a')?.trigger('keydown', { key: 'Enter' })
     expect(wrapper.emitted('use-database')).toEqual([
-      [1, 'a'],
-      [1, 'a'],
+      [1, ['a']],
+      [1, ['a']],
     ])
     // The button of the line too, without opening it.
     await row(wrapper, 'a')?.find('[aria-label="Utiliser cette base"]').trigger('click')
@@ -286,7 +287,7 @@ describe('NavigatorPanel', () => {
   it('pins the hierarchy of the top row while the tree scrolls', async () => {
     savedConnections = [connection(1, 'Origen 2')]
     schemaNames = Array.from({ length: 40 }, (_, index) => `db${index}`)
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'db0')).toBeDefined())
     const pinned = () =>
       wrapper.findAll('[aria-hidden="true"] .tree-label').map((node) => node.text())
@@ -309,7 +310,7 @@ describe('NavigatorPanel', () => {
   it('opens and closes a pinned line with a click', async () => {
     savedConnections = [connection(1, 'Origen 2')]
     schemaNames = Array.from({ length: 40 }, (_, index) => `db${index}`)
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'db0')).toBeDefined())
     const tree = wrapper.find('[role="tree"]')
     Object.defineProperty(tree.element, 'scrollTop', { value: 10 * 24, configurable: true })
@@ -329,7 +330,7 @@ describe('NavigatorPanel', () => {
 
   it('moves to the line whose label starts with the letters typed', async () => {
     savedConnections = [connection(1, 'Origen 2')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'c')).toBeDefined())
     ;(row(wrapper, 'a')?.element as HTMLElement | undefined)?.focus()
     await row(wrapper, 'a')?.trigger('keydown', { key: 'c' })
@@ -339,12 +340,12 @@ describe('NavigatorPanel', () => {
 
   it('follows the current database, even when going back to a database already chosen', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: 'a' })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: ['a'] })
     const bold = () => wrapper.findAll('.current-database').map((node) => node.text())
     await vi.waitFor(() => expect(bold()).toEqual(['a']))
 
     for (const database of ['b', 'a', 'c', 'a']) {
-      await wrapper.setProps({ currentDatabase: database })
+      await wrapper.setProps({ currentNamespace: [database] })
       await vi.waitFor(() => expect(bold()).toEqual([database]))
     }
     wrapper.unmount()
@@ -352,7 +353,7 @@ describe('NavigatorPanel', () => {
 
   it('shows the source of the editor in bold, and follows it', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null })
     const bold = () => wrapper.findAll('.chosen-source').map((node) => node.text())
     await vi.waitFor(() => expect(bold()).toEqual(['Origen 2']))
     await wrapper.setProps({ selectedId: 2 })
@@ -364,10 +365,10 @@ describe('NavigatorPanel', () => {
 
   it('keeps the open nodes of each editor', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const first = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const first = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(first, 'a')).toBeDefined())
     // The navigator of another editor, on another source, opens only that one.
-    const second = mountNavigator({ selectedId: 2, currentDatabase: null, editorId: 2 })
+    const second = mountNavigator({ selectedId: 2, currentNamespace: null, editorId: 2 })
     const texts = () => labels(second)
     await vi.waitFor(() => expect(texts()[texts().indexOf('Autre') + 1]).toBe('a'))
     expect(texts()[texts().indexOf('Origen 2') + 1]).toBe('Autre')
@@ -377,7 +378,7 @@ describe('NavigatorPanel', () => {
     await click(row(first, 'Origen 2'), 1)
     expect(row(first, 'a')).toBeUndefined()
     first.unmount()
-    const again = mountNavigator({ selectedId: 1, currentDatabase: null })
+    const again = mountNavigator({ selectedId: 1, currentNamespace: null })
     await vi.waitFor(() => expect(row(again, 'Origen 2')).toBeDefined())
     expect(row(again, 'a')).toBeUndefined()
     again.unmount()
@@ -385,7 +386,7 @@ describe('NavigatorPanel', () => {
 
   it('opens the source of the editor when its connection changes', async () => {
     savedConnections = [connection(1, 'Origen 2'), connection(2, 'Autre')]
-    const wrapper = mountNavigator({ selectedId: null, currentDatabase: null })
+    const wrapper = mountNavigator({ selectedId: null, currentNamespace: null })
     await vi.waitFor(() => expect(row(wrapper, 'Autre')).toBeDefined())
     expect(row(wrapper, 'a')).toBeUndefined()
     await wrapper.setProps({ selectedId: 2 })
@@ -396,7 +397,7 @@ describe('NavigatorPanel', () => {
 
   it('reads no catalog while its editor is not active', async () => {
     savedConnections = [connection(1, 'Origen 2')]
-    const wrapper = mountNavigator({ selectedId: 1, currentDatabase: null, active: false })
+    const wrapper = mountNavigator({ selectedId: 1, currentNamespace: null, active: false })
     await vi.waitFor(() => expect(wrapper.find('h2').exists()).toBe(true))
     await nextTick()
     expect(streamed).toEqual([])

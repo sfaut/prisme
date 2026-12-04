@@ -117,6 +117,7 @@ import {
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 
 import { probeConnection, probeMessage } from '@/api/connections'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { FilesRules } from '@/api/generated/FilesRules'
@@ -159,10 +160,10 @@ const props = defineProps<{
    */
   selectedId: number | null
   /**
-   * Current database of the editor's session, shown in bold; `null` if
+   * Current namespace of the editor's session, shown in bold; `null` if
    * none.
    */
-  currentDatabase: string | null
+  currentNamespace: Namespace | null
   /**
    * Stage of the editor's session, on its connection; `null` without a
    * session.
@@ -179,19 +180,20 @@ const emit = defineEmits<{
   /**
    * The user wants to see the content of a table.
    */
-  'open-table': [connectionId: number, schema: string, table: string]
+  'open-table': [connectionId: number, namespace: Namespace, table: string]
   /**
    * The user wants to write the operations on an index.
    */
-  'index-operations': [connectionId: number, schema: string, table: string, index: string]
+  'index-operations': [connectionId: number, namespace: Namespace, table: string, index: string]
   /**
    * The user chooses a source as the working connection.
    */
   select: [connectionId: number]
   /**
-   * The user chooses a database as the current database (`USE`).
+   * The user chooses a namespace as the current one (`USE`): a database, a
+   * catalog (its default schema), or a schema.
    */
-  'use-database': [connectionId: number, schema: string]
+  'use-database': [connectionId: number, namespace: Namespace]
   /**
    * The user closes the session of the editor.
    */
@@ -338,7 +340,7 @@ const nodes = computed(() => {
           receiving:
             read !== undefined && (!read.done || catalog.rereading.includes(connection.id)),
           chosen: connection.id === props.selectedId,
-          currentDatabase: connection.id === props.selectedId ? props.currentDatabase : null,
+          currentNamespace: connection.id === props.selectedId ? props.currentNamespace : null,
           flavor: read?.source?.flavor ?? connection.probe?.flavor ?? null,
           version: read?.source?.version ?? connection.probe?.version ?? null,
           showSystemSchemas: connection.show_system_schemas,
@@ -508,7 +510,8 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
 
 /**
  * Choices of the "⋮" menu of a database held in files, `null` for a
- * source that attaches no database. Detaching and saving to a file act on
+ * source that attaches no database, and for a schema of a catalog (DuckDB),
+ * the catalog carrying the database. Detaching and saving to a file act on
  * the editor's session, enabled once it is ready on this source; the
  * removal opens the connection in the connections manager, where it is
  * done at saving.
@@ -519,14 +522,15 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
 function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuItem[] | null {
   const capabilities = catalog.catalogOf(node.connectionId)?.source?.capabilities
   const rules = capabilities?.files ?? null
-  if (capabilities?.attachments !== true || rules === null) {
+  if (capabilities?.attachments !== true || rules === null || node.namespace.length !== 1) {
     return null
   }
+  const name = node.namespace[0]!
   const ready = sessionOf(node.connectionId) === 'ready'
-  const attached = !isTakenName(rules, node.schema)
+  const attached = !isTakenName(rules, name)
   const saved =
     connection.settings.family === 'files' &&
-    connection.settings.databases.some((database) => sameName(rules, database.alias, node.schema))
+    connection.settings.databases.some((database) => sameName(rules, database.alias, name))
   const items: MenuItem[] = []
   if (node.pill === 'memdb' || node.pill === 'memory') {
     items.push({
@@ -534,7 +538,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
       icon: Save,
       disabled: !ready,
       onSelect: () => {
-        backingUp.value = node.schema
+        backingUp.value = name
       },
     })
   }
@@ -543,7 +547,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
       label: 'Détacher pour la session',
       icon: Unlink,
       disabled: !ready,
-      onSelect: () => emit('detach', node.schema),
+      onSelect: () => emit('detach', name),
     })
   }
   if (attached && saved) {
@@ -644,12 +648,12 @@ function activate(node: NavigatorNode): void {
     emit('select', node.connectionId)
   } else if (node.role === 'database') {
     if (node.usable === true) {
-      emit('use-database', node.connectionId, node.schema)
+      emit('use-database', node.connectionId, node.namespace)
     }
   } else if (node.table !== undefined) {
-    emit('open-table', node.connectionId, node.schema, node.table)
+    emit('open-table', node.connectionId, node.namespace, node.table)
   } else if (node.index !== undefined) {
-    emit('index-operations', node.connectionId, node.schema, node.index.table, node.index.name)
+    emit('index-operations', node.connectionId, node.namespace, node.index.table, node.index.name)
   }
 }
 

@@ -157,7 +157,7 @@ const emit = defineEmits<{
   /**
    * The current database has changed (connection, `USE`); `null` if none.
    */
-  database: [database: string | null]
+  namespace: [namespace: Namespace]
   /**
    * The stage of the session has changed (opening, ready, running, closed).
    */
@@ -572,11 +572,11 @@ function runWhenReady(cursor?: number): void {
  * are quoted according to the session's `ANSI_QUOTES` mode, known only once
  * it is ready.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
-function showTableWhenReady(schema: string, table: string): void {
-  whenReady(() => void showTable(schema, table))
+function showTableWhenReady(namespace: Namespace, table: string): void {
+  whenReady(() => void showTable(namespace, table))
 }
 
 /**
@@ -612,11 +612,11 @@ async function appendToEditor(
  * Shows the content of a table: its query is appended after the last query
  * of the editor, ready to edit; the query starts right away.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
-async function showTable(schema: string, table: string): Promise<void> {
-  const query = selectAllQuery(schema, table, state.server?.ansi_quotes ?? false)
+async function showTable(namespace: Namespace, table: string): Promise<void> {
+  const query = selectAllQuery(namespace, table, state.server?.ansi_quotes ?? false)
   try {
     const appending = await appendToEditor((text, end) => appendQuery(text, query, end))
     if (state.status === 'ready') {
@@ -631,28 +631,32 @@ async function showTable(schema: string, table: string): Promise<void> {
  * Writes the operations on an index as soon as the session is ready: its
  * server gives their syntax.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
-function writeIndexOperationsWhenReady(schema: string, table: string, index: string): void {
-  whenReady(() => void writeIndexOperations(schema, table, index))
+function writeIndexOperationsWhenReady(namespace: Namespace, table: string, index: string): void {
+  whenReady(() => void writeIndexOperations(namespace, table, index))
 }
 
 /**
  * Writes the operations on an index (`indexOperations.ts`) after the last
  * query of the editor, commented out: nothing runs.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
-async function writeIndexOperations(schema: string, table: string, index: string): Promise<void> {
+async function writeIndexOperations(
+  namespace: Namespace,
+  table: string,
+  index: string,
+): Promise<void> {
   const server = state.server
   if (server === null) {
     return
   }
-  const target = { schema, table, name: index }
+  const target = { namespace, table, name: index }
   const options = { flavor: server.flavor, version: server.version, ansiQuotes: server.ansi_quotes }
   try {
     await appendToEditor((text, end) =>
@@ -792,8 +796,8 @@ onMounted(async () => {
 
 // Immediate: a reopened session starts without the database of the previous one.
 watch(
-  () => currentName.value,
-  (database) => emit('database', database),
+  () => state.namespace,
+  (namespace) => emit('namespace', namespace),
   { immediate: true },
 )
 

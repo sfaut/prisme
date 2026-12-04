@@ -110,7 +110,7 @@ const editorsError = ref<string | null>(null)
  * Current database of each editor's session (it changes with `USE`); that
  * of the active editor is shown in bold in the navigator.
  */
-const databases = ref<Record<number, string | null>>({})
+const namespaces = ref<Record<number, Namespace>>({})
 
 /**
  * Databases attached to each editor's session, for a source held in files:
@@ -205,16 +205,16 @@ function statusOf(editor: EditorEntry): SessionStatus | null {
 }
 
 /**
- * Current database of an editor's session, `null` if none or if the session
+ * Current namespace of an editor's session, `null` if none or if the session
  * is closed.
  *
  * @param editor Editor.
  */
-function databaseOf(editor: EditorEntry): string | null {
+function namespaceOf(editor: EditorEntry): Namespace | null {
   if (statusOf(editor) === 'closed') {
     return null
   }
-  return databases.value[editor.id] ?? null
+  return namespaces.value[editor.id] ?? null
 }
 
 /**
@@ -399,17 +399,17 @@ async function cellOn(editorId: number, connectionId: number) {
  *
  * @param editorId Id of the editor.
  * @param connectionId Id of the table's connection.
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
 async function openTable(
   editorId: number,
   connectionId: number,
-  schema: string,
+  namespace: Namespace,
   table: string,
 ): Promise<void> {
   try {
-    ;(await cellOn(editorId, connectionId))?.showTableWhenReady(schema, table)
+    ;(await cellOn(editorId, connectionId))?.showTableWhenReady(namespace, table)
   } catch (failure) {
     report(failure)
   }
@@ -421,39 +421,44 @@ async function openTable(
  *
  * @param editorId Id of the editor.
  * @param connectionId Id of the index's connection.
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
 async function writeIndexOperations(
   editorId: number,
   connectionId: number,
-  schema: string,
+  namespace: Namespace,
   table: string,
   index: string,
 ): Promise<void> {
   try {
-    ;(await cellOn(editorId, connectionId))?.writeIndexOperationsWhenReady(schema, table, index)
+    ;(await cellOn(editorId, connectionId))?.writeIndexOperationsWhenReady(namespace, table, index)
   } catch (failure) {
     report(failure)
   }
 }
 
 /**
- * Makes a database chosen in the navigator of an editor the current database
- * of its session (like `USE`). A database of another source first gives this
- * connection to the editor. A session that opens for it (other source, or
- * closed session) opens on this database at once: the navigator never shows
- * the connection's database in between.
+ * Makes a namespace chosen in the navigator of an editor the current one of
+ * its session (like `USE`): a database, a catalog (its default schema) or a
+ * schema. A namespace of another source first gives this connection to the
+ * editor. A session that opens for it (other source, or closed session)
+ * opens on this namespace at once: the navigator never shows the
+ * connection's namespace in between.
  *
  * @param editorId Id of the editor.
- * @param connectionId Id of the database's connection.
- * @param schema Name of the database.
+ * @param connectionId Id of the namespace's connection.
+ * @param namespace Path of the namespace.
  */
-async function useDatabase(editorId: number, connectionId: number, schema: string): Promise<void> {
+async function useDatabase(
+  editorId: number,
+  connectionId: number,
+  namespace: Namespace,
+): Promise<void> {
   try {
-    if ((await connectEditor(editorId, connectionId, [schema])) === 'keeps') {
-      views.get(editorId)?.changeNamespaceWhenReady([schema])
+    if ((await connectEditor(editorId, connectionId, namespace)) === 'keeps') {
+      views.get(editorId)?.changeNamespaceWhenReady(namespace)
     }
   } catch (failure) {
     report(failure)
@@ -546,20 +551,20 @@ function selectSource(editorId: number, connectionId: number): void {
                     :editor-id="editor.id"
                     :active="editor.id === editors.activeId"
                     :selected-id="editor.connectionId"
-                    :current-database="databaseOf(editor)"
+                    :current-namespace="namespaceOf(editor)"
                     :session-databases="sessionDatabasesOf(editor)"
                     :session-status="statusOf(editor)"
                     @open-table="
-                      (connectionId, schema, table) =>
-                        openTable(editor.id, connectionId, schema, table)
+                      (connectionId, namespace, table) =>
+                        openTable(editor.id, connectionId, namespace, table)
                     "
                     @index-operations="
-                      (connectionId, schema, table, index) =>
-                        writeIndexOperations(editor.id, connectionId, schema, table, index)
+                      (connectionId, namespace, table, index) =>
+                        writeIndexOperations(editor.id, connectionId, namespace, table, index)
                     "
                     @select="(connectionId) => selectSource(editor.id, connectionId)"
                     @use-database="
-                      (connectionId, schema) => useDatabase(editor.id, connectionId, schema)
+                      (connectionId, namespace) => useDatabase(editor.id, connectionId, namespace)
                     "
                     @disconnect="disconnect(editor.id)"
                     @attach="
@@ -609,7 +614,7 @@ function selectSource(editorId: number, connectionId: number): void {
                   :opening-namespace="openingNamespaces[editor.id]"
                   :sql="editor.sql"
                   @update:sql="(sql) => editors.setSql(editor.id, sql)"
-                  @database="(database) => (databases[editor.id] = database)"
+                  @namespace="(namespace) => (namespaces[editor.id] = namespace)"
                   @status="(status) => followStatus(editor.id, status)"
                   @transaction="(open) => (editors.transactions[editor.id] = open)"
                   @databases="(list) => (sessionDatabases[editor.id] = list)"

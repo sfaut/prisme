@@ -17,7 +17,7 @@ function mountLine(node: NavigatorNode, session: SessionStatus | null = null) {
   return mount(NavigatorLine, { props: { node, expanded: false, menu: null, session } })
 }
 
-const place = { connectionId: 1, schema: 'shop' }
+const place = { connectionId: 1, namespace: ['shop'] }
 
 describe('NavigatorLine', () => {
   it('gives a database a button that makes it the current database', async () => {
@@ -118,7 +118,7 @@ describe('NavigatorLine', () => {
       isLeaf: false,
       role: 'source',
       connectionId: 1,
-      schema: '',
+      namespace: [],
     }
     const button = (session: SessionStatus | null) =>
       mountLine(source, session).find('[aria-label="Déconnecter"]')
@@ -144,7 +144,7 @@ describe('NavigatorLine', () => {
         role: 'source',
         receiving,
         connectionId: 1,
-        schema: '',
+        namespace: [],
       }).find('svg')
     expect(icon(false).classes()).toContain('lucide-server')
     expect(icon(true).classes()).toEqual(

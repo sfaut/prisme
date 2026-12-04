@@ -5,7 +5,7 @@
  *
  * ```text
  * source (connexion)
- * └─ base
+ * └─ base             (un catalogue, puis ses schémas, pour DuckDB)
  *    ├─ Tables (n)     ── table ─┬─ Colonnes (n)
  *    │                           ├─ Index (n)
  *    │                           ├─ Clefs étrangères (n)
@@ -15,6 +15,11 @@
  *    ├─ Procédures (n)
  *    └─ Fonctions (n)
  * ```
+ *
+ * A source of two levels of namespaces (DuckDB) shows each catalog, then
+ * its schemas, always both, even for a catalog of one schema: the catalog
+ * carries the database (its location, its attachment), the schema the
+ * objects.
  *
  * Several sources sit side by side: each saved connection is a root of the
  * tree, and the keys of the nodes start with the id of their connection, to
@@ -35,6 +40,7 @@ import type { Flavor } from '@/api/generated/Flavor'
 import type { ForeignKeyInfo } from '@/api/generated/ForeignKeyInfo'
 import type { IndexInfo } from '@/api/generated/IndexInfo'
 import type { Location } from '@/api/generated/Location'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { NamespaceLevel } from '@/api/generated/NamespaceLevel'
 import { innerLevel } from '@/api/namespaceLevels'
 import type { ObjectKind } from '@/api/generated/ObjectKind'
@@ -45,7 +51,7 @@ import type { TableSort } from '@/stores/navigator'
 import { compactCount } from '@/utils/compactCount'
 
 /**
- * Place of a node: its connection and its database.
+ * Place of a node: its connection and its namespace.
  */
 export interface Place {
   /**
@@ -53,9 +59,31 @@ export interface Place {
    */
   connectionId: number
   /**
-   * Name of the database, empty string for a source's node.
+   * Path of the namespace, the outermost level first: `["shop"]` for a
+   * database of MySQL, `["shop"]` for a catalog of DuckDB and
+   * `["shop", "main"]` for one of its schemas; empty for a source's node.
    */
-  schema: string
+  namespace: Namespace
+}
+
+/**
+ * Innermost name of a path, the one the SQL qualifies the objects with;
+ * empty for an empty path.
+ *
+ * @param namespace Path of a namespace.
+ */
+export function innermost(namespace: Namespace): string {
+  return namespace[namespace.length - 1] ?? ''
+}
+
+/**
+ * Do two paths name the same namespace?
+ *
+ * @param a First path.
+ * @param b Second path.
+ */
+function samePath(a: Namespace, b: Namespace): boolean {
+  return a.length === b.length && a.every((name, index) => name === b[index])
 }
 
 /**
@@ -130,9 +158,9 @@ export interface Source {
    */
   chosen: boolean
   /**
-   * Current database of this source's query session, `null` if none.
+   * Current namespace of this source's query session, `null` if none.
    */
-  currentDatabase: string | null
+  currentNamespace: Namespace | null
   /**
    * Flavor of the server (badge next to the name), `null` if still unknown.
    */
@@ -347,7 +375,7 @@ export function sourceNodes(
   tablesByRows: ReadonlySet<string> = new Set(),
 ): NavigatorNode[] {
   return sources.map((source) => {
-    const place = { connectionId: source.connectionId, schema: '' }
+    const place = { connectionId: source.connectionId, namespace: [] }
     const key = sourceKey(source.connectionId)
     const catalog = source.catalog
     return {
@@ -369,7 +397,7 @@ export function sourceNodes(
               source.showSystemSchemas
                 ? catalog.schemas
                 : catalog.schemas.filter((schema) => !schema.system),
-              source.currentDatabase,
+              source.currentNamespace,
               tablesByRows,
               catalog.source?.capabilities ?? null,
               source.locations,
@@ -379,11 +407,13 @@ export function sourceNodes(
 }
 
 /**
- * Tree of a source's catalog, one branch per database.
+ * Tree of a source's catalog: one branch per database, or, for a source of
+ * two levels (DuckDB), one per catalog and, below, one per schema.
  *
  * @param connectionId Id of the connection.
  * @param schemas Catalog of the server, possibly incomplete.
- * @param currentDatabase Current database of the query session, `null` if none.
+ * @param currentNamespace
+ *     Current namespace of the query session, `null` if none.
  * @param tablesByRows Keys of the "Tables" folders sorted by row count.
  * @param capabilities
  *     Capabilities of the source, which set the folders and the actions;
@@ -395,14 +425,18 @@ export function sourceNodes(
 export function catalogNodes(
   connectionId: number,
   schemas: CatalogSchema[],
-  currentDatabase: string | null = null,
+  currentNamespace: Namespace | null = null,
   tablesByRows: ReadonlySet<string> = new Set(),
   capabilities: Capabilities | null = null,
   locations: DatabaseLocations | null = null,
 ): NavigatorNode[] {
   const references = referencesByTable(schemas)
-  return schemas.map((schema) => {
-    const place = { connectionId, schema: schema.name }
+  const levels = capabilities?.namespace_levels ?? []
+  const nested = levels.length > 1
+  const usable = capabilities?.switch_namespace ?? true
+  const pillOf = (name: string) => (locations === null ? undefined : placePill(locations, name))
+  const nodes = schemas.map((schema) => {
+    const place = { connectionId, namespace: schema.namespace }
     const key = `schema:${placeKey(place)}`
     return {
       key,
@@ -410,10 +444,10 @@ export function catalogNodes(
       isLeaf: false,
       ...place,
       role: 'database' as const,
-      current: schema.name === currentDatabase,
-      usable: capabilities?.switch_namespace ?? true,
+      current: currentNamespace !== null && samePath(schema.namespace, currentNamespace),
+      usable,
       level: innerLevel(capabilities),
-      pill: locations === null ? undefined : placePill(locations, schema.name),
+      pill: nested ? undefined : pillOf(schema.name),
       comment: schema.comment,
       children:
         schema.objects === null
@@ -421,17 +455,51 @@ export function catalogNodes(
           : schemaFolders(
               place,
               schema.objects,
-              references.get(schema.name) ?? new Map(),
+              references.get(pathKey(schema.namespace)) ?? new Map(),
               tablesByRows,
               capabilities?.object_kinds ?? null,
             ),
     }
   })
+  if (!nested) {
+    return nodes
+  }
+  // The schemas of each catalog, the catalogs in the order of the source.
+  const catalogs = new Map<string, NavigatorNode[]>()
+  for (const node of nodes) {
+    const name = node.namespace[0] ?? ''
+    catalogs.set(name, [...(catalogs.get(name) ?? []), node])
+  }
+  return [...catalogs].map(([name, children]) => {
+    const place = { connectionId, namespace: [name] }
+    return {
+      key: `schema:${placeKey(place)}`,
+      label: name,
+      isLeaf: false,
+      ...place,
+      role: 'database' as const,
+      current: currentNamespace !== null && currentNamespace[0] === name,
+      usable,
+      level: levels[0],
+      pill: pillOf(name),
+      children,
+    }
+  })
+}
+
+/**
+ * Key of a path, for the maps of this module: its names joined by `/`.
+ *
+ * @param namespace Path of a namespace.
+ */
+function pathKey(namespace: Namespace): string {
+  return namespace.join('/')
 }
 
 /**
  * Foreign keys of the databases received, by the table they reference: by
- * database, then by table. Each list is sorted by the columns referenced,
+ * namespace (`pathKey`), then by table. A key references a namespace of the
+ * same catalog as its table. Each list is sorted by the columns referenced,
  * then by database, table and columns of the referencing table.
  *
  * @param schemas Catalog of the server, possibly incomplete.
@@ -439,12 +507,14 @@ export function catalogNodes(
 function referencesByTable(schemas: CatalogSchema[]): Map<string, Map<string, Reference[]>> {
   const references = new Map<string, Map<string, Reference[]>>()
   for (const schema of schemas) {
+    const outer = schema.namespace.slice(0, -1)
     for (const table of relationsOf(schema)) {
       for (const key of table.details?.foreign_keys ?? []) {
-        let tables = references.get(key.referenced_schema)
+        const referenced = pathKey([...outer, key.referenced_schema])
+        let tables = references.get(referenced)
         if (tables === undefined) {
           tables = new Map()
-          references.set(key.referenced_schema, tables)
+          references.set(referenced, tables)
         }
         let list = tables.get(key.referenced_table)
         if (list === undefined) {
@@ -486,12 +556,13 @@ function compareNames(a: string[], b: string[]): number {
 }
 
 /**
- * Start of the keys of a database's nodes: connection and database.
+ * Start of the keys of a namespace's nodes: connection and path, which
+ * gives `1/shop` for a database of MySQL, as before the paths.
  *
- * @param place Connection and database.
+ * @param place Connection and namespace.
  */
 function placeKey(place: Place): string {
-  return `${place.connectionId}/${place.schema}`
+  return `${place.connectionId}/${pathKey(place.namespace)}`
 }
 
 /**
@@ -696,7 +767,7 @@ function tableFolders(
       'Clefs étrangères',
       place,
       details.foreign_keys.map((key) =>
-        item('foreign-key', 'fk', key.name, foreignKeyLabel(place.schema, key)),
+        item('foreign-key', 'fk', key.name, foreignKeyLabel(innermost(place.namespace), key)),
       ),
     ),
     folder(
@@ -708,7 +779,7 @@ function tableFolders(
           'foreign-key',
           'reference',
           `${reference.schema}.${reference.table}.${reference.key.name}`,
-          referenceLabel(place.schema, reference),
+          referenceLabel(innermost(place.namespace), reference),
         ),
       ),
     ),
@@ -877,14 +948,15 @@ export function triggerLabel(trigger: TriggerInfo): string {
 
 /**
  * Query that shows the content of a table (`SELECT ALL`, quantifier written
- * out), with quoted names.
+ * out), with quoted names, qualified by the whole path of its namespace.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param ansiQuotes Is the `ANSI_QUOTES` mode active on the session?
  */
-export function selectAllQuery(schema: string, table: string, ansiQuotes = false): string {
-  return `SELECT ALL * FROM ${quoteIdentifier(schema, ansiQuotes)}.${quoteIdentifier(table, ansiQuotes)}`
+export function selectAllQuery(namespace: Namespace, table: string, ansiQuotes = false): string {
+  const path = [...namespace, table].map((name) => quoteIdentifier(name, ansiQuotes))
+  return `SELECT ALL * FROM ${path.join('.')}`
 }
 
 /**
