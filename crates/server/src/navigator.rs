@@ -31,13 +31,15 @@ use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures_util::stream;
-use prisme_connectors::api::{CatalogReader, ConnectorError, Namespace, OpenOptions, SourceInfo};
+use prisme_connectors::api::{
+    CatalogReader, ConnectorError, Namespace, OpenOptions, Session, SourceInfo, Target,
+};
 use prisme_connectors::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
-use tracing::Instrument;
+use tracing::{Instrument, Span};
 use ts_rs::TS;
 
 use crate::api::AppState;
@@ -106,24 +108,12 @@ async fn stream_catalog(
     Query(query): Query<CatalogQuery>,
 ) -> Result<Response, ApiError> {
     let user_id = user.id;
-    let folders = state.sources();
-    let (target, name) = state
-        .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &folders)?;
-            let name = connections::name_of(db, user_id, id)?;
-            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
-        })
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    // The queries of the catalog go to the history of the queries.
-    let span = console::sql_span(user_id, &name, query.editor, Action::Navigator);
-    let (target, options) =
-        state
-            .sessions
-            .for_editor(query.editor, id, target, OpenOptions::default());
+    let Opened {
+        target,
+        mut connection,
+        span,
+    } = open(&state, user_id, id, query.editor).await?;
     let driver = drivers::of(target.engine);
-    let opening = driver.open(&target, options);
-    let mut connection = opening.instrument(span.clone()).await?;
     let server = connection.info().clone();
     let remembered = server.clone();
     state
@@ -158,6 +148,56 @@ async fn stream_catalog(
         Body::from_stream(lines),
     )
         .into_response())
+}
+
+/// Connection the navigator opened on a saved connection, for an editor.
+pub(crate) struct Opened {
+    /// Target of the connection, with the databases of the session of the
+    /// editor.
+    pub target: Target,
+    /// Session on the source.
+    pub connection: Box<dyn Session>,
+    /// Span of its queries, which go to the history of the queries of the
+    /// editor.
+    pub span: Span,
+}
+
+/// Opens the connection `id` of the user `user_id` for the navigator of
+/// `editor`: on the databases of the session of that editor, its queries
+/// going to its console.
+///
+/// # Errors
+///
+/// `NotFound` for a connection of another user, the failure of the source
+/// otherwise (502, 504).
+pub(crate) async fn open(
+    state: &AppState,
+    user_id: i64,
+    id: i64,
+    editor: Option<i64>,
+) -> Result<Opened, ApiError> {
+    let folders = state.sources();
+    let (target, name) = state
+        .with_db(move |db, key| {
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
+            let name = connections::name_of(db, user_id, id)?;
+            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
+        })
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    let span = console::sql_span(user_id, &name, editor, Action::Navigator);
+    let (target, options) = state
+        .sessions
+        .for_editor(editor, id, target, OpenOptions::default());
+    let connection = drivers::of(target.engine)
+        .open(&target, options)
+        .instrument(span.clone())
+        .await?;
+    Ok(Opened {
+        target,
+        connection,
+        span,
+    })
 }
 
 /// Reads the catalog namespace by namespace and sends each part as soon as it
