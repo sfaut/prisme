@@ -13,7 +13,11 @@
  *    │                           └─ Déclencheurs (n)
  *    ├─ Vues (n)       ── vue ─── Colonnes (n)
  *    ├─ Procédures (n)
- *    └─ Fonctions (n)
+ *    ├─ Fonctions (n)
+ *    ├─ Événements (n)
+ *    ├─ Séquences (n)  (DuckDB)
+ *    ├─ Macros (n)     (DuckDB: macros et macros de table)
+ *    └─ Types (n)      (DuckDB)
  * ```
  *
  * A source of two levels of namespaces (DuckDB) shows each catalog, then
@@ -185,6 +189,10 @@ export type EntryKind =
   | 'procedure'
   | 'function'
   | 'event'
+  | 'sequence'
+  | 'macro'
+  | 'table-macro'
+  | 'type'
   | 'column'
   | 'index'
   | 'foreign-key'
@@ -568,7 +576,8 @@ function placeKey(place: Place): string {
 /**
  * Folder of a namespace.
  */
-type Folder = 'tables' | 'views' | 'procedures' | 'functions' | 'events'
+type Folder =
+  'tables' | 'views' | 'procedures' | 'functions' | 'events' | 'sequences' | 'macros' | 'types'
 
 /**
  * Folder of a namespace that receives each kind of object: a new kind of an
@@ -581,11 +590,28 @@ const FOLDER_OF: Record<ObjectKind, Folder> = {
   procedure: 'procedures',
   function: 'functions',
   event: 'events',
+  sequence: 'sequences',
+  macro: 'macros',
+  table_macro: 'macros',
+  type: 'types',
 }
 
 /**
- * Folders of a namespace: tables, views, procedures, functions, events, those
- * of the kinds of objects of the source only.
+ * Entry of an object listed by name only, without details (`leafNode`).
+ */
+const LEAF_ENTRY: Partial<Record<ObjectKind, EntryKind>> = {
+  procedure: 'procedure',
+  function: 'function',
+  sequence: 'sequence',
+  macro: 'macro',
+  table_macro: 'table-macro',
+  type: 'type',
+}
+
+/**
+ * Folders of a namespace: tables, views, procedures, functions, events,
+ * sequences, macros, types, those of the kinds of objects of the source
+ * only.
  *
  * @param place Connection and namespace.
  * @param objects Objects of the namespace.
@@ -603,13 +629,15 @@ function schemaFolders(
   const base = placeKey(place)
   const inFolder = (name: Folder) => objects.filter((object) => FOLDER_OF[object.kind] === name)
   const offered = (name: Folder) => kinds === null || kinds.some((kind) => FOLDER_OF[kind] === name)
-  const routineNode = (routine: CatalogObject): NavigatorNode => ({
-    key: `routine:${base}.${routine.name}:${routine.kind}`,
-    label: routine.name,
+  // An object of a namespace listed by its name alone: a routine, a
+  // sequence, a macro, a type.
+  const leafNode = (object: CatalogObject): NavigatorNode => ({
+    key: `routine:${base}.${object.name}:${object.kind}`,
+    label: object.name,
     isLeaf: true,
-    entry: routine.kind === 'procedure' ? 'procedure' : 'function',
+    entry: LEAF_ENTRY[object.kind] ?? 'function',
     ...place,
-    comment: routine.comment,
+    comment: object.comment,
   })
   const eventNode = (event: CatalogObject): NavigatorNode => ({
     key: `event:${base}.${event.name}`,
@@ -632,13 +660,19 @@ function schemaFolders(
     ],
     [
       'procedures',
-      folder(`procedures:${base}`, 'Procédures', place, inFolder('procedures').map(routineNode)),
+      folder(`procedures:${base}`, 'Procédures', place, inFolder('procedures').map(leafNode)),
     ],
     [
       'functions',
-      folder(`functions:${base}`, 'Fonctions', place, inFolder('functions').map(routineNode)),
+      folder(`functions:${base}`, 'Fonctions', place, inFolder('functions').map(leafNode)),
     ],
     ['events', folder(`events:${base}`, 'Événements', place, inFolder('events').map(eventNode))],
+    [
+      'sequences',
+      folder(`sequences:${base}`, 'Séquences', place, inFolder('sequences').map(leafNode)),
+    ],
+    ['macros', folder(`macros:${base}`, 'Macros', place, inFolder('macros').map(leafNode))],
+    ['types', folder(`types:${base}`, 'Types', place, inFolder('types').map(leafNode))],
   ]
   return folders.filter(([name]) => offered(name)).map(([, node]) => node)
 }

@@ -88,8 +88,11 @@ pub(super) fn namespaces(
     Ok(namespaces)
 }
 
-/// Tables and views of the schema `schema` of the catalog `catalog`, by
-/// name. Those DuckDB keeps for itself are of the system.
+/// Objects of the schema `schema` of the catalog `catalog`, by name:
+/// tables and views, those DuckDB keeps for itself being of the system;
+/// sequences, macros (one per name, whatever its overloads) and types of
+/// the user (`docs/TODO-DUCKDB.md`, decision 19), those of DuckDB left out
+/// (`internal`).
 pub(super) fn objects(
     connection: &Connection,
     catalog: &str,
@@ -102,18 +105,30 @@ pub(super) fn objects(
          UNION ALL \
          SELECT view_name, 'view', NULL, coalesce(comment, ''), internal \
          FROM duckdb_views() WHERE database_name = $1 AND schema_name = $2 \
-         ORDER BY 1",
+         UNION ALL \
+         SELECT sequence_name, 'sequence', NULL, coalesce(comment, ''), false \
+         FROM duckdb_sequences() WHERE database_name = $1 AND schema_name = $2 \
+         UNION ALL \
+         SELECT DISTINCT function_name, function_type, NULL, coalesce(comment, ''), false \
+         FROM duckdb_functions() WHERE database_name = $1 AND schema_name = $2 \
+         AND NOT internal AND function_type IN ('macro', 'table_macro') \
+         UNION ALL \
+         SELECT type_name, 'type', NULL, coalesce(comment, ''), false \
+         FROM duckdb_types() WHERE database_name = $1 AND schema_name = $2 AND NOT internal \
+         ORDER BY 1, 2",
         &[catalog, schema],
     )?;
     Ok(rows
         .iter()
         .map(|row| {
-            let kind = if flag(row, 4) {
-                ObjectKind::SystemTable
-            } else if text(row, 1) == "view" {
-                ObjectKind::View
-            } else {
-                ObjectKind::Table
+            let kind = match text(row, 1).as_str() {
+                _ if flag(row, 4) => ObjectKind::SystemTable,
+                "view" => ObjectKind::View,
+                "sequence" => ObjectKind::Sequence,
+                "macro" => ObjectKind::Macro,
+                "table_macro" => ObjectKind::TableMacro,
+                "type" => ObjectKind::Type,
+                _ => ObjectKind::Table,
             };
             ObjectInfo {
                 name: text(row, 0),
@@ -297,6 +312,11 @@ mod tests {
             "CREATE INDEX orders_total ON sales.orders (total)",
             "CREATE INDEX orders_doubled ON sales.orders ((total * 2))",
             "CREATE VIEW sales.big AS SELECT * FROM sales.orders WHERE total > 100",
+            "CREATE MACRO sales.plus(x) AS x + 1, (x, y) AS x + y",
+            "COMMENT ON MACRO sales.plus IS 'Plus'",
+            "CREATE MACRO sales.first(n) AS TABLE SELECT * FROM range(n)",
+            "CREATE TYPE sales.mood AS ENUM ('sad', 'happy')",
+            "COMMENT ON SEQUENCE sales.ids IS 'Identifiants'",
             "INSERT INTO sales.customers (email, name) VALUES ('a@b', 'A'), ('c@d', 'C')",
         ] {
             connection.execute(sql, Parameters::None).unwrap();
@@ -323,7 +343,7 @@ mod tests {
     }
 
     #[test]
-    fn lists_the_tables_and_views_of_a_schema() {
+    fn lists_the_objects_of_a_schema() {
         let objects = objects(&connection(), "memory", "sales").unwrap();
         let listed: Vec<(&str, ObjectKind, Option<u64>, &str)> = objects
             .iter()
@@ -341,7 +361,12 @@ mod tests {
             [
                 ("big", ObjectKind::View, None, ""),
                 ("customers", ObjectKind::Table, Some(2), "Clients"),
+                ("first", ObjectKind::TableMacro, None, ""),
+                ("ids", ObjectKind::Sequence, None, "Identifiants"),
+                ("mood", ObjectKind::Type, None, ""),
                 ("orders", ObjectKind::Table, Some(0), ""),
+                // Two overloads, one macro.
+                ("plus", ObjectKind::Macro, None, "Plus"),
             ]
         );
     }

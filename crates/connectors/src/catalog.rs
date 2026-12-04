@@ -63,6 +63,15 @@ pub enum ObjectKind {
     Function,
     /// Scheduled event (`CREATE EVENT`).
     Event,
+    /// Sequence of numbers (`CREATE SEQUENCE`, read by `nextval`).
+    Sequence,
+    /// Macro of an expression (`CREATE MACRO`), all its overloads under
+    /// one name.
+    Macro,
+    /// Macro of a table (`CREATE MACRO ... AS TABLE`), read in a `FROM`.
+    TableMacro,
+    /// Type of the user (`CREATE TYPE`).
+    Type,
 }
 
 /// Column of a table.

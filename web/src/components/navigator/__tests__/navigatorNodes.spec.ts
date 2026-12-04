@@ -319,6 +319,7 @@ describe('catalogNodes', () => {
   })
 
   it('puts the objects of a database by folder', () => {
+    // Capabilities unknown: every folder.
     const [shop, pending] = catalogNodes(1, catalog)
     expect(labels(shop)).toEqual([
       'Tables (2)',
@@ -326,10 +327,52 @@ describe('catalogNodes', () => {
       'Procédures (1)',
       'Fonctions (1)',
       'Événements (2)',
+      'Séquences (0)',
+      'Macros (0)',
+      'Types (0)',
     ])
     expect(labels(shop?.children?.[2])).toEqual(['purge'])
     expect(labels(shop?.children?.[4])).toEqual(['nettoyage', 'archive · désactivé'])
     expect(labels(pending)).toEqual(['chargement…'])
+  })
+
+  it('puts the sequences, the macros and the types of DuckDB in their folders', () => {
+    const [sales] = catalogNodes(
+      1,
+      [
+        schema('sales', [
+          table('orders', 0),
+          routine('ids', 'sequence'),
+          routine('plus', 'macro'),
+          routine('first', 'table_macro'),
+          routine('mood', 'type'),
+        ]),
+      ],
+      null,
+      new Set(),
+      {
+        ...MYSQL_CAPABILITIES,
+        object_kinds: ['table', 'view', 'system_table', 'sequence', 'macro', 'table_macro', 'type'],
+      },
+    )
+    expect(labels(sales)).toEqual([
+      'Tables (1)',
+      'Vues (0)',
+      'Séquences (1)',
+      'Macros (2)',
+      'Types (1)',
+    ])
+    const entries = sales?.children
+      ?.slice(2)
+      .flatMap((folder) =>
+        (folder.children ?? []).map((node) => [node.label, node.entry, node.isLeaf]),
+      )
+    expect(entries).toEqual([
+      ['ids', 'sequence', true],
+      ['plus', 'macro', true],
+      ['first', 'table-macro', true],
+      ['mood', 'type', true],
+    ])
   })
 
   it('follows the capabilities of the source: folders of its kinds, USE if it has one', () => {

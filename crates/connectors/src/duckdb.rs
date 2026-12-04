@@ -103,7 +103,15 @@ pub fn capabilities() -> Capabilities {
         switch_namespace: true,
         attachments: true,
         namespace_levels: vec![NamespaceLevel::Catalog, NamespaceLevel::Schema],
-        object_kinds: vec![ObjectKind::Table, ObjectKind::View, ObjectKind::SystemTable],
+        object_kinds: vec![
+            ObjectKind::Table,
+            ObjectKind::View,
+            ObjectKind::SystemTable,
+            ObjectKind::Sequence,
+            ObjectKind::Macro,
+            ObjectKind::TableMacro,
+            ObjectKind::Type,
+        ],
         // Those the classification of DuckDB gives (`duckdb_classify.rs`):
         // neither `RENAME TABLE`, nor procedures, nor events.
         write_kinds: vec![

@@ -10,4 +10,8 @@ export type ObjectKind =
   | "system_table"
   | "procedure"
   | "function"
-  | "event";
+  | "event"
+  | "sequence"
+  | "macro"
+  | "table_macro"
+  | "type";

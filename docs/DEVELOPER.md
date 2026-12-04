@@ -212,6 +212,10 @@ Rules:
 | `ScrollText` | A procedure | tree |
 | `SquareFunction` | A function | tree |
 | `CalendarClock` | An event | tree |
+| `ArrowUp01` | A sequence (DuckDB) | tree |
+| `Parentheses` | A macro (DuckDB) | tree |
+| `Table2` | A table macro (DuckDB) | tree |
+| `Blocks` | A type of the user (DuckDB) | tree |
 | `Columns3` | A column outside any key | tree |
 | `ListOrdered` | An index | tree |
 | `Link` | A foreign key; column of a foreign key, in place of `Columns3` | tree |
