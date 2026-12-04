@@ -13,6 +13,10 @@
   created empty when the connection is saved, or memory: empty at each
   session, lost when it closes. Each attached database has its alias, its
   origin and its location; every one attaches at each opening of a session.
+  Accès aux fichiers (the switch of the allowed folders and their list)
+  limits the statements that reach files to those folders and to the files
+  of the databases; the engine says which statements in its texts
+  (`ConnectionTexts.filesAccess`).
   An attached database of the saved connection that is removed stays struck
   through, its file left on the disk, and "Rétablir" brings it back until
   saving; one added since goes at once.
@@ -28,7 +32,16 @@
   whose message the manager shows.
 -->
 <script setup lang="ts">
-import { FileCheck, FilePlus, MemoryStick, Plus, Trash2, Undo2 } from '@lucide/vue'
+import {
+  FileCheck,
+  FilePlus,
+  FolderPlus,
+  MemoryStick,
+  Plus,
+  TriangleAlert,
+  Trash2,
+  Undo2,
+} from '@lucide/vue'
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { type Component, computed, onMounted, ref, useId } from 'vue'
 
@@ -232,6 +245,32 @@ function removedText(database: DatabaseInput): string {
 }
 
 /**
+ * Adds an allowed folder, empty.
+ */
+function addFolder(): void {
+  form.value.allowed_folders.push('')
+}
+
+/**
+ * Changes the allowed folder at `index`.
+ *
+ * @param index Rank of the folder.
+ * @param value Folder typed.
+ */
+function setFolder(index: number, value: string | number): void {
+  form.value.allowed_folders[index] = String(value)
+}
+
+/**
+ * Removes the allowed folder at `index`.
+ *
+ * @param index Rank of the folder.
+ */
+function removeFolder(index: number): void {
+  form.value.allowed_folders.splice(index, 1)
+}
+
+/**
  * Brings back an attached database removed.
  *
  * @param index Rank of the database among the attached ones.
@@ -300,7 +339,7 @@ function restore(index: number): void {
           :id="`${id}-main`"
           v-model="main.location"
           :maxlength="LENGTHS.location"
-          placeholder="D:\data\ventes.db"
+          :placeholder="texts.locationPlaceholder ?? ''"
           spellcheck="false"
           class="min-w-0 flex-1"
         />
@@ -396,6 +435,54 @@ function restore(index: number): void {
         Chacune s’attache à chaque session<template v-if="attachedMax !== null">
           ; {{ attachedMax }} au plus</template
         >.
+      </span>
+    </div>
+  </div>
+
+  <div v-if="texts.filesAccess" class="flex flex-col gap-3">
+    <ui-setting-list title="Accès aux fichiers">
+      <ui-setting-row
+        label="Dossiers autorisés"
+        :description="texts.filesAccess"
+        :for="`${id}-allowed`"
+      >
+        <ui-switch :id="`${id}-allowed`" v-model="form.allowed_folders_only" />
+      </ui-setting-row>
+      <template v-if="form.allowed_folders_only">
+        <p v-if="form.allowed_folders.length === 0" class="px-4 py-3 text-sm text-fg-secondary">
+          Aucun dossier : les requêtes n’atteignent que les bases de la connexion.
+        </p>
+        <div
+          v-for="(folder, index) in form.allowed_folders"
+          :key="index"
+          class="flex items-center gap-3 px-4 py-3"
+        >
+          <ui-input
+            :model-value="folder"
+            :maxlength="LENGTHS.folder"
+            placeholder="D:\data\imports"
+            spellcheck="false"
+            :aria-label="`Dossier autorisé ${index + 1}`"
+            class="min-w-0 flex-1"
+            @update:model-value="(value) => setFolder(index, value)"
+          />
+          <ui-button
+            :icon="Trash2"
+            variant="ghost"
+            :aria-label="`Retirer le dossier autorisé ${index + 1}`"
+            @click="removeFolder(index)"
+          />
+        </div>
+      </template>
+      <p v-else class="flex items-center gap-3 px-4 py-3 text-sm text-fg-secondary">
+        <triangle-alert class="size-5 shrink-0 text-warning" aria-hidden="true" />
+        Les requêtes atteignent tout fichier que le serveur de Prisme peut lire.
+      </p>
+    </ui-setting-list>
+    <div v-if="form.allowed_folders_only" class="flex items-center gap-3">
+      <ui-button :icon="FolderPlus" label="Ajouter un dossier" @click="addFolder" />
+      <span class="text-sm text-fg-secondary">
+        Chemin absolu sur la machine du serveur de Prisme, sous-dossiers compris.
       </span>
     </div>
   </div>

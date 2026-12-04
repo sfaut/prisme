@@ -60,6 +60,12 @@ describe('databaseCheck', () => {
     )
   })
 
+  it('leaves the journal out for an engine that has none', () => {
+    // DuckDB always writes a WAL, and gives no journal mode.
+    const state = { ...open('main'), journal_mode: '' }
+    expect(checkOf(input('main', 'existing'), true, state).text).toBe('Ouverte : 2,0 ko.')
+  })
+
   it('refuses a new file that exists already', () => {
     expect(checkOf(input('ref', 'new'), false, open('ref'))).toMatchObject({
       tone: 'error',

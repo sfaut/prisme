@@ -86,11 +86,12 @@ export type ConnectionForm = Required<Omit<NewConnection, 'settings'>> &
     optimize: boolean
     /**
      * Do the statements reach only the allowed folders and the files of the
-     * databases (DuckDB)?
+     * databases (the CSV tables and `ATTACH` of SQLite, the files read and
+     * written by DuckDB)?
      */
     allowed_folders_only: boolean
     /**
-     * Folders the statements reach (DuckDB), absolute paths.
+     * Folders the statements reach, absolute paths.
      */
     allowed_folders: string[]
   }
@@ -107,6 +108,7 @@ export const LENGTHS = {
   initSql: 4000,
   alias: 64,
   location: 2048,
+  folder: 2048,
 } as const
 
 /**

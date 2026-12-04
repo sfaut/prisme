@@ -191,13 +191,14 @@ Nothing visible changes.
 
 Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale.
 
-- ⬜ Kind of source `duckdb` ready; form of the files with the allowed folders; step **Vérification**
+- ✅ Kind of source `duckdb` ready; form of the files with the allowed folders; step **Vérification**, which creates a new database through the driver of its engine
 - ⬜ Badge, light and dark (colors in place, to check on screen)
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
 - ⬜ Import of a remote database into a local file from the form of a connection (decision 35)
-- ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41); allowed folders in the form of a connection (decision 43)
+- ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)
+- ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
 - ⬜ Sequences, macros and types in the catalog of the connector, with their `ObjectKind` and their folders in the navigator (decision 19)
 - ⬜ Icons of the new families of types in the grid (provisional ones in place)
 - ⬜ Name of the main database given by the engine in the form (decision 39); no limit of attachments shown for DuckDB (decision 40)

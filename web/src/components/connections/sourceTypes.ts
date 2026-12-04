@@ -75,6 +75,16 @@ export interface ConnectionTexts {
    * engine that has none (`FilesRules.statistics`).
    */
   statistics: string | null
+  /**
+   * Example of the location of a database held in files, `null` for a
+   * server.
+   */
+  locationPlaceholder: string | null
+  /**
+   * What the switch of the allowed folders limits: the statements of the
+   * engine that reach files; `null` for a server.
+   */
+  filesAccess: string | null
 }
 
 /**
@@ -126,6 +136,8 @@ const MYSQL_TEXTS: ConnectionTexts = {
   initPlaceholder: "SET NAMES utf8mb4;\nSET SESSION sql_mode = 'ANSI_QUOTES';",
   systemNamespaces: 'information_schema, mysql, performance_schema, sys.',
   statistics: null,
+  locationPlaceholder: null,
+  filesAccess: null,
 }
 
 /**
@@ -160,20 +172,23 @@ export const SQLITE: ReadySourceType = {
     systemNamespaces: 'temp : les tables temporaires de la session.',
     statistics:
       'À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes.',
+    locationPlaceholder: 'D:\\data\\ventes.db',
+    filesAccess:
+      'Les tables CSV (CREATE VIRTUAL TABLE … USING csv) et les ATTACH, écrits en SQL ou demandés au navigateur, n’atteignent que les fichiers de ces dossiers et les bases de la connexion.',
   },
 }
 
 /**
  * Kind of the DuckDB connections: a main database and those attached to it,
- * in files or in memory. Not offered yet: its connector is being built
- * (`docs/TODO-DUCKDB.md`).
+ * in files or in memory (`docs/TODO-DUCKDB.md`).
  */
 export const DUCKDB: ReadySourceType = {
   key: 'duckdb',
   label: 'DuckDB',
-  description: 'Base dans un fichier .duckdb.',
+  description:
+    'Bases dans des fichiers .duckdb, lus par le serveur de Prisme, ou en mémoire ; lit aussi CSV, Parquet et JSON.',
   icon: HardDrive,
-  ready: false,
+  ready: true,
   engine: 'duckdb',
   connection: {
     initDescription: 'Réglages exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
@@ -181,6 +196,9 @@ export const DUCKDB: ReadySourceType = {
     systemNamespaces:
       'system, temp : les catalogues du moteur ; information_schema, pg_catalog : les schémas du système.',
     statistics: null,
+    locationPlaceholder: 'D:\\data\\ventes.duckdb',
+    filesAccess:
+      'Les lectures et écritures de fichiers (read_csv, read_parquet, COPY … TO, ATTACH…) n’atteignent que les fichiers de ces dossiers et les bases de la connexion. DuckDB fige ce réglage à son ouverture : un changement ferme les sessions de la connexion.',
   },
 }
 

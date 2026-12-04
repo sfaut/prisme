@@ -99,10 +99,12 @@ export function checkOf(
         fixes: ['open', ...removable],
       }
     }
+    // DuckDB has no journal mode: it always writes a WAL.
+    const journal = state.journal_mode === '' ? '' : `, journal ${state.journal_mode}`
     const read_only = state.read_only ? ', en lecture seule' : ''
     return {
       tone: 'success',
-      text: `Ouverte : ${formatBytes(state.bytes)}, journal ${state.journal_mode}${read_only}.`,
+      text: `Ouverte : ${formatBytes(state.bytes)}${journal}${read_only}.`,
       fixes: [],
     }
   }
