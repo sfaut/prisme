@@ -1184,5 +1184,6 @@ servers/           data of the development servers (compose.yaml)
 - [TODO-PIVOTER.md](TODO-PIVOTER.md): steps of the Pivoteur (see "Pivoteur").
 - [IDEAS-EXPORTS.md](IDEAS-EXPORTS.md): ideas for copying and exporting results.
 - [IDEAS-VIZ.md](IDEAS-VIZ.md): ideas for drawing a database and its relations as a graph.
+- [IDEAS-EXPLAIN.md](IDEAS-EXPLAIN.md): ideas for showing the plan of a query, the same for every engine.
 - [CHANGELOG.md](CHANGELOG.md): changelogs of the published versions.
 - [CLAUDE.md](../CLAUDE.md): working rules of the repository.

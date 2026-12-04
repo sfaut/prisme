@@ -219,7 +219,7 @@ Each one proposed and validated on its own before it starts.
     - ✅ Interface: one computation of the share for every progress bar (tabs of the results, tab of the editor, exports): while receiving, the most advanced of the share of the rows and that of the engine; the stage beside the execution time
     - ✅ Exports: the share of the engine in the bar of a full export
     - ✅ MySQL and MariaDB: `STATE` of `PROCESSLIST`, and on MariaDB the share of the statement, (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`, through a second connection opened at the first reading due, its readings kept out of the history of the queries
-- ⬜ `EXPLAIN ANALYZE` readable
+- ✅ `EXPLAIN ANALYZE`: shown as the engine returns it, as any result; a readable plan, the same for every engine, is left to a later version (`docs/IDEAS-EXPLAIN.md`)
 - ⬜ Files of the allowed folders in the navigator (Parquet, CSV, JSON read by a `SELECT`)
 - ⬜ Export of a result as Parquet
 - ⬜ Extensions installed (`duckdb_extensions()`)
