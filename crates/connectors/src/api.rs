@@ -176,6 +176,11 @@ pub struct FilesAccess {
     /// `ATTACH`...), besides the files of the databases of the source;
     /// `None`, every file Prisme reaches (switch **Dossiers autorisés** off).
     pub allowed_folders: Option<Vec<PathBuf>>,
+    /// Can the instance install the extensions it needs to read the files
+    /// of its allowed folders, when it opens (switch **Extensions**)? A
+    /// restricted instance can neither install nor load an extension
+    /// afterwards (`docs/TODO-DUCKDB.md`, decision 52).
+    pub install_extensions: bool,
 }
 
 /// Database of a source held in files: its alias in the sessions, and where

@@ -317,10 +317,12 @@ impl FileDatabases for DuckdbConnection {
         }
     }
 
-    /// Allows the folders of `access` and `files`, then turns the external
-    /// access off, for the life of the instance: DuckDB changes neither
-    /// once it is off (`docs/TODO-DUCKDB.md`, decision 43). An instance
-    /// another session restricted is left as it is.
+    /// Loads the extensions that read files, installing them if `access`
+    /// allows it, then allows the folders of `access` and `files` and turns
+    /// the external access off, for the life of the instance: DuckDB changes
+    /// neither once it is off, and installs or loads no extension then
+    /// (`docs/TODO-DUCKDB.md`, decisions 43 and 52). An instance another
+    /// session restricted is left as it is.
     fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
         let Some(folders) = &access.allowed_folders else {
             return Ok(());
@@ -333,6 +335,7 @@ impl FileDatabases for DuckdbConnection {
         if open.first().and_then(|row| row[0].as_deref()) == Some("false") {
             return Ok(());
         }
+        self.prepare_extensions(access.install_extensions);
         let list = |paths: &[PathBuf]| {
             let items: Vec<String> = paths
                 .iter()

@@ -292,6 +292,7 @@ mod tests {
                     extensions_dir: Some(extensions.clone()),
                     secrets_dir: Some(secrets.clone()),
                     allowed_folders: Some(vec![allowed.clone()]),
+                    install_extensions: false,
                 },
                 remote: Remote {
                     cache_dir: root.path().join("cache"),
@@ -496,6 +497,124 @@ mod tests {
             Some("excel".to_string())
         );
         drop(files);
+        session.close().await;
+    }
+
+    /// A source of one database file in `root`, restricted to its folder
+    /// `data`, its extensions in its folder `extensions`, installed at the
+    /// opening if `install`.
+    fn restricted(root: &Path, install: bool) -> Target {
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        let path = root.join("main.duckdb");
+        drop(
+            Environment::new()
+                .unwrap()
+                .open(StorageLocation::OnDisk(path.to_string_lossy().into_owned()))
+                .unwrap(),
+        );
+        Target {
+            engine: Engine::Duckdb,
+            settings: Settings::Files(FilesSettings {
+                databases: vec![FileDatabase {
+                    alias: "main".to_string(),
+                    location: Location {
+                        scheme: Scheme::File,
+                        address: path.to_string_lossy().into_owned(),
+                    },
+                }],
+                optimize: false,
+                access: FilesAccess {
+                    extensions_dir: Some(root.join("extensions")),
+                    secrets_dir: Some(root.join("secrets")),
+                    allowed_folders: Some(vec![data]),
+                    install_extensions: install,
+                },
+                remote: Remote {
+                    cache_dir: root.join("cache"),
+                    limits: RemoteLimits::default(),
+                },
+            }),
+            init_statements: Vec::new(),
+        }
+    }
+
+    #[tokio::test]
+    async fn tells_a_missing_extension_of_a_restricted_source_without_installing_it() {
+        let root = tempfile::tempdir().unwrap();
+        let target = restricted(root.path(), false);
+        let csv = root.path().join("data").join("ventes.csv");
+        std::fs::write(&csv, "id\n1\n").unwrap();
+        let mut session = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        let mut files = session.files();
+        // The restriction hides the folder of the extensions, not the
+        // catalog: the answer comes all the same.
+        assert_eq!(
+            files.missing_extension(FileFormat::Excel).await.unwrap(),
+            Some("excel".to_string())
+        );
+        assert_eq!(
+            files.missing_extension(FileFormat::Csv).await.unwrap(),
+            None
+        );
+        assert_eq!(files.columns(&csv, FileFormat::Csv).await.unwrap().len(), 1);
+        drop(files);
+        session.close().await;
+        assert!(
+            !root.path().join("extensions").exists(),
+            "nothing installed"
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads the extension excel from the repository of DuckDB"]
+    async fn installs_and_loads_excel_before_the_restriction() {
+        let root = tempfile::tempdir().unwrap();
+        // Switch Extensions on: installed, then loaded, at the opening.
+        let mut session = DRIVER
+            .open(&restricted(root.path(), true), OpenOptions::default())
+            .await
+            .unwrap();
+        let workbook = root.path().join("data").join("budget.xlsx");
+        rows_of(
+            session.as_mut(),
+            &format!(
+                "COPY (SELECT 1 AS id, 'Ada' AS nom) TO '{}' (FORMAT xlsx, HEADER true)",
+                workbook.display()
+            ),
+        )
+        .await;
+        let mut files = session.files();
+        assert_eq!(
+            files.missing_extension(FileFormat::Excel).await.unwrap(),
+            None
+        );
+        let names: Vec<String> = files
+            .columns(&workbook, FileFormat::Excel)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|column| column.name)
+            .collect();
+        assert_eq!(names, ["id", "nom"]);
+        drop(files);
+        session.close().await;
+
+        // Switch off, the extension installed: loaded all the same.
+        let other = tempfile::tempdir().unwrap();
+        let mut target = restricted(other.path(), false);
+        if let Settings::Files(files) = &mut target.settings {
+            files.access.extensions_dir = Some(root.path().join("extensions"));
+        }
+        let mut session = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        assert_eq!(
+            session
+                .files()
+                .missing_extension(FileFormat::Excel)
+                .await
+                .unwrap(),
+            None
+        );
         session.close().await;
     }
 }

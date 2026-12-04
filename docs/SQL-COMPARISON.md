@@ -868,6 +868,14 @@ Extensions:
 - Built in (`install_mode` `STATICALLY_LINKED`): `core_functions`, `icu`, `json`, `parquet`. By default, the extensions go to `~/.duckdb/extensions/v2.0.1/windows_amd64/`, the known ones are installed and loaded on their first use (`autoinstall_known_extensions`, `autoload_known_extensions` true), the repository `community` is allowed (`allow_community_extensions` true), and the unsigned extensions are refused.
 - With `extension_directory` set and automatic installation off, a function of an extension not installed fails, naming the `INSTALL` to run. `INSTALL h3 FROM community` with `allow_community_extensions` false: "doesn't have a valid signature". `INSTALL httpfs` downloads the extension (26.7 s) into `<extension_directory>/v2.0.1/windows_amd64/` (the extension and its `.info`); `LOAD httpfs` then reads a remote Parquet file. `LOAD` of an extension built in works once the configuration is locked.
 
+Extensions once the external access is off (`SET allowed_directories = ['<data>']`, `SET enable_external_access = false`, without the lock; `extension_directory` set to an empty folder, automatic installation off; measured on 2026-12-04, DuckDB 2.0.1 through `@duckdb/node-api`, and DuckDB 1.4.4 on the command line, alike):
+
+- `duckdb_extensions()` fails ("Permission Error: Cannot access directory "<extension_directory>\v2.0.1\windows_amd64\repositories" - file system operations are disabled by configuration"); with the folder of the extensions among the allowed directories, it answers.
+- `INSTALL excel` fails, the folder of the extensions allowed or not (the second time on "Cannot access directory "C:\Users\<user>"").
+- `LOAD excel`, the extension installed beforehand in the same folder, fails: "Permission Error: Loading external extensions is disabled through configuration"; so does its automatic loading on the reading of an `.xlsx` file ("Extension Autoloading Error").
+- `duckdb_functions()` answers: the reading function of an extension (`read_xlsx`) is listed once the extension is loaded, before the restriction (Prisme, `crates/connectors/src/duckdb/folder_files.rs`, test `installs_and_loads_excel_before_the_restriction`).
+- `SELECT current_setting('extension_directory')`, `pragma_version()`, `pragma_platform()` answer.
+
 Copy of a database in memory into a file: `ATTACH '<new file>' AS copy; COPY FROM DATABASE memory TO copy; DETACH copy` copies its tables, views, sequences and macros. Into an existing database, it works too.
 
 Progress of a query (`set_query_progress_tracking(true)`, `progress_handle()` read from another thread every 150 ms): the percentage, the rows processed and the rows to process (`0.44 %`, `13160448 / 3000000001`), growing along the query.

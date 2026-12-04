@@ -416,6 +416,15 @@ fn qualified_names(db: &Connection, user_id: i64) -> Result<Vec<QualifiedKind>, 
         .collect())
 }
 
+/// Does user `user_id` allow the writes of kind `kind`?
+///
+/// # Errors
+///
+/// Fails if the internal database cannot be read.
+pub fn allows(db: &Connection, user_id: i64, kind: WriteKind) -> Result<bool, rusqlite::Error> {
+    Ok(allowed_writes(db, user_id)?.contains(&kind))
+}
+
 /// Writes allowed to user `user_id`, in the order of `WriteKind::ALL`.
 fn allowed_writes(db: &Connection, user_id: i64) -> Result<Vec<WriteKind>, rusqlite::Error> {
     let mut statement = db.prepare("SELECT kind FROM user_allowed_writes WHERE user_id = ?1")?;

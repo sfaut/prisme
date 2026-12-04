@@ -42,7 +42,7 @@ use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
 use prisme_dialects::Dialect;
-use prisme_dialects::classify::{SettingRefusal, session_setting_refusal};
+use prisme_dialects::classify::{SettingRefusal, WriteKind, session_setting_refusal};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, ffi, params};
 use secrecy::{ExposeSecret, SecretString};
@@ -1134,19 +1134,22 @@ fn remote_of(db: &Connection, user_id: i64, folders: &SourceFolders) -> rusqlite
 
 /// Files and extensions the statements of user `user_id` reach: the
 /// extensions and secrets in the folders `folders`, the allowed folders
-/// `allowed` only if `allowed_only` (`docs/TODO-DUCKDB.md`, decisions 1, 3,
-/// 43 and 44).
+/// `allowed` only if `allowed_only`, the extensions installed at the
+/// opening if the user allows them (`docs/TODO-DUCKDB.md`, decisions 1, 3,
+/// 43, 44 and 52).
 fn access_of(
+    db: &Connection,
     user_id: i64,
     folders: &SourceFolders,
     allowed_only: bool,
     allowed: Vec<String>,
-) -> FilesAccess {
-    FilesAccess {
+) -> rusqlite::Result<FilesAccess> {
+    Ok(FilesAccess {
         extensions_dir: Some(folders.extensions.clone()),
         secrets_dir: Some(folders.secrets.join(user_id.to_string())),
         allowed_folders: allowed_only.then(|| allowed.into_iter().map(PathBuf::from).collect()),
-    }
+        install_extensions: settings::allows(db, user_id, WriteKind::Extensions)?,
+    })
 }
 
 /// Loads the settings of the source of connection `id`, password decrypted;
@@ -1204,11 +1207,12 @@ pub fn load_target(
                 remote: remote_of(db, user_id, folders)?,
                 optimize: options.optimize,
                 access: access_of(
+                    db,
                     user_id,
                     folders,
                     options.allowed_folders_only,
                     options.allowed_folders,
-                ),
+                )?,
             })
         }
     };
@@ -1320,11 +1324,12 @@ pub fn probe_target(
             remote: remote_of(db, user_id, folders)?,
             optimize: files.optimize,
             access: access_of(
+                db,
                 user_id,
                 folders,
                 files.allowed_folders_only,
                 files.folders()?,
-            ),
+            )?,
         }),
     };
     Ok(Some(Target {
@@ -1761,6 +1766,34 @@ mod tests {
             Err(ConnectionsError::Invalid(detail)) => detail,
             other => panic!("refusal expected: {other:?}"),
         }
+    }
+
+    #[test]
+    fn installs_the_extensions_under_the_switch_extensions() {
+        let db = store::open_in_memory();
+        let key = MasterKey::generate();
+        let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+        let folders = SourceFolders::of(Path::new(UNUSED));
+        let id = insert(
+            &db,
+            &key,
+            user_id,
+            &files_connection("files", &[("main", ":memory:")]),
+        )
+        .unwrap();
+        let installs = |db: &Connection| {
+            let Settings::Files(target) = load_target(db, &key, user_id, id, &folders)
+                .unwrap()
+                .unwrap()
+                .settings
+            else {
+                panic!("settings of files expected");
+            };
+            target.access.install_extensions
+        };
+        assert!(!installs(&db));
+        crate::test_support::allow_writes(&db, user_id, &[WriteKind::Extensions]);
+        assert!(installs(&db));
     }
 
     #[test]
