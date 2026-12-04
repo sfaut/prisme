@@ -163,6 +163,16 @@ pub(super) fn cells(
         .collect()
 }
 
+/// Text of the cell `index` of a row read by `texts`, empty for NULL.
+pub(super) fn text(row: &[Cell], index: usize) -> String {
+    row.get(index).cloned().flatten().unwrap_or_default()
+}
+
+/// Is the cell `index` of a row read by `texts` true?
+pub(super) fn flag(row: &[Cell], index: usize) -> bool {
+    row.get(index).and_then(Option::as_deref) == Some("true")
+}
+
 /// Rows of `sql` run with `parameters` on `connection`, each value as its
 /// text (`None` for NULL), traced: the small queries of the connector
 /// (catalog, databases, state).

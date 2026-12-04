@@ -20,7 +20,7 @@
 use duckdb_neo::connection::Connection;
 
 use super::session::DuckdbConnection;
-use super::values::texts;
+use super::values::{flag, text, texts};
 use crate::api::{ConnectorError, Namespace};
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, PRIMARY,
@@ -35,16 +35,6 @@ const SYSTEM_CATALOGS: [&str; 2] = ["system", "temp"];
 
 /// Schemas of the system, in every catalog.
 const SYSTEM_SCHEMAS: [&str; 2] = ["information_schema", "pg_catalog"];
-
-/// Text of the cell `index` of `row`, empty for NULL.
-fn text(row: &[Cell], index: usize) -> String {
-    row.get(index).cloned().flatten().unwrap_or_default()
-}
-
-/// Is the cell `index` of `row` true?
-fn flag(row: &[Cell], index: usize) -> bool {
-    row.get(index).and_then(Option::as_deref) == Some("true")
-}
 
 /// Catalog and schema of `namespace`.
 fn parts(namespace: &Namespace) -> Result<(&str, &str), ConnectorError> {
