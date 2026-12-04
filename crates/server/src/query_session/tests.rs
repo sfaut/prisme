@@ -91,6 +91,36 @@ async fn next_json(socket: &mut ClientSocket) -> Value {
     }
 }
 
+/// Sends `request`, then reads the next message: its answer.
+async fn exchange(socket: &mut ClientSocket, request: &Value) -> Value {
+    socket
+        .send(ClientMessage::Text(request.to_string().into()))
+        .await
+        .unwrap();
+    next_json(socket).await
+}
+
+/// Runs `sql` under the cursor, and returns the messages of its batch, from
+/// `batch` to `batch_done` left out.
+async fn batch_messages(socket: &mut ClientSocket, sql: &str) -> Vec<Value> {
+    let mut message = exchange(socket, &json!({ "type": "run", "sql": sql, "cursor": 0 })).await;
+    let mut messages = Vec::new();
+    while message["type"] != "batch_done" {
+        messages.push(message);
+        message = next_json(socket).await;
+    }
+    messages
+}
+
+/// Messages of `messages` of type `kind`.
+fn of_type(messages: &[Value], kind: &str) -> Vec<Value> {
+    messages
+        .iter()
+        .filter(|message| message["type"] == kind)
+        .cloned()
+        .collect()
+}
+
 /// Result of a query of a batch, as received by the client.
 #[derive(Debug, Default)]
 struct Received {
@@ -1177,41 +1207,20 @@ async fn tells_the_databases_of_a_sqlite_session_at_once_and_when_they_change() 
     assert_eq!(opening["type"], "databases", "{opening}");
     assert_eq!(opening["databases"][0]["location"]["scheme"], "memory");
 
-    // Messages of a batch, from `batch` to `batch_done`, by type.
-    let mut messages_of = async |sql: &str| -> Vec<Value> {
-        let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        let mut messages = Vec::new();
-        loop {
-            let message = next_json(&mut socket).await;
-            if message["type"] == "batch_done" {
-                return messages;
-            }
-            messages.push(message);
-        }
-    };
-    let databases = |messages: &[Value]| -> Vec<Value> {
-        messages
-            .iter()
-            .filter(|message| message["type"] == "databases")
-            .map(|message| message["databases"].clone())
-            .collect()
-    };
     // On a main database in memory, the file is named by its URI.
     let uri = prisme_dialects::sqlite_files::file_uri(&other, false);
-    let attached = messages_of(&format!("ATTACH '{uri}' AS other")).await;
-    let schemas: Vec<Value> = databases(&attached)
+    let attached = batch_messages(&mut socket, &format!("ATTACH '{uri}' AS other")).await;
+    let schemas: Vec<Value> = of_type(&attached, "databases")
         .iter()
-        .flat_map(|list| list.as_array().unwrap().clone())
+        .flat_map(|message| message["databases"].as_array().unwrap().clone())
         .map(|database| database["alias"].clone())
         .collect();
     assert_eq!(schemas, [json!("main"), json!("other")]);
     // A read changes nothing: no message.
-    assert!(databases(&messages_of("SELECT 1").await).is_empty());
-    assert_eq!(databases(&messages_of("DETACH other").await).len(), 1);
+    let read = batch_messages(&mut socket, "SELECT 1").await;
+    assert!(of_type(&read, "databases").is_empty());
+    let detached = batch_messages(&mut socket, "DETACH other").await;
+    assert_eq!(of_type(&detached, "databases").len(), 1);
 
     // A page that comes back gets them after `ready`.
     let (mut socket, _) = connect_async(&url).await.unwrap();
@@ -1235,11 +1244,7 @@ async fn copies_a_database_of_a_sqlite_session_into_a_file() {
 
     let mut backup = async |location: &str| -> Value {
         let request = json!({ "type": "backup", "alias": "main", "location": location });
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
+        exchange(&mut socket, &request).await
     };
     let location = copy.to_string_lossy().into_owned();
     let copied = backup(&location).await;
@@ -1270,11 +1275,7 @@ async fn a_read_only_sqlite_session_copies_its_databases() {
         "alias": "main",
         "location": copy.to_string_lossy(),
     });
-    socket
-        .send(ClientMessage::Text(request.to_string().into()))
-        .await
-        .unwrap();
-    let message = next_json(&mut socket).await;
+    let message = exchange(&mut socket, &request).await;
     assert_eq!(message["type"], "backed_up", "{message}");
     assert!(copy.exists());
 }
@@ -1290,13 +1291,7 @@ async fn attaches_and_detaches_a_database_of_a_sqlite_session() {
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
 
-    let mut send = async |request: Value| -> Value {
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
-    };
+    let mut send = async |request: Value| -> Value { exchange(&mut socket, &request).await };
     let schemas = |message: &Value| -> Vec<String> {
         assert_eq!(message["type"], "databases", "{message}");
         message["databases"]
@@ -1333,11 +1328,7 @@ async fn the_parallel_queries_see_a_database_the_navigator_attached() {
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
     let request = json!({ "type": "attach", "alias": "other", "location": other });
-    socket
-        .send(ClientMessage::Text(request.to_string().into()))
-        .await
-        .unwrap();
-    assert_eq!(next_json(&mut socket).await["type"], "databases");
+    assert_eq!(exchange(&mut socket, &request).await["type"], "databases");
     let reads = "SELECT a FROM other.u; SELECT count(*) FROM other.u";
     assert_eq!(run_all_rows(&mut socket, reads).await, [3, 1]);
 }
@@ -1352,13 +1343,7 @@ async fn saves_a_database_attached_in_the_connection() {
     let url = format!("ws://{address}/api/editors/{editor_id}/session");
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
-    let mut send = async |request: Value| -> Value {
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
-    };
+    let mut send = async |request: Value| -> Value { exchange(&mut socket, &request).await };
     let attach =
         |alias: &str| json!({ "type": "attach", "alias": alias, "location": other, "save": true });
     assert_eq!(send(attach("other")).await["type"], "databases");
@@ -1435,30 +1420,7 @@ async fn a_duckdb_session_follows_its_attachments_and_its_current_database() {
     assert_eq!(ready["namespace"], json!(["memory", "main"]));
     assert_eq!(next_json(&mut socket).await["type"], "databases");
 
-    // Messages of a batch, from `batch` to `batch_done`.
-    let mut messages_of = async |sql: &str| -> Vec<Value> {
-        let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        let mut messages = Vec::new();
-        loop {
-            let message = next_json(&mut socket).await;
-            if message["type"] == "batch_done" {
-                return messages;
-            }
-            messages.push(message);
-        }
-    };
-    let of_type = |messages: &[Value], kind: &str| -> Vec<Value> {
-        messages
-            .iter()
-            .filter(|message| message["type"] == kind)
-            .cloned()
-            .collect()
-    };
-    let attached = messages_of("ATTACH ':memory:' AS scratch").await;
+    let attached = batch_messages(&mut socket, "ATTACH ':memory:' AS scratch").await;
     let listed = of_type(&attached, "databases");
     assert_eq!(listed.len(), 1, "{attached:?}");
     let aliases: Vec<&str> = listed[0]["databases"]
@@ -1470,17 +1432,17 @@ async fn a_duckdb_session_follows_its_attachments_and_its_current_database() {
     assert_eq!(aliases, ["memory", "scratch"]);
 
     // `USE` written in SQL changes the current database of the session.
-    let used = messages_of("USE scratch").await;
+    let used = batch_messages(&mut socket, "USE scratch").await;
     let done = of_type(&used, "done");
     assert_eq!(done.len(), 1, "{used:?}");
     assert_eq!(done[0]["namespace"], json!(["scratch", "main"]));
 
-    let back = messages_of("USE memory").await;
+    let back = batch_messages(&mut socket, "USE memory").await;
     assert_eq!(
         of_type(&back, "done")[0]["namespace"],
         json!(["memory", "main"])
     );
-    let detached = messages_of("DETACH scratch").await;
+    let detached = batch_messages(&mut socket, "DETACH scratch").await;
     let listed = of_type(&detached, "databases");
     assert_eq!(listed.len(), 1, "{detached:?}");
     assert_eq!(listed[0]["databases"].as_array().unwrap().len(), 1);
