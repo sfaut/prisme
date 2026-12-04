@@ -8,6 +8,8 @@
     those received out of those awaited ("Chargement : 120 000 / 1 000 000
     lignes"), followed by those the user filter keeps;
   - execution time of the query by the server (until the columns arrive);
+  - while the query runs, its stage as its engine names it (MySQL, MariaDB:
+    "Copying to tmp table");
   - transfer and display time of the rows, then the received volume and the
     throughput;
   - end of the execution, date and time to the second: the instant the
@@ -91,6 +93,7 @@ import {
   type QueryTab,
   type UserFilter,
   executionDuration,
+  runningStage,
   failed,
   formatBytes,
   formatDuration,
@@ -315,6 +318,11 @@ const now = computed(() =>
  * its turn.
  */
 const execution = computed(() => executionDuration(props.tab, now.value))
+
+/**
+ * Stage of the running query, as its engine names it; `null` otherwise.
+ */
+const stage = computed(() => runningStage(props.tab))
 
 /**
  * Transfer time of the rows, in milliseconds; `null` before the columns.
@@ -809,6 +817,7 @@ defineExpose({ exportGroups })
         </span>
       </template>
       <span v-if="execution !== null">exécution {{ formatDuration(execution) }}</span>
+      <span v-if="stage !== null">{{ stage }}</span>
       <template v-if="transfer !== null">
         <span>transfert {{ formatDuration(transfer) }}</span>
         <span>{{ formatBytes(shownBytes) }}</span>

@@ -23,6 +23,7 @@ import {
   nextReading,
   outcomeSummary,
   removeTab,
+  runningStage,
   savedTab,
   schemaChangeSettled,
   sessionUrl,
@@ -647,6 +648,57 @@ describe('durations', () => {
     expect(tabFraction(tab)).toBeNull()
     applyMessage(state, failed(0, LOST))
     expect(tabFraction(tab)).toBe(1)
+  })
+
+  it('takes the most advanced of the shares of the rows and of the engine', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+    })
+    const tab = state.tabs[0]!
+    applyMessage(state, { type: 'started', query: 0 })
+    const told = (fraction: number | null, stage: string | null) =>
+      applyMessage(state, { type: 'progress', query: 0, progress: { fraction, stage } })
+    told(0.3, 'Copying to tmp table')
+    expect([tabFraction(tab), runningStage(tab)]).toEqual([0.3, 'Copying to tmp table'])
+    told(null, 'Sending data')
+    expect([tabFraction(tab), runningStage(tab)]).toEqual([null, 'Sending data'])
+    told(0.5, null)
+    applyMessage(state, {
+      type: 'columns',
+      query: 0,
+      columns: ['x'],
+      right_aligned: [false],
+      types: [],
+      sql: 'a LIMIT 11',
+      limit: 'added',
+      expected_rows: 10,
+      execution_us: 0,
+      executed_at: 0,
+    })
+    applyMessage(state, { type: 'rows', query: 0, rows: [['1'], ['2']] })
+    expect(tabFraction(tab)).toBe(0.5)
+    applyMessage(state, { type: 'rows', query: 0, rows: [['3'], ['4'], ['5'], ['6']] })
+    expect(tabFraction(tab)).toBe(0.6)
+    applyMessage(state, {
+      type: 'done',
+      query: 0,
+      row_count: 6,
+      truncated: false,
+      verb: 'other',
+      outcome: reported(0),
+      elapsed_ms: 1,
+      namespace: [],
+    })
+    // Late: the ended query keeps its share and shows no stage.
+    told(0.9, 'Sending data')
+    expect([tabFraction(tab), runningStage(tab), tab.engineProgress?.fraction]).toEqual([
+      1,
+      null,
+      0.5,
+    ])
   })
 
   it('counts the volume received per query', () => {

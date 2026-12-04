@@ -48,10 +48,12 @@
 import { errorMessage } from './errorMessage'
 import { describe } from './messages'
 import { markRaw, onScopeDispose, reactive } from 'vue'
+import { mostAdvanced, shareOf } from '@/utils/progress'
 
 import type { AttachedDatabase } from './generated/AttachedDatabase'
 import type { Location as DatabaseLocation } from './generated/Location'
 import type { ColumnTypeInfo } from './generated/ColumnTypeInfo'
+import type { ExecutionProgress } from './generated/ExecutionProgress'
 import type { GridDisplay } from './generated/GridDisplay'
 import type { LimitReport } from './generated/LimitReport'
 import type { ClientMessage } from './generated/ClientMessage'
@@ -303,6 +305,12 @@ export interface QueryTab {
    */
   startedAt: number | null
   /**
+   * How far the query has gone, as its engine last told it (`progress`
+   * messages, an engine with `execution_progress`); `null` before its first
+   * telling, and for the other engines.
+   */
+  engineProgress: ExecutionProgress | null
+  /**
    * Instant the columns were received (`performance.now()`): the server has
    * finished running the query and starts sending the rows. `null` before,
    * or for a query without a result.
@@ -365,7 +373,15 @@ export interface QueryTab {
  */
 export type TabRun = Pick<
   QueryTab,
-  'result' | 'error' | 'done' | 'interrupted' | 'startedAt' | 'columnsAt' | 'endedAt' | 'bytes'
+  | 'result'
+  | 'error'
+  | 'done'
+  | 'interrupted'
+  | 'startedAt'
+  | 'engineProgress'
+  | 'columnsAt'
+  | 'endedAt'
+  | 'bytes'
 >
 
 /**
@@ -565,6 +581,7 @@ export function applyMessage(
             done: false,
             interrupted: false,
             startedAt: null,
+            engineProgress: null,
             columnsAt: null,
             endedAt: null,
             bytes: 0,
@@ -606,6 +623,14 @@ export function applyMessage(
           outcome: NO_OUTCOME,
           elapsedMs: 0,
         }
+      }
+      break
+    }
+    case 'progress': {
+      const tab = tabOf(state, message.query)
+      // A telling that arrives after the end of its query is late.
+      if (tab && !tab.done) {
+        tab.engineProgress = message.progress
       }
       break
     }
@@ -776,8 +801,9 @@ function endRefresh(tab: QueryTab, error: string | null): void {
  * @param tab Tab of the query.
  */
 function runOf(tab: QueryTab): TabRun {
-  const { result, error, done, interrupted, startedAt, columnsAt, endedAt, bytes } = tab
-  return { result, error, done, interrupted, startedAt, columnsAt, endedAt, bytes }
+  const { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes } =
+    tab
+  return { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes }
 }
 
 /**
@@ -861,10 +887,11 @@ export function transferDuration(tab: QueryTab, now: number): number | null {
  * `null` when it is unknown (indeterminate bar).
  *
  * - waiting: 0;
- * - executing: unknown;
- * - receiving: rows received out of the maximum number of rows announced by
- *   the server (Prisme's limit or the user's); unknown without this number.
- *   After `resume`, the rows of an ended query out of those it received;
+ * - executing: the share told by its engine, unknown without it;
+ * - receiving: the most advanced of the share told by its engine and of the
+ *   rows received out of the maximum number of rows announced by the server
+ *   (Prisme's limit or the user's); unknown without either. After `resume`,
+ *   the rows of an ended query out of those it received;
  * - ended, successfully, stopped or in error: 1.
  *
  * @param tab Tab of the query.
@@ -877,13 +904,39 @@ export function tabFraction(tab: QueryTab): number | null {
     case 'stopped':
     case 'error':
       return 1
+    case 'executing':
+      return engineShare(tab)
     case 'loading': {
-      const expected = tab.awaitedRows ?? tab.result?.expectedRows ?? 0
-      return tab.result && expected > 0 ? Math.min(1, tab.result.rowCount / expected) : null
+      const rows = tab.result
+        ? shareOf(tab.result.rowCount, tab.awaitedRows ?? tab.result.expectedRows)
+        : null
+      return mostAdvanced(rows, engineShare(tab))
     }
     default:
       return null
   }
+}
+
+/**
+ * Share of a query told by its engine, `null` when it told none.
+ *
+ * @param tab Tab of the query.
+ */
+function engineShare(tab: QueryTab): number | null {
+  return tab.engineProgress?.fraction ?? null
+}
+
+/**
+ * Stage of a running query, as its engine names it ("Copying to tmp
+ * table"); `null` once it has ended, or when its engine names none.
+ *
+ * @param tab Tab of the query.
+ */
+export function runningStage(tab: QueryTab): string | null {
+  const progress = tabProgress(tab)
+  return progress === 'executing' || progress === 'loading'
+    ? (tab.engineProgress?.stage ?? null)
+    : null
 }
 
 /**
@@ -1285,6 +1338,7 @@ export function startRefresh(state: SessionState, tab: QueryTab): void {
     done: false,
     interrupted: false,
     startedAt: null,
+    engineProgress: null,
     columnsAt: null,
     endedAt: null,
     bytes: 0,
@@ -1394,6 +1448,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     done: result.done,
     interrupted: result.error_detail?.code === 'query_interrupted',
     startedAt: result.started ? 0 : null,
+    engineProgress: null,
     columnsAt: columns === null ? null : 0,
     endedAt: result.done ? result.transfer_us / 1000 : null,
     bytes: result.bytes,
