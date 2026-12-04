@@ -144,7 +144,8 @@ impl FileEngine for DuckdbFiles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::{Driver, FilesSettings, Session};
+    use crate::api::{Driver, FileFormat, FilesSettings, Session};
+    use crate::catalog::ColumnInfo;
     use crate::columns::Cell;
     use crate::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
 
@@ -426,6 +427,75 @@ mod tests {
             None,
             "the query ended"
         );
+        session.close().await;
+    }
+
+    /// A source in memory whose extensions are those of `folder`.
+    fn with_extensions(folder: &Path) -> Target {
+        let mut target = in_memory();
+        if let Settings::Files(files) = &mut target.settings {
+            files.access.extensions_dir = Some(folder.to_path_buf());
+        }
+        target
+    }
+
+    #[tokio::test]
+    async fn reads_the_columns_of_the_files_it_reads() {
+        let folder = tempfile::tempdir().unwrap();
+        let csv = folder.path().join("ventes d'été.csv");
+        std::fs::write(
+            &csv,
+            "id,produit
+1,pomme
+2,poire
+",
+        )
+        .unwrap();
+        let parquet = folder.path().join("ventes.parquet");
+        let mut session = DRIVER
+            .open(&with_extensions(folder.path()), OpenOptions::default())
+            .await
+            .unwrap();
+        rows_of(
+            session.as_mut(),
+            &format!(
+                "COPY (SELECT 1::INTEGER AS id, 'a' AS nom) TO '{}'",
+                parquet.display()
+            ),
+        )
+        .await;
+        let mut files = session.files();
+        let columns = |columns: Vec<ColumnInfo>| -> Vec<(String, String)> {
+            columns
+                .into_iter()
+                .map(|column| (column.name, column.column_type))
+                .collect()
+        };
+        assert_eq!(
+            columns(files.columns(&csv, FileFormat::Csv).await.unwrap()),
+            [("id", "BIGINT"), ("produit", "VARCHAR")].map(|(a, b)| (a.to_string(), b.to_string()))
+        );
+        assert_eq!(
+            columns(files.columns(&parquet, FileFormat::Parquet).await.unwrap()),
+            [("id", "INTEGER"), ("nom", "VARCHAR")].map(|(a, b)| (a.to_string(), b.to_string()))
+        );
+        assert!(
+            files
+                .columns(&folder.path().join("absent.csv"), FileFormat::Csv)
+                .await
+                .is_err()
+        );
+        // Read as they are; Excel needs its extension, absent from a new
+        // folder of extensions.
+        assert_eq!(
+            files.missing_extension(FileFormat::Csv).await.unwrap(),
+            None
+        );
+        assert_eq!(
+            files.missing_extension(FileFormat::Excel).await.unwrap(),
+            Some("excel".to_string())
+        );
+        drop(files);
         session.close().await;
     }
 }

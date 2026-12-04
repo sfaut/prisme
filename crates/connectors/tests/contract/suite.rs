@@ -5,8 +5,8 @@
 use std::time::{Duration, Instant};
 
 use prisme_connectors::api::{
-    AttachedDatabase, ConnectorError, DatabaseStatus, FileDatabase, Namespace, OpenOptions,
-    Session, Settings, Target,
+    AttachedDatabase, ConnectorError, DatabaseStatus, FileDatabase, FileFormat, Namespace,
+    OpenOptions, Session, Settings, Target,
 };
 use prisme_connectors::catalog::ObjectKind;
 use prisme_connectors::drivers;
@@ -696,4 +696,54 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
 /// Did an attachment open its database?
 fn opened(attached: Result<prisme_connectors::api::DatabaseState, ConnectorError>) -> bool {
     attached.is_ok_and(|state| matches!(state.status, DatabaseStatus::Open { .. }))
+}
+
+/// An engine whose statements read CSV files gives the columns of one,
+/// with nothing to install first; another refuses with `Unsupported`.
+pub async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
+    let folder = tempfile::tempdir().unwrap();
+    let csv = folder.path().join("ventes.csv");
+    std::fs::write(
+        &csv,
+        "id,produit
+1,pomme
+",
+    )
+    .unwrap();
+    fixture
+        .with_source("files", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let reads_csv = session
+                .info()
+                .capabilities
+                .files
+                .as_ref()
+                .is_some_and(|rules| rules.format_of(&csv) == Some(FileFormat::Csv));
+            let mut files = session.files();
+            let columns = files.columns(&csv, FileFormat::Csv).await;
+            let missing = files.missing_extension(FileFormat::Csv).await;
+            if reads_csv {
+                let names: Vec<String> = columns
+                    .unwrap()
+                    .into_iter()
+                    .map(|column| column.name)
+                    .collect();
+                assert_eq!(names, ["id", "produit"], "{}", fixture.name());
+                assert_eq!(missing.unwrap(), None, "{}", fixture.name());
+            } else {
+                assert!(
+                    matches!(columns, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+                assert!(
+                    matches!(missing, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+            }
+            drop(files);
+            session.close().await;
+        })
+        .await;
 }

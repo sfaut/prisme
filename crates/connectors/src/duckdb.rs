@@ -12,7 +12,7 @@
 
 use prisme_dialects::classify::WriteKind;
 
-use crate::api::{Capabilities, FilesRules, NamespaceLevel};
+use crate::api::{Capabilities, FileFormat, FilesRules, NamespaceLevel};
 use crate::catalog::ObjectKind;
 
 #[cfg(feature = "duckdb")]
@@ -153,7 +153,10 @@ pub fn capabilities() -> Capabilities {
 /// Rules of the databases of DuckDB: no limit of attachments, names
 /// compared without their case, the names DuckDB keeps for itself refused
 /// (`docs/TODO-DUCKDB.md`, decision 10). The main database is named after
-/// its file (`databases::main_catalog`), `memory` in memory.
+/// its file (`databases::main_catalog`), `memory` in memory. Its
+/// statements read Parquet, CSV, JSON and, with the extension `excel`,
+/// Excel files; it attaches its own databases, and those of SQLite
+/// (decision 49).
 fn files_rules() -> FilesRules {
     FilesRules {
         reserved_names: ["main", "system", "temp", "memory"]
@@ -162,8 +165,13 @@ fn files_rules() -> FilesRules {
         attached_max: None,
         names_ignore_case: true,
         statistics: false,
-        file_formats: Vec::new(),
-        database_extensions: Vec::new(),
+        file_formats: vec![
+            FileFormat::Parquet,
+            FileFormat::Csv,
+            FileFormat::Json,
+            FileFormat::Excel,
+        ],
+        database_extensions: ["duckdb", "db", "sqlite"].map(String::from).to_vec(),
     }
 }
 
