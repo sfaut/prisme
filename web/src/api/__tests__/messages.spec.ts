@@ -97,6 +97,19 @@ describe('messages of the errors', () => {
         cause: { source: 'engine', code: '1', name: 'SQLITE_ERROR', message: 'no such table: t' },
       }),
     ).toBe('SQLite a répondu (SQLITE_ERROR, code 1) :\n\nno such table: t')
+    // DuckDB names its type; its code, a name of its C interface, repeats it.
+    expect(
+      describeError({
+        code: 'query_failed',
+        flavor: 'duckdb',
+        cause: {
+          source: 'engine',
+          code: 'DatabaseCatalog',
+          name: 'Catalog Error',
+          message: 'Table with name t does not exist!',
+        },
+      }),
+    ).toBe('DuckDB a répondu (Catalog Error) :\n\nTable with name t does not exist!')
     expect(
       describeError({
         code: 'query_failed',

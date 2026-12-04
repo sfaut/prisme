@@ -105,7 +105,10 @@ function causeText(cause: FailureCause, flavor: Flavor | null = null): string {
     }
     case 'engine': {
       const engine = flavor === null ? 'Le moteur' : FLAVORS[flavor].name
-      return quoted(`${engine} a répondu (${cause.name}, code ${cause.code})`, cause.message)
+      // A code that is a number (SQLite) completes the name; one that is a
+      // name (`DatabaseCatalog` of DuckDB's C interface) repeats it.
+      const code = /^\d+$/.test(cause.code) ? `, code ${cause.code}` : ''
+      return quoted(`${engine} a répondu (${cause.name}${code})`, cause.message)
     }
     case 'driver': {
       const driver = flavor === null ? '' : ` (${FLAVORS[flavor].driver})`
