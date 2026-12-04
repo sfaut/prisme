@@ -94,6 +94,12 @@ describe('IN clause', () => {
       "IN ('2026-10-12', 'a\\b')",
     )
     expect(await clause([['0x6162']], ['binary'], sqlite)).toBe("IN (X'6162')")
+    const frame = viewFrame([0], [0])
+    const list = [{ family: 'list' as const, name: 'INTEGER[]' }]
+    const duckdb = options({ flavor: 'duckdb', backslashEscapes: false })
+    expect(await inClause(frame, [['[1, 2]']], list, duckdb)).toBe(
+      "IN (CAST('[1, 2]' AS INTEGER[]))",
+    )
     // A value of a numeric column that does not read as a number is a string.
     expect(await clause([['1); DROP TABLE t; --']], ['integer'])).toBe(
       "IN ('1); DROP TABLE t; --')",

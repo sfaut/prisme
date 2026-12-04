@@ -194,7 +194,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Kind of source `duckdb` ready; form of the files with the allowed folders; step **Vérification**, which creates a new database through the driver of its engine
 - ✅ Badge as the logo of DuckDB, black on a solid yellow (`yellow-300` in light mode, `yellow-400` in dark mode), told apart from the brown one of MariaDB in both modes
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
-- ⬜ Literals of the structures, lists and maps in the CTE of a result
+- ✅ Literals of the structures, lists and maps in the CTE of a result, and in the `IN` clause of a selection: `CAST('[1, 2]' AS INTEGER[])`, with the type of their column; unions and variants stay strings (`docs/SQL-COMPARISON.md`, section 7)
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons
 - ⬜ Import of a remote database into a local file from the form of a connection (decision 35)
 - ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)

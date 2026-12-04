@@ -894,6 +894,22 @@ Literals of a CTE of a result (`duckdb-measures literals`, measured on 2026-12-0
 
 Indexes (same measure): `CREATE [UNIQUE] INDEX i ON s.t (c)` names its index unqualified, in the schema of its table: `CREATE INDEX s.i ON t (c)` and `CREATE INDEX memory.s.i ON memory.s.t (c)` are syntax errors. `DROP INDEX s.i` and `DROP INDEX memory.s.i` work. `ALTER INDEX ... RENAME` and `REINDEX` are syntax errors. `duckdb_indexes()` lists the indexes created, not those of the constraints: a `PRIMARY KEY` and a `UNIQUE` are in `duckdb_constraints()` (`t_a_pkey`, `t_b_key`).
 
+Nested values cast back from their text (cases `nested.*` of `bench/sql/cases.mjs`, `@duckdb/node-api` 2.0.1-r.1, whose `version()` reads `v2.0.0`, measured on 2026-12-04), for the CTE of a result (`web/src/components/result/cte.ts`): `CAST(CAST(x AS VARCHAR) AS <type of x>) IS NOT DISTINCT FROM x`.
+
+| Case | Value cast back | Result |
+|---|---|---|
+| `nested.list_text_back` | `['a, b', 'it''s', 'x]y', '', NULL, 'NULL']` as `VARCHAR[]` | `true`: the text quotes the strings that need it (`['a, b', 'it\'s', 'x]y', '', NULL, 'NULL']`) |
+| `nested.list_nested_text_back` | `[[1, 2], [], NULL]` as `INTEGER[][]` | `true` |
+| `nested.array_text_back` | `[1, 2]` as `INTEGER[2]` | `true` |
+| `nested.struct_text_back` | `{'k:': 'v}', 'q''': {'b': [1, 2]}}` as `STRUCT("k:" VARCHAR, "q'" STRUCT(b INTEGER[]))` | `true` |
+| `nested.map_text_back` | `MAP {'x=y': 'a, b', 'n': 'NULL', 'z': NULL}` as `MAP(VARCHAR, VARCHAR)` | `true`: the text writes it `{'x=y'='a, b', n='NULL', z=NULL}` |
+| `nested.blob_list_text_back` | `[from_hex('00FF61')]` as `BLOB[]` | `true` (`['\\x00\\xFFa']`) |
+| `nested.union_text_back` | `union_value(i := 2)` as `UNION(i INTEGER, s VARCHAR)` | `false`: the text `2` comes back as the member `s` |
+| `nested.union_text_numbers` | `union_value(i := 2)` as `UNION(i INTEGER, j BIGINT)` | error: "VARCHAR can't be implicitly cast to any of the union member types" |
+| `nested.variant_text_back` | `[1, 2]::VARIANT` as `VARIANT` | `false`: the text comes back as a `VARCHAR` variant |
+
+The same probe gives `true` for lists of `DATE`, `TIME`, `TIMESTAMP WITH TIME ZONE`, `INTERVAL`, `UUID`, `ENUM`, `BIT`, `BOOLEAN`, `HUGEINT`, `DECIMAL(5,2)` and `DOUBLE` (`-0.0`, `nan`, `inf`, `1.5e+300`), for a map whose keys are structures, and for strings holding a line feed, a tab, a double quote or non-ASCII letters. The CTE of a result casts lists, structures and maps from their text to the type of their column; unions and variants stay strings.
+
 ### Through `duckdb-neo`
 
 The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/TODO-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.

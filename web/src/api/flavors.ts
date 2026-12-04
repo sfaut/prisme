@@ -68,6 +68,12 @@ export interface CteSyntax {
    */
   binaryStrings: boolean
   /**
+   * Are lists, structures and maps cast from their text to the type of
+   * their column (`CAST('[1, 2]' AS INTEGER[])`), rather than written as
+   * strings? Only for a flavor that reads back the text it gives them.
+   */
+  castsNested: boolean
+  /**
    * First version of the flavor that reads its CTE (major, minor, patch),
    * `null` when every supported version does.
    */
@@ -120,6 +126,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: true,
       typedTemporals: true,
       binaryStrings: true,
+      castsNested: false,
       readSince: [8, 0, 19],
     },
   },
@@ -133,6 +140,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: false,
       typedTemporals: true,
       binaryStrings: true,
+      castsNested: false,
       readSince: null,
     },
   },
@@ -151,6 +159,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: false,
       typedTemporals: false,
       binaryStrings: false,
+      castsNested: false,
       readSince: null,
     },
   },
@@ -164,13 +173,16 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '$?',
     },
     // Measured (`docs/SQL-COMPARISON.md`, section 7): rows in `VALUES (…)`,
-    // typed temporal literals, a type `JSON`, bytes in `X'…'` only.
+    // typed temporal literals, a type `JSON`, bytes in `X'…'` only; the
+    // text of a list, a structure or a map cast back to its type gives the
+    // same value.
     cte: {
       rowConstructor: false,
       zeroDatesAsStrings: false,
       castsJson: true,
       typedTemporals: true,
       binaryStrings: false,
+      castsNested: true,
       readSince: null,
     },
   },
