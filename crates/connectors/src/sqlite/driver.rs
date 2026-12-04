@@ -14,8 +14,8 @@ use super::MAIN_SCHEMA;
 use super::databases::{connect, file_name};
 use super::statistics;
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesAccess, FilesRules,
-    Namespace, NamespaceLevel, OpenOptions, Settings, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FileFormat, FilesAccess,
+    FilesRules, Namespace, NamespaceLevel, OpenOptions, Settings, Target,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::ConnectFailure;
@@ -76,15 +76,16 @@ pub fn capabilities() -> Capabilities {
 
 /// Rules of the databases of SQLite: the limit of the library
 /// (`SQLITE_MAX_ATTACHED`), names compared without their case (ASCII),
-/// `temp` holding the temporary tables.
+/// `temp` holding the temporary tables. Its statements read CSV files,
+/// through the module `csv` (decision 49).
 fn files_rules() -> FilesRules {
     FilesRules {
         reserved_names: vec!["temp".to_string()],
         attached_max: Some(10),
         names_ignore_case: true,
         statistics: true,
-        file_formats: Vec::new(),
-        database_extensions: Vec::new(),
+        file_formats: vec![FileFormat::Csv],
+        database_extensions: ["db", "sqlite", "sqlite3"].map(String::from).to_vec(),
     }
 }
 
