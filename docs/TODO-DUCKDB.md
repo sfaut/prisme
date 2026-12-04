@@ -200,7 +200,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)
 - ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
 - ✅ Sequences, macros and types in the catalog of the connector, with their `ObjectKind`, their folders and their icons in the navigator (decision 19)
-- ⬜ Icons of the new families of types in the grid (provisional ones in place)
+- ✅ Icons of the new families of types in the grid: `SquareCheck` boolean, `Fingerprint` UUID, `Timer` interval, `Brackets` list, `Package` structure, `BookKey` map, `Split` union, `Variable` variant, none shared with another meaning
 - ✅ Name of the main database given by the engine in the form (decision 39), `FilesRules::main_name` removed: the session names it (contract suite), the "Vérification" step and the navigator read it there; no limit of attachments shown for DuckDB (decision 40)
 - ✅ Groups of the switches (the schemas over the columns of their verbs), messages of the errors: "DuckDB a répondu (Catalog Error)", the quoted texts of every engine in monospace with their spaces (`UiMessage`)
 - ⬜ **Importer** on a remote database of the form and of the navigator (decision 35)

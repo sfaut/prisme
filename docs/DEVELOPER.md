@@ -262,6 +262,11 @@ Rules:
 | `ToggleRight` | bit |
 | `List` / `ListChecks` | enum / set |
 | `Shapes` | geometry |
+| `SquareCheck` | boolean |
+| `Fingerprint` | UUID |
+| `Timer` | interval |
+| `Brackets` / `Package` / `BookKey` | list / structure / map (DuckDB) |
+| `Split` / `Variable` | union / variant (DuckDB) |
 | `CircleDashed` | other types |
 
 #### States and messages
