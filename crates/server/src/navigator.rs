@@ -112,7 +112,10 @@ async fn stream_catalog(
         target,
         mut connection,
         span,
-    } = open(&state, user_id, id, query.editor).await?;
+    } = prepare(&state, user_id, id, query.editor)
+        .await?
+        .open()
+        .await?;
     let driver = drivers::of(target.engine);
     let server = connection.info().clone();
     let remembered = server.clone();
@@ -150,6 +153,19 @@ async fn stream_catalog(
         .into_response())
 }
 
+/// Target of a saved connection for the navigator of an editor, before a
+/// connection opens on it.
+pub(crate) struct Prepared {
+    /// Target of the connection, with the databases of the session of the
+    /// editor.
+    pub target: Target,
+    /// How a connection opens on it.
+    pub options: OpenOptions,
+    /// Span of its queries, which go to the history of the queries of the
+    /// editor.
+    pub span: Span,
+}
+
 /// Connection the navigator opened on a saved connection, for an editor.
 pub(crate) struct Opened {
     /// Target of the connection, with the databases of the session of the
@@ -162,20 +178,19 @@ pub(crate) struct Opened {
     pub span: Span,
 }
 
-/// Opens the connection `id` of the user `user_id` for the navigator of
+/// Target of the connection `id` of the user `user_id` for the navigator of
 /// `editor`: on the databases of the session of that editor, its queries
 /// going to its console.
 ///
 /// # Errors
 ///
-/// `NotFound` for a connection of another user, the failure of the source
-/// otherwise (502, 504).
-pub(crate) async fn open(
+/// `NotFound` for a connection of another user.
+pub(crate) async fn prepare(
     state: &AppState,
     user_id: i64,
     id: i64,
     editor: Option<i64>,
-) -> Result<Opened, ApiError> {
+) -> Result<Prepared, ApiError> {
     let folders = state.sources();
     let (target, name) = state
         .with_db(move |db, key| {
@@ -189,15 +204,30 @@ pub(crate) async fn open(
     let (target, options) = state
         .sessions
         .for_editor(editor, id, target, OpenOptions::default());
-    let connection = drivers::of(target.engine)
-        .open(&target, options)
-        .instrument(span.clone())
-        .await?;
-    Ok(Opened {
+    Ok(Prepared {
         target,
-        connection,
+        options,
         span,
     })
+}
+
+impl Prepared {
+    /// Opens a connection on its target.
+    ///
+    /// # Errors
+    ///
+    /// The failure of the source (502, 504).
+    pub(crate) async fn open(self) -> Result<Opened, ApiError> {
+        let connection = drivers::of(self.target.engine)
+            .open(&self.target, self.options)
+            .instrument(self.span.clone())
+            .await?;
+        Ok(Opened {
+            target: self.target,
+            connection,
+            span: self.span,
+        })
+    }
 }
 
 /// Reads the catalog namespace by namespace and sends each part as soon as it
