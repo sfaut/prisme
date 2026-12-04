@@ -234,6 +234,7 @@ Rules:
 | `Trash2` | Delete a connection; remove a database attached to a connection | source's menu; database's menu ("Retirer de la connexion…"); connections manager (`ConnectionFormFiles`, `ConnectionCheckFiles`) |
 | `Unlink` | Detach a database for the session ("Détacher pour la session") | database's menu |
 | `Save` | Copy a database in memory into a file ("Enregistrer dans un fichier…") | database's menu |
+| `HardDriveDownload` | Import a remote database into a local file ("Importer dans un fichier…", "Importer…") | database's menu, form of a connection |
 | `EllipsisVertical` | Menu of a line | line's button |
 
 #### Connections manager
@@ -665,6 +666,7 @@ Testing a connection (`probe`) opens it the same way, then reads the identity. A
 - **Current schema**: SQLite has no statement that changes it. A session stays on `main` (`switch_namespace` refused, **Utiliser cette base** absent); a name without a schema is searched in `temp`, then `main`, then the attached databases in the order of their attachment, and an object created without a schema goes into `main` (`temp` for a temporary one).
 - **Attaching and detaching** from the navigator (`Session::attach`, `detach`; WebSocket messages `attach`, `detach`), without a switch: **Attacher une base…** in the **⋮** menu of the source (an existing file or a database in memory, for the session or in the connection), **Détacher pour la session** and **Retirer de la connexion…** in the menu of an attached database. A `DETACH` fails while a transaction or a read uses the database ("database other is locked").
 - **Copy of a database into a file** (`Session::backup`, WebSocket message `backup`): **Enregistrer dans un fichier…** in the menu of a database in memory, through the backup API of SQLite; a file that exists is refused. No switch: the copy writes no database of the session, so a read-only session copies too.
+- **Import of a remote database** (`POST /api/connections/{id}/imports`): **Importer dans un fichier…** in the menu of a remote database, and **Importer…** beside its location in the form of the connection, saved and unchanged. Both ask for the new file in the window shared with the copy (`ConnectionNewFileDialog`); once downloaded, the file is the location of the database in the connection and in the input of the form, and the sessions of the connection close.
 
 ### Values and types
 

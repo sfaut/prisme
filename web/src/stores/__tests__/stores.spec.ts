@@ -32,6 +32,10 @@ vi.mock('@/api/connections', () => ({
     oldest_supported: null,
   }),
   deleteConnection: async () => undefined,
+  importDatabase: async (id: number, importing: { alias: string; path: string }) => ({
+    id,
+    imported: importing,
+  }),
 }))
 
 vi.mock('@/api/navigator', () => ({
@@ -95,6 +99,17 @@ describe('connections', () => {
     await store.load()
     await vi.waitFor(() => expect(store.connections[0]?.probe?.flavor).toBe('mariadb'))
     expect(store.connections[0]?.probe?.version).toBe('11.4.2-MariaDB')
+  })
+})
+
+describe('import', () => {
+  it('imports a remote database, then has the connection read again', async () => {
+    const store = useConnectionsStore()
+    const changed = await store.importDatabase(7, 'ref', 'D:/data/ref.db')
+    expect(changed).toEqual({ id: 7, imported: { alias: 'ref', path: 'D:/data/ref.db' } })
+    // Its navigators read its catalog again, the list read anew.
+    expect(store.versions[7]).toBe(1)
+    expect(store.connections.map((connection) => connection.id)).toEqual([7])
   })
 })
 

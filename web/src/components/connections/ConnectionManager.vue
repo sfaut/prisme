@@ -35,6 +35,11 @@
   connection shown under another name; its password, left empty, is that of
   the copied connection, which the server copies.
 
+  "Importer…" on a remote database of a saved connection, its location
+  unchanged, asks for a new local file (`ConnectionNewFileDialog`), where
+  the server downloads it and which becomes its location; the other changes
+  of the input stay as typed.
+
   The server checks the input; its message shows in the right pane. On
   opening, the focus goes to the window, not to the filter of the list.
 -->
@@ -77,6 +82,7 @@ import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import ConnectionManagerList from './ConnectionManagerList.vue'
 import ConnectionManagerSteps from './ConnectionManagerSteps.vue'
 import ConnectionManagerTypes from './ConnectionManagerTypes.vue'
+import ConnectionNewFileDialog from './ConnectionNewFileDialog.vue'
 import ConnectionRemoveDialog from './ConnectionRemoveDialog.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -203,6 +209,100 @@ const shownCreation = computed(() => (selected.value === 'new' ? creation.value 
  * the saved connection shown if it is held in files.
  */
 const savedFiles = computed(() => (saved.value === null ? null : filesOf(saved.value.settings)))
+
+/**
+ * Positions of the remote databases of the connection shown that can be
+ * imported: saved, and their input neither removed nor changed.
+ */
+const importable = computed(() => {
+  const connection = saved.value
+  const input = form.value
+  if (connection === null || input === null || connection.settings.family !== 'files') {
+    return []
+  }
+  return connection.settings.databases.flatMap(({ location }, position) => {
+    const row = input.databases[position]
+    const remote = location.scheme === 'http' || location.scheme === 'https'
+    const unchanged =
+      row !== undefined &&
+      row.saved &&
+      !row.removed &&
+      row.origin === 'existing' &&
+      row.location === location.address
+    return remote && unchanged ? [position] : []
+  })
+})
+
+/**
+ * Alias of the database whose import waits for its file, which the window
+ * names; `null` if none: the window is open while there is one.
+ */
+const toImport = ref<string | null>(null)
+
+/**
+ * Position of the database whose import waits for its file. It outlives the
+ * window, which closes before it confirms.
+ */
+const toImportPosition = ref<number | null>(null)
+
+/**
+ * Position of the database being imported, `null` if none.
+ */
+const importing = ref<number | null>(null)
+
+/**
+ * Asks for the file of the import of the database at `position`.
+ *
+ * @param position Position of the database in the connection shown.
+ */
+function askImport(position: number): void {
+  const connection = saved.value
+  if (connection?.settings.family !== 'files') {
+    return
+  }
+  const database = connection.settings.databases[position]
+  if (database !== undefined) {
+    toImportPosition.value = position
+    toImport.value = database.alias
+  }
+}
+
+/**
+ * Imports the database waiting into the file at `path`: once downloaded,
+ * the file is its location, in the saved connection and in the input.
+ *
+ * @param alias Alias of the database.
+ * @param path Absolute path of the file to create.
+ */
+async function importInto(alias: string, path: string): Promise<void> {
+  const connection = saved.value
+  const position = toImportPosition.value
+  if (connection === null || position === null) {
+    return
+  }
+  toImportPosition.value = null
+  importing.value = position
+  clearMessages()
+  try {
+    const changed = await connections.importDatabase(connection.id, alias, path)
+    const row = forms.value[connection.id]?.databases[position]
+    const location =
+      changed.settings.family === 'files'
+        ? changed.settings.databases[position]?.location
+        : undefined
+    if (row !== undefined && location !== undefined) {
+      row.location = location.address
+    }
+    probed.value = {
+      tone: 'success',
+      title: `Base « ${alias} » importée dans ${path} : elle se lit et s’écrit désormais dans ce fichier.`,
+    }
+  } catch (failure) {
+    error.value = errorMessage(failure)
+  } finally {
+    importing.value = null
+  }
+}
 
 /**
  * Is the input of a saved connection changed?
@@ -731,7 +831,13 @@ function onRemoved(id: number): void {
           />
           <!-- The input is changed in place: the form gets it, without replacing it. -->
           <template v-else-if="form && (saved || shownCreation?.step === 2)">
-            <connection-form-files v-if="ENGINE_FAMILIES[form.engine] === 'files'" :form="form" />
+            <connection-form-files
+              v-if="ENGINE_FAMILIES[form.engine] === 'files'"
+              :form="form"
+              :importable="saved ? importable : []"
+              :importing="importing"
+              @import="askImport"
+            />
             <connection-form-server
               v-else
               :form="form"
@@ -805,6 +911,17 @@ function onRemoved(id: number): void {
     </template>
   </ui-dialog>
 
+  <connection-new-file-dialog
+    v-model:database="toImport"
+    title="Importer dans un fichier"
+    :describe="
+      (name) =>
+        `Télécharge la base distante « ${name} » dans un nouveau fichier, qui devient son emplacement.`
+    "
+    :placeholder="saved ? (ENGINE_TYPES[saved.engine].connection.locationPlaceholder ?? '') : ''"
+    confirm-label="Importer"
+    @confirm="importInto"
+  />
   <connection-remove-dialog
     v-model:connection="removing"
     @removed="onRemoved"

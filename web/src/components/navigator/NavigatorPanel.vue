@@ -76,7 +76,10 @@
   file (`ConnectionNewFileDialog`), "Détacher pour la session" detaches an
   attached database until the next session (emits `detach`); "Retirer de
   la connexion…" opens the connection in the connections manager, where a
-  saved database is removed at saving.
+  saved database is removed at saving. A remote database of the connection
+  has "Importer dans un fichier…", which asks for a new local file where
+  the server downloads it, and which becomes its location: the sessions of
+  the connection close, and its catalog is read again.
 
   The tree is Reka UI's (`TreeRoot`, `TreeItem`: keyboard, opening of the
   levels, accessibility), with virtual scrolling (`TreeVirtualizer`); the
@@ -97,6 +100,7 @@
 <script setup lang="ts">
 import { errorMessage } from '@/api/errorMessage'
 import {
+  HardDriveDownload,
   MessageSquareText,
   Pencil,
   PlugZap,
@@ -126,12 +130,14 @@ import type { SessionStatus } from '@/api/querySession'
 import { cssPixels } from '@/utils/cssLength'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
+import { notify } from '@/components/ui/toasts'
 import { useNavigatorStore } from '@/stores/navigator'
 
 import NavigatorAttachDialog from './NavigatorAttachDialog.vue'
 import NavigatorLine from './NavigatorLine.vue'
 import ConnectionNewFileDialog from '@/components/connections/ConnectionNewFileDialog.vue'
 import ConnectionRemoveDialog from '@/components/connections/ConnectionRemoveDialog.vue'
+import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 import {
   type DatabaseLocations,
@@ -292,6 +298,44 @@ function mainNameOf(connectionId: number): string {
  * ("Enregistrer dans un fichier…"), `null` if none.
  */
 const backingUp = ref<string | null>(null)
+
+/**
+ * Remote database whose import waits for its file: its name, `null` if none.
+ */
+const toImport = ref<string | null>(null)
+
+/**
+ * Connection of the remote database whose import waits for its file.
+ */
+const importingFrom = ref<number | null>(null)
+
+/**
+ * Example of a file of the engine of the import waiting, in its window.
+ */
+const importPlaceholder = computed(() => {
+  const engine = connections.connections.find((item) => item.id === importingFrom.value)?.engine
+  return engine === undefined ? '' : (ENGINE_TYPES[engine].connection.locationPlaceholder ?? '')
+})
+
+/**
+ * Imports the remote database waiting into the file at `path`, and says how
+ * it went in a toast.
+ *
+ * @param name Name of the database.
+ * @param path Absolute path of the file to create.
+ */
+async function importInto(name: string, path: string): Promise<void> {
+  const connectionId = importingFrom.value
+  if (connectionId === null) {
+    return
+  }
+  try {
+    await connections.importDatabase(connectionId, name, path)
+    notify(`Base « ${name} » importée dans ${path}.`)
+  } catch (failure) {
+    notify(errorMessage(failure), 'error')
+  }
+}
 
 /**
  * Forgets the reading error of a deleted connection.
@@ -565,6 +609,16 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
       icon: Unlink,
       disabled: !ready,
       onSelect: () => emit('detach', name),
+    })
+  }
+  if (saved && (node.pill === 'http' || node.pill === 'https')) {
+    items.push({
+      label: 'Importer dans un fichier…',
+      icon: HardDriveDownload,
+      onSelect: () => {
+        importingFrom.value = connection.id
+        toImport.value = name
+      },
     })
   }
   if (attached && saved) {
@@ -966,6 +1020,17 @@ watch(() => visible.value.rows.length, retryScroll)
       placeholder="D:\data\brouillon.db"
       confirm-label="Enregistrer"
       @confirm="(name, location) => emit('backup', name, location)"
+    />
+    <connection-new-file-dialog
+      v-model:database="toImport"
+      title="Importer dans un fichier"
+      :describe="
+        (name) =>
+          `Télécharge la base distante « ${name} » dans un nouveau fichier, qui devient son emplacement.`
+      "
+      :placeholder="importPlaceholder"
+      confirm-label="Importer"
+      @confirm="importInto"
     />
     <connection-remove-dialog
       v-model:connection="removing"

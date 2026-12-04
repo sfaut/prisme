@@ -17,6 +17,10 @@
   limits the statements that reach files to those folders and to the files
   of the databases; the engine says which statements in its texts
   (`ConnectionTexts.filesAccess`).
+  A remote database of the saved connection, its location unchanged, has
+  "Importer…" (`importable`), which emits `import`: the manager asks for a
+  local file, which becomes its location (`docs/TODO-DUCKDB.md`, decision
+  35).
   An attached database of the saved connection that is removed stays struck
   through, its file left on the disk, and "Rétablir" brings it back until
   saving; one added since goes at once.
@@ -33,6 +37,7 @@
 -->
 <script setup lang="ts">
 import {
+  HardDriveDownload,
   FileCheck,
   FilePlus,
   FolderPlus,
@@ -72,6 +77,28 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
  * Input, changed in place.
  */
 const form = defineModel<ConnectionForm>('form', { required: true })
+
+const props = withDefaults(
+  defineProps<{
+    /**
+     * Positions of the remote databases of the saved connection, their
+     * location unchanged, that can be imported into a local file.
+     */
+    importable?: number[]
+    /**
+     * Position of the database being imported, `null` if none.
+     */
+    importing?: number | null
+  }>(),
+  { importable: () => [], importing: null },
+)
+
+const emit = defineEmits<{
+  /**
+   * The user asks to import the database at `position` into a local file.
+   */
+  import: [position: number]
+}>()
 
 /**
  * Prefix of the ids of the fields, that their names label.
@@ -339,6 +366,15 @@ function restore(index: number): void {
           v-if="schemeOf(main.location)"
           :scheme="schemeOf(main.location)!"
         />
+        <ui-button
+          v-if="props.importable.includes(0)"
+          :icon="HardDriveDownload"
+          label="Importer…"
+          small
+          :loading="props.importing === 0"
+          :disabled="props.importing !== null"
+          @click="emit('import', 0)"
+        />
       </div>
     </ui-setting-row>
   </ui-setting-list>
@@ -406,6 +442,15 @@ function restore(index: number): void {
           <connection-scheme-badge
             v-if="database.origin !== 'memory' && schemeOf(database.location)"
             :scheme="schemeOf(database.location)!"
+          />
+          <ui-button
+            v-if="props.importable.includes(index + 1)"
+            :icon="HardDriveDownload"
+            label="Importer…"
+            small
+            :loading="props.importing === index + 1"
+            :disabled="props.importing !== null"
+            @click="emit('import', index + 1)"
           />
           <ui-button
             :icon="Trash2"

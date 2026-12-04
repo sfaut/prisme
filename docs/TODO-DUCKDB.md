@@ -196,14 +196,14 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ✅ Literals of the structures, lists and maps in the CTE of a result, and in the `IN` clause of a selection: `CAST('[1, 2]' AS INTEGER[])`, with the type of their column; unions and variants stay strings (`docs/SQL-COMPARISON.md`, section 7)
 - ✅ Navigator: each catalog (its location, the menu of its database), then its schemas, always both; `USE` of a catalog or a schema; the path of the namespace in the content query of a table and the operations on an index
-- ⬜ Import of a remote database into a local file from the form of a connection (decision 35)
+- ✅ Import of a remote database into a local file from the form of a connection (decision 35): **Importer…** beside the location of a remote database saved and unchanged, the new file asked in the window shared with the copy of a database in memory (`ConnectionNewFileDialog`), the location of the input changed once downloaded
 - ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)
 - ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
 - ✅ Sequences, macros and types in the catalog of the connector, with their `ObjectKind`, their folders and their icons in the navigator (decision 19)
 - ✅ Icons of the new families of types in the grid: `SquareCheck` boolean, `Fingerprint` UUID, `Timer` interval, `Brackets` list, `Package` structure, `BookKey` map, `Split` union, `Variable` variant, none shared with another meaning
 - ✅ Name of the main database given by the engine in the form (decision 39), `FilesRules::main_name` removed: the session names it (contract suite), the "Vérification" step and the navigator read it there; no limit of attachments shown for DuckDB (decision 40)
 - ✅ Groups of the switches (the schemas over the columns of their verbs), messages of the errors: "DuckDB a répondu (Catalog Error)", the quoted texts of every engine in monospace with their spaces (`UiMessage`)
-- ⬜ **Importer** on a remote database of the form and of the navigator (decision 35)
+- ✅ **Importer** on a remote database of the form and of the navigator (decision 35): **Importer dans un fichier…** in the menu of a remote database of the connection (`HardDriveDownload`), its outcome in a toast; the catalog read again
 
 ## 7. Possibilities of DuckDB
 
