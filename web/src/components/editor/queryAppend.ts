@@ -31,6 +31,11 @@ export interface Appending {
    * Start of the appended query in the new text: the cursor that runs it.
    */
   start: number
+  /**
+   * End of the appended block in the new text, its last separator included:
+   * with `start`, the selection that runs all its queries.
+   */
+  end: number
 }
 
 /**
@@ -46,7 +51,19 @@ const TRAILING_BLANKS = /[ \t\r\n]*$/
  * @param end End of the text, as analysed by the server.
  */
 export function appendQuery(text: string, query: string, end: TextEnd): Appending {
-  return appendBlock(text, `${query}${end.delimiter}`, end)
+  return appendQueries(text, [query], end)
+}
+
+/**
+ * Appends queries at the end of a text, one per line, each ended by the
+ * separator in force.
+ *
+ * @param text Current text of the editor.
+ * @param queries Queries to append, in their order, without their separator.
+ * @param end End of the text, as analysed by the server.
+ */
+export function appendQueries(text: string, queries: string[], end: TextEnd): Appending {
+  return appendBlock(text, queries.map((query) => `${query}${end.delimiter}`).join('\n'), end)
 }
 
 /**
@@ -63,7 +80,12 @@ export function appendBlock(text: string, block: string, end: TextEnd): Appendin
   const statement = `${block}\n`
   const contentEnd = text.length - (TRAILING_BLANKS.exec(text)?.[0].length ?? 0)
   if (contentEnd === 0) {
-    return { changes: [{ from: 0, to: text.length, insert: statement }], text: statement, start: 0 }
+    return {
+      changes: [{ from: 0, to: text.length, insert: statement }],
+      text: statement,
+      start: 0,
+      end: block.length,
+    }
   }
   const changes: Appending['changes'] = []
   let head = text.slice(0, contentEnd)
@@ -72,5 +94,6 @@ export function appendBlock(text: string, block: string, end: TextEnd): Appendin
     head = `${text.slice(0, end.open_end)}${end.delimiter}${text.slice(end.open_end, contentEnd)}`
   }
   changes.push({ from: contentEnd, to: text.length, insert: `\n\n${statement}` })
-  return { changes, text: `${head}\n\n${statement}`, start: head.length + 2 }
+  const start = head.length + 2
+  return { changes, text: `${head}\n\n${statement}`, start, end: start + block.length }
 }

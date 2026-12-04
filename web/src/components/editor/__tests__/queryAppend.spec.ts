@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { cteStatement } from '@/components/result/cte'
-import { appendBlock, appendQuery } from '../queryAppend'
+import { appendBlock, appendQueries, appendQuery } from '../queryAppend'
 
 /**
  * End of a text whose last query has its separator `;`.
@@ -64,8 +64,19 @@ describe('query appended after the last one', () => {
       changes: [{ from: 0, to: 0, insert: 'SELECT 2;\n' }],
       text: 'SELECT 2;\n',
       start: 0,
+      end: 9,
     })
     expect(appendQuery('\n  \n', 'SELECT 2', CLOSED).text).toBe('SELECT 2;\n')
+  })
+})
+
+describe('queries appended after the last query', () => {
+  it('go one per line, each with its separator, their block between start and end', () => {
+    const appending = appendQueries('SELECT 1;', ['INSTALL excel', 'SELECT 2'], CLOSED)
+    expect(appending.text).toBe('SELECT 1;\n\nINSTALL excel;\nSELECT 2;\n')
+    expect(appending.text.slice(appending.start, appending.end)).toBe(
+      'INSTALL excel;\nSELECT 2;',
+    )
   })
 })
 
