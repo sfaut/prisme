@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Columns3,
   Database,
+  Layers2,
   DatabaseZap,
   EllipsisVertical,
   Eye,
@@ -217,7 +218,8 @@ function nodeIcon(node: NavigatorNode, expanded: boolean): Component {
       }
       return node.engine === undefined ? Server : ENGINE_TYPES[node.engine].icon
     case 'database':
-      return Database
+      // A schema of a catalog (DuckDB): the catalog carries the database.
+      return node.namespace.length > 1 ? Layers2 : Database
   }
   if (node.column?.primaryKey) {
     return KeyRound

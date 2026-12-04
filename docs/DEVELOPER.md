@@ -202,6 +202,7 @@ Rules:
 | `Server` | Root of the data sources | tree |
 | `Cable` | A data source (connection) | tree |
 | `Database` | A database | tree; also the empty state of an editor (`App.vue`) |
+| `Layers2` | A schema of a catalog (DuckDB), the catalog being a database | tree |
 | `Notebook` | Root of the notebooks | tree |
 | `NotebookPen` | Create a notebook (not available yet) | notebooks' menu |
 | `Folder` / `FolderOpen` | A closed / open folder (tables, views...) | tree |

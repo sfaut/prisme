@@ -153,6 +153,22 @@ describe('NavigatorLine', () => {
     expect(icon(true).attributes('aria-label')).toBe('Chargement')
   })
 
+  it('tells a schema of a catalog from a database by its icon', () => {
+    const icon = (namespace: string[]) =>
+      mountLine({
+        key: 'db',
+        label: 'x',
+        isLeaf: false,
+        role: 'database',
+        connectionId: 1,
+        namespace,
+      })
+        .find('svg')
+        .classes()
+    expect(icon(['shop'])).toContain('lucide-database')
+    expect(icon(['shop', 'main'])).toContain('lucide-layers-2')
+  })
+
   it('gives the current database the disconnect button instead of its plug', async () => {
     const wrapper = mountLine(
       { key: 'db', label: 'shop', isLeaf: false, role: 'database', current: true, ...place },
