@@ -1,7 +1,7 @@
 <!--
   Message in a colored banner: information, success, warning or error, each
-  with its icon. The line breaks of the message show: a text quoted from
-  elsewhere (`messages.ts`) comes after a blank line.
+  with its icon. The message shows in its parts (`UiMessage`): the
+  sentences of Prisme, then a text quoted from elsewhere, as it was written.
 
   Every banner can be closed: the cross on the right hides it and emits
   `close`, for the parent that holds the message to forget it. A new message
@@ -13,6 +13,7 @@ import { CircleAlert, CircleCheckBig, CircleX, Info, X } from '@lucide/vue'
 import { ref, watch } from 'vue'
 
 import UiButton from './UiButton.vue'
+import UiMessage from './UiMessage.vue'
 
 const props = defineProps<{
   /**
@@ -65,11 +66,11 @@ function close(): void {
   <div
     v-if="!closed"
     role="alert"
-    class="flex items-center gap-3 rounded-control px-3 py-3 text-base"
+    class="flex items-start gap-3 rounded-control px-3 py-3 text-base"
     :class="TONES[tone].classes"
   >
     <component :is="TONES[tone].icon" class="size-5 shrink-0" aria-hidden="true" />
-    <span class="min-w-0 flex-1 wrap-break-word whitespace-pre-line">{{ title }}</span>
+    <ui-message :text="title" class="flex-1" />
     <slot />
     <ui-button
       :icon="X"

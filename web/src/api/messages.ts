@@ -80,13 +80,58 @@ function number(value: number): string {
 }
 
 /**
+ * End of the sentence that introduces a quoted text: its colon, then a blank
+ * line (`quoted`). No sentence of Prisme ends so otherwise, so that
+ * `messageParts` finds the quote of a message.
+ */
+const QUOTE_START = ' :\n\n'
+
+/**
  * Text written outside Prisme, introduced by a sentence that says who wrote it.
  *
  * @param intro Sentence that introduces the text, without its colon.
  * @param text Text quoted as it is.
  */
 export function quoted(intro: string, text: string): string {
-  return `${intro} :\n\n${text}`
+  return `${intro}${QUOTE_START}${text}`
+}
+
+/**
+ * Parts of a message, as the interface shows them (`UiMessage`).
+ */
+export interface MessageParts {
+  /**
+   * Sentences of Prisme, empty when the message is only a quote.
+   */
+  lead: string
+  /**
+   * Text quoted from elsewhere (`quoted`), with the sentence that says who
+   * wrote it, its colon left out; `null` without a quote.
+   */
+  quote: { author: string; text: string } | null
+}
+
+/**
+ * Parts of a message: the sentences of Prisme, then, if it has one, the
+ * text quoted from elsewhere and its author, as `quoted` writes them. A
+ * message saved by a former version reads the same way, being the same text.
+ *
+ * @param message Message written by this module.
+ */
+export function messageParts(message: string): MessageParts {
+  const start = message.indexOf(QUOTE_START)
+  if (start === -1) {
+    return { lead: message, quote: null }
+  }
+  // The author is the last paragraph before the colon.
+  const paragraph = message.lastIndexOf('\n\n', start)
+  return {
+    lead: paragraph === -1 ? '' : message.slice(0, paragraph),
+    quote: {
+      author: message.slice(paragraph === -1 ? 0 : paragraph + 2, start),
+      text: message.slice(start + QUOTE_START.length),
+    },
+  }
 }
 
 /**

@@ -28,6 +28,7 @@ import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 import { useClock } from '@/utils/clock'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
@@ -206,8 +207,6 @@ const rows = computed(() => {
     <p v-if="entry.rows > EXCEL_MAX_ROWS" class="text-sm text-warning">
       Excel n’en ouvre que les {{ EXCEL_MAX_ROWS.toLocaleString('fr-FR') }} premières lignes.
     </p>
-    <p v-if="entry.error" class="text-sm whitespace-pre-line text-error">
-      {{ describe(entry.error) }}
-    </p>
+    <ui-message v-if="entry.error" :text="describe(entry.error)" class="text-sm text-error" />
   </li>
 </template>

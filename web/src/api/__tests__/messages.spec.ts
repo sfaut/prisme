@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { describe as describeError, locationMessage } from '../messages'
+import { describe as describeError, locationMessage, messageParts, quoted } from '../messages'
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -182,5 +182,38 @@ describe('messages of the errors', () => {
         },
       }),
     ).toBe('https://example.com/v.db est injoignable :\n\n404 Not Found')
+  })
+})
+
+describe('parts of a message', () => {
+  it('tells the sentences of Prisme, the author of a quote and its text', () => {
+    const message = describeError({
+      code: 'query_failed',
+      flavor: 'duckdb',
+      cause: {
+        source: 'engine',
+        code: 'DatabaseCatalog',
+        name: 'Catalog Error',
+        message:
+          'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+      },
+    })
+    expect(messageParts(message)).toEqual({
+      lead: '',
+      quote: {
+        author: 'DuckDB a répondu (Catalog Error)',
+        // The spaces of the engine kept, the caret under its word.
+        text: 'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+      },
+    })
+    expect(messageParts(quoted('Le système a signalé', 'denied')).quote?.author).toBe(
+      'Le système a signalé',
+    )
+    const withLead = `Prisme refuse.\n\nAutre phrase.\n\n${quoted('Le pilote a signalé', 'x : y')}`
+    expect(messageParts(withLead)).toEqual({
+      lead: 'Prisme refuse.\n\nAutre phrase.',
+      quote: { author: 'Le pilote a signalé', text: 'x : y' },
+    })
+    expect(messageParts('Fichier exporté.')).toEqual({ lead: 'Fichier exporté.', quote: null })
   })
 })

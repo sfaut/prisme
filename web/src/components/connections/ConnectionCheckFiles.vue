@@ -27,6 +27,7 @@ import { type DatabaseFix, checkOf, stateOf } from './databaseCheck'
 
 import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 
 const props = defineProps<{
@@ -114,9 +115,7 @@ function apply(index: number, fix: DatabaseFix): void {
             {{ database.location }}
           </span>
         </div>
-        <p class="text-sm wrap-break-word whitespace-pre-line text-fg-secondary">
-          {{ check.text }}
-        </p>
+        <ui-message :text="check.text" class="text-sm text-fg-secondary" />
       </div>
       <div v-if="check.fixes.length > 0" class="flex shrink-0 items-center gap-2">
         <ui-button
