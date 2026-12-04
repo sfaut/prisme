@@ -71,6 +71,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |
+| System of lake: several files of a folder read as one table (`FROM 'D:\data\*.parquet'`) | Postponed | Asked on 2026-12-04, beside the files of the allowed folders in the navigator (`docs/TODO-DUCKDB.md`, decision 49): reading the files one by one comes first, a lake gathering them later. |
 | Federated engine | After the v1 | The v1 builds the common core. |
 | Signing the delivered executables | Postponed (to do) | Without a signature, Windows (SmartScreen) and macOS (Gatekeeper) warn on first launch. Windows: SignPath Foundation, free for an open source project with a public repository, like `sfaut/prisme`; the signature only removes the SmartScreen warning once a reputation is acquired. macOS: signing and notarisation require an Apple Developer account (about $99 a year), not taken for now. Steps to add to the `build` job of `.github/workflows/ci.yaml`, with the certificates in the repository's secrets. |
 | Multilingual interface | Postponed (to do) | The repository is in English (code, documents, commits, tickets, server messages; see `CLAUDE.md`, "Languages"). The interface stays in French for now, and will become multilingual. |
