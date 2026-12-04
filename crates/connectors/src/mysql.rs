@@ -20,6 +20,7 @@ pub mod catalog;
 mod driver;
 mod failure;
 mod outcome;
+mod progress;
 mod session;
 mod statement;
 mod values;

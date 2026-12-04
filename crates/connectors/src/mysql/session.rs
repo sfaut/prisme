@@ -1,7 +1,7 @@
 //! A session on a MySQL or MariaDB server (`Session`): one connection,
 //! its current database (`USE`), its transaction state, the warnings of its
-//! last statement, and the stop of its statements through a second
-//! connection (`Canceller`).
+//! last statement, and the stop of its statements and the reading of their
+//! progress through a second connection (`Canceller`, `ProgressReader`).
 
 use std::sync::Arc;
 
@@ -14,10 +14,11 @@ use super::catalog::MysqlCatalog;
 use super::driver::{MysqlTarget, connect};
 use super::failure::MysqlError;
 use super::outcome;
+use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
     AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, FileDatabase,
-    Namespace, NoProgress, ProgressReader, Rows, Session, SourceInfo,
+    Namespace, ProgressReader, Rows, Session, SourceInfo,
 };
 use crate::flavor::Flavor;
 use crate::location::Location;
@@ -112,7 +113,12 @@ impl Session for MysqlSession {
     }
 
     fn progress_reader(&self) -> Arc<dyn ProgressReader> {
-        Arc::new(NoProgress)
+        let mariadb = self.info.flavor == Flavor::MariaDb;
+        Arc::new(MysqlProgress::new(
+            &self.target,
+            self.connection.id(),
+            mariadb,
+        ))
     }
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {

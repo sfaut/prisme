@@ -173,7 +173,7 @@ pub fn capabilities() -> Capabilities {
             .collect(),
         notices: true,
         rows_estimate: true,
-        execution_progress: false,
+        execution_progress: true,
         files: None,
         session_settings: Vec::new(),
     }

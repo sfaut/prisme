@@ -211,14 +211,14 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 
 Each one proposed and validated on its own before it starts.
 
-- ⬜ Progress of a running query, every engine through one model (validated on 2026-12-04):
+- ✅ Progress of a running query, every engine through one model (validated on 2026-12-04):
     - ✅ Measures: DuckDB through `duckdb-neo` (`QueryProgressTracker`), MySQL and MariaDB through a second connection of the account (`bench/sql/progress.mjs`; `docs/SQL-COMPARISON.md`, sections 3.19 and 7)
     - ✅ Contract: `ExecutionProgress` (share from 0 to 1, stage named by the engine, each optional), `ProgressReader` beside `Canceller`, `Session::progress_reader`, capability `execution_progress`; SQLite tells nothing
     - ✅ DuckDB: a tracker per connection, parallel ones included; the share alone
     - ✅ Server: the progress read every `PROGRESS_INTERVAL` (500 ms, shared with the exports) while a query runs, sent when it changes (`ServerMessage::Progress`)
     - ✅ Interface: one computation of the share for every progress bar (tabs of the results, tab of the editor, exports): while receiving, the most advanced of the share of the rows and that of the engine; the stage beside the execution time
     - ✅ Exports: the share of the engine in the bar of a full export
-    - ⬜ MySQL and MariaDB: `STATE` of `PROCESSLIST`, and on MariaDB the share of the statement, (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`, through a second connection opened at the first reading due
+    - ✅ MySQL and MariaDB: `STATE` of `PROCESSLIST`, and on MariaDB the share of the statement, (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`, through a second connection opened at the first reading due, its readings kept out of the history of the queries
 - ⬜ `EXPLAIN ANALYZE` readable
 - ⬜ Files of the allowed folders in the navigator (Parquet, CSV, JSON read by a `SELECT`)
 - ⬜ Export of a result as Parquet

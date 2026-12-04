@@ -252,6 +252,57 @@ pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
         .await;
 }
 
+/// The progress reader of an engine with `execution_progress` tells how
+/// far a long statement has gone while it runs (a share from 0 to 1, a
+/// stage, or both), and nothing once it has ended; that of another engine
+/// never tells anything.
+pub async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
+    fixture
+        .with_source("progress", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let told = session.info().capabilities.execution_progress;
+            let reader = session.progress_reader();
+            let canceller = session.canceller();
+            let watching = tokio::spawn(async move {
+                let mut readings = Vec::new();
+                for _ in 0..8 {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    readings.push(reader.read().await);
+                }
+                // A stop of the engine ends the statement sooner.
+                let _ = canceller.interrupt().await;
+                readings
+            });
+            if let Ok(mut stream) = session.execute(fixture.long_statement()).await {
+                while let Ok(Some(_)) = stream.next_row().await {}
+                stream.discard().await;
+            }
+            let readings = watching.await.unwrap();
+            let name = fixture.name();
+            if told {
+                assert!(readings.iter().any(Option::is_some), "{name}: {readings:?}");
+            } else {
+                assert!(readings.iter().all(Option::is_none), "{name}: {readings:?}");
+            }
+            for progress in readings.iter().flatten() {
+                assert!(
+                    progress.fraction.is_some() || progress.stage.is_some(),
+                    "{name}: {progress:?}"
+                );
+                if let Some(share) = progress.fraction {
+                    assert!((0.0..=1.0).contains(&share), "{name}: {progress:?}");
+                }
+            }
+            assert_eq!(
+                session.progress_reader().read().await,
+                None,
+                "{name}: the statement ended"
+            );
+            session.close().await;
+        })
+        .await;
+}
+
 /// A read-only session reads, and the source refuses its writes.
 pub async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
     fixture

@@ -438,13 +438,14 @@ What a second connection of the same account reads of the progress of a statemen
 |---|---|---|---|
 | `ALTER TABLE t FORCE` (in place) | `STATE` only (`altering table`) | `PROGRESS` 0 | `PROGRESS` 0 |
 | `ALTER TABLE t FORCE, ALGORITHM = COPY` | `STATE` only (`copy to tmp table`) | stage 1 of 2, `PROGRESS` from 0.3 to 96.7 | stage 1 of 4, `PROGRESS` from 6.2 to 94.5, then stage 2 of 4 (`Enabling keys`) at 0 |
-| `ALTER TABLE t ADD INDEX` | `STATE` only (`altering table`) | stage 1 of 1, `PROGRESS` from 0 to 95.9 | `PROGRESS` 0 |
+| `ALTER TABLE t ADD INDEX` | `STATE` only (`altering table`) | stage 1 of 1 in its last part only, `PROGRESS` from 0 to 95.9; before, `STAGE` and `MAX_STAGE` 0 | `PROGRESS` 0 |
 | `CREATE TABLE u AS SELECT ...` | `STATE` only (`Sending data`, `System lock`) | `PROGRESS` 0 | `PROGRESS` 0 |
 | Long `SELECT` | `STATE` only (`Sending data`, `executing`) | `PROGRESS` 0 | `PROGRESS` 0 |
 
 - MariaDB: `information_schema.PROCESSLIST` has `STAGE`, `MAX_STAGE` and `PROGRESS`, which the account reads for its own connections. `PROGRESS` is the share of the current stage, in percent: it starts again from 0 at each stage; the share of the statement is (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`. Outside the stages it reports, `STAGE` and `MAX_STAGE` are 0.
 - MySQL: `PROCESSLIST` has no progress column. `performance_schema.events_stages_current` (`WORK_COMPLETED`, `WORK_ESTIMATED`) is refused to the account (1142, "SELECT command denied"), and its consumer is off by default (`setup_consumers`: `events_stages_current=NO`); MariaDB starts with `performance_schema` off.
 - On every server, `STATE` names what the statement does, in the words of the server.
+- MariaDB 10.6.3, an index added to a table of 3,000,000 rows (measured on 2026-12-04, a reading every 0.7 s by a second client): `STAGE`, `MAX_STAGE` and `PROGRESS` stay 0 for about two thirds of the statement, then tell stage 1 of 1 until its end; Prisme keeps the last share told (`crates/server/src/progress.rs`).
 
 ## 4. Differences between versions of one engine
 
