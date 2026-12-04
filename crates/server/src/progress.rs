@@ -32,7 +32,9 @@ impl Drop for Following {
 /// Reads the progress of the statement `session` runs next, every
 /// `PROGRESS_INTERVAL`, and calls `changed` with each reading that differs
 /// from the previous one; a reading that tells nothing (`None`) is left
-/// out, the last one told standing. The reading stops when `changed`
+/// out, the last one told standing, and one without a share keeps the last
+/// share told: an engine may tell it only part of the time (MariaDB), and a
+/// progress bar does not go back. The reading stops when `changed`
 /// answers false (its receiver is gone), or when the `Following` is
 /// dropped. `None` for an engine that tells nothing of its statements.
 pub(crate) fn follow<F, Fut>(session: &dyn Session, mut changed: F) -> Option<Following>
@@ -51,6 +53,7 @@ where
             let Some(progress) = reader.read().await else {
                 continue;
             };
+            let progress = kept(told.as_ref(), progress);
             if told.as_ref() == Some(&progress) {
                 continue;
             }
@@ -61,4 +64,44 @@ where
         }
     });
     Some(Following { task })
+}
+
+/// A reading, with the share of the last one told when it has none.
+fn kept(told: Option<&ExecutionProgress>, reading: ExecutionProgress) -> ExecutionProgress {
+    ExecutionProgress {
+        fraction: reading
+            .fraction
+            .or_else(|| told.and_then(|told| told.fraction)),
+        ..reading
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A reading of `fraction` at `stage`.
+    fn reading(fraction: Option<f64>, stage: &str) -> ExecutionProgress {
+        ExecutionProgress {
+            fraction,
+            stage: Some(stage.to_string()),
+        }
+    }
+
+    #[test]
+    fn keeps_the_last_share_told_when_a_reading_has_none() {
+        let told = reading(Some(0.7), "altering table");
+        assert_eq!(
+            kept(Some(&told), reading(None, "altering table")),
+            reading(Some(0.7), "altering table")
+        );
+        assert_eq!(
+            kept(Some(&told), reading(Some(0.9), "Enabling keys")),
+            reading(Some(0.9), "Enabling keys")
+        );
+        assert_eq!(
+            kept(None, reading(None, "User sleep")),
+            reading(None, "User sleep")
+        );
+    }
 }
