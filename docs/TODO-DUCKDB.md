@@ -192,7 +192,7 @@ Nothing visible changes.
 Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale.
 
 - ✅ Kind of source `duckdb` ready; form of the files with the allowed folders; step **Vérification**, which creates a new database through the driver of its engine
-- ⬜ Badge, light and dark (colors in place, to check on screen)
+- ✅ Badge as the logo of DuckDB, black on a solid yellow (`yellow-300` in light mode, `yellow-400` in dark mode), told apart from the brown one of MariaDB in both modes
 - ✅ `FLAVORS`, `FALLBACK_DIALECTS`, `CTE_HINTS` (typed literals, bytes), operations on the indexes, from the measures of `docs/SQL-COMPARISON.md`, section 7
 - ⬜ Literals of the structures, lists and maps in the CTE of a result
 - ⬜ Navigator: catalogs, then schemas; new kinds of objects and their icons

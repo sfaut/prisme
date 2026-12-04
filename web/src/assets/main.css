@@ -125,16 +125,17 @@
   --tooltip-fg-subtle: light-dark(var(--color-zinc-400), var(--color-zinc-400));
 
   /* Badge of a source's flavor, in the navigator: text in the engine's
-     color (MySQL blue, MariaDB brown, SQLite teal, DuckDB yellow) on a
-     background tinted with the same color. */
+     color (MySQL blue, MariaDB brown, SQLite teal) on a background tinted
+     with the same color; DuckDB as its logo, black on a solid yellow, a
+     shade deeper in dark mode. */
   --badge-mysql: light-dark(var(--color-blue-600), var(--color-blue-300));
   --badge-mysql-bg: --alpha(var(--badge-mysql) / 14%);
   --badge-mariadb: light-dark(var(--color-amber-700), var(--color-amber-300));
   --badge-mariadb-bg: --alpha(var(--badge-mariadb) / 16%);
   --badge-sqlite: light-dark(var(--color-teal-700), var(--color-teal-300));
   --badge-sqlite-bg: --alpha(var(--badge-sqlite) / 14%);
-  --badge-duckdb: light-dark(var(--color-yellow-700), var(--color-yellow-300));
-  --badge-duckdb-bg: --alpha(var(--badge-duckdb) / 16%);
+  --badge-duckdb: light-dark(var(--color-black), var(--color-black));
+  --badge-duckdb-bg: light-dark(var(--color-yellow-300), var(--color-yellow-400));
 
   /* Syntax highlighting of the SQL editor (`editorTheme.ts`). */
   --sql-keyword: light-dark(var(--color-violet-600), var(--color-violet-300));
