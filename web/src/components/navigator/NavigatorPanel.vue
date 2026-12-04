@@ -73,7 +73,7 @@
   On hovering a database of a source that attaches databases (SQLite), a
   "⋮" menu acts on the editor's session on that source, once it is ready:
   "Enregistrer dans un fichier…" copies a database in memory into a new
-  file (`NavigatorBackupDialog`), "Détacher pour la session" detaches an
+  file (`ConnectionNewFileDialog`), "Détacher pour la session" detaches an
   attached database until the next session (emits `detach`); "Retirer de
   la connexion…" opens the connection in the connections manager, where a
   saved database is removed at saving.
@@ -129,8 +129,8 @@ import { useConnectionsStore } from '@/stores/connections'
 import { useNavigatorStore } from '@/stores/navigator'
 
 import NavigatorAttachDialog from './NavigatorAttachDialog.vue'
-import NavigatorBackupDialog from './NavigatorBackupDialog.vue'
 import NavigatorLine from './NavigatorLine.vue'
+import ConnectionNewFileDialog from '@/components/connections/ConnectionNewFileDialog.vue'
 import ConnectionRemoveDialog from '@/components/connections/ConnectionRemoveDialog.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 import {
@@ -959,9 +959,13 @@ watch(() => visible.value.rows.length, retryScroll)
       :main="attachingMain"
       @attach="(schema, location, save) => emit('attach', schema, location, save)"
     />
-    <navigator-backup-dialog
-      v-model:schema="backingUp"
-      @save="(schema, location) => emit('backup', schema, location)"
+    <connection-new-file-dialog
+      v-model:database="backingUp"
+      title="Enregistrer dans un fichier"
+      :describe="(name) => `Copie la base en mémoire « ${name} » dans un nouveau fichier.`"
+      placeholder="D:\data\brouillon.db"
+      confirm-label="Enregistrer"
+      @confirm="(name, location) => emit('backup', name, location)"
     />
     <connection-remove-dialog
       v-model:connection="removing"
