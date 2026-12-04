@@ -550,6 +550,22 @@ pub trait Driver: Send + Sync {
     fn probe<'a>(&'a self, target: &'a Target)
     -> BoxFuture<'a, Result<SourceInfo, ConnectorError>>;
 
+    /// Creates the empty database of `location`, which must not exist yet,
+    /// as the engine opens it (`docs/TODO-DUCKDB.md`, decision 11): an empty
+    /// file for SQLite, a database written by the engine for DuckDB. Only
+    /// for a source held in files: a server refuses (`NotCreatable`).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the location exists, cannot be written, or is not a file.
+    fn create<'a>(&'a self, location: &'a Location) -> BoxFuture<'a, Result<(), LocationError>> {
+        Box::pin(async move {
+            Err(LocationError::NotCreatable {
+                scheme: location.scheme,
+            })
+        })
+    }
+
     /// Opens a session on the source: one connection, initialised by the
     /// statements of the target, then set by `options`.
     fn open<'a>(

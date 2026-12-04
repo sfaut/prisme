@@ -627,7 +627,7 @@ A connection is a main database (schema `main`) and 0 to 10 databases attached t
 | `http`, `https` | a public URL, without an account | a copy downloaded into the cache of the data folder (`cache/locations/<user>/`), always read-only (`mode=ro`); downloaded again only when the server says the file changed (`ETag`, `Last-Modified`), within the limits of the preferences (**Bases distantes**) |
 | `memory` | `:memory:` | a database in memory of the session (`memdb`, see "SQLite databases in memory") |
 
-A protocol Prisme knows without serving it yet (`s3`, `ftp`...) is refused by a message that names it; a relative path, too. **Nouveau fichier** (new file) is only for `file`: the server creates the empty file when the connection is saved, refuses a file that exists, and deletes it again if the connection is not saved (`crates/server/src/new_files.rs`).
+A protocol Prisme knows without serving it yet (`s3`, `ftp`...) is refused by a message that names it; a relative path, too. **Nouveau fichier** (new file) is only for `file`: the server asks the driver of the engine to create the database when the connection is saved (`Driver::create`): it reserves the file, refuses one that exists, and lets the engine write it (`FileEngine::initialize`: the empty file stays for SQLite, DuckDB writes its database there); the file is deleted again if the engine cannot write it or the connection is not saved (`crates/server/src/new_files.rs`).
 
 ### Opening a session
 
@@ -912,7 +912,7 @@ $connection = @{
 Invoke-RestMethod "$api/connections" -Method Post -ContentType "application/json" -Body $connection
 
 # Save a source held in files ("files": the main database first, then those attached to it;
-# a location is an absolute path, a URL or ":memory:", "create" makes an empty file that must not exist)
+# a location is an absolute path, a URL or ":memory:", "create" makes an empty database, in a file that must not exist)
 $files = @{
     name = "local files"; engine = "sqlite"
     settings = @{
@@ -944,7 +944,7 @@ On error (status 4xx or 5xx), PowerShell raises an exception, and the JSON body 
 | `GET /api/version` | Version of the executable: `{"version": "0.2.0"}`. The interface shows it next to the name. | — |
 | `GET /api/engines` | Engines of Prisme, each with its flavors and its capabilities (`EngineInfo`): the tooltip of each switch of the writes in the settings names the engines it concerns, and the field of the SQL run at connection states the settings of the session its engine allows (`session_settings`, the pragmas of the connection for SQLite). | — |
 | `GET /api/connections` | Lists the connections, without passwords: `engine`, `settings` tagged by their family (`"family": "server"`, `"family": "files"` with the `databases`, each a `schema` and a `location` `{scheme, address}`), and `probe`, the last successful connection (`flavor`, `version`, `connected_at`), `null` if none. | — |
-| `POST /api/connections` | Saves a connection (`name`, `engine`, `settings` of the family of the engine, `init_sql`...), returns `{"id": ...}` (201). A database held in files with `"create": true` is created first, an empty file, and removed again if the connection is not saved. | 400 invalid input, settings of another family, database refused (`main_database_first`, `too_many_databases`, `duplicate_alias`, `reserved_alias`, `location`: location not understood, file that exists already...), 409 name already taken |
+| `POST /api/connections` | Saves a connection (`name`, `engine`, `settings` of the family of the engine, `init_sql`...), returns `{"id": ...}` (201). A database held in files with `"create": true` is created first by the driver of its engine, and removed again if the connection is not saved. | 400 invalid input, settings of another family, database refused (`main_database_first`, `too_many_databases`, `duplicate_alias`, `reserved_alias`, `location`: location not understood, file that exists already...), 409 name already taken |
 | `POST /api/connections/{id}/copies` | Saves a copy of the connection with the settings received, returns `{"id": ...}` (201). An empty password takes that of the copied connection. | 400 invalid input, 404 unknown connection or of another engine, 409 name already taken |
 | `POST /api/connections/{id}/imports` | Imports a remote database of the connection into a local file (`{"alias": "web", "path": "D:\data\v.db"}`): downloads it within the limits of the preferences, through the cache of the copies, into the file, which must not exist yet, then makes that file its location; returns the connection changed (`ConnectionSummary`). Its sessions close. | 400 database not remote (`not_remote`), location refused (`location`: relative path, file that exists already, file too large, unreachable), 404 connection or alias unknown |
 | `PUT /api/connections/{id}` | Changes the connection (204). An empty password keeps the saved one; the engine of a saved connection does not change. | 400 invalid input, 404 unknown connection or of another engine, 409 name already taken |

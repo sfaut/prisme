@@ -1,12 +1,14 @@
 //! Files created when a connection is saved: the empty databases its user
 //! asked for (`NewFileDatabase::create`), each at a location that must not
-//! exist yet (`docs/TODO-SQLITE.md`, decision 5). They are created before the
+//! exist yet (`docs/TODO-SQLITE.md`, decision 5), written by the driver of
+//! its engine (`docs/TODO-DUCKDB.md`, decision 11). They are created before the
 //! connection is written, and removed again if it cannot be: a session then
 //! only opens files that exist.
 
 use std::path::PathBuf;
 
-use prisme_connectors::location::{Scheme, locations};
+use prisme_connectors::drivers;
+use prisme_connectors::location::Scheme;
 
 use crate::connections::{ConnectionsError, NewConnection, NewSettings};
 use crate::error_detail::ErrorDetail;
@@ -42,7 +44,7 @@ pub async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsE
             continue;
         }
         let location = &database.location;
-        if let Err(error) = locations::of(location.scheme).create(location).await {
+        if let Err(error) = drivers::of(connection.engine).create(location).await {
             created.discard();
             return Err(ConnectionsError::Invalid(ErrorDetail::Location {
                 alias: database.alias,

@@ -5,6 +5,10 @@
 //! (`files::FilesDriver`), over the traits its connection implements in
 //! `session`, `databases` and `catalog`.
 
+use std::path::Path;
+
+use duckdb_neo::environment::{Environment, StorageLocation};
+
 use super::databases::{literal, main_catalog, open_instance};
 use super::instances;
 use super::session::DuckdbConnection;
@@ -123,6 +127,18 @@ impl FileEngine for DuckdbFiles {
     fn opened(_target: &Target, _options: &OpenOptions) {
         //
     }
+
+    /// An empty file is not a DuckDB database (`docs/SQL-COMPARISON.md`,
+    /// section 7): it gives way to the database DuckDB writes there, at
+    /// once checkpointed and closed.
+    fn initialize(path: &Path) -> Result<(), String> {
+        std::fs::remove_file(path).map_err(|error| error.to_string())?;
+        let environment = Environment::new().map_err(|error| error.to_string())?;
+        environment
+            .open(StorageLocation::OnDisk(path.to_string_lossy().into_owned()))
+            .map_err(|error| error.to_string())?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -130,7 +146,7 @@ mod tests {
     use super::*;
     use crate::api::{Driver, FilesSettings, Session};
     use crate::columns::Cell;
-    use crate::location::{Location, Remote, RemoteLimits, Scheme};
+    use crate::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
 
     /// A source of one database in memory.
     fn in_memory() -> Target {
@@ -176,6 +192,56 @@ mod tests {
             read.push(row);
         }
         Ok(read)
+    }
+
+    #[tokio::test]
+    async fn creates_a_database_that_a_session_opens() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("shop.duckdb");
+        let location = Location {
+            scheme: Scheme::File,
+            address: path.to_string_lossy().into_owned(),
+        };
+        DRIVER.create(&location).await.unwrap();
+        assert!(std::fs::metadata(&path).unwrap().len() > 0);
+        // A file that exists is refused, and left as it is.
+        assert!(matches!(
+            DRIVER.create(&location).await,
+            Err(LocationError::AlreadyExists { .. })
+        ));
+        let target = Target {
+            engine: Engine::Duckdb,
+            settings: Settings::Files(FilesSettings {
+                databases: vec![FileDatabase {
+                    alias: "shop".to_string(),
+                    location: location.clone(),
+                }],
+                optimize: false,
+                access: FilesAccess::default(),
+                remote: Remote {
+                    cache_dir: folder.path().join("cache"),
+                    limits: RemoteLimits::default(),
+                },
+            }),
+            init_statements: Vec::new(),
+        };
+        let mut session = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        assert_eq!(
+            outcome_of(session.as_mut(), "SELECT current_database()").await,
+            Ok(vec![vec![Some("shop".to_string())]])
+        );
+        session.close().await;
+        // A missing folder: nothing is left.
+        let lost = Location {
+            scheme: Scheme::File,
+            address: folder
+                .path()
+                .join("missing")
+                .join("x.duckdb")
+                .to_string_lossy()
+                .into_owned(),
+        };
+        assert!(DRIVER.create(&lost).await.is_err());
     }
 
     #[tokio::test]

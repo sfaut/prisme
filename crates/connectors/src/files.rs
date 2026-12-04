@@ -87,6 +87,15 @@ pub trait FileEngine: Send + Sync + 'static {
     /// Once a session of `target` opened with `options`: SQLite refreshes
     /// the statistics of its files there.
     fn opened(target: &Target, options: &OpenOptions);
+
+    /// Makes the empty file at `path`, just created, a database of the
+    /// engine: nothing to do for SQLite, whose empty file is an empty
+    /// database.
+    ///
+    /// # Errors
+    ///
+    /// Fails with the message of the library if it cannot write it.
+    fn initialize(path: &Path) -> Result<(), String>;
 }
 
 /// A connection of a library that blocks, as a session uses it, on the

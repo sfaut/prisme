@@ -4,6 +4,8 @@
 //! the family (`files::FilesDriver`), over the traits its connection
 //! implements in `session`, `databases` and `catalog`.
 
+use std::path::Path;
+
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
 use rusqlite::Connection;
@@ -129,6 +131,11 @@ impl FileEngine for SqliteFiles {
         connect(&file_name(local, MAIN_SCHEMA, key), options.read_only).map_err(|error| {
             ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
         })
+    }
+
+    /// An empty file is an empty SQLite database.
+    fn initialize(_path: &Path) -> Result<(), String> {
+        Ok(())
     }
 
     /// Refreshes the statistics of the local files of a query session whose
@@ -644,6 +651,33 @@ mod tests {
         rows_of(free.as_mut(), &attach("far", &other))
             .await
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn creates_an_empty_database() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("new.db");
+        let location = Location {
+            scheme: Scheme::File,
+            address: path.to_string_lossy().into_owned(),
+        };
+        DRIVER.create(&location).await.unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+        assert!(matches!(
+            DRIVER.create(&location).await,
+            Err(LocationError::AlreadyExists { .. })
+        ));
+        let session = DRIVER
+            .open(
+                &target(vec![file("main", &path)], &[]),
+                OpenOptions::default(),
+            )
+            .await;
+        assert!(session.is_ok());
+        assert!(matches!(
+            crate::drivers::of(Engine::Mysql).create(&location).await,
+            Err(LocationError::NotCreatable { .. })
+        ));
     }
 
     #[tokio::test]

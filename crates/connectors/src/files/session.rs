@@ -12,7 +12,7 @@
 //! fail (`blocking::Guarded`).
 
 use std::marker::PhantomData;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -28,7 +28,7 @@ use crate::api::{
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
-use crate::location::{Local, Location, Remote};
+use crate::location::{Local, Location, LocationError, Remote, Scheme, locations};
 use crate::outcome::Notice;
 
 /// Driver of the engine `E`, held in files.
@@ -65,6 +65,32 @@ impl<E: FileEngine> Driver for FilesDriver<E> {
         E::namespace(target)
     }
 
+    /// Reserves the file (`create_new`), then lets the engine make it a
+    /// database; a failure removes it.
+    fn create<'a>(&'a self, location: &'a Location) -> BoxFuture<'a, Result<(), LocationError>> {
+        Box::pin(async move {
+            locations::of(location.scheme).create(location).await?;
+            if location.scheme != Scheme::File {
+                return Ok(());
+            }
+            let path = PathBuf::from(&location.address);
+            let initialized = {
+                let path = path.clone();
+                tokio::task::spawn_blocking(move || E::initialize(&path)).await
+            };
+            let message = match initialized {
+                Ok(Ok(())) => return Ok(()),
+                Ok(Err(message)) => message,
+                Err(error) => error.to_string(),
+            };
+            remove_created(&path);
+            Err(LocationError::Unreachable {
+                address: location.address.clone(),
+                message,
+            })
+        })
+    }
+
     fn probe<'a>(
         &'a self,
         target: &'a Target,
@@ -85,6 +111,14 @@ impl<E: FileEngine> Driver for FilesDriver<E> {
             let session: Box<dyn Session> = Box::new(session);
             Ok(session)
         })
+    }
+}
+
+/// Removes the file at `path`, created for a database that could not be
+/// written.
+fn remove_created(path: &Path) {
+    if let Err(error) = std::fs::remove_file(path) {
+        tracing::warn!("cannot remove {}: {error}", path.display());
     }
 }
 
