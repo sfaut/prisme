@@ -5,7 +5,8 @@
 //! of a result, its statement and result types, the interruption of a
 //! statement executed step by step, a write with `RETURNING` given up before
 //! its end, the codes of the errors, the connections of an instance, two
-//! instances on one file, and read-only.
+//! instances on one file, read-only, and the progress of a running query
+//! (`QueryProgressTracker`).
 //!
 //! From the root of the repository:
 //! `cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures -- neo`
@@ -18,6 +19,7 @@ use std::time::{Duration, Instant};
 use duckdb_neo::connection::Connection;
 use duckdb_neo::environment::{Environment, StorageLocation};
 use duckdb_neo::instance::{AttachBuilder, InstanceBuilder};
+use duckdb_neo::query_progress::QueryProgressTracker;
 use duckdb_neo::query_result::QueryResultStep;
 use duckdb_neo::vector::Unknown;
 use duckdb_neo::{Error, Parameters};
@@ -42,6 +44,7 @@ pub fn neo(folder: &Path) {
     returning_given_up(&connection);
     errors(&connection);
     instances(&environment, folder);
+    progress(&instance);
 }
 
 /// Prints one measure: its name and its outcome.
@@ -469,4 +472,161 @@ impl Instance {
         )?;
         first_text(&instance.connect()?, "SELECT current_database()")
     }
+}
+
+/// Progress of a running query (`QueryProgressTracker`), read from another
+/// thread every 150 ms while the result is read step by step: an aggregate,
+/// a filter under a limit read slowly, a scan read slowly, a write, an
+/// aggregate of a table, a plan DuckDB cannot estimate; then a second
+/// connection of the instance, without a tracker of its own, and with one.
+fn progress(instance: &duckdb_neo::instance::Instance) {
+    println!(
+        "
+Progress of a query (percentage(rows processed/total), none: no estimate)"
+    );
+    let connection = instance.connect().expect("connection");
+    let tracker = QueryProgressTracker::new(&connection).expect("tracker");
+    report("idle, before any query", tracker.snapshot());
+    watch(
+        &connection,
+        &tracker,
+        "long aggregate",
+        "SELECT count(*) FROM range(3000000000) WHERE range % 7 = 0",
+        0,
+    );
+    watch(
+        &connection,
+        &tracker,
+        "filter under LIMIT 1001, chunks read every 100 ms",
+        "SELECT * FROM range(3000000000) WHERE range % 1000003 = 0 LIMIT 1001",
+        100,
+    );
+    watch(
+        &connection,
+        &tracker,
+        "scan read slowly",
+        "SELECT * FROM range(20000000)",
+        1,
+    );
+    watch(
+        &connection,
+        &tracker,
+        "CREATE TABLE AS",
+        "CREATE TABLE big AS SELECT range AS a, range % 97 AS b FROM range(400000000)",
+        0,
+    );
+    watch(
+        &connection,
+        &tracker,
+        "aggregate of a table",
+        "SELECT b, count(*), sum(a) FROM big GROUP BY b",
+        0,
+    );
+    watch(
+        &connection,
+        &tracker,
+        "recursive CTE",
+        "WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r WHERE n < 3000000) SELECT count(*) FROM r",
+        0,
+    );
+    report("idle, after the queries", tracker.snapshot());
+    let other = instance.connect().expect("second connection");
+    let untracked = QueryProgressTracker::new(&connection).expect("tracker of the first");
+    watch(
+        &other,
+        &untracked,
+        "second connection, read by the tracker of the first",
+        "SELECT count(*) FROM range(3000000000) WHERE range % 7 = 0",
+        0,
+    );
+    let own = QueryProgressTracker::new(&other).expect("tracker of the second");
+    watch(
+        &other,
+        &own,
+        "second connection, its own tracker",
+        "SELECT count(*) FROM range(3000000000) WHERE range % 7 = 0",
+        0,
+    );
+}
+
+/// Runs `sql` on `connection`, reading its result step by step (a pause of
+/// `pause_ms` after each chunk), while another thread reads `tracker` every
+/// 150 ms; prints what it read.
+fn watch(
+    connection: &Connection,
+    tracker: &QueryProgressTracker,
+    name: &str,
+    sql: &str,
+    pause_ms: u64,
+) {
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let ended = done.clone();
+    let reader_tracker = tracker.clone();
+    let reader = thread::spawn(move || {
+        let mut seen = Vec::new();
+        while !ended.load(std::sync::atomic::Ordering::Relaxed) && seen.len() < 60 {
+            thread::sleep(Duration::from_millis(150));
+            seen.push(snapshot(&reader_tracker));
+        }
+        seen
+    });
+    let started = Instant::now();
+    let outcome = connection
+        .query(sql, Parameters::None)
+        .and_then(|mut result| {
+            let mut chunks = 0_u64;
+            loop {
+                match result.step()? {
+                    QueryResultStep::Waiting => result.wait()?,
+                    QueryResultStep::Chunk(_) => {
+                        chunks += 1;
+                        if pause_ms > 0 {
+                            thread::sleep(Duration::from_millis(pause_ms));
+                        }
+                    }
+                    QueryResultStep::Finished | QueryResultStep::Canceled => return Ok(chunks),
+                }
+            }
+        });
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    let seen = reader.join().unwrap();
+    println!(
+        "  {name}, {:?}, chunks {:?}:",
+        started.elapsed(),
+        outcome.map_err(|error| error.message)
+    );
+    println!("    {}", collapse(&seen).join(" "));
+    println!("    after it: {}", snapshot(tracker));
+}
+
+/// One reading of `tracker`.
+fn snapshot(tracker: &QueryProgressTracker) -> String {
+    match tracker.snapshot() {
+        Ok(Some(progress)) => format!(
+            "{:.1}%({}/{})",
+            progress.percentage, progress.rows_processed, progress.total_rows
+        ),
+        Ok(None) => "none".to_string(),
+        Err(error) => format!("error({})", one_line(&error.message)),
+    }
+}
+
+/// `readings`, each run of equal readings written once with its count.
+fn collapse(readings: &[String]) -> Vec<String> {
+    let mut runs: Vec<(String, usize)> = Vec::new();
+    for reading in readings {
+        match runs.last_mut() {
+            Some((last, count)) if last == reading => *count += 1,
+            _ => runs.push((reading.clone(), 1)),
+        }
+    }
+    runs.into_iter()
+        .map(|(reading, count)| {
+            if count == 1 {
+                reading
+            } else {
+                format!("{reading}x{count}")
+            }
+        })
+        .collect()
 }

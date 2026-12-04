@@ -49,6 +49,12 @@ node bench/sql/run.mjs
 
 A new case goes into `bench/sql/cases.mjs`, then its values into this file, with the standard and ClickHouse when a source covers it.
 
+The progress of a running statement (section 3.19), measured by two connections at once, has its own script:
+
+```
+node bench/sql/progress.mjs
+```
+
 ## 3. Comparison by subject
 
 Notation: `1` and `0` are the integers that MySQL, MariaDB and SQLite give for true and false, `true` and `false` the booleans of PostgreSQL and DuckDB. "warning" means a value given with a warning of the server. "error" is the error of the engine, with its code for MySQL and MariaDB. One value for MySQL or MariaDB means the same value on its three versions. The expression is the default form of `bench/sql/cases.mjs`; the column of ClickHouse comes from its documentation.
@@ -423,6 +429,22 @@ Where each engine keeps the comment of an object, read by the navigator (`docs/D
 | Trigger | none | none | in the text of its `CREATE TRIGGER` |
 
 SQLite has no `COMMENT` clause. It keeps in `sqlite_schema.sql` the text of each `CREATE` statement as written, its comments included, from the word `CREATE` to the last token of the statement: a comment written before `CREATE`, or after the closing parenthesis of a table or the `END` of a trigger, is not kept. The comments `-- ...` and `/* ... */` are kept alike, on one line or several.
+
+### 3.19 Progress of a running statement
+
+What a second connection of the same account reads of the progress of a statement while it runs, before its first row: the progress bar of a query. Measured on 2026-12-04 by `bench/sql/progress.mjs`, on the six servers of `compose.yaml`, through an account whose rights are those of its own database only, as Prisme connects; a table of 2,000,000 rows, a reading every 300 ms. DuckDB: section 7, "Through `duckdb-neo`".
+
+| Statement | MySQL 8.0.11, 9.7.4, 26.10.0 | MariaDB 10.6.3 | MariaDB 12.3.3, 13.0.2 |
+|---|---|---|---|
+| `ALTER TABLE t FORCE` (in place) | `STATE` only (`altering table`) | `PROGRESS` 0 | `PROGRESS` 0 |
+| `ALTER TABLE t FORCE, ALGORITHM = COPY` | `STATE` only (`copy to tmp table`) | stage 1 of 2, `PROGRESS` from 0.3 to 96.7 | stage 1 of 4, `PROGRESS` from 6.2 to 94.5, then stage 2 of 4 (`Enabling keys`) at 0 |
+| `ALTER TABLE t ADD INDEX` | `STATE` only (`altering table`) | stage 1 of 1, `PROGRESS` from 0 to 95.9 | `PROGRESS` 0 |
+| `CREATE TABLE u AS SELECT ...` | `STATE` only (`Sending data`, `System lock`) | `PROGRESS` 0 | `PROGRESS` 0 |
+| Long `SELECT` | `STATE` only (`Sending data`, `executing`) | `PROGRESS` 0 | `PROGRESS` 0 |
+
+- MariaDB: `information_schema.PROCESSLIST` has `STAGE`, `MAX_STAGE` and `PROGRESS`, which the account reads for its own connections. `PROGRESS` is the share of the current stage, in percent: it starts again from 0 at each stage; the share of the statement is (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`. Outside the stages it reports, `STAGE` and `MAX_STAGE` are 0.
+- MySQL: `PROCESSLIST` has no progress column. `performance_schema.events_stages_current` (`WORK_COMPLETED`, `WORK_ESTIMATED`) is refused to the account (1142, "SELECT command denied"), and its consumer is off by default (`setup_consumers`: `events_stages_current=NO`); MariaDB starts with `performance_schema` off.
+- On every server, `STATE` names what the statement does, in the words of the server.
 
 ## 4. Differences between versions of one engine
 
@@ -961,3 +983,11 @@ Instances (an `Environment` holds the instances of the process), measured on 202
 - the main catalog is named `memory` in memory, after its file without extension for a file (`neo_shop`), or after the alias it is attached under (`AttachBuilder::alias`, `shop`);
 - a second instance of the same environment on a file the first one holds fails ("Unique file handle conflict", code `ResourceInUse`); an instance of another environment fails as through `duckdb` ("File is already open in ... (PID n)", code `IoGeneral`);
 - an instance with the option `access_mode = READ_ONLY` reads its file and refuses a write ("attached in read-only mode", `Invalid Input Error`).
+
+Progress of a running query (`QueryProgressTracker`, read from another thread every 150 ms while the result is read step by step), measured on 2026-12-04:
+
+- the tracker turns the progress of its connection on (`enable_progress_bar`, without its printing), and reads it from another thread; it gives the percentage, the rows processed and the rows to process, `None` while nothing runs, before the first query as after each one;
+- it reads the query of its own connection only: a second connection of the instance, read by the tracker of the first, gives `None` all along; with a tracker of its own, its progress;
+- an aggregate (`SELECT count(*) FROM range(3000000000) WHERE ...`), a scan read slowly, `CREATE TABLE ... AS` and the aggregate of a table: a percentage growing along the query (`0.6 %`, `1.0 %`, `1.7 %`...);
+- a filter under a limit (`... WHERE range % 1000003 = 0 LIMIT 1001`), its chunks read every 100 ms: the share of the scan grows up to `33 %`, when the limit is reached, then `None` while the last chunks are read;
+- a recursive CTE: `0 %` all along (`0 / 1003`): DuckDB announces a total it never moves.
