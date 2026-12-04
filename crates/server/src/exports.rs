@@ -52,7 +52,7 @@ use axum::response::Response;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::{delete, get, post};
 use futures_util::{Stream, stream};
-use prisme_connectors::api::{Canceller, Namespace, OpenOptions};
+use prisme_connectors::api::{Canceller, ExecutionProgress, Namespace, OpenOptions};
 use prisme_connectors::drivers;
 use prisme_dialects::SessionDialect;
 use prisme_dialects::classify::{StatementKind, classify};
@@ -192,6 +192,9 @@ pub struct ExportInfo {
     pub bytes: u64,
     /// Rows the result should have, when known in advance.
     pub expected_rows: Option<u64>,
+    /// How far the query has gone, as its engine last told it while the
+    /// export runs (`execution_progress`); `None` otherwise. Not saved.
+    pub engine_progress: Option<ExecutionProgress>,
     /// Instant the export started, in UTC, in ISO 8601 format.
     pub created_at: String,
     /// Instant the export ended, in UTC, in ISO 8601 format; `None` while it
@@ -271,6 +274,8 @@ pub(crate) struct Running {
     rows: AtomicU64,
     /// Bytes written.
     bytes: AtomicU64,
+    /// How far the query has gone, as its engine last told it.
+    engine_progress: Mutex<Option<ExecutionProgress>>,
     /// Stop requested by the user.
     cancelled: AtomicBool,
     /// Stop of the export's connection, which ends it on the source.
@@ -285,8 +290,21 @@ impl Running {
         ExportInfo {
             rows: self.rows.load(Ordering::Relaxed),
             bytes: self.bytes.load(Ordering::Relaxed),
+            engine_progress: self
+                .engine_progress
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
             ..self.info.clone()
         }
+    }
+
+    /// Keeps how far the query has gone, as its engine tells it.
+    fn told(&self, progress: ExecutionProgress) {
+        *self
+            .engine_progress
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(progress);
     }
 
     /// Has the user stopped the export?
@@ -537,6 +555,7 @@ async fn start_export(
         editor_id,
         rows: AtomicU64::new(0),
         bytes: AtomicU64::new(0),
+        engine_progress: Mutex::new(None),
         cancelled: AtomicBool::new(false),
         canceller: connection.canceller(),
         ended: watch::Sender::new(false),

@@ -26,7 +26,7 @@ import { formatBytes, formatDuration, formatRowCount } from '@/api/querySession'
 import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'
-import { percentOf, shareOf } from '@/utils/progress'
+import { mostAdvanced, percentOf, shareOf } from '@/utils/progress'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
@@ -130,12 +130,16 @@ const rate = computed(() =>
 )
 
 /**
- * Completed share of a running export, in percent, when its total is known
- * in advance; `null` otherwise.
+ * Completed share of a running export, in percent: the most advanced of the
+ * share told by the engine and of the rows written out of those expected;
+ * `null` when neither is known.
  */
 const percent = computed(() => {
+  const { state, rows, expected_rows, engine_progress } = props.entry
   const share =
-    props.entry.state === 'running' ? shareOf(props.entry.rows, props.entry.expected_rows) : null
+    state === 'running'
+      ? mostAdvanced(shareOf(rows, expected_rows), engine_progress?.fraction ?? null)
+      : null
   return share === null ? null : percentOf(share)
 })
 
