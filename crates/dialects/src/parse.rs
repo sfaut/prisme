@@ -18,7 +18,9 @@ use sqlparser::tokenizer::{Token, Tokenizer};
 
 use crate::duckdb_statements::{DuckdbStatement, parse_duckdb_statement};
 use crate::mysql_statements::{self, MySqlStatement};
-use crate::sqlite_statements::{SqliteStatement, parse_replace, parse_sqlite_statement};
+use crate::sqlite_statements::{
+    SqliteStatement, parse_replace, parse_sqlite_statement, parse_virtual_table,
+};
 use crate::words::expect_end;
 use crate::{Dialect, SessionDialect, Statements};
 
@@ -111,8 +113,9 @@ fn parse_mysql_statement(parser: &mut Parser, dialect: Dialect) -> Result<Parsed
 
 /// Parses the SQLite statement at the position of the parser, up to its `;`
 /// or the end of the text: a `PRAGMA`, `DETACH`, `VACUUM` or `REINDEX`
-/// (`sqlite_statements.rs`), a `REPLACE` read as `INSERT OR REPLACE`, else a
-/// statement of `sqlparser`.
+/// (`sqlite_statements.rs`), a `REPLACE` read as `INSERT OR REPLACE`, a
+/// `CREATE VIRTUAL TABLE` with any module arguments, else a statement of
+/// `sqlparser`.
 ///
 /// Workaround: the statements `sqlparser` does not parse (`docs/DEVELOPER.md`,
 /// section "Workarounds").
@@ -120,7 +123,7 @@ fn parse_sqlite(parser: &mut Parser) -> Result<Parsed, ParserError> {
     if let Some(statement) = parse_sqlite_statement(parser) {
         return statement.map(Parsed::Sqlite);
     }
-    let statement = match parse_replace(parser) {
+    let statement = match parse_replace(parser).or_else(|| parse_virtual_table(parser)) {
         Some(statement) => statement?,
         None => parser.parse_statement()?,
     };
@@ -189,6 +192,8 @@ mod tests {
             "CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT RAISE(ABORT, 'no'); END",
             "CREATE TABLE temp.x (a INTEGER PRIMARY KEY) STRICT, WITHOUT ROWID",
             "CREATE VIRTUAL TABLE f USING fts5(a)",
+            "CREATE VIRTUAL TABLE f USING fts5(a, b UNINDEXED, tokenize = 'porter ascii')",
+            "create virtual table if not exists v using csv(data = 'a,b(c)', header = yes); SELECT 1",
             "BEGIN IMMEDIATE; SAVEPOINT s; RELEASE s; END",
             "SELECT [a b], `c`, \"d\" FROM t INDEXED BY i LIMIT -1",
             "SELECT a ->> '$.b' FROM t WHERE a GLOB 'x*'",

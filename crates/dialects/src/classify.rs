@@ -1326,6 +1326,10 @@ mod tests {
                 "CREATE VIRTUAL TABLE temp.f USING fts5(a)",
                 CreateTemporaryTable,
             ),
+            (
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.\"prix\" USING csv(filename = 'D:\\data\\prix.tsv', header = yes, delimiter = '\\t')",
+                CreateTemporaryTable,
+            ),
             ("ALTER TABLE temp.x ADD COLUMN b", AlterTemporaryTable),
             ("CREATE INDEX i ON temp.x (a)", AlterTemporaryTable),
             ("DROP TABLE temp.x", DropTemporaryTable),
