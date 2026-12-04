@@ -86,6 +86,8 @@ Settled on 2026-12-03, with the connector (step 4):
 44. **What the server gives the connector**: the folder of the extensions, one for the application in the data folder, and the allowed folders of the connection, in the settings of its files (`FilesSettings::access`); the server fills them at step 5, and gives none until then (the folder DuckDB takes by default, every file reachable).
 45. **Name of the main catalog of a file**: the name DuckDB gives it, up to the first dot of the name of its file, `_db` added to `main`, `temp` and `system` (`main.duckdb` gives `main_db`; `docs/SQL-COMPARISON.md`, section 7). It amends decision 34, which took the name without its extension (`sales.2026.duckdb` gave `sales.2026`, now `sales`).
 46. **Queries run when a DuckDB connection opens** (`init_sql`): checked as for every engine, `SET GLOBAL` refused and the other `SET` accepted, whatever the scope DuckDB gives the setting. Most settings of DuckDB are global (`threads`, `memory_limit`; `docs/SQL-COMPARISON.md`, section 7): a `SET threads = 1` among these queries changes the instance, shared by every editor of the connection (decision 8), each time a session opens. Kept so, documented in `docs/DEVELOPER.md` ("DuckDB engine").
+47. **No journal mode for DuckDB**: DuckDB always writes a WAL (measured on 2026-12-03); the state of an open DuckDB database leaves `journal_mode` empty, and the "Vérification" step and the state of the database show nothing in its place, nor the size of the WAL.
+48. **Conflicts of writes between editors**: DuckDB refuses the second write of a row at once ("Conflict on update!") and aborts its transaction; the interface shows its answer as it is ("DuckDB a répondu (TransactionContext Error)"), without a sentence of Prisme. The settings of scope `GLOBAL` (`threads`) stay shared by the editors of one instance, `TimeZone` per connection (measured on 2026-12-03).
 
 ## Contracts
 
@@ -239,5 +241,5 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-- The state of an open DuckDB database (`DatabaseStatus::Open`): DuckDB has no mode of journal, it always writes a WAL (measured on 2026-12-03); `journal_mode` stays empty for DuckDB, to settle at step 6 (show the size of the WAL, or nothing).
-- Conflicts of writes between the editors of one instance: DuckDB refuses the second write of a row at once ("Conflict on update!") and aborts its transaction; the settings of scope `GLOBAL` (`threads`) are shared by the editors, `TimeZone` stays per connection (measured on 2026-12-03). What the interface tells of it, at step 6.
+
+None left: the last two are decisions 47 and 48.
