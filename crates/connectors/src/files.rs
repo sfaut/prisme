@@ -17,12 +17,13 @@
 
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
     AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
-    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Namespace, OpenOptions, Settings,
-    SourceInfo, Target,
+    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Namespace, OpenOptions,
+    ProgressReader, Settings, SourceInfo, Target,
 };
 use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
 use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
@@ -108,6 +109,14 @@ pub trait BlockingSession {
 
     /// Interruption of the statements of the connection.
     fn interrupt_handle(&self) -> Self::Handle;
+
+    /// Reader of the progress of the statements of the connection, from
+    /// another thread.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine refuses to follow the progress of the connection.
+    fn progress_reader(&self) -> Result<Arc<dyn ProgressReader>, ConnectorError>;
 
     /// Runs a statement of the target to its end, its rows dropped.
     ///

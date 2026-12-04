@@ -140,6 +140,7 @@ pub fn capabilities() -> Capabilities {
         ],
         notices: false,
         rows_estimate: true,
+        execution_progress: false,
         session_settings: Vec::new(),
         files: Some(files_rules()),
     }

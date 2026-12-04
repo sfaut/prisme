@@ -68,6 +68,7 @@ pub fn capabilities() -> Capabilities {
         ],
         notices: false,
         rows_estimate: true,
+        execution_progress: false,
         session_settings: SESSION_PRAGMAS.map(String::from).to_vec(),
         files: Some(files_rules()),
     }

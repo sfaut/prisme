@@ -61,6 +61,11 @@ export type Capabilities = {
    */
   rows_estimate: boolean;
   /**
+   * The engine tells how far a running statement has gone: its share,
+   * the stage it is in, or both (`Session::progress_reader`).
+   */
+  execution_progress: boolean;
+  /**
    * Rules of the databases of a source held in files, `None` for an
    * engine of another family.
    */

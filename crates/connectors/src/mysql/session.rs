@@ -17,7 +17,7 @@ use super::outcome;
 use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
     AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, FileDatabase,
-    Namespace, Rows, Session, SourceInfo,
+    Namespace, NoProgress, ProgressReader, Rows, Session, SourceInfo,
 };
 use crate::flavor::Flavor;
 use crate::location::Location;
@@ -109,6 +109,10 @@ impl Session for MysqlSession {
             target: self.target.clone(),
             connection_id: self.connection.id(),
         })
+    }
+
+    fn progress_reader(&self) -> Arc<dyn ProgressReader> {
+        Arc::new(NoProgress)
     }
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {

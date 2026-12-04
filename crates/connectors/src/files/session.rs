@@ -23,8 +23,8 @@ use super::{
 };
 use crate::api::{
     AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
-    Driver, Engine, FileDatabase, Namespace, OpenOptions, Rows, Session, Settings, SourceInfo,
-    Target,
+    Driver, Engine, FileDatabase, Namespace, OpenOptions, ProgressReader, Rows, Session, Settings,
+    SourceInfo, Target,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
@@ -197,7 +197,7 @@ async fn open<E: FileEngine>(
     .await??;
     let init_statements = target.init_statements.clone();
     let order_key = key.clone();
-    let (databases, handle) = worker
+    let (databases, handle, progress) = worker
         .run(move |connection| {
             let databases = prepare::<E>(connection, &database, &planned, &order_key)?;
             connection.restrict(&access, &files_of_databases)?;
@@ -212,7 +212,8 @@ async fn open<E: FileEngine>(
             if let Some(namespace) = &namespace {
                 connection.switch_namespace(namespace)?;
             }
-            Ok::<_, ConnectorError>((databases, connection.interrupt_handle()))
+            let progress = connection.progress_reader()?;
+            Ok::<_, ConnectorError>((databases, connection.interrupt_handle(), progress))
         })
         .await??;
     let listed = worker.run(|connection| connection.listed()).await??;
@@ -235,6 +236,7 @@ async fn open<E: FileEngine>(
         remote: files.remote.clone(),
         main_namespace,
         canceller,
+        progress,
     })
 }
 
@@ -286,6 +288,8 @@ pub struct FilesSession<E: FileEngine> {
     main_namespace: Option<Namespace>,
     /// Interruption of the running statement.
     canceller: Arc<BlockingCanceller<<E::Connection as BlockingSession>::Handle>>,
+    /// Progress of the running statement.
+    progress: Arc<dyn ProgressReader>,
 }
 
 impl<E: FileEngine> FilesSession<E> {
@@ -387,6 +391,10 @@ impl<E: FileEngine> Session for FilesSession<E> {
 
     fn canceller(&self) -> Arc<dyn Canceller> {
         self.canceller.clone()
+    }
+
+    fn progress_reader(&self) -> Arc<dyn ProgressReader> {
+        Arc::clone(&self.progress)
     }
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {

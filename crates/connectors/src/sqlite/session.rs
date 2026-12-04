@@ -3,6 +3,8 @@
 //! transaction state, its namespace (always `main`), and its interruption
 //! (`sqlite3_interrupt`, callable from any thread).
 
+use std::sync::Arc;
+
 use prisme_dialects::sqlite_files::{attached_paths, file_uri};
 use rusqlite::{Connection, InterruptHandle};
 
@@ -11,7 +13,7 @@ use super::databases;
 use super::failure::cause;
 use super::outcome::Ending;
 use super::statement;
-use crate::api::{ConnectorError, Namespace};
+use crate::api::{ConnectorError, Namespace, NoProgress, ProgressReader};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -23,6 +25,12 @@ impl BlockingSession for Connection {
 
     fn interrupt_handle(&self) -> InterruptHandle {
         self.get_interrupt_handle()
+    }
+
+    /// SQLite tells nothing of a running statement: its progress handler
+    /// only says that it works (`docs/SQL-COMPARISON.md`, section 3.19).
+    fn progress_reader(&self) -> Result<Arc<dyn ProgressReader>, ConnectorError> {
+        Ok(Arc::new(NoProgress))
     }
 
     fn run_to_end(&self, sql: &str) -> Result<(), FailureCause> {

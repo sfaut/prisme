@@ -43,6 +43,7 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   ],
   notices: true,
   rows_estimate: true,
+  execution_progress: false,
   session_settings: [],
   files: null,
 }

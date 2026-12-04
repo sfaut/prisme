@@ -18,7 +18,7 @@ use super::failure::cause;
 use super::outcome::Ending;
 use super::statement;
 use super::values::texts;
-use crate::api::{ConnectorError, Namespace, ZonedText};
+use crate::api::{ConnectorError, Namespace, NoProgress, ProgressReader, ZonedText};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -42,6 +42,10 @@ impl BlockingSession for DuckdbConnection {
 
     fn interrupt_handle(&self) -> InterruptHandle {
         self.connection.interrupt_handle()
+    }
+
+    fn progress_reader(&self) -> Result<Arc<dyn ProgressReader>, ConnectorError> {
+        Ok(Arc::new(NoProgress))
     }
 
     fn run_to_end(&self, sql: &str) -> Result<(), FailureCause> {

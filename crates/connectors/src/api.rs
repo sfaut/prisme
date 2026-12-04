@@ -331,6 +331,9 @@ pub struct Capabilities {
     pub notices: bool,
     /// The catalog gives an estimate of the rows of the tables.
     pub rows_estimate: bool,
+    /// The engine tells how far a running statement has gone: its share,
+    /// the stage it is in, or both (`Session::progress_reader`).
+    pub execution_progress: bool,
     /// Rules of the databases of a source held in files, `None` for an
     /// engine of another family.
     pub files: Option<FilesRules>,
@@ -635,6 +638,10 @@ pub trait Session: Send {
     /// Stops the running statement of the session, from another task.
     fn canceller(&self) -> Arc<dyn Canceller>;
 
+    /// Reads how far the running statement of the session has gone, from
+    /// another task.
+    fn progress_reader(&self) -> Arc<dyn ProgressReader>;
+
     /// Reader of the catalog of the source, through the connection of the
     /// session, which it borrows until it is dropped.
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_>;
@@ -695,4 +702,37 @@ pub trait Canceller: Send + Sync {
     /// Ends the session on the source, which stops its running statement,
     /// even when the order arrives before the statement.
     fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>>;
+}
+
+/// How far the running statement of a session has gone, as its engine
+/// tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
+/// (section 3.19, and section 7 for DuckDB).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct ExecutionProgress {
+    /// Share of the statement done, from 0 to 1, when the engine estimates
+    /// it.
+    pub fraction: Option<f64>,
+    /// What the statement does, in the words of the engine (`copy to tmp
+    /// table`), when it names its stages.
+    pub stage: Option<String>,
+}
+
+/// Reads how far the running statement of a session has gone, from another
+/// task than the one that reads its rows.
+pub trait ProgressReader: Send + Sync {
+    /// Progress of the running statement; `None` when nothing runs, when
+    /// the engine tells nothing of it, or when the reading fails: a
+    /// progress is only an indication, which its absence leaves unknown.
+    fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>>;
+}
+
+/// Reader of an engine that tells nothing of its running statements
+/// (SQLite).
+pub struct NoProgress;
+
+impl ProgressReader for NoProgress {
+    fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>> {
+        Box::pin(async { None })
+    }
 }
