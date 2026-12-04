@@ -16,9 +16,10 @@ use duckdb_neo::instance::Instance;
 
 use super::failure::cause;
 use super::outcome::Ending;
+use super::progress::DuckdbProgress;
 use super::statement;
 use super::values::texts;
-use crate::api::{ConnectorError, Namespace, NoProgress, ProgressReader, ZonedText};
+use crate::api::{ConnectorError, Namespace, ProgressReader, ZonedText};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -45,7 +46,7 @@ impl BlockingSession for DuckdbConnection {
     }
 
     fn progress_reader(&self) -> Result<Arc<dyn ProgressReader>, ConnectorError> {
-        Ok(Arc::new(NoProgress))
+        Ok(Arc::new(DuckdbProgress::of(&self.connection)?))
     }
 
     fn run_to_end(&self, sql: &str) -> Result<(), FailureCause> {

@@ -30,6 +30,8 @@ mod library;
 #[cfg(feature = "duckdb")]
 mod outcome;
 #[cfg(feature = "duckdb")]
+mod progress;
+#[cfg(feature = "duckdb")]
 mod session;
 #[cfg(feature = "duckdb")]
 mod statement;
@@ -140,7 +142,7 @@ pub fn capabilities() -> Capabilities {
         ],
         notices: false,
         rows_estimate: true,
-        execution_progress: false,
+        execution_progress: true,
         session_settings: Vec::new(),
         files: Some(files_rules()),
     }

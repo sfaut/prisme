@@ -388,4 +388,44 @@ mod tests {
         );
         session.close().await;
     }
+
+    #[tokio::test]
+    async fn tells_the_share_of_a_running_query() {
+        let mut session = DRIVER
+            .open(&in_memory(), OpenOptions::default())
+            .await
+            .unwrap();
+        assert!(session.info().capabilities.execution_progress);
+        let reader = session.progress_reader();
+        assert_eq!(reader.read().await, None, "nothing runs yet");
+        let watcher = tokio::spawn(async move {
+            let mut shares = Vec::new();
+            for _ in 0..40 {
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+                if let Some(progress) = reader.read().await {
+                    shares.push(progress);
+                }
+            }
+            shares
+        });
+        rows_of(
+            session.as_mut(),
+            "SELECT count(*) FROM range(30000000) WHERE range % 7 = 0",
+        )
+        .await;
+        let shares = watcher.await.unwrap();
+        assert!(
+            shares.iter().any(|progress| progress
+                .fraction
+                .is_some_and(|share| share > 0.0 && share < 1.0)
+                && progress.stage.is_none()),
+            "{shares:?}"
+        );
+        assert_eq!(
+            session.progress_reader().read().await,
+            None,
+            "the query ended"
+        );
+        session.close().await;
+    }
 }
