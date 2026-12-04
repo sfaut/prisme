@@ -74,9 +74,7 @@ describe('queries appended after the last query', () => {
   it('go one per line, each with its separator, their block between start and end', () => {
     const appending = appendQueries('SELECT 1;', ['INSTALL excel', 'SELECT 2'], CLOSED)
     expect(appending.text).toBe('SELECT 1;\n\nINSTALL excel;\nSELECT 2;\n')
-    expect(appending.text.slice(appending.start, appending.end)).toBe(
-      'INSTALL excel;\nSELECT 2;',
-    )
+    expect(appending.text.slice(appending.start, appending.end)).toBe('INSTALL excel;\nSELECT 2;')
   })
 })
 
