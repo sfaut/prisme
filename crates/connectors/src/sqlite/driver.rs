@@ -83,6 +83,8 @@ fn files_rules() -> FilesRules {
         attached_max: Some(10),
         names_ignore_case: true,
         statistics: true,
+        file_formats: Vec::new(),
+        database_extensions: Vec::new(),
     }
 }
 

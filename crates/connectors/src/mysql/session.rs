@@ -18,7 +18,7 @@ use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
     AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, FileDatabase,
-    Namespace, ProgressReader, Rows, Session, SourceInfo,
+    FileReader, Namespace, NoFiles, ProgressReader, Rows, Session, SourceInfo,
 };
 use crate::flavor::Flavor;
 use crate::location::Location;
@@ -124,6 +124,10 @@ impl Session for MysqlSession {
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
         let mariadb = self.info.flavor == Flavor::MariaDb;
         Box::new(MysqlCatalog::new(&mut self.connection, mariadb))
+    }
+
+    fn files(&mut self) -> Box<dyn FileReader + '_> {
+        Box::new(NoFiles)
     }
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {

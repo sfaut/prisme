@@ -22,11 +22,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
     AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
-    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Namespace, OpenOptions,
-    ProgressReader, Settings, SourceInfo, Target,
+    Engine, FileDatabase, FileFormat, FilesAccess, FilesRules, FilesSettings, Namespace,
+    OpenOptions, ProgressReader, Settings, SourceInfo, Target,
 };
 use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
-use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
+use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Local, Location, LocationError, Remote, Scheme, locations};
@@ -43,7 +43,7 @@ pub use session::{FilesDriver, FilesSession};
 /// `FilesSession`).
 pub trait FileEngine: Send + Sync + 'static {
     /// Connection of the library, held by the thread of a session.
-    type Connection: BlockingSession + FileDatabases + BlockingCatalog + 'static;
+    type Connection: BlockingSession + FileDatabases + BlockingCatalog + BlockingFiles + 'static;
 
     /// The engine.
     const ENGINE: Engine;
@@ -269,6 +269,29 @@ pub trait BlockingCatalog {
     ///
     /// Fails if the catalog cannot be read.
     fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError>;
+}
+
+/// Files of the allowed folders, read on a connection of a library that
+/// blocks: the counterpart of `api::FileReader`.
+pub trait BlockingFiles {
+    /// Columns of the file at `path`, of the format `format`.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine cannot read the file.
+    fn file_columns(
+        &mut self,
+        path: &Path,
+        format: FileFormat,
+    ) -> Result<Vec<ColumnInfo>, ConnectorError>;
+
+    /// Extension the engine must install before it reads a file of
+    /// `format`, `None` when it reads it as it is.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine cannot tell.
+    fn missing_extension(&mut self, format: FileFormat) -> Result<Option<String>, ConnectorError>;
 }
 
 /// A database of the settings, in the form the library opens.
@@ -613,6 +636,8 @@ mod tests {
             attached_max: Some(10),
             names_ignore_case,
             statistics: false,
+            file_formats: Vec::new(),
+            database_extensions: Vec::new(),
         }
     }
 

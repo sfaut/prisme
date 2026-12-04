@@ -18,16 +18,16 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 
 use super::{
-    BlockingCatalog, BlockingSession, FileDatabases, FileEngine, KnownDatabases, Planned, plan,
-    private_key, probe,
+    BlockingCatalog, BlockingFiles, BlockingSession, FileDatabases, FileEngine, KnownDatabases,
+    Planned, plan, private_key, probe,
 };
 use crate::api::{
     AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
-    Driver, Engine, FileDatabase, Namespace, OpenOptions, ProgressReader, Rows, Session, Settings,
-    SourceInfo, Target,
+    Driver, Engine, FileDatabase, FileFormat, FileReader, Namespace, OpenOptions, ProgressReader,
+    Rows, Session, Settings, SourceInfo, Target,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
-use crate::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
+use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
 use crate::location::{Local, Location, LocationError, Remote, Scheme, locations};
 use crate::outcome::Notice;
 
@@ -401,9 +401,44 @@ impl<E: FileEngine> Session for FilesSession<E> {
         Box::new(FilesCatalog { session: self })
     }
 
+    fn files(&mut self) -> Box<dyn FileReader + '_> {
+        Box::new(FilesReader { session: self })
+    }
+
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         // The thread closes the connection once its last order ran.
         Box::pin(async move { drop(self) })
+    }
+}
+
+/// Files of the allowed folders of a session held in files, read on its
+/// connection.
+struct FilesReader<'a, E: FileEngine> {
+    /// Session whose connection reads the files.
+    session: &'a mut FilesSession<E>,
+}
+
+impl<E: FileEngine> FileReader for FilesReader<'_, E> {
+    fn columns<'a>(
+        &'a mut self,
+        path: &'a Path,
+        format: FileFormat,
+    ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>> {
+        let path = path.to_path_buf();
+        Box::pin(
+            self.session
+                .run(move |connection| connection.file_columns(&path, format)),
+        )
+    }
+
+    fn missing_extension(
+        &mut self,
+        format: FileFormat,
+    ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>> {
+        Box::pin(
+            self.session
+                .run(move |connection| connection.missing_extension(format)),
+        )
     }
 }
 

@@ -1,0 +1,28 @@
+//! Files of the allowed folders, read on a SQLite connection: the columns of a
+//! file, and what SQLite lacks to read it (`docs/TODO-DUCKDB.md`, decisions
+//! 49 to 51).
+
+use std::path::Path;
+
+use rusqlite::Connection;
+
+use crate::api::{ConnectorError, FileFormat};
+use crate::catalog::ColumnInfo;
+use crate::files::BlockingFiles;
+
+/// What a SQLite session does not read yet.
+const UNREAD: &str = "the files of a folder, on a SQLite session,";
+
+impl BlockingFiles for Connection {
+    fn file_columns(
+        &mut self,
+        _path: &Path,
+        _format: FileFormat,
+    ) -> Result<Vec<ColumnInfo>, ConnectorError> {
+        Err(ConnectorError::Unsupported(UNREAD))
+    }
+
+    fn missing_extension(&mut self, _format: FileFormat) -> Result<Option<String>, ConnectorError> {
+        Err(ConnectorError::Unsupported(UNREAD))
+    }
+}

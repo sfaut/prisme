@@ -13,6 +13,8 @@ const SQLITE_RULES: FilesRules = {
   attached_max: 10,
   names_ignore_case: true,
   statistics: true,
+  file_formats: [],
+  database_extensions: [],
 }
 
 describe('filesRules', () => {

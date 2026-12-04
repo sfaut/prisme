@@ -28,6 +28,7 @@ mod csv_table;
 mod databases;
 mod driver;
 mod failure;
+mod folder_files;
 mod outcome;
 mod session;
 mod statement;

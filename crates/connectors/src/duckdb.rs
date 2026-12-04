@@ -24,6 +24,8 @@ mod driver;
 #[cfg(feature = "duckdb")]
 mod failure;
 #[cfg(feature = "duckdb")]
+mod folder_files;
+#[cfg(feature = "duckdb")]
 mod instances;
 #[cfg(all(test, feature = "duckdb"))]
 mod library;
@@ -160,6 +162,8 @@ fn files_rules() -> FilesRules {
         attached_max: None,
         names_ignore_case: true,
         statistics: false,
+        file_formats: Vec::new(),
+        database_extensions: Vec::new(),
     }
 }
 

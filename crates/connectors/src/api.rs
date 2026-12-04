@@ -19,7 +19,7 @@
 //! The server names no engine: it gets a driver from the registry, then
 //! only uses these traits.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -30,7 +30,7 @@ use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
+use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
 use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
@@ -357,9 +357,26 @@ pub struct FilesRules {
     /// Can a session refresh the statistics of the query planner of its
     /// files when it opens (`FilesSettings::optimize`)?
     pub statistics: bool,
+    /// Formats of the files its statements read, besides its databases:
+    /// those the navigator lists in the allowed folders
+    /// (`docs/TODO-DUCKDB.md`, decision 49).
+    pub file_formats: Vec<FileFormat>,
+    /// Extensions of the names of its database files, in lower case and
+    /// without their dot (`db`, `sqlite`).
+    pub database_extensions: Vec<String>,
 }
 
 impl FilesRules {
+    /// Format of the file at `path`, by the extension of its name (its case
+    /// ignored), when the engine reads it; `None` otherwise.
+    pub fn format_of(&self, path: &Path) -> Option<FileFormat> {
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if self.database_extensions.contains(&extension) {
+            return Some(FileFormat::Database);
+        }
+        FileFormat::of_extension(&extension).filter(|format| self.file_formats.contains(format))
+    }
+
     /// Are `a` and `b` the same name of a database?
     pub fn same_name(&self, a: &str, b: &str) -> bool {
         if self.names_ignore_case {
@@ -646,6 +663,10 @@ pub trait Session: Send {
     /// session, which it borrows until it is dropped.
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_>;
 
+    /// Reader of the files of the allowed folders, through the connection
+    /// of the session, which it borrows until it is dropped.
+    fn files(&mut self) -> Box<dyn FileReader + '_>;
+
     /// Closes the session.
     fn close(self: Box<Self>) -> BoxFuture<'static, ()>;
 }
@@ -734,5 +755,105 @@ pub struct NoProgress;
 impl ProgressReader for NoProgress {
     fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>> {
         Box::pin(async { None })
+    }
+}
+
+/// Format of a file a statement reads, by the extension of its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum FileFormat {
+    /// Parquet (`.parquet`).
+    Parquet,
+    /// Delimited values (`.csv`, `.tsv`).
+    Csv,
+    /// JSON, one document or one per line (`.json`, `.ndjson`, `.jsonl`).
+    Json,
+    /// Excel workbook (`.xlsx`).
+    Excel,
+    /// Database of the engine, to attach; its extensions are those of its
+    /// engine (`FilesRules::database_extensions`).
+    Database,
+}
+
+impl FileFormat {
+    /// Format of the files whose name ends with `extension` (lower case,
+    /// without its dot), the databases left out.
+    pub fn of_extension(extension: &str) -> Option<Self> {
+        match extension {
+            "parquet" => Some(Self::Parquet),
+            "csv" | "tsv" => Some(Self::Csv),
+            "json" | "ndjson" | "jsonl" => Some(Self::Json),
+            "xlsx" => Some(Self::Excel),
+            _ => None,
+        }
+    }
+}
+
+/// Files of the allowed folders, read on the connection of a session: the
+/// columns of a file, and what its engine lacks to read it.
+pub trait FileReader: Send {
+    /// Columns of the file at `path`, of the format `format`, with their
+    /// types, as a statement of the engine reads them.
+    fn columns<'a>(
+        &'a mut self,
+        path: &'a Path,
+        format: FileFormat,
+    ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>>;
+
+    /// Extension the engine must install before it reads a file of
+    /// `format` (`excel`), `None` when it reads it as it is.
+    fn missing_extension(
+        &mut self,
+        format: FileFormat,
+    ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>>;
+}
+
+/// Files of an engine that reads none (MySQL): every request is refused.
+pub struct NoFiles;
+
+/// What the sessions of an engine that reads no file cannot do.
+const NO_FILES: &str = "the files of a folder, on an engine that reads none,";
+
+impl FileReader for NoFiles {
+    fn columns<'a>(
+        &'a mut self,
+        _path: &'a Path,
+        _format: FileFormat,
+    ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_FILES)) })
+    }
+
+    fn missing_extension(
+        &mut self,
+        _format: FileFormat,
+    ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_FILES)) })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_the_format_of_a_file_its_engine_reads() {
+        let rules = FilesRules {
+            reserved_names: Vec::new(),
+            attached_max: None,
+            names_ignore_case: true,
+            statistics: false,
+            file_formats: vec![FileFormat::Csv, FileFormat::Excel],
+            database_extensions: vec!["db".to_string()],
+        };
+        let format = |name: &str| rules.format_of(Path::new(name));
+        assert_eq!(format("D:/data/ventes.CSV"), Some(FileFormat::Csv));
+        assert_eq!(format("ventes.tsv"), Some(FileFormat::Csv));
+        assert_eq!(format("budget.xlsx"), Some(FileFormat::Excel));
+        assert_eq!(format("shop.db"), Some(FileFormat::Database));
+        // Read by other engines, or by none.
+        assert_eq!(format("ventes.parquet"), None);
+        assert_eq!(format("notes.txt"), None);
+        assert_eq!(format("README"), None);
     }
 }
