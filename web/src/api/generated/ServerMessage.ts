@@ -3,6 +3,7 @@ import type { AttachedDatabase } from "./AttachedDatabase";
 import type { BatchQuery } from "./BatchQuery";
 import type { ColumnTypeInfo } from "./ColumnTypeInfo";
 import type { ErrorDetail } from "./ErrorDetail";
+import type { ExecutionProgress } from "./ExecutionProgress";
 import type { LimitReport } from "./LimitReport";
 import type { Location } from "./Location";
 import type { Namespace } from "./Namespace";
@@ -63,6 +64,7 @@ export type ServerMessage =
     executed_at: number;
   }
   | { "type": "rows"; query: number; rows: Array<Array<string | null>> }
+  | { "type": "progress"; query: number; progress: ExecutionProgress }
   | {
     "type": "done";
     query: number;

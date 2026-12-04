@@ -142,6 +142,16 @@ impl fmt::Display for Sent<'_> {
                     Count(rows.len(), "row", "rows")
                 )
             }
+            ServerMessage::Progress { query, progress } => {
+                write!(f, "progress, query {query}")?;
+                if let Some(fraction) = progress.fraction {
+                    write!(f, ", {:.1} %", fraction * 100.0)?;
+                }
+                if let Some(stage) = &progress.stage {
+                    write!(f, ", {stage}")?;
+                }
+                Ok(())
+            }
             ServerMessage::Done {
                 query,
                 row_count,

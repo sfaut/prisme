@@ -35,12 +35,10 @@ use tokio::io::AsyncWriteExt;
 use super::{ExportEvent, ExportsError, Running, csv, table};
 use crate::api::AppState;
 use crate::error_detail::ErrorDetail;
+use crate::progress::PROGRESS_INTERVAL;
 
 /// Bytes of rows gathered before a write to the file.
 const CHUNK: usize = 256 * 1024;
-
-/// Least interval between two saves of the progress.
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
 
 /// Outcome of an export.
 pub(super) enum Outcome {

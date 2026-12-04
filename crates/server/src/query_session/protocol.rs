@@ -1,7 +1,7 @@
 //! Messages of the query session, as JSON text: what the client sends, and
 //! what the session answers. The types are exported to the interface by `ts-rs`.
 
-use prisme_connectors::api::{AttachedDatabase, Namespace, SourceInfo};
+use prisme_connectors::api::{AttachedDatabase, ExecutionProgress, Namespace, SourceInfo};
 use prisme_connectors::columns::{Cell, ColumnTypeInfo};
 use prisme_connectors::location::Location;
 use prisme_connectors::outcome::StatementOutcome;
@@ -207,6 +207,14 @@ pub(crate) enum ServerMessage {
     },
     /// Batch of rows.
     Rows { query: u32, rows: Vec<Vec<Cell>> },
+    /// How far a running query has gone, as its engine tells it, at most
+    /// every `PROGRESS_INTERVAL` and only when it changes; from its start
+    /// to the end of its rows. A message that arrives after the end of the
+    /// query is late, and tells nothing more.
+    Progress {
+        query: u32,
+        progress: ExecutionProgress,
+    },
     /// End of a result.
     Done {
         query: u32,

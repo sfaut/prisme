@@ -27,6 +27,7 @@ use super::protocol::{SelectionRange, ServerMessage};
 use super::session::{Language, Session, Summary};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
+use crate::progress;
 
 /// Weight of a batch at which it leaves, in bytes of its cells in JSON: the
 /// page parses its message within a frame (about 8 ms for 1 MB of short
@@ -253,6 +254,17 @@ impl Session<'_> {
                 .await?;
             return Ok(None);
         }
+        // The progress of the query, from its start to the end of its rows.
+        let outbox = self.outbox.clone();
+        let _following = progress::follow(connection, move |progress| {
+            let outbox = outbox.clone();
+            async move {
+                outbox
+                    .send(ServerMessage::Progress { query, progress })
+                    .await
+                    .is_ok()
+            }
+        });
         let executing = Instant::now();
         // Only the session's connection writes: the parallel queries only read.
         let follow = |succeeded| self.follow_temporary(sql, language, database, succeeded);

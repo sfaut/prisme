@@ -130,6 +130,8 @@ struct Received {
     rows: usize,
     /// Number of rows of each `rows` message, in order.
     batch_sizes: Vec<usize>,
+    /// `progress` messages, in order.
+    progress: Vec<Value>,
     /// Last message of the query: `done` or `error`.
     end: Value,
     /// Has the `started` message arrived?
@@ -169,6 +171,7 @@ async fn run(socket: &mut ClientSocket, mut request: Value) -> (Value, Vec<Recei
         match kind.as_str() {
             "started" => result.started = true,
             "columns" => result.columns = message,
+            "progress" => result.progress.push(message),
             "rows" => {
                 let size = message["rows"].as_array().unwrap().len();
                 result.rows += size;
@@ -1446,4 +1449,47 @@ async fn a_duckdb_session_follows_its_attachments_and_its_current_database() {
     let listed = of_type(&detached, "databases");
     assert_eq!(listed.len(), 1, "{detached:?}");
     assert_eq!(listed[0]["databases"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn tells_how_far_a_duckdb_query_has_gone() {
+    let mut connection = memory_connection();
+    connection.engine = Engine::Duckdb;
+    // A session that may write, none allowed: DuckDB opens no database in
+    // memory read-only.
+    let (address, _, editor_id) = start_connection(&connection, Some(&[])).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    opened(&mut socket).await;
+    let messages = batch_messages(
+        &mut socket,
+        "SELECT count(*) FROM range(25000000) WHERE range % 7 = 0",
+    )
+    .await;
+    let progress = of_type(&messages, "progress");
+    assert!(!progress.is_empty(), "{messages:?}");
+    for message in &progress {
+        assert_eq!(message["query"], 0);
+        let share = message["progress"]["fraction"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&share), "{message}");
+        assert!(message["progress"]["stage"].is_null(), "{message}");
+    }
+    // Told only when it changes, before the end of the query.
+    let shares: Vec<f64> = progress
+        .iter()
+        .map(|message| message["progress"]["fraction"].as_f64().unwrap())
+        .collect();
+    assert!(
+        shares.windows(2).all(|pair| pair[0] != pair[1]),
+        "{shares:?}"
+    );
+    let done = messages
+        .iter()
+        .position(|message| message["type"] == "done")
+        .unwrap();
+    let first = messages
+        .iter()
+        .position(|message| message["type"] == "progress")
+        .unwrap();
+    assert!(first < done);
 }
