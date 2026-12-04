@@ -225,10 +225,10 @@ Each one proposed and validated on its own before it starts.
     - ✅ Exports: the share of the engine in the bar of a full export
     - ✅ MySQL and MariaDB: `STATE` of `PROCESSLIST`, and on MariaDB the share of the statement, (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`, through a second connection opened at the first reading due, its readings kept out of the history of the queries
 - ✅ `EXPLAIN ANALYZE`: shown as the engine returns it, as any result; a readable plan, the same for every engine, is left to a later version (`docs/IDEAS-EXPLAIN.md`)
-- ⬜ Files of the allowed folders in the navigator, for DuckDB and SQLite (decisions 49 to 51; validated on 2026-12-04):
+- ✅ Files of the allowed folders in the navigator, for DuckDB and SQLite (decisions 49 to 52; validated on 2026-12-04):
     - ✅ Contract: the formats of files an engine reads (`FilesRules::file_formats`, `database_extensions`, `FileFormat`), the columns of a file and the extension its engine lacks (`FileReader`, `BlockingFiles`), read by DuckDB (`DESCRIBE`) and SQLite (header of the CSV); contract test `reads_the_columns_of_a_file`
     - ✅ Server: listing of a folder of a connection, neutral, its allowed folders at the root with the extensions its engine lacks, a path outside them refused, the format of each file; the columns of a file (`crates/server/src/navigator/folder_files.rs`, routes `/api/connections/{id}/files`)
-    - ⬜ Interface: folder **Fichiers** (forbidden sign with the switch off), folders and files with their sizes, columns of a file, reading written by the page as that of a table (Excel not installed marked, `INSTALL excel;` first), **Attacher une base…** filled; checked on screen in light and dark
+    - ✅ Interface: folder **Fichiers** (forbidden sign with the switch off), folders and files with their sizes, columns of a file, reading written by the page as that of a table (Excel marked while `excel` is not loaded, decision 52), **Attacher une base…** filled; checked on screen in light and dark
 - ⬜ Export of a result as Parquet
 - ⬜ Extensions installed (`duckdb_extensions()`)
 - ⬜ Settings (`duckdb_settings()`)

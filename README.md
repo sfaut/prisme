@@ -242,6 +242,7 @@ By default, DuckDB may use up to 80 % of the memory of the computer and all its 
 
 - `INSTALL httpfs` needs the switch **Extensions** and downloads the extension from the Internet (a few seconds to a minute); it is then kept in [your data](#your-data), for every connection. DuckDB never installs one by itself: a function of an extension not installed fails with the `INSTALL` to run.
 - An extension installed loads by itself when a query needs it; `LOAD` needs no switch.
+- With **Dossiers autorisés** (Allowed folders), DuckDB installs and loads no extension once the session is open: `INSTALL`, `LOAD` and the loading by itself fail. The extension `excel`, which reads the Excel files of the navigator, is loaded when the session opens, installed first when the switch **Extensions** is on; the other extensions need the protection off.
 - The extensions of the `community` repository and the unsigned ones are refused.
 - Some functions of extensions act outside DuckDB, or change a database DuckDB does not hold: `postgres_execute`, `postgres_query`, `mysql_execute`, `mysql_query` send their SQL as written to another server; the `ducklake_*` functions of maintenance (`ducklake_expire_snapshots`, `ducklake_cleanup_old_files`…) and those of `iceberg` that change a catalog (`iceberg_rewrite_data_files`…) rewrite or delete files; the pragmas `create_fts_index`, `drop_fts_index` and `hnsw_compact_index` write indexes. Each one needs the switch **Extensions**, in a `SELECT` as in a `CALL`. The list follows the documentation of DuckDB and is reviewed with each of its versions: a function missing from it is read as a computation.
 
@@ -284,6 +285,13 @@ Columns show, on three aligned columns: a symbol, the name, then the type, nulla
 - A **key** marks the primary key, a **hash** marks foreign keys.
 - Indexed columns are in **bold**. Indexes show `PRIMARY KEY` or `UNIQUE`.
 - Long labels are shortened (…); hover to read them in full.
+
+**Files** (DuckDB and SQLite). Under the databases of the source, the folder **Fichiers** (Files) lists its [allowed folders](#sqlite-databases), then their subfolders and the files its engine reads, each with its size: Parquet, CSV, TSV, JSON and Excel for DuckDB, CSV and TSV for SQLite, and the database files (`.duckdb`, `.db`, `.sqlite`…). With **Dossiers autorisés** off, the folder shows a forbidden sign, its tooltip recalling that the queries reach every file.
+
+- A **click** on a file opens it on its columns and their types: those DuckDB reads, from the schema of a Parquet file or from a sample of a CSV or JSON file; the header of a CSV file with SQLite, every column as text.
+- A **Ctrl+click**, **Enter** or the **eye** shows its content, as for a table: its reading goes after the last query of the editor and runs. DuckDB reads the file by its path (`SELECT ALL * FROM 'D:\data\ventes.parquet'`); SQLite through a virtual table of its module `csv`, named after the file and kept for the session (`CREATE VIRTUAL TABLE IF NOT EXISTS temp."ventes" USING csv(...)`, then `SELECT ALL * FROM temp."ventes"`), which needs the switch **CREATE TEMPORARY TABLE**.
+- An Excel file is marked while the extension `excel` is not loaded in the session (see [DuckDB databases](#duckdb-databases)).
+- The **⋮** menu of a database file offers **Attacher une base…** (Attach a database), its window filled with the path of the file.
 
 Drag the right edge of the panel to resize it, or use the arrow keys once the edge has the focus; dragged below its smallest width, the panel closes.
 

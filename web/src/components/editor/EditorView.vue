@@ -121,10 +121,11 @@ import SplitPanel from '@/components/split/SplitPanel.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
-import { selectAllQuery } from '@/components/navigator/navigatorNodes'
+import { fileReading } from '@/components/navigator/fileReading'
+import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
-import { type Appending, appendBlock, appendQuery } from './queryAppend'
+import { type Appending, appendBlock, appendQueries, appendQuery } from './queryAppend'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -580,6 +581,16 @@ function showTableWhenReady(namespace: Namespace, table: string): void {
 }
 
 /**
+ * Shows the content of a file of an allowed folder as soon as the session
+ * is ready: its reading is written in the dialect of its server.
+ *
+ * @param file File to read.
+ */
+function showFileWhenReady(file: NavigatorFile): void {
+  whenReady(() => void showFile(file))
+}
+
+/**
  * Appends text after the last query of the editor, without overwriting
  * anything (`queryAppend.ts`), the cursor on the next line. The end of the
  * text is analysed by the server again if the text changes meanwhile.
@@ -621,6 +632,32 @@ async function showTable(namespace: Namespace, table: string): Promise<void> {
     const appending = await appendToEditor((text, end) => appendQuery(text, query, end))
     if (state.status === 'ready') {
       launch('one', appending.text, { cursor: appending.start })
+    }
+  } catch (failure) {
+    state.error = errorMessage(failure)
+  }
+}
+
+/**
+ * Shows the content of a file: its reading (`fileReading.ts`) is appended
+ * after the last query of the editor, ready to edit, and runs right away,
+ * its statements one after the other when there are several (the
+ * `CREATE VIRTUAL TABLE` of SQLite before its `SELECT`).
+ *
+ * @param file File to read.
+ */
+async function showFile(file: NavigatorFile): Promise<void> {
+  const queries = fileReading(state.server?.flavor ?? 'duckdb', file)
+  try {
+    const appending = await appendToEditor((text, end) => appendQueries(text, queries, end))
+    if (state.status === 'ready') {
+      launch(
+        'one',
+        appending.text,
+        queries.length === 1
+          ? { cursor: appending.start }
+          : { selection: [{ start: appending.start, end: appending.end }] },
+      )
     }
   } catch (failure) {
     state.error = errorMessage(failure)
@@ -933,6 +970,7 @@ defineExpose({
   run,
   runWhenReady,
   showTableWhenReady,
+  showFileWhenReady,
   writeIndexOperationsWhenReady,
   changeNamespaceWhenReady,
   backupDatabase,

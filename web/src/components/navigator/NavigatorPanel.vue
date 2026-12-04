@@ -70,6 +70,15 @@
   once it is ready on that source, and to its connection if asked (emits
   `attach`).
 
+  A source whose engine reads files (DuckDB, SQLite) ends with a folder
+  **Fichiers** (`fileNodes.ts`): its allowed folders, read with its catalog,
+  then the entries of each folder and the columns of each file, read when
+  their line opens (`folderFiles` store), and read again with the catalog.
+  With the switch **Dossiers autorisés** off, the folder shows a forbidden
+  sign. A file is read as a table is shown (Ctrl+click, Enter, the button of
+  its line: emits `open-file`); a database file has "Attacher une base…" in
+  its "⋮" menu, the window filled with its path.
+
   On hovering a database of a source that attaches databases (SQLite), a
   "⋮" menu acts on the editor's session on that source, once it is ready:
   "Enregistrer dans un fichier…" copies a database in memory into a new
@@ -131,6 +140,7 @@ import { cssPixels } from '@/utils/cssLength'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { notify } from '@/components/ui/toasts'
+import { useFolderFilesStore } from '@/stores/folderFiles'
 import { useNavigatorStore } from '@/stores/navigator'
 
 import NavigatorAttachDialog from './NavigatorAttachDialog.vue'
@@ -139,9 +149,11 @@ import ConnectionNewFileDialog from '@/components/connections/ConnectionNewFileD
 import ConnectionRemoveDialog from '@/components/connections/ConnectionRemoveDialog.vue'
 import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
+import { type FilesKeyTarget, filesFolder, filesKeyTarget } from './fileNodes'
 import {
   type DatabaseLocations,
   locationsByName,
+  type NavigatorFile,
   type NavigatorNode,
   sourceKey,
   sourceNodes,
@@ -188,6 +200,10 @@ const emit = defineEmits<{
    */
   'open-table': [connectionId: number, namespace: Namespace, table: string]
   /**
+   * The user wants to see the content of a file of an allowed folder.
+   */
+  'open-file': [connectionId: number, file: NavigatorFile]
+  /**
    * The user wants to write the operations on an index.
    */
   'index-operations': [connectionId: number, namespace: Namespace, table: string, index: string]
@@ -221,6 +237,7 @@ const emit = defineEmits<{
 }>()
 
 const catalog = useCatalogStore()
+const folderFiles = useFolderFilesStore()
 const connections = useConnectionsStore()
 const navigatorStore = useNavigatorStore()
 
@@ -282,6 +299,25 @@ const attachingRules = ref<FilesRules | null>(null)
  * attach, as its engine gives it.
  */
 const attachingMain = ref('')
+
+/**
+ * Location the window of the database to attach opens with: the path of a
+ * database file chosen in the navigator, empty otherwise.
+ */
+const attachingLocation = ref('')
+
+/**
+ * Opens the window of the database to attach to the session of a source.
+ *
+ * @param connection Connection of the source.
+ * @param location Location the window opens with, empty if none.
+ */
+function startAttaching(connection: ConnectionSummary, location: string): void {
+  attachingRules.value = catalog.catalogOf(connection.id)?.source?.capabilities.files ?? null
+  attachingMain.value = mainNameOf(connection.id)
+  attachingLocation.value = location
+  attaching.value = connection.name
+}
 
 /**
  * Name of the main database of a source, as its engine gives it, read in its
@@ -407,10 +443,34 @@ const nodes = computed(() => {
         }
       }),
       new Set(tree.tables_by_rows),
-    )
+    ).map(withFiles)
   }
   return built
 })
+
+/**
+ * Does the engine of a source read files, as its catalog tells?
+ *
+ * @param connectionId Id of the source's connection.
+ */
+function readsFiles(connectionId: number): boolean {
+  const rules = catalog.catalogOf(connectionId)?.source?.capabilities.files ?? null
+  return (rules?.file_formats.length ?? 0) > 0
+}
+
+/**
+ * Node of a source, its folder **Fichiers** after its databases when its
+ * engine reads files.
+ *
+ * @param node Node of a source.
+ */
+function withFiles(node: NavigatorNode): NavigatorNode {
+  if (!readsFiles(node.connectionId)) {
+    return node
+  }
+  const files = filesFolder(node.connectionId, folderFiles.filesOf(node.connectionId))
+  return { ...node, children: [...(node.children ?? []), files] }
+}
 
 /**
  * Rows displayed by the tree, with the rows of each level.
@@ -461,10 +521,63 @@ async function load(connectionId: number, refresh: boolean): Promise<void> {
   delete failures.value[connectionId]
   try {
     await catalog.load(connectionId, refresh, props.editorId)
+    if (readsFiles(connectionId)) {
+      await folderFiles.loadRoot(connectionId, refresh, props.editorId)
+      openFiles(expandedKeys.value, connectionId)
+    }
   } catch (failure) {
     failures.value[connectionId] = errorMessage(failure)
   } finally {
     loadingIds.value = loadingIds.value.filter((id) => id !== connectionId)
+  }
+}
+
+/**
+ * Reads the folders and the files whose lines are open and not read yet:
+ * the entries of a folder, the columns of a file. A reading that fails
+ * closes its line, which reads again when it opens again.
+ *
+ * @param keys Keys of the open nodes.
+ * @param connectionId Only the lines of this connection; all if absent.
+ */
+function openFiles(keys: string[], connectionId?: number): void {
+  for (const key of keys) {
+    const target = filesKeyTarget(key)
+    if (target === null || (connectionId !== undefined && target.connectionId !== connectionId)) {
+      continue
+    }
+    const read = folderFiles.filesOf(target.connectionId)
+    const done = target.kind === 'dir' ? read?.folders[target.path] : read?.columns[target.path]
+    if (read !== undefined && read.root !== null && done === undefined && !readingFiles.has(key)) {
+      void readFiles(key, target)
+    }
+  }
+}
+
+/**
+ * Keys of the folders and the files being read.
+ */
+const readingFiles = new Set<string>()
+
+/**
+ * Reads the entries of a folder or the columns of a file whose line opened.
+ *
+ * @param key Key of its line.
+ * @param target Folder or file.
+ */
+async function readFiles(key: string, target: FilesKeyTarget): Promise<void> {
+  readingFiles.add(key)
+  try {
+    if (target.kind === 'dir') {
+      await folderFiles.loadFolder(target.connectionId, target.path, props.editorId)
+    } else {
+      await folderFiles.loadColumns(target.connectionId, target.path, props.editorId)
+    }
+  } catch (failure) {
+    failures.value[target.connectionId] = errorMessage(failure)
+    expandedKeys.value = expandedKeys.value.filter((open) => open !== key)
+  } finally {
+    readingFiles.delete(key)
   }
 }
 
@@ -491,6 +604,7 @@ function expand(keys: string[]): void {
       void load(connection.id, false)
     }
   }
+  openFiles(keys)
 }
 
 /**
@@ -538,12 +652,7 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
                 label: 'Attacher une base…',
                 icon: Plus,
                 disabled: sessionOf(node.connectionId) !== 'ready',
-                onSelect: () => {
-                  attachingRules.value =
-                    catalog.catalogOf(node.connectionId)?.source?.capabilities.files ?? null
-                  attachingMain.value = mainNameOf(node.connectionId)
-                  attaching.value = connection.name
-                },
+                onSelect: () => startAttaching(connection, ''),
               },
             ]
           : []),
@@ -565,8 +674,32 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
     case 'database':
       return connection === null ? null : databaseMenu(node, connection)
     default:
-      return null
+      return connection === null ? null : fileMenu(node, connection)
   }
+}
+
+/**
+ * Choices of the "⋮" menu of a database file of an allowed folder: attaches
+ * it to the editor's session, once it is ready on this source; `null` for
+ * another node, and for a source that attaches no database.
+ *
+ * @param node Node of the line.
+ * @param connection Connection of its source.
+ */
+function fileMenu(node: NavigatorNode, connection: ConnectionSummary): MenuItem[] | null {
+  const file = node.file
+  const attachments = catalog.catalogOf(node.connectionId)?.source?.capabilities.attachments
+  if (file?.format !== 'database' || attachments !== true) {
+    return null
+  }
+  return [
+    {
+      label: 'Attacher une base…',
+      icon: Plus,
+      disabled: sessionOf(node.connectionId) !== 'ready',
+      onSelect: () => startAttaching(connection, file.path),
+    },
+  ]
 }
 
 /**
@@ -725,6 +858,8 @@ function activate(node: NavigatorNode): void {
     emit('open-table', node.connectionId, node.namespace, node.table)
   } else if (node.index !== undefined) {
     emit('index-operations', node.connectionId, node.namespace, node.index.table, node.index.name)
+  } else if (node.file !== undefined && node.file.format !== 'database') {
+    emit('open-file', node.connectionId, node.file)
   }
 }
 
@@ -1011,6 +1146,7 @@ watch(() => visible.value.rows.length, retryScroll)
       v-model:source="attaching"
       :rules="attachingRules"
       :main="attachingMain"
+      :initial-location="attachingLocation"
       @attach="(schema, location, save) => emit('attach', schema, location, save)"
     />
     <connection-new-file-dialog

@@ -61,6 +61,7 @@ import ConsolePanel from '@/components/console/ConsolePanel.vue'
 import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import EditorTabBar from '@/components/editor/EditorTabBar.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
+import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
 import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
 import SplitGroup from './components/split/SplitGroup.vue'
@@ -416,6 +417,26 @@ async function openTable(
 }
 
 /**
+ * Shows the content of a file of an allowed folder chosen in the navigator
+ * of an editor, in that editor, as `openTable` does for a table.
+ *
+ * @param editorId Id of the editor.
+ * @param connectionId Id of the file's connection.
+ * @param file File to read.
+ */
+async function openFile(
+  editorId: number,
+  connectionId: number,
+  file: NavigatorFile,
+): Promise<void> {
+  try {
+    ;(await cellOn(editorId, connectionId))?.showFileWhenReady(file)
+  } catch (failure) {
+    report(failure)
+  }
+}
+
+/**
  * Writes the operations on an index chosen in the navigator of an editor, in
  * that editor, as `openTable` does for a table.
  *
@@ -558,6 +579,7 @@ function selectSource(editorId: number, connectionId: number): void {
                       (connectionId, namespace, table) =>
                         openTable(editor.id, connectionId, namespace, table)
                     "
+                    @open-file="(connectionId, file) => openFile(editor.id, connectionId, file)"
                     @index-operations="
                       (connectionId, namespace, table, index) =>
                         writeIndexOperations(editor.id, connectionId, namespace, table, index)

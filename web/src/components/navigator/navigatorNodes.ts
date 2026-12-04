@@ -5,19 +5,23 @@
  *
  * ```text
  * source (connexion)
- * └─ base             (un catalogue, puis ses schémas, pour DuckDB)
- *    ├─ Tables (n)     ── table ─┬─ Colonnes (n)
- *    │                           ├─ Index (n)
- *    │                           ├─ Clefs étrangères (n)
- *    │                           ├─ Références (n)
- *    │                           └─ Déclencheurs (n)
- *    ├─ Vues (n)       ── vue ─── Colonnes (n)
- *    ├─ Procédures (n)
- *    ├─ Fonctions (n)
- *    ├─ Événements (n)
- *    ├─ Séquences (n)  (DuckDB)
- *    ├─ Macros (n)     (DuckDB: macros et macros de table)
- *    └─ Types (n)      (DuckDB)
+ * ├─ base             (un catalogue, puis ses schémas, pour DuckDB)
+ * │  ├─ Tables (n)     ── table ─┬─ Colonnes (n)
+ * │  │                           ├─ Index (n)
+ * │  │                           ├─ Clefs étrangères (n)
+ * │  │                           ├─ Références (n)
+ * │  │                           └─ Déclencheurs (n)
+ * │  ├─ Vues (n)       ── vue ─── Colonnes (n)
+ * │  ├─ Procédures (n)
+ * │  ├─ Fonctions (n)
+ * │  ├─ Événements (n)
+ * │  ├─ Séquences (n)  (DuckDB)
+ * │  ├─ Macros (n)     (DuckDB: macros et macros de table)
+ * │  └─ Types (n)      (DuckDB)
+ * └─ Fichiers (n)     (DuckDB, SQLite: les dossiers autorisés, `fileNodes.ts`)
+ *    └─ dossier ─┬─ sous-dossier ── …
+ *                ├─ fichier ─── colonnes
+ *                └─ base (un fichier de base, sans enfants)
  * ```
  *
  * A source of two levels of namespaces (DuckDB) shows each catalog, then
@@ -40,6 +44,7 @@
 import type { Capabilities } from '@/api/generated/Capabilities'
 import type { ColumnInfo } from '@/api/generated/ColumnInfo'
 import type { Engine } from '@/api/generated/Engine'
+import type { FileFormat } from '@/api/generated/FileFormat'
 import type { Flavor } from '@/api/generated/Flavor'
 import type { ForeignKeyInfo } from '@/api/generated/ForeignKeyInfo'
 import type { IndexInfo } from '@/api/generated/IndexInfo'
@@ -197,6 +202,7 @@ export type EntryKind =
   | 'index'
   | 'foreign-key'
   | 'trigger'
+  | 'file'
   | 'loading'
 
 /**
@@ -233,6 +239,17 @@ export interface NavigatorNode extends Place {
    * or the button of its line): its table and its name.
    */
   index?: { table: string; name: string }
+  /**
+   * File of an allowed folder designated by the node, to read it (Ctrl+click
+   * or the button of its line) or, for a database, to attach it (its menu).
+   */
+  file?: NavigatorFile
+  /**
+   * Sign after the label, with its tooltip: what the node cannot do
+   * (`forbidden`, the files of a connection that lists no folder) or what
+   * its reading lacks (`missing`, an extension not loaded).
+   */
+  marker?: { kind: 'forbidden' | 'missing'; title: string; description: string }
   /**
    * Children.
    */
@@ -329,6 +346,25 @@ export interface NavigatorNode extends Place {
      */
     foreignKey: boolean
   }
+}
+
+/**
+ * File of an allowed folder, on its node.
+ */
+export interface NavigatorFile {
+  /**
+   * Absolute path of the file.
+   */
+  path: string
+  /**
+   * Its format, by the extension of its name.
+   */
+  format: FileFormat
+  /**
+   * Extension its engine lacks to read it, not loaded in the session;
+   * `null` if none.
+   */
+  missingExtension: string | null
 }
 
 /**
@@ -859,7 +895,7 @@ function folder(
  * @param parent Key of the parent node.
  * @param place Connection and database.
  */
-function loadingNode(parent: string, place: Place): NavigatorNode {
+export function loadingNode(parent: string, place: Place): NavigatorNode {
   return {
     key: `${parent}:loading`,
     label: 'chargement…',
@@ -879,7 +915,7 @@ function loadingNode(parent: string, place: Place): NavigatorNode {
  *
  * @param column Column.
  */
-function columnDetails(column: ColumnInfo): string {
+export function columnDetails(column: ColumnInfo): string {
   return [
     upperType(displayedType(column.column_type)),
     column.nullable ? 'NULL' : '',

@@ -10,7 +10,8 @@
   Open while a source waits for its database (`v-model:source`, its name);
   confirmed, it emits `attach` and closes. The names its engine takes (that
   of the main database, the reserved ones) are refused before the server
-  refuses them (`rules`).
+  refuses them (`rules`). Opened from a database file of an allowed folder,
+  its location is filled with the path of that file (`initialLocation`).
 -->
 <script setup lang="ts">
 import { FileCheck, MemoryStick } from '@lucide/vue'
@@ -63,6 +64,11 @@ const props = defineProps<{
    * Name of the main database of the session, as its engine gives it.
    */
   main: string
+  /**
+   * Location the window opens with, that of a database file chosen in the
+   * navigator; empty otherwise.
+   */
+  initialLocation?: string
 }>()
 
 const emit = defineEmits<{
@@ -88,11 +94,11 @@ const alias = ref('')
  */
 const location = ref('')
 
-// Each opening starts from empty fields.
+// Each opening starts from empty fields, the location given aside.
 watch(source, () => {
   origin.value = 'existing'
   alias.value = ''
-  location.value = ''
+  location.value = props.initialLocation ?? ''
 })
 
 /**
