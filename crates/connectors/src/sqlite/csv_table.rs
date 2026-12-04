@@ -5,7 +5,7 @@
 //! Adapted from the module `csvtab` of rusqlite 0.43.0
 //! (<https://github.com/rusqlite/rusqlite>, `src/vtab/csvtab.rs`, licence
 //! MIT, Copyright (c) 2014 The rusqlite developers), itself a port of the
-//! extension `csv` of SQLite. Two changes:
+//! extension `csv` of SQLite. Its changes:
 //!
 //! - the path of the file is checked against what the session reaches
 //!   (`Reach`) each time a table opens: when it is created, and when a
@@ -18,7 +18,10 @@
 //!   header, the others `cN`, where rusqlite failed with "no column
 //!   specified";
 //! - a parameter `flexible = no`, which refuses the rows of another width
-//!   than the table (below).
+//!   than the table (below);
+//! - a tab written `\t` for `delimiter` and `quote`, which the reading of a
+//!   TSV file from the navigator writes, where SQLite took a tab typed as
+//!   it is.
 //!
 //! The alternative, a check of the text of `CREATE VIRTUAL TABLE` by Prisme
 //! with the module of rusqlite as it is, left the tables kept in a file
@@ -33,7 +36,8 @@
 //! - `columns`: number of columns, from 1;
 //! - `schema`: a `CREATE TABLE` that names and types the columns (their
 //!   values stay texts);
-//! - `delimiter`: separator of the values, one byte (`,` by default);
+//! - `delimiter`: separator of the values, one byte (`,` by default), or
+//!   `\t` for a tab;
 //! - `quote`: quote of the values, one byte (`"` by default), `0` for none;
 //! - `flexible`: are rows of another width than the table read (`yes` by
 //!   default, as SQLite; same values as `header`)?
@@ -121,12 +125,13 @@ impl CsvTable {
             .map_err(|error| csv_error(&error))
     }
 
-    /// The byte of a parameter of one character, `None` otherwise.
+    /// The byte of a parameter of one character, or a tab written `\t`;
+    /// `None` otherwise.
     fn parse_byte(arg: &str) -> Option<u8> {
-        if arg.len() == 1 {
-            arg.bytes().next()
-        } else {
-            None
+        match arg {
+            "\\t" => Some(b'\t'),
+            _ if arg.len() == 1 => arg.bytes().next(),
+            _ => None,
         }
     }
 }
@@ -641,6 +646,7 @@ mod tests {
         assert_eq!(read(b"a;b\n1;2\n", ", delimiter = ';'"), both);
         assert_eq!(read(b"a|b\n1|2\n", ", delimiter = |"), both);
         assert_eq!(read(b"a\tb\n1\t2\n", ", delimiter = '\t'"), both);
+        assert_eq!(read(b"a\tb\n1\t2\n", r", delimiter = '\t'"), both);
         assert_eq!(
             read(b"a,b\n'1,5',x\n", ", quote = ''''"),
             (names(&["a", "b"]), vec![texts(&["1,5", "x"])])
