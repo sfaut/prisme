@@ -26,7 +26,6 @@ use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, PRIMARY,
     TableDetails, TableDetailsBuilder, TriggerInfo, mark_index_keys,
 };
-use crate::columns::Cell;
 use crate::files::BlockingCatalog;
 
 /// Catalogs of the system: that of the functions and types of DuckDB, and
