@@ -197,7 +197,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Literals of the structures, lists and maps in the CTE of a result, and in the `IN` clause of a selection: `CAST('[1, 2]' AS INTEGER[])`, with the type of their column; unions and variants stay strings (`docs/SQL-COMPARISON.md`, section 7)
 - ✅ Navigator: each catalog (its location, the menu of its database), then its schemas, always both; `USE` of a catalog or a schema; the path of the namespace in the content query of a table and the operations on an index
 - ✅ Import of a remote database into a local file from the form of a connection (decision 35): **Importer…** beside the location of a remote database saved and unchanged, the new file asked in the window shared with the copy of a database in memory (`ConnectionNewFileDialog`), the location of the input changed once downloaded
-- ⬜ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41)
+- ✅ Preferences: time zone of the sessions and text of a `TIMESTAMPTZ` (decision 41): list "Dates et heures" of the section "Requêtes", the names of zones the browser knows offered while typing (`Intl.supportedValuesOf`), empty for that of the system
 - ✅ Allowed folders in the form of a connection (decision 43), for DuckDB and SQLite
 - ✅ Sequences, macros and types in the catalog of the connector, with their `ObjectKind`, their folders and their icons in the navigator (decision 19)
 - ✅ Icons of the new families of types in the grid: `SquareCheck` boolean, `Fingerprint` UUID, `Timer` interval, `Brackets` list, `Package` structure, `BookKey` map, `Split` union, `Variable` variant, none shared with another meaning

@@ -221,6 +221,25 @@ describe('delay between two computations of the Pivoteur', () => {
 })
 
 describe('reading of the remote databases', () => {
+  it('shows the saved time zone and offers the known ones, then saves the one typed', async () => {
+    await openWindow({ ...SAVED, time_zone: 'Europe/Paris', zoned_text: 'utc' })
+    await showSection('Requêtes')
+
+    const zone = find<HTMLInputElement>('#preferences-time-zone')
+    expect(zone.value).toBe('Europe/Paris')
+    const offered = [...document.querySelectorAll('#preferences-time-zones option')].map(
+      (option) => (option as HTMLOptionElement).value,
+    )
+    expect(offered).toContain('America/New_York')
+
+    type(zone, '  America/New_York ')
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ time_zone: 'America/New_York', zoned_text: 'utc' }),
+    )
+  })
+
   it('shows the saved limits, then saves those typed', async () => {
     await openWindow({ ...SAVED, remote_max_mebibytes: 2048 })
     await showSection('Bases distantes')
