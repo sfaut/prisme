@@ -353,6 +353,28 @@ pub enum ErrorDetail {
         /// Message of the system.
         cause: String,
     },
+    /// A path of the files of the navigator outside the allowed folders of
+    /// its connection, or on a connection that lists none (switch off).
+    #[error("path {path}: outside the allowed folders of the connection")]
+    OutsideAllowedFolders {
+        /// Path refused.
+        path: String,
+    },
+    /// A folder of the files of the navigator that cannot be read.
+    #[error("folder {path}: {cause}")]
+    FolderUnreadable {
+        /// Path of the folder.
+        path: String,
+        /// Message of the system.
+        cause: String,
+    },
+    /// A file whose columns are asked, of a format its engine does not read
+    /// as a table (a database, which it attaches).
+    #[error("file {path}: not read by the engine of the connection")]
+    FileNotRead {
+        /// Path of the file.
+        path: String,
+    },
     /// The file of an export is no longer in the exports folder.
     #[error("export file missing from the exports folder: {file}")]
     ExportFileMissing {

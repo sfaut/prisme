@@ -366,5 +366,11 @@ export function describe(detail: ErrorDetail): string {
       return `Fichier d’export non créé, non écrit ou non supprimé : il est peut-être ouvert dans un autre programme.\n\n${quoted('Le système a signalé', detail.cause)}`
     case 'export_file_missing':
       return `Fichier d’export absent du dossier des exports (${detail.file}) : il a été supprimé ou déplacé hors de Prisme.`
+    case 'outside_allowed_folders':
+      return `Chemin hors des dossiers autorisés de la connexion : ${detail.path}.`
+    case 'folder_unreadable':
+      return `Dossier illisible (${detail.path}).\n\n${quoted('Le système a signalé', detail.cause)}`
+    case 'file_not_read':
+      return `Fichier que le moteur de la connexion ne lit pas comme une table : ${detail.path}.`
   }
 }

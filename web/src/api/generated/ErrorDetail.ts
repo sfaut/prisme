@@ -273,6 +273,31 @@ export type ErrorDetail =
     cause: string;
   }
   | {
+    "code": "outside_allowed_folders";
+    /**
+     * Path refused.
+     */
+    path: string;
+  }
+  | {
+    "code": "folder_unreadable";
+    /**
+     * Path of the folder.
+     */
+    path: string;
+    /**
+     * Message of the system.
+     */
+    cause: string;
+  }
+  | {
+    "code": "file_not_read";
+    /**
+     * Path of the file.
+     */
+    path: string;
+  }
+  | {
     "code": "export_file_missing";
     /**
      * Name of the file in the exports folder.

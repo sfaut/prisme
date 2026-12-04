@@ -49,6 +49,8 @@ use crate::connections::{self, ConnectionsError};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
 
+mod folder_files;
+
 /// Number of messages waiting to be sent beyond which reading waits.
 const BUFFER: usize = 16;
 
@@ -94,7 +96,9 @@ struct CatalogQuery {
 
 /// Routes of the navigator, to merge into the API router.
 pub fn routes() -> Router<AppState> {
-    Router::new().route("/api/connections/{id}/catalog", get(stream_catalog))
+    Router::new()
+        .route("/api/connections/{id}/catalog", get(stream_catalog))
+        .merge(folder_files::routes())
 }
 
 /// `GET /api/connections/{id}/catalog`: stream of the server's catalog.
