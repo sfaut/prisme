@@ -18,9 +18,14 @@
 //! Every instance belongs to the one environment of the process. The
 //! registry keeps only a weak reference to each instance: an instance lives
 //! while a session holds it, and the library closes its databases with it.
+//!
+//! The sessions of an instance restrict it one at a time (`Shared::
+//! restriction`): two sessions opened together would both find its external
+//! access on, and the second would set its folders once the first had
+//! turned it off, which DuckDB refuses.
 
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex, PoisonError, Weak};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
 
 use duckdb_neo::Result;
 use duckdb_neo::connection::Connection;
@@ -42,8 +47,35 @@ struct Key {
     read_only: bool,
 }
 
+/// An instance shared by the sessions of its key.
+pub(super) struct Shared {
+    /// The instance.
+    pub(super) instance: Instance,
+    /// Held by the session that restricts the instance, from the reading of
+    /// its external access to its last setting.
+    restriction: Mutex<()>,
+}
+
+impl Shared {
+    /// Shares `instance`.
+    pub(super) fn new(instance: Instance) -> Self {
+        Self {
+            instance,
+            restriction: Mutex::new(()),
+        }
+    }
+
+    /// Waits for the sessions restricting the instance, then holds its
+    /// restriction until the guard is dropped.
+    pub(super) fn restriction(&self) -> MutexGuard<'_, ()> {
+        self.restriction
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 /// Instances open, by key.
-static INSTANCES: LazyLock<Mutex<HashMap<Key, Weak<Instance>>>> =
+static INSTANCES: LazyLock<Mutex<HashMap<Key, Weak<Shared>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// The environment of the process.
@@ -67,7 +99,7 @@ pub(super) fn connect(
     key: &str,
     read_only: bool,
     open: impl FnOnce(&Environment) -> Result<Instance>,
-) -> Result<(Arc<Instance>, Connection)> {
+) -> Result<(Arc<Shared>, Connection)> {
     let key = Key {
         session: key.to_string(),
         read_only,
@@ -77,12 +109,12 @@ pub(super) fn connect(
     let instance = match instances.get(&key).and_then(Weak::upgrade) {
         Some(instance) => instance,
         None => {
-            let instance = Arc::new(open(environment()?)?);
+            let instance = Arc::new(Shared::new(open(environment()?)?));
             instances.insert(key, Arc::downgrade(&instance));
             instance
         }
     };
-    let connection = instance.connect()?;
+    let connection = instance.instance.connect()?;
     Ok((instance, connection))
 }
 

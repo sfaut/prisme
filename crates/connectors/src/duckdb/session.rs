@@ -12,9 +12,9 @@ use std::sync::Arc;
 
 use duckdb_neo::connection::{Connection, InterruptHandle};
 use duckdb_neo::error::DuckDBError;
-use duckdb_neo::instance::Instance;
 
 use super::failure::cause;
+use super::instances::Shared;
 use super::outcome::Ending;
 use super::progress::DuckdbProgress;
 use super::statement;
@@ -30,7 +30,7 @@ pub struct DuckdbConnection {
     pub(super) connection: Connection,
     /// Its instance, shared with the other sessions of its key, held
     /// alive while the connection is.
-    pub(super) _instance: Arc<Instance>,
+    pub(super) instance: Arc<Shared>,
     /// Name of the catalog of the main database.
     pub(super) main: String,
     /// How its timestamps with time zone are written.
@@ -119,15 +119,15 @@ mod tests {
     use super::*;
 
     fn session() -> DuckdbConnection {
-        let instance = Arc::new(
+        let instance = Arc::new(Shared::new(
             Environment::new()
                 .unwrap()
                 .open(StorageLocation::InMemory)
                 .unwrap(),
-        );
+        ));
         DuckdbConnection {
-            connection: instance.connect().unwrap(),
-            _instance: instance,
+            connection: instance.instance.connect().unwrap(),
+            instance,
             main: "memory".to_string(),
             zoned_text: ZonedText::Session,
         }

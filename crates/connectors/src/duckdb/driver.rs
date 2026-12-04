@@ -118,7 +118,7 @@ impl FileEngine for DuckdbFiles {
         }
         Ok(DuckdbConnection {
             connection,
-            _instance: instance,
+            instance,
             main: name,
             zoned_text: options.zoned_text,
         })
@@ -564,6 +564,21 @@ mod tests {
             !root.path().join("extensions").exists(),
             "nothing installed"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn restricts_a_shared_instance_once_when_its_sessions_open_together() {
+        for _ in 0..10 {
+            let root = tempfile::tempdir().unwrap();
+            let target = restricted(root.path(), false);
+            let opened = futures_util::future::join_all(
+                (0..4).map(|_| DRIVER.open(&target, OpenOptions::default())),
+            )
+            .await;
+            for session in opened {
+                session.unwrap().close().await;
+            }
+        }
     }
 
     #[tokio::test]

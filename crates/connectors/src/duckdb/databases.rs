@@ -15,6 +15,7 @@
 //! `COPY FROM DATABASE`, then detaching it (decision 22).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use duckdb_neo::environment::{Environment, StorageLocation};
 use duckdb_neo::instance::{AttachBuilder, Instance, InstanceBuilder};
@@ -327,6 +328,8 @@ impl FileDatabases for DuckdbConnection {
         let Some(folders) = &access.allowed_folders else {
             return Ok(());
         };
+        let instance = Arc::clone(&self.instance);
+        let _restricting = instance.restriction();
         let open = texts(
             &self.connection,
             "SELECT current_setting('enable_external_access')",
@@ -397,16 +400,15 @@ impl FileDatabases for DuckdbConnection {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use duckdb_neo::Parameters;
 
+    use super::super::instances::Shared;
     use super::*;
 
     #[test]
     fn copies_a_database_into_a_new_file() {
         let environment = Environment::new().unwrap();
-        let instance = Arc::new(
+        let instance = Arc::new(Shared::new(
             open_instance(
                 &environment,
                 &Local::Memory,
@@ -415,10 +417,10 @@ mod tests {
                 &FilesAccess::default(),
             )
             .unwrap(),
-        );
+        ));
         let session = DuckdbConnection {
-            connection: instance.connect().unwrap(),
-            _instance: instance,
+            connection: instance.instance.connect().unwrap(),
+            instance,
             main: MEMORY.to_string(),
             zoned_text: crate::api::ZonedText::Session,
         };
