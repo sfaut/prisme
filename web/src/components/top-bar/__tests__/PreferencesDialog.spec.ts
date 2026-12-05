@@ -20,6 +20,7 @@ const SAVED: Settings = {
   closed_editors_retention_days: 1,
   qualified_names: ['drop_table', 'truncate_table'],
   indent_size: 4,
+  editor_save_ms: 1000,
   concat_max_bytes: 1000,
   pivot_refresh_ms: 1000,
   remote_connect_timeout_seconds: 10,
@@ -198,6 +199,24 @@ describe('longest text of a GROUP_CONCAT', () => {
 
     expect(settingsApi.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ concat_max_bytes: 4000 }),
+    )
+  })
+})
+
+describe('delay before the save of the text of an editor', () => {
+  it('shows the saved delay in seconds, then saves the one typed in milliseconds', async () => {
+    await openWindow({ ...SAVED, editor_save_ms: 2500 })
+    await showSection('Éditeur SQL')
+
+    const field = find<HTMLInputElement>('#preferences-save')
+    expect(field.value).toBe('2.5')
+    expect([field.min, field.max, field.step]).toEqual(['0.1', '10', '0.1'])
+
+    type(field, '0.4')
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ editor_save_ms: 400 }),
     )
   })
 })

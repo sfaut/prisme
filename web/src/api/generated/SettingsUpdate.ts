@@ -41,6 +41,11 @@ export type SettingsUpdate = {
    */
   indent_size: number;
   /**
+   * New delay before the save of the text of an SQL editor, in
+   * milliseconds (`EDITOR_SAVE_MS`).
+   */
+  editor_save_ms: number;
+  /**
    * New longest text of a `GROUP_CONCAT`, in bytes (`CONCAT_MAX_BYTES`).
    */
   concat_max_bytes: number;

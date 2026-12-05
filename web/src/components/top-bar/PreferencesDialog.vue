@@ -18,8 +18,9 @@
     kind (greyed out while the sessions are read-only: the database would
     refuse them). Their labels name no engine; the tooltips name those a
     switch concerns.
-  - Éditeur SQL: the indentation, in spaces, and the days a closed editor
-    stays reopenable before its purge.
+  - Éditeur SQL: the indentation, in spaces, the delay between the last
+    change of the text and its save, in seconds (saved in milliseconds), and
+    the days a closed editor stays reopenable before its purge.
   - Pivoteur: the longest text of a `GROUP_CONCAT`, in bytes, and the
     shortest delay between two computations during the reception of the
     rows, in seconds (saved in milliseconds).
@@ -46,6 +47,7 @@ import { useSettingsStore } from '@/stores/settings'
 import PreferencesQualifiedNames from './PreferencesQualifiedNames.vue'
 import PreferencesWrites from './PreferencesWrites.vue'
 import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
+import { DEFAULT_SAVE_DELAY_MS } from '@/stores/editors'
 import { DEFAULT_REFRESH_MS } from '@/components/pivot/pivotClient'
 import { DEFAULT_CONCAT_MAX_BYTES } from '@/components/pivot/pivotEngine'
 import UiAlert from '@/components/ui/UiAlert.vue'
@@ -169,6 +171,15 @@ const INDENT_MIN = 1
 const INDENT_MAX = 8
 
 /**
+ * Bounds of the delay before the save of the text of an editor, in seconds,
+ * and the step of its input: the server checks the same bounds, in
+ * milliseconds.
+ */
+const SAVE_MIN_SECONDS = 0.1
+const SAVE_MAX_SECONDS = 10
+const SAVE_STEP_SECONDS = 0.1
+
+/**
  * Bounds of the longest text of a `GROUP_CONCAT`, in bytes: the server checks the same.
  */
 const CONCAT_MIN = 100
@@ -223,8 +234,8 @@ const WRITE_KIND_COUNT = Object.keys(WRITE_KIND_STATEMENTS).length
 /**
  * Current input of the settings: the row limit, the read-only mode, the
  * allowed writes, the indentation, the longest text of a `GROUP_CONCAT` and
- * the retentions; the delay of the Pivoteur is typed in seconds
- * (`refreshSeconds`).
+ * the retentions; the delay before the save of the text and that of the
+ * Pivoteur are typed in seconds (`saveSeconds`, `refreshSeconds`).
  */
 const form = reactive({
   row_limit: DEFAULT_ROW_LIMIT,
@@ -243,6 +254,12 @@ const form = reactive({
   time_zone: '',
   zoned_text: 'session' as ZonedText,
 })
+
+/**
+ * Delay between the last change of the text of an editor and its save, as
+ * typed, in seconds.
+ */
+const saveSeconds = ref(DEFAULT_SAVE_DELAY_MS / 1000)
 
 /**
  * Shortest delay between two computations of the Pivoteur during the
@@ -317,6 +334,7 @@ watch(open, async (isOpen) => {
   form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
   form.time_zone = settings.settings?.time_zone ?? ''
   form.zoned_text = settings.settings?.zoned_text ?? 'session'
+  saveSeconds.value = (settings.settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS) / 1000
   refreshSeconds.value = (settings.settings?.pivot_refresh_ms ?? DEFAULT_REFRESH_MS) / 1000
 })
 
@@ -332,6 +350,7 @@ async function save(): Promise<void> {
       time_zone: form.time_zone.trim(),
       allowed_writes: [...form.allowed_writes],
       qualified_names: [...form.qualified_names],
+      editor_save_ms: Math.round(saveSeconds.value * 1000),
       pivot_refresh_ms: Math.round(refreshSeconds.value * 1000),
     })
     open.value = false
@@ -489,6 +508,23 @@ async function save(): Promise<void> {
                 class="w-27"
               />
               <span class="w-18 text-fg-secondary">espaces</span>
+            </ui-setting-row>
+            <ui-setting-row
+              label="Enregistrement du texte"
+              description="Délai entre la dernière modification du texte et son enregistrement. De 0,1 à 10 secondes."
+              for="preferences-save"
+            >
+              <ui-input
+                id="preferences-save"
+                v-model="saveSeconds"
+                type="number"
+                :min="SAVE_MIN_SECONDS"
+                :max="SAVE_MAX_SECONDS"
+                :step="SAVE_STEP_SECONDS"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">secondes</span>
             </ui-setting-row>
             <ui-setting-row
               label="Purge des éditeurs fermés"

@@ -50,6 +50,9 @@ pub enum Field {
     ClosedEditorsRetentionDays,
     /// Spaces of an indentation level in the SQL editor.
     IndentSize,
+    /// Delay between the last change of the text of an SQL editor and its
+    /// save, in milliseconds.
+    EditorSaveMs,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes.
     ConcatMaxBytes,
     /// Shortest delay between two computations of the Pivoteur during the

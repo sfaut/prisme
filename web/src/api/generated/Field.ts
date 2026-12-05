@@ -17,6 +17,7 @@ export type Field =
   | "debug_retention_days"
   | "closed_editors_retention_days"
   | "indent_size"
+  | "editor_save_ms"
   | "concat_max_bytes"
   | "pivot_refresh_ms"
   | "remote_connect_timeout_seconds"

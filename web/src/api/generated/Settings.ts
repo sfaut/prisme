@@ -48,6 +48,11 @@ export type Settings = {
    */
   indent_size: number;
   /**
+   * Delay between the last change of the text of an SQL editor and its
+   * save, in milliseconds, 1000 by default.
+   */
+  editor_save_ms: number;
+  /**
    * Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes of UTF-8,
    * 1000 by default.
    */

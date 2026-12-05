@@ -103,6 +103,7 @@ impl From<SettingsError> for ApiError {
             SettingsError::InvalidRowLimit(_)
             | SettingsError::RetentionOutOfRange { .. }
             | SettingsError::IndentSizeOutOfRange
+            | SettingsError::EditorSaveMsOutOfRange
             | SettingsError::ConcatMaxBytesOutOfRange
             | SettingsError::PivotRefreshMsOutOfRange
             | SettingsError::RemoteOutOfRange { .. }

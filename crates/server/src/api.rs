@@ -1164,6 +1164,7 @@ mod tests {
         assert_eq!(settings["debug_retention_days"], 30);
         assert_eq!(settings["closed_editors_retention_days"], 1);
         assert_eq!(settings["indent_size"], 4);
+        assert_eq!(settings["editor_save_ms"], 1000);
         assert_eq!(settings["concat_max_bytes"], 1000);
         assert_eq!(settings["pivot_refresh_ms"], 1000);
         assert_eq!(settings["remote_max_mebibytes"], 1024);
@@ -1178,6 +1179,7 @@ mod tests {
                 "debug_retention_days": 7,
                 "closed_editors_retention_days": 3,
                 "indent_size": 2,
+                "editor_save_ms": 1500,
                 "concat_max_bytes": 4000,
                 "pivot_refresh_ms": 2500,
                 "remote_connect_timeout_seconds": 10,
@@ -1204,6 +1206,7 @@ mod tests {
         assert_eq!(settings["debug_retention_days"], 7);
         assert_eq!(settings["closed_editors_retention_days"], 3);
         assert_eq!(settings["indent_size"], 2);
+        assert_eq!(settings["editor_save_ms"], 1500);
         assert_eq!(settings["concat_max_bytes"], 4000);
         assert_eq!(settings["pivot_refresh_ms"], 2500);
 
@@ -1222,6 +1225,10 @@ mod tests {
         let mut fast = update(1000, 90);
         fast["pivot_refresh_ms"] = json!(199);
         let (status, _) = send(&app, "PUT", "/api/settings", Some(fast)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let mut hasty = update(1000, 90);
+        hasty["editor_save_ms"] = json!(99);
+        let (status, _) = send(&app, "PUT", "/api/settings", Some(hasty)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let mut patient = update(1000, 90);
         patient["remote_connect_timeout_seconds"] = json!(301);

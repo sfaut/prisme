@@ -1,7 +1,8 @@
 /**
  * Settings of the user: default row limit and allowed choices, read-only
  * mode of the query sessions and the writes they allow, retention of the
- * console, indentation of the SQL editor, longest text of a `GROUP_CONCAT`
+ * console, indentation of the SQL editor and delay before the save of its
+ * text, longest text of a `GROUP_CONCAT`
  * of the Pivoteur, reading of the remote databases.
  */
 
@@ -46,6 +47,7 @@ export const useSettingsStore = defineStore('settings', () => {
       debug_retention_days: current.debug_retention_days,
       closed_editors_retention_days: current.closed_editors_retention_days,
       indent_size: current.indent_size,
+      editor_save_ms: current.editor_save_ms,
       concat_max_bytes: current.concat_max_bytes,
       pivot_refresh_ms: current.pivot_refresh_ms,
       remote_connect_timeout_seconds: current.remote_connect_timeout_seconds,

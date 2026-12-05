@@ -1,8 +1,10 @@
 /**
  * Open SQL editors (tabs at the top of the screen) and active editor.
  *
- * Everything is saved on the server side: the text as it is typed (with a
- * delay), the name, the connection and the order as soon as they change. When
+ * Everything is saved on the server side: the text as it is typed, after the
+ * delay of the settings of the user (`editor_save_ms`, 1 s by default) since
+ * the last change, the name, the connection and the order as soon as they
+ * change. When
  * the page opens, the editors come back (each editor view reads its saved result
  * tabs again); the active editor is remembered in the browser. There is
  * always at least one open editor.
@@ -19,6 +21,7 @@ import { clearPending, markPending } from '@/api/sync'
 import type { BatchProgress } from '@/api/querySession'
 import { useExplorerStore } from '@/stores/explorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
+import { useSettingsStore } from '@/stores/settings'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
 import {
@@ -56,9 +59,10 @@ export interface EditorEntry {
 }
 
 /**
- * Delay between the last keystroke and saving the text, in milliseconds.
+ * Delay between the last change of the text and its save, in milliseconds,
+ * until the settings of the user are read: the default of the server.
  */
-const SAVE_DELAY = 500
+export const DEFAULT_SAVE_DELAY_MS = 1000
 
 /**
  * Name of an editor's pending text save, for the synchronisation state.
@@ -225,7 +229,8 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Changes the text of an editor; it is saved shortly after the last keystroke.
+   * Changes the text of an editor; it is saved once the delay of the
+   * settings has passed since the last change.
    *
    * @param id Id of the editor.
    * @param sql New text.
@@ -245,7 +250,7 @@ export const useEditorsStore = defineStore('editors', () => {
           save(id).catch(() => {
             // The failure shows in the synchronisation state (`syncState`).
           }),
-        SAVE_DELAY,
+        useSettingsStore().settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS,
       ),
     )
   }
