@@ -281,7 +281,7 @@ How it behaves:
 Columns show, on three aligned columns: a symbol, the name, then the type, nullability and `AUTO_INCREMENT`.
 
 - A **key** marks the primary key, a **hash** marks foreign keys.
-- Indexed columns are in **bold**. Indexes show `PRIMARY KEY` or `UNIQUE`.
+- Indexed columns are in **bold**. Indexes show `PRIMARY KEY` or `UNIQUE`, and these are in **bold** too.
 - Long labels are shortened (…); hover to read them in full.
 
 **Files** (DuckDB and SQLite). Under the databases of the source, the folder **Fichiers** (Files) lists its [allowed folders](#sqlite-databases), then their subfolders and the files its engine reads, each with its size: Parquet, CSV, TSV, JSON and Excel for DuckDB, CSV and TSV for SQLite, and the database files (`.duckdb`, `.db`, `.sqlite`…). With **Dossiers autorisés** off, the folder shows a forbidden sign, its tooltip recalling that the queries reach every file.
