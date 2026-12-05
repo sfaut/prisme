@@ -203,6 +203,7 @@ export type EntryKind =
   | 'foreign-key'
   | 'trigger'
   | 'file'
+  | 'extension'
   | 'loading'
 
 /**
@@ -246,10 +247,17 @@ export interface NavigatorNode extends Place {
   file?: NavigatorFile
   /**
    * Sign after the label, with its tooltip: what the node cannot do
-   * (`forbidden`, the files of a connection that lists no folder) or what
-   * its reading lacks (`missing`, an extension not loaded).
+   * (`forbidden`, the files of a connection that lists no folder), what
+   * its reading lacks (`missing`, an extension not loaded), or its state
+   * (`loaded`, an extension loaded).
    */
-  marker?: { kind: 'forbidden' | 'missing'; title: string; description: string }
+  marker?: { kind: 'forbidden' | 'missing' | 'loaded'; title: string; description: string }
+  /**
+   * For an extension of the engine: is it only available (shown greyed),
+   * and the statement that makes it usable (`INSTALL x`, `LOAD x`), `null`
+   * if none.
+   */
+  extension?: { available: boolean; statement: string | null }
   /**
    * Children.
    */

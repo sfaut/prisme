@@ -233,10 +233,10 @@ Each one proposed and validated on its own before it starts.
     - ✅ Server: listing of a folder of a connection, neutral, its allowed folders at the root with the extensions its engine lacks, a path outside them refused, the format of each file; the columns of a file (`crates/server/src/navigator/folder_files.rs`, routes `/api/connections/{id}/files`)
     - ✅ Interface: folder **Fichiers** (forbidden sign with the switch off), folders and files with their sizes, columns of a file, reading written by the page as that of a table (Excel marked while `excel` is not loaded, decision 52), **Attacher une base…** filled; checked on screen in light and dark
 - ⬜ Export of a result as Parquet: postponed on 2026-12-05, its questions gathered in `docs/IDEAS-PARQUET.md`; a session writes Parquet by hand meanwhile (`COPY ... TO ... (FORMAT parquet)`)
-- ⬜ Extensions in the navigator (decisions 53 and 54; validated on 2026-12-05):
+- ✅ Extensions in the navigator (decisions 53 and 54; validated on 2026-12-05):
     - ✅ Contract: the extensions of an engine (`ExtensionReader`, `ExtensionInfo`, `Capabilities::extensions`), read by DuckDB, kept at the restriction of an instance (the version of a built-in extension is empty in the library of Prisme); contract test `lists_the_extensions`
     - ✅ Server: route `/api/connections/{id}/extensions` (`crates/server/src/navigator/extensions.rs`), 404 for an engine without extensions
-    - ⬜ Interface: folder **Extensions (n)**, the state and version of each one, the gesture `INSTALL` / `LOAD`; checked on screen in light and dark
+    - ✅ Interface: folder **Extensions (n)**, the state and version of each one, the gesture `INSTALL` / `LOAD` (`extensionNodes.ts`, `extensions` store); checked on screen in light and dark
 - ⬜ Settings (`duckdb_settings()`)
 - ⬜ Secrets saved, encrypted (rule 7 of `CLAUDE.md`)
 - ⬜ `SUMMARIZE` from the navigator

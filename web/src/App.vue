@@ -437,6 +437,26 @@ async function openFile(
 }
 
 /**
+ * Runs statements written by the navigator of an editor (`INSTALL x`,
+ * `LOAD x`), appended to that editor, as `openTable` does for a table.
+ *
+ * @param editorId Id of the editor.
+ * @param connectionId Id of the connection.
+ * @param statements Statements, in their order, without their separator.
+ */
+async function runStatements(
+  editorId: number,
+  connectionId: number,
+  statements: string[],
+): Promise<void> {
+  try {
+    ;(await cellOn(editorId, connectionId))?.appendAndRunWhenReady(statements)
+  } catch (failure) {
+    report(failure)
+  }
+}
+
+/**
  * Writes the operations on an index chosen in the navigator of an editor, in
  * that editor, as `openTable` does for a table.
  *
@@ -580,6 +600,10 @@ function selectSource(editorId: number, connectionId: number): void {
                         openTable(editor.id, connectionId, namespace, table)
                     "
                     @open-file="(connectionId, file) => openFile(editor.id, connectionId, file)"
+                    @run-statements="
+                      (connectionId, statements) =>
+                        runStatements(editor.id, connectionId, statements)
+                    "
                     @index-operations="
                       (connectionId, namespace, table, index) =>
                         writeIndexOperations(editor.id, connectionId, namespace, table, index)

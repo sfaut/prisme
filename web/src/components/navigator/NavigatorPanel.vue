@@ -79,6 +79,12 @@
   its line: emits `open-file`); a database file has "Attacher une base…" in
   its "⋮" menu, the window filled with its path.
 
+  A source whose engine has extensions (DuckDB) ends with a folder
+  **Extensions** (`extensionNodes.ts`), read with its catalog (`extensions`
+  store): every extension the engine knows, those installed first, the
+  others greyed. Acting on one (Ctrl+click, Enter, the button of its line)
+  writes and runs `INSTALL` or `LOAD` (emits `run-statements`).
+
   On hovering a database of a source that attaches databases (SQLite), a
   "⋮" menu acts on the editor's session on that source, once it is ready:
   "Enregistrer dans un fichier…" copies a database in memory into a new
@@ -140,6 +146,7 @@ import { cssPixels } from '@/utils/cssLength'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { notify } from '@/components/ui/toasts'
+import { useExtensionsStore } from '@/stores/extensions'
 import { useFolderFilesStore } from '@/stores/folderFiles'
 import { useNavigatorStore } from '@/stores/navigator'
 
@@ -149,6 +156,7 @@ import ConnectionNewFileDialog from '@/components/connections/ConnectionNewFileD
 import ConnectionRemoveDialog from '@/components/connections/ConnectionRemoveDialog.vue'
 import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
+import { extensionsFolder } from './extensionNodes'
 import { type FilesKeyTarget, filesFolder, filesKeyTarget } from './fileNodes'
 import {
   type DatabaseLocations,
@@ -204,6 +212,11 @@ const emit = defineEmits<{
    */
   'open-file': [connectionId: number, file: NavigatorFile]
   /**
+   * The user wants to run statements written by the navigator
+   * (`INSTALL x`, `LOAD x`).
+   */
+  'run-statements': [connectionId: number, statements: string[]]
+  /**
    * The user wants to write the operations on an index.
    */
   'index-operations': [connectionId: number, namespace: Namespace, table: string, index: string]
@@ -238,6 +251,7 @@ const emit = defineEmits<{
 
 const catalog = useCatalogStore()
 const folderFiles = useFolderFilesStore()
+const extensions = useExtensionsStore()
 const connections = useConnectionsStore()
 const navigatorStore = useNavigatorStore()
 
@@ -443,7 +457,7 @@ const nodes = computed(() => {
         }
       }),
       new Set(tree.tables_by_rows),
-    ).map(withFiles)
+    ).map(withEngineFolders)
   }
   return built
 })
@@ -459,17 +473,30 @@ function readsFiles(connectionId: number): boolean {
 }
 
 /**
- * Node of a source, its folder **Fichiers** after its databases when its
- * engine reads files.
+ * Does the engine of a source have extensions, as its catalog tells?
+ *
+ * @param connectionId Id of the source's connection.
+ */
+function hasExtensions(connectionId: number): boolean {
+  return catalog.catalogOf(connectionId)?.source?.capabilities.extensions ?? false
+}
+
+/**
+ * Node of a source, after its databases its folder **Fichiers** when its
+ * engine reads files, then its folder **Extensions** when its engine has
+ * extensions.
  *
  * @param node Node of a source.
  */
-function withFiles(node: NavigatorNode): NavigatorNode {
-  if (!readsFiles(node.connectionId)) {
-    return node
+function withEngineFolders(node: NavigatorNode): NavigatorNode {
+  const folders: NavigatorNode[] = []
+  if (readsFiles(node.connectionId)) {
+    folders.push(filesFolder(node.connectionId, folderFiles.filesOf(node.connectionId)))
   }
-  const files = filesFolder(node.connectionId, folderFiles.filesOf(node.connectionId))
-  return { ...node, children: [...(node.children ?? []), files] }
+  if (hasExtensions(node.connectionId)) {
+    folders.push(extensionsFolder(node.connectionId, extensions.extensionsOf(node.connectionId)))
+  }
+  return folders.length === 0 ? node : { ...node, children: [...(node.children ?? []), ...folders] }
 }
 
 /**
@@ -524,6 +551,9 @@ async function load(connectionId: number, refresh: boolean): Promise<void> {
     if (readsFiles(connectionId)) {
       await folderFiles.loadRoot(connectionId, refresh, props.editorId)
       openFiles(expandedKeys.value, connectionId)
+    }
+    if (hasExtensions(connectionId)) {
+      await extensions.load(connectionId, refresh, props.editorId)
     }
   } catch (failure) {
     failures.value[connectionId] = errorMessage(failure)
@@ -860,6 +890,8 @@ function activate(node: NavigatorNode): void {
     emit('index-operations', node.connectionId, node.namespace, node.index.table, node.index.name)
   } else if (node.file !== undefined && node.file.format !== 'database') {
     emit('open-file', node.connectionId, node.file)
+  } else if (node.extension?.statement) {
+    emit('run-statements', node.connectionId, [node.extension.statement])
   }
 }
 

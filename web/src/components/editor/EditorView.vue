@@ -591,6 +591,16 @@ function showFileWhenReady(file: NavigatorFile): void {
 }
 
 /**
+ * Appends statements written by the navigator and runs them as soon as the
+ * session is ready.
+ *
+ * @param queries Statements, in their order, without their separator.
+ */
+function appendAndRunWhenReady(queries: string[]): void {
+  whenReady(() => void appendAndRun(queries))
+}
+
+/**
  * Appends text after the last query of the editor, without overwriting
  * anything (`queryAppend.ts`), the cursor on the next line. The end of the
  * text is analysed by the server again if the text changes meanwhile.
@@ -972,6 +982,7 @@ defineExpose({
   runWhenReady,
   showTableWhenReady,
   showFileWhenReady,
+  appendAndRunWhenReady,
   writeIndexOperationsWhenReady,
   changeNamespaceWhenReady,
   backupDatabase,
