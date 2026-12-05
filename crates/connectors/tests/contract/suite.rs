@@ -5,8 +5,8 @@
 use std::time::{Duration, Instant};
 
 use prisme_connectors::api::{
-    AttachedDatabase, ConnectorError, DatabaseStatus, FileDatabase, FileFormat, Namespace,
-    OpenOptions, Session, Settings, Target,
+    AttachedDatabase, ConnectorError, DatabaseStatus, ExtensionState, FileDatabase, FileFormat,
+    Namespace, OpenOptions, Session, Settings, Target,
 };
 use prisme_connectors::catalog::ObjectKind;
 use prisme_connectors::drivers;
@@ -743,6 +743,47 @@ pub async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
                 );
             }
             drop(files);
+            session.close().await;
+        })
+        .await;
+}
+
+/// The extensions of an engine that has some: those installed first, a
+/// built-in one loaded; the others refuse the request.
+pub async fn lists_the_extensions(fixture: &impl Fixture) {
+    fixture
+        .with_source("extensions", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let has_extensions = session.info().capabilities.extensions;
+            let listed = session.extensions().list().await;
+            if has_extensions {
+                let listed = listed.unwrap();
+                let installed = listed
+                    .iter()
+                    .take_while(|extension| extension.state != ExtensionState::Available)
+                    .count();
+                assert!(
+                    listed[installed..]
+                        .iter()
+                        .all(|extension| extension.state == ExtensionState::Available),
+                    "{}: installed first",
+                    fixture.name()
+                );
+                assert!(
+                    listed
+                        .iter()
+                        .any(|extension| extension.built_in
+                            && extension.state == ExtensionState::Loaded),
+                    "{}: a built-in extension, loaded: {listed:?}",
+                    fixture.name()
+                );
+            } else {
+                assert!(
+                    matches!(listed, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+            }
             session.close().await;
         })
         .await;

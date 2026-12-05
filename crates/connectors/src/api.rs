@@ -342,6 +342,9 @@ pub struct Capabilities {
     /// Rules of the databases of a source held in files, `None` for an
     /// engine of another family.
     pub files: Option<FilesRules>,
+    /// The engine has extensions, which the navigator lists
+    /// (`Session::extensions`).
+    pub extensions: bool,
 }
 
 /// Rules of the databases of a source held in files, by engine: the
@@ -672,6 +675,10 @@ pub trait Session: Send {
     /// of the session, which it borrows until it is dropped.
     fn files(&mut self) -> Box<dyn FileReader + '_>;
 
+    /// Reader of the extensions of the engine, through the connection of
+    /// the session, which it borrows until it is dropped.
+    fn extensions(&mut self) -> Box<dyn ExtensionReader + '_>;
+
     /// Closes the session.
     fn close(self: Box<Self>) -> BoxFuture<'static, ()>;
 }
@@ -806,8 +813,8 @@ pub trait FileReader: Send {
         format: FileFormat,
     ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>>;
 
-    /// Extension the engine must install before it reads a file of
-    /// `format` (`excel`), `None` when it reads it as it is.
+    /// Extension the engine lacks to read a file of `format`, not loaded
+    /// in the session (`excel`); `None` when it reads it as it is.
     fn missing_extension(
         &mut self,
         format: FileFormat,
@@ -834,6 +841,58 @@ impl FileReader for NoFiles {
         _format: FileFormat,
     ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>> {
         Box::pin(async { Err(ConnectorError::Unsupported(NO_FILES)) })
+    }
+}
+
+/// State of an extension of the engine in a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionState {
+    /// Loaded: its functions and types are in the catalog.
+    Loaded,
+    /// Installed, not loaded.
+    Installed,
+    /// Known to the engine, not installed.
+    Available,
+}
+
+/// Extension of the engine, as the navigator lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ExtensionInfo {
+    /// Its name (`excel`).
+    pub name: String,
+    /// Its state in the session.
+    pub state: ExtensionState,
+    /// Built into the engine, rather than installed from a repository.
+    pub built_in: bool,
+    /// Its version, for an extension installed from a repository (a
+    /// commit, `ce0987fda4`); `None` otherwise, and for a built-in one,
+    /// whose version the library of Prisme leaves empty.
+    pub version: Option<String>,
+    /// What it adds, in a sentence of the engine.
+    pub description: String,
+}
+
+/// Extensions of the engine, read on the connection of a session.
+pub trait ExtensionReader: Send {
+    /// Every extension the engine knows, those installed first, then by
+    /// name.
+    fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>>;
+}
+
+/// Extensions of an engine that has none (MySQL, SQLite): every request is
+/// refused.
+pub struct NoExtensions;
+
+impl ExtensionReader for NoExtensions {
+    fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>> {
+        Box::pin(async {
+            Err(ConnectorError::Unsupported(
+                "the extensions, on an engine that has none,",
+            ))
+        })
     }
 }
 

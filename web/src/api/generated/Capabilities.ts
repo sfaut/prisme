@@ -70,4 +70,9 @@ export type Capabilities = {
    * engine of another family.
    */
   files: FilesRules | null;
+  /**
+   * The engine has extensions, which the navigator lists
+   * (`Session::extensions`).
+   */
+  extensions: boolean;
 };

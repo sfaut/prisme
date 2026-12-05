@@ -22,15 +22,19 @@
 //! The sessions of an instance restrict it one at a time (`Shared::
 //! restriction`): two sessions opened together would both find its external
 //! access on, and the second would set its folders once the first had
-//! turned it off, which DuckDB refuses.
+//! turned it off, which DuckDB refuses. A restricted instance keeps the list
+//! of its extensions, read before its restriction (`Shared::
+//! keep_extensions`, `extensions.rs`).
 
 use std::collections::HashMap;
-use std::sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use duckdb_neo::Result;
 use duckdb_neo::connection::Connection;
 use duckdb_neo::environment::Environment;
 use duckdb_neo::instance::Instance;
+
+use crate::api::ExtensionInfo;
 
 /// The environment of the instances of the process, created with the first
 /// one.
@@ -54,6 +58,9 @@ pub(super) struct Shared {
     /// Held by the session that restricts the instance, from the reading of
     /// its external access to its last setting.
     restriction: Mutex<()>,
+    /// Its extensions, read before its restriction; unset while it is not
+    /// restricted.
+    extensions: OnceLock<Vec<ExtensionInfo>>,
 }
 
 impl Shared {
@@ -62,7 +69,20 @@ impl Shared {
         Self {
             instance,
             restriction: Mutex::new(()),
+            extensions: OnceLock::new(),
         }
+    }
+
+    /// Keeps `extensions`, the list of the extensions of the instance read
+    /// before its restriction; a list already kept stays.
+    pub(super) fn keep_extensions(&self, extensions: Vec<ExtensionInfo>) {
+        let _ = self.extensions.set(extensions);
+    }
+
+    /// Extensions kept at the restriction of the instance, `None` if it is
+    /// not restricted.
+    pub(super) fn kept_extensions(&self) -> Option<Vec<ExtensionInfo>> {
+        self.extensions.get().cloned()
     }
 
     /// Waits for the sessions restricting the instance, then holds its

@@ -17,8 +17,9 @@ use super::outcome;
 use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
-    AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, FileDatabase,
-    FileReader, Namespace, NoFiles, ProgressReader, Rows, Session, SourceInfo,
+    AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, ExtensionReader,
+    FileDatabase, FileReader, Namespace, NoExtensions, NoFiles, ProgressReader, Rows, Session,
+    SourceInfo,
 };
 use crate::flavor::Flavor;
 use crate::location::Location;
@@ -128,6 +129,10 @@ impl Session for MysqlSession {
 
     fn files(&mut self) -> Box<dyn FileReader + '_> {
         Box::new(NoFiles)
+    }
+
+    fn extensions(&mut self) -> Box<dyn ExtensionReader + '_> {
+        Box::new(NoExtensions)
     }
 
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {

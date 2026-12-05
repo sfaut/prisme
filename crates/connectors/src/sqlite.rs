@@ -27,6 +27,7 @@ mod catalog;
 mod csv_table;
 mod databases;
 mod driver;
+mod extensions;
 mod failure;
 mod folder_files;
 mod outcome;

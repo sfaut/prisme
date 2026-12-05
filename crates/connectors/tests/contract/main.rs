@@ -44,6 +44,7 @@ macro_rules! contract_tests {
                 names_the_main_database_by_its_engine,
                 attaches_by_the_rules_of_its_files,
                 reads_the_columns_of_a_file,
+                lists_the_extensions,
             );
         }
     };

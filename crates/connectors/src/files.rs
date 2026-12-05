@@ -22,8 +22,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::api::{
     AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
-    Engine, FileDatabase, FileFormat, FilesAccess, FilesRules, FilesSettings, Namespace,
-    OpenOptions, ProgressReader, Settings, SourceInfo, Target,
+    Engine, ExtensionInfo, FileDatabase, FileFormat, FilesAccess, FilesRules, FilesSettings,
+    Namespace, OpenOptions, ProgressReader, Settings, SourceInfo, Target,
 };
 use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
 use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
@@ -43,7 +43,12 @@ pub use session::{FilesDriver, FilesSession};
 /// `FilesSession`).
 pub trait FileEngine: Send + Sync + 'static {
     /// Connection of the library, held by the thread of a session.
-    type Connection: BlockingSession + FileDatabases + BlockingCatalog + BlockingFiles + 'static;
+    type Connection: BlockingSession
+        + FileDatabases
+        + BlockingCatalog
+        + BlockingFiles
+        + BlockingExtensions
+        + 'static;
 
     /// The engine.
     const ENGINE: Engine;
@@ -285,13 +290,25 @@ pub trait BlockingFiles {
         format: FileFormat,
     ) -> Result<Vec<ColumnInfo>, ConnectorError>;
 
-    /// Extension the engine must install before it reads a file of
-    /// `format`, `None` when it reads it as it is.
+    /// Extension the engine lacks to read a file of `format`, not loaded in
+    /// the session; `None` when it reads it as it is.
     ///
     /// # Errors
     ///
     /// Fails if the engine cannot tell.
     fn missing_extension(&mut self, format: FileFormat) -> Result<Option<String>, ConnectorError>;
+}
+
+/// Extensions of the engine, read on a connection of a library that blocks:
+/// the counterpart of `api::ExtensionReader`.
+pub trait BlockingExtensions {
+    /// Every extension the engine knows, those installed first, then by
+    /// name.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the engine cannot tell, or has no extensions.
+    fn extensions(&mut self) -> Result<Vec<ExtensionInfo>, ConnectorError>;
 }
 
 /// A database of the settings, in the form the library opens.

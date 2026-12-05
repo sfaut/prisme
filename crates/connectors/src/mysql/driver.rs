@@ -175,6 +175,7 @@ pub fn capabilities() -> Capabilities {
         rows_estimate: true,
         execution_progress: true,
         files: None,
+        extensions: false,
         session_settings: Vec::new(),
     }
 }

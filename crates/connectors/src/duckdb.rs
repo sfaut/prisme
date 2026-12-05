@@ -22,6 +22,8 @@ mod databases;
 #[cfg(feature = "duckdb")]
 mod driver;
 #[cfg(feature = "duckdb")]
+mod extensions;
+#[cfg(feature = "duckdb")]
 mod failure;
 #[cfg(feature = "duckdb")]
 mod folder_files;
@@ -147,6 +149,7 @@ pub fn capabilities() -> Capabilities {
         execution_progress: true,
         session_settings: Vec::new(),
         files: Some(files_rules()),
+        extensions: true,
     }
 }
 

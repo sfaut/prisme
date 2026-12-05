@@ -18,13 +18,13 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 
 use super::{
-    BlockingCatalog, BlockingFiles, BlockingSession, FileDatabases, FileEngine, KnownDatabases,
-    Planned, plan, private_key, probe,
+    BlockingCatalog, BlockingExtensions, BlockingFiles, BlockingSession, FileDatabases, FileEngine,
+    KnownDatabases, Planned, plan, private_key, probe,
 };
 use crate::api::{
     AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
-    Driver, Engine, FileDatabase, FileFormat, FileReader, Namespace, OpenOptions, ProgressReader,
-    Rows, Session, Settings, SourceInfo, Target,
+    Driver, Engine, ExtensionInfo, ExtensionReader, FileDatabase, FileFormat, FileReader,
+    Namespace, OpenOptions, ProgressReader, Rows, Session, Settings, SourceInfo, Target,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
@@ -405,6 +405,10 @@ impl<E: FileEngine> Session for FilesSession<E> {
         Box::new(FilesReader { session: self })
     }
 
+    fn extensions(&mut self) -> Box<dyn ExtensionReader + '_> {
+        Box::new(FilesExtensions { session: self })
+    }
+
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         // The thread closes the connection once its last order ran.
         Box::pin(async move { drop(self) })
@@ -439,6 +443,19 @@ impl<E: FileEngine> FileReader for FilesReader<'_, E> {
             self.session
                 .run(move |connection| connection.missing_extension(format)),
         )
+    }
+}
+
+/// Extensions of the engine of a session held in files, read on its
+/// connection.
+struct FilesExtensions<'a, E: FileEngine> {
+    /// Session whose connection reads the extensions.
+    session: &'a mut FilesSession<E>,
+}
+
+impl<E: FileEngine> ExtensionReader for FilesExtensions<'_, E> {
+    fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>> {
+        Box::pin(self.session.run(|connection| connection.extensions()))
     }
 }
 

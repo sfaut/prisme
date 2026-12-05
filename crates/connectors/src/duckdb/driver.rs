@@ -144,7 +144,7 @@ impl FileEngine for DuckdbFiles {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::api::{Driver, FileFormat, FilesSettings, Session};
+    use crate::api::{Driver, ExtensionState, FileFormat, FilesSettings, Session};
     use crate::catalog::ColumnInfo;
     use crate::columns::Cell;
     use crate::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
@@ -579,6 +579,34 @@ mod tests {
                 session.unwrap().close().await;
             }
         }
+    }
+
+    #[tokio::test]
+    async fn lists_the_extensions_of_a_restricted_instance() {
+        let root = tempfile::tempdir().unwrap();
+        let target = restricted(root.path(), false);
+        let mut session = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        // duckdb_extensions() itself is refused once restricted: the list
+        // comes from the instance.
+        assert!(
+            outcome_of(session.as_mut(), "SELECT * FROM duckdb_extensions()")
+                .await
+                .is_err()
+        );
+        let listed = session.extensions().list().await.unwrap();
+        let state_of = |name: &str| {
+            listed
+                .iter()
+                .find(|extension| extension.name == name)
+                .map(|extension| (extension.state, extension.built_in))
+        };
+        assert_eq!(state_of("json"), Some((ExtensionState::Loaded, true)));
+        assert_eq!(state_of("excel"), Some((ExtensionState::Available, false)));
+        // A second session of the instance finds the same list.
+        let mut second = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        assert_eq!(second.extensions().list().await.unwrap(), listed);
+        second.close().await;
+        session.close().await;
     }
 
     #[tokio::test]

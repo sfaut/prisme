@@ -339,6 +339,11 @@ impl FileDatabases for DuckdbConnection {
             return Ok(());
         }
         self.prepare_extensions(access.install_extensions);
+        // Unread, the list is asked of DuckDB, which then refuses it: the
+        // navigator shows the failure.
+        if let Ok(extensions) = super::extensions::read(&self.connection) {
+            instance.keep_extensions(extensions);
+        }
         let list = |paths: &[PathBuf]| {
             let items: Vec<String> = paths
                 .iter()
