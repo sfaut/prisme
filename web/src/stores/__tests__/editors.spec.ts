@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { nextTick } from 'vue'
 
+import type { Settings } from '@/api/generated/Settings'
 import { syncState } from '@/api/sync'
-import { useEditorsStore } from '../editors'
+import { DEFAULT_SAVE_DELAY_MS, useEditorsStore } from '../editors'
 import { useEditorDisplaysStore } from '../editorDisplays'
+import { useSettingsStore } from '../settings'
 
 /**
  * Answers the next save with `status` (204 accepted, 500 refused).
@@ -36,6 +38,11 @@ afterEach(() => {
 })
 
 describe('synchronisation state of the editors', () => {
+  // The shortest delay of the settings: the saves come within the wait of `vi.waitFor`.
+  beforeEach(() => {
+    useSettingsStore().settings = { editor_save_ms: 100 } as Settings
+  })
+
   it('is writing after a change, then synced once the server has saved it', async () => {
     const editors = useEditorsStore()
     await editors.create(null)
@@ -58,6 +65,47 @@ describe('synchronisation state of the editors', () => {
     saveStatus = 204
     editors.setSql(1, 'SELECT 2')
     await vi.waitFor(() => expect(syncState.value).toBe('synced'))
+  })
+})
+
+describe('delay before the save of the text', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /**
+   * Number of saves of the text of editor 1 sent so far.
+   */
+  function textSaves(): number {
+    return vi
+      .mocked(fetch)
+      .mock.calls.filter(([path, init]) => path === '/api/editors/1' && init!.method === 'PUT')
+      .length
+  }
+
+  /**
+   * Tells whether the text is saved just after `delay`, and not before.
+   *
+   * @param delay Delay expected since the last change, in milliseconds.
+   */
+  async function savedAfter(delay: number): Promise<boolean> {
+    const editors = useEditorsStore()
+    await editors.create(null)
+    vi.useFakeTimers()
+    editors.setSql(1, 'SELECT 1')
+    vi.advanceTimersByTime(delay - 1)
+    const early = textSaves()
+    vi.advanceTimersByTime(1)
+    return early === 0 && textSaves() === 1
+  }
+
+  it('is the default delay of the server until the settings are read', async () => {
+    expect(await savedAfter(DEFAULT_SAVE_DELAY_MS)).toBe(true)
+  })
+
+  it('is the delay of the settings of the user', async () => {
+    useSettingsStore().settings = { editor_save_ms: 2500 } as Settings
+    expect(await savedAfter(2500)).toBe(true)
   })
 })
 

@@ -63,6 +63,7 @@ vi.mock('@/api/settings', () => ({
     closed_editors_retention_days: 1,
     qualified_names: ['drop_table', 'truncate_table'],
     indent_size: 4,
+    editor_save_ms: 1000,
     concat_max_bytes: 1000,
     pivot_refresh_ms: 1000,
     remote_connect_timeout_seconds: 10,

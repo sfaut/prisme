@@ -2,7 +2,8 @@
 //! not write one (see `docs/V1.md`, section 2.3), the read-only mode of the
 //! query sessions and the writes they allow (`docs/V1.md`, section 2.4), the
 //! retention of the console's history and debug log, the retention of the
-//! closed editors, the indentation of the SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur,
+//! closed editors, the indentation of the SQL editor, the delay before the
+//! save of the text of an SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur,
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows, and the time zone of the sessions with the text of
 //! a timestamp with time zone (`docs/TODO-DUCKDB.md`, decision 41).
@@ -14,8 +15,9 @@
 //! `migrations/0025_users_concat_max_bytes.sql` and
 //! `migrations/0026_users_pivot_refresh_ms.sql`,
 //! `migrations/0039_users_remote_locations.sql`,
-//! `migrations/0044_users_closed_editors_retention.sql` and
-//! `migrations/0054_users_time_zone.sql`), the allowed writes in the
+//! `migrations/0044_users_closed_editors_retention.sql`,
+//! `migrations/0054_users_time_zone.sql` and
+//! `migrations/0056_users_editor_save_ms.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -40,6 +42,11 @@ pub const RETENTION_DAYS: std::ops::RangeInclusive<u16> = 1..=3650;
 
 /// Bounds of the indentation of the SQL editor, in spaces: the database checks the same.
 pub const INDENT_SIZE: std::ops::RangeInclusive<u8> = 1..=8;
+
+/// Bounds of the delay between the last change of the text of an SQL
+/// editor and its save, in milliseconds: from 0.1 s to 10 s. The database
+/// checks the same.
+pub const EDITOR_SAVE_MS: std::ops::RangeInclusive<u32> = 100..=10_000;
 
 /// Bounds of the longest text of a `GROUP_CONCAT`, in bytes: from room for a
 /// few values to the default `group_concat_max_len` of MariaDB (1 MiB). The
@@ -98,6 +105,9 @@ pub struct Settings {
     pub closed_editors_retention_days: u16,
     /// Spaces of an indentation level in the SQL editor, 4 by default.
     pub indent_size: u8,
+    /// Delay between the last change of the text of an SQL editor and its
+    /// save, in milliseconds, 1000 by default.
+    pub editor_save_ms: u32,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes of UTF-8,
     /// 1000 by default.
     pub concat_max_bytes: u32,
@@ -159,6 +169,9 @@ pub struct SettingsUpdate {
     pub closed_editors_retention_days: u16,
     /// New indentation of the SQL editor, in spaces (`INDENT_SIZE`).
     pub indent_size: u8,
+    /// New delay before the save of the text of an SQL editor, in
+    /// milliseconds (`EDITOR_SAVE_MS`).
+    pub editor_save_ms: u32,
     /// New longest text of a `GROUP_CONCAT`, in bytes (`CONCAT_MAX_BYTES`).
     pub concat_max_bytes: u32,
     /// New shortest delay between two computations of the Pivoteur during the
@@ -197,6 +210,10 @@ pub enum SettingsError {
     /// Indentation out of its bounds.
     #[error("indent_size: between {min} and {max} spaces", min = INDENT_SIZE.start(), max = INDENT_SIZE.end())]
     IndentSizeOutOfRange,
+
+    /// Delay before the save of the text of an SQL editor out of its bounds.
+    #[error("editor_save_ms: between {min} and {max} milliseconds", min = EDITOR_SAVE_MS.start(), max = EDITOR_SAVE_MS.end())]
+    EditorSaveMsOutOfRange,
 
     /// Longest text of a `GROUP_CONCAT` out of its bounds.
     #[error("concat_max_bytes: between {min} and {max} bytes", min = CONCAT_MAX_BYTES.start(), max = CONCAT_MAX_BYTES.end())]
@@ -245,6 +262,11 @@ impl SettingsError {
                 min: (*INDENT_SIZE.start()).into(),
                 max: (*INDENT_SIZE.end()).into(),
             },
+            Self::EditorSaveMsOutOfRange => ErrorDetail::FieldRange {
+                field: Field::EditorSaveMs,
+                min: *EDITOR_SAVE_MS.start(),
+                max: *EDITOR_SAVE_MS.end(),
+            },
             Self::ConcatMaxBytesOutOfRange => ErrorDetail::FieldRange {
                 field: Field::ConcatMaxBytes,
                 min: *CONCAT_MAX_BYTES.start(),
@@ -277,16 +299,18 @@ pub fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
     }
 }
 
-/// Checks the row limit, the retentions, the indentation, the longest text
-/// of a `GROUP_CONCAT` and the delay between two computations of the
-/// Pivoteur of an update.
+/// Checks the row limit, the retentions, the indentation, the delay before
+/// the save of the text of an editor, the longest text of a `GROUP_CONCAT`
+/// and the delay between two computations of the Pivoteur of an update.
 ///
 /// # Errors
 ///
 /// Returns `SettingsError::InvalidRowLimit` if the limit is not among
 /// `ROW_LIMIT_CHOICES`, `SettingsError::RetentionOutOfRange` if a retention
 /// is out of `RETENTION_DAYS`, `SettingsError::IndentSizeOutOfRange` if the
-/// indentation is out of `INDENT_SIZE`, `SettingsError::ConcatMaxBytesOutOfRange`
+/// indentation is out of `INDENT_SIZE`, `SettingsError::EditorSaveMsOutOfRange`
+/// if the delay before the save of the text is out of `EDITOR_SAVE_MS`,
+/// `SettingsError::ConcatMaxBytesOutOfRange`
 /// if the longest text is out of `CONCAT_MAX_BYTES`,
 /// `SettingsError::PivotRefreshMsOutOfRange` if the delay is out of
 /// `PIVOT_REFRESH_MS`, `SettingsError::RemoteOutOfRange` if a preference of
@@ -307,6 +331,9 @@ pub fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     }
     if !INDENT_SIZE.contains(&update.indent_size) {
         return Err(SettingsError::IndentSizeOutOfRange);
+    }
+    if !EDITOR_SAVE_MS.contains(&update.editor_save_ms) {
+        return Err(SettingsError::EditorSaveMsOutOfRange);
     }
     if !is_time_zone_name(&update.time_zone) {
         return Err(SettingsError::InvalidTimeZone(update.time_zone.clone()));
@@ -370,7 +397,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
         "SELECT row_limit, read_only_session, history_retention_days, debug_retention_days,
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
                 remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
-                closed_editors_retention_days, time_zone, zoned_text
+                closed_editors_retention_days, time_zone, zoned_text, editor_save_ms
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -384,6 +411,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
                 debug_retention_days: row.get(3)?,
                 closed_editors_retention_days: row.get(11)?,
                 indent_size: row.get(4)?,
+                editor_save_ms: row.get(14)?,
                 concat_max_bytes: row.get(5)?,
                 pivot_refresh_ms: row.get(6)?,
                 remote_connect_timeout_seconds: row.get(7)?,
@@ -451,8 +479,8 @@ pub fn update(
                 concat_max_bytes = ?6, pivot_refresh_ms = ?7, remote_connect_timeout_seconds = ?8,
                 remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
-                time_zone = ?13, zoned_text = ?14
-         WHERE id = ?15",
+                time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15
+         WHERE id = ?16",
         params![
             update.row_limit,
             update.read_only_session,
@@ -468,6 +496,7 @@ pub fn update(
             update.closed_editors_retention_days,
             update.time_zone,
             update.zoned_text.key(),
+            update.editor_save_ms,
             user_id
         ],
     )?;
@@ -531,6 +560,7 @@ mod tests {
             debug_retention_days: 30,
             closed_editors_retention_days: 1,
             indent_size: 4,
+            editor_save_ms: 1000,
             concat_max_bytes: 1000,
             pivot_refresh_ms: 1000,
             remote_connect_timeout_seconds: 10,
@@ -799,6 +829,35 @@ mod tests {
 
         // The database refuses the same bounds.
         let refused = db.execute("UPDATE users SET pivot_refresh_ms = 199", []);
+        assert!(refused.is_err());
+    }
+
+    #[test]
+    fn editor_save_ms_is_1000_by_default_and_stays_in_its_bounds() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+        assert_eq!(load(&db, user_id).unwrap().editor_save_ms, 1000);
+
+        let mut changed = update_of(1_000);
+        for delay in [100, 2500, 10_000] {
+            changed.editor_save_ms = delay;
+            assert_eq!(
+                update(&db, user_id, &changed).unwrap().editor_save_ms,
+                delay
+            );
+        }
+
+        for delay in [99, 10_001] {
+            changed.editor_save_ms = delay;
+            assert!(matches!(
+                update(&db, user_id, &changed),
+                Err(SettingsError::EditorSaveMsOutOfRange)
+            ));
+        }
+        assert_eq!(load(&db, user_id).unwrap().editor_save_ms, 10_000);
+
+        // The database refuses the same bounds.
+        let refused = db.execute("UPDATE users SET editor_save_ms = 99", []);
         assert!(refused.is_err());
     }
 }
