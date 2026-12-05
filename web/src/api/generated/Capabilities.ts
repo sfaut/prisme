@@ -71,8 +71,8 @@ export type Capabilities = {
    */
   files: FilesRules | null;
   /**
-   * The engine has extensions, which the navigator lists
-   * (`Session::extensions`).
+   * The engine has extensions, read by `Session::extensions`
+   * (`docs/IDEAS-EXTENSIONS.md`).
    */
   extensions: boolean;
 };

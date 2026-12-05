@@ -342,8 +342,8 @@ pub struct Capabilities {
     /// Rules of the databases of a source held in files, `None` for an
     /// engine of another family.
     pub files: Option<FilesRules>,
-    /// The engine has extensions, which the navigator lists
-    /// (`Session::extensions`).
+    /// The engine has extensions, read by `Session::extensions`
+    /// (`docs/IDEAS-EXTENSIONS.md`).
     pub extensions: bool,
 }
 
