@@ -125,7 +125,7 @@ import { fileReading } from '@/components/navigator/fileReading'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
-import { type Appending, appendBlock, appendQueries, appendQuery } from './queryAppend'
+import { type Appending, appendBlock, appendQueries } from './queryAppend'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -620,34 +620,13 @@ async function appendToEditor(
 }
 
 /**
- * Shows the content of a table: its query is appended after the last query
- * of the editor, ready to edit; the query starts right away.
+ * Appends statements written by the navigator after the last query of the
+ * editor, ready to edit, and runs them right away: the one under the
+ * cursor, or several one after the other through their selection.
  *
- * @param namespace Path of the table's namespace.
- * @param table Name of the table.
+ * @param queries Statements, in their order, without their separator.
  */
-async function showTable(namespace: Namespace, table: string): Promise<void> {
-  const query = selectAllQuery(namespace, table, state.server?.ansi_quotes ?? false)
-  try {
-    const appending = await appendToEditor((text, end) => appendQuery(text, query, end))
-    if (state.status === 'ready') {
-      launch('one', appending.text, { cursor: appending.start })
-    }
-  } catch (failure) {
-    state.error = errorMessage(failure)
-  }
-}
-
-/**
- * Shows the content of a file: its reading (`fileReading.ts`) is appended
- * after the last query of the editor, ready to edit, and runs right away,
- * its statements one after the other when there are several (the
- * `CREATE VIRTUAL TABLE` of SQLite before its `SELECT`).
- *
- * @param file File to read.
- */
-async function showFile(file: NavigatorFile): Promise<void> {
-  const queries = fileReading(state.server?.flavor ?? 'duckdb', file)
+async function appendAndRun(queries: string[]): Promise<void> {
   try {
     const appending = await appendToEditor((text, end) => appendQueries(text, queries, end))
     if (state.status === 'ready') {
@@ -662,6 +641,28 @@ async function showFile(file: NavigatorFile): Promise<void> {
   } catch (failure) {
     state.error = errorMessage(failure)
   }
+}
+
+/**
+ * Shows the content of a table: its query is appended after the last query
+ * of the editor and runs.
+ *
+ * @param namespace Path of the table's namespace.
+ * @param table Name of the table.
+ */
+function showTable(namespace: Namespace, table: string): Promise<void> {
+  return appendAndRun([selectAllQuery(namespace, table, state.server?.ansi_quotes ?? false)])
+}
+
+/**
+ * Shows the content of a file: its reading (`fileReading.ts`) is appended
+ * after the last query of the editor and runs, the `CREATE VIRTUAL TABLE`
+ * of SQLite before its `SELECT`.
+ *
+ * @param file File to read.
+ */
+function showFile(file: NavigatorFile): Promise<void> {
+  return appendAndRun(fileReading(state.server?.flavor ?? 'duckdb', file))
 }
 
 /**

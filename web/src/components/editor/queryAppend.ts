@@ -44,17 +44,6 @@ export interface Appending {
 const TRAILING_BLANKS = /[ \t\r\n]*$/
 
 /**
- * Appends a query at the end of a text, ended by the separator in force.
- *
- * @param text Current text of the editor.
- * @param query Query to append, without its separator.
- * @param end End of the text, as analysed by the server.
- */
-export function appendQuery(text: string, query: string, end: TextEnd): Appending {
-  return appendQueries(text, [query], end)
-}
-
-/**
  * Appends queries at the end of a text, one per line, each ended by the
  * separator in force.
  *
