@@ -49,6 +49,7 @@ use crate::connections::{self, ConnectionsError};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
 
+mod extensions;
 mod folder_files;
 
 /// Number of messages waiting to be sent beyond which reading waits.
@@ -99,6 +100,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/connections/{id}/catalog", get(stream_catalog))
         .merge(folder_files::routes())
+        .merge(extensions::routes())
 }
 
 /// `GET /api/connections/{id}/catalog`: stream of the server's catalog.
