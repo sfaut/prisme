@@ -1141,10 +1141,10 @@ Syntax highlighting and the beautifier share the keywords of each dialect, one f
 
 ## Continuous integration and releases
 
-GitHub Actions (`.github/workflows/ci.yaml`) checks every push to `master` and every pull request, in about two minutes:
+GitHub Actions (`.github/workflows/ci.yaml`) checks every push to `master` and every pull request, in a few minutes once its cache holds the build of DuckDB (a change of `Cargo.lock` builds it again):
 
 - interface: formatting, lint, types and tests;
-- backend: formatting, `clippy` and all tests, those on the development servers included, started by Docker Compose on the runner.
+- backend: formatting, `clippy` with and without the feature `duckdb` (`--no-default-features`), and all tests, those on the development servers included, started by Docker Compose on the runner.
 
 A change that only touches documentation (`*.md`, `docs/`, `.claude/`, `LICENSE`) runs nothing, nor does the push of a version: its preparation commit carries `[skip ci]`, as the release runs the same checks on that commit. The Windows, Linux and macOS executables are only built for a release, or when the workflow is run by hand ("Actions" tab, "CI", "Run workflow"): they are then downloadable from the run's artifacts (GitHub sign-in required, kept 90 days).
 

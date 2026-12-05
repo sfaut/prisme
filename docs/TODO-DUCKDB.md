@@ -245,7 +245,7 @@ Each one proposed and validated on its own before it starts.
 
 - ✅ `docs/DEVELOPER.md`: "DuckDB engine", "Adding an engine" after the factoring, tables of the internal database
 - ✅ `docs/V1.md` (sections 2.4, 2.5, 2.10, 3.2), `README.md`, `docs/QUESTIONS.md`, `CLAUDE.md` (feature on by default)
-- ⬜ CI (`.github/workflows/ci.yaml`): cache, short `--target-dir` on Windows
+- ✅ CI (`.github/workflows/ci.yaml`): cache, short `--target-dir` on Windows
 
 ## What DuckDB offers, by step
 

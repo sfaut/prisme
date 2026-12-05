@@ -2,8 +2,9 @@
 #
 # On each push to master and each pull request: checks of the interface,
 # checks and tests of the backend (including the tests on real servers, in
-# Docker), without building the executables, for feedback in two minutes. A
-# change that only touches the documentation starts nothing.
+# Docker), without building the executables, for feedback in a few minutes
+# once the cache holds the build of DuckDB. A change that only touches the
+# documentation starts nothing.
 #
 # On publishing a GitHub release (created with gh, changelog written by hand,
 # see CLAUDE.md, "Publishing a version"): the same checks on the tagged
@@ -98,6 +99,11 @@ jobs:
   # Rust backend: formatting, static analysis, all the tests. The Ubuntu
   # runners provide Docker: the development servers of compose.yaml start
   # there, and the tests on MySQL / MariaDB run too.
+  #
+  # The feature duckdb, on by default, builds the C++ of DuckDB
+  # (libduckdb-sys, 27 minutes on 22 threads, docs/SQL-COMPARISON.md,
+  # section 7): the cache keeps it, and a change of Cargo.lock builds it
+  # again.
   rust:
     name: Backend
     runs-on: ubuntu-latest
@@ -119,6 +125,10 @@ jobs:
         run: cargo fmt --all --check
       - name: Static analysis (cargo clippy)
         run: cargo clippy --all-targets -- --deny warnings
+      # Prisme also builds without DuckDB (cargo build --no-default-features,
+      # docs/TODO-DUCKDB.md, decision 4): checked here, so that it stays so.
+      - name: Static analysis without DuckDB (cargo clippy)
+        run: cargo clippy --all-targets --no-default-features -- --deny warnings
       - name: Database servers (ready)
         run: docker compose up --detach --wait
       - name: Tests (including those on the database servers)
@@ -135,7 +145,10 @@ jobs:
           fi
 
   # Executables, interface embedded. On Windows, the C runtime is built in
-  # (crt-static, in .cargo/config.toml): no VCRUNTIME140.dll to install.
+  # (crt-static, in .cargo/config.toml): no VCRUNTIME140.dll to install. The
+  # C++ of DuckDB builds there in the default target folder: its path,
+  # D:\a\prisme\prisme\target, is shorter than those measured without the
+  # error of the long paths of MSVC (docs/SQL-COMPARISON.md, section 7).
   #
   # No Rust or npm cache: these builds run for a release, on its tag, whose
   # caches no other release can read, or by hand, too rarely to keep one. The
