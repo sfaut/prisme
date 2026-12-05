@@ -12,6 +12,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 6. **Refocusing of the v1**: a multi-database client as a notebook, each query to a single database, with translation between dialects. The federated engine comes after.
 7. **Choice of stack**: Rust, then a Vue 3 + TypeScript + Vite frontend "the industry way".
 8. **Second engine** (from 2026-11-22): SQLite, the first source held in files, on contracts that any engine fills (connector, dialect, storage, catalog, interface; `docs/TODO-SQLITE.md`), so that PostgreSQL, DuckDB and ClickHouse only fill them in turn.
+9. **Third engine** (from 2026-12-02): DuckDB 2.0, the second source held in files, after a factoring of the connectors, the dialects, the server and the interface that left the contracts of SQLite neutral (`docs/TODO-DUCKDB.md`). Its features shared with the other engines (settings, extensions, secrets, summary of a table, export as Parquet) wait for a design common to the engines (`docs/IDEAS-*.md`).
 
 ## 2. Ideas kept
 

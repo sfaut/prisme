@@ -8,7 +8,7 @@
 
 Prisme is a multi-database web client shaped like a SQL notebook: several sources, one view. It runs on your computer as a single executable and opens in your browser.
 
-Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB** and **SQLite**, read-only by default: each kind of write is allowed by its own switch of the preferences. PostgreSQL, DuckDB and translation between SQL dialects come next.
+Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB**, **SQLite** and **DuckDB**, read-only by default: each kind of write is allowed by its own switch of the preferences. PostgreSQL and translation between SQL dialects come next.
 
 > The interface is currently in French. This guide quotes its labels as they appear on screen, with a translation, for example **Exécuter** (Run).
 
@@ -208,8 +208,6 @@ In the navigator and the editor:
   ```
 
 ### DuckDB databases
-
-> DuckDB is in preparation (`docs/TODO-DUCKDB.md`): this section says how it will behave, and follows the work.
 
 DuckDB 2.0.1 is built into Prisme: nothing to install. A DuckDB connection is a **main database** and **attached databases**, as for [SQLite](#sqlite-databases), read by Prisme on your computer:
 
