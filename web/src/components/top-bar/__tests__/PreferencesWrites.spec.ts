@@ -28,6 +28,12 @@ describe('PreferencesWrites', () => {
     expect(classesOf('CREATE SCHEMA')).toContain('col-start-2')
     expect(classesOf('ALTER SCHEMA')).toContain('col-start-3')
     expect(classesOf('DROP SCHEMA')).toContain('col-start-5')
+    // CALL in the column of RENAME, before DROP in the page, on the row of
+    // the procedures.
+    expect(classesOf('CALL')).toContain('col-start-4')
+    const wrapper = mount(PreferencesWrites, { props: { modelValue: [] } })
+    const order = wrapper.findAll('input').map((input) => input.attributes('aria-label'))
+    expect(order.indexOf('CALL')).toBeLessThan(order.indexOf('DROP PROCEDURE'))
     // The data: their verbs by rank.
     expect(classesOf('TRUNCATE TABLE')).toContain('col-start-5')
   })

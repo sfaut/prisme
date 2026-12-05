@@ -97,15 +97,23 @@ function locked(kind: WriteKind): boolean {
 }
 
 /**
- * Class of the column of a kind: that of its verb for an object, its rank
- * for the data and the kinds whose verbs are their own (`INSERT`, `ATTACH`).
+ * Kinds of a group with their column, in the order of their columns: that
+ * of its verb for an object, its rank for the data and the kinds whose verbs
+ * are their own (`INSERT`, `ATTACH`, `CALL`). The grid places its cells in
+ * the order of the page: a cell whose column comes before that of the
+ * previous one would go to the next row (`CALL` after the `DROP` of the
+ * procedures).
  *
- * @param verb Verb of the kind (`CREATE`, `INSERT`...).
- * @param rank Rank of the kind in its group.
+ * @param group Group of kinds.
  */
-function columnOf(verb: string, rank: number): string {
-  const column = VERBS.indexOf(verb)
-  return COLUMNS[column === -1 ? rank : column] ?? ''
+function cellsOf(group: WriteKindGroup): { kind: WriteKind; verb: string; column: string }[] {
+  return group.kinds
+    .map(({ kind, verb }, rank) => {
+      const verbColumn = VERBS.indexOf(verb)
+      return { kind, verb, index: verbColumn === -1 ? rank : verbColumn }
+    })
+    .sort((left, right) => left.index - right.index)
+    .map(({ kind, verb, index }) => ({ kind, verb, column: COLUMNS[index] ?? '' }))
 }
 </script>
 
@@ -119,10 +127,10 @@ function columnOf(verb: string, rank: number): string {
         <template v-for="group in groups" :key="group.label">
           <span class="col-start-1 text-fg-secondary">{{ group.label }}</span>
           <label
-            v-for="({ kind, verb }, rank) in group.kinds"
+            v-for="{ kind, verb, column } in cellsOf(group)"
             :key="kind"
             class="flex h-8 min-w-0 items-center gap-2 rounded-control border border-line px-2 font-mono text-fg-strong has-checked:border-primary/40 has-checked:bg-primary/10 has-disabled:opacity-50"
-            :class="columnOf(verb, rank)"
+            :class="column"
             v-tooltip="locked(kind) ? null : tooltipOf(kind)"
           >
             <input
