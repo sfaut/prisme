@@ -747,7 +747,7 @@ function onRemoved(id: number): void {
           </span>
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <h3 class="flex min-w-0 items-center gap-2 text-lg font-semibold text-fg-strong">
-              <span class="truncate">{{ form.name || '(sans nom)' }}</span>
+              <span class="truncate text-trim">{{ form.name || '(sans nom)' }}</span>
               <connection-flavor-badge
                 v-if="saved.probe"
                 :flavor="saved.probe.flavor"
@@ -778,10 +778,10 @@ function onRemoved(id: number): void {
               class="flex min-w-0 items-center gap-2 text-sm text-fg-secondary"
             >
               <connection-scheme-badge :scheme="savedFiles.scheme" />
-              <span v-if="savedFiles.scheme !== 'memory'" class="truncate font-mono">
+              <span v-if="savedFiles.scheme !== 'memory'" class="truncate font-mono text-trim">
                 {{ placeOf(saved.settings) }}
               </span>
-              <span class="shrink-0">{{ attachedText(savedFiles.attached) }}</span>
+              <span class="shrink-0 text-trim">{{ attachedText(savedFiles.attached) }}</span>
             </div>
           </div>
           <div class="flex shrink-0 items-center gap-3">

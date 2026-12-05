@@ -2,8 +2,8 @@
   Badge of the flavor of a connection's source (`mysql`, `mariadb`,
   `sqlite`, `duckdb`): a pill tinted in the engine's colors, whose tooltip gives the
   name and the version of the source. Shown after the name of a source in
-  the navigator, and of the connection in the connections manager. Same
-  dimensions and font as the pill of a protocol (`ConnectionSchemeBadge.vue`).
+  the navigator, and of the connection in the connections manager. A
+  `UiBadge`, as the pill of a protocol (`ConnectionSchemeBadge.vue`).
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -11,6 +11,7 @@ import { computed } from 'vue'
 import { serverName } from '@/api/flavors'
 import type { Flavor } from '@/api/generated/Flavor'
 
+import UiBadge from '@/components/ui/UiBadge.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
 const props = defineProps<{
@@ -31,13 +32,9 @@ const tooltip = computed(() => serverName(props.flavor, props.version))
 </script>
 
 <template>
-  <span
-    v-tooltip="tooltip"
-    class="flavor-badge inline-flex shrink-0 items-center rounded-full px-2 py-1 text-xs font-medium"
-    :data-flavor="flavor"
-  >
-    <span class="text-trim-lower">{{ flavor }}</span>
-  </span>
+  <ui-badge v-tooltip="tooltip" class="flavor-badge text-xs" :data-flavor="flavor">
+    {{ flavor }}
+  </ui-badge>
 </template>
 
 <style scoped>
