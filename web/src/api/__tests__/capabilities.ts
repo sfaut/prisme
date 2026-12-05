@@ -46,6 +46,7 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   execution_progress: false,
   session_settings: [],
   files: null,
+  extensions: false,
 }
 
 /**
