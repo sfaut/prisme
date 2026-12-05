@@ -90,17 +90,14 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
 
 /**
  * Group of kinds in the settings: the object, then the verb of each kind.
+ * Its label names no engine, the settings being the same for every engine:
+ * the tooltip of a kind names those it concerns (`writeKindTooltip`).
  */
 export interface WriteKindGroup {
   /**
    * Object written: data, tables, views...
    */
   label: string
-  /**
-   * Does the label name the engines that know the kinds of the group
-   * (`Fichiers SQLite`), as these kinds belong to them alone?
-   */
-  namesEngines?: boolean
   /**
    * Kinds of the group, with their verb (`CREATE`, `DROP`...).
    */
@@ -170,7 +167,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Schémas',
-    namesEngines: true,
     kinds: [
       { kind: 'create_schema', verb: 'CREATE' },
       { kind: 'alter_schema', verb: 'ALTER' },
@@ -179,7 +175,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Fichiers',
-    namesEngines: true,
     kinds: [
       { kind: 'attach', verb: 'ATTACH' },
       { kind: 'maintenance', verb: 'VACUUM' },
@@ -188,7 +183,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Extensions et secrets',
-    namesEngines: true,
     kinds: [
       { kind: 'extensions', verb: 'INSTALL' },
       { kind: 'persistent_secrets', verb: 'SECRET' },
@@ -196,7 +190,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Réglages de sécurité',
-    namesEngines: true,
     kinds: [{ kind: 'security_settings', verb: 'SET' }],
   },
 ]
@@ -211,21 +204,6 @@ function flavorList(flavors: Flavor[]): string {
   const names = flavors.map((flavor) => FLAVORS[flavor].name)
   const last = names.pop()
   return names.length === 0 ? (last ?? '') : `${names.join(', ')} et ${last}`
-}
-
-/**
- * Label of a group in the settings: its object, followed, for a group that
- * names them, by the engines that know its first kind (`Fichiers SQLite`).
- *
- * @param group Group of kinds.
- * @param flavors
- *     Flavors whose engine knows the first kind of the group
- *     (`flavorsOfWriteKind`); `null` while unknown.
- */
-export function writeKindGroupLabel(group: WriteKindGroup, flavors: Flavor[] | null): string {
-  return group.namesEngines === true && flavors !== null && flavors.length > 0
-    ? `${group.label} ${flavorList(flavors)}`
-    : group.label
 }
 
 /**

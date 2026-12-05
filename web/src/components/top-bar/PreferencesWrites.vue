@@ -5,7 +5,8 @@
   column, `CREATE`, `ALTER`, `RENAME`, `DROP`, so that the `DROP` of the
   views lines up with that of the tables, an object without a verb leaving
   its cell empty. The data come first, with their own verbs (`INSERT`,
-  `UPDATE`, `DELETE`, `TRUNCATE`) in the same columns, above a line.
+  `UPDATE`, `DELETE`, `TRUNCATE`) in the same columns, above a line. The
+  names of the objects name no engine: the tooltips do.
 
   With `readOnly`, while the sessions are read-only, the check boxes are
   greyed out and inactive, the database refusing their writes; only those
@@ -26,7 +27,6 @@ import {
   WRITE_KIND_GROUPS,
   WRITE_KIND_STATEMENTS,
   type WriteKindGroup,
-  writeKindGroupLabel,
   writeKindTooltip,
 } from '@/api/writeKinds'
 
@@ -57,18 +57,6 @@ onMounted(async () => {
     // Server unreachable: the tooltips name no engine.
   }
 })
-
-/**
- * Label of a group, with the engines it concerns when it names them.
- *
- * @param group Group of kinds.
- */
-function labelOf(group: WriteKindGroup): string {
-  const first = group.kinds[0]?.kind
-  const flavors =
-    engines.value === null || first === undefined ? null : flavorsOfWriteKind(engines.value, first)
-  return writeKindGroupLabel(group, flavors)
-}
 
 /**
  * Tooltip of a kind: its statement, its note, the engines it concerns.
@@ -129,7 +117,7 @@ function columnOf(verb: string, rank: number): string {
         :class="{ 'border-t border-line pt-3': part > 0 }"
       >
         <template v-for="group in groups" :key="group.label">
-          <span class="col-start-1 text-fg-secondary">{{ labelOf(group) }}</span>
+          <span class="col-start-1 text-fg-secondary">{{ group.label }}</span>
           <label
             v-for="({ kind, verb }, rank) in group.kinds"
             :key="kind"
