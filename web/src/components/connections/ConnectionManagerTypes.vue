@@ -8,6 +8,8 @@
 <script setup lang="ts">
 import { SOURCE_FAMILIES, type SourceTypeKey } from './sourceTypes'
 
+import UiBadge from '@/components/ui/UiBadge.vue'
+
 /**
  * Kind chosen.
  */
@@ -45,13 +47,8 @@ const type = defineModel<SourceTypeKey>('type', { required: true })
         </span>
         <span class="flex min-w-0 flex-col gap-1">
           <span class="flex items-center gap-2 font-semibold text-fg-strong">
-            {{ item.label }}
-            <span
-              v-if="!item.ready"
-              class="inline-flex items-center rounded-full bg-fg-secondary/15 p-1 text-xs font-medium text-fg-secondary"
-            >
-              <span class="text-trim-lower">à venir</span>
-            </span>
+            <span class="text-trim">{{ item.label }}</span>
+            <ui-badge v-if="!item.ready" tone="neutral" class="text-xs">à venir</ui-badge>
           </span>
           <span class="text-sm text-fg-secondary">{{ item.description }}</span>
         </span>

@@ -389,14 +389,14 @@ function restore(index: number): void {
         <div v-if="database.removed" class="flex items-center gap-3 px-4 py-3">
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <div class="flex min-w-0 items-center gap-2 text-fg-secondary">
-              <span class="font-mono line-through">{{ database.alias }}</span>
+              <span class="font-mono line-through text-trim">{{ database.alias }}</span>
               <connection-scheme-badge
                 v-if="schemeOfInput(database)"
                 :scheme="schemeOfInput(database)!"
               />
               <span
                 v-if="database.origin !== 'memory'"
-                class="min-w-0 truncate font-mono text-sm line-through"
+                class="min-w-0 truncate font-mono text-sm line-through text-trim"
               >
                 {{ database.location }}
               </span>
@@ -437,7 +437,7 @@ function restore(index: number): void {
           />
           <span v-else class="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg-secondary">
             <connection-scheme-badge scheme="memory" />
-            vide à chaque session
+            <span class="text-trim">vide à chaque session</span>
           </span>
           <connection-scheme-badge
             v-if="database.origin !== 'memory' && schemeOf(database.location)"

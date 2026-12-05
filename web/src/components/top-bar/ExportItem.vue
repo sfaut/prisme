@@ -27,6 +27,7 @@ import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'
 import { mostAdvanced, percentOf, shareOf } from '@/utils/progress'
+import UiBadge, { type BadgeTone } from '@/components/ui/UiBadge.vue'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
@@ -52,9 +53,9 @@ interface Badge {
    */
   label: string
   /**
-   * Classes of its colors: a tinted background, its text in the full color.
+   * Its colors.
    */
-  tone: string
+  tone: BadgeTone
   /**
    * Its tooltip: what the badge means.
    */
@@ -67,27 +68,27 @@ interface Badge {
 const STATES = {
   running: {
     label: 'en cours',
-    tone: 'bg-primary/14 text-primary',
+    tone: 'primary',
     tooltip: { title: 'Écriture du fichier en cours' },
   },
   ready: {
     label: 'prêt',
-    tone: 'bg-success/14 text-success',
+    tone: 'success',
     tooltip: { title: 'Fichier complet' },
   },
   failed: {
     label: 'échoué',
-    tone: 'bg-error/14 text-error',
+    tone: 'error',
     tooltip: { title: 'Fichier partiel', description: 'L’export a échoué' },
   },
   cancelled: {
     label: 'arrêté',
-    tone: 'bg-fg-secondary/14 text-fg-secondary',
+    tone: 'neutral',
     tooltip: { title: 'Fichier partiel', description: 'L’export a été arrêté' },
   },
   interrupted: {
     label: 'interrompu',
-    tone: 'bg-warning/14 text-warning',
+    tone: 'warning',
     tooltip: { title: 'Fichier partiel', description: 'Prisme s’est arrêté pendant l’export' },
   },
 } as const satisfies Record<ExportState, Badge>
@@ -97,7 +98,7 @@ const STATES = {
  */
 const MISSING: Badge = {
   label: 'fichier manquant',
-  tone: 'bg-error/14 text-error',
+  tone: 'error',
   tooltip: { title: 'Fichier manquant', description: 'Supprimé ou déplacé hors de Prisme' },
 }
 
@@ -155,19 +156,24 @@ const rows = computed(() => {
 <template>
   <li class="flex flex-col gap-2 py-3">
     <div class="flex items-center gap-2">
-      <span class="min-w-0 flex-1 truncate font-medium text-fg-strong" v-tooltip="entry.sql">
+      <span
+        class="min-w-0 flex-1 truncate font-medium text-fg-strong text-trim"
+        v-tooltip="entry.sql"
+      >
         {{ entry.name }}
       </span>
-      <span
+      <ui-badge
         v-for="badge in badges"
         :key="badge.label"
-        class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium whitespace-nowrap"
-        :class="badge.tone"
+        :tone="badge.tone"
+        class="text-sm"
         v-tooltip="badge.tooltip"
       >
-        <ui-progress-dot v-if="badge === STATES.running" progress="loading" />
-        <span class="text-trim-lower">{{ badge.label }}</span>
-      </span>
+        <template v-if="badge === STATES.running" #icon>
+          <ui-progress-dot progress="loading" />
+        </template>
+        {{ badge.label }}
+      </ui-badge>
       <ui-button
         v-if="entry.state === 'running'"
         :icon="CircleStop"

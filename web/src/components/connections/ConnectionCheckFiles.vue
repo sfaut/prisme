@@ -106,11 +106,11 @@ function apply(index: number, fix: DatabaseFix): void {
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex min-w-0 items-center gap-2">
-          <span class="font-mono font-medium text-fg-strong">{{ name }}</span>
+          <span class="font-mono font-medium text-fg-strong text-trim">{{ name }}</span>
           <connection-scheme-badge v-if="scheme" :scheme="scheme" />
           <span
             v-if="database.origin !== 'memory'"
-            class="min-w-0 truncate font-mono text-sm text-fg-secondary"
+            class="min-w-0 truncate font-mono text-sm text-fg-secondary text-trim"
           >
             {{ database.location }}
           </span>

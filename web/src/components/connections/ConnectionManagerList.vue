@@ -25,6 +25,7 @@ import type { Creation, ListEntry, ManagerSelection } from './connectionManager'
 import { ENGINE_TYPES, SOURCE_FAMILIES, type SourceFamily } from './sourceTypes'
 
 import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
+import UiBadge from '@/components/ui/UiBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 
@@ -175,12 +176,8 @@ function lineClasses(active: boolean): string {
           class="flex h-7 flex-1 items-center gap-2 text-sm font-semibold text-fg-secondary"
         >
           <chevron-right class="size-4" aria-hidden="true" />
-          {{ family.title }}
-          <span
-            class="inline-flex items-center rounded-full bg-fg-secondary/15 p-1 text-xs font-medium text-fg-secondary"
-          >
-            <span class="text-trim-lower">à venir</span>
-          </span>
+          <span class="text-trim">{{ family.title }}</span>
+          <ui-badge tone="neutral" class="text-xs">à venir</ui-badge>
         </span>
       </div>
 
@@ -209,13 +206,13 @@ function lineClasses(active: boolean): string {
               <connection-scheme-badge :scheme="entry.files.scheme" />
               <span
                 v-if="entry.files.scheme !== 'memory'"
-                class="truncate font-mono text-xs text-fg-secondary"
+                class="truncate font-mono text-xs text-fg-secondary text-trim"
               >
                 {{ entry.place }}
               </span>
               <span
                 v-if="entry.files.attached > 0"
-                class="shrink-0 text-xs text-fg-faint"
+                class="shrink-0 text-xs text-fg-faint text-trim"
                 :aria-label="attachedText(entry.files.attached)"
               >
                 +{{ entry.files.attached }}

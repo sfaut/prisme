@@ -4,6 +4,7 @@
   COMMIT or ROLLBACK (`EditorView.vue`).
 -->
 <script setup lang="ts">
+import UiBadge from '@/components/ui/UiBadge.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
 /**
@@ -16,11 +17,7 @@ const TIP = {
 </script>
 
 <template>
-  <span
-    v-tooltip="TIP"
-    role="status"
-    class="inline-flex h-8 shrink-0 items-center rounded-full bg-info/14 px-4 text-base font-medium whitespace-nowrap text-info"
-  >
-    <span class="text-trim-lower">Transaction ouverte</span>
-  </span>
+  <ui-badge v-tooltip="TIP" role="status" tone="info" large class="text-base">
+    Transaction ouverte
+  </ui-badge>
 </template>
