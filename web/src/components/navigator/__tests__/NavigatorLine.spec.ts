@@ -45,6 +45,23 @@ describe('NavigatorLine', () => {
     expect(wrapper.find('[aria-label="Utiliser cette base"]').exists()).toBe(false)
   })
 
+  it('shows a unique index in bold, its note in regular weight', () => {
+    const index = (unique: boolean) =>
+      mountLine({
+        key: 'index',
+        label: 'uq (a, b)',
+        isLeaf: true,
+        entry: 'index',
+        note: unique ? 'UNIQUE' : undefined,
+        unique,
+        ...place,
+      })
+    const unique = index(true)
+    expect(unique.find('.tree-label').classes()).toContain('font-bold')
+    expect(unique.find('.tabular-nums').classes()).toContain('font-normal')
+    expect(index(false).find('.tree-label').classes()).not.toContain('font-bold')
+  })
+
   it('gives a table a button that shows its content', async () => {
     const wrapper = mountLine({
       key: 'table',

@@ -285,6 +285,10 @@ export interface NavigatorNode extends Place {
    */
   chosen?: boolean
   /**
+   * Unique index, the primary key included (shown in bold).
+   */
+  unique?: boolean
+  /**
    * Source whose catalog is being received: a spinning circle replaces its
    * icon.
    */
@@ -828,6 +832,7 @@ function tableFolders(
       details.indexes.map((index) => ({
         ...item('index', 'index', index.name, indexLabel(index)),
         note: indexNote(index),
+        unique: index.unique,
         comment: index.comment,
         index: { table: details.table, name: index.name },
       })),

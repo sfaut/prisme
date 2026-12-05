@@ -348,7 +348,7 @@ function iconLabel(node: NavigatorNode): string | undefined {
       :class="{
         'current-database': node.current,
         'chosen-source': node.chosen,
-        'font-bold': node.current || node.chosen,
+        'font-bold': node.current || node.chosen || node.unique,
       }"
     >
       <span class="truncate text-trim">{{ node.label }}</span>

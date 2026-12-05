@@ -487,6 +487,8 @@ describe('catalogNodes', () => {
       { table: 'orders', name: 'client_id' },
     ])
     expect(indexes.map((node) => node.table)).toEqual([undefined, undefined])
+    // The unique indexes, the primary key included, are shown in bold.
+    expect(indexes.map((node) => node.unique)).toEqual([true, false])
     expect(labels(tables?.children?.[1])).toEqual(['chargement…'])
   })
 
