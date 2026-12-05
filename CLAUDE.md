@@ -118,7 +118,7 @@ npm run dev                       # interface on http://prisme.localhost:5173 (w
 npm run test:unit -- --run        # Vitest tests
 npm run type-check                # vue-tsc
 npm run lint                      # Oxlint and ESLint
-npm run format                    # Prettier
+npm run format                    # Prettier, on web/src, bench and design/capture (.prettierrc.json at the root)
 npm run build                     # interface compiled into web/dist, embedded by rust-embed
 ```
 

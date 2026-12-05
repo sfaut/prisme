@@ -478,7 +478,7 @@ In `web/`:
 npm run test:unit -- --run           # Vitest tests (without --run: run again on every change)
 npm run type-check                   # type checking, templates included (vue-tsc)
 npm run lint                         # Oxlint and ESLint
-npm run format                       # formatting (Prettier)
+npm run format                       # formatting (Prettier): web/src, bench and design/capture, with .prettierrc.json of the root
 ```
 
 ## Benchmarks
