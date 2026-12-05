@@ -6,7 +6,7 @@ Each value is measured on the engine (`node bench/sql/run.mjs`, section 2) or qu
 
 ## 1. Engines and sources
 
-Measured on 2026-11-02, and on 2026-11-05 for the cases of `GROUP_CONCAT` added to section 3.6 (`agg.group_concat_*`, `agg.cut_bytes`):
+Measured on 2026-11-02, on 2026-11-05 for the cases of `GROUP_CONCAT` added to section 3.6 (`agg.group_concat_*`, `agg.cut_bytes`), and on 2026-12-05 for the cases of the summary of a table (section 3.20, `summary.*`):
 
 | Engine | Versions | Where |
 |---|---|---|
@@ -447,6 +447,23 @@ What a second connection of the same account reads of the progress of a statemen
 - On every server, `STATE` names what the statement does, in the words of the server.
 - MariaDB 10.6.3, an index added to a table of 3,000,000 rows (measured on 2026-12-04, a reading every 0.7 s by a second client): `STAGE`, `MAX_STAGE` and `PROGRESS` stay 0 for about two thirds of the statement, then tell stage 1 of 1 until its end; Prisme keeps the last share told (`crates/server/src/progress.rs`).
 
+### 3.20 Summary of a table
+
+What the statistics of a summary of a table need on each engine (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 over the values 1, 2, 4, 8 and NULL (`summary.*`). MySQL and MariaDB measured as the six servers of `compose.yaml` answered, the same on the three versions of each; the window form (`... OVER ()`) for MariaDB, which has `PERCENTILE_CONT`, `PERCENTILE_DISC` and `MEDIAN` as window functions only. SQLite is that of Node (3.53.4), whose library has the percentile functions; the SQLite that Prisme ships has none of them (section 6).
+
+| Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
+|---|---|---|---|---|---|---|---|---|
+| `summary.count_distinct` | `COUNT(DISTINCT k)` | | `4` | `4` | `4` | `4` | `4` | |
+| `summary.null_count` | `COUNT(*) - COUNT(k)` | | `1` | `1` | `1` | `1` | `1` | |
+| `summary.approx_count_distinct` | `APPROX_COUNT_DISTINCT(k)` | | error 1046 (read as a stored function, no database selected) | error 1305 | error: function does not exist | error: no such function | `4` | |
+| `summary.stddev_samp` | `STDDEV_SAMP(k)` | | `3.095695936834452` (DOUBLE) | `3.0957` (DOUBLE) | `3.0956959368344517` (numeric) | error: no such function | `3.0956959368344514` (DOUBLE) | |
+| `summary.stddev_samp_one` | `STDDEV_SAMP(k)` of a single value | | NULL | NULL | NULL | error: no such function | NULL | |
+| `summary.percentile_cont` | `PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k)` (`percentile_cont(k, 0.25)` on SQLite) | | error 1064 | `1.7500000000` (window) | `1.75` | `1.75` | `1.75` | |
+| `summary.percentile_disc` | `PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k)` | | error 1064 | `1` (window) | `1` | `1.0` | `1` | |
+| `summary.median` | `MEDIAN(k)` | | error 1064 | `3.0000000000` (window) | error: function does not exist | `3.0` | `3.0` | |
+
+`COUNT(DISTINCT)` and the count of NULL are common to every engine; `APPROX_COUNT_DISTINCT` is DuckDB's alone, whose `SUMMARIZE` gives an estimate (98 distinct values for 100, DuckDB 1.4.4). MySQL has neither percentile nor median; MariaDB has them as window functions, which give one value per row; PostgreSQL has the percentiles as ordered aggregates, without `MEDIAN`. `STDDEV_SAMP` of a single value is NULL wherever it exists; MariaDB gives it at 4 decimals, MySQL at the full precision of a `DOUBLE`.
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |
@@ -691,6 +708,8 @@ Operations on an index, which the navigator writes (`web/src/components/navigato
 | `ALTER INDEX other.u RENAME TO v` | error: syntax, near `INDEX` |
 
 `pragma_index_list` gives the index of a constraint under the name `sqlite_autoindex_<table>_<n>`, with its origin (`u` for `UNIQUE`, `pk` for a primary key that is not an `INTEGER PRIMARY KEY`), and the others with the origin `c` and `partial` 1 for a partial index. SQLite reserves the names that start with `sqlite_`: an index of that name is always one of a constraint. Its `ALTER TABLE` neither adds nor drops a key ([ALTER TABLE](https://sqlite.org/lang_altertable.html)), and an index is neither renamed nor hidden.
+Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 with SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by `bench/sqlite/`, over 1, 2, 4, 8 and NULL: `COUNT(DISTINCT k)` gives `4`, `COUNT(*) - COUNT(k)` `1`, `AVG(k)` `3.75`; `STDDEV_SAMP`, `STDDEV`, `median`, `percentile`, `percentile_cont` and `percentile_disc` fail with "no such function". The SQLite of Node has the percentile functions and `median` (section 3.20); the library built by `rusqlite` has none of them.
+
 CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/TODO-SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
 
 - the width of the table is `columns = N`, or the count of values of the first line, whatever `schema` declares;

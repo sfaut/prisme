@@ -553,6 +553,70 @@ export const CASES = [
         "(SELECT COUNT(*) FROM (SELECT g FROM (SELECT 'a' AS g, NULL AS v UNION ALL SELECT 'b', 1) AS t GROUP BY g HAVING SUM(v) <> 0) AS r)",
     },
   },
+  // Summary of a table (docs/IDEAS-SUMMARY.md), over 1, 2, 4, 8 and NULL
+  {
+    key: 'summary.count_distinct',
+    forms: {
+      shared:
+        '(SELECT COUNT(DISTINCT k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.null_count',
+    forms: {
+      shared:
+        '(SELECT COUNT(*) - COUNT(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.approx_count_distinct',
+    forms: {
+      shared:
+        '(SELECT APPROX_COUNT_DISTINCT(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.stddev_samp',
+    forms: {
+      shared:
+        '(SELECT STDDEV_SAMP(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.stddev_samp_one',
+    forms: { shared: '(SELECT STDDEV_SAMP(k) FROM (SELECT 1 AS k) AS t)' },
+  },
+  {
+    key: 'summary.percentile_cont',
+    forms: {
+      shared:
+        '(SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+      sqlite:
+        '(SELECT percentile_cont(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.percentile_disc',
+    forms: {
+      shared:
+        '(SELECT PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+      sqlite:
+        '(SELECT percentile_disc(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.median',
+    forms: {
+      shared:
+        '(SELECT MEDIAN(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT MEDIAN(k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+    },
+  },
   // Lengths
   { key: 'len.length', forms: { shared: "LENGTH('é')" } },
   { key: 'len.char_length', forms: { shared: "CHAR_LENGTH('é')" } },
