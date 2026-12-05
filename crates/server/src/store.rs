@@ -521,7 +521,10 @@ mod tests {
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
             .execute(
-                "INSERT INTO query_history (user_id, started_at, action, sql, error) VALUES                  (?1, '2026-11-16T22:44:54Z', 'run_all', 'SELECT SLEEP(20)', 'query interrupted by the user'),                  (?1, '2026-11-16T22:44:55Z', 'run', 'SELECT * FROM missing', 'Unknown table'),                  (?1, '2026-11-16T22:44:56Z', 'run', 'SELECT 1', '')",
+                "INSERT INTO query_history (user_id, started_at, action, sql, error) VALUES \
+                 (?1, '2026-11-16T22:44:54Z', 'run_all', 'SELECT SLEEP(20)', 'query interrupted by the user'), \
+                 (?1, '2026-11-16T22:44:55Z', 'run', 'SELECT * FROM missing', 'Unknown table'), \
+                 (?1, '2026-11-16T22:44:56Z', 'run', 'SELECT 1', '')",
                 params![user],
             )
             .unwrap();
@@ -607,7 +610,11 @@ mod tests {
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
             .execute(
-                "INSERT INTO editors (user_id, navigator) VALUES                  (?1, '{\"open\":false,\"width\":320.5,\"expanded\":[\"sources\",\"source:1\"],                 \"scroll_top\":48,\"tables_by_rows\":[\"folder:tables:1/shop\"]}'),                  (?1, '{\"open\":true,\"width\":null,\"expanded\":[],\"scroll_top\":0}'),                  (?1, '')",
+                "INSERT INTO editors (user_id, navigator) VALUES \
+                 (?1, '{\"open\":false,\"width\":320.5,\"expanded\":[\"sources\",\"source:1\"], \
+                 \"scroll_top\":48,\"tables_by_rows\":[\"folder:tables:1/shop\"]}'), \
+                 (?1, '{\"open\":true,\"width\":null,\"expanded\":[],\"scroll_top\":0}'), \
+                 (?1, '')",
                 params![user],
             )
             .unwrap();

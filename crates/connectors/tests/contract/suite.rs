@@ -703,13 +703,7 @@ fn opened(attached: Result<prisme_connectors::api::DatabaseState, ConnectorError
 pub async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
     let folder = tempfile::tempdir().unwrap();
     let csv = folder.path().join("ventes.csv");
-    std::fs::write(
-        &csv,
-        "id,produit
-1,pomme
-",
-    )
-    .unwrap();
+    std::fs::write(&csv, "id,produit\n1,pomme\n").unwrap();
     fixture
         .with_source("files", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;

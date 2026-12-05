@@ -254,20 +254,8 @@ mod tests {
                 std::fs::create_dir(&folder).unwrap();
                 folder
             });
-        std::fs::write(
-            allowed.join("in.csv"),
-            "a
-1
-",
-        )
-        .unwrap();
-        std::fs::write(
-            other.join("out.csv"),
-            "a
-2
-",
-        )
-        .unwrap();
+        std::fs::write(allowed.join("in.csv"), "a\n1\n").unwrap();
+        std::fs::write(other.join("out.csv"), "a\n2\n").unwrap();
         let path = databases.join("shop.duckdb");
         drop(
             duckdb_neo::environment::Environment::new()
@@ -320,7 +308,9 @@ mod tests {
         assert_eq!(
             outcome_of(
                 session.as_mut(),
-                "SELECT current_setting('extension_directory'),                  current_setting('secret_directory'),                  current_setting('autoinstall_known_extensions')"
+                "SELECT current_setting('extension_directory'), \
+                 current_setting('secret_directory'), \
+                 current_setting('autoinstall_known_extensions')"
             )
             .await,
             Ok(vec![vec![
@@ -444,14 +434,7 @@ mod tests {
     async fn reads_the_columns_of_the_files_it_reads() {
         let folder = tempfile::tempdir().unwrap();
         let csv = folder.path().join("ventes d'été.csv");
-        std::fs::write(
-            &csv,
-            "id,produit
-1,pomme
-2,poire
-",
-        )
-        .unwrap();
+        std::fs::write(&csv, "id,produit\n1,pomme\n2,poire\n").unwrap();
         let parquet = folder.path().join("ventes.parquet");
         let mut session = DRIVER
             .open(&with_extensions(folder.path()), OpenOptions::default())

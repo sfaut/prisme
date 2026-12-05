@@ -107,7 +107,8 @@ async fn writes_floating_point_numbers_in_plain_decimal() {
         let mut connection = connect(&server.target("")).await.unwrap();
         let mut stream = execute(
             &mut connection,
-            "SELECT 1e20, 1.5e-7, 123456789012345678e0, PI() + 0e0, 100e0,              CAST(1e20 AS DECIMAL(30, 2)), CAST(1e20 AS CHAR)",
+            "SELECT 1e20, 1.5e-7, 123456789012345678e0, PI() + 0e0, 100e0, \
+             CAST(1e20 AS DECIMAL(30, 2)), CAST(1e20 AS CHAR)",
         )
         .await
         .unwrap();

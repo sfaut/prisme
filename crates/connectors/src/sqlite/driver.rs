@@ -571,13 +571,7 @@ mod tests {
             folder
         });
         for folder in [&allowed, &other] {
-            std::fs::write(
-                folder.join("t.csv"),
-                "a
-1
-",
-            )
-            .unwrap();
+            std::fs::write(folder.join("t.csv"), "a\n1\n").unwrap();
             create(&folder.join("t.db"));
         }
         let [main, sales] = ["main.db", "sales.db"].map(|name| databases.join(name));
