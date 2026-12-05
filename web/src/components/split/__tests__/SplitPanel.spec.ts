@@ -137,6 +137,37 @@ describe('SplitPanel', () => {
     expect(panel.attributes('data-folding')).toBeUndefined()
   })
 
+  it('lets the rule of the folding reach the lines of its group only', async () => {
+    // The box of the zone grabbed leaves during the folding through the
+    // selector `[data-folding] > .split-handle .split-hit` (`SplitHandle`,
+    // ticket 56): the lines must stay children of the group's element.
+    const folded = ref(false)
+    const Group = defineComponent({
+      setup: () => () =>
+        h(SplitGroup, { direction: 'horizontal' }, () => [
+          h(SplitPanel, { id: 'fill', fill: true }, () =>
+            h(SplitGroup, { direction: 'vertical' }, () => [
+              h(SplitPanel, { id: 'inner', fill: true }),
+              h(SplitHandle, { controls: 'inner-end', tooltip: 'Ligne intérieure' }),
+              h(SplitPanel, { id: 'inner-end' }),
+            ]),
+          ),
+          h(SplitHandle, { controls: 'panel', tooltip: 'Ligne' }),
+          h(SplitPanel, { id: 'panel', folded: folded.value, foldedSize: '0px' }),
+        ]),
+    })
+    wrapper = mount(Group, { attachTo: document.body })
+    const hidden = () =>
+      [...document.querySelectorAll('[data-folding] > .split-handle .split-hit')].map((box) =>
+        box.parentElement?.getAttribute('aria-controls'),
+      )
+    expect(hidden()).toEqual([])
+
+    folded.value = true
+    await nextTick()
+    expect(hidden()).toEqual(['panel'])
+  })
+
   it('ends the drag of a line removed while it is dragged', async () => {
     const shown = ref(true)
     const Group = defineComponent({

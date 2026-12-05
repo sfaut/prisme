@@ -21,6 +21,12 @@
   beyond the line, in proportion to their sizes (`shareSizes`): each one
   stops at its smallest size, then the panel that fills folds as above;
   the panels that do not fill keep the size they show at the release.
+  While a panel of the group folds or unfolds (`data-folding` on the group),
+  the box of the zone grabbed (`.split-hit`) leaves: the line of a panel
+  that opens from `0px` stands at first against the edge of the group, and
+  the box, which overflows on both sides of the line, would come out of the
+  group and make the panel around it show a scrollbar for a frame (see the
+  rule at the end of the style).
 -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from 'vue'
@@ -594,5 +600,32 @@ function readValues(): void {
       outline-color: var(--color-primary);
     }
   }
+}
+
+/* The box of the zone grabbed leaves while a panel of the group folds or
+   unfolds (`data-folding`, set on the group by `SplitPanel` from the change
+   to the end of its transition, before the first frame).
+
+   Behaviour: the box overflows the line on both sides, by `--hit-margin`
+   (2 steps, 5 for a coarse pointer); it is absolute, so it adds to the
+   scrollable overflow of the nearest panel around it.
+
+   Bug (ticket 56): a panel that opens starts at `0px`, its line then against
+   the edge of the group for the first frame. The half of the box past the
+   line comes out of the group: on the right of the data explorer, the panel
+   that holds the columns of the layout (`overflow: auto`) showed a
+   horizontal scrollbar as wide as the window for a frame, which took 5 px
+   from the height of the navigator, the editors and the explorer, then gave
+   them back. Under the console, the page showed a vertical scrollbar for
+   two frames. On the left of the object navigator, the box goes past the
+   start of the group, into negative coordinates, which make no scrollbar.
+
+   Solution: no box during the animation, so nothing comes out of the group;
+   the line cannot be grabbed by the pointer for that time (about 150 ms),
+   and a drag under way goes on, its pointer captured. Only the lines of the
+   group that animates: the lines are children of the group's element. With
+   reduced motion, no panel is marked: the line opens at its size at once. */
+[data-folding] > .split-handle .split-hit {
+  display: none;
 }
 </style>
