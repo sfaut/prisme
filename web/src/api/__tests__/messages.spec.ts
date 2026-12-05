@@ -23,10 +23,10 @@ describe('messages of the errors', () => {
 
   it('names the switches that a refused write needs', () => {
     expect(describeError({ code: 'write_not_allowed', kinds: ['create_table'] })).toBe(
-      'Écriture refusée : CREATE TABLE n’est pas autorisé dans les Paramètres.',
+      'Écriture refusée : CREATE TABLE n’est pas autorisé (Préférences, Protections, « Écritures autorisées »).',
     )
     expect(describeError({ code: 'write_not_allowed', kinds: ['insert', 'delete'] })).toBe(
-      'Écriture refusée : INSERT, DELETE ne sont pas autorisés dans les Paramètres.',
+      'Écriture refusée : INSERT, DELETE ne sont pas autorisés (Préférences, Protections, « Écritures autorisées »).',
     )
   })
 
@@ -36,7 +36,9 @@ describe('messages of the errors', () => {
       kinds: ['drop_table', 'truncate_table'],
     })
     expect(message).toContain('DROP TABLE, TRUNCATE TABLE doit nommer la base')
-    expect(message).toContain('décocher « Nom de base obligatoire »')
+    expect(message).toContain(
+      'décocher cette instruction (Préférences, Protections, « Nom de base obligatoire »)',
+    )
   })
 
   it('tells the transactions still possible in read-only sessions', () => {
