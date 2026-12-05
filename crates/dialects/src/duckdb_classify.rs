@@ -75,7 +75,7 @@ fn statement_need(statement: &DuckdbStatement) -> Need {
             | CommentObject::Type => AlterTable,
             CommentObject::View => CreateView,
             CommentObject::Macro => CreateFunction,
-            CommentObject::Schema => Schemas,
+            CommentObject::Schema => AlterSchema,
         }]),
         DuckdbStatement::CreateTrigger => Need::Forbidden,
         DuckdbStatement::DropMacro => Need::Write(vec![DropFunction]),
@@ -163,18 +163,15 @@ fn sql_need(statement: &Statement, temporary: &dyn Fn(&TableName) -> bool) -> Op
         )]),
         Statement::CreateType { .. } => write(vec![CreateTable]),
         Statement::CreateMacro { .. } => write(vec![CreateFunction]),
-        Statement::CreateSchema { .. } | Statement::AlterSchema(_) => write(vec![Schemas]),
         Statement::Drop {
-            object_type, names, ..
-        } => match object_type {
-            ObjectType::Schema => write(vec![Schemas]),
-            ObjectType::Sequence | ObjectType::Type => write(vec![on(
-                all_temporary(names, temporary),
-                DropTable,
-                DropTemporaryTable,
-            )]),
-            _ => None,
-        },
+            object_type: ObjectType::Sequence | ObjectType::Type,
+            names,
+            ..
+        } => write(vec![on(
+            all_temporary(names, temporary),
+            DropTable,
+            DropTemporaryTable,
+        )]),
         _ => None,
     }
 }
@@ -464,9 +461,9 @@ mod tests {
                 write([SecuritySettings]),
             ),
             ("CALL enable_logging()", write([Call, SecuritySettings])),
-            ("CREATE SCHEMA s", write([Schemas])),
-            ("ALTER SCHEMA s RENAME TO r", write([Schemas])),
-            ("DROP SCHEMA s CASCADE", write([Schemas])),
+            ("CREATE SCHEMA s", write([CreateSchema])),
+            ("ALTER SCHEMA s RENAME TO r", write([AlterSchema])),
+            ("DROP SCHEMA s CASCADE", write([DropSchema])),
             ("CREATE SEQUENCE q", write([CreateTable])),
             ("CREATE TEMP SEQUENCE q", write([CreateTemporaryTable])),
             ("CREATE TYPE mood AS ENUM ('a', 'b')", write([CreateTable])),
@@ -498,7 +495,7 @@ mod tests {
             ("COMMENT ON VIEW v IS 'x'", write([CreateView])),
             ("COMMENT ON MACRO m IS 'x'", write([CreateFunction])),
             ("COMMENT ON SEQUENCE q IS 'x'", write([AlterTable])),
-            ("COMMENT ON SCHEMA s IS 'x'", write([Schemas])),
+            ("COMMENT ON SCHEMA s IS 'x'", write([AlterSchema])),
             (
                 "CREATE OR REPLACE TABLE t (a INTEGER)",
                 write([CreateTable, DropTable]),
@@ -533,6 +530,7 @@ mod tests {
             "SELECT * FROM arrow_scan(1, 2, 3)",
             "SELECT * FROM query('SELECT ' || '1')",
             "CREATE DATABASE d",
+            "DROP DATABASE d",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "{sql}");
         }

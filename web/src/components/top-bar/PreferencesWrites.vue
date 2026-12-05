@@ -4,8 +4,7 @@
   object (data, tables, views...), its name first; each verb keeps its
   column, `CREATE`, `ALTER`, `RENAME`, `DROP`, so that the `DROP` of the
   views lines up with that of the tables, an object without a verb leaving
-  its cell empty; a kind of several verbs (`CREATE, ALTER, DROP` of the
-  schemas) spans the columns from its first verb to its last. The data come first, with their own verbs (`INSERT`,
+  its cell empty. The data come first, with their own verbs (`INSERT`,
   `UPDATE`, `DELETE`, `TRUNCATE`) in the same columns, above a line.
 
   With `readOnly`, while the sessions are read-only, the check boxes are
@@ -93,12 +92,6 @@ const VERBS = ['CREATE', 'ALTER', 'RENAME', 'DROP']
 const COLUMNS = ['col-start-2', 'col-start-3', 'col-start-4', 'col-start-5']
 
 /**
- * Span of a kind over the columns of the verbs, by its number of columns: a
- * class written whole, so that Tailwind generates it.
- */
-const SPANS = ['', 'col-span-2', 'col-span-3', 'col-span-4']
-
-/**
  * Parts of the grid, a line between them: the group of the data, then those
  * of the objects. The data come first in the groups of the settings
  * (`WRITE_KIND_GROUPS`, in the order of the server).
@@ -116,21 +109,15 @@ function locked(kind: WriteKind): boolean {
 }
 
 /**
- * Classes of the columns of a kind: that of its verb for an object, from its
- * first verb to its last for a kind of several (`CREATE, ALTER, DROP`), its
- * rank for the data, whose verbs are their own.
+ * Class of the column of a kind: that of its verb for an object, its rank
+ * for the data and the kinds whose verbs are their own (`INSERT`, `ATTACH`).
  *
- * @param verb Verbs of the kind (`CREATE`, `INSERT`, `CREATE, ALTER, DROP`...).
+ * @param verb Verb of the kind (`CREATE`, `INSERT`...).
  * @param rank Rank of the kind in its group.
  */
 function columnOf(verb: string, rank: number): string {
-  const columns = verb.split(', ').map((one) => VERBS.indexOf(one))
-  const first = columns[0] ?? -1
-  if (first === -1) {
-    return COLUMNS[rank] ?? ''
-  }
-  const last = columns[columns.length - 1] ?? first
-  return `${COLUMNS[first] ?? ''} ${SPANS[last - first] ?? ''}`.trim()
+  const column = VERBS.indexOf(verb)
+  return COLUMNS[column === -1 ? rank : column] ?? ''
 }
 </script>
 

@@ -34,7 +34,9 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   create_event: 'CREATE EVENT',
   alter_event: 'ALTER EVENT',
   drop_event: 'DROP EVENT',
-  schemas: 'CREATE / ALTER / DROP SCHEMA',
+  create_schema: 'CREATE SCHEMA',
+  alter_schema: 'ALTER SCHEMA',
+  drop_schema: 'DROP SCHEMA',
   attach: 'ATTACH / DETACH',
   maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
   file_write: 'COPY … TO, EXPORT DATABASE',
@@ -69,7 +71,10 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
   create_view: 'Aussi ALTER VIEW',
   call: 'Une procédure (MySQL, MariaDB) ou une fonction de table (DuckDB), qui peut tout faire',
-  schemas: 'Aussi COMMENT ON SCHEMA',
+  create_schema: 'Aussi CREATE DATABASE (MySQL, MariaDB), dont les bases sont les schémas',
+  alter_schema: 'Aussi ALTER DATABASE (MySQL, MariaDB) et COMMENT ON SCHEMA (DuckDB)',
+  drop_schema:
+    'Aussi DROP DATABASE (MySQL, MariaDB). Supprime aussi tout ce que le schéma contient.',
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
@@ -166,7 +171,11 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   {
     label: 'Schémas',
     namesEngines: true,
-    kinds: [{ kind: 'schemas', verb: 'CREATE, ALTER, DROP' }],
+    kinds: [
+      { kind: 'create_schema', verb: 'CREATE' },
+      { kind: 'alter_schema', verb: 'ALTER' },
+      { kind: 'drop_schema', verb: 'DROP' },
+    ],
   },
   {
     label: 'Fichiers',

@@ -22,13 +22,12 @@ function classesOf(statement: string): string[] {
 }
 
 describe('PreferencesWrites', () => {
-  it('puts each verb in its column, a kind of several verbs over all of them', () => {
+  it('puts each verb in its column', () => {
     expect(classesOf('DROP TABLE')).toContain('col-start-5')
     expect(classesOf('DROP VIEW')).toContain('col-start-5')
-    // CREATE, ALTER, DROP of the schemas: from the column of CREATE to that of DROP.
-    expect(classesOf('CREATE / ALTER / DROP SCHEMA')).toEqual(
-      expect.arrayContaining(['col-start-2', 'col-span-4']),
-    )
+    expect(classesOf('CREATE SCHEMA')).toContain('col-start-2')
+    expect(classesOf('ALTER SCHEMA')).toContain('col-start-3')
+    expect(classesOf('DROP SCHEMA')).toContain('col-start-5')
     // The data: their verbs by rank.
     expect(classesOf('TRUNCATE TABLE')).toContain('col-start-5')
   })

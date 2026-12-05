@@ -1,6 +1,7 @@
 //! MySQL and MariaDB statements that `sqlparser` (0.64) does not parse:
 //! stored routines (`CREATE PROCEDURE`, `CREATE FUNCTION`), scheduled events
-//! (`CREATE EVENT`, `ALTER EVENT`, `DROP EVENT`), the operations of
+//! (`CREATE EVENT`, `ALTER EVENT`, `DROP EVENT`), the options of a database
+//! (`ALTER {DATABASE | SCHEMA}`), the operations of
 //! `ALTER TABLE` on an existing index (`ALTER INDEX i VISIBLE`, MariaDB's
 //! `IGNORED`, `RENAME KEY i TO j`, `DROP KEY i`) and its table options
 //! (`COMMENT = '...'`, `ENGINE = InnoDB`: `mysql_table_options.rs`),
@@ -93,6 +94,13 @@ pub enum MySqlStatement {
         /// Name of the event.
         name: ObjectName,
     },
+    /// `ALTER {DATABASE | SCHEMA} [name] option ...`: the character set, the
+    /// collation, the encryption, the read-only state or the comment of a
+    /// database, the current one when it names none.
+    AlterDatabase {
+        /// Name of the database, `None` for the current one.
+        name: Option<ObjectName>,
+    },
     /// `ALTER TABLE` with at least one operation that `sqlparser` does not
     /// know: on an existing index, or a table option.
     AlterTable {
@@ -123,8 +131,9 @@ pub enum MySqlStatement {
     Xa,
 }
 
-/// Parses a routine or an event at the position of the parser: `None`
-/// (nothing consumed) if the statement is none of them.
+/// Parses a routine, an event or a change of the options of a database at
+/// the position of the parser: `None` (nothing consumed) if the statement is
+/// none of them.
 pub(crate) fn parse_routine_or_event(
     parser: &mut Parser,
 ) -> Option<Result<MySqlStatement, ParserError>> {
@@ -134,6 +143,7 @@ pub(crate) fn parse_routine_or_event(
         Header::Create { kind, aggregate } => created(parser, kind, aggregate),
         Header::AlterEvent => altered_event(parser),
         Header::DropEvent => drop_event(parser),
+        Header::AlterDatabase => altered_database(parser),
     })
 }
 
@@ -367,6 +377,8 @@ enum Header {
     AlterEvent,
     /// `DROP EVENT`.
     DropEvent,
+    /// `ALTER {DATABASE | SCHEMA}`.
+    AlterDatabase,
 }
 
 /// Header of a routine or an event; fails on another statement (`DEFINER`
@@ -384,6 +396,9 @@ fn header(parser: &mut Parser) -> Result<Header, ParserError> {
         };
         Ok(Header::Create { kind, aggregate })
     } else if parse_word(parser, "ALTER") {
+        if parse_word(parser, "DATABASE") || parse_word(parser, "SCHEMA") {
+            return Ok(Header::AlterDatabase);
+        }
         optional_definer(parser)?;
         expect_word(parser, "EVENT")?;
         Ok(Header::AlterEvent)
@@ -473,6 +488,69 @@ fn drop_event(parser: &mut Parser) -> Result<MySqlStatement, ParserError> {
     let name = parser.parse_object_name(false)?;
     expect_end(parser)?;
     Ok(MySqlStatement::DropEvent { name })
+}
+
+/// Words that open an option of a database, after `ALTER DATABASE`: a
+/// database named so is written between backticks.
+const DATABASE_OPTIONS: [&str; 8] = [
+    "DEFAULT",
+    "CHARACTER",
+    "CHARSET",
+    "COLLATE",
+    "ENCRYPTION",
+    "READ",
+    "COMMENT",
+    "UPGRADE",
+];
+
+/// Options of a database, after `ALTER {DATABASE | SCHEMA}`: its name, if
+/// written, then at least one option, as MySQL
+/// (<https://dev.mysql.com/doc/refman/8.4/en/alter-database.html>) and
+/// MariaDB (<https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-database>)
+/// write them: `[DEFAULT] CHARACTER SET | CHARSET | COLLATE | ENCRYPTION
+/// [=] value`, `READ ONLY [=] {DEFAULT | 0 | 1}`, `COMMENT [=] 'text'`
+/// (MariaDB), or `UPGRADE DATA DIRECTORY NAME` (MariaDB).
+fn altered_database(parser: &mut Parser) -> Result<MySqlStatement, ParserError> {
+    let named = !DATABASE_OPTIONS
+        .iter()
+        .any(|option| word_is(parser, 0, option));
+    let name = if named {
+        Some(parser.parse_object_name(false)?)
+    } else {
+        None
+    };
+    if parse_words(parser, &["UPGRADE", "DATA", "DIRECTORY", "NAME"]) {
+        expect_end(parser)?;
+        return Ok(MySqlStatement::AlterDatabase { name });
+    }
+    let mut options = 0;
+    loop {
+        parse_word(parser, "DEFAULT");
+        let option = parse_words(parser, &["CHARACTER", "SET"])
+            || parse_word(parser, "CHARSET")
+            || parse_word(parser, "COLLATE")
+            || parse_word(parser, "ENCRYPTION")
+            || parse_words(parser, &["READ", "ONLY"])
+            || parse_word(parser, "COMMENT");
+        if !option {
+            break;
+        }
+        // The `=` between an option and its value is optional.
+        let _ = parser.consume_token(&Token::Eq);
+        match parser.next_token().token {
+            Token::Word(_) | Token::SingleQuotedString(_) | Token::Number(..) => {}
+            _ => return expected(parser, "a value of the option"),
+        }
+        options += 1;
+    }
+    if options == 0 {
+        return expected(
+            parser,
+            "CHARACTER SET, COLLATE, ENCRYPTION, READ ONLY, COMMENT or UPGRADE DATA DIRECTORY NAME",
+        );
+    }
+    expect_end(parser)?;
+    Ok(MySqlStatement::AlterDatabase { name })
 }
 
 /// Definer of a routine or an event, after `DEFINER =`: `user`, `'user'@'host'`,
@@ -688,7 +766,9 @@ mod tests {
             | MySqlStatement::CreateEvent { name }
             | MySqlStatement::AlterEvent { name }
             | MySqlStatement::DropEvent { name }
-            | MySqlStatement::AlterTable { name } => name.to_string(),
+            | MySqlStatement::AlterTable { name }
+            | MySqlStatement::AlterDatabase { name: Some(name) } => name.to_string(),
+            MySqlStatement::AlterDatabase { name: None } => String::new(),
             MySqlStatement::SetTransaction { .. }
             | MySqlStatement::StartTransaction { .. }
             | MySqlStatement::EndTransaction { .. }
@@ -777,6 +857,34 @@ mod tests {
             parsed("DROP EVENT e"),
             MySqlStatement::DropEvent { .. }
         ));
+    }
+
+    #[test]
+    fn parses_the_options_of_a_database() {
+        for (sql, name) in [
+            ("ALTER DATABASE shop CHARACTER SET utf8mb4", "shop"),
+            (
+                "ALTER SCHEMA `shop` DEFAULT CHARSET = utf8mb4 COLLATE utf8mb4_bin",
+                "`shop`",
+            ),
+            ("ALTER DATABASE READ ONLY = 1", ""),
+            ("ALTER DATABASE shop ENCRYPTION = 'Y'", "shop"),
+            ("ALTER DATABASE shop COMMENT = 'Boutique'", "shop"),
+            (
+                "ALTER DATABASE `#mysql50#a-b` UPGRADE DATA DIRECTORY NAME",
+                "`#mysql50#a-b`",
+            ),
+        ] {
+            let statement = parsed(sql);
+            assert!(
+                matches!(statement, MySqlStatement::AlterDatabase { .. }),
+                "{sql}"
+            );
+            assert_eq!(name_of(&statement), name, "{sql}");
+        }
+        for sql in ["ALTER DATABASE shop", "ALTER DATABASE shop RENAME TO x"] {
+            assert!(parse_statements(sql, Dialect::MySql).is_err(), "{sql}");
+        }
     }
 
     #[test]

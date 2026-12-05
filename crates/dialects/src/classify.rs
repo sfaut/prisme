@@ -170,8 +170,14 @@ pub enum WriteKind {
     /// `CALL` of a procedure (MySQL, MariaDB) or of a table function
     /// (DuckDB).
     Call,
-    /// `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` of DuckDB.
-    Schemas,
+    /// `CREATE SCHEMA`, and `CREATE DATABASE` of MySQL and MariaDB, whose
+    /// databases are their schemas.
+    CreateSchema,
+    /// `ALTER SCHEMA`, `COMMENT ON SCHEMA` of DuckDB, and `ALTER DATABASE` of
+    /// MySQL and MariaDB.
+    AlterSchema,
+    /// `DROP SCHEMA`, and `DROP DATABASE` of MySQL and MariaDB.
+    DropSchema,
     /// Writing a file: `COPY ... TO`, `EXPORT DATABASE` of DuckDB.
     FileWrite,
     /// Installing an extension, and the functions of the extensions that
@@ -186,7 +192,7 @@ pub enum WriteKind {
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 29] = [
+    pub const ALL: [Self; 31] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -209,7 +215,9 @@ impl WriteKind {
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
-        Self::Schemas,
+        Self::CreateSchema,
+        Self::AlterSchema,
+        Self::DropSchema,
         Self::Attach,
         Self::Maintenance,
         Self::FileWrite,
@@ -245,7 +253,9 @@ impl WriteKind {
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
             Self::Call => "call",
-            Self::Schemas => "schemas",
+            Self::CreateSchema => "create_schema",
+            Self::AlterSchema => "alter_schema",
+            Self::DropSchema => "drop_schema",
             Self::FileWrite => "file_write",
             Self::Extensions => "extensions",
             Self::PersistentSecrets => "persistent_secrets",
@@ -654,6 +664,9 @@ fn write_kinds(
         )],
         Statement::Truncate(_) => vec![TruncateTable],
         Statement::CreateView(_) | Statement::AlterView { .. } => vec![CreateView],
+        Statement::CreateSchema { .. } if spec.schemas => vec![CreateSchema],
+        Statement::AlterSchema(_) if spec.schemas => vec![AlterSchema],
+        Statement::CreateDatabase { .. } if spec.databases_are_schemas => vec![CreateSchema],
         Statement::Drop {
             object_type,
             names,
@@ -668,6 +681,8 @@ fn write_kinds(
                 DropTemporaryTable,
             )],
             ObjectType::View => vec![DropView],
+            ObjectType::Schema if spec.schemas => vec![DropSchema],
+            ObjectType::Database if spec.databases_are_schemas => vec![DropSchema],
             // SQLite drops an index without its table: `DROP INDEX temp.i`.
             ObjectType::Index => vec![on(
                 all_temporary(table, temporary)
@@ -701,6 +716,7 @@ fn mysql_write_kind(
         MySqlStatement::CreateEvent { .. } => WriteKind::CreateEvent,
         MySqlStatement::AlterEvent { .. } => WriteKind::AlterEvent,
         MySqlStatement::DropEvent { .. } => WriteKind::DropEvent,
+        MySqlStatement::AlterDatabase { .. } => WriteKind::AlterSchema,
         MySqlStatement::AlterTable { name } => on(
             all_temporary([name], temporary),
             WriteKind::AlterTable,
@@ -1028,6 +1044,14 @@ mod tests {
             ("CREATE OR REPLACE VIEW v AS SELECT 1", vec![CreateView]),
             ("ALTER VIEW v AS SELECT 2", vec![CreateView]),
             ("DROP VIEW v", vec![DropView]),
+            // The databases of MySQL are its schemas.
+            ("CREATE DATABASE IF NOT EXISTS d", vec![CreateSchema]),
+            ("CREATE SCHEMA d", vec![CreateSchema]),
+            ("ALTER DATABASE d CHARACTER SET utf8mb4", vec![AlterSchema]),
+            ("ALTER SCHEMA READ ONLY = 1", vec![AlterSchema]),
+            ("DROP DATABASE d", vec![DropSchema]),
+            ("DROP SCHEMA IF EXISTS d", vec![DropSchema]),
+            ("DELETE FROM t; DROP DATABASE d", vec![Delete, DropSchema]),
             (
                 "CREATE FUNCTION f() RETURNS INT RETURN 1",
                 vec![CreateFunction],
@@ -1159,8 +1183,6 @@ mod tests {
     #[test]
     fn forbids_the_writes_without_a_switch() {
         for sql in [
-            "CREATE DATABASE d",
-            "DROP DATABASE d",
             "DROP TRIGGER g",
             "GRANT SELECT ON t TO u",
             "SET GLOBAL max_connections = 10",
@@ -1169,8 +1191,8 @@ mod tests {
             "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
             "SET GLOBAL autocommit = 0",
             "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; DROP DATABASE d",
-            "COMMIT; DROP DATABASE d",
+            "DELETE FROM t; DROP TRIGGER g",
+            "COMMIT; DROP TRIGGER g",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
         }

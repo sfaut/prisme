@@ -462,8 +462,15 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
             kinds: vec![WriteKind::Call]
         })
     );
+    // A database of MySQL is a schema: its switch DROP.
     assert_eq!(
-        refusal("DROP DATABASE d", Some(&WriteKind::ALL)),
+        refusal("DROP DATABASE d", Some(&[])),
+        Some(ErrorDetail::WriteNotAllowed {
+            kinds: vec![WriteKind::DropSchema]
+        })
+    );
+    assert_eq!(
+        refusal("DROP TRIGGER g", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(
