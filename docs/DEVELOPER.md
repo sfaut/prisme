@@ -289,7 +289,7 @@ Rules:
 
 ### Logos of the engines
 
-`web/src/assets/engines/` holds the logos of the database engines and services, to illustrate the connectors, in two folders. `docs/IDEAS-ICONS.png` shows them all, engine by engine, on a light and a dark ground.
+`web/src/assets/engines/` holds the logos of the database engines and services, to illustrate the connectors, in two folders. `docs/IDEAS-ICONS.md` describes them and gathers the ideas for their use; `docs/IDEAS-ICONS.png` shows them all, engine by engine, on a light and a dark ground.
 
 - `mini/`: one small icon per engine or service, named after it (`postgresql.svg`, `sql-server.svg`...).
 - `press/<engine>/`: the official files of the engines Prisme serves or plans (MySQL, MariaDB, PostgreSQL, SQLite, DuckDB, ClickHouse), as their vendors publish them (2026-12-05), under their original names: SVG, PNG and the other formats offered (EPS, AI, ICO...), the archives unpacked. MySQL offers no SVG; MariaDB only logos with its name.
