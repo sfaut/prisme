@@ -5,20 +5,35 @@
 //!
 //! - `GET /api/connections/{id}/extensions`: every extension the engine
 //!   knows, those installed first, read by a session of the connection
-//!   (`ExtensionReader`); an engine without extensions answers 404.
+//!   (`ExtensionReader`), and whether its statements are restricted to its
+//!   allowed folders, which forbids installing and loading them
+//!   (decision 54); an engine without extensions answers 404.
 
 use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
-use prisme_connectors::api::ExtensionInfo;
+use prisme_connectors::api::{ExtensionInfo, Settings};
 use prisme_connectors::drivers;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tracing::Instrument;
+use ts_rs::TS;
 
 use super::{Opened, prepare};
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
+
+/// Extensions of the engine of a connection.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub struct ExtensionsList {
+    /// Are the statements of the connection restricted to its allowed
+    /// folders (switch **Dossiers autorisés**)? Its engine then neither
+    /// installs nor loads an extension.
+    pub restricted: bool,
+    /// Every extension the engine knows, those installed first.
+    pub extensions: Vec<ExtensionInfo>,
+}
 
 /// Editor whose navigator reads the extensions (`editor=3`).
 #[derive(Debug, Default, Deserialize)]
@@ -39,7 +54,7 @@ async fn list(
     user: CurrentUser,
     Path(id): Path<i64>,
     Query(query): Query<EditorQuery>,
-) -> Result<Json<Vec<ExtensionInfo>>, ApiError> {
+) -> Result<Json<ExtensionsList>, ApiError> {
     let prepared = prepare(&state, user.id, id, query.editor).await?;
     if !drivers::of(prepared.target.engine)
         .capabilities()
@@ -47,6 +62,10 @@ async fn list(
     {
         return Err(ApiError::NotFound);
     }
+    let restricted = match &prepared.target.settings {
+        Settings::Files(files) => files.access.allowed_folders.is_some(),
+        Settings::Server(_) => false,
+    };
     let Opened {
         mut connection,
         span,
@@ -54,7 +73,10 @@ async fn list(
     } = prepared.open().await?;
     let listed = connection.extensions().list().instrument(span).await;
     connection.close().await;
-    Ok(Json(listed?))
+    Ok(Json(ExtensionsList {
+        restricted,
+        extensions: listed?,
+    }))
 }
 
 #[cfg(test)]
@@ -106,7 +128,9 @@ mod tests {
         });
         let (status, body) = extensions(&app, id).await;
         assert_eq!(status, StatusCode::OK);
-        let listed: Vec<Value> = serde_json::from_slice(&body).unwrap();
+        let body: Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(body["restricted"], false);
+        let listed = body["extensions"].as_array().unwrap();
         let json = listed
             .iter()
             .find(|extension| extension["name"] == "json")
