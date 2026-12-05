@@ -12,6 +12,7 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/IDEAS-EXPORTS.md`: ideas for copying and exporting results.
 - `docs/IDEAS-VIZ.md`: ideas for drawing a database and its relations as a graph.
 - `docs/IDEAS-EXPLAIN.md`: ideas for showing the plan of a query, the same for every engine.
+- `docs/IDEAS-PARQUET.md`: ideas for exporting results as Parquet, and one path for every export format.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.

@@ -68,6 +68,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Mixing languages in a single query | Dropped | One language per query is enough. |
 | Automatic reuse of a materialised result (query matching) | Dropped in v1 | Hard problem. Explicit saving under a name. |
 | Parquet for the workspace | Dropped | Heavy to write. SQLite with indexes is the best trade-off. |
+| Export of a result as Parquet | Postponed | Asked on 2026-12-05 (`docs/TODO-DUCKDB.md`, step 7): its open questions reach the path of every export format and the cells of the union and variant types of DuckDB (`docs/IDEAS-PARQUET.md`). Meanwhile, `COPY (...) TO '....parquet' (FORMAT parquet)` in a DuckDB session. |
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |

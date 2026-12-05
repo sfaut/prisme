@@ -229,7 +229,7 @@ Each one proposed and validated on its own before it starts.
     - ✅ Contract: the formats of files an engine reads (`FilesRules::file_formats`, `database_extensions`, `FileFormat`), the columns of a file and the extension its engine lacks (`FileReader`, `BlockingFiles`), read by DuckDB (`DESCRIBE`) and SQLite (header of the CSV); contract test `reads_the_columns_of_a_file`
     - ✅ Server: listing of a folder of a connection, neutral, its allowed folders at the root with the extensions its engine lacks, a path outside them refused, the format of each file; the columns of a file (`crates/server/src/navigator/folder_files.rs`, routes `/api/connections/{id}/files`)
     - ✅ Interface: folder **Fichiers** (forbidden sign with the switch off), folders and files with their sizes, columns of a file, reading written by the page as that of a table (Excel marked while `excel` is not loaded, decision 52), **Attacher une base…** filled; checked on screen in light and dark
-- ⬜ Export of a result as Parquet
+- ⬜ Export of a result as Parquet: postponed on 2026-12-05, its questions gathered in `docs/IDEAS-PARQUET.md`; a session writes Parquet by hand meanwhile (`COPY ... TO ... (FORMAT parquet)`)
 - ⬜ Extensions installed (`duckdb_extensions()`)
 - ⬜ Settings (`duckdb_settings()`)
 - ⬜ Secrets saved, encrypted (rule 7 of `CLAUDE.md`)

@@ -876,6 +876,12 @@ Extensions once the external access is off (`SET allowed_directories = ['<data>'
 - `duckdb_functions()` answers: the reading function of an extension (`read_xlsx`) is listed once the extension is loaded, before the restriction (Prisme, `crates/connectors/src/duckdb/folder_files.rs`, test `installs_and_loads_excel_before_the_restriction`).
 - `SELECT current_setting('extension_directory')`, `pragma_version()`, `pragma_platform()` answer.
 
+Nested values as text and as Parquet (measured on 2026-12-05, DuckDB 2.0.1 through `@duckdb/node-api`; for `docs/IDEAS-PARQUET.md`):
+
+- `CAST(... AS VARCHAR)` of a nested value quotes a string only when it holds a special character, its quote escaped by a backslash: `['a', 'b,c', 'd''e', '[x]', 'NULL', NULL, '', ' sp ']` gives `[a, 'b,c', 'd\'e', '[x]', 'NULL', NULL, '', ' sp ']`; a backslash is doubled inside quotes (`'back\\slash'`), a tab or a line feed stays bare and raw. A structure gives `{'k': 'v,w', 'n': NULL}`, a map `{'a=b'='c, d', e=NULL}`, a list of dates `[2026-01-02, NULL]`.
+- A union gives the text of its member alone: `union_value(n := 3)::UNION(n INTEGER, s VARCHAR)` gives `3`, as the string `'3'` would.
+- `COPY ... TO (FORMAT parquet)` writes a list as `LIST`, a map as `MAP` (`key_value`, its key required), a structure as a group; a union as a group of its tag (`INT32`, `UINT_8`) then one field per member; a variant as a group `metadata`, `value` (`BYTE_ARRAY`) and `typed_value`. A file of 300,000 rows holds row groups of 122,880 rows.
+
 Copy of a database in memory into a file: `ATTACH '<new file>' AS copy; COPY FROM DATABASE memory TO copy; DETACH copy` copies its tables, views, sequences and macros. Into an existing database, it works too.
 
 Progress of a query (`set_query_progress_tracking(true)`, `progress_handle()` read from another thread every 150 ms): the percentage, the rows processed and the rows to process (`0.44 %`, `13160448 / 3000000001`), growing along the query.
