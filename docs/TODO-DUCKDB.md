@@ -238,7 +238,7 @@ Each one proposed and validated on its own before it starts.
     - ✅ Server: route `/api/connections/{id}/extensions` (`crates/server/src/navigator/extensions.rs`), 404 for an engine without extensions
     - ⬜ Interface: the list, the state and version of each one, the gesture `INSTALL` / `LOAD`, read again once it has run; client, store and statement kept (`web/src/api/extensions.ts`, `extensions` store), a first display in the navigator withdrawn (commits 2daeb29 and 878bbcf)
 - ⬜ Settings (`duckdb_settings()`): moved on 2026-12-05 to `docs/IDEAS-SETTINGS.md`, as every engine has settings: a feature common to the connectors
-- ⬜ Secrets saved, encrypted (rule 7 of `CLAUDE.md`)
+- ⬜ Secrets saved, encrypted (rule 7 of `CLAUDE.md`): moved on 2026-12-05 to `docs/IDEAS-SECRETS.md`; DuckDB keeps managing its secrets for now, a management of the secrets common to the engines comes later
 - ⬜ `SUMMARIZE` from the navigator: moved on 2026-12-05 to `docs/IDEAS-SUMMARY.md`, as a summary of a table is to be the same on every engine
 
 ## 8. Documentation

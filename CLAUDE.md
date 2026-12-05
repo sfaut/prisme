@@ -16,6 +16,7 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/IDEAS-SETTINGS.md`: ideas for showing and changing the settings of the engines.
 - `docs/IDEAS-EXTENSIONS.md`: ideas for showing, installing and loading the extensions of the engines.
 - `docs/IDEAS-SUMMARY.md`: ideas for a summary of a table, the same on every engine.
+- `docs/IDEAS-SECRETS.md`: ideas for a management of the secrets common to the engines.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.
