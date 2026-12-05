@@ -53,7 +53,6 @@ import type { SessionStatus } from './api/querySession'
 import { useConnectionsStore } from './stores/connections'
 import { useConsoleStore } from './stores/console'
 import { useEditorDisplaysStore } from './stores/editorDisplays'
-import { useExtensionsStore } from './stores/extensions'
 import { type EditorEntry, useEditorsStore } from './stores/editors'
 import { showEditor } from './components/ui/toasts'
 
@@ -77,7 +76,6 @@ import UiTooltip from './components/ui/UiTooltip.vue'
 const connections = useConnectionsStore()
 const editors = useEditorsStore()
 const displays = useEditorDisplaysStore()
-const extensions = useExtensionsStore()
 
 /**
  * Panels of an editor's tab, part of its display.
@@ -439,29 +437,6 @@ async function openFile(
 }
 
 /**
- * Runs statements written by the navigator of an editor (`INSTALL x`,
- * `LOAD x`), appended to that editor, as `openTable` does for a table; the
- * navigator then reads the extensions of the connection again.
- *
- * @param editorId Id of the editor.
- * @param connectionId Id of the connection.
- * @param statements Statements, in their order, without their separator.
- */
-async function runStatements(
-  editorId: number,
-  connectionId: number,
-  statements: string[],
-): Promise<void> {
-  try {
-    ;(await cellOn(editorId, connectionId))?.appendAndRunWhenReady(statements, () => {
-      extensions.load(connectionId, true, editorId).catch(report)
-    })
-  } catch (failure) {
-    report(failure)
-  }
-}
-
-/**
  * Writes the operations on an index chosen in the navigator of an editor, in
  * that editor, as `openTable` does for a table.
  *
@@ -605,10 +580,6 @@ function selectSource(editorId: number, connectionId: number): void {
                         openTable(editor.id, connectionId, namespace, table)
                     "
                     @open-file="(connectionId, file) => openFile(editor.id, connectionId, file)"
-                    @run-statements="
-                      (connectionId, statements) =>
-                        runStatements(editor.id, connectionId, statements)
-                    "
                     @index-operations="
                       (connectionId, namespace, table, index) =>
                         writeIndexOperations(editor.id, connectionId, namespace, table, index)

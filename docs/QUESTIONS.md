@@ -70,6 +70,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Parquet for the workspace | Dropped | Heavy to write. SQLite with indexes is the best trade-off. |
 | Export of a result as Parquet | Postponed | Asked on 2026-12-05 (`docs/TODO-DUCKDB.md`, step 7): its open questions reach the path of every export format and the cells of the union and variant types of DuckDB (`docs/IDEAS-PARQUET.md`). Meanwhile, `COPY (...) TO '....parquet' (FORMAT parquet)` in a DuckDB session. |
 | Settings of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, step 7): every engine has settings, a feature common to the connectors (`docs/IDEAS-SETTINGS.md`). |
+| Extensions of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, decisions 53 and 54): a first display in the object navigator was withdrawn, as every engine has extensions and the navigator shows the objects of the databases (`docs/IDEAS-EXTENSIONS.md`). |
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |

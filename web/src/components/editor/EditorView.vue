@@ -591,35 +591,6 @@ function showFileWhenReady(file: NavigatorFile): void {
 }
 
 /**
- * Appends statements written by the navigator and runs them as soon as the
- * session is ready.
- *
- * @param queries Statements, in their order, without their separator.
- * @param then Called once their batch is over, whatever its outcome.
- */
-function appendAndRunWhenReady(queries: string[], then?: () => void): void {
-  whenReady(() => void appendAndRun(queries, then))
-}
-
-/**
- * Calls an action once the running batch is over, at once if none runs.
- *
- * @param action Action to call.
- */
-function afterBatch(action: () => void): void {
-  if (!running.value) {
-    action()
-    return
-  }
-  const stop = watch(running, (now) => {
-    if (!now) {
-      stop()
-      action()
-    }
-  })
-}
-
-/**
  * Appends text after the last query of the editor, without overwriting
  * anything (`queryAppend.ts`), the cursor on the next line. The end of the
  * text is analysed by the server again if the text changes meanwhile.
@@ -654,10 +625,8 @@ async function appendToEditor(
  * cursor, or several one after the other through their selection.
  *
  * @param queries Statements, in their order, without their separator.
- * @param then Called once their batch is over, whatever its outcome; not
- *     if they could not be appended.
  */
-async function appendAndRun(queries: string[], then?: () => void): Promise<void> {
+async function appendAndRun(queries: string[]): Promise<void> {
   try {
     const appending = await appendToEditor((text, end) => appendQueries(text, queries, end))
     if (state.status === 'ready') {
@@ -668,9 +637,6 @@ async function appendAndRun(queries: string[], then?: () => void): Promise<void>
           ? { cursor: appending.start }
           : { selection: [{ start: appending.start, end: appending.end }] },
       )
-    }
-    if (then !== undefined) {
-      afterBatch(then)
     }
   } catch (failure) {
     state.error = errorMessage(failure)
@@ -1006,7 +972,6 @@ defineExpose({
   runWhenReady,
   showTableWhenReady,
   showFileWhenReady,
-  appendAndRunWhenReady,
   writeIndexOperationsWhenReady,
   changeNamespaceWhenReady,
   backupDatabase,

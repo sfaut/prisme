@@ -1,8 +1,8 @@
 /**
- * Extensions of the engines of the connections, read for the object
- * navigator with the catalog (`docs/TODO-DUCKDB.md`, decision 53) and kept
- * in memory, common to all the navigators as the catalogs: reading the
- * catalog again reads them again.
+ * Extensions of the engines of the connections, read and kept in memory,
+ * common to all the editors as the catalogs (`docs/TODO-DUCKDB.md`,
+ * decision 53). Nothing shows them yet: their place in the interface is
+ * still open (`docs/IDEAS-EXTENSIONS.md`).
  */
 
 import { defineStore } from 'pinia'

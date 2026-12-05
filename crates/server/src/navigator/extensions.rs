@@ -1,5 +1,6 @@
-//! Extensions of the engine of a connection, for the object navigator
-//! (`docs/TODO-DUCKDB.md`, decision 53).
+//! Extensions of the engine of a connection (`docs/TODO-DUCKDB.md`,
+//! decision 53), read as the catalog of the navigator is; their place in
+//! the interface is still open (`docs/IDEAS-EXTENSIONS.md`).
 //!
 //! Route, with `?editor=` as the catalog:
 //!

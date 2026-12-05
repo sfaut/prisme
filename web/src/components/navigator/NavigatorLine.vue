@@ -28,11 +28,9 @@ import {
   CalendarClock,
   ChevronDown,
   ChevronRight,
-  CircleCheck,
   Columns3,
   Database,
   DatabaseZap,
-  Download,
   EllipsisVertical,
   Eye,
   FileBox,
@@ -49,8 +47,6 @@ import {
   PackageX,
   Parentheses,
   PencilRuler,
-  Plug,
-  Puzzle,
   Rows3,
   ScrollText,
   Server,
@@ -193,15 +189,6 @@ const action = computed(() => {
       tooltip: { title: 'Afficher le contenu', description: 'Par une requête SELECT' },
     }
   }
-  if (props.node.extension?.statement) {
-    const install = props.node.extension.available
-    const title = install ? 'Installer l’extension' : 'Charger l’extension'
-    return {
-      icon: install ? Download : Plug,
-      label: title,
-      tooltip: { title, description: props.node.extension.statement },
-    }
-  }
   if (props.node.index !== undefined) {
     return {
       icon: PencilRuler,
@@ -234,7 +221,6 @@ const ENTRY_ICONS: Record<Exclude<EntryKind, 'folder'>, Component> = {
   'foreign-key': Link,
   trigger: Zap,
   file: FileText,
-  extension: Puzzle,
   loading: LoaderCircle,
 }
 
@@ -255,7 +241,6 @@ const FILE_ICONS: Record<FileFormat, Component> = {
 const MARKERS = {
   forbidden: { icon: Ban, color: 'text-error' },
   missing: { icon: PackageX, color: 'text-warning' },
-  loaded: { icon: CircleCheck, color: 'text-success' },
 } as const
 
 /**
@@ -364,7 +349,6 @@ function iconLabel(node: NavigatorNode): string | undefined {
         'current-database': node.current,
         'chosen-source': node.chosen,
         'font-bold': node.current || node.chosen,
-        'text-fg-faint': node.extension?.available,
       }"
     >
       <span class="truncate text-trim">{{ node.label }}</span>
