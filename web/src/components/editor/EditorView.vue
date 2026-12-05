@@ -595,9 +595,28 @@ function showFileWhenReady(file: NavigatorFile): void {
  * session is ready.
  *
  * @param queries Statements, in their order, without their separator.
+ * @param then Called once their batch is over, whatever its outcome.
  */
-function appendAndRunWhenReady(queries: string[]): void {
-  whenReady(() => void appendAndRun(queries))
+function appendAndRunWhenReady(queries: string[], then?: () => void): void {
+  whenReady(() => void appendAndRun(queries, then))
+}
+
+/**
+ * Calls an action once the running batch is over, at once if none runs.
+ *
+ * @param action Action to call.
+ */
+function afterBatch(action: () => void): void {
+  if (!running.value) {
+    action()
+    return
+  }
+  const stop = watch(running, (now) => {
+    if (!now) {
+      stop()
+      action()
+    }
+  })
 }
 
 /**
@@ -635,8 +654,10 @@ async function appendToEditor(
  * cursor, or several one after the other through their selection.
  *
  * @param queries Statements, in their order, without their separator.
+ * @param then Called once their batch is over, whatever its outcome; not
+ *     if they could not be appended.
  */
-async function appendAndRun(queries: string[]): Promise<void> {
+async function appendAndRun(queries: string[], then?: () => void): Promise<void> {
   try {
     const appending = await appendToEditor((text, end) => appendQueries(text, queries, end))
     if (state.status === 'ready') {
@@ -647,6 +668,9 @@ async function appendAndRun(queries: string[]): Promise<void> {
           ? { cursor: appending.start }
           : { selection: [{ start: appending.start, end: appending.end }] },
       )
+    }
+    if (then !== undefined) {
+      afterBatch(then)
     }
   } catch (failure) {
     state.error = errorMessage(failure)
