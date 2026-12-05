@@ -97,6 +97,14 @@ pub struct DialectSpec {
     /// Is `ANALYZE` a maintenance of the files, under the switch
     /// `Maintenance` (SQLite)?
     analyze_maintains: bool,
+    /// Has the dialect schemas, written by `CREATE SCHEMA`, `ALTER SCHEMA`,
+    /// `DROP SCHEMA` under the switches of the schemas (MySQL, MariaDB,
+    /// DuckDB)? SQLite has none.
+    schemas: bool,
+    /// Are the databases the schemas of the dialect, so that
+    /// `CREATE DATABASE` and `DROP DATABASE` are under the switches of the
+    /// schemas (MySQL, MariaDB)?
+    databases_are_schemas: bool,
     /// Kinds of the functions a statement calls, by their role
     /// (`pragma_optimize` of SQLite, `checkpoint` of DuckDB); `None` if one
     /// of them is refused.
@@ -178,6 +186,8 @@ static MYSQL: DialectSpec = DialectSpec {
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
+    schemas: true,
+    databases_are_schemas: true,
     function_kinds: no_function_kinds,
     own_need: shared_need,
     fixed_options: false,
@@ -195,6 +205,8 @@ static MARIADB: DialectSpec = DialectSpec {
     temporary_schema: None,
     attaches: false,
     analyze_maintains: false,
+    schemas: true,
+    databases_are_schemas: true,
     function_kinds: no_function_kinds,
     own_need: shared_need,
     fixed_options: false,
@@ -226,6 +238,8 @@ static SQLITE: DialectSpec = DialectSpec {
     temporary_schema: Some("temp"),
     attaches: true,
     analyze_maintains: true,
+    schemas: false,
+    databases_are_schemas: false,
     function_kinds: sqlite_pragmas::function_kinds,
     own_need: shared_need,
     fixed_options: true,
@@ -259,6 +273,8 @@ static DUCKDB: DialectSpec = DialectSpec {
     temporary_schema: Some("temp"),
     attaches: false,
     analyze_maintains: true,
+    schemas: true,
+    databases_are_schemas: false,
     function_kinds: duckdb_classify::function_kinds,
     own_need: duckdb_classify::need,
     fixed_options: true,

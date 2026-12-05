@@ -331,23 +331,23 @@ export function describe(detail: ErrorDetail): string {
     case 'query_skipped':
       return 'Requête non exécutée : une requête précédente du lot a échoué.'
     case 'write_read_only':
-      return 'Écriture refusée : les sessions sont en lecture seule (Paramètres, « Sessions en lecture seule »).'
+      return 'Écriture refusée : les sessions sont en lecture seule (Préférences, Protections, « Sessions en lecture seule »).'
     case 'write_not_allowed': {
       const statements = detail.kinds.map((kind) => WRITE_KIND_STATEMENTS[kind]).join(', ')
       return detail.kinds.length > 1
-        ? `Écriture refusée : ${statements} ne sont pas autorisés dans les Paramètres.`
-        : `Écriture refusée : ${statements} n’est pas autorisé dans les Paramètres.`
+        ? `Écriture refusée : ${statements} ne sont pas autorisés (Préférences, Protections, « Écritures autorisées »).`
+        : `Écriture refusée : ${statements} n’est pas autorisé (Préférences, Protections, « Écritures autorisées »).`
     }
     case 'unqualified_name': {
       const statements = detail.kinds.map((kind) => QUALIFIED_KIND_STATEMENTS[kind]).join(', ')
-      return `Instruction refusée : ${statements} doit nommer la base de son objet (ma_base.mon_objet), pour ne pas toucher par erreur un objet d’une autre base. Écrire le nom avec sa base, ou décocher « Nom de base obligatoire » pour cette instruction dans les Paramètres (Requêtes).`
+      return `Instruction refusée : ${statements} doit nommer la base de son objet (ma_base.mon_objet), pour ne pas toucher par erreur un objet d’une autre base. Écrire le nom avec sa base, ou décocher cette instruction (Préférences, Protections, « Nom de base obligatoire »).`
     }
     case 'attach_path_in_memory':
       return `ATTACH refusé : la base principale de la connexion est en mémoire (memdb), où le chemin ${detail.path} ouvrirait une base vide au lieu du fichier. Nommer le fichier par son URI : ATTACH '${detail.uri}' AS …`
     case 'write_forbidden':
       return 'Écriture refusée : aucun paramètre n’autorise cette instruction (appel de procédure, base de données, déclencheur, compte, fichier, réglage du serveur…).'
     case 'read_write_transaction_read_only':
-      return 'Transaction refusée : elle lèverait la lecture seule des sessions (Paramètres, « Sessions en lecture seule »). START TRANSACTION et BEGIN restent possibles.'
+      return 'Transaction refusée : elle lèverait la lecture seule des sessions (Préférences, Protections, « Sessions en lecture seule »). START TRANSACTION et BEGIN restent possibles.'
     case 'xa_transaction_unsupported':
       return 'Requêtes XA non prises en charge par Prisme (transactions distribuées : XA START, XA PREPARE, XA COMMIT…).'
     case 'unparsed_query_refused':

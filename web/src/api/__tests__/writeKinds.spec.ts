@@ -29,4 +29,9 @@ describe('kinds of write', () => {
     )
     expect(writeKindTooltip('attach', ['sqlite']).description?.split('\n')[1]).toBe('Pour SQLite')
   })
+
+  it('names no engine in the labels of the groups', () => {
+    const engines = /MySQL|MariaDB|SQLite|DuckDB|PostgreSQL/
+    expect(WRITE_KIND_GROUPS.filter((group) => engines.test(group.label))).toEqual([])
+  })
 })

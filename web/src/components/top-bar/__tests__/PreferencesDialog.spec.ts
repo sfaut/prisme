@@ -124,7 +124,7 @@ describe('database name required', () => {
 
   it('shows the guards on, then saves those chosen', async () => {
     await openWindow()
-    await showSection('Requêtes')
+    await showSection('Protections')
 
     expect(guardBox('DROP TABLE').checked).toBe(true)
     expect(guardBox('TRUNCATE TABLE').checked).toBe(true)
@@ -145,7 +145,7 @@ describe('database name required', () => {
 describe('writes', () => {
   it('greys the writes out while the sessions are read-only, then saves those chosen', async () => {
     await openWindow()
-    await showSection('Requêtes')
+    await showSection('Protections')
 
     expect(writeBox('DELETE').checked).toBe(true)
     expect(writeBox('INSERT').matches(':disabled')).toBe(true)
@@ -156,7 +156,7 @@ describe('writes', () => {
     await flushPromises()
     expect(writeBox('INSERT').matches(':disabled')).toBe(false)
     // One allowed out of every kind of the server (`WriteKind::ALL`).
-    expect(document.body.textContent).toContain('1 sur 29.')
+    expect(document.body.textContent).toContain('1 sur 31.')
 
     writeBox('CREATE TABLE').click()
     await submit()
@@ -171,7 +171,7 @@ describe('writes', () => {
 
   it('keeps each verb in its column, an object without the verb leaving its cell empty', async () => {
     await openWindow()
-    await showSection('Requêtes')
+    await showSection('Protections')
 
     const column = (statement: string): string | undefined =>
       [...(writeBox(statement).parentElement?.classList ?? [])].find((name) =>

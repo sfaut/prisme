@@ -116,6 +116,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/0053_connection_allowed_folders.sql"
         )),
         M::up(include_str!("../migrations/0054_users_time_zone.sql")),
+        M::up(include_str!("../migrations/0055_write_kinds_schemas.sql")).foreign_key_check(),
     ])
 });
 
@@ -841,6 +842,32 @@ mod tests {
                     params![user],
                 )
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn splits_the_switch_of_the_schemas_by_verb() {
+        // Schema before the switches of the schemas by verb (migration 0055).
+        let mut connection = at_version(54);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute(
+                "INSERT INTO user_allowed_writes (user_id, kind) VALUES (?1, 'schemas'), (?1, 'call')",
+                params![user],
+            )
+            .unwrap();
+
+        prepare(&mut connection).unwrap();
+        let kinds: Vec<String> = connection
+            .prepare("SELECT kind FROM user_allowed_writes ORDER BY kind")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(
+            kinds,
+            ["alter_schema", "call", "create_schema", "drop_schema"]
         );
     }
 

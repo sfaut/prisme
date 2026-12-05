@@ -8,14 +8,16 @@
     made multilingual (see `docs/QUESTIONS.md`); the planned languages are
     listed, inactive, and the choice is not saved yet.
   - Requêtes: the default row limit (shared with the choice in each SQL
-    cell), then the read-only sessions, the statements (`DROP`, `TRUNCATE`)
-    that must name the database of their object, and the writes allowed by kind
-    (greyed out while the sessions are read-only: the database would refuse
-    them); under "Dates et heures", the time zone of the sessions of the
+    cell); under "Dates et heures", the time zone of the sessions of the
     engines that keep one per session (DuckDB), a name of the IANA database
     offered from those the browser knows, empty for that of the system, and
     the text of a timestamp with time zone, in that zone or in UTC
     (`docs/TODO-DUCKDB.md`, decision 41).
+  - Protections: the read-only sessions, the statements (`DROP`, `TRUNCATE`)
+    that must name the database of their object, and the writes allowed by
+    kind (greyed out while the sessions are read-only: the database would
+    refuse them). Their labels name no engine; the tooltips name those a
+    switch concerns.
   - Éditeur SQL: the indentation, in spaces, and the days a closed editor
     stays reopenable before its purge.
   - Pivoteur: the longest text of a `GROUP_CONCAT`, in bytes, and the
@@ -30,7 +32,7 @@
   (`UiSettingRow`). One save for the whole window. Window, fields and buttons of Prisme (`ui/`).
 -->
 <script setup lang="ts">
-import { Code, Database, Globe, Grid2x2, Languages, SquareTerminal } from '@lucide/vue'
+import { Code, Database, Globe, Grid2x2, Languages, ShieldCheck, SquareTerminal } from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { type Component, computed, reactive, ref, watch } from 'vue'
 
@@ -65,7 +67,7 @@ const settings = useSettingsStore()
 /**
  * Sections of the window.
  */
-type Section = 'language' | 'queries' | 'editor' | 'pivot' | 'console' | 'remote'
+type Section = 'language' | 'queries' | 'writes' | 'editor' | 'pivot' | 'console' | 'remote'
 
 /**
  * Sections in the list, with their name, icon and description.
@@ -81,8 +83,14 @@ const SECTIONS: { value: Section; label: string; icon: Component; description: s
     value: 'queries',
     label: 'Requêtes',
     icon: Database,
+    description: 'Combien de lignes une requête affiche, et l’heure de ses horodatages.',
+  },
+  {
+    value: 'writes',
+    label: 'Protections',
+    icon: ShieldCheck,
     description:
-      'Combien de lignes une requête affiche, l’heure de ses horodatages, et ce qu’elle a le droit de modifier.',
+      'Les garde-fous contre une modification par mégarde : ce que les requêtes ont le droit de modifier, et comment.',
   },
   {
     value: 'editor',
@@ -434,10 +442,13 @@ async function save(): Promise<void> {
                 />
               </ui-setting-row>
             </ui-setting-list>
-            <ui-setting-list title="Écritures">
+          </template>
+
+          <template v-else-if="item.value === 'writes'">
+            <ui-setting-list>
               <ui-setting-row
                 label="Sessions en lecture seule"
-                description="La base refuse toute écriture, en plus du contrôle de Prisme ; seuls ATTACH et DETACH de SQLite restent possibles, la base attachée étant elle aussi en lecture seule. Désactivez-la pour autoriser les écritures cochées ci-dessous."
+                description="La base refuse toute écriture, en plus du contrôle de Prisme ; seuls ATTACH et DETACH restent possibles, la base attachée étant elle aussi en lecture seule. Désactivez-la pour autoriser les écritures cochées ci-dessous."
                 for="preferences-read-only"
               >
                 <ui-switch id="preferences-read-only" v-model="form.read_only_session" />

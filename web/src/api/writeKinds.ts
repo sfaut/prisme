@@ -34,7 +34,9 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   create_event: 'CREATE EVENT',
   alter_event: 'ALTER EVENT',
   drop_event: 'DROP EVENT',
-  schemas: 'CREATE / ALTER / DROP SCHEMA',
+  create_schema: 'CREATE SCHEMA',
+  alter_schema: 'ALTER SCHEMA',
+  drop_schema: 'DROP SCHEMA',
   attach: 'ATTACH / DETACH',
   maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
   file_write: 'COPY … TO, EXPORT DATABASE',
@@ -69,7 +71,10 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
   create_view: 'Aussi ALTER VIEW',
   call: 'Une procédure (MySQL, MariaDB) ou une fonction de table (DuckDB), qui peut tout faire',
-  schemas: 'Aussi COMMENT ON SCHEMA',
+  create_schema: 'Aussi CREATE DATABASE (MySQL, MariaDB), dont les bases sont les schémas',
+  alter_schema: 'Aussi ALTER DATABASE (MySQL, MariaDB) et COMMENT ON SCHEMA (DuckDB)',
+  drop_schema:
+    'Aussi DROP DATABASE (MySQL, MariaDB). Supprime aussi tout ce que le schéma contient.',
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
@@ -85,17 +90,14 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
 
 /**
  * Group of kinds in the settings: the object, then the verb of each kind.
+ * Its label names no engine, the settings being the same for every engine:
+ * the tooltip of a kind names those it concerns (`writeKindTooltip`).
  */
 export interface WriteKindGroup {
   /**
    * Object written: data, tables, views...
    */
   label: string
-  /**
-   * Does the label name the engines that know the kinds of the group
-   * (`Fichiers SQLite`), as these kinds belong to them alone?
-   */
-  namesEngines?: boolean
   /**
    * Kinds of the group, with their verb (`CREATE`, `DROP`...).
    */
@@ -165,12 +167,14 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Schémas',
-    namesEngines: true,
-    kinds: [{ kind: 'schemas', verb: 'CREATE, ALTER, DROP' }],
+    kinds: [
+      { kind: 'create_schema', verb: 'CREATE' },
+      { kind: 'alter_schema', verb: 'ALTER' },
+      { kind: 'drop_schema', verb: 'DROP' },
+    ],
   },
   {
     label: 'Fichiers',
-    namesEngines: true,
     kinds: [
       { kind: 'attach', verb: 'ATTACH' },
       { kind: 'maintenance', verb: 'VACUUM' },
@@ -179,7 +183,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Extensions et secrets',
-    namesEngines: true,
     kinds: [
       { kind: 'extensions', verb: 'INSTALL' },
       { kind: 'persistent_secrets', verb: 'SECRET' },
@@ -187,7 +190,6 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   },
   {
     label: 'Réglages de sécurité',
-    namesEngines: true,
     kinds: [{ kind: 'security_settings', verb: 'SET' }],
   },
 ]
@@ -202,21 +204,6 @@ function flavorList(flavors: Flavor[]): string {
   const names = flavors.map((flavor) => FLAVORS[flavor].name)
   const last = names.pop()
   return names.length === 0 ? (last ?? '') : `${names.join(', ')} et ${last}`
-}
-
-/**
- * Label of a group in the settings: its object, followed, for a group that
- * names them, by the engines that know its first kind (`Fichiers SQLite`).
- *
- * @param group Group of kinds.
- * @param flavors
- *     Flavors whose engine knows the first kind of the group
- *     (`flavorsOfWriteKind`); `null` while unknown.
- */
-export function writeKindGroupLabel(group: WriteKindGroup, flavors: Flavor[] | null): string {
-  return group.namesEngines === true && flavors !== null && flavors.length > 0
-    ? `${group.label} ${flavorList(flavors)}`
-    : group.label
 }
 
 /**

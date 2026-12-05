@@ -34,14 +34,14 @@ Settled on 2026-12-02, the measures of step 0 behind them (`docs/SQL-COMPARISON.
 Settled on 2026-12-02 for the classification (step 3):
 
 23. **Sequences and types**: `CREATE SEQUENCE`, `CREATE TYPE` need **CREATE TABLE**, their `DROP` **DROP TABLE**, `ALTER SEQUENCE` **ALTER TABLE**.
-24. **Schemas**: `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` need a new switch **Schémas**. The databases of MySQL and MariaDB (`CREATE DATABASE`, `DROP DATABASE`), refused today, are to review against it.
+24. **Schemas**: `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` need a new switch **Schémas**. The databases of MySQL and MariaDB (`CREATE DATABASE`, `DROP DATABASE`), refused today, are to review against it. Amended on 2026-12-05: one switch per verb, `CREATE`, `ALTER`, `DROP`, as for the other objects, the databases of MySQL and MariaDB under them (migration `0055_write_kinds_schemas.sql`).
 25. **Macros**: `CREATE MACRO` needs **CREATE FUNCTION**, `DROP MACRO` and `DROP MACRO TABLE` **DROP FUNCTION**.
 26. **`CREATE OR REPLACE TABLE`** drops the table it replaces, with its data: it needs **DROP TABLE** too (**DROP TEMPORARY TABLE** for a temporary table), for every dialect, MariaDB included.
 27. **`COPY FROM DATABASE`** and **`IMPORT DATABASE`** need the switches of all they create (**CREATE TABLE**, for the tables, sequences and types, **CREATE VIEW**, **CREATE FUNCTION** for the macros) and **INSERT**.
 28. **`CALL`**: a new switch **CALL**, for every engine: a table function of DuckDB (`CALL duckdb_settings()`), a procedure of MySQL and MariaDB, refused today.
 29. **Functions of extensions that write outside DuckDB** (`postgres_execute`, `mysql_execute`...): under the switch **Extensions**, the list and its behaviour documented (`README.md`, `docs/DEVELOPER.md`).
 30. **`MERGE INTO`** needs the switches of the actions of its clauses (**INSERT**, **UPDATE**, **DELETE**), for every dialect that reads it.
-31. **`COMMENT ON`** needs the switch that changes its object: **ALTER TABLE** for a table or a column, **CREATE VIEW** for a view, **CREATE FUNCTION** for a macro, **ALTER TABLE** for a sequence or an index, **Schémas** for a schema.
+31. **`COMMENT ON`** needs the switch that changes its object: **ALTER TABLE** for a table or a column, **CREATE VIEW** for a view, **CREATE FUNCTION** for a macro, **ALTER TABLE** for a sequence or an index, **ALTER** of the schemas for a schema.
 32. **Sequences advanced**: `nextval` and `setval` need no switch, though they change a sequence and DuckDB refuses them in a read-only transaction. They stay listed in `duckdb_functions.rs` with the role `Free`: putting them under a switch later only takes a change of that role.
 33. **External resources** (2.0, <https://duckdb.org/docs/2.0/resources/overview>): their functions (`register_external_resource_type`, `create_external_resource`, `destroy_external_resource`, `register_external_resource`, `deregister_external_resource`, and the lists `duckdb_external_resources()`, `duckdb_external_resource_types()`) need no switch, listed with the role `Free` as the sequences. The statements of the resources (`CREATE`, `REGISTER`, `DESTROY EXTERNAL RESOURCE`, `ATTACH TO` and `CONNECT TO ... EXTERNAL RESOURCE`) are not parsed, hence refused.
 
