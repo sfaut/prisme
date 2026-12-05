@@ -5,6 +5,14 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# Driver of DuckDB, through its C interface v2: the engine compiled in
+# (`bundled-*`) with the extensions json, parquet and icu, results read as
+# data chunks (docs/TODO-DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
+# feature `duckdb`, as its first build is long. In beta: pinned, reviewed with
+# each version of DuckDB.
+duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"], optional = true }
+# Reader of the CSV files of the module `csv` of SQLite (sqlite/csv_table.rs).
+csv = "1.4.0"
 # Boxed futures of the contracts of the connectors (api.rs), behind `dyn`.
 futures-util = "0.3.34"
 # Dates of the web servers (`Last-Modified`), read by the provider of the web files (location/http.rs).
@@ -14,8 +22,9 @@ mysql_async = "0.37.1"
 prisme-dialects = { path = "../dialects" }
 # Driver of SQLite, the library compiled in (`bundled`), at the version of the
 # internal database of the server (a single libsqlite3-sys): declared types
-# and origins of the columns of a result, copy of a database into a file.
-rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_decltype", "column_metadata"] }
+# and origins of the columns of a result, copy of a database into a file,
+# the files an `ATTACH` opens checked (`hooks`), the module `csv` (`vtab`).
+rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_decltype", "column_metadata", "hooks", "vtab"] }
 # Client of the web files (location/http.rs), TLS by rustls: nothing to install on the system.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 secrecy = "0.10.3"
@@ -32,6 +41,10 @@ ts-rs = "12.0.1"
 url = "2.5.9"
 
 [features]
+default = ["duckdb"]
+# DuckDB compiled in: without it, its sessions are not supported
+# (docs/TODO-DUCKDB.md, decision 4).
+duckdb = ["dep:duckdb-neo"]
 # The development servers of compose.yaml (src/test_servers.rs), for the
 # tests on real servers only.
 test-servers = []
@@ -40,7 +53,7 @@ test-servers = []
 # Local web server of the tests of the web files (location/http.rs).
 axum = "0.8.9"
 # The crate itself, with the development servers for its tests on real servers.
-prisme-connectors = { path = ".", features = ["test-servers"] }
+prisme-connectors = { path = ".", default-features = false, features = ["test-servers"] }
 # Generated TypeScript types formatted (dprint), only in the tests that write them.
 # Temporary folders of the tests of the locations.
 tempfile = "3.27.0"

@@ -1,20 +1,25 @@
 <!--
   Window "Attacher une base", asked by the "⋮" menu of a source that
-  attaches databases (SQLite) in the navigator: the origin of the database
-  (an existing file, or a database in memory), its schema and its location.
+  attaches databases (`Capabilities.attachments`) in the navigator: the origin of the database
+  (an existing file, or a database in memory), its alias and its location.
   "Pour cette session" attaches it to the editor's session until it ends;
   "Dans la connexion" also adds it to the connection, which attaches it to
   every session, without closing this one. A database refused (schema taken,
   file missing) shows as an error of the session.
 
   Open while a source waits for its database (`v-model:source`, its name);
-  confirmed, it emits `attach` and closes.
+  confirmed, it emits `attach` and closes. The names its engine takes (that
+  of the main database, the reserved ones) are refused before the server
+  refuses them (`rules`). Opened from a database file of an allowed folder,
+  its location is filled with the path of that file (`initialLocation`).
 -->
 <script setup lang="ts">
 import { FileCheck, MemoryStick } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
-import { LENGTHS, MAIN_SCHEMA, schemeOf } from '@/components/connections/connectionForm'
+import { isTakenName } from '@/api/filesRules'
+import type { FilesRules } from '@/api/generated/FilesRules'
+import { LENGTHS, schemeOf } from '@/components/connections/connectionForm'
 import ConnectionSchemeBadge from '@/components/connections/ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
@@ -49,12 +54,29 @@ const HINTS: Record<AttachOrigin, string> = {
  */
 const source = defineModel<string | null>('source', { required: true })
 
+const props = defineProps<{
+  /**
+   * Rules of the databases of the engine of the source, `null` if unknown:
+   * the server then alone refuses a name it takes.
+   */
+  rules: FilesRules | null
+  /**
+   * Name of the main database of the session, as its engine gives it.
+   */
+  main: string
+  /**
+   * Location the window opens with, that of a database file chosen in the
+   * navigator; empty otherwise.
+   */
+  initialLocation?: string
+}>()
+
 const emit = defineEmits<{
   /**
    * The user attaches the database: to the session, and with `save` to the
    * connection too.
    */
-  attach: [schema: string, location: string, save: boolean]
+  attach: [alias: string, location: string, save: boolean]
 }>()
 
 /**
@@ -65,18 +87,18 @@ const origin = ref<AttachOrigin>('existing')
 /**
  * Schema typed.
  */
-const schema = ref('')
+const alias = ref('')
 
 /**
  * Location typed, for an existing file.
  */
 const location = ref('')
 
-// Each opening starts from empty fields.
+// Each opening starts from empty fields, the location given aside.
 watch(source, () => {
   origin.value = 'existing'
-  schema.value = ''
-  location.value = ''
+  alias.value = ''
+  location.value = props.initialLocation ?? ''
 })
 
 /**
@@ -97,15 +119,26 @@ const open = computed({
 const scheme = computed(() => schemeOf(location.value))
 
 /**
+ * Names the engine takes, said when the schema typed is one of them:
+ * `Les schémas main et temp sont réservés.`
+ */
+const reservedText = computed(() => {
+  const names = props.rules === null ? [] : [props.main, ...props.rules.reserved_names]
+  return names.length === 1
+    ? `Le schéma ${names[0]} est réservé.`
+    : `Les schémas ${names.slice(0, -1).join(', ')} et ${names[names.length - 1]} sont réservés.`
+})
+
+/**
  * Why the database cannot be attached yet, `null` if it can: a schema
  * missing or reserved, a location missing.
  */
 const blocker = computed(() => {
-  const name = schema.value.trim().toLowerCase()
+  const name = alias.value.trim()
   if (name === '') {
     return 'schema'
   }
-  if (name === MAIN_SCHEMA || name === 'temp') {
+  if (props.rules !== null && isTakenName(props.rules, props.main, name)) {
     return 'reserved'
   }
   return origin.value === 'existing' && location.value.trim() === '' ? 'location' : null
@@ -122,7 +155,7 @@ function attach(save: boolean): void {
   }
   const typed = origin.value === 'memory' ? ':memory:' : location.value.trim()
   source.value = null
-  emit('attach', schema.value.trim(), typed, save)
+  emit('attach', alias.value.trim(), typed, save)
 }
 </script>
 
@@ -138,8 +171,8 @@ function attach(save: boolean): void {
       </ui-field>
       <ui-field label="Schéma">
         <ui-input
-          v-model="schema"
-          :maxlength="LENGTHS.schema"
+          v-model="alias"
+          :maxlength="LENGTHS.alias"
           placeholder="archive"
           spellcheck="false"
         />
@@ -157,7 +190,7 @@ function attach(save: boolean): void {
         </span>
       </ui-field>
       <p class="text-sm text-fg-secondary">
-        {{ blocker === 'reserved' ? 'Les schémas main et temp sont réservés.' : HINTS[origin] }}
+        {{ blocker === 'reserved' ? reservedText : HINTS[origin] }}
       </p>
     </form>
     <template #footer>

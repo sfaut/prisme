@@ -22,15 +22,18 @@ use crate::settings::{self, SettingsUpdate};
 /// WebSocket of a query session, on the client side.
 pub type ClientSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
-/// Connection of SQLite to a main database in memory.
+/// Connection of SQLite to a main database in memory, which reaches every
+/// file.
 pub fn memory_connection() -> NewConnection {
     NewConnection {
         name: "memory".to_string(),
         engine: Engine::Sqlite,
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: false,
+            allowed_folders: Vec::new(),
             databases: vec![NewFileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 location: ":memory:".to_string(),
                 create: false,
             }],
@@ -42,12 +45,13 @@ pub fn memory_connection() -> NewConnection {
 }
 
 /// Connection of SQLite to a main database in the file `main.db` of
-/// `folder`, created empty, and a database in memory attached as `scratch`.
+/// `folder`, created empty, and a database in memory attached as `scratch`;
+/// its statements reach the files of `folder` alone.
 pub fn files_connection(folder: &Path) -> NewConnection {
     let main = folder.join("main.db");
     rusqlite::Connection::open(&main).unwrap();
     let database = |schema: &str, location: String| NewFileDatabase {
-        schema: schema.to_string(),
+        alias: schema.to_string(),
         location,
         create: false,
     };
@@ -55,6 +59,8 @@ pub fn files_connection(folder: &Path) -> NewConnection {
         name: "files".to_string(),
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: true,
+            allowed_folders: vec![folder.to_string_lossy().into_owned()],
             databases: vec![
                 database("main", main.to_string_lossy().into_owned()),
                 database("scratch", ":memory:".to_string()),
@@ -93,6 +99,8 @@ pub fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind
         remote_download_timeout_minutes: current.remote_download_timeout_minutes,
         remote_max_mebibytes: current.remote_max_mebibytes,
         remote_cache_days: current.remote_cache_days,
+        time_zone: current.time_zone,
+        zoned_text: current.zoned_text,
     };
     settings::update(db, user_id, &update).unwrap();
 }

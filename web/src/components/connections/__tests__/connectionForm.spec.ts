@@ -54,11 +54,13 @@ function savedFiles(): ConnectionSummary {
     settings: {
       family: 'files',
       databases: [
-        { schema: 'main', location: { scheme: 'file', address: 'D:\\data\\ventes.db' } },
-        { schema: 'ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
-        { schema: 'brouillon', location: { scheme: 'memory', address: '' } },
+        { alias: 'main', location: { scheme: 'file', address: 'D:\\data\\ventes.db' } },
+        { alias: 'ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
+        { alias: 'brouillon', location: { scheme: 'memory', address: '' } },
       ],
       optimize: true,
+      allowed_folders_only: true,
+      allowed_folders: ['D:\\data'],
     },
     init_sql: 'PRAGMA foreign_keys = ON;',
     session_timeout_minutes: 5,
@@ -106,27 +108,30 @@ describe('connectionForm', () => {
     const form = formOf(savedFiles())
     expect(form.databases).toEqual([
       {
-        schema: 'main',
+        alias: 'main',
         origin: 'existing',
         location: 'D:\\data\\ventes.db',
         saved: true,
         removed: false,
       },
       {
-        schema: 'ref',
+        alias: 'ref',
         origin: 'existing',
         location: 'https://example.org/ref.db',
         saved: true,
         removed: false,
       },
-      { schema: 'brouillon', origin: 'memory', location: '', saved: true, removed: false },
+      { alias: 'brouillon', origin: 'memory', location: '', saved: true, removed: false },
     ])
     expect(form.optimize).toBe(true)
     expect(isChanged(form, savedFiles())).toBe(false)
     expect(isChanged({ ...form, optimize: false }, savedFiles())).toBe(true)
-    form.databases[1]!.schema = 'refs'
+    expect(isChanged({ ...form, allowed_folders: ['D:\\data'] }, savedFiles())).toBe(false)
+    expect(isChanged({ ...form, allowed_folders: ['D:\\other'] }, savedFiles())).toBe(true)
+    expect(isChanged({ ...form, allowed_folders_only: false }, savedFiles())).toBe(true)
+    form.databases[1]!.alias = 'refs'
     expect(isChanged(form, savedFiles())).toBe(true)
-    form.databases[1]!.schema = 'ref'
+    form.databases[1]!.alias = 'ref'
     form.databases[2]!.location = 'D:\\unused.db'
     expect(isChanged(form, savedFiles())).toBe(false)
     const shorter = formOf(savedFiles())
@@ -141,7 +146,7 @@ describe('connectionForm', () => {
   it('sends the databases held in files under their family', () => {
     const form = formOf(savedFiles())
     form.databases.push({
-      schema: 'stats',
+      alias: 'stats',
       origin: 'new',
       location: 'D:\\data\\stats.db',
       saved: false,
@@ -154,11 +159,13 @@ describe('connectionForm', () => {
       settings: {
         family: 'files',
         databases: [
-          { schema: 'main', location: 'D:\\data\\ventes.db', create: false },
-          { schema: 'ref', location: 'https://example.org/ref.db', create: false },
-          { schema: 'stats', location: 'D:\\data\\stats.db', create: true },
+          { alias: 'main', location: 'D:\\data\\ventes.db', create: false },
+          { alias: 'ref', location: 'https://example.org/ref.db', create: false },
+          { alias: 'stats', location: 'D:\\data\\stats.db', create: true },
         ],
         optimize: true,
+        allowed_folders_only: true,
+        allowed_folders: ['D:\\data'],
       },
       init_sql: 'PRAGMA foreign_keys = ON;',
       session_timeout_minutes: 5,
@@ -172,7 +179,7 @@ describe('connectionForm', () => {
     copy.databases[0]!.location = 'D:\\data\\autre.db'
     expect(form.databases[0]!.location).toBe('D:\\data\\ventes.db')
     form.databases[1]!.removed = true
-    expect(copyForm(form).databases.map(({ schema, saved }) => [schema, saved])).toEqual([
+    expect(copyForm(form).databases.map(({ alias, saved }) => [alias, saved])).toEqual([
       ['main', false],
       ['brouillon', false],
     ])

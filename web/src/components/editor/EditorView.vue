@@ -83,6 +83,7 @@ import {
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { DialectOptions } from '@/api/generated/DialectOptions'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
 import {
@@ -120,10 +121,11 @@ import SplitPanel from '@/components/split/SplitPanel.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
-import { selectAllQuery } from '@/components/navigator/navigatorNodes'
+import { fileReading } from '@/components/navigator/fileReading'
+import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
-import { type Appending, appendBlock, appendQuery } from './queryAppend'
+import { type Appending, appendBlock, appendQueries } from './queryAppend'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -145,18 +147,18 @@ const props = defineProps<{
    */
   connection: ConnectionSummary
   /**
-   * Database to open the session on, in place of the connection's: the one
+   * Namespace to open the session on, in place of the connection's: the one
    * chosen in the navigator when its choice opens the session. Read once,
    * when the view is mounted.
    */
-  openingDatabase?: string
+  openingNamespace?: Namespace
 }>()
 
 const emit = defineEmits<{
   /**
    * The current database has changed (connection, `USE`); `null` if none.
    */
-  database: [database: string | null]
+  namespace: [namespace: Namespace]
   /**
    * The stage of the session has changed (opening, ready, running, closed).
    */
@@ -205,7 +207,7 @@ const session = useQuerySession(
   () => listResults(props.editorId),
   readResultChunk,
   () => (typeof selectedTab.value === 'number' ? selectedTab.value : undefined),
-  props.openingDatabase,
+  props.openingNamespace,
 )
 const catalog = useCatalogStore()
 const connections = useConnectionsStore()
@@ -571,11 +573,21 @@ function runWhenReady(cursor?: number): void {
  * are quoted according to the session's `ANSI_QUOTES` mode, known only once
  * it is ready.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
-function showTableWhenReady(schema: string, table: string): void {
-  whenReady(() => void showTable(schema, table))
+function showTableWhenReady(namespace: Namespace, table: string): void {
+  whenReady(() => void showTable(namespace, table))
+}
+
+/**
+ * Shows the content of a file of an allowed folder as soon as the session
+ * is ready: its reading is written in the dialect of its server.
+ *
+ * @param file File to read.
+ */
+function showFileWhenReady(file: NavigatorFile): void {
+  whenReady(() => void showFile(file))
 }
 
 /**
@@ -608,18 +620,23 @@ async function appendToEditor(
 }
 
 /**
- * Shows the content of a table: its query is appended after the last query
- * of the editor, ready to edit; the query starts right away.
+ * Appends statements written by the navigator after the last query of the
+ * editor, ready to edit, and runs them right away: the one under the
+ * cursor, or several one after the other through their selection.
  *
- * @param schema Name of the database.
- * @param table Name of the table.
+ * @param queries Statements, in their order, without their separator.
  */
-async function showTable(schema: string, table: string): Promise<void> {
-  const query = selectAllQuery(schema, table, state.server?.ansi_quotes ?? false)
+async function appendAndRun(queries: string[]): Promise<void> {
   try {
-    const appending = await appendToEditor((text, end) => appendQuery(text, query, end))
+    const appending = await appendToEditor((text, end) => appendQueries(text, queries, end))
     if (state.status === 'ready') {
-      launch('one', appending.text, { cursor: appending.start })
+      launch(
+        'one',
+        appending.text,
+        queries.length === 1
+          ? { cursor: appending.start }
+          : { selection: [{ start: appending.start, end: appending.end }] },
+      )
     }
   } catch (failure) {
     state.error = errorMessage(failure)
@@ -627,31 +644,57 @@ async function showTable(schema: string, table: string): Promise<void> {
 }
 
 /**
+ * Shows the content of a table: its query is appended after the last query
+ * of the editor and runs.
+ *
+ * @param namespace Path of the table's namespace.
+ * @param table Name of the table.
+ */
+function showTable(namespace: Namespace, table: string): Promise<void> {
+  return appendAndRun([selectAllQuery(namespace, table, state.server?.ansi_quotes ?? false)])
+}
+
+/**
+ * Shows the content of a file: its reading (`fileReading.ts`) is appended
+ * after the last query of the editor and runs, the `CREATE VIRTUAL TABLE`
+ * of SQLite before its `SELECT`.
+ *
+ * @param file File to read.
+ */
+function showFile(file: NavigatorFile): Promise<void> {
+  return appendAndRun(fileReading(state.server?.flavor ?? 'duckdb', file))
+}
+
+/**
  * Writes the operations on an index as soon as the session is ready: its
  * server gives their syntax.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
-function writeIndexOperationsWhenReady(schema: string, table: string, index: string): void {
-  whenReady(() => void writeIndexOperations(schema, table, index))
+function writeIndexOperationsWhenReady(namespace: Namespace, table: string, index: string): void {
+  whenReady(() => void writeIndexOperations(namespace, table, index))
 }
 
 /**
  * Writes the operations on an index (`indexOperations.ts`) after the last
  * query of the editor, commented out: nothing runs.
  *
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
-async function writeIndexOperations(schema: string, table: string, index: string): Promise<void> {
+async function writeIndexOperations(
+  namespace: Namespace,
+  table: string,
+  index: string,
+): Promise<void> {
   const server = state.server
   if (server === null) {
     return
   }
-  const target = { schema, table, name: index }
+  const target = { namespace, table, name: index }
   const options = { flavor: server.flavor, version: server.version, ansiQuotes: server.ansi_quotes }
   try {
     await appendToEditor((text, end) =>
@@ -692,13 +735,20 @@ function insertIn(clause: string): void {
 }
 
 /**
- * Changes the session's current database (like `USE`) as soon as it is ready.
+ * Changes the session's current namespace (like `USE`) as soon as it is
+ * ready.
  *
- * @param database Name of the database.
+ * @param namespace Path of the namespace, the outermost level first.
  */
-function changeDatabaseWhenReady(database: string): void {
-  whenReady(() => session.changeDatabase(database))
+function changeNamespaceWhenReady(namespace: Namespace): void {
+  whenReady(() => session.changeNamespace(namespace))
 }
+
+/**
+ * Innermost level of the current namespace, the one the statements see
+ * unqualified (the database of MySQL), `null` if none.
+ */
+const currentName = computed(() => state.namespace[state.namespace.length - 1] ?? null)
 
 /**
  * Databases of the connection's catalog (loaded by the navigator), offered
@@ -784,8 +834,8 @@ onMounted(async () => {
 
 // Immediate: a reopened session starts without the database of the previous one.
 watch(
-  () => state.database,
-  (database) => emit('database', database),
+  () => state.namespace,
+  (namespace) => emit('namespace', namespace),
   { immediate: true },
 )
 
@@ -812,7 +862,7 @@ watch(
   () => state.backedUp,
   (copy) => {
     if (copy !== null) {
-      notify(`Base « ${copy.schema} » enregistrée dans ${copy.location.address}`)
+      notify(`Base « ${copy.alias} » enregistrée dans ${copy.location.address}`)
     }
   },
 )
@@ -921,8 +971,9 @@ defineExpose({
   run,
   runWhenReady,
   showTableWhenReady,
+  showFileWhenReady,
   writeIndexOperationsWhenReady,
-  changeDatabaseWhenReady,
+  changeNamespaceWhenReady,
   backupDatabase,
   attachDatabase,
   detachDatabase,
@@ -1042,7 +1093,7 @@ defineExpose({
           :dialect-options="dialectOptions"
           :schemas="catalogSchemas"
           :level="innerLevel(state.server?.capabilities)"
-          :default-schema="state.database"
+          :default-schema="currentName"
           :indent-size="indentSize"
           @run="run"
           @run-all="runAll"
@@ -1160,7 +1211,7 @@ defineExpose({
             :displayed="active && selectedTab === tab.id"
             :connection-id="connection.id"
             :editor-id="editorId"
-            :database="state.database"
+            :namespace="state.namespace"
             :server="state.server"
             :indent-size="indentSize"
             @insert-cte="insertCte"

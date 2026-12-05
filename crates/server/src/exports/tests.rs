@@ -16,12 +16,14 @@ use tower::ServiceExt;
 use super::table::{self, NewExport};
 use super::{ExportState, interrupt_unfinished};
 use crate::api::{AppState, Folders, router};
-use crate::connections::{self, NewConnection, NewServerSettings, NewSettings};
+use crate::connections::{
+    self, NewConnection, NewFileDatabase, NewFilesSettings, NewServerSettings, NewSettings,
+};
 use crate::editors::{self, NewEditor};
 use crate::master_key::MasterKey;
 use crate::store;
 use crate::test_support::{
-    allow_writes, attachable_database, files_connection, run_on_session, serve,
+    allow_writes, attachable_database, files_connection, memory_connection, run_on_session, serve,
 };
 use prisme_connectors::api::Engine;
 use prisme_connectors::flavor::Flavor;
@@ -513,4 +515,47 @@ async fn exports_from_the_databases_of_the_session_of_its_editor() {
         assert_eq!(ended["state"], "ready", "{sql}: {ended}");
         assert_eq!(ended["rows"], rows, "{sql}");
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tells_how_far_the_query_of_an_export_has_gone() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("calcul.duckdb");
+    let mut connection = memory_connection();
+    connection.engine = Engine::Duckdb;
+    connection.settings = NewSettings::Files(NewFilesSettings {
+        optimize: false,
+        allowed_folders_only: false,
+        allowed_folders: Vec::new(),
+        databases: vec![NewFileDatabase {
+            alias: "calcul".to_string(),
+            location: path.to_string_lossy().into_owned(),
+            create: true,
+        }],
+    });
+    // Kept: the connection is saved below.
+    let _created = crate::new_files::create(&connection).await.unwrap();
+    let test = TestApp::with_connection(&connection, |_, _| {});
+
+    let sql = "SELECT count(*) FROM range(25000000) WHERE range % 7 = 0";
+    let (status, started) = test
+        .send("POST", "/api/exports", Some(export_request(sql, &[])))
+        .await;
+    assert_eq!(status, StatusCode::ACCEPTED, "{started}");
+    assert!(started["engine_progress"].is_null(), "{started}");
+    let id = started["id"].as_i64().unwrap();
+    let told = test
+        .wait_for(id, |export| {
+            export["state"] != "running" || !export["engine_progress"].is_null()
+        })
+        .await;
+    assert_eq!(told["state"], "running", "{told}");
+    let share = told["engine_progress"]["fraction"].as_f64().unwrap();
+    assert!((0.0..=1.0).contains(&share), "{told}");
+    // Once ended, the export tells its rows alone.
+    let ended = test
+        .wait_for(id, |export| export["state"] != "running")
+        .await;
+    assert_eq!(ended["state"], "ready", "{ended}");
+    assert!(ended["engine_progress"].is_null(), "{ended}");
 }

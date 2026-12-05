@@ -56,6 +56,7 @@ export async function inClause(
   options: InClauseOptions,
 ): Promise<string | null> {
   const families = frame.fields.map((field) => types[field]?.family)
+  const typeNames = frame.fields.map((field) => types[field]?.name)
   const single = families.length === 1
   // A set keeps the order of first insertion.
   const values = new Set<string>()
@@ -64,7 +65,9 @@ export async function inClause(
     if (single && cells[0] === null) {
       return
     }
-    const literals = cells.map((cell, column) => cteLiteral(cell, families[column], options))
+    const literals = cells.map((cell, column) =>
+      cteLiteral(cell, families[column], options, typeNames[column]),
+    )
     values.add(single ? literals[0]! : `(${literals.join(', ')})`)
   })
   if (values.size === 0) {

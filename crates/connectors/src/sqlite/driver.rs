@@ -1,84 +1,33 @@
-//! The SQLite connector behind the contracts of `api`: its driver, its
-//! sessions, the rows of their statements and their canceller.
-//!
-//! A session sends its orders to the thread of its connection (`blocking`)
-//! and awaits their answers. Its canceller interrupts the running statement
-//! (`sqlite3_interrupt`, callable from any thread); ending the session
-//! (`terminate`) also marks it ended, so that the orders still waiting fail
-//! instead of running, even one that arrives after the interruption.
+//! SQLite as an engine of the family held in files (`files::FileEngine`):
+//! what it can do, the rules of its databases, and the opening of its main
+//! database. The driver, the session and the catalog reader are those of
+//! the family (`files::FilesDriver`), over the traits its connection
+//! implements in `session`, `databases` and `catalog`.
 
-use std::marker::PhantomData;
-use std::path::PathBuf;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::Path;
 
-use futures_util::future::BoxFuture;
 use prisme_dialects::classify::WriteKind;
-use prisme_dialects::sqlite_files::{attached_paths, file_uri};
 use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
-use prisme_dialects::verb::StatementVerb;
-use rusqlite::{Connection, InterruptHandle};
-use tokio::sync::{mpsc, oneshot};
+use rusqlite::Connection;
 
-use super::catalog;
-use super::failure::opening;
-use super::open::{self, Planned, connect, file_name, plan, plan_one, prepare, private_key};
-use super::statement::{self, Ending, Message, ROWS_AHEAD};
+use super::MAIN_SCHEMA;
+use super::databases::{connect, file_name};
 use super::statistics;
-use crate::api::{AttachedDatabase, DatabaseState, DatabaseStatus, FileDatabase};
 use crate::api::{
-    Canceller, Capabilities, CatalogReader, ColumnMeta, ConnectorError, DialectOptions, Driver,
-    Engine, MAIN_SCHEMA, Namespace, NamespaceLevel, OpenOptions, Rows, Session, Settings,
-    SourceInfo, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FileFormat, FilesAccess,
+    FilesRules, Namespace, NamespaceLevel, OpenOptions, Settings, Target,
 };
-use crate::blocking::{Stopped, Worker};
-use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
-use crate::columns::Cell;
-use crate::failure::FailureCause;
+use crate::catalog::ObjectKind;
+use crate::failure::ConnectFailure;
+use crate::files::{FileEngine, FilesDriver};
 use crate::flavor::Flavor;
-use crate::location::{Location, LocationError, Remote, Scheme, locations};
-use crate::outcome::{Notice, StatementOutcome};
+use crate::location::Local;
 
 /// Driver of SQLite.
-pub static DRIVER: SqliteDriver = SqliteDriver;
+pub(crate) static DRIVER: SqliteDriver = FilesDriver::new();
 
 /// Driver of SQLite, embedded in Prisme.
-pub struct SqliteDriver;
-
-impl Driver for SqliteDriver {
-    fn engine(&self) -> Engine {
-        Engine::Sqlite
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        capabilities()
-    }
-
-    fn probe<'a>(
-        &'a self,
-        target: &'a Target,
-    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
-        Box::pin(probe(target))
-    }
-
-    fn open<'a>(
-        &'a self,
-        target: &'a Target,
-        options: OpenOptions,
-    ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
-        Box::pin(async move {
-            let refresh = options.refresh_statistics;
-            let session: Box<dyn Session> = Box::new(open(target, options).await?);
-            if let Settings::Files(files) = &target.settings
-                && refresh
-                && files.optimize
-            {
-                statistics::refresh(files.databases.clone());
-            }
-            Ok(session)
-        })
-    }
-}
+pub(crate) type SqliteDriver = FilesDriver<SqliteFiles>;
 
 /// Lexical settings of every SQLite session: double quotes delimit names,
 /// and the backslash escapes nothing (`docs/SQL-COMPARISON.md`, section 6).
@@ -119,489 +68,89 @@ pub fn capabilities() -> Capabilities {
         ],
         notices: false,
         rows_estimate: true,
+        execution_progress: false,
         session_settings: SESSION_PRAGMAS.map(String::from).to_vec(),
+        files: Some(files_rules()),
+        extensions: false,
     }
 }
 
-/// Tests `target`: the identity of SQLite and the state of each database.
-/// A main database that cannot be opened (missing, to create, not a
-/// database) gets its state, the others theirs, attached to a main database
-/// in memory in its place; a session, though, does not open without it.
-///
-/// # Errors
-///
-/// Fails if a statement of the target fails.
-async fn probe(target: &Target) -> Result<SourceInfo, ConnectorError> {
-    let failure = match open(target, OpenOptions::default()).await {
-        Ok(session) => return Ok(session.info),
-        Err(ConnectorError::Connect(failure)) => failure,
-        Err(error) => return Err(error),
-    };
-    let Settings::Files(files) = &target.settings else {
-        return Err(ConnectorError::Connect(failure));
-    };
-    let mut standing = target.clone();
-    let Settings::Files(standing_files) = &mut standing.settings else {
-        return Err(ConnectorError::Connect(failure));
-    };
-    let Some(main) = standing_files.databases.first_mut() else {
-        return Err(ConnectorError::Connect(failure));
-    };
-    main.location = Location {
-        scheme: Scheme::Memory,
-        address: String::new(),
-    };
-    let mut info = open(&standing, OpenOptions::default()).await?.info;
-    if let (Some(state), Some(main)) = (info.databases.first_mut(), files.databases.first()) {
-        state.location = main.location.clone();
-        state.status = DatabaseStatus::Unavailable { failure };
+/// Rules of the databases of SQLite: the limit of the library
+/// (`SQLITE_MAX_ATTACHED`), names compared without their case (ASCII),
+/// `temp` holding the temporary tables. Its statements read CSV files,
+/// through the module `csv` (decision 49).
+fn files_rules() -> FilesRules {
+    FilesRules {
+        reserved_names: vec!["temp".to_string()],
+        attached_max: Some(10),
+        names_ignore_case: true,
+        statistics: true,
+        file_formats: vec![FileFormat::Csv],
+        database_extensions: ["db", "sqlite", "sqlite3"].map(String::from).to_vec(),
     }
-    Ok(info)
 }
 
-/// Opens a session on the databases of `target`.
-async fn open(target: &Target, options: OpenOptions) -> Result<SqliteSession, ConnectorError> {
-    let Settings::Files(files) = &target.settings else {
-        return Err(ConnectorError::Unsupported("a source on a server"));
-    };
-    let main_namespace = Namespace::single(MAIN_SCHEMA);
-    if options
-        .namespace
-        .as_ref()
-        .is_some_and(|namespace| *namespace != main_namespace)
-    {
-        return Err(ConnectorError::Unsupported(
-            "a session opened on another schema than main",
-        ));
+/// SQLite, an engine of the family held in files.
+pub(crate) struct SqliteFiles;
+
+impl FileEngine for SqliteFiles {
+    type Connection = Connection;
+
+    const ENGINE: Engine = Engine::Sqlite;
+    const THREAD: &'static str = "prisme-sqlite";
+
+    fn capabilities() -> Capabilities {
+        capabilities()
     }
-    let mut planned: Vec<Planned> = plan(files).await;
-    if planned.is_empty() {
-        return Err(ConnectorError::Unsupported(
-            "a source without a main database",
-        ));
+
+    fn rules() -> FilesRules {
+        files_rules()
     }
-    let main = planned.remove(0);
-    let local = main.local.map_err(ConnectorError::Connect)?;
-    let key = options.session_key.unwrap_or_else(private_key);
-    let name = file_name(&local, MAIN_SCHEMA, &key);
-    let read_only = options.read_only;
-    let location = main.database.location.clone();
-    let worker = Worker::spawn("prisme-sqlite", move || {
-        connect(&name, read_only)
-            .map_err(|error| ConnectorError::Connect(opening(&location, &error)))
-    })
-    .await??;
-    let init_statements = target.init_statements.clone();
-    let database = main.database;
-    let order_key = key.clone();
-    let prepared = worker
-        .run(move |connection: &mut Connection| {
-            prepare(
-                connection,
-                &database,
-                &planned,
-                &order_key,
-                &init_statements,
-            )
+
+    fn namespace(_target: &Target) -> Option<Namespace> {
+        // The main database is the schema `main`, whatever its file.
+        Some(Namespace::single(MAIN_SCHEMA))
+    }
+
+    fn flavor() -> Flavor {
+        Flavor::Sqlite
+    }
+
+    fn version() -> String {
+        rusqlite::version().to_string()
+    }
+
+    fn dialect_options() -> DialectOptions {
+        DIALECT_OPTIONS
+    }
+
+    /// SQLite keeps no time zone: only the mode counts.
+    fn connect(
+        main: &FileDatabase,
+        local: &Local,
+        _access: &FilesAccess,
+        options: &OpenOptions,
+        key: &str,
+    ) -> Result<Connection, ConnectorError> {
+        connect(&file_name(local, MAIN_SCHEMA, key), options.read_only).map_err(|error| {
+            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
         })
-        .await??;
-    let listed = worker.run(|connection| open::listed(connection)).await??;
-    let known = known_of(&prepared.databases, &listed);
-    let info = SourceInfo {
-        flavor: Flavor::Sqlite,
-        version: rusqlite::version().to_string(),
-        dialect_options: DIALECT_OPTIONS,
-        oldest_supported: None,
-        capabilities: capabilities(),
-        databases: prepared.databases,
-    };
-    Ok(SqliteSession {
-        worker,
-        info,
-        known,
-        key,
-        remote: files.remote.clone(),
-        canceller: Arc::new(SqliteCanceller {
-            handle: prepared.handle,
-            ended: Arc::new(AtomicBool::new(false)),
-        }),
-    })
-}
+    }
 
-/// Databases of `states` that opened, each with the file of `listed`, the
-/// databases attached to the connection.
-fn known_of(states: &[DatabaseState], listed: &[(String, String)]) -> Vec<Known> {
-    states
-        .iter()
-        .filter(|state| matches!(state.status, DatabaseStatus::Open { .. }))
-        .filter_map(|state| {
-            let (_, file) = listed
-                .iter()
-                .find(|(schema, _)| schema.eq_ignore_ascii_case(&state.schema))?;
-            Some(Known {
-                database: FileDatabase {
-                    schema: state.schema.clone(),
-                    location: state.location.clone(),
-                },
-                file: file.clone(),
-            })
-        })
-        .collect()
-}
+    /// An empty file is an empty SQLite database.
+    fn initialize(_path: &Path) -> Result<(), String> {
+        Ok(())
+    }
 
-/// Databases of `listed`, attached to a connection, with their location:
-/// that of the database the session attached itself under the schema and
-/// to the file listed (`known`), else the file listed, else none: a
-/// database in memory attached in SQL, private to its connection.
-fn attached_of(listed: Vec<(String, String)>, known: &[Known]) -> Vec<AttachedDatabase> {
-    listed
-        .into_iter()
-        .map(|(schema, file)| {
-            let own = known.iter().find(|known| {
-                known.database.schema.eq_ignore_ascii_case(&schema) && known.file == file
-            });
-            let location = match own {
-                Some(known) => Some(known.database.location.clone()),
-                None if file.is_empty() => None,
-                None => Some(Location {
-                    scheme: Scheme::File,
-                    address: file,
-                }),
-            };
-            AttachedDatabase { schema, location }
-        })
-        .collect()
-}
-
-/// Error of an order that arrives once the session was ended.
-fn ended() -> ConnectorError {
-    ConnectorError::Query(FailureCause::Driver {
-        message: "the session was ended".to_string(),
-    })
-}
-
-/// Session of SQLite: a connection held by a thread of its own.
-pub struct SqliteSession {
-    /// Thread of the connection.
-    worker: Worker<Connection>,
-    /// Identity of the source and state of its databases, read at the
-    /// opening.
-    info: SourceInfo,
-    /// Databases the session attached itself, at its opening and by
-    /// `attach`, still attached.
-    known: Vec<Known>,
-    /// Name of its databases in memory (`OpenOptions::session_key`).
-    key: String,
-    /// Where its remote databases are copied, and the limits of a download.
-    remote: Remote,
-    /// Interruption of the running statement.
-    canceller: Arc<SqliteCanceller>,
-}
-
-/// Database a session attached itself, with the file SQLite lists for it:
-/// a database attached again in SQL under its schema, on another file, is
-/// no longer it.
-struct Known {
-    /// The database, as the session attached it.
-    database: FileDatabase,
-    /// Its file in `pragma_database_list`.
-    file: String,
-}
-
-impl SqliteSession {
-    /// Refuses the text `sql` if it attaches a file by its path alone while
-    /// the main database is in memory: opened in the file system `memdb`,
-    /// that database would make SQLite attach an empty database in memory
-    /// under the name of the path, instead of the file. The error gives the
-    /// URI that names the file system of the disk.
-    fn check_attached_paths(&self, sql: &str) -> Result<(), ConnectorError> {
-        let in_memory = self.known.iter().any(|known| {
-            known.database.schema.eq_ignore_ascii_case(MAIN_SCHEMA)
-                && known.database.location.scheme == Scheme::Memory
-        });
-        if !in_memory {
-            return Ok(());
+    /// Refreshes the statistics of the local files of a query session whose
+    /// settings ask for it (`FilesSettings::optimize`).
+    fn opened(target: &Target, options: &OpenOptions) {
+        if let Settings::Files(files) = &target.settings
+            && options.refresh_statistics
+            && files.optimize
+        {
+            statistics::refresh(files.databases.clone());
         }
-        match attached_paths(sql).into_iter().next() {
-            Some(path) => Err(ConnectorError::AttachPathInMemory {
-                uri: file_uri(&path, false),
-                path,
-            }),
-            None => Ok(()),
-        }
-    }
-
-    /// Runs `order` on the connection, unless the session was ended.
-    async fn run<R: Send + 'static>(
-        &self,
-        order: impl FnOnce(&mut Connection) -> Result<R, ConnectorError> + Send + 'static,
-    ) -> Result<R, ConnectorError> {
-        let ended_flag = Arc::clone(&self.canceller.ended);
-        self.worker
-            .run(move |connection| {
-                if ended_flag.load(Ordering::SeqCst) {
-                    return Err(ended());
-                }
-                order(connection)
-            })
-            .await?
-    }
-}
-
-impl Session for SqliteSession {
-    fn info(&self) -> &SourceInfo {
-        &self.info
-    }
-
-    fn execute<'a>(
-        &'a mut self,
-        sql: &'a str,
-    ) -> BoxFuture<'a, Result<Box<dyn Rows<'a> + 'a>, ConnectorError>> {
-        Box::pin(async move {
-            self.check_attached_paths(sql)?;
-            let (head_sender, head) = oneshot::channel();
-            let (rows_sender, rows) = mpsc::channel(ROWS_AHEAD);
-            let sql = sql.to_string();
-            let ended_flag = Arc::clone(&self.canceller.ended);
-            self.worker.send(move |connection: &mut Connection| {
-                if ended_flag.load(Ordering::SeqCst) {
-                    let _ = head_sender.send(Err(ended()));
-                    return;
-                }
-                statement::run(connection, &sql, head_sender, rows_sender);
-            })?;
-            let head = head.await.map_err(|_| Stopped)??;
-            let rows: Box<dyn Rows<'a> + 'a> = Box::new(SqliteRows {
-                columns: head.columns,
-                first: head.first,
-                ending: head.ending,
-                failed: false,
-                rows,
-                session: PhantomData,
-            });
-            Ok(rows)
-        })
-    }
-
-    fn current_namespace(&mut self) -> BoxFuture<'_, Result<Option<Namespace>, ConnectorError>> {
-        Box::pin(async { Ok(Some(Namespace::single(MAIN_SCHEMA))) })
-    }
-
-    fn switch_namespace<'a>(
-        &'a mut self,
-        _namespace: &'a Namespace,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "changing the schema of a session",
-            ))
-        })
-    }
-
-    fn transaction_state(&mut self, _check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
-        Box::pin(self.run(|connection| Ok(!connection.is_autocommit())))
-    }
-
-    fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
-        // SQLite keeps no notices of a statement.
-        Box::pin(async { Ok(Vec::new()) })
-    }
-
-    fn attach<'a>(
-        &'a mut self,
-        database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
-        Box::pin(async move {
-            let planned = plan_one(database, &self.remote).await;
-            let key = self.key.clone();
-            let status = self
-                .run(move |connection| Ok(open::attach(connection, &planned, &key)))
-                .await?;
-            if matches!(status, DatabaseStatus::Open { .. }) {
-                let listed = self.run(|connection| Ok(open::listed(connection)?)).await?;
-                let state = DatabaseState {
-                    schema: database.schema.clone(),
-                    location: database.location.clone(),
-                    status: status.clone(),
-                };
-                self.known.extend(known_of(&[state], &listed));
-            }
-            Ok(DatabaseState {
-                schema: database.schema.clone(),
-                location: database.location.clone(),
-                status,
-            })
-        })
-    }
-
-    fn detach<'a>(&'a mut self, schema: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async move {
-            let detached = schema.to_string();
-            self.run(move |connection| Ok(open::detach(connection, &detached)?))
-                .await?;
-            self.known
-                .retain(|known| !known.database.schema.eq_ignore_ascii_case(schema));
-            Ok(())
-        })
-    }
-
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
-        Box::pin(async move {
-            let listed = self.run(|connection| Ok(open::listed(connection)?)).await?;
-            Ok(attached_of(listed, &self.known))
-        })
-    }
-
-    fn backup<'a>(
-        &'a mut self,
-        schema: &'a str,
-        location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async move {
-            let provider = locations::of(location.scheme);
-            if !provider.capabilities().creatable || !provider.capabilities().local {
-                return Err(ConnectorError::Location(LocationError::NotCreatable {
-                    scheme: location.scheme,
-                }));
-            }
-            // The empty file reserves the location: one that exists is refused.
-            provider
-                .create(location)
-                .await
-                .map_err(ConnectorError::Location)?;
-            let schema = schema.to_string();
-            let path = PathBuf::from(&location.address);
-            self.run(move |connection| Ok(open::backup(connection, &schema, &path)?))
-                .await
-        })
-    }
-
-    fn canceller(&self) -> Arc<dyn Canceller> {
-        self.canceller.clone()
-    }
-
-    fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
-        Box::new(SqliteCatalog { session: self })
-    }
-
-    fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
-        // The thread closes the connection once its last order ran.
-        Box::pin(async move { drop(self) })
-    }
-}
-
-/// Result of a statement being read: its head, then the rows the thread of
-/// the connection sends.
-struct SqliteRows<'a> {
-    /// Columns of the result.
-    columns: Vec<ColumnMeta>,
-    /// First row, not given yet.
-    first: Option<Vec<Cell>>,
-    /// What the statement wrote, once it ended.
-    ending: Option<Ending>,
-    /// Did the statement fail after its first row?
-    failed: bool,
-    /// Rows sent by the thread of the connection.
-    rows: mpsc::Receiver<Message>,
-    /// The session, borrowed until the result is dropped.
-    session: PhantomData<&'a mut SqliteSession>,
-}
-
-impl<'a> Rows<'a> for SqliteRows<'a> {
-    fn columns(&self) -> &[ColumnMeta] {
-        &self.columns
-    }
-
-    fn next_row(&mut self) -> BoxFuture<'_, Result<Option<Vec<Cell>>, ConnectorError>> {
-        Box::pin(async move {
-            if let Some(first) = self.first.take() {
-                return Ok(Some(first));
-            }
-            if self.ending.is_some() || self.failed {
-                return Ok(None);
-            }
-            match self.rows.recv().await {
-                Some(Message::Row(row)) => Ok(Some(row)),
-                Some(Message::End(ending)) => {
-                    self.ending = Some(ending);
-                    Ok(None)
-                }
-                Some(Message::Failed(error)) => {
-                    self.failed = true;
-                    Err(error)
-                }
-                None => Err(Stopped.into()),
-            }
-        })
-    }
-
-    fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
-        statement::outcome(verb, self.ending.unwrap_or_default())
-    }
-
-    fn discard(self: Box<Self>) -> BoxFuture<'a, ()> {
-        // Without its reader, the thread stops at the next row and resets the
-        // statement: the session takes its next order after it.
-        drop(self);
-        Box::pin(async {})
-    }
-}
-
-/// Interruption of the statements of a session, from another task.
-struct SqliteCanceller {
-    /// Interruption of the running statement of the connection.
-    handle: InterruptHandle,
-    /// Was the session ended? Its waiting orders fail then.
-    ended: Arc<AtomicBool>,
-}
-
-impl Canceller for SqliteCanceller {
-    fn interrupt(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        self.handle.interrupt();
-        Box::pin(async { Ok(()) })
-    }
-
-    fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        self.ended.store(true, Ordering::SeqCst);
-        self.handle.interrupt();
-        Box::pin(async { Ok(()) })
-    }
-}
-
-/// Catalog of a SQLite session, read on its connection (`catalog`).
-struct SqliteCatalog<'a> {
-    /// Session whose connection reads the catalog.
-    session: &'a mut SqliteSession,
-}
-
-impl CatalogReader for SqliteCatalog<'_> {
-    fn namespaces(&mut self) -> BoxFuture<'_, Result<Vec<NamespaceInfo>, ConnectorError>> {
-        Box::pin(
-            self.session
-                .run(|connection| Ok(catalog::namespaces(connection)?)),
-        )
-    }
-
-    fn objects<'a>(
-        &'a mut self,
-        namespace: &'a Namespace,
-    ) -> BoxFuture<'a, Result<Vec<ObjectInfo>, ConnectorError>> {
-        let schema = namespace.name().to_string();
-        Box::pin(
-            self.session
-                .run(move |connection| Ok(catalog::objects(connection, &schema)?)),
-        )
-    }
-
-    fn details<'a>(
-        &'a mut self,
-        namespace: &'a Namespace,
-    ) -> BoxFuture<'a, Result<Vec<TableDetails>, ConnectorError>> {
-        let schema = namespace.name().to_string();
-        Box::pin(
-            self.session
-                .run(move |connection| Ok(catalog::details(connection, &schema)?)),
-        )
     }
 }
 
@@ -610,15 +159,20 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
+    use prisme_dialects::sqlite_files::file_uri;
+
     use super::*;
-    use crate::api::{DatabaseStatus, FileDatabase, FilesSettings};
-    use crate::failure::ConnectFailure;
+    use crate::api::{
+        AttachedDatabase, DatabaseStatus, Driver, FileDatabase, FilesSettings, Session,
+    };
+    use crate::columns::Cell;
+    use crate::location::LocationError;
     use crate::location::{Location, Remote, RemoteLimits, Scheme};
 
     /// Database `schema` of the file at `path`.
     fn file(schema: &str, path: &Path) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: schema.to_string(),
             location: Location {
                 scheme: Scheme::File,
                 address: path.to_string_lossy().into_owned(),
@@ -629,7 +183,7 @@ mod tests {
     /// Database `schema` in memory.
     fn memory(schema: &str) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: schema.to_string(),
             location: Location {
                 scheme: Scheme::Memory,
                 address: String::new(),
@@ -644,6 +198,7 @@ mod tests {
             settings: Settings::Files(FilesSettings {
                 databases,
                 optimize: false,
+                access: crate::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: std::env::temp_dir(),
                     limits: RemoteLimits::default(),
@@ -712,7 +267,7 @@ mod tests {
         let statuses: Vec<(&str, &DatabaseStatus)> = info
             .databases
             .iter()
-            .map(|state| (state.schema.as_str(), &state.status))
+            .map(|state| (state.alias.as_str(), &state.status))
             .collect();
         assert_eq!(statuses[0], ("main", &open(0, "delete")));
         assert_eq!(statuses[1], ("other", &open(8192, "delete")));
@@ -816,7 +371,7 @@ mod tests {
         let states: Vec<_> = info
             .databases
             .iter()
-            .map(|state| (state.schema.as_str(), &state.location, &state.status))
+            .map(|state| (state.alias.as_str(), &state.location, &state.status))
             .collect();
         assert!(matches!(
             states[0],
@@ -928,7 +483,7 @@ mod tests {
         let address = listener.local_addr().unwrap();
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let remote = FileDatabase {
-            schema: "remote".to_string(),
+            alias: "remote".to_string(),
             location: Location::parse(&format!("http://{address}/r.db")).unwrap(),
         };
         // A file attached to a main database in memory is read from the disk.
@@ -970,7 +525,7 @@ mod tests {
         // The main database itself can be remote.
         if let Settings::Files(files) = &mut target.settings {
             files.databases = vec![FileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 ..remote
             }];
         }
@@ -1005,6 +560,122 @@ mod tests {
         for session in [first, second, alone] {
             session.close().await;
         }
+    }
+
+    #[tokio::test]
+    async fn reaches_only_the_allowed_folders_and_its_databases() {
+        let root = tempfile::tempdir().unwrap();
+        let [databases, allowed, other] = ["databases", "allowed", "other"].map(|name| {
+            let folder = root.path().join(name);
+            std::fs::create_dir(&folder).unwrap();
+            folder
+        });
+        for folder in [&allowed, &other] {
+            std::fs::write(folder.join("t.csv"), "a\n1\n").unwrap();
+            create(&folder.join("t.db"));
+        }
+        let [main, sales] = ["main.db", "sales.db"].map(|name| databases.join(name));
+        create(&main);
+        create(&sales);
+        let mut restricted = target(
+            vec![
+                file("main", &main),
+                file("sales", &sales),
+                memory("scratch"),
+            ],
+            &[],
+        );
+        let Settings::Files(files) = &mut restricted.settings else {
+            unreachable!()
+        };
+        files.access.allowed_folders = Some(vec![allowed.clone()]);
+        let csv = |name: &str, folder: &Path| {
+            format!(
+                "CREATE VIRTUAL TABLE temp.{name} USING csv(filename = '{}', header = yes)",
+                folder.join("t.csv").display()
+            )
+        };
+        let attach = |name: &str, folder: &Path| {
+            format!("ATTACH '{}' AS {name}", folder.join("t.db").display())
+        };
+
+        let mut session = DRIVER
+            .open(&restricted, OpenOptions::default())
+            .await
+            .unwrap();
+        // Its databases, in memory or out of the allowed folders, are open.
+        assert_eq!(
+            rows_of(session.as_mut(), "SELECT count(*) FROM sales.t")
+                .await
+                .unwrap(),
+            [[cell("1")]]
+        );
+        rows_of(session.as_mut(), &csv("inside", &allowed))
+            .await
+            .unwrap();
+        assert_eq!(
+            rows_of(session.as_mut(), "SELECT a FROM temp.inside")
+                .await
+                .unwrap(),
+            [[cell("1")]]
+        );
+        rows_of(session.as_mut(), &attach("near", &allowed))
+            .await
+            .unwrap();
+        for refused in [csv("outside", &other), attach("far", &other)] {
+            let error = rows_of(session.as_mut(), &refused).await;
+            assert!(error.is_err(), "{refused}: {error:?}");
+        }
+        let state = session
+            .attach(&file("far", &other.join("t.db")))
+            .await
+            .unwrap();
+        assert!(
+            matches!(state.status, DatabaseStatus::Unavailable { .. }),
+            "{state:?}"
+        );
+
+        // Without allowed folders, every file.
+        let mut free = DRIVER
+            .open(
+                &target(vec![file("main", &main)], &[]),
+                OpenOptions::default(),
+            )
+            .await
+            .unwrap();
+        rows_of(free.as_mut(), &csv("outside", &other))
+            .await
+            .unwrap();
+        rows_of(free.as_mut(), &attach("far", &other))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn creates_an_empty_database() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("new.db");
+        let location = Location {
+            scheme: Scheme::File,
+            address: path.to_string_lossy().into_owned(),
+        };
+        DRIVER.create(&location).await.unwrap();
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), 0);
+        assert!(matches!(
+            DRIVER.create(&location).await,
+            Err(LocationError::AlreadyExists { .. })
+        ));
+        let session = DRIVER
+            .open(
+                &target(vec![file("main", &path)], &[]),
+                OpenOptions::default(),
+            )
+            .await;
+        assert!(session.is_ok());
+        assert!(matches!(
+            crate::drivers::of(Engine::Mysql).create(&location).await,
+            Err(LocationError::NotCreatable { .. })
+        ));
     }
 
     #[tokio::test]
@@ -1171,10 +842,10 @@ mod tests {
         let listed = |databases: Vec<AttachedDatabase>| -> Vec<(String, Option<Location>)> {
             databases
                 .into_iter()
-                .map(|database| (database.schema, database.location))
+                .map(|database| (database.alias, database.location))
                 .collect()
         };
-        let at = |database: FileDatabase| (database.schema, Some(database.location));
+        let at = |database: FileDatabase| (database.alias, Some(database.location));
         assert_eq!(
             listed(session.databases().await.unwrap()),
             [

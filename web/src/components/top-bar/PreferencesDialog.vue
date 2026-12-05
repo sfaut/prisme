@@ -11,7 +11,11 @@
     cell), then the read-only sessions, the statements (`DROP`, `TRUNCATE`)
     that must name the database of their object, and the writes allowed by kind
     (greyed out while the sessions are read-only: the database would refuse
-    them).
+    them); under "Dates et heures", the time zone of the sessions of the
+    engines that keep one per session (DuckDB), a name of the IANA database
+    offered from those the browser knows, empty for that of the system, and
+    the text of a timestamp with time zone, in that zone or in UTC
+    (`docs/TODO-DUCKDB.md`, decision 41).
   - Éditeur SQL: the indentation, in spaces, and the days a closed editor
     stays reopenable before its purge.
   - Pivoteur: the longest text of a `GROUP_CONCAT`, in bytes, and the
@@ -32,6 +36,7 @@ import { type Component, computed, reactive, ref, watch } from 'vue'
 
 import { errorMessage } from '@/api/errorMessage'
 import type { QualifiedKind } from '@/api/generated/QualifiedKind'
+import type { ZonedText } from '@/api/generated/ZonedText'
 import type { WriteKind } from '@/api/generated/WriteKind'
 import { WRITE_KIND_STATEMENTS } from '@/api/writeKinds'
 import { useSettingsStore } from '@/stores/settings'
@@ -76,7 +81,8 @@ const SECTIONS: { value: Section; label: string; icon: Component; description: s
     value: 'queries',
     label: 'Requêtes',
     icon: Database,
-    description: 'Combien de lignes une requête affiche, et ce qu’elle a le droit de modifier.',
+    description:
+      'Combien de lignes une requête affiche, l’heure de ses horodatages, et ce qu’elle a le droit de modifier.',
   },
   {
     value: 'editor',
@@ -183,6 +189,25 @@ const REMOTE = {
 }
 
 /**
+ * Longest name of a time zone, in characters: the server checks the same.
+ */
+const TIME_ZONE_MAX = 64
+
+/**
+ * Names of the time zones offered while typing, those the browser knows
+ * (`Intl`): the engine of the session checks the name typed.
+ */
+const TIME_ZONES = Intl.supportedValuesOf('timeZone')
+
+/**
+ * Texts of a timestamp with time zone, with their labels.
+ */
+const ZONED_TEXT_ITEMS: { label: string; value: ZonedText }[] = [
+  { label: 'Fuseau de la session', value: 'session' },
+  { label: 'UTC', value: 'utc' },
+]
+
+/**
  * Number of kinds of write, for the count of those allowed.
  */
 const WRITE_KIND_COUNT = Object.keys(WRITE_KIND_STATEMENTS).length
@@ -207,6 +232,8 @@ const form = reactive({
   remote_download_timeout_minutes: REMOTE.download.default,
   remote_max_mebibytes: REMOTE.size.default,
   remote_cache_days: REMOTE.cache.default,
+  time_zone: '',
+  zoned_text: 'session' as ZonedText,
 })
 
 /**
@@ -280,6 +307,8 @@ watch(open, async (isOpen) => {
     settings.settings?.remote_download_timeout_minutes ?? REMOTE.download.default
   form.remote_max_mebibytes = settings.settings?.remote_max_mebibytes ?? REMOTE.size.default
   form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
+  form.time_zone = settings.settings?.time_zone ?? ''
+  form.zoned_text = settings.settings?.zoned_text ?? 'session'
   refreshSeconds.value = (settings.settings?.pivot_refresh_ms ?? DEFAULT_REFRESH_MS) / 1000
 })
 
@@ -292,6 +321,7 @@ async function save(): Promise<void> {
   try {
     await settings.update({
       ...form,
+      time_zone: form.time_zone.trim(),
       allowed_writes: [...form.allowed_writes],
       qualified_names: [...form.qualified_names],
       pivot_refresh_ms: Math.round(refreshSeconds.value * 1000),
@@ -367,6 +397,39 @@ async function save(): Promise<void> {
                   v-model="form.row_limit"
                   :items="rowLimitItems"
                   label="Limite de lignes par défaut"
+                  class="w-53"
+                />
+              </ui-setting-row>
+            </ui-setting-list>
+            <ui-setting-list title="Dates et heures">
+              <ui-setting-row
+                label="Fuseau horaire des sessions"
+                description="Fuseau des sessions de DuckDB, qui en gardent un par session : un nom comme Europe/Paris ou UTC. Vide, celui du système. Un changement vaut pour les sessions ouvertes ensuite."
+                for="preferences-time-zone"
+              >
+                <ui-input
+                  id="preferences-time-zone"
+                  v-model="form.time_zone"
+                  :maxlength="TIME_ZONE_MAX"
+                  placeholder="système"
+                  list="preferences-time-zones"
+                  spellcheck="false"
+                  class="w-53"
+                />
+                <datalist id="preferences-time-zones">
+                  <option v-for="zone in TIME_ZONES" :key="zone" :value="zone" />
+                </datalist>
+              </ui-setting-row>
+              <ui-setting-row
+                label="Horodatages avec fuseau"
+                description="Texte d’un TIMESTAMPTZ dans les résultats et les exports : dans le fuseau de la session, comme l’écrit CAST (… AS VARCHAR), ou en UTC."
+                for="preferences-zoned-text"
+              >
+                <ui-select
+                  id="preferences-zoned-text"
+                  v-model="form.zoned_text"
+                  :items="ZONED_TEXT_ITEMS"
+                  label="Horodatages avec fuseau"
                   class="w-53"
                 />
               </ui-setting-row>

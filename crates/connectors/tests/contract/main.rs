@@ -2,13 +2,18 @@
 //! the traits of `prisme_connectors::api`, run on every engine. An engine
 //! joins the suite with its `Fixture` (a module of this folder) and a line
 //! of `contract_tests!` below (`docs/DEVELOPER.md`, section "Adding an
-//! engine").
+//! engine"). Each capability an engine declares (`Capabilities`) is checked
+//! against what its sessions do, both ways: what it claims works, what it
+//! denies is refused.
 //!
 //! The MySQL and MariaDB tests need the development servers, so they are
 //! ignored by default: `cargo test -p prisme-connectors -- --include-ignored`
 //! after `docker compose up --detach --wait`. The SQLite tests run on files
-//! of a temporary folder.
+//! of a temporary folder, the DuckDB tests too, in a build with the feature
+//! `duckdb`.
 
+#[cfg(feature = "duckdb")]
+mod duckdb;
 mod mysql;
 mod sqlite;
 mod suite;
@@ -25,11 +30,21 @@ macro_rules! contract_tests {
                 fails_a_statement_and_stays_usable,
                 follows_the_transaction,
                 interrupts_a_statement_and_stays_usable,
+                tells_the_progress_of_a_statement,
                 refuses_writes_when_read_only,
                 opens_on_a_namespace,
                 switches_the_namespace,
                 lists_the_attached_databases,
                 reads_the_catalog,
+                runs_parallel_sessions,
+                tells_the_notices,
+                estimates_the_rows,
+                lists_the_object_kinds,
+                names_the_namespaces_by_level,
+                names_the_main_database_by_its_engine,
+                attaches_by_the_rules_of_its_files,
+                reads_the_columns_of_a_file,
+                lists_the_extensions,
             );
         }
     };
@@ -54,3 +69,6 @@ contract_tests!(
 );
 
 contract_tests!(on_sqlite, super::sqlite::fixtures(), []);
+
+#[cfg(feature = "duckdb")]
+contract_tests!(on_duckdb, super::duckdb::fixtures(), []);

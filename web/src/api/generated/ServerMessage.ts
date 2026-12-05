@@ -3,8 +3,10 @@ import type { AttachedDatabase } from "./AttachedDatabase";
 import type { BatchQuery } from "./BatchQuery";
 import type { ColumnTypeInfo } from "./ColumnTypeInfo";
 import type { ErrorDetail } from "./ErrorDetail";
+import type { ExecutionProgress } from "./ExecutionProgress";
 import type { LimitReport } from "./LimitReport";
 import type { Location } from "./Location";
+import type { Namespace } from "./Namespace";
 import type { ResumedQuery } from "./ResumedQuery";
 import type { SourceInfo } from "./SourceInfo";
 import type { StatementOutcome } from "./StatementOutcome";
@@ -17,7 +19,10 @@ export type ServerMessage =
   | {
     "type": "ready";
     server: SourceInfo;
-    database: string | null;
+    /**
+     * Current namespace of the session, empty if none.
+     */
+    namespace: Namespace;
     /**
      * Is a transaction open on the session's connection? Always false
      * when it opens; true for a WebSocket that reattaches during one.
@@ -59,6 +64,7 @@ export type ServerMessage =
     executed_at: number;
   }
   | { "type": "rows"; query: number; rows: Array<Array<string | null>> }
+  | { "type": "progress"; query: number; progress: ExecutionProgress }
   | {
     "type": "done";
     query: number;
@@ -74,9 +80,10 @@ export type ServerMessage =
     outcome: StatementOutcome;
     elapsed_ms: number;
     /**
-     * Current database of the session after the query (it changes with `USE`).
+     * Current namespace of the session after the query (it changes
+     * with `USE`), empty if none.
      */
-    database: string | null;
+    namespace: Namespace;
   }
   | {
     "type": "error";
@@ -85,8 +92,8 @@ export type ServerMessage =
     detail: ErrorDetail;
   }
   | { "type": "batch_done" }
-  | { "type": "database"; database: string | null }
-  | { "type": "backed_up"; schema: string; location: Location }
+  | { "type": "namespace"; namespace: Namespace }
+  | { "type": "backed_up"; alias: string; location: Location }
   | { "type": "transaction"; open: boolean }
   | { "type": "databases"; databases: Array<AttachedDatabase> }
   | {

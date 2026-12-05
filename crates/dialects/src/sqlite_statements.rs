@@ -1,8 +1,11 @@
 //! SQLite statements that `sqlparser` (0.64) does not parse, or misreads:
 //! `PRAGMA` (its value may be a name, `PRAGMA journal_mode = WAL`, or the
 //! argument of a pragma that reads, `PRAGMA table_info(t)`), `DETACH`,
-//! `VACUUM` (with `INTO`) and `REINDEX`; and `REPLACE`, which it only
-//! parses for MySQL, read as the `INSERT OR REPLACE` it stands for.
+//! `VACUUM` (with `INTO`) and `REINDEX`; `REPLACE`, which it only parses
+//! for MySQL, read as the `INSERT OR REPLACE` it stands for; and `CREATE
+//! VIRTUAL TABLE`, whose module arguments it reads as names only, where
+//! SQLite takes any tokens (`csv(filename = 'v.csv', header = yes)`,
+//! `fts5(a, tokenize = 'porter')`).
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
@@ -16,7 +19,7 @@ use sqlparser::ast::{Insert, SqliteOnConflict, Statement};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;
 
-use crate::words::{expect_end, expected, parse_word, word_is};
+use crate::words::{expect_end, expect_word, expected, parse_word, parse_words, word_is};
 
 /// Statement of SQLite that `sqlparser` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -91,6 +94,50 @@ pub(crate) fn parse_replace(parser: &mut Parser) -> Option<Result<Statement, Par
         }
         statement
     }))
+}
+
+/// Parses a `CREATE VIRTUAL TABLE` of SQLite at the position of the parser:
+/// `None` (nothing consumed) if the statement does not start with these
+/// words. Its module arguments are read by the module alone, so they are
+/// skipped, their parentheses balanced; the statement carries none
+/// (`module_args` empty), its text going to SQLite as written.
+pub(crate) fn parse_virtual_table(parser: &mut Parser) -> Option<Result<Statement, ParserError>> {
+    if !(word_is(parser, 0, "CREATE")
+        && word_is(parser, 1, "VIRTUAL")
+        && word_is(parser, 2, "TABLE"))
+    {
+        return None;
+    }
+    for _ in 0..3 {
+        parser.advance_token();
+    }
+    Some(virtual_table(parser))
+}
+
+/// `CREATE VIRTUAL TABLE` after its keywords: `[IF NOT EXISTS]
+/// [schema.]name USING module [(arguments)]`.
+fn virtual_table(parser: &mut Parser) -> Result<Statement, ParserError> {
+    let if_not_exists = parse_words(parser, &["IF", "NOT", "EXISTS"]);
+    let name = parser.parse_object_name(false)?;
+    expect_word(parser, "USING")?;
+    let module_name = parser.parse_identifier()?;
+    if parser.consume_token(&Token::LParen) {
+        let mut depth = 1_usize;
+        while depth > 0 {
+            match parser.next_token().token {
+                Token::LParen => depth += 1,
+                Token::RParen => depth -= 1,
+                Token::EOF | Token::SemiColon => return expected(parser, "`)`"),
+                _ => {}
+            }
+        }
+    }
+    Ok(Statement::CreateVirtualTable {
+        name,
+        if_not_exists,
+        module_name,
+        module_args: Vec::new(),
+    })
 }
 
 /// `PRAGMA` after its keyword.

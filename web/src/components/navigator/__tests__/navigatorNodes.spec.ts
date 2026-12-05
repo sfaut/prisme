@@ -104,7 +104,7 @@ describe('sourceNodes', () => {
         },
         receiving: false,
         chosen: true,
-        currentDatabase: 'shop',
+        currentNamespace: ['shop'],
         flavor: 'mariadb',
         version: '10.11.11-MariaDB',
         showSystemSchemas: true,
@@ -117,7 +117,7 @@ describe('sourceNodes', () => {
         catalog: { schemas: catalog, source: null, done: true, errors: [] },
         receiving: false,
         chosen: false,
-        currentDatabase: null,
+        currentNamespace: null,
         flavor: 'mysql',
         version: null,
         showSystemSchemas: true,
@@ -130,7 +130,7 @@ describe('sourceNodes', () => {
         catalog: undefined,
         receiving: false,
         chosen: false,
-        currentDatabase: null,
+        currentNamespace: null,
         flavor: null,
         version: null,
         showSystemSchemas: true,
@@ -174,7 +174,7 @@ describe('system databases', () => {
       catalog: { schemas, source: null, done: true, errors: [] },
       receiving: false,
       chosen: false,
-      currentDatabase: null,
+      currentNamespace: null,
       flavor: null,
       version: null,
       showSystemSchemas,
@@ -199,7 +199,7 @@ describe('receiving', () => {
       catalog: undefined,
       receiving,
       chosen: false,
-      currentDatabase: null,
+      currentNamespace: null,
       flavor: null,
       version: null,
       showSystemSchemas: true,
@@ -213,10 +213,10 @@ describe('receiving', () => {
 describe('placePill', () => {
   it('tells where each database held in files lies', () => {
     const locations = locationsByName([
-      { schema: 'main', location: { scheme: 'memory', address: ':memory:' } },
-      { schema: 'Ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
-      { schema: 'stats', location: { scheme: 'file', address: 'D:/data/stats.db' } },
-      { schema: 'scratch', location: null },
+      { alias: 'main', location: { scheme: 'memory', address: ':memory:' } },
+      { alias: 'Ref', location: { scheme: 'https', address: 'https://example.org/ref.db' } },
+      { alias: 'stats', location: { scheme: 'file', address: 'D:/data/stats.db' } },
+      { alias: 'scratch', location: null },
     ])
     expect(
       ['main', 'ref', 'STATS', 'scratch', 'temp'].map((name) => placePill(locations, name)),
@@ -235,7 +235,91 @@ describe('placePill', () => {
 })
 
 describe('catalogNodes', () => {
+  it('shows each catalog of DuckDB, then its schemas, even a lone main', () => {
+    const duckdb = {
+      ...MYSQL_CAPABILITIES,
+      attachments: true,
+      namespace_levels: ['catalog' as const, 'schema' as const],
+    }
+    const inCatalog = (name: string, inner: string, objects: CatalogObject[]) => ({
+      ...schema(inner, objects),
+      namespace: [name, inner],
+    })
+    const keyOf = (referenced: string): ForeignKeyInfo => ({
+      name: 'fk_client',
+      columns: ['client_id'],
+      referenced_schema: referenced,
+      referenced_table: 'clients',
+      referenced_columns: ['id'],
+    })
+    const orders = table('orders', 3, {
+      table: 'orders',
+      columns: [],
+      indexes: [],
+      foreign_keys: [keyOf('crm')],
+      triggers: [],
+    })
+    const locations = locationsByName([
+      { alias: 'shop', location: { scheme: 'file', address: 'D:/data/shop.duckdb' } },
+      { alias: 'archive', location: { scheme: 'memory', address: '' } },
+    ])
+    const [shop, archive] = catalogNodes(
+      1,
+      [
+        inCatalog('shop', 'main', [orders]),
+        inCatalog('shop', 'crm', [
+          table('clients', 1, {
+            table: 'clients',
+            columns: [],
+            indexes: [],
+            foreign_keys: [],
+            triggers: [],
+          }),
+        ]),
+        inCatalog('archive', 'main', []),
+      ],
+      ['shop', 'crm'],
+      new Set(),
+      duckdb,
+      locations,
+    )
+    expect([shop?.label, labels(shop), archive?.label, labels(archive)]).toEqual([
+      'shop',
+      ['main', 'crm'],
+      'archive',
+      ['main'],
+    ])
+    // The catalog carries the database: its path, its level, its pill.
+    expect([shop?.namespace, shop?.level, shop?.pill, archive?.pill]).toEqual([
+      ['shop'],
+      'catalog',
+      'file',
+      'memdb',
+    ])
+    const [main, crm] = shop?.children ?? []
+    expect([main?.namespace, main?.level, main?.pill, main?.key]).toEqual([
+      ['shop', 'main'],
+      'schema',
+      undefined,
+      'schema:1/shop/main',
+    ])
+    // The current schema, and its catalog, in bold; both usable.
+    expect([shop?.current, crm?.current, main?.current, archive?.current]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ])
+    expect([shop?.usable, crm?.usable]).toEqual([true, true])
+    // A key references a schema of the catalog of its table.
+    const clients = crm?.children?.[0]?.children?.[0]
+    expect(labels(clients?.children?.find((node) => node.label.startsWith('Références')))).toEqual([
+      'id ← main.orders.client_id',
+    ])
+  })
+
   it('puts the objects of a database by folder', () => {
+    // Capabilities unknown: every folder.
     const [shop, pending] = catalogNodes(1, catalog)
     expect(labels(shop)).toEqual([
       'Tables (2)',
@@ -243,10 +327,52 @@ describe('catalogNodes', () => {
       'Procédures (1)',
       'Fonctions (1)',
       'Événements (2)',
+      'Séquences (0)',
+      'Macros (0)',
+      'Types (0)',
     ])
     expect(labels(shop?.children?.[2])).toEqual(['purge'])
     expect(labels(shop?.children?.[4])).toEqual(['nettoyage', 'archive · désactivé'])
     expect(labels(pending)).toEqual(['chargement…'])
+  })
+
+  it('puts the sequences, the macros and the types of DuckDB in their folders', () => {
+    const [sales] = catalogNodes(
+      1,
+      [
+        schema('sales', [
+          table('orders', 0),
+          routine('ids', 'sequence'),
+          routine('plus', 'macro'),
+          routine('first', 'table_macro'),
+          routine('mood', 'type'),
+        ]),
+      ],
+      null,
+      new Set(),
+      {
+        ...MYSQL_CAPABILITIES,
+        object_kinds: ['table', 'view', 'system_table', 'sequence', 'macro', 'table_macro', 'type'],
+      },
+    )
+    expect(labels(sales)).toEqual([
+      'Tables (1)',
+      'Vues (0)',
+      'Séquences (1)',
+      'Macros (2)',
+      'Types (1)',
+    ])
+    const entries = sales?.children
+      ?.slice(2)
+      .flatMap((folder) =>
+        (folder.children ?? []).map((node) => [node.label, node.entry, node.isLeaf]),
+      )
+    expect(entries).toEqual([
+      ['ids', 'sequence', true],
+      ['plus', 'macro', true],
+      ['first', 'table-macro', true],
+      ['mood', 'type', true],
+    ])
   })
 
   it('follows the capabilities of the source: folders of its kinds, USE if it has one', () => {
@@ -326,7 +452,7 @@ describe('catalogNodes', () => {
   })
 
   it('marks the current database', () => {
-    const [shop, pending] = catalogNodes(1, catalog, 'shop')
+    const [shop, pending] = catalogNodes(1, catalog, ['shop'])
     expect(shop?.current).toBe(true)
     expect(pending?.current).toBe(false)
   })
@@ -478,9 +604,14 @@ describe('catalogNodes', () => {
   })
 
   it('quotes the names in the content query', () => {
-    expect(selectAllQuery('ma base', 'drôle`nom')).toBe('SELECT ALL * FROM `ma base`.`drôle``nom`')
+    expect(selectAllQuery(['ma base'], 'drôle`nom')).toBe(
+      'SELECT ALL * FROM `ma base`.`drôle``nom`',
+    )
+    expect(selectAllQuery(['shop', 'main'], 'orders', true)).toBe(
+      'SELECT ALL * FROM "shop"."main"."orders"',
+    )
     // ANSI_QUOTES: double quotes, doubled in the name.
-    expect(selectAllQuery('ma base', 'dit "x"', true)).toBe(
+    expect(selectAllQuery(['ma base'], 'dit "x"', true)).toBe(
       'SELECT ALL * FROM "ma base"."dit ""x"""',
     )
   })

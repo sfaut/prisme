@@ -14,7 +14,9 @@
 
 import {
   Binary,
+  BookKey,
   Braces,
+  Brackets,
   Calendar,
   CalendarClock,
   CalendarDays,
@@ -22,12 +24,18 @@ import {
   CircleDashed,
   Clock,
   CodeXml,
+  Fingerprint,
   Hash,
   Link,
   List,
   ListChecks,
+  Package,
   Shapes,
+  Split,
+  SquareCheck,
+  Timer,
   ToggleRight,
+  Variable,
 } from '@lucide/vue'
 import type { Component } from 'vue'
 
@@ -45,6 +53,7 @@ export type TypeMark = Component | string
  * Mark of each family of types.
  */
 export const TYPE_ICONS: Record<TypeFamily, TypeMark> = {
+  boolean: SquareCheck,
   integer: '123',
   decimal: '.00',
   float: Hash,
@@ -59,6 +68,16 @@ export const TYPE_ICONS: Record<TypeFamily, TypeMark> = {
   enum: List,
   set: ListChecks,
   geometry: Shapes,
+  uuid: Fingerprint,
+  interval: Timer,
+  // The nested values of DuckDB: a list as it writes it (`[1, 2]`), a
+  // structure as a package of named fields, a map from keys to values, a
+  // union as one of several types, a variant as a value of any type.
+  list: Brackets,
+  struct: Package,
+  map: BookKey,
+  union: Split,
+  variant: Variable,
   other: CircleDashed,
 }
 

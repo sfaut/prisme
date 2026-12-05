@@ -48,6 +48,12 @@ struct Entry {
     handle: SessionHandle,
 }
 
+/// Key of the resources the sessions of the saved connection
+/// `connection_id` share (`OpenOptions::source_key`).
+pub(crate) fn source_key(connection_id: i64) -> String {
+    format!("connection-{connection_id}")
+}
+
 impl Sessions {
     /// Reattaches `socket` to the session of editor `editor_id` if it is open
     /// on connection `connection_id`, otherwise opens one of resources
@@ -109,6 +115,10 @@ impl Sessions {
                 .filter(|entry| entry.connection_id == connection_id)
                 .map(|entry| Arc::clone(&entry.shared))
         });
+        let options = OpenOptions {
+            source_key: Some(source_key(connection_id)),
+            ..options
+        };
         match shared {
             Some(shared) => (shared.target(&target), shared.options(options)),
             None => (target, options),

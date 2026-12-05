@@ -1,5 +1,5 @@
-//! Type of the columns of a MySQL or MariaDB result, as the interface shows it
-//! in the grid's header.
+//! Values of a MySQL or MariaDB result as Prisme shows them, and the type of
+//! its columns, as the interface shows it in the grid's header.
 //!
 //! The type comes from the metadata the server sends with the result: type
 //! code, flags (`UNSIGNED`, `ENUM`, `SET`), length, number of decimals and
@@ -22,9 +22,11 @@
 //! foreign key has no flag of its own: it shares `MULTIPLE_KEY_FLAG` with any
 //! other index, and only the catalog tells it (`catalog.rs`).
 
+use mysql_async::Value;
 use mysql_async::consts::{ColumnFlags, ColumnType};
 
-use crate::columns::{ColumnOrigin, ColumnTypeInfo, TypeFamily};
+use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, text_or_hex};
+use crate::number_text;
 
 /// Origin of a result column, from its metadata: none without a table.
 pub fn origin(schema: &str, table: &str, column: &str, flags: ColumnFlags) -> Option<ColumnOrigin> {
@@ -197,6 +199,38 @@ fn charset_max_bytes(collation: u16) -> Option<u32> {
     }
 }
 
+/// A floating-point type, whose values the server may write in scientific
+/// notation (`1e20`): Prisme shows them in plain decimal (`number_text`).
+pub(super) fn is_floating(column_type: ColumnType) -> bool {
+    matches!(
+        column_type,
+        ColumnType::MYSQL_TYPE_FLOAT | ColumnType::MYSQL_TYPE_DOUBLE
+    )
+}
+
+/// Converts a driver value to text, or `None` for NULL.
+pub(super) fn cell(value: Value) -> Cell {
+    match value {
+        Value::NULL => None,
+        // Binary data (BLOB, BINARY...): shown in hexadecimal, as MySQL does.
+        Value::Bytes(bytes) => Some(text_or_hex(bytes)),
+        Value::Int(number) => Some(number.to_string()),
+        Value::UInt(number) => Some(number.to_string()),
+        Value::Float(number) => Some(number_text::float(f64::from(number))),
+        Value::Double(number) => Some(number_text::float(number)),
+        Value::Date(year, month, day, hour, minute, second, micro) => Some(format!(
+            "{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}.{micro:06}"
+        )),
+        Value::Time(negative, days, hours, minutes, seconds, micro) => {
+            let sign = if negative { "-" } else { "" };
+            let hours = u32::from(hours) + days * 24;
+            Some(format!(
+                "{sign}{hours:02}:{minutes:02}:{seconds:02}.{micro:06}"
+            ))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,6 +346,31 @@ mod tests {
         assert_eq!(
             describe(ColumnType::MYSQL_TYPE_DATE, none, 10, 0, 63).family,
             TypeFamily::Date
+        );
+    }
+
+    #[test]
+    fn converts_cells_to_text() {
+        assert_eq!(cell(Value::NULL), None);
+        assert_eq!(
+            cell(Value::Bytes("clé €".into())),
+            Some("clé €".to_string())
+        );
+        assert_eq!(
+            cell(Value::Bytes(vec![0xFF, 0x00, 0x1A])),
+            Some("0xFF001A".to_string())
+        );
+        assert_eq!(
+            cell(Value::UInt(u64::MAX)),
+            Some("18446744073709551615".to_string())
+        );
+        assert_eq!(
+            cell(Value::Date(2026, 10, 12, 9, 5, 0, 120)),
+            Some("2026-10-12 09:05:00.000120".to_string())
+        );
+        assert_eq!(
+            cell(Value::Time(true, 1, 2, 3, 4, 0)),
+            Some("-26:03:04.000000".to_string())
         );
     }
 }

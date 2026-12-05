@@ -16,6 +16,7 @@ import {
 } from 'reka-ui'
 
 import UiButton from './UiButton.vue'
+import UiMessage from './UiMessage.vue'
 import { dismiss, toasts } from './toasts'
 
 /**
@@ -41,9 +42,9 @@ const UNTIL_CLOSED = Number.POSITIVE_INFINITY
     >
       <CircleCheckBig v-if="toast.tone === 'success'" class="size-5 shrink-0 text-success" />
       <CircleX v-else class="size-5 shrink-0 text-error" />
-      <toast-title class="min-w-0 flex-1 text-trim whitespace-pre-line">{{
-        toast.title
-      }}</toast-title>
+      <toast-title as-child>
+        <ui-message :text="toast.title" class="flex-1 text-trim" />
+      </toast-title>
       <template v-if="toast.action">
         <toast-action :alt-text="toast.action.alternative" as-child>
           <ui-button

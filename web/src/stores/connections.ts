@@ -23,6 +23,7 @@ import {
   deleteConnection,
   listConnections,
   probeConnection,
+  importDatabase as importDatabaseOf,
   updateConnection,
 } from '@/api/connections'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
@@ -181,6 +182,30 @@ export const useConnectionsStore = defineStore('connections', () => {
   }
 
   /**
+   * Downloads a remote database of a connection into a new local file, which
+   * becomes its location, then reloads the list: the sessions of the
+   * connection closed, its navigators read it again.
+   *
+   * @param id Id of the connection.
+   * @param alias Alias of the remote database.
+   * @param path Absolute path of the file to create.
+   * @returns The connection changed.
+   * @throws {ApiError} If the server refuses the file, or the download fails.
+   */
+  async function importDatabase(
+    id: number,
+    alias: string,
+    path: string,
+  ): Promise<ConnectionSummary> {
+    const changed = await importDatabaseOf(id, { alias, path })
+    versions.value[id] = (versions.value[id] ?? 0) + 1
+    probed.delete(id)
+    connections.value = await listConnections()
+    detectFlavors()
+    return changed
+  }
+
+  /**
    * Deletes a connection and reloads the list. If it was the chosen connection, none is anymore.
    *
    * @param id Id of the connection.
@@ -222,6 +247,7 @@ export const useConnectionsStore = defineStore('connections', () => {
     create,
     copy,
     update,
+    importDatabase,
     remove,
     openManager,
     closeManager,

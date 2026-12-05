@@ -2,9 +2,10 @@
 //! not write one (see `docs/V1.md`, section 2.3), the read-only mode of the
 //! query sessions and the writes they allow (`docs/V1.md`, section 2.4), the
 //! retention of the console's history and debug log, the retention of the
-//! closed editors, the indentation of the SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur, and
+//! closed editors, the indentation of the SQL editor, the longest text of a `GROUP_CONCAT` of the Pivoteur,
 //! the shortest delay between two computations of the Pivoteur during the
-//! reception of the rows.
+//! reception of the rows, and the time zone of the sessions with the text of
+//! a timestamp with time zone (`docs/TODO-DUCKDB.md`, decision 41).
 //!
 //! The settings are stored in the `users` table (see `migrations/0003_users_row_limit.sql`,
 //! `migrations/0011_users_read_only_session.sql`,
@@ -12,8 +13,9 @@
 //! `migrations/0016_users_indent_size.sql`,
 //! `migrations/0025_users_concat_max_bytes.sql` and
 //! `migrations/0026_users_pivot_refresh_ms.sql`,
-//! `migrations/0039_users_remote_locations.sql` and
-//! `migrations/0044_users_closed_editors_retention.sql`), the allowed writes in the
+//! `migrations/0039_users_remote_locations.sql`,
+//! `migrations/0044_users_closed_editors_retention.sql` and
+//! `migrations/0054_users_time_zone.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -21,6 +23,7 @@
 use crate::error_detail::{ErrorDetail, Field};
 use std::time::Duration;
 
+use prisme_connectors::api::{OpenOptions, ZonedText};
 use prisme_connectors::location::RemoteLimits;
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::qualified::QualifiedKind;
@@ -63,6 +66,10 @@ pub const REMOTE_MAX_MEBIBYTES: std::ops::RangeInclusive<u32> = 1..=102_400;
 /// Bounds of the days after which an unused copy of a remote file is
 /// deleted. The database checks the same.
 pub const REMOTE_CACHE_DAYS: std::ops::RangeInclusive<u32> = 1..=3_650;
+
+/// Longest name of a time zone, in characters. The database checks the
+/// same.
+pub const TIME_ZONE_MAX_LENGTH: usize = 64;
 
 /// Settings of a user, as returned by the API.
 #[derive(Debug, Serialize, TS)]
@@ -109,6 +116,26 @@ pub struct Settings {
     /// Days after which a copy of a remote database no session opened is
     /// deleted from the cache, 30 by default.
     pub remote_cache_days: u32,
+    /// Time zone of the sessions of the engines that keep one per session
+    /// (DuckDB), an IANA name (`Europe/Paris`); empty, that of the system
+    /// (default).
+    pub time_zone: String,
+    /// How a timestamp with time zone is written in a result: in the time
+    /// zone of the session by default.
+    pub zoned_text: ZonedText,
+}
+
+impl Settings {
+    /// How the sessions of the user open: read-only or not, in their time
+    /// zone, their timestamps written as they chose.
+    pub fn open_options(&self) -> OpenOptions {
+        OpenOptions {
+            read_only: self.read_only_session,
+            time_zone: (!self.time_zone.is_empty()).then(|| self.time_zone.clone()),
+            zoned_text: self.zoned_text,
+            ..OpenOptions::default()
+        }
+    }
 }
 
 /// Change of settings requested by the user.
@@ -147,6 +174,10 @@ pub struct SettingsUpdate {
     pub remote_max_mebibytes: u32,
     /// New delay of the purge of the cache, in days (`REMOTE_CACHE_DAYS`).
     pub remote_cache_days: u32,
+    /// New time zone of the sessions; empty, that of the system.
+    pub time_zone: String,
+    /// New text of a timestamp with time zone.
+    pub zoned_text: ZonedText,
 }
 
 /// Errors of settings management.
@@ -186,6 +217,10 @@ pub enum SettingsError {
         max: u32,
     },
 
+    /// A time zone that is no name of the IANA database.
+    #[error("time_zone: \"{0}\" is no name of a time zone")]
+    InvalidTimeZone(String),
+
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -219,6 +254,9 @@ impl SettingsError {
                 field: Field::PivotRefreshMs,
                 min: *PIVOT_REFRESH_MS.start(),
                 max: *PIVOT_REFRESH_MS.end(),
+            },
+            Self::InvalidTimeZone(value) => ErrorDetail::InvalidTimeZone {
+                value: value.clone(),
             },
             Self::RemoteOutOfRange { field, min, max } => ErrorDetail::FieldRange {
                 field: *field,
@@ -270,6 +308,9 @@ pub fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     if !INDENT_SIZE.contains(&update.indent_size) {
         return Err(SettingsError::IndentSizeOutOfRange);
     }
+    if !is_time_zone_name(&update.time_zone) {
+        return Err(SettingsError::InvalidTimeZone(update.time_zone.clone()));
+    }
     if !CONCAT_MAX_BYTES.contains(&update.concat_max_bytes) {
         return Err(SettingsError::ConcatMaxBytesOutOfRange);
     }
@@ -309,13 +350,27 @@ pub fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     Ok(())
 }
 
+/// Could `name` be a time zone of the IANA database (`Europe/Paris`,
+/// `America/Argentina/Buenos_Aires`, `UTC`, `Etc/GMT+5`), or empty for that
+/// of the system? Its letters, digits, `/`, `_`, `+` and `-` only, at most
+/// `TIME_ZONE_MAX_LENGTH`; the engine refuses an unknown one when a session
+/// opens.
+fn is_time_zone_name(name: &str) -> bool {
+    name.chars().count() <= TIME_ZONE_MAX_LENGTH
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '+' | '-'))
+        && !name.starts_with('/')
+        && !name.contains("//")
+}
+
 /// Reads the settings of user `user_id`.
 pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
     let settings = db.query_row(
         "SELECT row_limit, read_only_session, history_retention_days, debug_retention_days,
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
                 remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
-                closed_editors_retention_days
+                closed_editors_retention_days, time_zone, zoned_text
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -335,6 +390,8 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
                 remote_download_timeout_minutes: row.get(8)?,
                 remote_max_mebibytes: row.get(9)?,
                 remote_cache_days: row.get(10)?,
+                time_zone: row.get(12)?,
+                zoned_text: ZonedText::from_key(&row.get::<_, String>(13)?).unwrap_or_default(),
             })
         },
     )?;
@@ -357,6 +414,15 @@ fn qualified_names(db: &Connection, user_id: i64) -> Result<Vec<QualifiedKind>, 
         .into_iter()
         .filter(|kind| !switched_off.iter().any(|name| name == kind.as_str()))
         .collect())
+}
+
+/// Does user `user_id` allow the writes of kind `kind`?
+///
+/// # Errors
+///
+/// Fails if the internal database cannot be read.
+pub fn allows(db: &Connection, user_id: i64, kind: WriteKind) -> Result<bool, rusqlite::Error> {
+    Ok(allowed_writes(db, user_id)?.contains(&kind))
 }
 
 /// Writes allowed to user `user_id`, in the order of `WriteKind::ALL`.
@@ -384,8 +450,9 @@ pub fn update(
                 history_retention_days = ?3, debug_retention_days = ?4, indent_size = ?5,
                 concat_max_bytes = ?6, pivot_refresh_ms = ?7, remote_connect_timeout_seconds = ?8,
                 remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
-                remote_cache_days = ?11, closed_editors_retention_days = ?12
-         WHERE id = ?13",
+                remote_cache_days = ?11, closed_editors_retention_days = ?12,
+                time_zone = ?13, zoned_text = ?14
+         WHERE id = ?15",
         params![
             update.row_limit,
             update.read_only_session,
@@ -399,6 +466,8 @@ pub fn update(
             update.remote_max_mebibytes,
             update.remote_cache_days,
             update.closed_editors_retention_days,
+            update.time_zone,
+            update.zoned_text.key(),
             user_id
         ],
     )?;
@@ -468,6 +537,43 @@ mod tests {
             remote_download_timeout_minutes: 5,
             remote_max_mebibytes: 1024,
             remote_cache_days: 30,
+            time_zone: String::new(),
+            zoned_text: ZonedText::Session,
+        }
+    }
+
+    #[test]
+    fn keeps_the_time_zone_and_the_text_of_the_timestamps() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "tz@example.com").unwrap();
+        let settings = load(&db, user_id).unwrap();
+        assert_eq!(settings.time_zone, "");
+        assert_eq!(settings.zoned_text, ZonedText::Session);
+        let options = settings.open_options();
+        assert_eq!(options.time_zone, None);
+        assert!(options.read_only);
+
+        let mut change = update_of(1_000);
+        change.time_zone = "America/Argentina/Buenos_Aires".to_string();
+        change.zoned_text = ZonedText::Utc;
+        let settings = update(&db, user_id, &change).unwrap();
+        assert_eq!(settings.zoned_text, ZonedText::Utc);
+        let options = load(&db, user_id).unwrap().open_options();
+        assert_eq!(
+            options.time_zone.as_deref(),
+            Some("America/Argentina/Buenos_Aires")
+        );
+        assert_eq!(options.zoned_text, ZonedText::Utc);
+
+        for refused in ["Europe/Paris'; --", "/etc/passwd", "a//b", &"x".repeat(65)] {
+            change.time_zone = refused.to_string();
+            assert!(
+                matches!(
+                    update(&db, user_id, &change),
+                    Err(SettingsError::InvalidTimeZone(_))
+                ),
+                "{refused}"
+            );
         }
     }
 

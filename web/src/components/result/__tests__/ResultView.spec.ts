@@ -72,7 +72,7 @@ function mountTab(tab: QueryTab, server: SourceInfo | null = MARIADB) {
       filter: tab.filter,
       connectionId: 7,
       editorId: 2,
-      database: 'shop',
+      namespace: ['shop'],
       server,
       indentSize: 4,
     },
@@ -220,7 +220,7 @@ describe('ResultView', () => {
     await exportFull(mountTab(threeRows()))
     expect(startExport).toHaveBeenCalledWith({
       connection_id: 7,
-      database: 'shop',
+      namespace: ['shop'],
       sql: 'SELECT 1',
       columns: [0, 1],
       name: expect.stringMatching(/^Requête 1 \d{8}-\d{6}\.csv$/),
@@ -258,7 +258,7 @@ describe('ResultView', () => {
     ])
     const file = menuItem(wrapper, 'Fichier', 'Résultat affiché en CTE')
     expect(file?.disabled).toBe(false)
-    expect(file?.items?.map((item) => item.label)).toEqual(['MariaDB', 'MySQL', 'SQLite'])
+    expect(file?.items?.map((item) => item.label)).toEqual(['MariaDB', 'MySQL', 'SQLite', 'DuckDB'])
 
     await wrapper.find('.grid-corner').trigger('mousedown')
     expect(menuItem(wrapper, 'Presse-papiers', 'Sélection')?.label).toBe('Sélection en CTE')

@@ -99,15 +99,15 @@ impl fmt::Display for Received<'_> {
             Some(ClientMessage::Cancel) => f.write_str("cancel"),
             Some(ClientMessage::CancelQuery { query }) => write!(f, "cancel_query, query {query}"),
             Some(ClientMessage::Use { .. }) => f.write_str("use"),
-            Some(ClientMessage::Backup { schema, .. }) => write!(f, "backup, schema {schema}"),
-            Some(ClientMessage::Attach { schema, save, .. }) => {
-                write!(f, "attach, schema {schema}")?;
+            Some(ClientMessage::Backup { alias, .. }) => write!(f, "backup, alias {alias}"),
+            Some(ClientMessage::Attach { alias, save, .. }) => {
+                write!(f, "attach, alias {alias}")?;
                 if *save {
                     f.write_str(", saved in the connection")?;
                 }
                 Ok(())
             }
-            Some(ClientMessage::Detach { schema }) => write!(f, "detach, schema {schema}"),
+            Some(ClientMessage::Detach { alias }) => write!(f, "detach, alias {alias}"),
         }
     }
 }
@@ -142,6 +142,16 @@ impl fmt::Display for Sent<'_> {
                     Count(rows.len(), "row", "rows")
                 )
             }
+            ServerMessage::Progress { query, progress } => {
+                write!(f, "progress, query {query}")?;
+                if let Some(fraction) = progress.fraction {
+                    write!(f, ", {:.1} %", fraction * 100.0)?;
+                }
+                if let Some(stage) = &progress.stage {
+                    write!(f, ", {stage}")?;
+                }
+                Ok(())
+            }
             ServerMessage::Done {
                 query,
                 row_count,
@@ -169,10 +179,10 @@ impl fmt::Display for Sent<'_> {
             } => write!(f, "error, query {query}"),
             ServerMessage::Error { query: None, .. } => f.write_str("error, session"),
             ServerMessage::BatchDone => f.write_str("batch_done"),
-            ServerMessage::Database { .. } => f.write_str("database"),
+            ServerMessage::Namespace { .. } => f.write_str("namespace"),
             ServerMessage::Transaction { open: true } => f.write_str("transaction, open"),
             ServerMessage::Transaction { open: false } => f.write_str("transaction, ended"),
-            ServerMessage::BackedUp { schema, .. } => write!(f, "backed_up, schema {schema}"),
+            ServerMessage::BackedUp { alias, .. } => write!(f, "backed_up, alias {alias}"),
             ServerMessage::Databases { databases } => {
                 write!(
                     f,
@@ -223,6 +233,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::Router;
+    use prisme_connectors::api::Namespace;
     use prisme_connectors::outcome::StatementOutcome;
     use prisme_dialects::verb::StatementVerb;
 
@@ -271,7 +282,7 @@ mod tests {
             client(r#"{"type": "cancel_query", "query": 2}"#),
             "cancel_query, query 2"
         );
-        assert_eq!(client(r#"{"type": "use", "database": "shop"}"#), "use");
+        assert_eq!(client(r#"{"type": "use", "namespace": ["shop"]}"#), "use");
         assert_eq!(Received(None).to_string(), "an unreadable message");
     }
 
@@ -287,7 +298,7 @@ mod tests {
                     capabilities: capabilities(),
                     databases: Vec::new(),
                 },
-                database: Some("shop".to_string()),
+                namespace: Namespace::single("shop"),
                 transaction: false,
             }),
             "ready, server 10.6.28-MariaDB"
@@ -325,7 +336,7 @@ mod tests {
                 verb: StatementVerb::Other,
                 outcome: StatementOutcome::default(),
                 elapsed_ms: 160,
-                database: None,
+                namespace: Namespace::default(),
             }),
             "done, query 0, 1000 rows, truncated, 160 ms"
         );
@@ -340,7 +351,7 @@ mod tests {
                     ..StatementOutcome::default()
                 },
                 elapsed_ms: 3,
-                database: None,
+                namespace: Namespace::default(),
             }),
             "done, query 1, 0 rows, 1 affected row, 3 ms"
         );

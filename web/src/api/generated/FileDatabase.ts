@@ -2,15 +2,16 @@
 import type { Location } from "./Location";
 
 /**
- * Database of a source held in files: its schema in the sessions, and where
+ * Database of a source held in files: its alias in the sessions, and where
  * it is.
  */
 export type FileDatabase = {
   /**
-   * Name of its schema in the sessions: `main` for the main database, the
-   * name of its `ATTACH` for another one.
+   * Its name in the sessions (that its engine gives the main database,
+   * the first level of `Driver::namespace`; the alias of its `ATTACH …
+   * AS` for another one): a schema in SQLite, a catalog in DuckDB.
    */
-  schema: string;
+  alias: string;
   /**
    * Where the database is.
    */

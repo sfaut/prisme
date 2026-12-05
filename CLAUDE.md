@@ -11,6 +11,12 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/SQL-COMPARISON.md`: behaviours of the SQL engines compared (standard, MySQL, MariaDB, PostgreSQL, SQLite, DuckDB, ClickHouse), each one measured or sourced; reference of the dialects.
 - `docs/IDEAS-EXPORTS.md`: ideas for copying and exporting results.
 - `docs/IDEAS-VIZ.md`: ideas for drawing a database and its relations as a graph.
+- `docs/IDEAS-EXPLAIN.md`: ideas for showing the plan of a query, the same for every engine.
+- `docs/IDEAS-PARQUET.md`: ideas for exporting results as Parquet, and one path for every export format.
+- `docs/IDEAS-SETTINGS.md`: ideas for showing and changing the settings of the engines.
+- `docs/IDEAS-EXTENSIONS.md`: ideas for showing, installing and loading the extensions of the engines.
+- `docs/IDEAS-SUMMARY.md`: ideas for a summary of a table, the same on every engine.
+- `docs/IDEAS-SECRETS.md`: ideas for a management of the secrets common to the engines.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.
@@ -33,7 +39,7 @@ This file is short. Detailed decisions are in `docs/`:
 ## Stack (decided)
 
 - **Backend**: Rust, `tokio` + `axum`, WebSocket for streaming results and cancellation.
-- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres`, `rusqlite`, `duckdb` (behind a Cargo feature, as it takes long to compile). `rusqlite` and `duckdb` are synchronous: run them in dedicated blocking tasks.
+- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres`, `rusqlite`, `duckdb-neo` (behind the Cargo feature `duckdb`, on by default, as it takes long to compile; `--no-default-features` builds without it). `rusqlite` and `duckdb-neo` are synchronous: run them in dedicated blocking tasks.
 - **SQL parser**: `sqlparser-rs`. It has no MariaDB dialect and plans none: Prisme extends its MySQL dialect, and tells MySQL from MariaDB itself (`docs/DEVELOPER.md`, section "Workarounds").
 - **Internal database**: SQLite in WAL mode (connections, notebooks, metrics, users). Credentials encrypted (`aes-gcm`), passwords hashed (`argon2`).
 - **Frontend**: Vue 3 + TypeScript + Vite, `.vue` files with `<script setup lang="ts">`, `vue-tsc`, Pinia, Vitest, CodeMirror 6 (npm), Reka UI (component behaviour) and Tailwind CSS, `@lucide/vue` icons, ESLint + Prettier.
@@ -113,7 +119,7 @@ npm run dev                       # interface on http://prisme.localhost:5173 (w
 npm run test:unit -- --run        # Vitest tests
 npm run type-check                # vue-tsc
 npm run lint                      # Oxlint and ESLint
-npm run format                    # Prettier
+npm run format                    # Prettier, on web/src, bench and design/capture (.prettierrc.json at the root)
 npm run build                     # interface compiled into web/dist, embedded by rust-embed
 ```
 

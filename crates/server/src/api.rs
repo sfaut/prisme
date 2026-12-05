@@ -58,7 +58,10 @@ use crate::analyze::{self, Analysis, AnalyzeRequest, dialect_of};
 use crate::api_error::ApiError;
 use crate::api_log;
 use crate::auth::CurrentUser;
-use crate::connections::{self, ConnectionSummary, ConnectionsError, NewConnection, ProbeRequest};
+use crate::connections::{
+    self, ConnectionSummary, ConnectionsError, ImportRequest, NewConnection, ProbeRequest,
+    SourceFolders,
+};
 use crate::console::{self, Action, ConsoleEvent};
 use crate::editors;
 use crate::error_detail::ErrorDetail;
@@ -90,30 +93,24 @@ pub struct AppState {
     pub console: broadcast::Sender<ConsoleEvent>,
     /// Exports of full results to CSV files (`exports.rs`).
     pub exports: Arc<Exports>,
-    /// Cache of the copies of the remote databases, one folder per user
-    /// (`connections::load_target`).
-    locations: Arc<PathBuf>,
+    /// Folders the sources read and write (`connections::load_target`).
+    sources: Arc<SourceFolders>,
 }
 
 /// Folders of the data folder the server writes into.
 pub struct Folders {
     /// Exports of full results (`exports::FOLDER`).
     pub exports: PathBuf,
-    /// Cache of the copies of the remote databases (`LOCATIONS_FOLDER`).
-    pub locations: PathBuf,
+    /// Folders the sources read and write.
+    pub sources: SourceFolders,
 }
-
-/// Folder of the cache of the remote databases, in the data folder.
-const LOCATIONS_FOLDER: [&str; 2] = ["cache", "locations"];
 
 impl Folders {
     /// Folders of the data folder `data_dir`.
     pub fn of(data_dir: &std::path::Path) -> Self {
         Self {
             exports: data_dir.join(exports::FOLDER),
-            locations: LOCATIONS_FOLDER
-                .iter()
-                .fold(data_dir.to_path_buf(), |path, part| path.join(part)),
+            sources: SourceFolders::of(data_dir),
         }
     }
 
@@ -136,13 +133,13 @@ impl AppState {
             sessions: Arc::default(),
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
-            locations: Arc::new(folders.locations),
+            sources: Arc::new(folders.sources),
         }
     }
 
-    /// Folder of the cache of the remote databases (`Folders::locations`).
-    pub fn locations(&self) -> Arc<PathBuf> {
-        Arc::clone(&self.locations)
+    /// Folders the sources read and write (`Folders::sources`).
+    pub fn sources(&self) -> Arc<SourceFolders> {
+        Arc::clone(&self.sources)
     }
 
     /// Internal database, for the console's writer: it must not write to the
@@ -221,6 +218,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/api/connections/{id}/probe", post(probe_connection))
         .route("/api/connections/{id}/copies", post(copy_connection))
+        .route("/api/connections/{id}/imports", post(import_database))
         .route("/api/connections/{id}/query", get(query_socket))
         .route(
             "/api/editors/{id}/session",
@@ -361,6 +359,48 @@ async fn update_connection(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `POST /api/connections/{id}/imports`: downloads a remote database of a
+/// connection of the current user into a new local file, within the limits
+/// of their preferences, then makes that file its location; returns the
+/// connection changed. Its sessions close, as after any change.
+async fn import_database(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    Json(request): Json<ImportRequest>,
+) -> Result<Json<ConnectionSummary>, ApiError> {
+    let user_id = user.id;
+    let folders = state.sources();
+    let alias = request.alias.clone();
+    let import = state
+        .with_db(move |db, _key| connections::import_of(db, user_id, id, &request, &folders))
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    prisme_connectors::location::import(&import.from, &import.to, &import.remote)
+        .await
+        .map_err(|error| {
+            ApiError::BadRequest(ErrorDetail::Location {
+                alias: alias.clone(),
+                error,
+            })
+        })?;
+    let to = import.to;
+    let summary = state
+        .with_db(move |db, _key| {
+            if !connections::imported(db, user_id, id, &alias, &to)? {
+                return Ok(None);
+            }
+            let summary = connections::list(db, user_id)?
+                .into_iter()
+                .find(|summary| summary.id == id);
+            Ok::<_, ConnectionsError>(summary)
+        })
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    state.sessions.stop_connection(id);
+    Ok(Json(summary))
+}
+
 /// `DELETE /api/connections/{id}`: deletes a connection of the current user (204).
 async fn delete_connection(
     State(state): State<AppState>,
@@ -387,16 +427,16 @@ async fn query_socket(
     upgrade: WebSocketUpgrade,
 ) -> Result<Response, ApiError> {
     let user_id = user.id;
-    let locations = state.locations();
-    let (target, read_only, name) = state
+    let folders = state.sources();
+    let (target, opening, name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &locations)?;
-            let read_only = settings::load(db, user_id)?.read_only_session;
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
+            let opening = settings::load(db, user_id)?.open_options();
             let name = connections::name_of(db, user_id, id)?;
-            Ok::<_, ApiError>((target, read_only, name))
+            Ok::<_, ApiError>((target, opening, name))
         })
         .await?;
-    let source = Source::new(id, target.ok_or(ApiError::NotFound)?, read_only, None);
+    let source = Source::new(id, target.ok_or(ApiError::NotFound)?, opening, None);
     Ok(upgrade.on_upgrade(move |socket| {
         let span = api_log::connection_span(id);
         let history = span.in_scope(|| console::connection_span(user_id, &name));
@@ -409,12 +449,29 @@ async fn query_socket(
     }))
 }
 
-/// Database a session of an editor opens on, in place of the connection's:
-/// the one `chosen` (`?database=`, empty for none), else the last current
-/// database of the editor's sessions, if one was `saved`
-/// (`editors::database_of`, empty if none); `None`: the connection's.
-fn opening_database(chosen: Option<String>, saved: String) -> Option<String> {
+/// Namespace a session of an editor opens on, in place of the
+/// connection's: the one `chosen` (`?namespace=`, an empty path for none),
+/// else the last current namespace of the editor's sessions, if one was
+/// `saved` (`editors::namespace_of`, empty if none); `None`: the
+/// connection's.
+fn opening_namespace(chosen: Option<Namespace>, saved: Namespace) -> Option<Namespace> {
     chosen.or_else(|| (!saved.is_empty()).then_some(saved))
+}
+
+/// Namespace chosen by `?namespace=`, a JSON array of names
+/// (`["ventes","public"]`), `None` when absent.
+///
+/// # Errors
+///
+/// `BadRequest` when the parameter is not such an array.
+fn chosen_namespace(text: Option<&str>) -> Result<Option<Namespace>, ApiError> {
+    text.map(serde_json::from_str::<Namespace>)
+        .transpose()
+        .map_err(|error| {
+            ApiError::BadRequest(ErrorDetail::InvalidMessage {
+                cause: error.to_string(),
+            })
+        })
 }
 
 /// `GET /api/editors/{id}/session`: WebSocket, query session of an editor, on
@@ -422,8 +479,8 @@ fn opening_database(chosen: Option<String>, saved: String) -> Option<String> {
 /// still open (page reloaded), the WebSocket reattaches to it; otherwise it
 /// opens, kept after a disconnection for the delay set on the connection (see
 /// `sessions.rs`). A session that opens does so on the database of
-/// `?database=` when given, else on the last current database of the
-/// editor's sessions (`opening_database`), else on the connection's.
+/// `?namespace=` when given, else on the last current namespace of the
+/// editor's sessions (`opening_namespace`), else on the connection's.
 async fn editor_session(
     State(state): State<AppState>,
     user: CurrentUser,
@@ -437,24 +494,25 @@ async fn editor_session(
         .await?
         .ok_or(ApiError::NotFound)?
         .ok_or(ApiError::BadRequest(ErrorDetail::NoConnection))?;
-    let locations = state.locations();
-    let (target, minutes, read_only, name, saved_database) = state
+    let chosen = chosen_namespace(query.namespace.as_deref())?;
+    let folders = state.sources();
+    let (target, minutes, opening, name, saved_namespace) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, connection_id, &locations)?;
+            let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let minutes = connections::session_timeout(db, user_id, connection_id)?;
-            let read_only = settings::load(db, user_id)?.read_only_session;
+            let opening = settings::load(db, user_id)?.open_options();
             let name = connections::name_of(db, user_id, connection_id)?;
-            let saved_database = editors::database_of(db, user_id, id)?;
+            let saved_namespace = editors::namespace_of(db, user_id, id)?;
             Ok::<_, ApiError>(
                 target
                     .zip(minutes)
-                    .map(|(target, minutes)| (target, minutes, read_only, name, saved_database)),
+                    .map(|(target, minutes)| (target, minutes, opening, name, saved_namespace)),
             )
         })
         .await?
         .ok_or(ApiError::NotFound)?;
-    let namespace = opening_database(query.database, saved_database).map(Namespace::single);
-    let source = Source::new(connection_id, target, read_only, namespace);
+    let namespace = opening_namespace(chosen, saved_namespace);
+    let source = Source::new(connection_id, target, opening, namespace);
     let keep_alive = Duration::from_secs(u64::from(minutes) * 60);
     Ok(upgrade.on_upgrade(move |socket| {
         let span = api_log::editor_span(id);
@@ -584,12 +642,13 @@ async fn beautify_sql(Json(request): Json<BeautifyRequest>) -> Result<Json<SqlTe
     Ok(Json(SqlText { sql }))
 }
 
-/// Database to open an editor's session on.
+/// Namespace to open an editor's session on.
 #[derive(Debug, Deserialize)]
 struct SessionQuery {
-    /// Database selected on connection; when absent, the last current
-    /// database of the editor's sessions, else that of the connection.
-    database: Option<String>,
+    /// Namespace selected on connection, a JSON array of names
+    /// (`chosen_namespace`); when absent, the last current namespace of the
+    /// editor's sessions, else that of the connection.
+    namespace: Option<String>,
 }
 
 /// Server version whose keywords are wanted.
@@ -702,9 +761,9 @@ async fn probe_settings(
 ) -> Result<Json<SourceInfo>, ApiError> {
     let user_id = user.id;
     let name = request.connection.name.clone();
-    let locations = state.locations();
+    let folders = state.sources();
     let target = state
-        .with_db(move |db, key| connections::probe_target(db, key, user_id, request, &locations))
+        .with_db(move |db, key| connections::probe_target(db, key, user_id, request, &folders))
         .await?
         .ok_or(ApiError::NotFound)?;
 
@@ -720,10 +779,10 @@ async fn probe_connection(
     Path(id): Path<i64>,
 ) -> Result<Json<SourceInfo>, ApiError> {
     let user_id = user.id;
-    let locations = state.locations();
+    let folders = state.sources();
     let (target, name) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, id, &locations)?;
+            let target = connections::load_target(db, key, user_id, id, &folders)?;
             let name = connections::name_of(db, user_id, id)?;
             Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
         })
@@ -1125,12 +1184,16 @@ mod tests {
                 "remote_download_timeout_minutes": 5,
                 "remote_max_mebibytes": 1024,
                 "remote_cache_days": 30,
+                "time_zone": "Europe/Paris",
+                "zoned_text": "utc",
             })
         };
         let (status, settings) = send(&app, "PUT", "/api/settings", Some(update(10000, 90))).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(settings["row_limit"], 10000);
         assert_eq!(settings["read_only_session"], false);
+        assert_eq!(settings["time_zone"], "Europe/Paris");
+        assert_eq!(settings["zoned_text"], "utc");
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         // In the order of the kinds, the others switched off.
         assert_eq!(
@@ -1194,17 +1257,29 @@ mod tests {
     }
 
     #[test]
-    fn a_session_opens_on_the_chosen_database_then_on_the_saved_one() {
-        let chosen = Some("billing".to_string());
-        assert_eq!(opening_database(chosen.clone(), "shop".to_string()), chosen);
+    fn a_session_opens_on_the_chosen_namespace_then_on_the_saved_one() {
+        let shop = Namespace::single("shop");
+        let chosen = Some(Namespace(vec!["ventes".to_string(), "public".to_string()]));
+        assert_eq!(opening_namespace(chosen.clone(), shop.clone()), chosen);
         assert_eq!(
-            opening_database(Some(String::new()), "shop".to_string()),
-            Some(String::new())
+            opening_namespace(Some(Namespace::default()), shop.clone()),
+            Some(Namespace::default())
+        );
+        assert_eq!(opening_namespace(None, shop.clone()), Some(shop));
+        assert_eq!(opening_namespace(None, Namespace::default()), None);
+    }
+
+    #[test]
+    fn reads_the_chosen_namespace_as_a_json_array() {
+        assert_eq!(chosen_namespace(None).unwrap(), None);
+        assert_eq!(
+            chosen_namespace(Some(r#"["ventes","public"]"#)).unwrap(),
+            Some(Namespace(vec!["ventes".to_string(), "public".to_string()]))
         );
         assert_eq!(
-            opening_database(None, "shop".to_string()),
-            Some("shop".to_string())
+            chosen_namespace(Some("[]")).unwrap(),
+            Some(Namespace::default())
         );
-        assert_eq!(opening_database(None, String::new()), None);
+        assert!(chosen_namespace(Some("shop")).is_err());
     }
 }

@@ -26,6 +26,8 @@ const SAVED: Settings = {
   remote_download_timeout_minutes: 5,
   remote_max_mebibytes: 1024,
   remote_cache_days: 30,
+  time_zone: '',
+  zoned_text: 'session',
 }
 
 const settingsApi = vi.hoisted(() => ({
@@ -154,7 +156,7 @@ describe('writes', () => {
     await flushPromises()
     expect(writeBox('INSERT').matches(':disabled')).toBe(false)
     // One allowed out of every kind of the server (`WriteKind::ALL`).
-    expect(document.body.textContent).toContain('1 sur 23.')
+    expect(document.body.textContent).toContain('1 sur 29.')
 
     writeBox('CREATE TABLE').click()
     await submit()
@@ -219,6 +221,25 @@ describe('delay between two computations of the Pivoteur', () => {
 })
 
 describe('reading of the remote databases', () => {
+  it('shows the saved time zone and offers the known ones, then saves the one typed', async () => {
+    await openWindow({ ...SAVED, time_zone: 'Europe/Paris', zoned_text: 'utc' })
+    await showSection('Requêtes')
+
+    const zone = find<HTMLInputElement>('#preferences-time-zone')
+    expect(zone.value).toBe('Europe/Paris')
+    const offered = [...document.querySelectorAll('#preferences-time-zones option')].map(
+      (option) => (option as HTMLOptionElement).value,
+    )
+    expect(offered).toContain('America/New_York')
+
+    type(zone, '  America/New_York ')
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ time_zone: 'America/New_York', zoned_text: 'utc' }),
+    )
+  })
+
   it('shows the saved limits, then saves those typed', async () => {
     await openWindow({ ...SAVED, remote_max_mebibytes: 2048 })
     await showSection('Bases distantes')

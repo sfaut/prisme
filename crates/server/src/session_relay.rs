@@ -12,7 +12,7 @@
 //! - it reads the client's messages (`read_messages`) and passes them on to
 //!   the session; a stop (`cancel`) is handled at once;
 //! - a new WebSocket replaces the previous one (closed) and first receives
-//!   the state of the session: `ready`, with the current database and the
+//!   the state of the session: `ready`, with the current namespace and the
 //!   open transaction, then `resume`, the last batch where it stands, and
 //!   `resumed_rows`, the rows its queries received so far;
 //! - without a WebSocket for the keep-alive delay, it stops the session: the
@@ -30,7 +30,7 @@ use std::time::Duration;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
-use prisme_connectors::api::{AttachedDatabase, SourceInfo};
+use prisme_connectors::api::{AttachedDatabase, Namespace, SourceInfo};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
@@ -84,8 +84,8 @@ impl SessionHandle {
 struct Replay {
     /// Identity of the source, known once the session is ready.
     server: Option<SourceInfo>,
-    /// Current database of the session.
-    database: Option<String>,
+    /// Current namespace of the session.
+    namespace: Namespace,
     /// Is a transaction open on the session's connection?
     transaction: bool,
     /// Databases attached to the session's connection, once a request
@@ -216,7 +216,7 @@ impl Relay {
         };
         let ready = ServerMessage::Ready {
             server: server.clone(),
-            database: replay.database.clone(),
+            namespace: replay.namespace.clone(),
             transaction: replay.transaction,
         };
         send(sink, &ready).await?;
@@ -276,17 +276,17 @@ impl Relay {
         match message {
             ServerMessage::Ready {
                 server,
-                database,
+                namespace,
                 transaction,
             } => {
                 replay.server = Some(server.clone());
-                replay.database = database.clone();
+                replay.namespace = namespace.clone();
                 replay.transaction = *transaction;
             }
             ServerMessage::Transaction { open } => replay.transaction = *open,
             ServerMessage::Databases { databases } => replay.databases = Some(databases.clone()),
-            ServerMessage::Database { database } | ServerMessage::Done { database, .. } => {
-                replay.database = database.clone();
+            ServerMessage::Namespace { namespace } | ServerMessage::Done { namespace, .. } => {
+                replay.namespace = namespace.clone();
             }
             ServerMessage::Batch { .. } => replay.running = true,
             ServerMessage::BatchDone | ServerMessage::Error { query: None, .. } => {
@@ -383,24 +383,24 @@ async fn read_messages(
                     break;
                 }
             }
-            Ok(ClientMessage::Use { database }) => {
-                if requests.send(SessionRequest::Use(database)).await.is_err() {
+            Ok(ClientMessage::Use { namespace }) => {
+                if requests.send(SessionRequest::Use(namespace)).await.is_err() {
                     break;
                 }
             }
-            Ok(ClientMessage::Backup { schema, location }) => {
-                let request = SessionRequest::Backup { schema, location };
+            Ok(ClientMessage::Backup { alias, location }) => {
+                let request = SessionRequest::Backup { alias, location };
                 if requests.send(request).await.is_err() {
                     break;
                 }
             }
             Ok(ClientMessage::Attach {
-                schema,
+                alias,
                 location,
                 save,
             }) => {
                 let request = SessionRequest::Attach {
-                    schema,
+                    alias,
                     location,
                     save,
                 };
@@ -408,8 +408,8 @@ async fn read_messages(
                     break;
                 }
             }
-            Ok(ClientMessage::Detach { schema }) => {
-                if requests.send(SessionRequest::Detach(schema)).await.is_err() {
+            Ok(ClientMessage::Detach { alias }) => {
+                if requests.send(SessionRequest::Detach(alias)).await.is_err() {
                     break;
                 }
             }

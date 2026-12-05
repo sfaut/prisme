@@ -33,6 +33,7 @@ const RUNNING: ExportInfo = {
   ended_at: null,
   error: null,
   file_missing: false,
+  engine_progress: null,
 }
 
 beforeEach(() => {

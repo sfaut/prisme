@@ -46,12 +46,16 @@ export function view(name: string): CatalogObject {
 }
 
 /**
- * Stored procedure or function.
+ * Object listed by its name alone: a stored procedure or function, a
+ * sequence, a macro, a type.
  *
- * @param name Name of the routine.
- * @param kind Procedure or function.
+ * @param name Name of the object.
+ * @param kind Kind of the object.
  */
-export function routine(name: string, kind: 'procedure' | 'function'): CatalogObject {
+export function routine(
+  name: string,
+  kind: 'procedure' | 'function' | 'sequence' | 'macro' | 'table_macro' | 'type',
+): CatalogObject {
   return { name, kind, rows: null, enabled: null, details: null, comment: '' }
 }
 

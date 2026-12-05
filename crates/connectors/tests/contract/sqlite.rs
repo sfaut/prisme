@@ -3,11 +3,10 @@
 
 use std::path::Path;
 
-use prisme_connectors::api::{
-    Engine, FileDatabase, FilesSettings, MAIN_SCHEMA, Namespace, Settings, Target,
-};
+use prisme_connectors::api::{Engine, FileDatabase, FilesSettings, Namespace, Settings, Target};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Remote, RemoteLimits, Scheme};
+use prisme_connectors::sqlite::MAIN_SCHEMA;
 
 use super::suite::Fixture;
 
@@ -25,7 +24,7 @@ pub fn fixtures() -> impl Iterator<Item = Sqlite> {
 /// Database `schema` of the file at `path`.
 fn file(schema: &str, path: &Path) -> FileDatabase {
     FileDatabase {
-        schema: schema.to_string(),
+        alias: schema.to_string(),
         location: Location {
             scheme: Scheme::File,
             address: path.to_string_lossy().into_owned(),
@@ -55,6 +54,7 @@ impl Fixture for Sqlite {
             settings: Settings::Files(FilesSettings {
                 databases: vec![file(MAIN_SCHEMA, &main), file(OTHER_SCHEMA, &other)],
                 optimize: false,
+                access: prisme_connectors::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: folder.path().join("cache"),
                     limits: RemoteLimits::default(),
@@ -65,7 +65,22 @@ impl Fixture for Sqlite {
         test(target, Namespace::single(OTHER_SCHEMA)).await;
     }
 
+    /// An empty file: SQLite reads it as an empty database.
+    fn new_database(&self, folder: &Path, alias: &str) -> FileDatabase {
+        let path = folder.join(format!("{alias}.db"));
+        std::fs::File::create(&path).unwrap();
+        file(alias, &path)
+    }
+
     fn long_statement(&self) -> &'static str {
         "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c"
+    }
+
+    fn noticed_statement(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn analyze_statement(&self) -> &'static str {
+        "ANALYZE"
     }
 }

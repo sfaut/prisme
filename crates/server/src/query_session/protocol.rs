@@ -1,7 +1,7 @@
 //! Messages of the query session, as JSON text: what the client sends, and
 //! what the session answers. The types are exported to the interface by `ts-rs`.
 
-use prisme_connectors::api::{AttachedDatabase, SourceInfo};
+use prisme_connectors::api::{AttachedDatabase, ExecutionProgress, Namespace, SourceInfo};
 use prisme_connectors::columns::{Cell, ColumnTypeInfo};
 use prisme_connectors::location::Location;
 use prisme_connectors::outcome::StatementOutcome;
@@ -25,24 +25,25 @@ pub(crate) enum ClientMessage {
     Cancel,
     /// Stop a single query of the running batch, designated by its number.
     CancelQuery { query: u32 },
-    /// Change the session's current database, like `USE`, without a result to show.
-    Use { database: String },
-    /// Copy the database of the schema `schema` (a database in memory) into
-    /// a new file at `location`, as typed: an absolute path, of a file that
-    /// does not exist.
-    Backup { schema: String, location: String },
+    /// Change the session's current namespace, like `USE`, without a result
+    /// to show.
+    Use { namespace: Namespace },
+    /// Copy the database of alias `alias` (a database in memory) into a new
+    /// file at `location`, as typed: an absolute path, of a file that does
+    /// not exist.
+    Backup { alias: String, location: String },
     /// Attach the database at `location`, as typed (an absolute path, a URL
-    /// or `:memory:`), to the session, under the schema `schema`; with
-    /// `save`, also add it to the databases of the connection.
+    /// or `:memory:`), to the session, under the alias `alias`; with `save`,
+    /// also add it to the databases of the connection.
     Attach {
-        schema: String,
+        alias: String,
         location: String,
         #[serde(default)]
         #[ts(optional, as = "Option<bool>")]
         save: bool,
     },
-    /// Detach the database of the schema `schema` from the session.
-    Detach { schema: String },
+    /// Detach the database of alias `alias` from the session.
+    Detach { alias: String },
 }
 
 /// Request passed to the session by the reading of the client's messages.
@@ -55,25 +56,25 @@ pub(crate) enum SessionRequest {
         /// Queries to run.
         request: QueryRequest,
     },
-    /// Change the current database.
-    Use(String),
+    /// Change the current namespace.
+    Use(Namespace),
     /// Copy a database into a new file.
     Backup {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Location of the file, as typed.
         location: String,
     },
     /// Attach a database.
     Attach {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Location of the database, as typed.
         location: String,
         /// Also add it to the databases of the connection?
         save: bool,
     },
-    /// Detach the database of a schema.
+    /// Detach the database of an alias.
     Detach(String),
 }
 
@@ -171,7 +172,8 @@ pub(crate) enum ServerMessage {
     /// The connection to the target server is open.
     Ready {
         server: SourceInfo,
-        database: Option<String>,
+        /// Current namespace of the session, empty if none.
+        namespace: Namespace,
         /// Is a transaction open on the session's connection? Always false
         /// when it opens; true for a WebSocket that reattaches during one.
         transaction: bool,
@@ -205,6 +207,14 @@ pub(crate) enum ServerMessage {
     },
     /// Batch of rows.
     Rows { query: u32, rows: Vec<Vec<Cell>> },
+    /// How far a running query has gone, as its engine tells it, at most
+    /// every `PROGRESS_INTERVAL` and only when it changes; from its start
+    /// to the end of its rows. A message that arrives after the end of the
+    /// query is late, and tells nothing more.
+    Progress {
+        query: u32,
+        progress: ExecutionProgress,
+    },
     /// End of a result.
     Done {
         query: u32,
@@ -215,8 +225,9 @@ pub(crate) enum ServerMessage {
         /// What the statement did, as its engine reports it.
         outcome: StatementOutcome,
         elapsed_ms: u128,
-        /// Current database of the session after the query (it changes with `USE`).
-        database: Option<String>,
+        /// Current namespace of the session after the query (it changes
+        /// with `USE`), empty if none.
+        namespace: Namespace,
     },
     /// Failure of a query, or of the session if `query` is absent: the
     /// English message of the logs, and the detail for the interface.
@@ -227,12 +238,13 @@ pub(crate) enum ServerMessage {
     },
     /// All the queries of the batch have ended.
     BatchDone,
-    /// Current database of the session, after a successful `use` request.
-    Database { database: Option<String> },
-    /// The database of the schema `schema` was copied into the file at
+    /// Current namespace of the session, after a successful `use` request,
+    /// empty if none.
+    Namespace { namespace: Namespace },
+    /// The database of alias `alias` was copied into the file at
     /// `location`, after a `backup` request; a failure comes as a session
     /// `error`.
-    BackedUp { schema: String, location: Location },
+    BackedUp { alias: String, location: Location },
     /// A transaction opened (`open`) or ended on the session's connection,
     /// at the end of a request, before `batch_done`.
     Transaction { open: bool },

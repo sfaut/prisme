@@ -14,17 +14,30 @@
 //! by the key of the session: the connections of one session (its parallel
 //! queries) share them, and they end with the last of these connections.
 //!
-//! Each module holds one part: the opening of a connection (`open`), the
-//! statements and their rows (`statement`), the catalog (`catalog`), the
-//! errors of the library (`failure`), and the driver behind the contracts of
-//! `api` (`driver`). The behaviours of the library it relies on are
+//! Each module holds one part, under the names every connector uses: what
+//! the engine is and how it opens (`driver`), the session on a connection
+//! (`session`), the statements and their rows (`statement`), the values and
+//! the columns (`values`), what a statement wrote (`outcome`), the catalog
+//! (`catalog`), the errors of the library (`failure`), and the databases of
+//! a connection (`databases`); `statistics` refreshes the statistics of the
+//! files, its own. The behaviours of the library it relies on are
 //! measured by `bench/sqlite` (`docs/SQL-COMPARISON.md`, section 6).
 
 mod catalog;
+mod csv_table;
+mod databases;
 mod driver;
+mod extensions;
 mod failure;
-mod open;
+mod folder_files;
+mod outcome;
+mod session;
 mod statement;
 mod statistics;
+mod values;
 
-pub use driver::{DRIVER, SqliteDriver, capabilities};
+pub(crate) use driver::DRIVER;
+pub use driver::capabilities;
+
+/// Name of the schema of the main database, in SQLite.
+pub const MAIN_SCHEMA: &str = "main";

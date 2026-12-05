@@ -82,29 +82,57 @@ export type ErrorDetail =
     max: number;
   }
   | {
-    "code": "duplicate_schema";
+    "code": "duplicate_alias";
     /**
-     * Name given twice.
+     * Alias given twice.
      */
-    schema: string;
+    alias: string;
   }
   | {
-    "code": "reserved_schema";
+    "code": "reserved_alias";
     /**
-     * Name refused.
+     * Alias refused.
      */
-    schema: string;
+    alias: string;
   }
   | {
     "code": "location";
     /**
-     * Schema of the database.
+     * Alias of the database.
      */
-    schema: string;
+    alias: string;
     /**
      * Why the location is refused.
      */
     error: LocationError;
+  }
+  | {
+    "code": "not_remote";
+    /**
+     * Alias of the database.
+     */
+    alias: string;
+  }
+  | {
+    "code": "invalid_time_zone";
+    /**
+     * Time zone refused.
+     */
+    value: string;
+  }
+  | {
+    "code": "relative_folder";
+    /**
+     * Folder refused.
+     */
+    folder: string;
+  }
+  | {
+    "code": "duplicate_folder";
+    /**
+     * Folder given twice.
+     */
+    folder: string;
   }
   | {
     "code": "init_sql_not_understood";
@@ -243,6 +271,31 @@ export type ErrorDetail =
      * Message of the system.
      */
     cause: string;
+  }
+  | {
+    "code": "outside_allowed_folders";
+    /**
+     * Path refused.
+     */
+    path: string;
+  }
+  | {
+    "code": "folder_unreadable";
+    /**
+     * Path of the folder.
+     */
+    path: string;
+    /**
+     * Message of the system.
+     */
+    cause: string;
+  }
+  | {
+    "code": "file_not_read";
+    /**
+     * Path of the file.
+     */
+    path: string;
   }
   | {
     "code": "export_file_missing";

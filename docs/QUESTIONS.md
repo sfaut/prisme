@@ -12,6 +12,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 6. **Refocusing of the v1**: a multi-database client as a notebook, each query to a single database, with translation between dialects. The federated engine comes after.
 7. **Choice of stack**: Rust, then a Vue 3 + TypeScript + Vite frontend "the industry way".
 8. **Second engine** (from 2026-11-22): SQLite, the first source held in files, on contracts that any engine fills (connector, dialect, storage, catalog, interface; `docs/TODO-SQLITE.md`), so that PostgreSQL, DuckDB and ClickHouse only fill them in turn.
+9. **Third engine** (from 2026-12-02): DuckDB 2.0, the second source held in files, after a factoring of the connectors, the dialects, the server and the interface that left the contracts of SQLite neutral (`docs/TODO-DUCKDB.md`). Its features shared with the other engines (settings, extensions, secrets, summary of a table, export as Parquet) wait for a design common to the engines (`docs/IDEAS-*.md`).
 
 ## 2. Ideas kept
 
@@ -68,9 +69,15 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Mixing languages in a single query | Dropped | One language per query is enough. |
 | Automatic reuse of a materialised result (query matching) | Dropped in v1 | Hard problem. Explicit saving under a name. |
 | Parquet for the workspace | Dropped | Heavy to write. SQLite with indexes is the best trade-off. |
+| Export of a result as Parquet | Postponed | Asked on 2026-12-05 (`docs/TODO-DUCKDB.md`, step 7): its open questions reach the path of every export format and the cells of the union and variant types of DuckDB (`docs/IDEAS-PARQUET.md`). Meanwhile, `COPY (...) TO '....parquet' (FORMAT parquet)` in a DuckDB session. |
+| Settings of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, step 7): every engine has settings, a feature common to the connectors (`docs/IDEAS-SETTINGS.md`). |
+| Extensions of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, decisions 53 and 54): a first display in the object navigator was withdrawn, as every engine has extensions and the navigator shows the objects of the databases (`docs/IDEAS-EXTENSIONS.md`). |
+| Summary of a table | Postponed | Asked on 2026-12-05 for the `SUMMARIZE` of DuckDB (`docs/TODO-DUCKDB.md`, step 7): the other engines have no such statement, and lack some of its statistics (`docs/IDEAS-SUMMARY.md`, `docs/SQL-COMPARISON.md`, section 3.20). |
+| Secrets of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, step 7): DuckDB keeps managing its secrets, its persistent ones in clear under the switch **Secrets enregistrés**; a management common to the engines comes later (`docs/IDEAS-SECRETS.md`). |
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |
+| System of lake: several files of a folder read as one table (`FROM 'D:\data\*.parquet'`) | Postponed | Asked on 2026-12-04, beside the files of the allowed folders in the navigator (`docs/TODO-DUCKDB.md`, decision 49): reading the files one by one comes first, a lake gathering them later. |
 | Federated engine | After the v1 | The v1 builds the common core. |
 | Signing the delivered executables | Postponed (to do) | Without a signature, Windows (SmartScreen) and macOS (Gatekeeper) warn on first launch. Windows: SignPath Foundation, free for an open source project with a public repository, like `sfaut/prisme`; the signature only removes the SmartScreen warning once a reputation is acquired. macOS: signing and notarisation require an Apple Developer account (about $99 a year), not taken for now. Steps to add to the `build` job of `.github/workflows/ci.yaml`, with the certificates in the repository's secrets. |
 | Multilingual interface | Postponed (to do) | The repository is in English (code, documents, commits, tickets, server messages; see `CLAUDE.md`, "Languages"). The interface stays in French for now, and will become multilingual. |

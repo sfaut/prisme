@@ -48,13 +48,16 @@
 import { errorMessage } from './errorMessage'
 import { describe } from './messages'
 import { markRaw, onScopeDispose, reactive } from 'vue'
+import { mostAdvanced, shareOf } from '@/utils/progress'
 
 import type { AttachedDatabase } from './generated/AttachedDatabase'
 import type { Location as DatabaseLocation } from './generated/Location'
 import type { ColumnTypeInfo } from './generated/ColumnTypeInfo'
+import type { ExecutionProgress } from './generated/ExecutionProgress'
 import type { GridDisplay } from './generated/GridDisplay'
 import type { LimitReport } from './generated/LimitReport'
 import type { ClientMessage } from './generated/ClientMessage'
+import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResumedQuery } from './generated/ResumedQuery'
 import type { SelectionRange } from './generated/SelectionRange'
@@ -302,6 +305,12 @@ export interface QueryTab {
    */
   startedAt: number | null
   /**
+   * How far the query has gone, as its engine last told it (`progress`
+   * messages, an engine with `execution_progress`); `null` before its first
+   * telling, and for the other engines.
+   */
+  engineProgress: ExecutionProgress | null
+  /**
    * Instant the columns were received (`performance.now()`): the server has
    * finished running the query and starts sending the rows. `null` before,
    * or for a query without a result.
@@ -364,7 +373,15 @@ export interface QueryTab {
  */
 export type TabRun = Pick<
   QueryTab,
-  'result' | 'error' | 'done' | 'interrupted' | 'startedAt' | 'columnsAt' | 'endedAt' | 'bytes'
+  | 'result'
+  | 'error'
+  | 'done'
+  | 'interrupted'
+  | 'startedAt'
+  | 'engineProgress'
+  | 'columnsAt'
+  | 'endedAt'
+  | 'bytes'
 >
 
 /**
@@ -391,9 +408,11 @@ export interface SessionState {
    */
   server: SourceInfo | null
   /**
-   * Current database on the target server (it changes with `USE`), `null` if none.
+   * Current namespace on the target server (it changes with `USE`), from
+   * the outermost level to the innermost one: `["shop"]` for a MySQL
+   * database, `[]` if none.
    */
-  database: string | null
+  namespace: Namespace
   /**
    * Is a transaction open on the session's connection? Told by the server
    * at the end of each batch; false once the WebSocket closes, until a
@@ -409,7 +428,7 @@ export interface SessionState {
    * Last copy of a database into a file, told by the server; `null` if
    * none.
    */
-  backedUp: { schema: string; location: DatabaseLocation } | null
+  backedUp: { alias: string; location: DatabaseLocation } | null
   /**
    * Tabs: the pinned ones of the previous batches, then the queries of the current batch.
    */
@@ -484,7 +503,7 @@ export function initialState(): SessionState {
   return {
     status: 'connecting',
     server: null,
-    database: null,
+    namespace: [],
     transaction: false,
     databases: null,
     backedUp: null,
@@ -540,7 +559,7 @@ export function applyMessage(
     case 'ready':
       state.status = 'ready'
       state.server = message.server
-      state.database = message.database
+      state.namespace = message.namespace
       state.transaction = message.transaction
       break
     case 'batch': {
@@ -562,6 +581,7 @@ export function applyMessage(
             done: false,
             interrupted: false,
             startedAt: null,
+            engineProgress: null,
             columnsAt: null,
             endedAt: null,
             bytes: 0,
@@ -606,6 +626,14 @@ export function applyMessage(
       }
       break
     }
+    case 'progress': {
+      const tab = tabOf(state, message.query)
+      // A telling that arrives after the end of its query is late.
+      if (tab && !tab.done) {
+        tab.engineProgress = message.progress
+      }
+      break
+    }
     case 'rows': {
       const result = tabOf(state, message.query)?.result
       if (result) {
@@ -627,7 +655,7 @@ export function applyMessage(
           tab.result.elapsedMs = message.elapsed_ms
         }
       }
-      state.database = message.database
+      state.namespace = message.namespace
       if (message.verb === 'schema') {
         state.schemaChanged = true
       }
@@ -662,8 +690,8 @@ export function applyMessage(
     case 'batch_done':
       state.status = 'ready'
       break
-    case 'database':
-      state.database = message.database
+    case 'namespace':
+      state.namespace = message.namespace
       break
     case 'transaction':
       state.transaction = message.open
@@ -672,7 +700,7 @@ export function applyMessage(
       state.databases = message.databases
       break
     case 'backed_up':
-      state.backedUp = { schema: message.schema, location: message.location }
+      state.backedUp = { alias: message.alias, location: message.location }
       break
     case 'resume':
       resumeBatch(state, message.queries, message.running, now)
@@ -773,8 +801,9 @@ function endRefresh(tab: QueryTab, error: string | null): void {
  * @param tab Tab of the query.
  */
 function runOf(tab: QueryTab): TabRun {
-  const { result, error, done, interrupted, startedAt, columnsAt, endedAt, bytes } = tab
-  return { result, error, done, interrupted, startedAt, columnsAt, endedAt, bytes }
+  const { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes } =
+    tab
+  return { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes }
 }
 
 /**
@@ -858,10 +887,11 @@ export function transferDuration(tab: QueryTab, now: number): number | null {
  * `null` when it is unknown (indeterminate bar).
  *
  * - waiting: 0;
- * - executing: unknown;
- * - receiving: rows received out of the maximum number of rows announced by
- *   the server (Prisme's limit or the user's); unknown without this number.
- *   After `resume`, the rows of an ended query out of those it received;
+ * - executing: the share told by its engine, unknown without it;
+ * - receiving: the most advanced of the share told by its engine and of the
+ *   rows received out of the maximum number of rows announced by the server
+ *   (Prisme's limit or the user's); unknown without either. After `resume`,
+ *   the rows of an ended query out of those it received;
  * - ended, successfully, stopped or in error: 1.
  *
  * @param tab Tab of the query.
@@ -874,13 +904,39 @@ export function tabFraction(tab: QueryTab): number | null {
     case 'stopped':
     case 'error':
       return 1
+    case 'executing':
+      return engineShare(tab)
     case 'loading': {
-      const expected = tab.awaitedRows ?? tab.result?.expectedRows ?? 0
-      return tab.result && expected > 0 ? Math.min(1, tab.result.rowCount / expected) : null
+      const rows = tab.result
+        ? shareOf(tab.result.rowCount, tab.awaitedRows ?? tab.result.expectedRows)
+        : null
+      return mostAdvanced(rows, engineShare(tab))
     }
     default:
       return null
   }
+}
+
+/**
+ * Share of a query told by its engine, `null` when it told none.
+ *
+ * @param tab Tab of the query.
+ */
+function engineShare(tab: QueryTab): number | null {
+  return tab.engineProgress?.fraction ?? null
+}
+
+/**
+ * Stage of a running query, as its engine names it ("Copying to tmp
+ * table"); `null` once it has ended, or when its engine names none.
+ *
+ * @param tab Tab of the query.
+ */
+export function runningStage(tab: QueryTab): string | null {
+  const progress = tabProgress(tab)
+  return progress === 'executing' || progress === 'loading'
+    ? (tab.engineProgress?.stage ?? null)
+    : null
 }
 
 /**
@@ -1282,6 +1338,7 @@ export function startRefresh(state: SessionState, tab: QueryTab): void {
     done: false,
     interrupted: false,
     startedAt: null,
+    engineProgress: null,
     columnsAt: null,
     endedAt: null,
     bytes: 0,
@@ -1391,6 +1448,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     done: result.done,
     interrupted: result.error_detail?.code === 'query_interrupted',
     startedAt: result.started ? 0 : null,
+    engineProgress: null,
     columnsAt: columns === null ? null : 0,
     endedAt: result.done ? result.transfer_us / 1000 : null,
     bytes: result.bytes,
@@ -1527,13 +1585,17 @@ export function resumedTab(
  *
  * @param editorId Id of the editor.
  * @param location Address of the page.
- * @param database
- *     Database to open a new session on, in place of the connection's;
- *     ignored by a session still open, which the WebSocket reattaches to.
+ * @param namespace
+ *     Namespace to open a new session on, in place of the connection's
+ *     (`[]`: none); ignored by a session still open, which the WebSocket
+ *     reattaches to.
  */
-export function sessionUrl(editorId: number, location: Location, database?: string): string {
+export function sessionUrl(editorId: number, location: Location, namespace?: Namespace): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  const query = database === undefined ? '' : `?${new URLSearchParams({ database })}`
+  const query =
+    namespace === undefined
+      ? ''
+      : `?${new URLSearchParams({ namespace: JSON.stringify(namespace) })}`
   return `${protocol}//${location.host}/api/editors/${editorId}/session${query}`
 }
 
@@ -1552,10 +1614,10 @@ export function sessionUrl(editorId: number, location: Location, database?: stri
  * @param loadSaved Reading of the editor's saved result tabs, without their rows.
  * @param loadChunk Reading of a chunk of the saved rows of a tab, by its id and its rank.
  * @param shownTab Id of the tab shown, whose rows are read first.
- * @param database
- *     Database to open a new session on, in place of the connection's (see
+ * @param namespace
+ *     Namespace to open a new session on, in place of the connection's (see
  *     `sessionUrl`); the first opening only: a session opened again opens
- *     on the last current database of the editor, which the server saved.
+ *     on the last current namespace of the editor, which the server saved.
  * @returns
  *     The reactive state of the session, and the functions to run queries,
  *     reopen and close the session.
@@ -1565,7 +1627,7 @@ export function useQuerySession(
   loadSaved: () => Promise<ResultTab[]>,
   loadChunk: (tab: number, position: number) => Promise<Cell[][]>,
   shownTab: () => number | undefined,
-  database?: string,
+  namespace?: Namespace,
 ) {
   const state = reactive(initialState())
 
@@ -1580,9 +1642,9 @@ export function useQuerySession(
   let closed = false
 
   /**
-   * Database of the first opening, forgotten once the WebSocket is opened.
+   * Namespace of the first opening, forgotten once the WebSocket is opened.
    */
-  let opening = database
+  let opening = namespace
 
   /**
    * Run asked while the session was closed, with its arguments: sent once
@@ -1774,15 +1836,15 @@ export function useQuerySession(
   }
 
   /**
-   * Changes the session's current database, like `USE`, without a result
+   * Changes the session's current namespace, like `USE`, without a result
    * tab. During a batch, the change waits for its end. A failure arrives as a
    * session error.
    *
-   * @param database Name of the database.
+   * @param namespace Path of the namespace, the outermost level first.
    */
-  function changeDatabase(database: string): void {
+  function changeNamespace(namespace: Namespace): void {
     if (state.status === 'ready' || state.status === 'running') {
-      send({ type: 'use', database })
+      send({ type: 'use', namespace })
     }
   }
 
@@ -1790,12 +1852,12 @@ export function useQuerySession(
    * Copies a database of the session into a new file (`backup`); the
    * server answers `backed_up`, or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    * @param location Location of the file, as typed.
    */
-  function backupDatabase(schema: string, location: string): void {
+  function backupDatabase(alias: string, location: string): void {
     if (state.status === 'ready') {
-      send({ type: 'backup', schema, location })
+      send({ type: 'backup', alias, location })
     }
   }
 
@@ -1804,13 +1866,13 @@ export function useQuerySession(
    * connection too; the server answers with the databases of the session,
    * or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    * @param location Location of the database, as typed, or `:memory:`.
    * @param save Is it also added to the connection?
    */
-  function attachDatabase(schema: string, location: string, save: boolean): void {
+  function attachDatabase(alias: string, location: string, save: boolean): void {
     if (state.status === 'ready') {
-      send({ type: 'attach', schema, location, save })
+      send({ type: 'attach', alias, location, save })
     }
   }
 
@@ -1818,11 +1880,11 @@ export function useQuerySession(
    * Detaches a database from the session (`detach`); the server answers
    * with the databases left, or a session error.
    *
-   * @param schema Schema of the database.
+   * @param alias Alias of the database.
    */
-  function detachDatabase(schema: string): void {
+  function detachDatabase(alias: string): void {
     if (state.status === 'ready') {
-      send({ type: 'detach', schema })
+      send({ type: 'detach', alias })
     }
   }
 
@@ -1963,7 +2025,7 @@ export function useQuerySession(
     state,
     run,
     reopen,
-    changeDatabase,
+    changeNamespace,
     backupDatabase,
     attachDatabase,
     detachDatabase,

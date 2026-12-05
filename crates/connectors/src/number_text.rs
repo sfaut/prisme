@@ -21,6 +21,15 @@ pub fn plain_decimal(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// Writes a floating-point number an engine gives as a value: in plain
+/// decimal, with the fewest digits that read back the same value (`1e20`
+/// gives `100000000000000000000`, `0.1 + 0.2` gives `0.30000000000000004`);
+/// `inf`, `-inf` and `NaN` for the values that are not finite.
+pub fn float(number: f64) -> String {
+    // Rust writes a `f64` so, never in scientific notation.
+    number.to_string()
+}
+
 /// A number in scientific notation, split into its parts.
 struct Scientific<'a> {
     /// Minus sign, or empty.

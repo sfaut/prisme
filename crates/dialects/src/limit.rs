@@ -11,8 +11,10 @@
 //! `FOR SHARE`, and never inside a trailing comment.
 //!
 //! SQLite refuses a `LIMIT` after a `VALUES` (`docs/SQL-COMPARISON.md`,
-//! section 6): such a query goes as is, and reading stops by itself after
-//! the extra row.
+//! section 6), DuckDB after a `DESCRIBE`, a `SHOW`, a `SUMMARIZE`, a `CALL`
+//! or a `PRAGMA` (section 7): such a statement goes as is, and reading stops
+//! by itself after the extra row. A `PIVOT` of DuckDB, a statement of its
+//! own, takes a `LIMIT` at its end, as a query.
 
 use sqlparser::ast::{Expr, LimitClause, SetExpr, Statement, Value};
 use sqlparser::keywords::Keyword;
@@ -20,6 +22,7 @@ use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::SessionDialect;
+use crate::duckdb_statements::DuckdbStatement;
 use crate::offsets::OffsetIndex;
 use crate::parse::{Parsed, parse_statements};
 
@@ -80,28 +83,36 @@ pub fn apply_default_limit(
     let Ok(statements) = parse_statements(sql, session) else {
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
-    let query = match statements.as_slice() {
+    let locks = match statements.as_slice() {
         [] => return Err(LimitError::Empty),
-        [Parsed::Sql(Statement::Query(query))] => query,
+        [Parsed::Sql(Statement::Query(query))] => {
+            if query.limit_clause.is_some() || query.fetch.is_some() {
+                return Ok(unchanged(LimitOutcome::UserLimit));
+            }
+            if !returns_rows(&query.body) {
+                return Ok(unchanged(LimitOutcome::NotApplicable));
+            }
+            if !dialect.spec().values_take_limit && ends_with_values(&query.body) {
+                return Ok(unchanged(LimitOutcome::Capped));
+            }
+            !query.locks.is_empty()
+        }
+        [Parsed::Duckdb(DuckdbStatement::Pivot { limit: true, .. })] => {
+            return Ok(unchanged(LimitOutcome::UserLimit));
+        }
+        [Parsed::Duckdb(DuckdbStatement::Pivot { limit: false, .. })] => false,
+        [statement] if (dialect.spec().rows_without_limit)(statement) => {
+            return Ok(unchanged(LimitOutcome::Capped));
+        }
         [_] => return Ok(unchanged(LimitOutcome::NotApplicable)),
         _ => return Err(LimitError::MultipleStatements(statements.len())),
     };
-
-    if query.limit_clause.is_some() || query.fetch.is_some() {
-        return Ok(unchanged(LimitOutcome::UserLimit));
-    }
-    if !returns_rows(&query.body) {
-        return Ok(unchanged(LimitOutcome::NotApplicable));
-    }
-    if !dialect.spec().values_take_limit && ends_with_values(&query.body) {
-        return Ok(unchanged(LimitOutcome::Capped));
-    }
 
     let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
     let index = OffsetIndex::new(sql);
-    let Some(position) = insertion_position(&index, &tokens, !query.locks.is_empty()) else {
+    let Some(position) = insertion_position(&index, &tokens, locks) else {
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
 
@@ -423,6 +434,72 @@ mod tests {
             let limited = apply_default_limit(sql, Dialect::Sqlite, 2).unwrap();
             assert_eq!(limited.outcome, LimitOutcome::NotApplicable, "query: {sql}");
         }
+    }
+
+    #[test]
+    fn limits_the_queries_of_duckdb() {
+        let limit = |sql| apply_default_limit(sql, Dialect::Duckdb, 2).unwrap();
+        for (sql, limited) in [
+            ("FROM t", "FROM t LIMIT 3"),
+            (
+                "FROM t SELECT a WHERE a > 0;",
+                "FROM t SELECT a WHERE a > 0 LIMIT 3;",
+            ),
+            ("VALUES (1), (2)", "VALUES (1), (2) LIMIT 3"),
+            (
+                "SELECT * FROM t USING SAMPLE 10%",
+                "SELECT * FROM t USING SAMPLE 10% LIMIT 3",
+            ),
+            (
+                "SELECT * FROM t TABLESAMPLE 50%",
+                "SELECT * FROM t TABLESAMPLE 50% LIMIT 3",
+            ),
+            (
+                "PIVOT t ON a USING sum(b) GROUP BY c",
+                "PIVOT t ON a USING sum(b) GROUP BY c LIMIT 3",
+            ),
+            (
+                "UNPIVOT t ON a, b INTO NAME n VALUE v",
+                "UNPIVOT t ON a, b INTO NAME n VALUE v LIMIT 3",
+            ),
+        ] {
+            let query = limit(sql);
+            assert_eq!(query.outcome, LimitOutcome::Added, "{sql}");
+            assert_eq!(query.sql, limited, "{sql}");
+        }
+        for sql in [
+            "SELECT * FROM t LIMIT 10%",
+            "SELECT * FROM t LIMIT 5",
+            "PIVOT t ON a USING sum(b) LIMIT 1",
+        ] {
+            assert_eq!(limit(sql).outcome, LimitOutcome::UserLimit, "{sql}");
+        }
+        for sql in [
+            "DESCRIBE t",
+            "DESCRIBE SELECT 1",
+            "SHOW TABLES",
+            "SHOW ALL TABLES",
+            "SUMMARIZE t",
+            "SUMMARIZE SELECT * FROM t",
+            "CALL duckdb_settings()",
+            "PRAGMA table_info('t')",
+            "EXPLAIN SELECT 1",
+            "EXECUTE p",
+        ] {
+            let query = limit(sql);
+            assert_eq!(query.outcome, LimitOutcome::Capped, "{sql}");
+            assert_eq!(query.sql, sql);
+        }
+        for sql in ["INSERT INTO t VALUES (1)", "CHECKPOINT", "SET threads = 2"] {
+            assert_eq!(limit(sql).outcome, LimitOutcome::NotApplicable, "{sql}");
+        }
+        // The same statements elsewhere keep their outcome.
+        assert_eq!(
+            apply_default_limit("SHOW TABLES", Dialect::MySql, 2)
+                .unwrap()
+                .outcome,
+            LimitOutcome::NotApplicable
+        );
     }
 
     #[test]

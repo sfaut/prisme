@@ -8,6 +8,8 @@
     those received out of those awaited ("Chargement : 120 000 / 1 000 000
     lignes"), followed by those the user filter keeps;
   - execution time of the query by the server (until the columns arrive);
+  - while the query runs, its stage as its engine names it (MySQL, MariaDB:
+    "Copying to tmp table");
   - transfer and display time of the rows, then the received volume and the
     throughput;
   - end of the execution, date and time to the second: the instant the
@@ -60,7 +62,7 @@
   rows are all selected on the same columns; otherwise its choices stay
   inactive, their tooltip saying why. The menu also offers the full result:
   the server runs the query again, as it is written, without the limit of Prisme, on
-  the current database of the editor, and writes its rows in the displayed
+  the current namespace of the editor, and writes its rows in the displayed
   order of the columns, neither sorted nor filtered by the grid; the exports
   manager of the top bar follows it (`stores/exports.ts`). Its total, when
   known in advance, gives a completed share: the number of rows of a
@@ -83,6 +85,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import { ALL_FLAVORS, FLAVORS } from '@/api/flavors'
 import type { Flavor } from '@/api/generated/Flavor'
+import type { Namespace } from '@/api/generated/Namespace'
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import { fetchDialectSyntax } from '@/api/dialectSyntax'
@@ -90,6 +93,7 @@ import {
   type QueryTab,
   type UserFilter,
   executionDuration,
+  runningStage,
   failed,
   formatBytes,
   formatDuration,
@@ -142,9 +146,9 @@ const props = defineProps<{
    */
   editorId: number
   /**
-   * Current database of the editor, `null` if none.
+   * Current namespace of the editor, `[]` if none.
    */
-  database: string | null
+  namespace: Namespace
   /**
    * Server of the editor, `null` until its session is ready: its flavor,
    * its version and its modes write the CTE.
@@ -316,6 +320,11 @@ const now = computed(() =>
 const execution = computed(() => executionDuration(props.tab, now.value))
 
 /**
+ * Stage of the running query, as its engine names it; `null` otherwise.
+ */
+const stage = computed(() => runningStage(props.tab))
+
+/**
  * Transfer time of the rows, in milliseconds; `null` before the columns.
  */
 const transfer = computed(() => transferDuration(props.tab, now.value))
@@ -355,6 +364,7 @@ const CTE_HINTS: Record<Flavor, Tooltip> = {
   mysql: { title: 'Lignes en VALUES ROW (…)', description: 'Lu par MySQL 8.0.19 et suivants' },
   mariadb: { title: 'Lignes en VALUES (…)', description: 'Lu par MariaDB' },
   sqlite: { title: 'Lignes en VALUES (…)', description: 'Lu par SQLite' },
+  duckdb: { title: 'Lignes en VALUES (…)', description: 'Lu par DuckDB' },
 }
 
 /**
@@ -704,7 +714,7 @@ async function exportFull(): Promise<void> {
   try {
     await exports.begin({
       connection_id: props.connectionId,
-      database: props.database ?? undefined,
+      namespace: props.namespace,
       sql: props.tab.sql,
       columns,
       name,
@@ -807,6 +817,7 @@ defineExpose({ exportGroups })
         </span>
       </template>
       <span v-if="execution !== null">exécution {{ formatDuration(execution) }}</span>
+      <span v-if="stage !== null">{{ stage }}</span>
       <template v-if="transfer !== null">
         <span>transfert {{ formatDuration(transfer) }}</span>
         <span>{{ formatBytes(shownBytes) }}</span>

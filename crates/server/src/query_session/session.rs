@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use prisme_connectors::api::{
-    self, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, Namespace,
+    self, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesRules, Namespace,
 };
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
@@ -55,7 +55,7 @@ pub(super) async fn serve(
     source: Source,
     cancellation: Arc<Cancellation>,
 ) {
-    let database = Mutex::new(None);
+    let namespace = Mutex::new(Namespace::default());
     let temporary = Mutex::new(TemporaryTables::default());
     let transaction = AtomicBool::new(false);
     let session = Session {
@@ -64,7 +64,7 @@ pub(super) async fn serve(
         state: &state,
         user_id,
         cancellation: &cancellation,
-        database: &database,
+        namespace: &namespace,
         temporary: &temporary,
         transaction: &transaction,
         batch: 0,
@@ -102,31 +102,31 @@ pub(super) async fn serve(
                         .instrument(span)
                         .await
                 }
-                SessionRequest::Use(database) => {
+                SessionRequest::Use(namespace) => {
                     session
-                        .use_database(connection.as_mut(), language, &database)
+                        .use_namespace(connection.as_mut(), language, &namespace)
                         .instrument(console::action_span(Action::Use))
                         .await
                 }
-                SessionRequest::Backup { schema, location } => {
+                SessionRequest::Backup { alias, location } => {
                     session
-                        .backup(connection.as_mut(), language, &schema, &location)
+                        .backup(connection.as_mut(), language, &alias, &location)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
                 SessionRequest::Attach {
-                    schema,
+                    alias,
                     location,
                     save,
                 } => {
                     session
-                        .attach(connection.as_mut(), language, &schema, &location, save)
+                        .attach(connection.as_mut(), language, &alias, &location, save)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
-                SessionRequest::Detach(schema) => {
+                SessionRequest::Detach(alias) => {
                     session
-                        .detach(connection.as_mut(), language, &schema)
+                        .detach(connection.as_mut(), language, &alias)
                         .instrument(console::action_span(Action::Databases))
                         .await
                 }
@@ -177,8 +177,8 @@ pub(super) struct Session<'a> {
     pub(super) user_id: i64,
     /// Stopping of the running queries, requested by the client.
     pub(super) cancellation: &'a Cancellation,
-    /// Current database of the session's connection, as last read.
-    pub(super) database: &'a Mutex<Option<String>>,
+    /// Current namespace of the session's connection, as last read.
+    pub(super) namespace: &'a Mutex<Namespace>,
     /// Temporary tables of the session's connection.
     pub(super) temporary: &'a Mutex<TemporaryTables>,
     /// Is a transaction open on the session's connection, as last told to
@@ -198,17 +198,17 @@ pub(super) struct Summary {
 }
 
 impl Session<'_> {
-    /// Current database of the session's connection, as last read.
-    pub(super) fn current_database(&self) -> Option<String> {
-        self.database
+    /// Current namespace of the session's connection, as last read.
+    pub(super) fn current_namespace(&self) -> Namespace {
+        self.namespace
             .lock()
-            .map_or(None, |database| database.clone())
+            .map_or_else(|_| Namespace::default(), |namespace| namespace.clone())
     }
 
-    /// Remembers the current database, just read from the server.
-    pub(super) fn remember_database(&self, database: &Option<String>) {
-        if let Ok(mut current) = self.database.lock() {
-            current.clone_from(database);
+    /// Remembers the current namespace, just read from the server.
+    pub(super) fn remember_namespace(&self, namespace: &Namespace) {
+        if let Ok(mut current) = self.namespace.lock() {
+            current.clone_from(namespace);
         }
     }
 
@@ -260,18 +260,18 @@ impl Session<'_> {
     }
 
     /// Announces the session to the client: identity of the source and current
-    /// database. Returns the language of the source.
+    /// namespace. Returns the language of the source.
     async fn ready(&self, connection: &mut dyn api::Session) -> Result<Language, SessionStopped> {
         let info = connection.info().clone();
-        let database = match connection.current_namespace().await {
-            Ok(namespace) => database_of(namespace),
+        let namespace = match connection.current_namespace().await {
+            Ok(namespace) => namespace.unwrap_or_default(),
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(info.flavor));
                 self.outbox.error(None, detail).await?;
                 return Err(SessionStopped);
             }
         };
-        self.remember_database(&database);
+        self.remember_namespace(&namespace);
         let language = Language {
             flavor: info.flavor,
             dialect: session_dialect(&info),
@@ -279,7 +279,7 @@ impl Session<'_> {
         self.outbox
             .send(ServerMessage::Ready {
                 server: info,
-                database,
+                namespace,
                 transaction: false,
             })
             .await?;
@@ -307,56 +307,25 @@ impl Session<'_> {
         self.outbox.send(ServerMessage::Transaction { open }).await
     }
 
-    /// Changes the session's current database and announces the new database
-    /// to the client; a failure (unknown database, privileges) goes as a
+    /// Changes the session's current namespace and announces the new one to
+    /// the client; a failure (unknown database, privileges) goes as a
     /// session error.
-    async fn use_database(
+    async fn use_namespace(
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        database: &str,
+        namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
-        let namespace = Namespace::single(database);
-        let changed = match connection.switch_namespace(&namespace).await {
+        let changed = match connection.switch_namespace(namespace).await {
             Ok(()) => connection.current_namespace().await,
             Err(error) => Err(error),
         };
         match changed {
             Ok(namespace) => {
-                let database = database_of(namespace);
-                self.remember_database(&database);
-                self.outbox.send(ServerMessage::Database { database }).await
-            }
-            Err(error) => {
-                let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
-                self.outbox.error(None, detail).await
-            }
-        }
-    }
-
-    /// Copies the database of the schema `schema` into a new file at
-    /// `location`, as typed, and tells the client; a location refused or a
-    /// copy that fails goes as a session error. Allowed in a read-only
-    /// session: the copy writes no database of the session.
-    async fn backup(
-        &self,
-        connection: &mut dyn api::Session,
-        language: Language,
-        schema: &str,
-        location: &str,
-    ) -> Result<(), SessionStopped> {
-        let copied = match Location::parse(location) {
-            Ok(location) => connection
-                .backup(schema, &location)
-                .await
-                .map(|()| location),
-            Err(error) => Err(ConnectorError::Location(error)),
-        };
-        match copied {
-            Ok(location) => {
-                let schema = schema.to_string();
+                let namespace = namespace.unwrap_or_default();
+                self.remember_namespace(&namespace);
                 self.outbox
-                    .send(ServerMessage::BackedUp { schema, location })
+                    .send(ServerMessage::Namespace { namespace })
                     .await
             }
             Err(error) => {
@@ -366,8 +335,37 @@ impl Session<'_> {
         }
     }
 
-    /// Attaches the database at `location`, as typed, under the schema
-    /// `schema`, with `save` also to the databases of the connection, and
+    /// Copies the database of the alias `alias` into a new file at
+    /// `location`, as typed, and tells the client; a location refused or a
+    /// copy that fails goes as a session error. Allowed in a read-only
+    /// session: the copy writes no database of the session.
+    async fn backup(
+        &self,
+        connection: &mut dyn api::Session,
+        language: Language,
+        alias: &str,
+        location: &str,
+    ) -> Result<(), SessionStopped> {
+        let copied = match Location::parse(location) {
+            Ok(location) => connection.backup(alias, &location).await.map(|()| location),
+            Err(error) => Err(ConnectorError::Location(error)),
+        };
+        match copied {
+            Ok(location) => {
+                let alias = alias.to_string();
+                self.outbox
+                    .send(ServerMessage::BackedUp { alias, location })
+                    .await
+            }
+            Err(error) => {
+                let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
+                self.outbox.error(None, detail).await
+            }
+        }
+    }
+
+    /// Attaches the database at `location`, as typed, under the alias
+    /// `alias`, with `save` also to the databases of the connection, and
     /// tells the client the databases of the session; a database refused,
     /// or that cannot be opened, goes as a session error. No switch: the
     /// request comes from the navigator, not from SQL.
@@ -375,11 +373,21 @@ impl Session<'_> {
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        schema: &str,
+        alias: &str,
         location: &str,
         save: bool,
     ) -> Result<(), SessionStopped> {
-        let database = match connections::attachment(schema, location) {
+        let Some(rules) = connection.info().capabilities.files.clone() else {
+            return self.outbox.error(None, ErrorDetail::Internal).await;
+        };
+        // The main database, named by its engine, is the first of the session.
+        let main = connection
+            .info()
+            .databases
+            .first()
+            .map(|state| state.alias.clone())
+            .unwrap_or_default();
+        let database = match connections::attachment(&rules, &main, alias, location) {
             Ok(database) => database,
             Err(ConnectionsError::Invalid(detail)) => return self.outbox.error(None, detail).await,
             Err(_) => return self.outbox.error(None, ErrorDetail::Internal).await,
@@ -389,9 +397,9 @@ impl Session<'_> {
                 status: DatabaseStatus::Open { .. },
                 ..
             }) => {
-                if save && let Err(detail) = self.save_database(&database).await {
+                if save && let Err(detail) = self.save_database(&rules, &database).await {
                     // Not saved: the session goes back to its databases.
-                    let _ = connection.detach(&database.schema).await;
+                    let _ = connection.detach(&database.alias).await;
                     return self.outbox.error(None, detail).await;
                 }
                 self.tell_databases(connection).await
@@ -412,13 +420,18 @@ impl Session<'_> {
 
     /// Adds `database`, just attached, to the databases of the connection of
     /// the session.
-    async fn save_database(&self, database: &FileDatabase) -> Result<(), ErrorDetail> {
+    async fn save_database(
+        &self,
+        rules: &FilesRules,
+        database: &FileDatabase,
+    ) -> Result<(), ErrorDetail> {
         let user_id = self.user_id;
         let id = self.source.connection_id;
+        let rules = rules.clone();
         let database = database.clone();
         let saved = self
             .state
-            .with_db(move |db, _| connections::append_file(db, user_id, id, &database))
+            .with_db(move |db, _| connections::append_file(db, user_id, id, &rules, &database))
             .await;
         match saved {
             Ok(true) => Ok(()),
@@ -427,15 +440,15 @@ impl Session<'_> {
         }
     }
 
-    /// Detaches the database of the schema `schema`, and tells the client
+    /// Detaches the database of the alias `alias`, and tells the client
     /// the databases of the session; a failure goes as a session error.
     async fn detach(
         &self,
         connection: &mut dyn api::Session,
         language: Language,
-        schema: &str,
+        alias: &str,
     ) -> Result<(), SessionStopped> {
-        match connection.detach(schema).await {
+        match connection.detach(alias).await {
             Ok(()) => self.tell_databases(connection).await,
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
@@ -513,8 +526,8 @@ impl Session<'_> {
             self.run_on_session(connection, language, 0, &chosen[0].sql, &limits)
                 .await?;
         } else if self.parallel(connection) && reads_only(&chosen, language) {
-            let database = self.current_database();
-            self.run_in_parallel(&chosen, language, &limits, &database)
+            let namespace = self.current_namespace();
+            self.run_in_parallel(&chosen, language, &limits, &namespace)
                 .await?;
         } else {
             self.run_in_sequence(connection, &chosen, language, &limits)
@@ -573,10 +586,4 @@ fn attaches(sql: &str, language: Language) -> bool {
         classify(sql, language.dialect),
         StatementKind::Write(kinds) if kinds.contains(&WriteKind::Attach)
     )
-}
-
-/// Current database of the session, as the protocol carries it: the
-/// innermost level of the namespace, the only level of a MySQL database.
-pub(super) fn database_of(namespace: Option<Namespace>) -> Option<String> {
-    namespace.map(|namespace| namespace.name().to_string())
 }

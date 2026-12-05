@@ -14,13 +14,14 @@
 use std::path::PathBuf;
 
 use prisme_connectors::api::{
-    Engine, FileDatabase, FilesSettings, MAIN_SCHEMA, OpenOptions, Session, Settings, Target,
+    Engine, FileDatabase, FilesSettings, OpenOptions, Session, Settings, Target,
 };
 use prisme_connectors::columns::{Cell, TypeFamily};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Remote, RemoteLimits, Scheme};
 use prisme_connectors::mysql::{Connection, connect, execute};
+use prisme_connectors::sqlite::MAIN_SCHEMA;
 use prisme_connectors::test_servers;
 use serde::Deserialize;
 
@@ -196,8 +197,9 @@ async fn sqlite_reads_back_the_cte() {
         engine: Engine::Sqlite,
         settings: Settings::Files(FilesSettings {
             optimize: false,
+            access: prisme_connectors::api::FilesAccess::default(),
             databases: vec![FileDatabase {
-                schema: MAIN_SCHEMA.to_string(),
+                alias: MAIN_SCHEMA.to_string(),
                 location: Location {
                     scheme: Scheme::File,
                     address: main.to_string_lossy().into_owned(),

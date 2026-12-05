@@ -33,6 +33,18 @@ pub struct LexicalRules {
     /// Does the body of a `CREATE TRIGGER` hold statements ended by `;`, up
     /// to a `END` that follows a `;` (SQLite, as `sqlite3_complete` reads it)?
     pub trigger_bodies: bool,
+    /// Do block comments nest, each opening inside a comment needing its own
+    /// closing (DuckDB)?
+    pub nested_comments: bool,
+    /// Do `$$` and `$tag$` quote a string up to the same `$$` or `$tag$`
+    /// (DuckDB), its content read as is? A tag starts with a letter or `_`,
+    /// as in PostgreSQL; a `$` right after a character of a name opens
+    /// nothing (`a$b`, `x$$` are names).
+    pub dollar_quoted_strings: bool,
+    /// Does an `E` or `e` right before a quote open a string whose backslash
+    /// escapes the next character (`E'it\'s'`, DuckDB), the backslash being
+    /// an ordinary character of the other strings?
+    pub escape_strings: bool,
 }
 
 /// Where a statement stands with respect to the body of a trigger, word after

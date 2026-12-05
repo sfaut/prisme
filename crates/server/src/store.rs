@@ -104,6 +104,18 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         )),
         M::up(include_str!("../migrations/0046_editors_name_required.sql")),
         M::up(include_str!("../migrations/0047_editors_rebuilt.sql")).foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/0048_connection_files_alias.sql"
+        ))
+        .foreign_key_check(),
+        M::up(include_str!("../migrations/0049_editors_namespace.sql")).foreign_key_check(),
+        M::up(include_str!("../migrations/0050_write_kinds_call.sql")),
+        M::up(include_str!("../migrations/0051_write_kinds_duckdb.sql")),
+        M::up(include_str!("../migrations/0052_engine_duckdb.sql")),
+        M::up(include_str!(
+            "../migrations/0053_connection_allowed_folders.sql"
+        )),
+        M::up(include_str!("../migrations/0054_users_time_zone.sql")),
     ])
 });
 
@@ -222,7 +234,7 @@ mod tests {
             )
             .unwrap();
 
-        MIGRATIONS.to_latest(&mut connection).unwrap();
+        MIGRATIONS.to_version(&mut connection, 47).unwrap();
 
         // Columns by role, the content of the editors and their result tabs kept.
         let columns: Vec<String> = connection
@@ -294,6 +306,73 @@ mod tests {
                 .execute("UPDATE editors SET name = ' ' WHERE id = 4", [])
                 .is_err()
         );
+    }
+
+    #[test]
+    fn migrations_48_and_49_name_the_aliases_and_the_namespaces() {
+        let mut connection = at_version(47);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute(
+                "INSERT INTO connections (id, user_id, name, engine, init_sql, session_timeout_minutes, show_system_schemas)
+                 VALUES (7, ?1, 'files', 'sqlite', '', 5, 0)",
+                params![user],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO connection_files (connection_id, position, schema_name, scheme, location)
+                 VALUES (7, 0, 'main', 'memory', ''), (7, 1, 'Ref', 'file', 'D:/ref.db')",
+                [],
+            )
+            .unwrap();
+        for (id, database) in [(1, ""), (2, "shop")] {
+            connection
+                .execute(
+                    "INSERT INTO editors (id, user_id, name, database_name) VALUES (?1, ?2, 'e', ?3)",
+                    params![id, user, database],
+                )
+                .unwrap();
+        }
+
+        MIGRATIONS.to_version(&mut connection, 49).unwrap();
+
+        let aliases: Vec<String> = connection
+            .prepare("SELECT alias FROM connection_files ORDER BY position")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(aliases, ["main", "Ref"]);
+        // The names reserved by the engine are the server's to check.
+        connection
+            .execute(
+                "INSERT INTO connection_files (connection_id, position, alias, scheme, location)
+                 VALUES (7, 2, 'temp', 'memory', '')",
+                [],
+            )
+            .unwrap();
+
+        let namespaces: Vec<String> = connection
+            .prepare("SELECT namespace FROM editors ORDER BY id")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(namespaces, ["[]", r#"["shop"]"#]);
+        for refused in ["shop", "{}", ""] {
+            assert!(
+                connection
+                    .execute(
+                        "UPDATE editors SET namespace = ?1 WHERE id = 1",
+                        params![refused]
+                    )
+                    .is_err(),
+                "{refused}"
+            );
+        }
     }
 
     #[test]
@@ -442,7 +521,10 @@ mod tests {
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
             .execute(
-                "INSERT INTO query_history (user_id, started_at, action, sql, error) VALUES                  (?1, '2026-11-16T22:44:54Z', 'run_all', 'SELECT SLEEP(20)', 'query interrupted by the user'),                  (?1, '2026-11-16T22:44:55Z', 'run', 'SELECT * FROM missing', 'Unknown table'),                  (?1, '2026-11-16T22:44:56Z', 'run', 'SELECT 1', '')",
+                "INSERT INTO query_history (user_id, started_at, action, sql, error) VALUES \
+                 (?1, '2026-11-16T22:44:54Z', 'run_all', 'SELECT SLEEP(20)', 'query interrupted by the user'), \
+                 (?1, '2026-11-16T22:44:55Z', 'run', 'SELECT * FROM missing', 'Unknown table'), \
+                 (?1, '2026-11-16T22:44:56Z', 'run', 'SELECT 1', '')",
                 params![user],
             )
             .unwrap();
@@ -528,7 +610,11 @@ mod tests {
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
             .execute(
-                "INSERT INTO editors (user_id, navigator) VALUES                  (?1, '{\"open\":false,\"width\":320.5,\"expanded\":[\"sources\",\"source:1\"],                 \"scroll_top\":48,\"tables_by_rows\":[\"folder:tables:1/shop\"]}'),                  (?1, '{\"open\":true,\"width\":null,\"expanded\":[],\"scroll_top\":0}'),                  (?1, '')",
+                "INSERT INTO editors (user_id, navigator) VALUES \
+                 (?1, '{\"open\":false,\"width\":320.5,\"expanded\":[\"sources\",\"source:1\"], \
+                 \"scroll_top\":48,\"tables_by_rows\":[\"folder:tables:1/shop\"]}'), \
+                 (?1, '{\"open\":true,\"width\":null,\"expanded\":[],\"scroll_top\":0}'), \
+                 (?1, '')",
                 params![user],
             )
             .unwrap();

@@ -18,7 +18,7 @@ function node(key: string, label: string, children?: NavigatorNode[]): Navigator
     label,
     isLeaf: !children?.length,
     connectionId: 1,
-    schema: 'a',
+    namespace: ['a'],
     children,
   }
 }

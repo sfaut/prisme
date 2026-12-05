@@ -48,7 +48,9 @@ const FIELD_LABELS: Record<Field, string> = {
   remote_download_timeout_minutes: 'Durée d’un téléchargement',
   remote_max_mebibytes: 'Taille la plus grande',
   remote_cache_days: 'Copies inutilisées',
-  schema_name: 'Schéma',
+  alias: 'Schéma',
+  allowed_folder: 'Dossier autorisé',
+  time_zone: 'Fuseau horaire',
 }
 
 /**
@@ -78,13 +80,58 @@ function number(value: number): string {
 }
 
 /**
+ * End of the sentence that introduces a quoted text: its colon, then a blank
+ * line (`quoted`). No sentence of Prisme ends so otherwise, so that
+ * `messageParts` finds the quote of a message.
+ */
+const QUOTE_START = ' :\n\n'
+
+/**
  * Text written outside Prisme, introduced by a sentence that says who wrote it.
  *
  * @param intro Sentence that introduces the text, without its colon.
  * @param text Text quoted as it is.
  */
 export function quoted(intro: string, text: string): string {
-  return `${intro} :\n\n${text}`
+  return `${intro}${QUOTE_START}${text}`
+}
+
+/**
+ * Parts of a message, as the interface shows them (`UiMessage`).
+ */
+export interface MessageParts {
+  /**
+   * Sentences of Prisme, empty when the message is only a quote.
+   */
+  lead: string
+  /**
+   * Text quoted from elsewhere (`quoted`), with the sentence that says who
+   * wrote it, its colon left out; `null` without a quote.
+   */
+  quote: { author: string; text: string } | null
+}
+
+/**
+ * Parts of a message: the sentences of Prisme, then, if it has one, the
+ * text quoted from elsewhere and its author, as `quoted` writes them. A
+ * message saved by a former version reads the same way, being the same text.
+ *
+ * @param message Message written by this module.
+ */
+export function messageParts(message: string): MessageParts {
+  const start = message.indexOf(QUOTE_START)
+  if (start === -1) {
+    return { lead: message, quote: null }
+  }
+  // The author is the last paragraph before the colon.
+  const paragraph = message.lastIndexOf('\n\n', start)
+  return {
+    lead: paragraph === -1 ? '' : message.slice(0, paragraph),
+    quote: {
+      author: message.slice(paragraph === -1 ? 0 : paragraph + 2, start),
+      text: message.slice(start + QUOTE_START.length),
+    },
+  }
 }
 
 /**
@@ -103,7 +150,10 @@ function causeText(cause: FailureCause, flavor: Flavor | null = null): string {
     }
     case 'engine': {
       const engine = flavor === null ? 'Le moteur' : FLAVORS[flavor].name
-      return quoted(`${engine} a répondu (${cause.name}, code ${cause.code})`, cause.message)
+      // A code that is a number (SQLite) completes the name; one that is a
+      // name (`DatabaseCatalog` of DuckDB's C interface) repeats it.
+      const code = /^\d+$/.test(cause.code) ? `, code ${cause.code}` : ''
+      return quoted(`${engine} a répondu (${cause.name}${code})`, cause.message)
     }
     case 'driver': {
       const driver = flavor === null ? '' : ` (${FLAVORS[flavor].driver})`
@@ -233,15 +283,23 @@ export function describe(detail: ErrorDetail): string {
     case 'settings_family':
       return `Les réglages envoyés ne conviennent pas au moteur « ${detail.engine} ».`
     case 'main_database_first':
-      return 'La première base est la base principale, de schéma « main ».'
+      return 'La base principale est requise.'
     case 'too_many_databases':
       return `${number(detail.max)} bases attachées au plus, en plus de la base principale.`
-    case 'duplicate_schema':
-      return `Le schéma « ${detail.schema} » est donné deux fois (sans tenir compte de la casse).`
-    case 'reserved_schema':
-      return `Le schéma « ${detail.schema} » est réservé par le moteur : choisir un autre nom.`
+    case 'duplicate_alias':
+      return `Le schéma « ${detail.alias} » est donné deux fois (sans tenir compte de la casse).`
+    case 'reserved_alias':
+      return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
     case 'location':
-      return `Schéma « ${detail.schema} » : ${locationMessage(detail.error)}`
+      return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
+    case 'not_remote':
+      return `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`
+    case 'invalid_time_zone':
+      return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
+    case 'relative_folder':
+      return `Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`
+    case 'duplicate_folder':
+      return `Le dossier autorisé « ${detail.folder} » est donné deux fois.`
     case 'init_sql_not_understood':
       return `À la connexion : Prisme ne comprend pas la requête « ${detail.statement} ».`
     case 'init_sql_global_setting':
@@ -308,5 +366,11 @@ export function describe(detail: ErrorDetail): string {
       return `Fichier d’export non créé, non écrit ou non supprimé : il est peut-être ouvert dans un autre programme.\n\n${quoted('Le système a signalé', detail.cause)}`
     case 'export_file_missing':
       return `Fichier d’export absent du dossier des exports (${detail.file}) : il a été supprimé ou déplacé hors de Prisme.`
+    case 'outside_allowed_folders':
+      return `Chemin hors des dossiers autorisés de la connexion : ${detail.path}.`
+    case 'folder_unreadable':
+      return `Dossier illisible (${detail.path}).\n\n${quoted('Le système a signalé', detail.cause)}`
+    case 'file_not_read':
+      return `Fichier que le moteur de la connexion ne lit pas comme une table : ${detail.path}.`
   }
 }

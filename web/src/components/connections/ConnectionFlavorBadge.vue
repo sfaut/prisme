@@ -1,6 +1,6 @@
 <!--
   Badge of the flavor of a connection's source (`mysql`, `mariadb`,
-  `sqlite`): a pill tinted in the engine's colors, whose tooltip gives the
+  `sqlite`, `duckdb`): a pill tinted in the engine's colors, whose tooltip gives the
   name and the version of the source. Shown after the name of a source in
   the navigator, and of the connection in the connections manager. Same
   dimensions and font as the pill of a protocol (`ConnectionSchemeBadge.vue`).
@@ -56,6 +56,11 @@ const tooltip = computed(() => serverName(props.flavor, props.version))
   &[data-flavor='sqlite'] {
     background: var(--badge-sqlite-bg);
     color: var(--badge-sqlite);
+  }
+
+  &[data-flavor='duckdb'] {
+    background: var(--badge-duckdb-bg);
+    color: var(--badge-duckdb);
   }
 }
 </style>

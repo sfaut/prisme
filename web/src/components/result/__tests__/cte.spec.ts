@@ -196,6 +196,29 @@ describe('CTE', () => {
     expect(cteLiteral('12.50', 'decimal', sqlite)).toBe('12.50')
   })
 
+  it('casts the lists, structures and maps of DuckDB to the type of their column', () => {
+    const duckdb = options({ flavor: 'duckdb', backslashEscapes: false })
+    expect(cteLiteral('[1, 2, NULL]', 'list', duckdb, 'INTEGER[]')).toBe(
+      "CAST('[1, 2, NULL]' AS INTEGER[])",
+    )
+    // Its quotes doubled, its backslashes kept: DuckDB reads them back.
+    expect(cteLiteral(String.raw`['it\'s', 'a, b']`, 'list', duckdb, 'VARCHAR[]')).toBe(
+      String.raw`CAST('[''it\''s'', ''a, b'']' AS VARCHAR[])`,
+    )
+    expect(cteLiteral("{'a': {'b': [1]}}", 'struct', duckdb, 'STRUCT(a STRUCT(b INTEGER[]))')).toBe(
+      "CAST('{''a'': {''b'': [1]}}' AS STRUCT(a STRUCT(b INTEGER[])))",
+    )
+    expect(cteLiteral('{a=1, b=NULL}', 'map', duckdb, 'MAP(VARCHAR, INTEGER)')).toBe(
+      "CAST('{a=1, b=NULL}' AS MAP(VARCHAR, INTEGER))",
+    )
+    expect(cteLiteral(null, 'list', duckdb, 'INTEGER[]')).toBe('NULL')
+    // Without the name of its type, or in a union, a string.
+    expect(cteLiteral('[1]', 'list', duckdb)).toBe("'[1]'")
+    expect(cteLiteral('2', 'union', duckdb, 'UNION(i INTEGER, s VARCHAR)')).toBe("'2'")
+    // Another flavor has no such type: a string.
+    expect(cteLiteral('[1]', 'list', options(), 'INTEGER[]')).toBe("'[1]'")
+  })
+
   it('writes NULL, and every other value as a string', () => {
     expect(cteLiteral(null, 'integer', options())).toBe('NULL')
     expect(cteLiteral('M', 'enum', options())).toBe("'M'")

@@ -26,6 +26,7 @@
  */
 
 import type { Flavor } from '@/api/generated/Flavor'
+import type { Namespace } from '@/api/generated/Namespace'
 
 import { quoteIdentifier } from './navigatorNodes'
 
@@ -58,9 +59,9 @@ export interface IndexServer {
  */
 export interface IndexTarget {
   /**
-   * Name of the database.
+   * Path of the namespace of the table, the outermost level first.
    */
-  schema: string
+  namespace: Namespace
   /**
    * Name of the table.
    */
@@ -73,17 +74,19 @@ export interface IndexTarget {
 
 /**
  * First versions that know the visibility of an index, then its renaming,
- * by flavor; `null` for a flavor that knows neither (SQLite).
+ * by flavor; `null` for a flavor that knows neither (SQLite, DuckDB).
  */
 const VISIBILITY_SINCE: Record<Flavor, Version | null> = {
   mysql: [8, 0, 0],
   mariadb: [10, 6, 0],
   sqlite: null,
+  duckdb: null,
 }
 const RENAME_SINCE: Record<Flavor, Version | null> = {
   mysql: [5, 7, 0],
   mariadb: [10, 5, 2],
   sqlite: null,
+  duckdb: null,
 }
 
 /**
@@ -93,6 +96,17 @@ const VISIBILITY_KEYWORDS: Record<Flavor, [string, string] | null> = {
   mysql: ['VISIBLE', 'INVISIBLE'],
   mariadb: ['NOT IGNORED', 'IGNORED'],
   sqlite: null,
+  duckdb: null,
+}
+
+/**
+ * Path of a namespace, its names quoted and joined by dots (`"shop"."main"`).
+ *
+ * @param namespace Path of the namespace.
+ * @param quote Quotes a name.
+ */
+function qualified(namespace: Namespace, quote: (name: string) => string): string {
+  return namespace.map(quote).join('.')
 }
 
 /**
@@ -125,6 +139,7 @@ const STATEMENTS: Record<Flavor, (target: IndexTarget, server: IndexServer) => s
   mysql: alterTableOperations,
   mariadb: alterTableOperations,
   sqlite: createIndexOperations,
+  duckdb: duckdbIndexOperations,
 }
 
 /**
@@ -173,7 +188,7 @@ export function indexOperations(
  */
 function alterTableOperations(target: IndexTarget, server: IndexServer): string[] {
   const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
-  const alter = `ALTER TABLE ${quote(target.schema)}.${quote(target.table)}`
+  const alter = `ALTER TABLE ${qualified(target.namespace, quote)}.${quote(target.table)}`
   const index = quote(target.name)
   const statements = [
     `${alter} ADD PRIMARY KEY (column_name /* , ... */)`,
@@ -207,7 +222,7 @@ function alterTableOperations(target: IndexTarget, server: IndexServer): string[
  */
 function createIndexOperations(target: IndexTarget, server: IndexServer): string[] {
   const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
-  const schema = quote(target.schema)
+  const schema = qualified(target.namespace, quote)
   const on = `ON ${quote(target.table)} (column_name /* , ... */)`
   const statements = [
     `CREATE UNIQUE INDEX ${schema}.new_index_name ${on}`,
@@ -219,6 +234,29 @@ function createIndexOperations(target: IndexTarget, server: IndexServer): string
     if (!target.name.toLowerCase().startsWith(SQLITE_RESERVED)) {
       statements.push(`DROP INDEX ${index}`)
     }
+  }
+  return statements
+}
+
+/**
+ * Operations of DuckDB: creating a unique index, an index, then, for an
+ * index other than the primary key, its removal. Its index is named
+ * unqualified, in the schema of its table; it renames none and rebuilds
+ * none (`docs/SQL-COMPARISON.md`, section 7).
+ *
+ * @param target Index the operations act on.
+ * @param server Server the operations are written for.
+ */
+function duckdbIndexOperations(target: IndexTarget, server: IndexServer): string[] {
+  const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
+  const schema = qualified(target.namespace, quote)
+  const on = `ON ${schema}.${quote(target.table)} (column_name /* , ... */)`
+  const statements = [
+    `CREATE UNIQUE INDEX new_index_name ${on}`,
+    `CREATE INDEX new_index_name ${on}`,
+  ]
+  if (target.name !== PRIMARY) {
+    statements.push(`DROP INDEX ${schema}.${quote(target.name)}`)
   }
   return statements
 }

@@ -46,6 +46,7 @@ import { TabsContent, TabsRoot } from 'reka-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue'
 
 import type { AttachedDatabase } from './api/generated/AttachedDatabase'
+import type { Namespace } from './api/generated/Namespace'
 import type { Panels } from './api/generated/Panels'
 import type { SessionStatus } from './api/querySession'
 
@@ -60,6 +61,7 @@ import ConsolePanel from '@/components/console/ConsolePanel.vue'
 import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import EditorTabBar from '@/components/editor/EditorTabBar.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
+import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
 import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
 import SplitGroup from './components/split/SplitGroup.vue'
@@ -109,7 +111,7 @@ const editorsError = ref<string | null>(null)
  * Current database of each editor's session (it changes with `USE`); that
  * of the active editor is shown in bold in the navigator.
  */
-const databases = ref<Record<number, string | null>>({})
+const namespaces = ref<Record<number, Namespace>>({})
 
 /**
  * Databases attached to each editor's session, for a source held in files:
@@ -204,16 +206,16 @@ function statusOf(editor: EditorEntry): SessionStatus | null {
 }
 
 /**
- * Current database of an editor's session, `null` if none or if the session
+ * Current namespace of an editor's session, `null` if none or if the session
  * is closed.
  *
  * @param editor Editor.
  */
-function databaseOf(editor: EditorEntry): string | null {
+function namespaceOf(editor: EditorEntry): Namespace | null {
   if (statusOf(editor) === 'closed') {
     return null
   }
-  return databases.value[editor.id] ?? null
+  return namespaces.value[editor.id] ?? null
 }
 
 /**
@@ -239,11 +241,11 @@ function sessionDatabasesOf(editor: EditorEntry): AttachedDatabase[] | null {
 const attempts = ref<Record<number, number>>({})
 
 /**
- * Database chosen in the navigator for the session that opens, by editor:
- * the session opens on it at once, in place of the connection's database.
+ * Namespace chosen in the navigator for the session that opens, by editor:
+ * the session opens on it at once, in place of the connection's namespace.
  * Forgotten once that session is open (or has failed).
  */
-const openingDatabases = ref<Record<number, string>>({})
+const openingNamespaces = ref<Record<number, Namespace>>({})
 
 /**
  * Mounted views of the editors, by editor, to start a query there from its
@@ -318,9 +320,9 @@ watch(
  *
  * @param editorId Id of the editor.
  * @param connectionId Id of the connection.
- * @param database
- *     Database to open the session on, when a session opens; absent: that of
- *     the connection.
+ * @param namespace
+ *     Namespace to open the session on, when a session opens; absent: that
+ *     of the connection.
  * @returns
  *     `opens` if a session opens (other connection, or closed session),
  *     `keeps` if the open session stays, `cancelled` if the user keeps the
@@ -329,7 +331,7 @@ watch(
 async function connectEditor(
   editorId: number,
   connectionId: number,
-  database?: string,
+  namespace?: Namespace,
 ): Promise<'opens' | 'keeps' | 'cancelled'> {
   const editor = editors.editors.find((item) => item.id === editorId)
   if (!editor) {
@@ -341,12 +343,17 @@ async function connectEditor(
   const reopens = editor.connectionId === connectionId && statuses.value[editorId] === 'closed'
   const opens = reopens || editor.connectionId !== connectionId
   // The source chosen again reopens on its own database, in place of the
-  // last current database of the editor, on which a session opens otherwise.
+  // last current namespace of the editor, on which a session opens otherwise.
   const settings = connectionOf(connectionId)?.settings
-  const own = settings?.family === 'server' ? settings.database_name : undefined
-  const opening = database ?? (reopens ? own : undefined)
+  const own =
+    settings?.family === 'server'
+      ? settings.database_name === ''
+        ? []
+        : [settings.database_name]
+      : undefined
+  const opening = namespace ?? (reopens ? own : undefined)
   if (opens && opening !== undefined) {
-    openingDatabases.value[editorId] = opening
+    openingNamespaces.value[editorId] = opening
   }
   if (reopens) {
     attempts.value[editorId] = (attempts.value[editorId] ?? 0) + 1
@@ -366,7 +373,7 @@ async function connectEditor(
 function followStatus(editorId: number, status: SessionStatus): void {
   statuses.value[editorId] = status
   if (status !== 'connecting') {
-    delete openingDatabases.value[editorId]
+    delete openingNamespaces.value[editorId]
   }
 }
 
@@ -393,17 +400,37 @@ async function cellOn(editorId: number, connectionId: number) {
  *
  * @param editorId Id of the editor.
  * @param connectionId Id of the table's connection.
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
 async function openTable(
   editorId: number,
   connectionId: number,
-  schema: string,
+  namespace: Namespace,
   table: string,
 ): Promise<void> {
   try {
-    ;(await cellOn(editorId, connectionId))?.showTableWhenReady(schema, table)
+    ;(await cellOn(editorId, connectionId))?.showTableWhenReady(namespace, table)
+  } catch (failure) {
+    report(failure)
+  }
+}
+
+/**
+ * Shows the content of a file of an allowed folder chosen in the navigator
+ * of an editor, in that editor, as `openTable` does for a table.
+ *
+ * @param editorId Id of the editor.
+ * @param connectionId Id of the file's connection.
+ * @param file File to read.
+ */
+async function openFile(
+  editorId: number,
+  connectionId: number,
+  file: NavigatorFile,
+): Promise<void> {
+  try {
+    ;(await cellOn(editorId, connectionId))?.showFileWhenReady(file)
   } catch (failure) {
     report(failure)
   }
@@ -415,39 +442,44 @@ async function openTable(
  *
  * @param editorId Id of the editor.
  * @param connectionId Id of the index's connection.
- * @param schema Name of the database.
+ * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
 async function writeIndexOperations(
   editorId: number,
   connectionId: number,
-  schema: string,
+  namespace: Namespace,
   table: string,
   index: string,
 ): Promise<void> {
   try {
-    ;(await cellOn(editorId, connectionId))?.writeIndexOperationsWhenReady(schema, table, index)
+    ;(await cellOn(editorId, connectionId))?.writeIndexOperationsWhenReady(namespace, table, index)
   } catch (failure) {
     report(failure)
   }
 }
 
 /**
- * Makes a database chosen in the navigator of an editor the current database
- * of its session (like `USE`). A database of another source first gives this
- * connection to the editor. A session that opens for it (other source, or
- * closed session) opens on this database at once: the navigator never shows
- * the connection's database in between.
+ * Makes a namespace chosen in the navigator of an editor the current one of
+ * its session (like `USE`): a database, a catalog (its default schema) or a
+ * schema. A namespace of another source first gives this connection to the
+ * editor. A session that opens for it (other source, or closed session)
+ * opens on this namespace at once: the navigator never shows the
+ * connection's namespace in between.
  *
  * @param editorId Id of the editor.
- * @param connectionId Id of the database's connection.
- * @param schema Name of the database.
+ * @param connectionId Id of the namespace's connection.
+ * @param namespace Path of the namespace.
  */
-async function useDatabase(editorId: number, connectionId: number, schema: string): Promise<void> {
+async function useDatabase(
+  editorId: number,
+  connectionId: number,
+  namespace: Namespace,
+): Promise<void> {
   try {
-    if ((await connectEditor(editorId, connectionId, schema)) === 'keeps') {
-      views.get(editorId)?.changeDatabaseWhenReady(schema)
+    if ((await connectEditor(editorId, connectionId, namespace)) === 'keeps') {
+      views.get(editorId)?.changeNamespaceWhenReady(namespace)
     }
   } catch (failure) {
     report(failure)
@@ -540,20 +572,21 @@ function selectSource(editorId: number, connectionId: number): void {
                     :editor-id="editor.id"
                     :active="editor.id === editors.activeId"
                     :selected-id="editor.connectionId"
-                    :current-database="databaseOf(editor)"
+                    :current-namespace="namespaceOf(editor)"
                     :session-databases="sessionDatabasesOf(editor)"
                     :session-status="statusOf(editor)"
                     @open-table="
-                      (connectionId, schema, table) =>
-                        openTable(editor.id, connectionId, schema, table)
+                      (connectionId, namespace, table) =>
+                        openTable(editor.id, connectionId, namespace, table)
                     "
+                    @open-file="(connectionId, file) => openFile(editor.id, connectionId, file)"
                     @index-operations="
-                      (connectionId, schema, table, index) =>
-                        writeIndexOperations(editor.id, connectionId, schema, table, index)
+                      (connectionId, namespace, table, index) =>
+                        writeIndexOperations(editor.id, connectionId, namespace, table, index)
                     "
                     @select="(connectionId) => selectSource(editor.id, connectionId)"
                     @use-database="
-                      (connectionId, schema) => useDatabase(editor.id, connectionId, schema)
+                      (connectionId, namespace) => useDatabase(editor.id, connectionId, namespace)
                     "
                     @disconnect="disconnect(editor.id)"
                     @attach="
@@ -600,10 +633,10 @@ function selectSource(editorId: number, connectionId: number): void {
                   :editor-id="editor.id"
                   :active="editor.id === editors.activeId"
                   :connection="connectionOf(editor.connectionId)!"
-                  :opening-database="openingDatabases[editor.id]"
+                  :opening-namespace="openingNamespaces[editor.id]"
                   :sql="editor.sql"
                   @update:sql="(sql) => editors.setSql(editor.id, sql)"
-                  @database="(database) => (databases[editor.id] = database)"
+                  @namespace="(namespace) => (namespaces[editor.id] = namespace)"
                   @status="(status) => followStatus(editor.id, status)"
                   @transaction="(open) => (editors.transactions[editor.id] = open)"
                   @databases="(list) => (sessionDatabases[editor.id] = list)"

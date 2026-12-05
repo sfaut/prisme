@@ -5,7 +5,7 @@ import { indexOperations, versionAtLeast } from '../indexOperations'
 /**
  * Index `idx` of the table `shop`.`orders`.
  */
-const INDEX = { schema: 'shop', table: 'orders', name: 'idx' }
+const INDEX = { namespace: ['shop'], table: 'orders', name: 'idx' }
 
 /**
  * Server of the given flavor and version, without `ANSI_QUOTES`.
@@ -80,6 +80,17 @@ describe('operations on an index', () => {
     )
   })
 
+  it('qualifies the table and the index of DuckDB by their catalog and schema', () => {
+    const duckdb = { flavor: 'duckdb' as const, version: '2.0.1', ansiQuotes: true }
+    expect(indexOperations({ ...INDEX, namespace: ['shop', 'main'] }, duckdb, ';')).toBe(
+      [
+        '-- CREATE UNIQUE INDEX new_index_name ON "shop"."main"."orders" (column_name /* , ... */);',
+        '-- CREATE INDEX new_index_name ON "shop"."main"."orders" (column_name /* , ... */);',
+        '-- DROP INDEX "shop"."main"."idx";',
+      ].join('\n'),
+    )
+  })
+
   it('never drops the primary key nor an index of a constraint in SQLite', () => {
     const primary = indexOperations({ ...INDEX, name: 'PRIMARY' }, SQLITE, ';')
     expect(primary.split('\n')).toHaveLength(2)
@@ -89,7 +100,7 @@ describe('operations on an index', () => {
 
   it('ends each statement with the separator in force, names quoted as the session wants', () => {
     const block = indexOperations(
-      { schema: 'a"b', table: 't', name: 'i' },
+      { namespace: ['a"b'], table: 't', name: 'i' },
       { flavor: 'mysql', version: '8.0.36', ansiQuotes: true },
       '//',
     )

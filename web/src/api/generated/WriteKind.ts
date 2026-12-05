@@ -26,4 +26,10 @@ export type WriteKind =
   | "alter_event"
   | "drop_event"
   | "attach"
-  | "maintenance";
+  | "maintenance"
+  | "call"
+  | "schemas"
+  | "file_write"
+  | "extensions"
+  | "persistent_secrets"
+  | "security_settings";

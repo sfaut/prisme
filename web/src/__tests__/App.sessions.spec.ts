@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, onMounted } from 'vue'
+import { defineComponent, h, onMounted, type PropType } from 'vue'
 
 import { mount } from '@vue/test-utils'
 import App from '../App.vue'
@@ -68,29 +68,29 @@ vi.mock('@/api/editors', () => ({
 }))
 
 /**
- * Database each mounted cell opens its session on (each mount opens one),
+ * Namespace each mounted cell opens its session on (each mount opens one),
  * `null` for that of the connection.
  */
-let openings: (string | null)[] = []
+let openings: (string[] | null)[] = []
 
 /**
- * Databases changed by `USE` on an open session.
+ * Namespaces changed by `USE` on an open session.
  */
-let changes: string[] = []
+let changes: string[][] = []
 
 /**
  * Cell whose session ends closed, as after "Déconnecter".
  */
 const ClosedCell = defineComponent({
-  props: { openingDatabase: { type: String, default: null } },
+  props: { openingNamespace: { type: Array as PropType<string[]>, default: null } },
   emits: ['status', 'database'],
   setup(props, { emit, expose }) {
     onMounted(() => {
-      openings.push(props.openingDatabase)
+      openings.push(props.openingNamespace)
       emit('status', 'closed')
     })
     expose({
-      changeDatabaseWhenReady: (database: string) => changes.push(database),
+      changeNamespaceWhenReady: (namespace: string[]) => changes.push(namespace),
       showTableWhenReady: () => {},
     })
     return () => null
@@ -136,7 +136,7 @@ const Navigator = defineComponent({
     return () => [
       h('button', { id: 'select', onClick: () => emit('select', 1) }),
       h('button', { id: 'select-other', onClick: () => emit('select', 2) }),
-      h('button', { id: 'use', onClick: () => emit('use-database', 1, 'shop') }),
+      h('button', { id: 'use', onClick: () => emit('use-database', 1, ['shop']) }),
       h('button', { id: 'disconnect', onClick: () => emit('disconnect') }),
     ]
   },
@@ -164,7 +164,7 @@ describe('App, closed session', () => {
 
     // The source chosen again reopens on the database of the connection.
     await wrapper.find('#select').trigger('click')
-    await vi.waitFor(() => expect(openings).toEqual([null, 'ventes']))
+    await vi.waitFor(() => expect(openings).toEqual([null, ['ventes']]))
     wrapper.unmount()
   })
 
@@ -176,12 +176,12 @@ describe('App, closed session', () => {
     await vi.waitFor(() => expect(openings).toEqual([null]))
 
     await wrapper.find('#use').trigger('click')
-    await vi.waitFor(() => expect(openings).toEqual([null, 'shop']))
+    await vi.waitFor(() => expect(openings).toEqual([null, ['shop']]))
     expect(changes).toEqual([])
 
     // Forgotten once used: the next opening is on the connection's database.
     await wrapper.find('#select').trigger('click')
-    await vi.waitFor(() => expect(openings).toEqual([null, 'shop', 'ventes']))
+    await vi.waitFor(() => expect(openings).toEqual([null, ['shop'], ['ventes']]))
     wrapper.unmount()
   })
 })

@@ -1,6 +1,6 @@
 <!--
   Result of the test of a source held in files, database by database, at
-  the "Vérification" step of a creation: each database with its schema, the
+  the "Vérification" step of a creation: each database with its alias, the
   protocol and the location of its file, then its state (`databaseCheck.ts`)
   and the fixes it offers. "Le créer" turns a missing file into a new one,
   created empty at saving; "L’ouvrir tel quel" turns a new file that exists
@@ -27,6 +27,7 @@ import { type DatabaseFix, checkOf, stateOf } from './databaseCheck'
 
 import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 
 const props = defineProps<{
@@ -65,9 +66,11 @@ const FIXES = {
  * of its location.
  */
 const rows = computed(() =>
-  form.value.databases.map((database) => ({
+  form.value.databases.map((database, index) => ({
     database,
-    check: checkOf(database, stateOf(props.states, database.schema)),
+    // Its name in the session: the main one named by its engine.
+    name: stateOf(props.states, index)?.alias ?? database.alias,
+    check: checkOf(database, index === 0, stateOf(props.states, index)),
     scheme: database.origin === 'memory' ? 'memory' : schemeOf(database.location),
   })),
 )
@@ -91,8 +94,8 @@ function apply(index: number, fix: DatabaseFix): void {
 <template>
   <ui-setting-list title="Bases">
     <div
-      v-for="({ database, check, scheme }, index) in rows"
-      :key="`${index}-${database.schema}`"
+      v-for="({ database, name, check, scheme }, index) in rows"
+      :key="`${index}-${database.alias}`"
       class="flex items-start gap-3 px-4 py-3"
     >
       <component
@@ -103,7 +106,7 @@ function apply(index: number, fix: DatabaseFix): void {
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <div class="flex min-w-0 items-center gap-2">
-          <span class="font-mono font-medium text-fg-strong">{{ database.schema }}</span>
+          <span class="font-mono font-medium text-fg-strong">{{ name }}</span>
           <connection-scheme-badge v-if="scheme" :scheme="scheme" />
           <span
             v-if="database.origin !== 'memory'"
@@ -112,9 +115,7 @@ function apply(index: number, fix: DatabaseFix): void {
             {{ database.location }}
           </span>
         </div>
-        <p class="text-sm wrap-break-word whitespace-pre-line text-fg-secondary">
-          {{ check.text }}
-        </p>
+        <ui-message :text="check.text" class="text-sm text-fg-secondary" />
       </div>
       <div v-if="check.fixes.length > 0" class="flex shrink-0 items-center gap-2">
         <ui-button

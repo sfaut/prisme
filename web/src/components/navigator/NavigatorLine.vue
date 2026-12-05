@@ -3,7 +3,8 @@
   open, the icon of its level, its label (or the three columns of a column),
   the flavor badge of a source and its "⋮" menu, the button that acts on a
   database (makes it the current one), a table (shows its content) or an
-  index (writes the operations on it), as Ctrl+click does (emits `act`). On
+  index (writes the operations on it) or a file of an allowed folder (reads
+  it), as Ctrl+click does (emits `act`). On
   a source, and on the current database instead of its plug, the button
   closes the session of the active editor (emits `disconnect`), enabled once
   that session is ready on this source. A "Tables" folder of two tables or
@@ -11,14 +12,19 @@
   count (emits `sort-tables`), the one pressed showing the order. When the
   navigator shows the comments (`comments`), the comment of the object
   follows its label and its note, in the room left, cut by an ellipsis when
-  too long. Shared by
+  too long. A sign may follow the label, its tooltip saying why: forbidden
+  on the folder **Fichiers** of a connection that lists no folder, a missing
+  package on a file whose extension is not loaded. Shared by
   the lines of the tree and by the lines pinned at the top of the tree while
   it scrolls (`NavigatorPanel.vue`), which only differ by their container.
 -->
 <script setup lang="ts">
 import {
   ArrowDownWideNarrow,
+  ArrowUp01,
   ArrowUpAZ,
+  Ban,
+  Blocks,
   CalendarClock,
   ChevronDown,
   ChevronRight,
@@ -27,23 +33,32 @@ import {
   DatabaseZap,
   EllipsisVertical,
   Eye,
+  FileBox,
+  FileBraces,
+  FileSpreadsheet,
+  FileText,
   Folder,
   FolderOpen,
   KeyRound,
+  Layers2,
   Link,
   ListOrdered,
   LoaderCircle,
+  PackageX,
+  Parentheses,
   PencilRuler,
   Rows3,
   ScrollText,
   Server,
   SquareFunction,
   Table,
+  Table2,
   Unplug,
   Zap,
 } from '@lucide/vue'
 import { type Component, computed } from 'vue'
 
+import type { FileFormat } from '@/api/generated/FileFormat'
 import { LEVEL_NAMES } from '@/api/namespaceLevels'
 import type { SessionStatus } from '@/api/querySession'
 
@@ -167,6 +182,13 @@ const action = computed(() => {
       tooltip: { title: 'Afficher le contenu', description: 'Par une requête SELECT' },
     }
   }
+  if (props.node.file !== undefined && props.node.file.format !== 'database') {
+    return {
+      icon: Rows3,
+      label: 'Afficher le contenu',
+      tooltip: { title: 'Afficher le contenu', description: 'Par une requête SELECT' },
+    }
+  }
   if (props.node.index !== undefined) {
     return {
       icon: PencilRuler,
@@ -190,12 +212,36 @@ const ENTRY_ICONS: Record<Exclude<EntryKind, 'folder'>, Component> = {
   procedure: ScrollText,
   event: CalendarClock,
   function: SquareFunction,
+  sequence: ArrowUp01,
+  macro: Parentheses,
+  'table-macro': Table2,
+  type: Blocks,
   column: Columns3,
   index: ListOrdered,
   'foreign-key': Link,
   trigger: Zap,
+  file: FileText,
   loading: LoaderCircle,
 }
+
+/**
+ * Icon of a file of an allowed folder, by its format.
+ */
+const FILE_ICONS: Record<FileFormat, Component> = {
+  parquet: FileBox,
+  csv: FileText,
+  json: FileBraces,
+  excel: FileSpreadsheet,
+  database: Database,
+}
+
+/**
+ * Icon and color of the sign after a label, by its kind.
+ */
+const MARKERS = {
+  forbidden: { icon: Ban, color: 'text-error' },
+  missing: { icon: PackageX, color: 'text-warning' },
+} as const
 
 /**
  * Icon of a node, before its label: each level has its own (source,
@@ -217,7 +263,11 @@ function nodeIcon(node: NavigatorNode, expanded: boolean): Component {
       }
       return node.engine === undefined ? Server : ENGINE_TYPES[node.engine].icon
     case 'database':
-      return Database
+      // A schema of a catalog (DuckDB): the catalog carries the database.
+      return node.namespace.length > 1 ? Layers2 : Database
+  }
+  if (node.file !== undefined) {
+    return FILE_ICONS[node.file.format]
   }
   if (node.column?.primaryKey) {
     return KeyRound
@@ -309,6 +359,15 @@ function iconLabel(node: NavigatorNode): string | undefined {
       >
         {{ node.note }}
       </span>
+      <component
+        :is="MARKERS[node.marker.kind].icon"
+        v-if="node.marker"
+        v-tooltip="{ title: node.marker.title, description: node.marker.description }"
+        class="size-4 shrink-0"
+        :class="MARKERS[node.marker.kind].color"
+        :aria-label="node.marker.title"
+        role="img"
+      />
     </span>
     <span
       v-if="comments && node.comment"

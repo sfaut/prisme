@@ -41,4 +41,22 @@ export type LexicalRules = {
    * to a `END` that follows a `;` (SQLite, as `sqlite3_complete` reads it)?
    */
   trigger_bodies: boolean;
+  /**
+   * Do block comments nest, each opening inside a comment needing its own
+   * closing (DuckDB)?
+   */
+  nested_comments: boolean;
+  /**
+   * Do `$$` and `$tag$` quote a string up to the same `$$` or `$tag$`
+   * (DuckDB), its content read as is? A tag starts with a letter or `_`,
+   * as in PostgreSQL; a `$` right after a character of a name opens
+   * nothing (`a$b`, `x$$` are names).
+   */
+  dollar_quoted_strings: boolean;
+  /**
+   * Does an `E` or `e` right before a quote open a string whose backslash
+   * escapes the next character (`E'it\'s'`, DuckDB), the backslash being
+   * an ordinary character of the other strings?
+   */
+  escape_strings: boolean;
 };

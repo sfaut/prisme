@@ -66,6 +66,7 @@ fn main() {
     update_hook();
     literals_of_a_cte();
     index_operations();
+    summary_functions();
 
     std::fs::remove_dir_all(&folder).ok();
 }
@@ -1174,4 +1175,29 @@ fn index_operations() {
                 .collect::<rusqlite::Result<Vec<_>>>()
         }),
     );
+}
+
+/// Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`): those that
+/// the SQLite Prisme ships offers, over 1, 2, 4, 8 and NULL.
+fn summary_functions() {
+    println!("Functions of a summary:");
+    let connection = Connection::open_in_memory().expect("database in memory");
+    let values = "(SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL)";
+    for function in [
+        "COUNT(DISTINCT k)",
+        "COUNT(*) - COUNT(k)",
+        "AVG(k)",
+        "STDDEV_SAMP(k)",
+        "STDDEV(k)",
+        "median(k)",
+        "percentile(k, 25)",
+        "percentile_cont(k, 0.25)",
+        "percentile_disc(k, 0.25)",
+    ] {
+        let sql = format!("SELECT CAST({function} AS TEXT) FROM {values}");
+        report(
+            function,
+            connection.query_row(&sql, [], |row| row.get::<_, Option<String>>(0)),
+        );
+    }
 }

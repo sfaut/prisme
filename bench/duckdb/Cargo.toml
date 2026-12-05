@@ -1,0 +1,23 @@
+# Measures of the DuckDB embedded in Prisme (see src/main.rs): the behaviours
+# of the library that the DuckDB connector will rely on (instances and
+# clones, files, read-only, interruption, transactions, outcomes, text of the
+# values, lexical rules, allowed folders, extensions). Workspace of its own,
+# outside the one of Prisme, with the version and the features of duckdb that
+# Prisme will use (docs/TODO-DUCKDB.md, decision 5), duckdb-neo, the crate of
+# the connector (decision 38, src/neo.rs), plus sqlparser at the version of
+# Prisme, to measure its DuckDB dialect.
+
+[workspace]
+resolver = "3"
+
+[package]
+name = "duckdb-measures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+duckdb = { version = "=1.20001.0", features = ["bundled", "json", "parquet", "bundled-icu"] }
+duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"] }
+sqlparser = "=0.64.0"

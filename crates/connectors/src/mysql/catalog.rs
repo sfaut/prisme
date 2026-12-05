@@ -23,8 +23,6 @@
 //! passed as parameters of prepared statements, never concatenated to the
 //! SQL text.
 
-use std::collections::BTreeMap;
-
 use futures_util::future::BoxFuture;
 use mysql_async::prelude::{FromRow, Queryable};
 
@@ -32,7 +30,7 @@ use super::{Connection, MysqlError};
 use crate::api::{CatalogReader, ConnectorError, Namespace};
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails,
-    TriggerInfo,
+    TableDetailsBuilder, TriggerInfo, indexed_column,
 };
 use crate::sql_log;
 
@@ -255,74 +253,58 @@ fn assemble_details(
     foreign_keys: Vec<ForeignKeyRow>,
     triggers: Vec<TriggerRow>,
 ) -> Vec<TableDetails> {
-    let mut tables: BTreeMap<String, TableDetails> = BTreeMap::new();
+    let mut builder = TableDetailsBuilder::default();
     for (name, column, column_type, is_nullable, key, extra, comment) in columns {
-        table(&mut tables, &name).columns.push(ColumnInfo {
-            name: column,
-            column_type,
-            nullable: is_nullable == "YES",
-            key,
-            // EXTRA can combine several mentions ("auto_increment", "on update...").
-            auto_increment: extra.to_lowercase().contains("auto_increment"),
-            comment,
-        });
+        builder.column(
+            &name,
+            ColumnInfo {
+                name: column,
+                column_type,
+                nullable: is_nullable == "YES",
+                key,
+                // EXTRA can combine several mentions ("auto_increment", "on update...").
+                auto_increment: extra.to_lowercase().contains("auto_increment"),
+                comment,
+            },
+        );
     }
     for (name, index, non_unique, column, comment) in indexes {
-        let column = column.unwrap_or_else(|| "(expression)".to_string());
-        let indexes = &mut table(&mut tables, &name).indexes;
-        match indexes.last_mut() {
-            Some(last) if last.name == index => last.columns.push(column),
-            _ => indexes.push(IndexInfo {
+        builder.index_part(
+            &name,
+            IndexInfo {
                 name: index,
-                columns: vec![column],
+                columns: vec![indexed_column(column)],
                 unique: non_unique == 0,
                 comment,
-            }),
-        }
+            },
+        );
     }
     for (name, constraint, column, referenced_schema, referenced_table, referenced_column) in
         foreign_keys
     {
-        let keys = &mut table(&mut tables, &name).foreign_keys;
-        match keys.last_mut() {
-            Some(last) if last.name == constraint => {
-                last.columns.push(column);
-                last.referenced_columns.push(referenced_column);
-            }
-            _ => keys.push(ForeignKeyInfo {
+        builder.foreign_key_part(
+            &name,
+            ForeignKeyInfo {
                 name: constraint,
                 columns: vec![column],
                 referenced_schema,
                 referenced_table,
                 referenced_columns: vec![referenced_column],
-            }),
-        }
+            },
+        );
     }
     for (name, trigger, timing, event) in triggers {
-        table(&mut tables, &name).triggers.push(TriggerInfo {
-            name: trigger,
-            timing,
-            event,
-            comment: String::new(),
-        });
+        builder.trigger(
+            &name,
+            TriggerInfo {
+                name: trigger,
+                timing,
+                event,
+                comment: String::new(),
+            },
+        );
     }
-
-    let mut tables: Vec<TableDetails> = tables.into_values().collect();
-    for details in &mut tables {
-        // Primary key first, as in SHOW INDEX; the sort is stable.
-        details.indexes.sort_by_key(|index| index.name != "PRIMARY");
-    }
-    tables
-}
-
-/// Returns the details of the table `name`, created empty if they do not exist yet.
-fn table<'a>(tables: &'a mut BTreeMap<String, TableDetails>, name: &str) -> &'a mut TableDetails {
-    tables
-        .entry(name.to_string())
-        .or_insert_with(|| TableDetails {
-            table: name.to_string(),
-            ..TableDetails::default()
-        })
+    builder.build()
 }
 
 /// Translates the `TABLE_TYPE` column of `information_schema.TABLES`.

@@ -514,13 +514,15 @@ export const CASES = [
   {
     key: 'agg.max_nan',
     forms: {
-      shared: "(SELECT MAX(k) FROM (SELECT CAST('NaN' AS DOUBLE PRECISION) AS k UNION ALL SELECT 1e0) AS t)",
+      shared:
+        "(SELECT MAX(k) FROM (SELECT CAST('NaN' AS DOUBLE PRECISION) AS k UNION ALL SELECT 1e0) AS t)",
     },
   },
   {
     key: 'agg.min_nan',
     forms: {
-      shared: "(SELECT MIN(k) FROM (SELECT CAST('NaN' AS DOUBLE PRECISION) AS k UNION ALL SELECT 1e0) AS t)",
+      shared:
+        "(SELECT MIN(k) FROM (SELECT CAST('NaN' AS DOUBLE PRECISION) AS k UNION ALL SELECT 1e0) AS t)",
     },
   },
   {
@@ -551,6 +553,70 @@ export const CASES = [
     forms: {
       shared:
         "(SELECT COUNT(*) FROM (SELECT g FROM (SELECT 'a' AS g, NULL AS v UNION ALL SELECT 'b', 1) AS t GROUP BY g HAVING SUM(v) <> 0) AS r)",
+    },
+  },
+  // Summary of a table (docs/IDEAS-SUMMARY.md), over 1, 2, 4, 8 and NULL
+  {
+    key: 'summary.count_distinct',
+    forms: {
+      shared:
+        '(SELECT COUNT(DISTINCT k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.null_count',
+    forms: {
+      shared:
+        '(SELECT COUNT(*) - COUNT(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.approx_count_distinct',
+    forms: {
+      shared:
+        '(SELECT APPROX_COUNT_DISTINCT(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.stddev_samp',
+    forms: {
+      shared:
+        '(SELECT STDDEV_SAMP(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.stddev_samp_one',
+    forms: { shared: '(SELECT STDDEV_SAMP(k) FROM (SELECT 1 AS k) AS t)' },
+  },
+  {
+    key: 'summary.percentile_cont',
+    forms: {
+      shared:
+        '(SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+      sqlite:
+        '(SELECT percentile_cont(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.percentile_disc',
+    forms: {
+      shared:
+        '(SELECT PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+      sqlite:
+        '(SELECT percentile_disc(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+    },
+  },
+  {
+    key: 'summary.median',
+    forms: {
+      shared:
+        '(SELECT MEDIAN(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      mysql:
+        '(SELECT MEDIAN(k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
     },
   },
   // Lengths
@@ -829,6 +895,79 @@ export const CASES = [
   // Types of the results
   { key: 'type.case_mixed', forms: { shared: "CASE WHEN TRUE THEN 1 ELSE 'a' END" } },
   { key: 'type.power', forms: { shared: 'POWER(2, 3)' } },
+  // Nested values of DuckDB, cast back from their text (the CTE of a result)
+  {
+    key: 'nested.list_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        "CAST(CAST(['a, b', 'it''s', 'x]y', '', NULL, 'NULL'] AS VARCHAR) AS VARCHAR[]) IS NOT DISTINCT FROM ['a, b', 'it''s', 'x]y', '', NULL, 'NULL']",
+    },
+  },
+  {
+    key: 'nested.list_nested_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        'CAST(CAST([[1, 2], [], NULL] AS VARCHAR) AS INTEGER[][]) IS NOT DISTINCT FROM [[1, 2], [], NULL]',
+    },
+  },
+  {
+    key: 'nested.array_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        'CAST(CAST([1, 2]::INTEGER[2] AS VARCHAR) AS INTEGER[2]) IS NOT DISTINCT FROM [1, 2]::INTEGER[2]',
+    },
+  },
+  {
+    key: 'nested.struct_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        "CAST(CAST({'k:': 'v}', 'q''': {'b': [1, 2]}} AS VARCHAR) AS STRUCT(\"k:\" VARCHAR, \"q'\" STRUCT(b INTEGER[]))) IS NOT DISTINCT FROM {'k:': 'v}', 'q''': {'b': [1, 2]}}",
+    },
+  },
+  {
+    key: 'nested.map_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        "CAST(CAST(MAP {'x=y': 'a, b', 'n': 'NULL', 'z': NULL} AS VARCHAR) AS MAP(VARCHAR, VARCHAR)) IS NOT DISTINCT FROM MAP {'x=y': 'a, b', 'n': 'NULL', 'z': NULL}",
+    },
+  },
+  {
+    key: 'nested.blob_list_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        "CAST(CAST([from_hex('00FF61')] AS VARCHAR) AS BLOB[]) IS NOT DISTINCT FROM [from_hex('00FF61')]",
+    },
+  },
+  {
+    key: 'nested.union_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        'CAST(CAST(union_value(i := 2)::UNION(i INTEGER, s VARCHAR) AS VARCHAR) AS UNION(i INTEGER, s VARCHAR)) IS NOT DISTINCT FROM union_value(i := 2)::UNION(i INTEGER, s VARCHAR)',
+    },
+  },
+  {
+    key: 'nested.union_text_numbers',
+    forms: {
+      shared: null,
+      duckdb:
+        'CAST(CAST(union_value(i := 2)::UNION(i INTEGER, j BIGINT) AS VARCHAR) AS UNION(i INTEGER, j BIGINT))',
+    },
+  },
+  {
+    key: 'nested.variant_text_back',
+    forms: {
+      shared: null,
+      duckdb:
+        'CAST(CAST([1, 2]::VARIANT AS VARCHAR) AS VARIANT) IS NOT DISTINCT FROM [1, 2]::VARIANT',
+    },
+  },
 ]
 
 /**

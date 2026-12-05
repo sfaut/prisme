@@ -63,8 +63,13 @@ pub enum Field {
     RemoteMaxMebibytes,
     /// Days after which an unused copy of a remote file is deleted.
     RemoteCacheDays,
-    /// Name of the schema of a database of a source held in files.
-    SchemaName,
+    /// Alias of a database of a source held in files, its name in the
+    /// sessions.
+    Alias,
+    /// Folder the statements of a source held in files reach.
+    AllowedFolder,
+    /// Time zone of the sessions.
+    TimeZone,
 }
 
 impl fmt::Display for Field {
@@ -134,9 +139,9 @@ pub enum ErrorDetail {
         /// Key of the engine.
         engine: String,
     },
-    /// The first database of a source held in files is not that of the
-    /// schema `main`.
-    #[error("databases: the first one must be that of the schema main")]
+    /// A source held in files has no database: its main one, the first,
+    /// is required.
+    #[error("databases: the main one, first, is required")]
     MainDatabaseFirst,
     /// More databases attached to the main one than the engine attaches.
     #[error("databases: {max} attached at most")]
@@ -144,27 +149,52 @@ pub enum ErrorDetail {
         /// Databases attached at most.
         max: u32,
     },
-    /// A name of schema given twice in a connection, whatever its case.
-    #[error("schema {schema}: given twice")]
-    DuplicateSchema {
-        /// Name given twice.
-        schema: String,
+    /// An alias given twice in a connection, as its engine compares them.
+    #[error("alias {alias}: given twice")]
+    DuplicateAlias {
+        /// Alias given twice.
+        alias: String,
     },
-    /// A name of schema the engine keeps for itself: `temp`, or `main` for
-    /// an attached database.
-    #[error("schema {schema}: reserved by the engine")]
-    ReservedSchema {
-        /// Name refused.
-        schema: String,
+    /// An alias the engine keeps for itself (`FilesRules`): that of the main
+    /// database for an attached one, or a reserved name.
+    #[error("alias {alias}: reserved by the engine")]
+    ReservedAlias {
+        /// Alias refused.
+        alias: String,
     },
     /// The location of a database refused, or where an empty database could
     /// not be created.
-    #[error("schema {schema}: {error}")]
+    #[error("alias {alias}: {error}")]
     Location {
-        /// Schema of the database.
-        schema: String,
+        /// Alias of the database.
+        alias: String,
         /// Why the location is refused.
         error: LocationError,
+    },
+    /// A database to import that is not remote: only a copy of a web file
+    /// is imported into a local file.
+    #[error("alias {alias}: not a remote database")]
+    NotRemote {
+        /// Alias of the database.
+        alias: String,
+    },
+    /// A time zone that is no name of the IANA database.
+    #[error("time_zone: \"{value}\" is no name of a time zone")]
+    InvalidTimeZone {
+        /// Time zone refused.
+        value: String,
+    },
+    /// An allowed folder given by a relative path.
+    #[error("allowed folder {folder}: an absolute path is expected")]
+    RelativeFolder {
+        /// Folder refused.
+        folder: String,
+    },
+    /// An allowed folder given twice in a connection.
+    #[error("allowed folder {folder}: given twice")]
+    DuplicateFolder {
+        /// Folder given twice.
+        folder: String,
     },
     /// A query of `init_sql` is not understood by Prisme.
     #[error("init_sql: \"{statement}\": query not understood by Prisme")]
@@ -322,6 +352,28 @@ pub enum ErrorDetail {
     ExportFile {
         /// Message of the system.
         cause: String,
+    },
+    /// A path of the files of the navigator outside the allowed folders of
+    /// its connection, or on a connection that lists none (switch off).
+    #[error("path {path}: outside the allowed folders of the connection")]
+    OutsideAllowedFolders {
+        /// Path refused.
+        path: String,
+    },
+    /// A folder of the files of the navigator that cannot be read.
+    #[error("folder {path}: {cause}")]
+    FolderUnreadable {
+        /// Path of the folder.
+        path: String,
+        /// Message of the system.
+        cause: String,
+    },
+    /// A file whose columns are asked, of a format its engine does not read
+    /// as a table (a database, which it attaches).
+    #[error("file {path}: not read by the engine of the connection")]
+    FileNotRead {
+        /// Path of the file.
+        path: String,
     },
     /// The file of an export is no longer in the exports folder.
     #[error("export file missing from the exports folder: {file}")]

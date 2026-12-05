@@ -1,7 +1,9 @@
 //! Columns and cells of a result, whatever the engine: the family and the
 //! native name of a column's type, the column of a table it reads, and the
 //! text of its cells. Each connector describes its columns in these terms
-//! (`mysql::column_type` for MySQL and MariaDB).
+//! (`mysql::values` for MySQL and MariaDB), aligns them by their family
+//! (`TypeFamily::is_right_aligned`), and writes binary data alike
+//! (`hex`, `text_or_hex`).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -18,7 +20,9 @@ pub type Cell = Option<String>;
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub enum TypeFamily {
-    /// `TINYINT` to `BIGINT`.
+    /// `BOOLEAN` (DuckDB).
+    Boolean,
+    /// `TINYINT` to `BIGINT`, `HUGEINT` and `BIGNUM` of DuckDB.
     Integer,
     /// `DECIMAL`.
     Decimal,
@@ -46,8 +50,57 @@ pub enum TypeFamily {
     Set,
     /// `GEOMETRY` and its derivatives.
     Geometry,
+    /// `UUID` (DuckDB).
+    Uuid,
+    /// `INTERVAL` (DuckDB).
+    Interval,
+    /// `LIST` and `ARRAY` (DuckDB): `[1, 2]`.
+    List,
+    /// `STRUCT` (DuckDB): `{'a': 1}`.
+    Struct,
+    /// `MAP` (DuckDB): `{k=1}`.
+    Map,
+    /// `UNION` (DuckDB).
+    Union,
+    /// `VARIANT` (DuckDB 2.0): a value of any type.
+    Variant,
     /// Other type, or `NULL` (column of a `NULL` expression).
     Other,
+}
+
+impl TypeFamily {
+    /// Are the values of the family right-aligned in the grid: numbers,
+    /// dates and times?
+    pub fn is_right_aligned(self) -> bool {
+        matches!(
+            self,
+            Self::Integer
+                | Self::Decimal
+                | Self::Float
+                | Self::Date
+                | Self::Time
+                | Self::Datetime
+                | Self::Year
+                | Self::Interval
+        )
+    }
+}
+
+/// Bytes as Prisme shows binary data, in uppercase hexadecimal after `0x`,
+/// as MySQL writes its binary literals.
+pub fn hex(bytes: &[u8]) -> String {
+    let mut text = String::with_capacity(2 + 2 * bytes.len());
+    text.push_str("0x");
+    for byte in bytes {
+        text.push_str(&format!("{byte:02X}"));
+    }
+    text
+}
+
+/// Text of bytes an engine gives as text: as it is when it is UTF-8, else
+/// in hexadecimal (`hex`), as binary data.
+pub fn text_or_hex(bytes: Vec<u8>) -> String {
+    String::from_utf8(bytes).unwrap_or_else(|error| hex(error.as_bytes()))
 }
 
 /// Type of a result column: its family and its native name, and the column
@@ -82,4 +135,40 @@ pub struct ColumnOrigin {
     /// Does the column belong to the primary key of its table? The values of
     /// the result can still repeat, through a join.
     pub primary_key: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn aligns_numbers_dates_and_times_to_the_right() {
+        for family in [
+            TypeFamily::Integer,
+            TypeFamily::Decimal,
+            TypeFamily::Float,
+            TypeFamily::Date,
+            TypeFamily::Time,
+            TypeFamily::Datetime,
+            TypeFamily::Year,
+        ] {
+            assert!(family.is_right_aligned(), "{family:?}");
+        }
+        for family in [
+            TypeFamily::Text,
+            TypeFamily::Binary,
+            TypeFamily::Bit,
+            TypeFamily::Other,
+        ] {
+            assert!(!family.is_right_aligned(), "{family:?}");
+        }
+    }
+
+    #[test]
+    fn writes_binary_data_in_hexadecimal() {
+        assert_eq!(hex(&[0x00, 0xFF, 0x1A]), "0x00FF1A");
+        assert_eq!(hex(&[]), "0x");
+        assert_eq!(text_or_hex("clé €".as_bytes().to_vec()), "clé €");
+        assert_eq!(text_or_hex(vec![0xFF, 0x00]), "0xFF00");
+    }
 }

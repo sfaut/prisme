@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { describe as describeError, locationMessage } from '../messages'
+import { describe as describeError, locationMessage, messageParts, quoted } from '../messages'
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -97,6 +97,19 @@ describe('messages of the errors', () => {
         cause: { source: 'engine', code: '1', name: 'SQLITE_ERROR', message: 'no such table: t' },
       }),
     ).toBe('SQLite a répondu (SQLITE_ERROR, code 1) :\n\nno such table: t')
+    // DuckDB names its type; its code, a name of its C interface, repeats it.
+    expect(
+      describeError({
+        code: 'query_failed',
+        flavor: 'duckdb',
+        cause: {
+          source: 'engine',
+          code: 'DatabaseCatalog',
+          name: 'Catalog Error',
+          message: 'Table with name t does not exist!',
+        },
+      }),
+    ).toBe('DuckDB a répondu (Catalog Error) :\n\nTable with name t does not exist!')
     expect(
       describeError({
         code: 'query_failed',
@@ -107,29 +120,27 @@ describe('messages of the errors', () => {
   })
 
   it('tells what is wrong with the databases of a connection held in files', () => {
-    expect(describeError({ code: 'main_database_first' })).toBe(
-      'La première base est la base principale, de schéma « main ».',
-    )
+    expect(describeError({ code: 'main_database_first' })).toBe('La base principale est requise.')
     expect(describeError({ code: 'too_many_databases', max: 10 })).toBe(
       '10 bases attachées au plus, en plus de la base principale.',
     )
-    expect(describeError({ code: 'duplicate_schema', schema: 'Ventes' })).toBe(
+    expect(describeError({ code: 'duplicate_alias', alias: 'Ventes' })).toBe(
       'Le schéma « Ventes » est donné deux fois (sans tenir compte de la casse).',
     )
-    expect(describeError({ code: 'reserved_schema', schema: 'temp' })).toBe(
+    expect(describeError({ code: 'reserved_alias', alias: 'temp' })).toBe(
       'Le schéma « temp » est réservé par le moteur : choisir un autre nom.',
     )
     expect(
       describeError({
         code: 'location',
-        schema: 'ventes',
+        alias: 'ventes',
         error: { code: 'already_exists', address: '/srv/v.db' },
       }),
     ).toBe(
       `Schéma « ventes » : ${locationMessage({ code: 'already_exists', address: '/srv/v.db' })}`,
     )
     expect(
-      describeError({ code: 'field_length', field: 'schema_name', min: 1, max: 64, length: 0 }),
+      describeError({ code: 'field_length', field: 'alias', min: 1, max: 64, length: 0 }),
     ).toBe('Schéma : entre 1 et 64 caractères, 0 reçus.')
   })
 
@@ -171,5 +182,38 @@ describe('messages of the errors', () => {
         },
       }),
     ).toBe('https://example.com/v.db est injoignable :\n\n404 Not Found')
+  })
+})
+
+describe('parts of a message', () => {
+  it('tells the sentences of Prisme, the author of a quote and its text', () => {
+    const message = describeError({
+      code: 'query_failed',
+      flavor: 'duckdb',
+      cause: {
+        source: 'engine',
+        code: 'DatabaseCatalog',
+        name: 'Catalog Error',
+        message:
+          'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+      },
+    })
+    expect(messageParts(message)).toEqual({
+      lead: '',
+      quote: {
+        author: 'DuckDB a répondu (Catalog Error)',
+        // The spaces of the engine kept, the caret under its word.
+        text: 'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+      },
+    })
+    expect(messageParts(quoted('Le système a signalé', 'denied')).quote?.author).toBe(
+      'Le système a signalé',
+    )
+    const withLead = `Prisme refuse.\n\nAutre phrase.\n\n${quoted('Le pilote a signalé', 'x : y')}`
+    expect(messageParts(withLead)).toEqual({
+      lead: 'Prisme refuse.\n\nAutre phrase.',
+      quote: { author: 'Le pilote a signalé', text: 'x : y' },
+    })
+    expect(messageParts('Fichier exporté.')).toEqual({ lead: 'Fichier exporté.', quote: null })
   })
 })

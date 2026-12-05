@@ -54,7 +54,7 @@ pub async fn purge_regularly(state: AppState) {
         let Ok(retentions) = reading.await else {
             continue;
         };
-        let deleted = purge(&state.locations(), &retentions).await;
+        let deleted = purge(&state.sources().locations, &retentions).await;
         if deleted > 0 {
             tracing::debug!("remote cache: {deleted} files unused purged");
         }

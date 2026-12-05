@@ -221,6 +221,7 @@ fn info_of(row: &Row<'_>) -> rusqlite::Result<ExportInfo> {
         rows: row.get::<_, i64>(5)?.unsigned_abs(),
         bytes: row.get::<_, i64>(6)?.unsigned_abs(),
         expected_rows: (expected_rows > 0).then_some(expected_rows),
+        engine_progress: None,
         created_at: row.get(8)?,
         ended_at: (!ended_at.is_empty()).then_some(ended_at),
         error,

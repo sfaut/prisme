@@ -1,15 +1,26 @@
 <!--
-  Settings of a source held in files (SQLite), on a single page, in lists of
+  Settings of a source held in files, on a single page, in lists of
   settings by subject: Général (name), Base principale (its origin and its
-  location), Bases attachées (zero to ten), Session (queries run on
-  connection, keep-alive delay), Navigateur (schema `temp`). Shown by the
-  connections manager for a saved connection and for the settings step of a
-  creation.
+  location), Bases attachées (up to the most its engine attaches), Session
+  (queries run on connection, keep-alive delay, statistics where the engine
+  has them), Navigateur (system schemas). Shown by the connections manager
+  for a saved connection and for the settings step of a creation. The rules
+  of the databases come from the capabilities of the engine (`FilesRules`,
+  `GET /api/engines`), the texts that name its own statements from the
+  kind of source of the engine (`ENGINE_TYPES`, `ConnectionTexts`).
 
-  The main database (schema `main`) comes from an existing file, a new file
+  The main database (named by its engine) comes from an existing file, a new file
   created empty when the connection is saved, or memory: empty at each
-  session, lost when it closes. Each attached database has its schema, its
+  session, lost when it closes. Each attached database has its alias, its
   origin and its location; every one attaches at each opening of a session.
+  Accès aux fichiers (the switch of the allowed folders and their list)
+  limits the statements that reach files to those folders and to the files
+  of the databases; the engine says which statements in its texts
+  (`ConnectionTexts.filesAccess`).
+  A remote database of the saved connection, its location unchanged, has
+  "Importer…" (`importable`), which emits `import`: the manager asks for a
+  local file, which becomes its location (`docs/TODO-DUCKDB.md`, decision
+  35).
   An attached database of the saved connection that is removed stays struck
   through, its file left on the disk, and "Rétablir" brings it back until
   saving; one added since goes at once.
@@ -25,23 +36,33 @@
   whose message the manager shows.
 -->
 <script setup lang="ts">
-import { FileCheck, FilePlus, MemoryStick, Plus, Trash2, Undo2 } from '@lucide/vue'
+import {
+  HardDriveDownload,
+  FileCheck,
+  FilePlus,
+  FolderPlus,
+  MemoryStick,
+  Plus,
+  TriangleAlert,
+  Trash2,
+  Undo2,
+} from '@lucide/vue'
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { type Component, computed, onMounted, ref, useId } from 'vue'
 
 import { fetchEngines } from '@/api/engines'
+import { filesRulesOf } from '@/api/filesRules'
 import type { EngineInfo } from '@/api/generated/EngineInfo'
 
 import {
-  ATTACHED_MAX,
   type ConnectionForm,
   type DatabaseInput,
   type DatabaseOrigin,
   LENGTHS,
-  MAIN_SCHEMA,
   SESSION_TIMEOUT_MAX,
   schemeOf,
 } from './connectionForm'
+import { ENGINE_TYPES } from './sourceTypes'
 
 import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -56,6 +77,28 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
  * Input, changed in place.
  */
 const form = defineModel<ConnectionForm>('form', { required: true })
+
+const props = withDefaults(
+  defineProps<{
+    /**
+     * Positions of the remote databases of the saved connection, their
+     * location unchanged, that can be imported into a local file.
+     */
+    importable?: number[]
+    /**
+     * Position of the database being imported, `null` if none.
+     */
+    importing?: number | null
+  }>(),
+  { importable: () => [], importing: null },
+)
+
+const emit = defineEmits<{
+  /**
+   * The user asks to import the database at `position` into a local file.
+   */
+  import: [position: number]
+}>()
 
 /**
  * Prefix of the ids of the fields, that their names label.
@@ -111,7 +154,7 @@ const LOCATION_DESCRIPTIONS: Record<Exclude<DatabaseOrigin, 'memory'>, string> =
 
 /**
  * Engines of Prisme, `null` until read: the field of the queries run on
- * connection then names no setting.
+ * connection then names no setting, and no database can be attached yet.
  */
 const engines = ref<EngineInfo[] | null>(null)
 
@@ -124,14 +167,37 @@ onMounted(async () => {
 })
 
 /**
+ * Rules of the databases of the engine, `null` until read.
+ */
+const rules = computed(() => filesRulesOf(engines.value, form.value.engine))
+
+/**
+ * Databases the engine attaches to the main one at most, none until read,
+ * `null` for an engine without limit.
+ */
+const attachedMax = computed(() => (rules.value === null ? 0 : rules.value.attached_max))
+
+/**
+ * Can one more database be attached, `kept` being attached?
+ */
+function roomFor(kept: number): boolean {
+  return attachedMax.value === null || kept < attachedMax.value
+}
+
+/**
+ * Texts of the form that name the statements of the engine.
+ */
+const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
+
+/**
  * Description of the field of the queries run on connection: the settings
  * of the connection its engine lets them change.
  */
 const initDescription = computed(() => {
   const settings =
-    engines.value?.find((engine) => engine.engine === form.value.engine)?.capabilities
+    engines.value?.find((info) => info.engine === form.value.engine)?.capabilities
       .session_settings ?? []
-  const base = 'Pragmas exécutés à l’ouverture de chaque connexion, séparés par des « ; ».'
+  const base = texts.value.initDescription
   return settings.length === 0
     ? base
     : `${base} Seuls ceux-ci sont permis : ${settings.join(', ')}.`
@@ -157,7 +223,7 @@ const kept = computed(() => attached.value.filter((database) => !database.remove
  */
 function attach(): void {
   form.value.databases.push({
-    schema: '',
+    alias: '',
     origin: 'existing',
     location: '',
     saved: false,
@@ -206,6 +272,32 @@ function removedText(database: DatabaseInput): string {
 }
 
 /**
+ * Adds an allowed folder, empty.
+ */
+function addFolder(): void {
+  form.value.allowed_folders.push('')
+}
+
+/**
+ * Changes the allowed folder at `index`.
+ *
+ * @param index Rank of the folder.
+ * @param value Folder typed.
+ */
+function setFolder(index: number, value: string | number): void {
+  form.value.allowed_folders[index] = String(value)
+}
+
+/**
+ * Removes the allowed folder at `index`.
+ *
+ * @param index Rank of the folder.
+ */
+function removeFolder(index: number): void {
+  form.value.allowed_folders.splice(index, 1)
+}
+
+/**
  * Brings back an attached database removed.
  *
  * @param index Rank of the database among the attached ones.
@@ -233,11 +325,7 @@ function restore(index: number): void {
   </ui-setting-list>
 
   <ui-setting-list title="Base principale">
-    <ui-setting-row
-      label="Origine"
-      :description="`Sous le schéma ${MAIN_SCHEMA}, où se crée une table écrite sans schéma.`"
-      stacked
-    >
+    <ui-setting-row label="Origine" description="Où se crée une table écrite sans schéma." stacked>
       <radio-group-root
         v-model="main.origin"
         orientation="horizontal"
@@ -270,13 +358,22 @@ function restore(index: number): void {
           :id="`${id}-main`"
           v-model="main.location"
           :maxlength="LENGTHS.location"
-          placeholder="D:\data\ventes.db"
+          :placeholder="texts.locationPlaceholder ?? ''"
           spellcheck="false"
           class="min-w-0 flex-1"
         />
         <connection-scheme-badge
           v-if="schemeOf(main.location)"
           :scheme="schemeOf(main.location)!"
+        />
+        <ui-button
+          v-if="props.importable.includes(0)"
+          :icon="HardDriveDownload"
+          label="Importer…"
+          small
+          :loading="props.importing === 0"
+          :disabled="props.importing !== null"
+          @click="emit('import', 0)"
         />
       </div>
     </ui-setting-row>
@@ -292,7 +389,7 @@ function restore(index: number): void {
         <div v-if="database.removed" class="flex items-center gap-3 px-4 py-3">
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <div class="flex min-w-0 items-center gap-2 text-fg-secondary">
-              <span class="font-mono line-through">{{ database.schema }}</span>
+              <span class="font-mono line-through">{{ database.alias }}</span>
               <connection-scheme-badge
                 v-if="schemeOfInput(database)"
                 :scheme="schemeOfInput(database)!"
@@ -310,14 +407,14 @@ function restore(index: number): void {
             :icon="Undo2"
             label="Rétablir"
             small
-            :disabled="kept >= ATTACHED_MAX"
+            :disabled="!roomFor(kept)"
             @click="restore(index)"
           />
         </div>
         <div v-else class="flex items-center gap-3 px-4 py-3">
           <ui-input
-            v-model="database.schema"
-            :maxlength="LENGTHS.schema"
+            v-model="database.alias"
+            :maxlength="LENGTHS.alias"
             placeholder="schéma"
             spellcheck="false"
             :aria-label="`Schéma de la base attachée ${index + 1}`"
@@ -347,9 +444,18 @@ function restore(index: number): void {
             :scheme="schemeOf(database.location)!"
           />
           <ui-button
+            v-if="props.importable.includes(index + 1)"
+            :icon="HardDriveDownload"
+            label="Importer…"
+            small
+            :loading="props.importing === index + 1"
+            :disabled="props.importing !== null"
+            @click="emit('import', index + 1)"
+          />
+          <ui-button
             :icon="Trash2"
             variant="ghost"
-            :aria-label="`Retirer la base attachée ${database.schema || index + 1}`"
+            :aria-label="`Retirer la base attachée ${database.alias || index + 1}`"
             @click="remove(index)"
           />
         </div>
@@ -359,11 +465,61 @@ function restore(index: number): void {
       <ui-button
         :icon="Plus"
         label="Attacher une base"
-        :disabled="kept >= ATTACHED_MAX"
+        :disabled="!roomFor(kept)"
         @click="attach"
       />
       <span class="text-sm text-fg-secondary">
-        Chacune s’attache à chaque session ; {{ ATTACHED_MAX }} au plus.
+        Chacune s’attache à chaque session<template v-if="attachedMax !== null">
+          ; {{ attachedMax }} au plus</template
+        >.
+      </span>
+    </div>
+  </div>
+
+  <div v-if="texts.filesAccess" class="flex flex-col gap-3">
+    <ui-setting-list title="Accès aux fichiers">
+      <ui-setting-row
+        label="Dossiers autorisés"
+        :description="texts.filesAccess"
+        :for="`${id}-allowed`"
+      >
+        <ui-switch :id="`${id}-allowed`" v-model="form.allowed_folders_only" />
+      </ui-setting-row>
+      <template v-if="form.allowed_folders_only">
+        <p v-if="form.allowed_folders.length === 0" class="px-4 py-3 text-sm text-fg-secondary">
+          Aucun dossier : les requêtes n’atteignent que les bases de la connexion.
+        </p>
+        <div
+          v-for="(folder, index) in form.allowed_folders"
+          :key="index"
+          class="flex items-center gap-3 px-4 py-3"
+        >
+          <ui-input
+            :model-value="folder"
+            :maxlength="LENGTHS.folder"
+            placeholder="D:\data\imports"
+            spellcheck="false"
+            :aria-label="`Dossier autorisé ${index + 1}`"
+            class="min-w-0 flex-1"
+            @update:model-value="(value) => setFolder(index, value)"
+          />
+          <ui-button
+            :icon="Trash2"
+            variant="ghost"
+            :aria-label="`Retirer le dossier autorisé ${index + 1}`"
+            @click="removeFolder(index)"
+          />
+        </div>
+      </template>
+      <p v-else class="flex items-center gap-3 px-4 py-3 text-sm text-fg-secondary">
+        <triangle-alert class="size-5 shrink-0 text-warning" aria-hidden="true" />
+        Les requêtes atteignent tout fichier que le serveur de Prisme peut lire.
+      </p>
+    </ui-setting-list>
+    <div v-if="form.allowed_folders_only" class="flex items-center gap-3">
+      <ui-button :icon="FolderPlus" label="Ajouter un dossier" @click="addFolder" />
+      <span class="text-sm text-fg-secondary">
+        Chemin absolu sur la machine du serveur de Prisme, sous-dossiers compris.
       </span>
     </div>
   </div>
@@ -380,7 +536,7 @@ function restore(index: number): void {
         v-model="form.init_sql"
         :maxlength="LENGTHS.initSql"
         rows="3"
-        placeholder="PRAGMA foreign_keys = ON;"
+        :placeholder="texts.initPlaceholder"
         class="w-full"
       />
     </ui-setting-row>
@@ -401,8 +557,9 @@ function restore(index: number): void {
       <span class="text-fg-secondary">min</span>
     </ui-setting-row>
     <ui-setting-row
+      v-if="rules?.statistics && texts.statistics"
       label="Mettre à jour les statistiques"
-      description="À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes."
+      :description="texts.statistics"
       :for="`${id}-optimize`"
     >
       <ui-switch :id="`${id}-optimize`" v-model="form.optimize" />
@@ -412,7 +569,7 @@ function restore(index: number): void {
   <ui-setting-list title="Navigateur">
     <ui-setting-row
       label="Afficher le schéma système"
-      description="temp : les tables temporaires de la session."
+      :description="texts.systemNamespaces"
       :for="`${id}-system`"
     >
       <ui-switch :id="`${id}-system`" v-model="form.show_system_schemas" />

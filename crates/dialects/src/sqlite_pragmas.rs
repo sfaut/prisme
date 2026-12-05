@@ -12,6 +12,13 @@
 //! The other settings change the file or the whole library (`journal_mode`,
 //! `user_version`, `writable_schema`...): only read.
 
+use std::ops::ControlFlow;
+
+use sqlparser::ast::visit_relations;
+
+use crate::classify::WriteKind;
+use crate::parse::Parsed;
+
 /// What a pragma does, by the form of its value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PragmaRole {
@@ -134,9 +141,35 @@ pub(crate) fn role(name: &str) -> Option<PragmaRole> {
 /// in lowercase) write in the file? Only `optimize`, of the pragmas that
 /// write, has a table function (measured, `docs/SQL-COMPARISON.md`,
 /// section 6).
-pub(crate) fn function_writes(name: &str) -> bool {
+fn function_writes(name: &str) -> bool {
     name.strip_prefix("pragma_")
         .is_some_and(|pragma| MAINTENANCE_PRAGMAS.contains(&pragma))
+}
+
+/// Kinds of the table functions a statement reads: "Maintenance" for a
+/// pragma that writes in the file (`SELECT * FROM pragma_optimize`).
+pub(crate) fn function_kinds(statement: &Parsed) -> Option<Vec<WriteKind>> {
+    let Parsed::Sql(statement) = statement else {
+        return Some(Vec::new());
+    };
+    let writes = visit_relations(statement, |name| {
+        let writes = name
+            .0
+            .last()
+            .and_then(|part| part.as_ident())
+            .is_some_and(|ident| function_writes(&ident.value.to_ascii_lowercase()));
+        if writes {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    })
+    .is_break();
+    Some(if writes {
+        vec![WriteKind::Maintenance]
+    } else {
+        Vec::new()
+    })
 }
 
 #[cfg(test)]

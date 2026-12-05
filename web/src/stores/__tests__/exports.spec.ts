@@ -56,6 +56,7 @@ function entry(id: number, changes: Partial<ExportInfo> = {}): ExportInfo {
     ended_at: null,
     error: null,
     file_missing: false,
+    engine_progress: null,
     ...changes,
   }
 }

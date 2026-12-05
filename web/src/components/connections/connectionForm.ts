@@ -30,6 +30,7 @@ import type { Scheme } from '@/api/generated/Scheme'
 export const ENGINE_FAMILIES: Record<Engine, NewSettings['family']> = {
   mysql: 'server',
   sqlite: 'files',
+  duckdb: 'files',
 }
 
 /**
@@ -44,9 +45,11 @@ export type DatabaseOrigin = 'existing' | 'new' | 'memory'
  */
 export interface DatabaseInput {
   /**
-   * Name of its schema in the sessions: `main` for the first one.
+   * Its alias in the sessions; that of the first one, the main database,
+   * is given by its engine, empty here: the server names it, and the
+   * "Vérification" step shows that name.
    */
-  schema: string
+  alias: string
   /**
    * Where it comes from.
    */
@@ -82,6 +85,16 @@ export type ConnectionForm = Required<Omit<NewConnection, 'settings'>> &
      * of their query planner when it opens?
      */
     optimize: boolean
+    /**
+     * Do the statements reach only the allowed folders and the files of the
+     * databases (the CSV tables and `ATTACH` of SQLite, the files read and
+     * written by DuckDB)?
+     */
+    allowed_folders_only: boolean
+    /**
+     * Folders the statements reach, absolute paths.
+     */
+    allowed_folders: string[]
   }
 
 /**
@@ -94,19 +107,10 @@ export const LENGTHS = {
   username: 80,
   databaseName: 64,
   initSql: 4000,
-  schema: 64,
+  alias: 64,
   location: 2048,
+  folder: 2048,
 } as const
-
-/**
- * Most databases attached to the main one, as the server checks them.
- */
-export const ATTACHED_MAX = 10
-
-/**
- * Name of the schema of the main database.
- */
-export const MAIN_SCHEMA = 'main'
 
 /**
  * Longest keep-alive delay of a session, in minutes (24 hours).
@@ -115,7 +119,7 @@ export const SESSION_TIMEOUT_MAX = 1440
 
 /**
  * Empty input, with MySQL's default port, and a main database to open from
- * an existing file.
+ * an existing file, which its engine names.
  *
  * @param engine Engine of the connection.
  */
@@ -131,10 +135,10 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     init_sql: '',
     session_timeout_minutes: 5,
     show_system_schemas: true,
-    databases: [
-      { schema: MAIN_SCHEMA, origin: 'existing', location: '', saved: false, removed: false },
-    ],
+    databases: [{ alias: '', origin: 'existing', location: '', saved: false, removed: false }],
     optimize: false,
+    allowed_folders_only: true,
+    allowed_folders: [],
   }
 }
 
@@ -150,11 +154,11 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
   const { host, port, username, database_name } = settings.family === 'server' ? settings : empty
   const databases: DatabaseInput[] =
     settings.family === 'files'
-      ? settings.databases.map(({ schema, location }) =>
+      ? settings.databases.map(({ alias, location }) =>
           location.scheme === 'memory'
-            ? { schema, origin: 'memory', location: '', saved: true, removed: false }
+            ? { alias, origin: 'memory', location: '', saved: true, removed: false }
             : {
-                schema,
+                alias,
                 origin: 'existing',
                 location: location.address,
                 saved: true,
@@ -175,6 +179,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
     show_system_schemas,
     databases,
     optimize: settings.family === 'files' ? settings.optimize : false,
+    allowed_folders_only: settings.family === 'files' ? settings.allowed_folders_only : true,
+    allowed_folders: settings.family === 'files' ? [...settings.allowed_folders] : [],
   }
 }
 
@@ -186,8 +192,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
  */
 function databaseOf(input: DatabaseInput): NewFileDatabase {
   return input.origin === 'memory'
-    ? { schema: input.schema, location: ':memory:' }
-    : { schema: input.schema, location: input.location, create: input.origin === 'new' }
+    ? { alias: input.alias, location: ':memory:' }
+    : { alias: input.alias, location: input.location, create: input.origin === 'new' }
 }
 
 /**
@@ -204,6 +210,8 @@ export function connectionOf(form: ConnectionForm): NewConnection {
           family: 'files',
           databases: form.databases.filter((database) => !database.removed).map(databaseOf),
           optimize: form.optimize,
+          allowed_folders_only: form.allowed_folders_only,
+          allowed_folders: form.allowed_folders,
         }
       : { family: 'server', host, port, username, password, database_name }
   return {
@@ -225,11 +233,19 @@ export function connectionOf(form: ConnectionForm): NewConnection {
  */
 export function isChanged(form: ConnectionForm, connection: ConnectionSummary): boolean {
   const saved = formOf(connection)
-  return (Object.keys(saved) as (keyof ConnectionForm)[]).some((key) =>
-    key === 'databases'
-      ? !sameDatabases(form.databases, saved.databases)
-      : form[key] !== saved[key],
-  )
+  return (Object.keys(saved) as (keyof ConnectionForm)[]).some((key) => {
+    switch (key) {
+      case 'databases':
+        return !sameDatabases(form.databases, saved.databases)
+      case 'allowed_folders':
+        return (
+          form.allowed_folders.length !== saved.allowed_folders.length ||
+          form.allowed_folders.some((folder, index) => folder !== saved.allowed_folders[index])
+        )
+      default:
+        return form[key] !== saved[key]
+    }
+  })
 }
 
 /**
@@ -245,7 +261,7 @@ function sameDatabases(left: DatabaseInput[], right: DatabaseInput[]): boolean {
     left.every(
       (database, index) =>
         database.removed === right[index]!.removed &&
-        database.schema === right[index]!.schema &&
+        database.alias === right[index]!.alias &&
         database.origin === right[index]!.origin &&
         (database.origin === 'memory' || database.location === right[index]!.location),
     )

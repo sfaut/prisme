@@ -1,12 +1,14 @@
 //! Files created when a connection is saved: the empty databases its user
 //! asked for (`NewFileDatabase::create`), each at a location that must not
-//! exist yet (`docs/TODO-SQLITE.md`, decision 5). They are created before the
+//! exist yet (`docs/TODO-SQLITE.md`, decision 5), written by the driver of
+//! its engine (`docs/TODO-DUCKDB.md`, decision 11). They are created before the
 //! connection is written, and removed again if it cannot be: a session then
 //! only opens files that exist.
 
 use std::path::PathBuf;
 
-use prisme_connectors::location::{Scheme, locations};
+use prisme_connectors::drivers;
+use prisme_connectors::location::Scheme;
 
 use crate::connections::{ConnectionsError, NewConnection, NewSettings};
 use crate::error_detail::ErrorDetail;
@@ -37,15 +39,15 @@ pub async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsE
         return Ok(NewFiles { paths: Vec::new() });
     };
     let mut created = NewFiles { paths: Vec::new() };
-    for (database, create) in files.databases()? {
+    for (database, create) in files.databases(connection.engine)? {
         if !create {
             continue;
         }
         let location = &database.location;
-        if let Err(error) = locations::of(location.scheme).create(location).await {
+        if let Err(error) = drivers::of(connection.engine).create(location).await {
             created.discard();
             return Err(ConnectionsError::Invalid(ErrorDetail::Location {
-                schema: database.schema,
+                alias: database.alias,
                 error,
             }));
         }
@@ -72,14 +74,16 @@ mod tests {
             engine: Engine::Sqlite,
             settings: NewSettings::Files(NewFilesSettings {
                 optimize: false,
+                allowed_folders_only: true,
+                allowed_folders: Vec::new(),
                 databases: vec![
                     NewFileDatabase {
-                        schema: "main".to_string(),
+                        alias: "main".to_string(),
                         location: ":memory:".to_string(),
                         create: false,
                     },
                     NewFileDatabase {
-                        schema: "other".to_string(),
+                        alias: "other".to_string(),
                         location: path.to_string_lossy().into_owned(),
                         create: true,
                     },

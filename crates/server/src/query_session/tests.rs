@@ -91,6 +91,36 @@ async fn next_json(socket: &mut ClientSocket) -> Value {
     }
 }
 
+/// Sends `request`, then reads the next message: its answer.
+async fn exchange(socket: &mut ClientSocket, request: &Value) -> Value {
+    socket
+        .send(ClientMessage::Text(request.to_string().into()))
+        .await
+        .unwrap();
+    next_json(socket).await
+}
+
+/// Runs `sql` under the cursor, and returns the messages of its batch, from
+/// `batch` to `batch_done` left out.
+async fn batch_messages(socket: &mut ClientSocket, sql: &str) -> Vec<Value> {
+    let mut message = exchange(socket, &json!({ "type": "run", "sql": sql, "cursor": 0 })).await;
+    let mut messages = Vec::new();
+    while message["type"] != "batch_done" {
+        messages.push(message);
+        message = next_json(socket).await;
+    }
+    messages
+}
+
+/// Messages of `messages` of type `kind`.
+fn of_type(messages: &[Value], kind: &str) -> Vec<Value> {
+    messages
+        .iter()
+        .filter(|message| message["type"] == kind)
+        .cloned()
+        .collect()
+}
+
 /// Result of a query of a batch, as received by the client.
 #[derive(Debug, Default)]
 struct Received {
@@ -100,6 +130,8 @@ struct Received {
     rows: usize,
     /// Number of rows of each `rows` message, in order.
     batch_sizes: Vec<usize>,
+    /// `progress` messages, in order.
+    progress: Vec<Value>,
     /// Last message of the query: `done` or `error`.
     end: Value,
     /// Has the `started` message arrived?
@@ -139,6 +171,7 @@ async fn run(socket: &mut ClientSocket, mut request: Value) -> (Value, Vec<Recei
         match kind.as_str() {
             "started" => result.started = true,
             "columns" => result.columns = message,
+            "progress" => result.progress.push(message),
             "rows" => {
                 let size = message["rows"].as_array().unwrap().len();
                 result.rows += size;
@@ -184,6 +217,25 @@ async fn run_one(socket: &mut ClientSocket, sql: &str, row_limit: Option<u32>) -
         request["row_limit"] = json!(row_limit);
     }
     run(socket, request).await.1.remove(0)
+}
+
+#[test]
+fn runs_in_sequence_a_text_that_changes_the_current_namespace() {
+    use super::execution::reads_only;
+    use super::session::Language;
+
+    let language = Language {
+        flavor: Flavor::MySql,
+        dialect: Dialect::MySql.into(),
+    };
+    let reads = |sql: &str| {
+        let statements = prisme_splitter::split(sql, Dialect::MySql.lexical_rules());
+        reads_only(&statements.iter().collect::<Vec<_>>(), language)
+    };
+    assert!(reads("SELECT 1; SELECT 2"));
+    // The SELECT follows the USE: both run in order on the session's
+    // connection.
+    assert!(!reads("USE shop; SELECT DATABASE()"));
 }
 
 #[test]
@@ -402,8 +454,16 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
             kinds: vec![WriteKind::Delete]
         })
     );
+    // A procedure called needs the switch CALL.
+    assert_eq!(refusal("CALL p()", Some(&WriteKind::ALL)), None);
     assert_eq!(
-        refusal("CALL p()", Some(&WriteKind::ALL)),
+        refusal("CALL p()", Some(&[])),
+        Some(ErrorDetail::WriteNotAllowed {
+            kinds: vec![WriteKind::Call]
+        })
+    );
+    assert_eq!(
+        refusal("DROP DATABASE d", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(
@@ -643,7 +703,7 @@ async fn streams_results_with_the_default_limit() {
                 assert_eq!(ready["type"], "ready");
                 assert_eq!(ready["server"]["flavor"], "mariadb");
                 assert_eq!(ready["server"]["ansi_quotes"], true);
-                assert_eq!(ready["database"], target.database_name);
+                assert_eq!(ready["namespace"][0], target.database_name);
 
                 // No limit written: 1,000 rows shown out of 2,500, truncated result.
                 let result =
@@ -692,11 +752,11 @@ async fn streams_results_with_the_default_limit() {
 
                 // USE changes the current database, announced at the end of the query.
                 let result = run_one(&mut socket, "USE mysql", None).await;
-                assert_eq!(result.end["database"], "mysql");
+                assert_eq!(result.end["namespace"][0], "mysql");
 
                 // use changes the current database without a result; an unknown database gives a session error.
                 for database in [target.database_name.as_str(), "missing", "mysql"] {
-                    let request = json!({ "type": "use", "database": database });
+                    let request = json!({ "type": "use", "namespace": [database] });
                     socket
                         .send(ClientMessage::Text(request.to_string().into()))
                         .await
@@ -708,7 +768,10 @@ async fn streams_results_with_the_default_limit() {
                             (Some("error"), true)
                         );
                     } else {
-                        assert_eq!(answer, json!({ "type": "database", "database": database }));
+                        assert_eq!(
+                            answer,
+                            json!({ "type": "namespace", "namespace": [database] })
+                        );
                     }
                 }
 
@@ -741,7 +804,7 @@ async fn streams_results_with_the_default_limit() {
                     .map(|column| &column["family"])
                     .collect();
                 assert_eq!(families, [&json!("text"), &json!("integer")]);
-                assert_eq!(results[1].end["database"], "mysql");
+                assert_eq!(results[1].end["namespace"][0], "mysql");
                 assert!(results.iter().all(|result| result.started));
 
                 // Selected text only: the WHERE clause outside the selection does not run.
@@ -832,11 +895,11 @@ async fn closing_the_editor_session_ends_it_at_once() {
         let url = format!("ws://{address}/api/editors/{editor_id}/session");
         let (mut socket, _) = connect_async(&url).await.unwrap();
         assert_eq!(
-            next_json(&mut socket).await["database"],
+            next_json(&mut socket).await["namespace"][0],
             target.database_name
         );
         let result = run_one(&mut socket, "USE mysql", None).await;
-        assert_eq!(result.end["database"], "mysql");
+        assert_eq!(result.end["namespace"][0], "mysql");
 
         // DELETE on the session, in plain HTTP: no HTTP client among the dependencies.
         let mut http = TcpStream::connect(&address).await.unwrap();
@@ -864,7 +927,7 @@ async fn closing_the_editor_session_ends_it_at_once() {
         let (mut socket, _) = connect_async(&url).await.unwrap();
         let ready = next_json(&mut socket).await;
         assert_eq!(
-            (ready["type"].as_str(), ready["database"].as_str()),
+            (ready["type"].as_str(), ready["namespace"][0].as_str()),
             (Some("ready"), Some("mysql"))
         );
         }).await;
@@ -878,13 +941,15 @@ async fn editor_session_opens_on_the_requested_database() {
         server
             .with_database("session_requested_database", async |target| {
                 let (address, _, editor_id) = start(&target).await;
-                let url = format!("ws://{address}/api/editors/{editor_id}/session?database=mysql");
+                let url = format!(
+                    "ws://{address}/api/editors/{editor_id}/session?namespace=%5B%22mysql%22%5D"
+                );
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 // Ready on the requested database at once, without going through the
                 // connection's database.
                 let ready = next_json(&mut socket).await;
                 assert_eq!(
-                    (ready["type"].as_str(), ready["database"].as_str()),
+                    (ready["type"].as_str(), ready["namespace"][0].as_str()),
                     (Some("ready"), Some("mysql"))
                 );
             })
@@ -902,13 +967,13 @@ async fn editor_session_survives_a_disconnect() {
                 let url = format!("ws://{address}/api/editors/{editor_id}/session");
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 assert_eq!(
-                    next_json(&mut socket).await["database"],
+                    next_json(&mut socket).await["namespace"][0],
                     target.database_name
                 );
 
                 // The current database changes on the session's connection.
                 let result = run_one(&mut socket, "USE mysql", None).await;
-                assert_eq!(result.end["database"], "mysql");
+                assert_eq!(result.end["namespace"][0], "mysql");
 
                 // A batch starts, then the page disappears before its end.
                 let request = json!({ "type": "run", "sql": "SELECT SLEEP(2); SELECT 1;" });
@@ -926,7 +991,7 @@ async fn editor_session_survives_a_disconnect() {
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 let ready = next_json(&mut socket).await;
                 assert_eq!(
-                    (ready["type"].as_str(), ready["database"].as_str()),
+                    (ready["type"].as_str(), ready["namespace"][0].as_str()),
                     (Some("ready"), Some("mysql"))
                 );
                 let resume = next_json(&mut socket).await;
@@ -1102,8 +1167,10 @@ async fn the_parallel_queries_of_a_sqlite_session_see_its_attached_databases() {
         name: "files".to_string(),
         settings: NewSettings::Files(NewFilesSettings {
             optimize: false,
+            allowed_folders_only: true,
+            allowed_folders: vec![folder.path().to_string_lossy().into_owned()],
             databases: vec![NewFileDatabase {
-                schema: "main".to_string(),
+                alias: "main".to_string(),
                 location: main.to_string_lossy().into_owned(),
                 create: false,
             }],
@@ -1143,41 +1210,20 @@ async fn tells_the_databases_of_a_sqlite_session_at_once_and_when_they_change() 
     assert_eq!(opening["type"], "databases", "{opening}");
     assert_eq!(opening["databases"][0]["location"]["scheme"], "memory");
 
-    // Messages of a batch, from `batch` to `batch_done`, by type.
-    let mut messages_of = async |sql: &str| -> Vec<Value> {
-        let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        let mut messages = Vec::new();
-        loop {
-            let message = next_json(&mut socket).await;
-            if message["type"] == "batch_done" {
-                return messages;
-            }
-            messages.push(message);
-        }
-    };
-    let databases = |messages: &[Value]| -> Vec<Value> {
-        messages
-            .iter()
-            .filter(|message| message["type"] == "databases")
-            .map(|message| message["databases"].clone())
-            .collect()
-    };
     // On a main database in memory, the file is named by its URI.
     let uri = prisme_dialects::sqlite_files::file_uri(&other, false);
-    let attached = messages_of(&format!("ATTACH '{uri}' AS other")).await;
-    let schemas: Vec<Value> = databases(&attached)
+    let attached = batch_messages(&mut socket, &format!("ATTACH '{uri}' AS other")).await;
+    let schemas: Vec<Value> = of_type(&attached, "databases")
         .iter()
-        .flat_map(|list| list.as_array().unwrap().clone())
-        .map(|database| database["schema"].clone())
+        .flat_map(|message| message["databases"].as_array().unwrap().clone())
+        .map(|database| database["alias"].clone())
         .collect();
     assert_eq!(schemas, [json!("main"), json!("other")]);
     // A read changes nothing: no message.
-    assert!(databases(&messages_of("SELECT 1").await).is_empty());
-    assert_eq!(databases(&messages_of("DETACH other").await).len(), 1);
+    let read = batch_messages(&mut socket, "SELECT 1").await;
+    assert!(of_type(&read, "databases").is_empty());
+    let detached = batch_messages(&mut socket, "DETACH other").await;
+    assert_eq!(of_type(&detached, "databases").len(), 1);
 
     // A page that comes back gets them after `ready`.
     let (mut socket, _) = connect_async(&url).await.unwrap();
@@ -1200,12 +1246,8 @@ async fn copies_a_database_of_a_sqlite_session_into_a_file() {
     run_one(&mut socket, "INSERT INTO t VALUES (1), (2)", None).await;
 
     let mut backup = async |location: &str| -> Value {
-        let request = json!({ "type": "backup", "schema": "main", "location": location });
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
+        let request = json!({ "type": "backup", "alias": "main", "location": location });
+        exchange(&mut socket, &request).await
     };
     let location = copy.to_string_lossy().into_owned();
     let copied = backup(&location).await;
@@ -1233,14 +1275,10 @@ async fn a_read_only_sqlite_session_copies_its_databases() {
     opened(&mut socket).await;
     let request = json!({
         "type": "backup",
-        "schema": "main",
+        "alias": "main",
         "location": copy.to_string_lossy(),
     });
-    socket
-        .send(ClientMessage::Text(request.to_string().into()))
-        .await
-        .unwrap();
-    let message = next_json(&mut socket).await;
+    let message = exchange(&mut socket, &request).await;
     assert_eq!(message["type"], "backed_up", "{message}");
     assert!(copy.exists());
 }
@@ -1256,23 +1294,17 @@ async fn attaches_and_detaches_a_database_of_a_sqlite_session() {
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
 
-    let mut send = async |request: Value| -> Value {
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
-    };
+    let mut send = async |request: Value| -> Value { exchange(&mut socket, &request).await };
     let schemas = |message: &Value| -> Vec<String> {
         assert_eq!(message["type"], "databases", "{message}");
         message["databases"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|database| database["schema"].as_str().unwrap().to_string())
+            .map(|database| database["alias"].as_str().unwrap().to_string())
             .collect()
     };
-    let attached = send(json!({ "type": "attach", "schema": "other", "location": other })).await;
+    let attached = send(json!({ "type": "attach", "alias": "other", "location": other })).await;
     assert_eq!(schemas(&attached), ["main", "other"]);
     assert_eq!(attached["databases"][1]["location"]["scheme"], "file");
     let missing = folder
@@ -1280,14 +1312,13 @@ async fn attaches_and_detaches_a_database_of_a_sqlite_session() {
         .join("missing.db")
         .to_string_lossy()
         .into_owned();
-    for (schema, location) in [("gone", missing.as_str()), ("temp", other.as_str())] {
-        let refused =
-            send(json!({ "type": "attach", "schema": schema, "location": location })).await;
+    for (alias, location) in [("gone", missing.as_str()), ("temp", other.as_str())] {
+        let refused = send(json!({ "type": "attach", "alias": alias, "location": location })).await;
         assert_eq!(refused["type"], "error", "{refused}");
     }
-    let detached = send(json!({ "type": "detach", "schema": "other" })).await;
+    let detached = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(schemas(&detached), ["main"]);
-    let refused = send(json!({ "type": "detach", "schema": "other" })).await;
+    let refused = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(refused["type"], "error", "{refused}");
 }
 
@@ -1299,12 +1330,8 @@ async fn the_parallel_queries_see_a_database_the_navigator_attached() {
     let url = format!("ws://{address}/api/editors/{editor_id}/session");
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
-    let request = json!({ "type": "attach", "schema": "other", "location": other });
-    socket
-        .send(ClientMessage::Text(request.to_string().into()))
-        .await
-        .unwrap();
-    assert_eq!(next_json(&mut socket).await["type"], "databases");
+    let request = json!({ "type": "attach", "alias": "other", "location": other });
+    assert_eq!(exchange(&mut socket, &request).await["type"], "databases");
     let reads = "SELECT a FROM other.u; SELECT count(*) FROM other.u";
     assert_eq!(run_all_rows(&mut socket, reads).await, [3, 1]);
 }
@@ -1319,25 +1346,20 @@ async fn saves_a_database_attached_in_the_connection() {
     let url = format!("ws://{address}/api/editors/{editor_id}/session");
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
-    let mut send = async |request: Value| -> Value {
-        socket
-            .send(ClientMessage::Text(request.to_string().into()))
-            .await
-            .unwrap();
-        next_json(&mut socket).await
-    };
-    let attach = |schema: &str| json!({ "type": "attach", "schema": schema, "location": other, "save": true });
+    let mut send = async |request: Value| -> Value { exchange(&mut socket, &request).await };
+    let attach =
+        |alias: &str| json!({ "type": "attach", "alias": alias, "location": other, "save": true });
     assert_eq!(send(attach("other")).await["type"], "databases");
     assert_eq!(send(attach("other_again")).await["type"], "databases");
     // Detached from the session only, it stays in the connection: saved
     // again, whatever its case, it is refused, and detached again from the
     // session.
-    let detached = send(json!({ "type": "detach", "schema": "other" })).await;
+    let detached = send(json!({ "type": "detach", "alias": "other" })).await;
     assert_eq!(detached["type"], "databases", "{detached}");
     let refused = send(attach("OTHER")).await;
     assert_eq!(refused["type"], "error", "{refused}");
-    assert_eq!(refused["detail"]["code"], "duplicate_schema", "{refused}");
-    let detached = send(json!({ "type": "detach", "schema": "OTHER" })).await;
+    assert_eq!(refused["detail"]["code"], "duplicate_alias", "{refused}");
+    let detached = send(json!({ "type": "detach", "alias": "OTHER" })).await;
     assert_eq!(detached["type"], "error", "{detached}");
 
     // The connection holds the databases saved, in their order.
@@ -1361,7 +1383,7 @@ async fn saves_a_database_attached_in_the_connection() {
         .as_array()
         .unwrap()
         .iter()
-        .map(|database| database["schema"].as_str().unwrap())
+        .map(|database| database["alias"].as_str().unwrap())
         .collect();
     assert_eq!(schemas, ["main", "other", "other_again"]);
 }
@@ -1386,4 +1408,88 @@ async fn refuses_a_path_alone_on_a_main_database_in_memory() {
     assert_eq!(result.end["type"], "done", "{:?}", result.end);
     let result = run_one(&mut socket, "SELECT a FROM other.u", None).await;
     assert_eq!(result.rows, 3);
+}
+
+#[tokio::test]
+async fn a_duckdb_session_follows_its_attachments_and_its_current_database() {
+    let mut connection = memory_connection();
+    connection.engine = Engine::Duckdb;
+    let writes = [WriteKind::Attach];
+    let (address, _, editor_id) = start_connection(&connection, Some(&writes)).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    let ready = next_json(&mut socket).await;
+    assert_eq!(ready["type"], "ready", "{ready}");
+    assert_eq!(ready["namespace"], json!(["memory", "main"]));
+    assert_eq!(next_json(&mut socket).await["type"], "databases");
+
+    let attached = batch_messages(&mut socket, "ATTACH ':memory:' AS scratch").await;
+    let listed = of_type(&attached, "databases");
+    assert_eq!(listed.len(), 1, "{attached:?}");
+    let aliases: Vec<&str> = listed[0]["databases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|database| database["alias"].as_str().unwrap())
+        .collect();
+    assert_eq!(aliases, ["memory", "scratch"]);
+
+    // `USE` written in SQL changes the current database of the session.
+    let used = batch_messages(&mut socket, "USE scratch").await;
+    let done = of_type(&used, "done");
+    assert_eq!(done.len(), 1, "{used:?}");
+    assert_eq!(done[0]["namespace"], json!(["scratch", "main"]));
+
+    let back = batch_messages(&mut socket, "USE memory").await;
+    assert_eq!(
+        of_type(&back, "done")[0]["namespace"],
+        json!(["memory", "main"])
+    );
+    let detached = batch_messages(&mut socket, "DETACH scratch").await;
+    let listed = of_type(&detached, "databases");
+    assert_eq!(listed.len(), 1, "{detached:?}");
+    assert_eq!(listed[0]["databases"].as_array().unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn tells_how_far_a_duckdb_query_has_gone() {
+    let mut connection = memory_connection();
+    connection.engine = Engine::Duckdb;
+    // A session that may write, none allowed: DuckDB opens no database in
+    // memory read-only.
+    let (address, _, editor_id) = start_connection(&connection, Some(&[])).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    opened(&mut socket).await;
+    let messages = batch_messages(
+        &mut socket,
+        "SELECT count(*) FROM range(25000000) WHERE range % 7 = 0",
+    )
+    .await;
+    let progress = of_type(&messages, "progress");
+    assert!(!progress.is_empty(), "{messages:?}");
+    for message in &progress {
+        assert_eq!(message["query"], 0);
+        let share = message["progress"]["fraction"].as_f64().unwrap();
+        assert!((0.0..=1.0).contains(&share), "{message}");
+        assert!(message["progress"]["stage"].is_null(), "{message}");
+    }
+    // Told only when it changes, before the end of the query.
+    let shares: Vec<f64> = progress
+        .iter()
+        .map(|message| message["progress"]["fraction"].as_f64().unwrap())
+        .collect();
+    assert!(
+        shares.windows(2).all(|pair| pair[0] != pair[1]),
+        "{shares:?}"
+    );
+    let done = messages
+        .iter()
+        .position(|message| message["type"] == "done")
+        .unwrap();
+    let first = messages
+        .iter()
+        .position(|message| message["type"] == "progress")
+        .unwrap();
+    assert!(first < done);
 }

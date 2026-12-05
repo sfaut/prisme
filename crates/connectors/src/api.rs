@@ -19,6 +19,7 @@
 //! The server names no engine: it gets a driver from the registry, then
 //! only uses these traits.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
@@ -29,15 +30,12 @@ use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::catalog::{NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
+use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails};
 use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
 use crate::outcome::{Notice, StatementOutcome};
-
-/// Name of the schema of the main database of a source held in files.
-pub const MAIN_SCHEMA: &str = "main";
 
 /// Family of connector: one per native driver. An engine may serve several
 /// flavors (MySQL and MariaDB through `mysql_async`).
@@ -49,12 +47,14 @@ pub enum Engine {
     Mysql,
     /// SQLite, embedded in Prisme, through `rusqlite`.
     Sqlite,
+    /// DuckDB, embedded in Prisme with the feature `duckdb`, through `duckdb`.
+    Duckdb,
 }
 
 impl Engine {
     /// Every engine, as the reference table `engines` of the internal
     /// database lists them.
-    pub const ALL: [Self; 2] = [Self::Mysql, Self::Sqlite];
+    pub const ALL: [Self; 3] = [Self::Mysql, Self::Sqlite, Self::Duckdb];
 
     /// Key of the engine, as the internal database stores it
     /// (`connections.engine`).
@@ -62,6 +62,7 @@ impl Engine {
         match self {
             Self::Mysql => "mysql",
             Self::Sqlite => "sqlite",
+            Self::Duckdb => "duckdb",
         }
     }
 
@@ -69,7 +70,7 @@ impl Engine {
     pub fn family(self) -> Family {
         match self {
             Self::Mysql => Family::Server,
-            Self::Sqlite => Family::Files,
+            Self::Sqlite | Self::Duckdb => Family::Files,
         }
     }
 
@@ -146,39 +147,53 @@ pub struct ServerSettings {
 /// attached to it in each session.
 #[derive(Clone)]
 pub struct FilesSettings {
-    /// Databases, the main one first (schema `MAIN_SCHEMA`), then those
-    /// attached, in the order of their attachment.
+    /// Databases, the main one first (named by its engine, the first level
+    /// of `Driver::namespace`), then those attached, in the order of their
+    /// attachment.
     pub databases: Vec<FileDatabase>,
     /// Where the remote databases are copied, and the limits of a download.
     pub remote: Remote,
     /// Does a session refresh the statistics of the query planner of its
     /// local files when it opens (`OpenOptions::refresh_statistics`)?
     pub optimize: bool,
+    /// Files and extensions its statements reach (DuckDB).
+    pub access: FilesAccess,
 }
 
-/// Database of a source held in files: its schema in the sessions, and where
+/// Files and extensions the statements of a source held in files reach,
+/// besides its databases: read by DuckDB, which sets them when its instance
+/// opens, for the life of the instance (`docs/TODO-DUCKDB.md`, decisions 1,
+/// 2 and 43). SQLite reads no file in SQL but the databases it attaches.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct FilesAccess {
+    /// Folder of the extensions, in the data folder; `None`, the folder the
+    /// engine takes by default.
+    pub extensions_dir: Option<PathBuf>,
+    /// Folder of the secrets the engine keeps (`CREATE PERSISTENT SECRET`),
+    /// in the data folder; `None`, the folder the engine takes by default.
+    pub secrets_dir: Option<PathBuf>,
+    /// Folders the statements reach (`read_csv`, `COPY ... TO`,
+    /// `ATTACH`...), besides the files of the databases of the source;
+    /// `None`, every file Prisme reaches (switch **Dossiers autorisés** off).
+    pub allowed_folders: Option<Vec<PathBuf>>,
+    /// Can the instance install the extensions it needs to read the files
+    /// of its allowed folders, when it opens (switch **Extensions**)? A
+    /// restricted instance can neither install nor load an extension
+    /// afterwards (`docs/TODO-DUCKDB.md`, decision 52).
+    pub install_extensions: bool,
+}
+
+/// Database of a source held in files: its alias in the sessions, and where
 /// it is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct FileDatabase {
-    /// Name of its schema in the sessions: `main` for the main database, the
-    /// name of its `ATTACH` for another one.
-    pub schema: String,
+    /// Its name in the sessions (that its engine gives the main database,
+    /// the first level of `Driver::namespace`; the alias of its `ATTACH …
+    /// AS` for another one): a schema in SQLite, a catalog in DuckDB.
+    pub alias: String,
     /// Where the database is.
     pub location: Location,
-}
-
-impl Target {
-    /// Namespace the settings open a session on, `None` if none: the
-    /// database chosen for a server, the main database for files.
-    pub fn namespace(&self) -> Option<Namespace> {
-        match &self.settings {
-            Settings::Server(server) => {
-                (!server.database_name.is_empty()).then(|| Namespace::single(&server.database_name))
-            }
-            Settings::Files(_) => Some(Namespace::single(MAIN_SCHEMA)),
-        }
-    }
 }
 
 /// How a session opens.
@@ -194,18 +209,61 @@ pub struct OpenOptions {
     /// Name of the resources that the connections of one session share (a
     /// database in memory), so that its parallel queries see them.
     pub session_key: Option<String>,
+    /// Name of the resources that the sessions of one saved connection
+    /// share, for an engine that shares them between its editors: the
+    /// instance of DuckDB of a main database in memory (`docs/TODO-DUCKDB.md`,
+    /// decisions 8 and 42). `None`: those of the session.
+    pub source_key: Option<String>,
     /// Is this the opening of a query session, the moment its source
     /// refreshes the statistics of its query planner when its settings ask
     /// for it (`FilesSettings::optimize`)? Not for its other connections,
     /// nor for a test of the source.
     pub refresh_statistics: bool,
+    /// Time zone of the session (an IANA name, `Europe/Paris`), for an
+    /// engine that keeps one per session (DuckDB); `None`, that of the
+    /// system.
+    pub time_zone: Option<String>,
+    /// How a timestamp with time zone is written (`TIMESTAMPTZ` of DuckDB).
+    pub zoned_text: ZonedText,
+}
+
+/// How a timestamp with time zone is written in a result
+/// (`docs/TODO-DUCKDB.md`, decision 41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ZonedText {
+    /// In the time zone of the session (`2026-12-02 14:45:30+01`), as
+    /// `CAST (... AS VARCHAR)` writes it.
+    #[default]
+    Session,
+    /// In UTC (`2026-12-02 13:45:30+00`).
+    Utc,
+}
+
+impl ZonedText {
+    /// Its key, in the API and in the internal database.
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Session => "session",
+            Self::Utc => "utc",
+        }
+    }
+
+    /// The way of key `key`; `None` for an unknown key.
+    pub fn from_key(key: &str) -> Option<Self> {
+        [Self::Session, Self::Utc]
+            .into_iter()
+            .find(|way| way.key() == key)
+    }
 }
 
 /// Path of a namespace of a source, from the outermost level to the
 /// innermost one: a database of MySQL (`["shop"]`), a schema of SQLite
 /// (`["main"]`), a catalog and a schema of DuckDB (`["db", "main"]`). The
-/// levels are those of `Capabilities::namespace_levels`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+/// levels are those of `Capabilities::namespace_levels`; an empty path, no
+/// namespace (a MySQL session without a database).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct Namespace(pub Vec<String>);
 
@@ -218,6 +276,16 @@ impl Namespace {
     /// Name of the innermost level, the one statements see unqualified.
     pub fn name(&self) -> &str {
         self.0.last().map_or("", String::as_str)
+    }
+
+    /// Name of the innermost level, `None` for an empty path.
+    pub fn innermost(&self) -> Option<&str> {
+        self.0.last().map(String::as_str)
+    }
+
+    /// Is the path empty, no namespace?
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 }
 
@@ -268,6 +336,70 @@ pub struct Capabilities {
     pub notices: bool,
     /// The catalog gives an estimate of the rows of the tables.
     pub rows_estimate: bool,
+    /// The engine tells how far a running statement has gone: its share,
+    /// the stage it is in, or both (`Session::progress_reader`).
+    pub execution_progress: bool,
+    /// Rules of the databases of a source held in files, `None` for an
+    /// engine of another family.
+    pub files: Option<FilesRules>,
+    /// The engine has extensions, read by `Session::extensions`
+    /// (`docs/IDEAS-EXTENSIONS.md`).
+    pub extensions: bool,
+}
+
+/// Rules of the databases of a source held in files, by engine: the
+/// connection form, the navigator and the server check the names and the
+/// count of the databases with them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct FilesRules {
+    /// Names no attached database takes, besides that of the main one,
+    /// which its engine gives it for each target (`Driver::namespace`):
+    /// `temp` for SQLite.
+    pub reserved_names: Vec<String>,
+    /// Databases attached to the main one at most, `None` for an engine
+    /// without limit (DuckDB).
+    pub attached_max: Option<u32>,
+    /// Are two names that differ only by their case the same name (ASCII)?
+    pub names_ignore_case: bool,
+    /// Can a session refresh the statistics of the query planner of its
+    /// files when it opens (`FilesSettings::optimize`)?
+    pub statistics: bool,
+    /// Formats of the files its statements read, besides its databases:
+    /// those the navigator lists in the allowed folders
+    /// (`docs/TODO-DUCKDB.md`, decision 49).
+    pub file_formats: Vec<FileFormat>,
+    /// Extensions of the names of its database files, in lower case and
+    /// without their dot (`db`, `sqlite`).
+    pub database_extensions: Vec<String>,
+}
+
+impl FilesRules {
+    /// Format of the file at `path`, by the extension of its name (its case
+    /// ignored), when the engine reads it; `None` otherwise.
+    pub fn format_of(&self, path: &Path) -> Option<FileFormat> {
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        if self.database_extensions.contains(&extension) {
+            return Some(FileFormat::Database);
+        }
+        FileFormat::of_extension(&extension).filter(|format| self.file_formats.contains(format))
+    }
+
+    /// Are `a` and `b` the same name of a database?
+    pub fn same_name(&self, a: &str, b: &str) -> bool {
+        if self.names_ignore_case {
+            a.eq_ignore_ascii_case(b)
+        } else {
+            a == b
+        }
+    }
+
+    /// Is `name` reserved, taken by the engine for no attached database?
+    pub fn is_reserved(&self, name: &str) -> bool {
+        self.reserved_names
+            .iter()
+            .any(|reserved| self.same_name(name, reserved))
+    }
 }
 
 /// Identity of a source, read when a session opens or a source is tested.
@@ -301,8 +433,8 @@ pub struct SourceInfo {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct AttachedDatabase {
-    /// Name of its schema.
-    pub schema: String,
+    /// Its name in the session.
+    pub alias: String,
     /// Where it is, for another connection to attach it too; `None` for a
     /// database private to this connection (an `ATTACH ':memory:'` written
     /// in SQL).
@@ -314,8 +446,8 @@ pub struct AttachedDatabase {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct DatabaseState {
-    /// Name of its schema in the session.
-    pub schema: String,
+    /// Its name in the session.
+    pub alias: String,
     /// Where the database is.
     pub location: Location,
     /// Is it open, or why not.
@@ -430,11 +562,32 @@ pub trait Driver: Send + Sync {
     /// What the engine can do.
     fn capabilities(&self) -> Capabilities;
 
+    /// Namespace the settings of `target` open a session on, `None` if
+    /// none: for a server, the database chosen; for files, the namespace of
+    /// the main database.
+    fn namespace(&self, target: &Target) -> Option<Namespace>;
+
     /// Connects to the source, reads its identity, then disconnects. For a
     /// source held in files, the identity tells the state of each database,
     /// the main one included, even when a session could not open.
     fn probe<'a>(&'a self, target: &'a Target)
     -> BoxFuture<'a, Result<SourceInfo, ConnectorError>>;
+
+    /// Creates the empty database of `location`, which must not exist yet,
+    /// as the engine opens it (`docs/TODO-DUCKDB.md`, decision 11): an empty
+    /// file for SQLite, a database written by the engine for DuckDB. Only
+    /// for a source held in files: a server refuses (`NotCreatable`).
+    ///
+    /// # Errors
+    ///
+    /// Fails if the location exists, cannot be written, or is not a file.
+    fn create<'a>(&'a self, location: &'a Location) -> BoxFuture<'a, Result<(), LocationError>> {
+        Box::pin(async move {
+            Err(LocationError::NotCreatable {
+                scheme: location.scheme,
+            })
+        })
+    }
 
     /// Opens a session on the source: one connection, initialised by the
     /// statements of the target, then set by `options`.
@@ -485,46 +638,46 @@ pub trait Session: Send {
     /// `Capabilities::attachments`.
     fn attach<'a>(
         &'a mut self,
-        _database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("attaching a database")) })
-    }
+        database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>>;
 
-    /// Detaches the database of the schema `schema` from the session. Only
-    /// for an engine with `Capabilities::attachments`.
-    fn detach<'a>(&'a mut self, _schema: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("detaching a database")) })
-    }
+    /// Detaches the database of alias `alias` from the session. Only for an
+    /// engine with `Capabilities::attachments`.
+    fn detach<'a>(&'a mut self, alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>>;
 
     /// Databases attached to the connection of the session now, the main
     /// one first, in the order of their attachment, `temp` left out: those
     /// of its opening and of `attach`, and those of the `ATTACH` written in
     /// SQL. Only for an engine with `Capabilities::attachments`.
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "listing the attached databases",
-            ))
-        })
-    }
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>>;
 
-    /// Copies the database of the schema `schema` into a new file at
+    /// Copies the database of alias `alias` into a new file at
     /// `location`, which must not exist (a database in memory saved). Only
     /// for an engine with `Capabilities::attachments`.
     fn backup<'a>(
         &'a mut self,
-        _schema: &'a str,
-        _location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("copying a database")) })
-    }
+        alias: &'a str,
+        location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>>;
 
     /// Stops the running statement of the session, from another task.
     fn canceller(&self) -> Arc<dyn Canceller>;
 
+    /// Reads how far the running statement of the session has gone, from
+    /// another task.
+    fn progress_reader(&self) -> Arc<dyn ProgressReader>;
+
     /// Reader of the catalog of the source, through the connection of the
     /// session, which it borrows until it is dropped.
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_>;
+
+    /// Reader of the files of the allowed folders, through the connection
+    /// of the session, which it borrows until it is dropped.
+    fn files(&mut self) -> Box<dyn FileReader + '_>;
+
+    /// Reader of the extensions of the engine, through the connection of
+    /// the session, which it borrows until it is dropped.
+    fn extensions(&mut self) -> Box<dyn ExtensionReader + '_>;
 
     /// Closes the session.
     fn close(self: Box<Self>) -> BoxFuture<'static, ()>;
@@ -582,4 +735,189 @@ pub trait Canceller: Send + Sync {
     /// Ends the session on the source, which stops its running statement,
     /// even when the order arrives before the statement.
     fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>>;
+}
+
+/// How far the running statement of a session has gone, as its engine
+/// tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
+/// (section 3.19, and section 7 for DuckDB).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[ts(export)]
+pub struct ExecutionProgress {
+    /// Share of the statement done, from 0 to 1, when the engine estimates
+    /// it.
+    pub fraction: Option<f64>,
+    /// What the statement does, in the words of the engine (`copy to tmp
+    /// table`), when it names its stages.
+    pub stage: Option<String>,
+}
+
+/// Reads how far the running statement of a session has gone, from another
+/// task than the one that reads its rows.
+pub trait ProgressReader: Send + Sync {
+    /// Progress of the running statement; `None` when nothing runs, when
+    /// the engine tells nothing of it, or when the reading fails: a
+    /// progress is only an indication, which its absence leaves unknown.
+    fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>>;
+}
+
+/// Reader of an engine that tells nothing of its running statements
+/// (SQLite).
+pub struct NoProgress;
+
+impl ProgressReader for NoProgress {
+    fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>> {
+        Box::pin(async { None })
+    }
+}
+
+/// Format of a file a statement reads, by the extension of its name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum FileFormat {
+    /// Parquet (`.parquet`).
+    Parquet,
+    /// Delimited values (`.csv`, `.tsv`).
+    Csv,
+    /// JSON, one document or one per line (`.json`, `.ndjson`, `.jsonl`).
+    Json,
+    /// Excel workbook (`.xlsx`).
+    Excel,
+    /// Database of the engine, to attach; its extensions are those of its
+    /// engine (`FilesRules::database_extensions`).
+    Database,
+}
+
+impl FileFormat {
+    /// Format of the files whose name ends with `extension` (lower case,
+    /// without its dot), the databases left out.
+    pub fn of_extension(extension: &str) -> Option<Self> {
+        match extension {
+            "parquet" => Some(Self::Parquet),
+            "csv" | "tsv" => Some(Self::Csv),
+            "json" | "ndjson" | "jsonl" => Some(Self::Json),
+            "xlsx" => Some(Self::Excel),
+            _ => None,
+        }
+    }
+}
+
+/// Files of the allowed folders, read on the connection of a session: the
+/// columns of a file, and what its engine lacks to read it.
+pub trait FileReader: Send {
+    /// Columns of the file at `path`, of the format `format`, with their
+    /// types, as a statement of the engine reads them.
+    fn columns<'a>(
+        &'a mut self,
+        path: &'a Path,
+        format: FileFormat,
+    ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>>;
+
+    /// Extension the engine lacks to read a file of `format`, not loaded
+    /// in the session (`excel`); `None` when it reads it as it is.
+    fn missing_extension(
+        &mut self,
+        format: FileFormat,
+    ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>>;
+}
+
+/// Files of an engine that reads none (MySQL): every request is refused.
+pub struct NoFiles;
+
+/// What the sessions of an engine that reads no file cannot do.
+const NO_FILES: &str = "the files of a folder, on an engine that reads none,";
+
+impl FileReader for NoFiles {
+    fn columns<'a>(
+        &'a mut self,
+        _path: &'a Path,
+        _format: FileFormat,
+    ) -> BoxFuture<'a, Result<Vec<ColumnInfo>, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_FILES)) })
+    }
+
+    fn missing_extension(
+        &mut self,
+        _format: FileFormat,
+    ) -> BoxFuture<'_, Result<Option<String>, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_FILES)) })
+    }
+}
+
+/// State of an extension of the engine in a session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionState {
+    /// Loaded: its functions and types are in the catalog.
+    Loaded,
+    /// Installed, not loaded.
+    Installed,
+    /// Known to the engine, not installed.
+    Available,
+}
+
+/// Extension of the engine, as the navigator lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ExtensionInfo {
+    /// Its name (`excel`).
+    pub name: String,
+    /// Its state in the session.
+    pub state: ExtensionState,
+    /// Built into the engine, rather than installed from a repository.
+    pub built_in: bool,
+    /// Its version, for an extension installed from a repository (a
+    /// commit, `ce0987fda4`); `None` otherwise, and for a built-in one,
+    /// whose version the library of Prisme leaves empty.
+    pub version: Option<String>,
+    /// What it adds, in a sentence of the engine.
+    pub description: String,
+}
+
+/// Extensions of the engine, read on the connection of a session.
+pub trait ExtensionReader: Send {
+    /// Every extension the engine knows, those installed first, then by
+    /// name.
+    fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>>;
+}
+
+/// Extensions of an engine that has none (MySQL, SQLite): every request is
+/// refused.
+pub struct NoExtensions;
+
+impl ExtensionReader for NoExtensions {
+    fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>> {
+        Box::pin(async {
+            Err(ConnectorError::Unsupported(
+                "the extensions, on an engine that has none,",
+            ))
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_the_format_of_a_file_its_engine_reads() {
+        let rules = FilesRules {
+            reserved_names: Vec::new(),
+            attached_max: None,
+            names_ignore_case: true,
+            statistics: false,
+            file_formats: vec![FileFormat::Csv, FileFormat::Excel],
+            database_extensions: vec!["db".to_string()],
+        };
+        let format = |name: &str| rules.format_of(Path::new(name));
+        assert_eq!(format("D:/data/ventes.CSV"), Some(FileFormat::Csv));
+        assert_eq!(format("ventes.tsv"), Some(FileFormat::Csv));
+        assert_eq!(format("budget.xlsx"), Some(FileFormat::Excel));
+        assert_eq!(format("shop.db"), Some(FileFormat::Database));
+        // Read by other engines, or by none.
+        assert_eq!(format("ventes.parquet"), None);
+        assert_eq!(format("notes.txt"), None);
+        assert_eq!(format("README"), None);
+    }
 }

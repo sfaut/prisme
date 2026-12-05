@@ -7,6 +7,7 @@ import { connectMessage } from './messages'
 import { request } from './http'
 import type { ConnectionSummary } from './generated/ConnectionSummary'
 import type { Created } from './generated/Created'
+import type { ImportRequest } from './generated/ImportRequest'
 import type { NewConnection } from './generated/NewConnection'
 import type { ProbeRequest } from './generated/ProbeRequest'
 import type { SourceInfo } from './generated/SourceInfo'
@@ -36,6 +37,18 @@ export function createConnection(connection: NewConnection): Promise<Created> {
  */
 export function updateConnection(id: number, connection: NewConnection): Promise<void> {
   return request('PUT', `/api/connections/${id}`, connection)
+}
+
+/**
+ * Downloads a remote database of a connection into a new local file, which
+ * becomes its location; the sessions of the connection close.
+ *
+ * @param id Id of the connection.
+ * @param importing Alias of the remote database, and the file to create.
+ * @returns The connection changed.
+ */
+export function importDatabase(id: number, importing: ImportRequest): Promise<ConnectionSummary> {
+  return request('POST', `/api/connections/${id}/imports`, importing)
 }
 
 /**
@@ -112,7 +125,7 @@ export function versionWarning(info: SourceInfo): string | null {
 export function unavailableWarning(info: SourceInfo): string | null {
   const unavailable = (info.databases ?? []).flatMap((database) =>
     database.status === 'unavailable'
-      ? [{ schema: database.schema, why: connectMessage(database.failure) }]
+      ? [{ schema: database.alias, why: connectMessage(database.failure) }]
       : [],
   )
   if (unavailable.length === 0) {

@@ -13,7 +13,7 @@ import type { DatabaseState } from '@/api/generated/DatabaseState'
 import { connectMessage } from '@/api/messages'
 import { formatBytes } from '@/api/querySession'
 
-import { type DatabaseInput, MAIN_SCHEMA } from './connectionForm'
+import type { DatabaseInput } from './connectionForm'
 
 /**
  * Fix offered for a database: create its file at saving, open the file
@@ -40,15 +40,15 @@ export interface DatabaseCheck {
 }
 
 /**
- * State tested of the database `schema`, among `states`: SQLite tells its
- * schemas apart without their case.
+ * State tested of the database at `index` of the input, among `states`:
+ * the test gives the state of each database in the order of the input, the
+ * main one first.
  *
  * @param states States of the databases, as the test gave them.
- * @param schema Schema of the database.
+ * @param index Rank of the database in the input.
  */
-export function stateOf(states: DatabaseState[], schema: string): DatabaseState | undefined {
-  const name = schema.trim().toLowerCase()
-  return states.find((state) => state.schema.toLowerCase() === name)
+export function stateOf(states: DatabaseState[], index: number): DatabaseState | undefined {
+  return states[index]
 }
 
 /**
@@ -59,8 +59,8 @@ export function stateOf(states: DatabaseState[], schema: string): DatabaseState 
  * @param states Their states, as the test gave them.
  */
 export function reviewText(inputs: DatabaseInput[], states: DatabaseState[]): string | null {
-  const count = inputs.filter((input) => {
-    const { tone } = checkOf(input, stateOf(states, input.schema))
+  const count = inputs.filter((input, index) => {
+    const { tone } = checkOf(input, index === 0, stateOf(states, index))
     return tone === 'warning' || tone === 'error'
   }).length
   if (count === 0) {
@@ -73,10 +73,14 @@ export function reviewText(inputs: DatabaseInput[], states: DatabaseState[]): st
  * Result of the test of a database.
  *
  * @param input Input of the database.
+ * @param main Is it the main database, without which no session opens?
  * @param state Its state, as the test gave it; absent, it was not tested.
  */
-export function checkOf(input: DatabaseInput, state: DatabaseState | undefined): DatabaseCheck {
-  const main = input.schema.trim().toLowerCase() === MAIN_SCHEMA
+export function checkOf(
+  input: DatabaseInput,
+  main: boolean,
+  state: DatabaseState | undefined,
+): DatabaseCheck {
   const without = main
     ? 'Sans elle, aucune session ne s’ouvre.'
     : 'Les sessions s’ouvriront sans elle.'
@@ -95,10 +99,12 @@ export function checkOf(input: DatabaseInput, state: DatabaseState | undefined):
         fixes: ['open', ...removable],
       }
     }
+    // DuckDB has no journal mode: it always writes a WAL.
+    const journal = state.journal_mode === '' ? '' : `, journal ${state.journal_mode}`
     const read_only = state.read_only ? ', en lecture seule' : ''
     return {
       tone: 'success',
-      text: `Ouverte : ${formatBytes(state.bytes)}, journal ${state.journal_mode}${read_only}.`,
+      text: `Ouverte : ${formatBytes(state.bytes)}${journal}${read_only}.`,
       fixes: [],
     }
   }

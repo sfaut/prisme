@@ -5,9 +5,11 @@
  */
 export type NewFileDatabase = {
   /**
-   * Name of its schema in the sessions: `main` for the first one.
+   * Its alias in the sessions; that of the first one, the main
+   * database, is given by its engine (`Driver::namespace`), whatever
+   * typed here.
    */
-  schema: string;
+  alias: string;
   /**
    * Location as typed: absolute path, URL, or `:memory:`.
    */

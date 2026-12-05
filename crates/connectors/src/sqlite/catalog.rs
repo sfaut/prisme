@@ -22,20 +22,17 @@ use std::collections::BTreeMap;
 
 use rusqlite::{Connection, Row};
 
-use super::statement::traced;
-use crate::api::Namespace;
+use crate::api::{ConnectorError, Namespace};
 use crate::catalog::{
-    ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails,
-    TriggerInfo,
+    ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, PRIMARY,
+    TableDetails, TableDetailsBuilder, TriggerInfo, indexed_column, mark_index_keys,
 };
-use crate::sql_log;
+use crate::files::BlockingCatalog;
+use crate::sql_log::{self, traced_blocking};
 use prisme_dialects::sqlite_comments::{object_comment, table_comments};
 
 /// Schema of the temporary tables of a connection.
 const TEMP_SCHEMA: &str = "temp";
-
-/// Name of the index of a primary key, as MySQL names it.
-const PRIMARY: &str = "PRIMARY";
 
 /// Schemas of the connection, in the order SQLite searches them.
 pub(super) fn namespaces(connection: &Connection) -> rusqlite::Result<Vec<NamespaceInfo>> {
@@ -296,7 +293,7 @@ fn assemble(
             .map(|(_, comment)| comment.clone())
             .unwrap_or_default()
     };
-    let mut tables: BTreeMap<String, TableDetails> = BTreeMap::new();
+    let mut builder = TableDetailsBuilder::default();
     // Columns of the primary key of each table, in their order.
     let mut primary_keys: BTreeMap<String, Vec<(u32, String)>> = BTreeMap::new();
     let mut rowid_alias: BTreeMap<String, String> = BTreeMap::new();
@@ -324,67 +321,64 @@ fn assemble(
         let alias = rowid_alias.get(&column.table) == Some(&column.name);
         let in_key = column.primary_key > 0;
         let comment = column_comment(&column.table, &column.name);
-        table(&mut tables, &column.table).columns.push(ColumnInfo {
-            comment,
-            nullable: !column.not_null && !(in_key && (alias || column.without_rowid)),
-            key: if in_key { "PRI" } else { "" }.to_string(),
-            auto_increment: alias,
-            column_type: column.declared,
-            name: column.name,
-        });
+        builder.column(
+            &column.table,
+            ColumnInfo {
+                comment,
+                nullable: !column.not_null && !(in_key && (alias || column.without_rowid)),
+                key: if in_key { "PRI" } else { "" }.to_string(),
+                auto_increment: alias,
+                column_type: column.declared,
+                name: column.name,
+            },
+        );
     }
     for (name, keys) in &primary_keys {
-        table(&mut tables, name).indexes.push(IndexInfo {
-            name: PRIMARY.to_string(),
-            columns: keys.iter().map(|(_, column)| column.clone()).collect(),
-            unique: true,
-            comment: String::new(),
-        });
+        builder.index_part(
+            name,
+            IndexInfo {
+                name: PRIMARY.to_string(),
+                columns: keys.iter().map(|(_, column)| column.clone()).collect(),
+                unique: true,
+                comment: String::new(),
+            },
+        );
     }
     for row in indexes {
         // The index of a primary key is the index `PRIMARY` already.
         if row.origin == "pk" {
             continue;
         }
-        let column = row.column.unwrap_or_else(|| "(expression)".to_string());
-        let indexes = &mut table(&mut tables, &row.table).indexes;
-        match indexes.last_mut() {
-            Some(last) if last.name == row.index => last.columns.push(column),
-            _ => indexes.push(IndexInfo {
+        builder.index_part(
+            &row.table,
+            IndexInfo {
                 comment: texts
                     .get(&row.index)
                     .map_or_else(String::new, |sql| object_comment(sql)),
                 name: row.index,
-                columns: vec![column],
+                columns: vec![indexed_column(row.column)],
                 unique: row.unique,
-            }),
-        }
+            },
+        );
     }
     for row in foreign_keys {
-        let name = format!("fk_{}", row.id);
-        let referenced = row.referenced_column.map(|column| vec![column]);
-        let details = table(&mut tables, &row.table);
-        match details.foreign_keys.last_mut() {
-            Some(last) if last.name == name => {
-                last.columns.push(row.column);
-                last.referenced_columns
-                    .extend(referenced.into_iter().flatten());
-            }
-            _ => details.foreign_keys.push(ForeignKeyInfo {
-                name,
+        builder.foreign_key_part(
+            &row.table,
+            ForeignKeyInfo {
+                name: format!("fk_{}", row.id),
                 columns: vec![row.column],
                 referenced_schema: schema.to_string(),
                 // Without columns, the key references the primary key of the
                 // table referenced, completed below.
-                referenced_columns: referenced.unwrap_or_default(),
+                referenced_columns: row.referenced_column.into_iter().collect(),
                 referenced_table: row.referenced_table,
-            }),
-        }
+            },
+        );
     }
     for (name, trigger) in triggers {
-        table(&mut tables, &name).triggers.push(trigger);
+        builder.trigger(&name, trigger);
     }
-    let mut tables: Vec<TableDetails> = tables.into_values().collect();
+    let mut tables = builder.build();
     for details in &mut tables {
         for key in &mut details.foreign_keys {
             if key.referenced_columns.is_empty()
@@ -401,39 +395,6 @@ fn assemble(
     tables
 }
 
-/// Marks `UNI` or `MUL` the columns that come first in an index and are not
-/// in the primary key, as MySQL does: `UNI` for a unique index of one
-/// column, `MUL` otherwise.
-fn mark_index_keys(details: &mut TableDetails) {
-    for index in &details.indexes {
-        let Some(first) = index.columns.first() else {
-            continue;
-        };
-        let key = if index.unique && index.columns.len() == 1 {
-            "UNI"
-        } else {
-            "MUL"
-        };
-        if let Some(column) = details
-            .columns
-            .iter_mut()
-            .find(|column| column.name == *first && column.key.is_empty())
-        {
-            column.key = key.to_string();
-        }
-    }
-}
-
-/// Details of the table `name`, created empty if they do not exist yet.
-fn table<'a>(tables: &'a mut BTreeMap<String, TableDetails>, name: &str) -> &'a mut TableDetails {
-    tables
-        .entry(name.to_string())
-        .or_insert_with(|| TableDetails {
-            table: name.to_string(),
-            ..TableDetails::default()
-        })
-}
-
 /// Runs a query of the catalog with `parameters`, and traces it.
 fn query<T>(
     connection: &Connection,
@@ -441,7 +402,7 @@ fn query<T>(
     parameters: &[&str],
     read: impl FnMut(&Row<'_>) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<Vec<T>> {
-    traced(&sql_log::bound(sql, parameters), || {
+    traced_blocking(&sql_log::bound(sql, parameters), || {
         let mut statement = connection.prepare(sql)?;
         let rows = statement.query_map(rusqlite::params_from_iter(parameters), read)?;
         rows.collect()
@@ -550,6 +511,20 @@ fn words(sql: &str) -> Vec<String> {
         }
     }
     words
+}
+
+impl BlockingCatalog for Connection {
+    fn namespaces(&mut self) -> Result<Vec<NamespaceInfo>, ConnectorError> {
+        Ok(namespaces(self)?)
+    }
+
+    fn objects(&mut self, namespace: &Namespace) -> Result<Vec<ObjectInfo>, ConnectorError> {
+        Ok(objects(self, namespace.name())?)
+    }
+
+    fn details(&mut self, namespace: &Namespace) -> Result<Vec<TableDetails>, ConnectorError> {
+        Ok(details(self, namespace.name())?)
+    }
 }
 
 #[cfg(test)]

@@ -4,6 +4,7 @@
  * Family of a column type, for the icon of the grid's header.
  */
 export type TypeFamily =
+  | "boolean"
   | "integer"
   | "decimal"
   | "float"
@@ -18,4 +19,11 @@ export type TypeFamily =
   | "enum"
   | "set"
   | "geometry"
+  | "uuid"
+  | "interval"
+  | "list"
+  | "struct"
+  | "map"
+  | "union"
+  | "variant"
   | "other";

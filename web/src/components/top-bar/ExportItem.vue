@@ -26,8 +26,10 @@ import { formatBytes, formatDuration, formatRowCount } from '@/api/querySession'
 import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'
+import { mostAdvanced, percentOf, shareOf } from '@/utils/progress'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
@@ -128,14 +130,17 @@ const rate = computed(() =>
 )
 
 /**
- * Completed share of a running export, in percent, when its total is known
- * in advance; `null` otherwise.
+ * Completed share of a running export, in percent: the most advanced of the
+ * share told by the engine and of the rows written out of those expected;
+ * `null` when neither is known.
  */
 const percent = computed(() => {
-  const expected = props.entry.expected_rows
-  return props.entry.state === 'running' && expected !== null && expected > 0
-    ? Math.min(100, Math.floor((props.entry.rows * 100) / expected))
-    : null
+  const { state, rows, expected_rows, engine_progress } = props.entry
+  const share =
+    state === 'running'
+      ? mostAdvanced(shareOf(rows, expected_rows), engine_progress?.fraction ?? null)
+      : null
+  return share === null ? null : percentOf(share)
 })
 
 /**
@@ -206,8 +211,6 @@ const rows = computed(() => {
     <p v-if="entry.rows > EXCEL_MAX_ROWS" class="text-sm text-warning">
       Excel n’en ouvre que les {{ EXCEL_MAX_ROWS.toLocaleString('fr-FR') }} premières lignes.
     </p>
-    <p v-if="entry.error" class="text-sm whitespace-pre-line text-error">
-      {{ describe(entry.error) }}
-    </p>
+    <ui-message v-if="entry.error" :text="describe(entry.error)" class="text-sm text-error" />
   </li>
 </template>

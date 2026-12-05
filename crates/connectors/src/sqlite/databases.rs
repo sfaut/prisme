@@ -1,8 +1,8 @@
-//! Opening of a SQLite connection: the local form of each database of the
-//! settings (`plan`, on the async side, as a remote file is copied into the
-//! cache first), then, on the thread of the connection, the main database
-//! (`connect`), the attached ones and the statements of the target
-//! (`prepare`).
+//! Statements of SQLite on the databases of a connection, on the thread of
+//! the connection, once each database of the settings took its local form
+//! (`files::plan`): opening the main database (`connect`), its state,
+//! attaching, listing, detaching and copying the others; `SqliteFiles`
+//! (`driver.rs`) gives them to the session of the family (`FileEngine`).
 //!
 //! The connection never creates a file: it opens without
 //! `SQLITE_OPEN_CREATE`, which its attachments inherit
@@ -13,71 +13,26 @@
 //! database in memory in `memdb`. A database that cannot be attached is left out, its state
 //! telling why; the main database is the only one whose failure fails the
 //! opening.
+//!
+//! Once its databases are attached, a connection of a source with allowed
+//! folders reaches no other file (`restrict`): the module `csv`
+//! (`csv_table.rs`) reads only the files of `Reach`, and an authorizer
+//! refuses an `ATTACH` of any other file, written in SQL or asked from the
+//! navigator. Prisme names its own files by a literal for that check, as an
+//! `ATTACH` by a parameter gives the authorizer no name.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::path::{Path, PathBuf};
 
-use prisme_dialects::sqlite_files::file_uri;
-use rusqlite::{Connection, InterruptHandle, OpenFlags};
+use prisme_dialects::sqlite_files::{AttachedFile, attached_file, file_uri};
+use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
+use rusqlite::{Connection, OpenFlags, ffi};
 
-use super::failure::{cause, opening};
-use super::statement::traced;
-use crate::api::{
-    ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesSettings, MAIN_SCHEMA,
-};
+use super::MAIN_SCHEMA;
+use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
-use crate::location::{Local, Location, Remote, locations};
-use crate::sql_log;
-
-/// A database of the settings, in the form the library opens.
-#[derive(Debug, Clone)]
-pub(super) struct Planned {
-    /// Schema and location of the database.
-    pub(super) database: FileDatabase,
-    /// Its local form, or why it cannot be reached.
-    pub(super) local: Result<Local, ConnectFailure>,
-}
-
-/// Local forms of the databases of `files`: a file as it is (it must
-/// exist), a remote file copied into the cache, a database in memory.
-pub(super) async fn plan(files: &FilesSettings) -> Vec<Planned> {
-    let mut planned = Vec::with_capacity(files.databases.len());
-    for database in &files.databases {
-        planned.push(plan_one(database, &files.remote).await);
-    }
-    planned
-}
-
-/// Local form of `database`, its remote file read within `remote`.
-pub(super) async fn plan_one(database: &FileDatabase, remote: &Remote) -> Planned {
-    Planned {
-        database: database.clone(),
-        local: local_form(&database.location, remote).await,
-    }
-}
-
-/// Local form of the database at `location`.
-async fn local_form(location: &Location, remote: &Remote) -> Result<Local, ConnectFailure> {
-    let provider = locations::of(location.scheme);
-    let unreachable = |error| ConnectFailure::Location { error };
-    // A local file is checked first: the library would not tell a missing
-    // file from one it cannot open.
-    if provider.capabilities().local {
-        let report = provider
-            .probe(location, remote)
-            .await
-            .map_err(unreachable)?;
-        if !report.exists {
-            return Err(ConnectFailure::FileNotFound {
-                location: location.input().to_string(),
-            });
-        }
-    }
-    provider
-        .materialize(location, remote)
-        .await
-        .map_err(unreachable)
-}
+use crate::files::{FileDatabases, Planned, Reach};
+use crate::location::Local;
+use crate::sql_log::{self, traced_blocking};
 
 /// Flags of a connection: read-write, or read-only for a read-only session;
 /// never `SQLITE_OPEN_CREATE`; URIs read; one thread at a time.
@@ -88,13 +43,6 @@ fn flags(read_only: bool) -> OpenFlags {
         OpenFlags::SQLITE_OPEN_READ_WRITE
     };
     mode | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX
-}
-
-/// Name of the resources of a connection outside any session: its own
-/// databases in memory.
-pub(super) fn private_key() -> String {
-    static NEXT: AtomicU64 = AtomicU64::new(1);
-    format!("connection-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
 /// URI the library opens for the database `schema` in the local form
@@ -126,55 +74,6 @@ pub(super) fn connect(name: &str, read_only: bool) -> rusqlite::Result<Connectio
     Connection::open_with_flags(name, flags(read_only))
 }
 
-/// What the opening of a connection gives: the way to interrupt it, and
-/// the state of each of its databases.
-pub(super) struct Prepared {
-    /// Interruption of the running statement, from another thread.
-    pub(super) handle: InterruptHandle,
-    /// State of each database, in the order of the settings.
-    pub(super) databases: Vec<DatabaseState>,
-}
-
-/// Prepares the connection whose main database is `main`: attaches the
-/// other databases of `planned`, then runs the statements of the target.
-///
-/// # Errors
-///
-/// Fails if the main database is not a database, or if a statement of the
-/// target fails.
-pub(super) fn prepare(
-    connection: &Connection,
-    main: &FileDatabase,
-    planned: &[Planned],
-    key: &str,
-    init_statements: &[String],
-) -> Result<Prepared, ConnectorError> {
-    let main_state = state(connection, MAIN_SCHEMA)
-        .map_err(|error| ConnectorError::Connect(opening(&main.location, &error)))?;
-    let mut databases = vec![DatabaseState {
-        schema: main.schema.clone(),
-        location: main.location.clone(),
-        status: main_state,
-    }];
-    for database in planned {
-        databases.push(DatabaseState {
-            schema: database.database.schema.clone(),
-            location: database.database.location.clone(),
-            status: attach(connection, database, key),
-        });
-    }
-    for statement in init_statements {
-        run_to_end(connection, statement).map_err(|error| ConnectorError::Init {
-            statement: statement.clone(),
-            cause: cause(&error),
-        })?;
-    }
-    Ok(Prepared {
-        handle: connection.get_interrupt_handle(),
-        databases,
-    })
-}
-
 /// Attaches `database` to `connection`, and tells its state: open, or why
 /// not. A file that is not a database is detached again.
 pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> DatabaseStatus {
@@ -186,16 +85,17 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
             };
         }
     };
-    let schema = database.database.schema.as_str();
+    let schema = database.database.alias.as_str();
     let location = &database.database.location;
     let name = file_name(local, schema, key);
-    let sql = "ATTACH ?1 AS ?2";
-    let attached = traced(&sql_log::bound(sql, &[&name, schema]), || {
-        connection.execute(sql, [name.as_str(), schema])
+    // A literal, which the authorizer reads (`restrict`).
+    let sql = format!("ATTACH '{}' AS ?1", name.replace('\'', "''"));
+    let attached = traced_blocking(&sql_log::bound(&sql, &[schema]), || {
+        connection.execute(&sql, [schema])
     });
     if let Err(error) = attached {
         return DatabaseStatus::Unavailable {
-            failure: opening(location, &error),
+            failure: ConnectFailure::opening(location, &error),
         };
     }
     match state(connection, schema) {
@@ -203,11 +103,11 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
         Err(error) => {
             let sql = "DETACH ?1";
             // Detached as it came: a failure leaves it attached, unreadable.
-            let _ = traced(&sql_log::bound(sql, &[schema]), || {
+            let _ = traced_blocking(&sql_log::bound(sql, &[schema]), || {
                 connection.execute(sql, [schema])
             });
             DatabaseStatus::Unavailable {
-                failure: opening(location, &error),
+                failure: ConnectFailure::opening(location, &error),
             }
         }
     }
@@ -220,7 +120,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
 /// system (`docs/SQL-COMPARISON.md`, section 6).
 pub(super) fn listed(connection: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     let sql = "SELECT name, file FROM pragma_database_list WHERE name <> 'temp' ORDER BY seq";
-    traced(sql, || {
+    traced_blocking(sql, || {
         let mut statement = connection.prepare(sql)?;
         let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
         rows.collect()
@@ -230,7 +130,7 @@ pub(super) fn listed(connection: &Connection) -> rusqlite::Result<Vec<(String, S
 /// Detaches the database of the schema `schema`.
 pub(super) fn detach(connection: &Connection, schema: &str) -> rusqlite::Result<()> {
     let sql = "DETACH ?1";
-    traced(&sql_log::bound(sql, &[schema]), || {
+    traced_blocking(&sql_log::bound(sql, &[schema]), || {
         connection.execute(sql, [schema])
     })?;
     Ok(())
@@ -241,7 +141,7 @@ pub(super) fn detach(connection: &Connection, schema: &str) -> rusqlite::Result<
 /// the copy fails.
 pub(super) fn backup(connection: &Connection, schema: &str, path: &Path) -> rusqlite::Result<()> {
     let sql = format!("-- backup of {schema} into {}", path.display());
-    let copied = traced(&sql, || {
+    let copied = traced_blocking(&sql, || {
         connection.backup(schema, path, None::<fn(rusqlite::backup::Progress)>)
     });
     if copied.is_err() {
@@ -253,11 +153,11 @@ pub(super) fn backup(connection: &Connection, schema: &str, path: &Path) -> rusq
 /// State of the open database `schema`: its size, its journal, and whether
 /// it is read-only. Reading it reads the header of the file: a file that is
 /// not a database fails here.
-fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStatus> {
+pub(super) fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStatus> {
     let sql = "SELECT (SELECT page_count FROM pragma_page_count(?1)) \
                * (SELECT page_size FROM pragma_page_size(?1)), \
                (SELECT journal_mode FROM pragma_journal_mode(?1))";
-    let (bytes, journal_mode) = traced(&sql_log::bound(sql, &[schema]), || {
+    let (bytes, journal_mode) = traced_blocking(&sql_log::bound(sql, &[schema]), || {
         connection.query_row(sql, [schema], |row| {
             Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
         })
@@ -271,8 +171,8 @@ fn state(connection: &Connection, schema: &str) -> rusqlite::Result<DatabaseStat
 
 /// Runs a statement of the target to its end, its rows dropped, and traces
 /// it.
-fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
-    traced(sql, || {
+pub(super) fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
+    traced_blocking(sql, || {
         let mut statement = connection.prepare(sql)?;
         let mut rows = statement.raw_query();
         while rows.next()?.is_some() {}
@@ -280,11 +180,75 @@ fn run_to_end(connection: &Connection, sql: &str) -> rusqlite::Result<()> {
     })
 }
 
+impl FileDatabases for Connection {
+    fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
+        state(self, MAIN_SCHEMA).map_err(|error| {
+            ConnectorError::Connect(ConnectFailure::opening(&main.location, &error))
+        })
+    }
+
+    fn listed(&self) -> Result<Vec<(String, String)>, ConnectorError> {
+        Ok(listed(self)?)
+    }
+
+    fn attach(&self, database: &Planned, key: &str) -> DatabaseStatus {
+        attach(self, database, key)
+    }
+
+    fn detach(&self, name: &str) -> Result<(), ConnectorError> {
+        Ok(detach(self, name)?)
+    }
+
+    /// Registers the module `csv`, its files limited to the reach of the
+    /// session; with allowed folders, refuses besides any `ATTACH` of a
+    /// file out of it.
+    fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
+        let reach = Reach::of(access, files);
+        super::csv_table::register(self, reach.clone())?;
+        if let Some(reach) = reach {
+            self.authorizer(Some(move |context: AuthContext<'_>| {
+                match context.action {
+                    AuthAction::Attach { filename } if !attachable(filename, &reach) => {
+                        Authorization::Deny
+                    }
+                    // An `ATTACH` by an expression gives no name.
+                    AuthAction::Unknown { code, .. } if code == ffi::SQLITE_ATTACH => {
+                        Authorization::Deny
+                    }
+                    _ => Authorization::Allow,
+                }
+            }))?;
+        }
+        Ok(())
+    }
+
+    fn backup(&self, name: &str, path: &Path) -> Result<(), ConnectorError> {
+        Ok(backup(self, name, path)?)
+    }
+}
+
+/// Can a restricted connection attach the database named `name`: a
+/// database in memory (`':memory:'`, `''` for a temporary one, a database
+/// of Prisme in `memdb`), or a file `reach` allows, named by a path or by a
+/// URI of the default file system (`mode=ro` of the remote copies
+/// included)?
+fn attachable(name: &str, reach: &Reach) -> bool {
+    if name.is_empty() || (name.starts_with("file:/prisme/") && name.ends_with("?vfs=memdb")) {
+        return true;
+    }
+    match attached_file(name.strip_suffix("&mode=ro").unwrap_or(name)) {
+        Some(AttachedFile::Memory) => true,
+        Some(AttachedFile::Path(path) | AttachedFile::Uri(path)) => reach.allows(Path::new(&path)),
+        None => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::files::private_key;
 
     #[test]
     fn names_the_file_of_each_local_form() {

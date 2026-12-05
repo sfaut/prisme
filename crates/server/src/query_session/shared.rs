@@ -68,7 +68,7 @@ impl Shared {
             .filter_map(|database| {
                 let location = database.location.clone()?;
                 Some(FileDatabase {
-                    schema: database.schema.clone(),
+                    alias: database.alias.clone(),
                     location,
                 })
             })
@@ -116,10 +116,10 @@ mod tests {
 
     use super::*;
 
-    /// Database `schema` of the file `path`.
-    fn file(schema: &str, path: &str) -> FileDatabase {
+    /// Database `alias` of the file `path`.
+    fn file(alias: &str, path: &str) -> FileDatabase {
         FileDatabase {
-            schema: schema.to_string(),
+            alias: alias.to_string(),
             location: Location {
                 scheme: Scheme::File,
                 address: path.to_string(),
@@ -130,7 +130,7 @@ mod tests {
     /// Listed database of `database`.
     fn listed(database: &FileDatabase) -> AttachedDatabase {
         AttachedDatabase {
-            schema: database.schema.clone(),
+            alias: database.alias.clone(),
             location: Some(database.location.clone()),
         }
     }
@@ -143,6 +143,7 @@ mod tests {
             settings: Settings::Files(FilesSettings {
                 databases: vec![main.clone(), file("gone", "/data/gone.db")],
                 optimize: false,
+                access: prisme_connectors::api::FilesAccess::default(),
                 remote: Remote {
                     cache_dir: std::env::temp_dir(),
                     limits: RemoteLimits::default(),
@@ -166,7 +167,7 @@ mod tests {
         assert!(!shared.private());
 
         let private = AttachedDatabase {
-            schema: "scratch".to_string(),
+            alias: "scratch".to_string(),
             location: None,
         };
         assert!(shared.follow(&[listed(&main), private.clone()]));

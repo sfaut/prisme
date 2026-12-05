@@ -107,7 +107,8 @@ async fn writes_floating_point_numbers_in_plain_decimal() {
         let mut connection = connect(&server.target("")).await.unwrap();
         let mut stream = execute(
             &mut connection,
-            "SELECT 1e20, 1.5e-7, 123456789012345678e0, PI() + 0e0, 100e0,              CAST(1e20 AS DECIMAL(30, 2)), CAST(1e20 AS CHAR)",
+            "SELECT 1e20, 1.5e-7, 123456789012345678e0, PI() + 0e0, 100e0, \
+             CAST(1e20 AS DECIMAL(30, 2)), CAST(1e20 AS CHAR)",
         )
         .await
         .unwrap();
@@ -534,7 +535,7 @@ async fn tells_the_origin_of_the_columns_of_a_result() {
                 let derived = match server.flavor {
                     Flavor::MySql => "f",
                     Flavor::MariaDb => "d",
-                    Flavor::Sqlite => unreachable!("a server of compose.yaml"),
+                    Flavor::Sqlite | Flavor::Duckdb => unreachable!("a server of compose.yaml"),
                 };
                 assert_eq!(
                     origins(&mut connection, "SELECT id FROM (SELECT id FROM f) AS d").await,

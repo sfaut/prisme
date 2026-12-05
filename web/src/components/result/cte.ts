@@ -39,6 +39,13 @@
  * are written as strings, which it stores as such, and bytes and bits in
  * hexadecimal (`X'616263'`), read as a BLOB. Its decimal numbers come back as
  * `REAL`, the class a `NUMERIC` column gives them too.
+ *
+ * DuckDB gives a list, a structure or a map as the text of its
+ * `CAST(… AS VARCHAR)` (`[1, 2]`, `{'a': 1}`, `{k=1}`), which it casts back
+ * to the same value: they are written `CAST('[1, 2]' AS INTEGER[])`, with
+ * the type of their column, nested types included (`docs/SQL-COMPARISON.md`,
+ * section 7). A union or a variant cast back from its text loses its member
+ * or its type: they stay strings, and their column becomes text.
  * A value of a numeric column that does not read as a number is written as a
  * string, never as is. Strings double their quotes, and their backslashes
  * unless the `NO_BACKSLASH_ESCAPES` mode is active; names are quoted only
@@ -191,11 +198,16 @@ function temporalLiteral(keyword: string, cell: string, options: LiteralOptions)
  * @param cell Value, `null` for NULL.
  * @param family Family of the column's type, absent if unknown.
  * @param options How the literal is written.
+ * @param typeName
+ *     Name of the column's type in the dialect of the server
+ *     (`ColumnTypeInfo.name`), for the cast of a list, a structure or a
+ *     map; absent if unknown, the value then being a string.
  */
 export function cteLiteral(
   cell: Cell,
   family: TypeFamily | undefined,
   options: LiteralOptions,
+  typeName?: string,
 ): string {
   if (cell === null) {
     return 'NULL'
@@ -226,6 +238,12 @@ export function cteLiteral(
         : `_binary${string}`
     case 'bit':
       return FLAVORS[options.flavor].cte.binaryStrings ? bitLiteral(cell) : hexLiteral(cell)
+    case 'list':
+    case 'struct':
+    case 'map':
+      return FLAVORS[options.flavor].cte.castsNested && typeName
+        ? `CAST(${string} AS ${typeName})`
+        : string
     default:
       return string
   }
@@ -256,11 +274,12 @@ export async function cteText(
     .map((field) => quoteIfNeeded(columns[field] ?? '', options.ansiQuotes, options.reserved))
     .join(', ')
   const families = frame.fields.map((field) => types[field]?.family)
+  const typeNames = frame.fields.map((field) => types[field]?.name)
   const row = FLAVORS[options.flavor].cte.rowConstructor ? 'ROW ' : ''
   const last = frame.rows.length - 1
   const lines = await writeByChunks(frame.rows.length, (index) => {
     const values = families.map((family, column) =>
-      cteLiteral(frameCell(frame, rows, index, column) ?? null, family, options),
+      cteLiteral(frameCell(frame, rows, index, column) ?? null, family, options, typeNames[column]),
     )
     return `${indent}${indent}${row}(${values.join(', ')})${index < last ? ',' : ''}\n`
   })

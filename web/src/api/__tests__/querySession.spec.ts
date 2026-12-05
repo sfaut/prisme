@@ -23,6 +23,7 @@ import {
   nextReading,
   outcomeSummary,
   removeTab,
+  runningStage,
   savedTab,
   schemaChangeSettled,
   sessionUrl,
@@ -73,7 +74,7 @@ function readyState() {
       oldest_supported: null,
       capabilities: MYSQL_CAPABILITIES,
     },
-    database: 'xlist',
+    namespace: ['xlist'],
     transaction: false,
   })
   return state
@@ -108,7 +109,7 @@ describe('applyMessage', () => {
   it('follows a batch of two queries, each in its tab', () => {
     const state = readyState()
     expect(state.status).toBe('ready')
-    expect(state.database).toBe('xlist')
+    expect(state.namespace).toEqual(['xlist'])
 
     startBatch(state)
     expect(state.status).toBe('running')
@@ -159,7 +160,7 @@ describe('applyMessage', () => {
       verb: 'other',
       outcome: reported(0),
       elapsed_ms: 5,
-      database: 'xlist',
+      namespace: ['xlist'],
     })
     applyMessage(state, failed(0, { code: 'query_interrupted' }))
     applyMessage(state, { type: 'batch_done' })
@@ -174,7 +175,7 @@ describe('applyMessage', () => {
     expect(state.status).toBe('ready')
   })
 
-  it('follows the current database at the end of each query', () => {
+  it('follows the current namespace at the end of each query', () => {
     const state = readyState()
     startBatch(state)
     applyMessage(state, {
@@ -189,15 +190,15 @@ describe('applyMessage', () => {
       verb: 'other',
       outcome: reported(0),
       elapsed_ms: 1,
-      database: 'shop',
+      namespace: ['shop'],
     })
-    expect(state.database).toBe('shop')
+    expect(state.namespace).toEqual(['shop'])
   })
 
-  it('follows the database chosen by a use request', () => {
+  it('follows the namespace chosen by a use request', () => {
     const state = readyState()
-    applyMessage(state, { type: 'database', database: 'shop' })
-    expect(state.database).toBe('shop')
+    applyMessage(state, { type: 'namespace', namespace: ['ventes', 'public'] })
+    expect(state.namespace).toEqual(['ventes', 'public'])
     expect(state.status).toBe('ready')
   })
 
@@ -205,8 +206,8 @@ describe('applyMessage', () => {
     const state = readyState()
     expect(state.databases).toBeNull()
     const databases = [
-      { schema: 'main', location: { scheme: 'memory' as const, address: '' } },
-      { schema: 'scratch', location: null },
+      { alias: 'main', location: { scheme: 'memory' as const, address: '' } },
+      { alias: 'scratch', location: null },
     ]
     applyMessage(state, { type: 'databases', databases })
     expect(state.databases).toEqual(databases)
@@ -217,8 +218,8 @@ describe('applyMessage', () => {
     const state = readyState()
     expect(state.backedUp).toBeNull()
     const location = { scheme: 'file' as const, address: 'D:/data/copie.db' }
-    applyMessage(state, { type: 'backed_up', schema: 'main', location })
-    expect(state.backedUp).toEqual({ schema: 'main', location })
+    applyMessage(state, { type: 'backed_up', alias: 'main', location })
+    expect(state.backedUp).toEqual({ alias: 'main', location })
     expect(state.status).toBe('ready')
   })
 
@@ -240,7 +241,7 @@ describe('applyMessage', () => {
         oldest_supported: null,
         capabilities: MYSQL_CAPABILITIES,
       },
-      database: null,
+      namespace: [],
       transaction: true,
     })
     expect(state.transaction).toBe(true)
@@ -348,7 +349,7 @@ describe('tabProgress', () => {
       verb: 'other',
       outcome: reported(0),
       elapsed_ms: 1,
-      database: null,
+      namespace: [],
     })
     expect(tabProgress(first!)).toBe('done')
 
@@ -388,7 +389,7 @@ describe('batchProgress', () => {
       verb: 'other',
       outcome: reported(0),
       elapsed_ms: 1,
-      database: null,
+      namespace: [],
     }
   }
 
@@ -610,7 +611,7 @@ describe('durations', () => {
         verb: 'other',
         outcome: reported(0),
         elapsed_ms: 500,
-        database: null,
+        namespace: [],
       },
       2500,
     )
@@ -647,6 +648,57 @@ describe('durations', () => {
     expect(tabFraction(tab)).toBeNull()
     applyMessage(state, failed(0, LOST))
     expect(tabFraction(tab)).toBe(1)
+  })
+
+  it('takes the most advanced of the shares of the rows and of the engine', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+    })
+    const tab = state.tabs[0]!
+    applyMessage(state, { type: 'started', query: 0 })
+    const told = (fraction: number | null, stage: string | null) =>
+      applyMessage(state, { type: 'progress', query: 0, progress: { fraction, stage } })
+    told(0.3, 'Copying to tmp table')
+    expect([tabFraction(tab), runningStage(tab)]).toEqual([0.3, 'Copying to tmp table'])
+    told(null, 'Sending data')
+    expect([tabFraction(tab), runningStage(tab)]).toEqual([null, 'Sending data'])
+    told(0.5, null)
+    applyMessage(state, {
+      type: 'columns',
+      query: 0,
+      columns: ['x'],
+      right_aligned: [false],
+      types: [],
+      sql: 'a LIMIT 11',
+      limit: 'added',
+      expected_rows: 10,
+      execution_us: 0,
+      executed_at: 0,
+    })
+    applyMessage(state, { type: 'rows', query: 0, rows: [['1'], ['2']] })
+    expect(tabFraction(tab)).toBe(0.5)
+    applyMessage(state, { type: 'rows', query: 0, rows: [['3'], ['4'], ['5'], ['6']] })
+    expect(tabFraction(tab)).toBe(0.6)
+    applyMessage(state, {
+      type: 'done',
+      query: 0,
+      row_count: 6,
+      truncated: false,
+      verb: 'other',
+      outcome: reported(0),
+      elapsed_ms: 1,
+      namespace: [],
+    })
+    // Late: the ended query keeps its share and shows no stage.
+    told(0.9, 'Sending data')
+    expect([tabFraction(tab), runningStage(tab), tab.engineProgress?.fraction]).toEqual([
+      1,
+      null,
+      0.5,
+    ])
   })
 
   it('counts the volume received per query', () => {
@@ -1047,7 +1099,7 @@ function done(query: number): ServerMessage {
     verb: 'other',
     outcome: reported(0),
     elapsed_ms: 1,
-    database: null,
+    namespace: [],
   }
 }
 
@@ -1198,10 +1250,13 @@ describe('sessionUrl', () => {
     )
   })
 
-  it('carries the database to open the session on, encoded', () => {
+  it('carries the namespace to open the session on, encoded', () => {
     const location = { protocol: 'http:', host: 'localhost:5173' } as Location
-    expect(sessionUrl(3, location, 'my shop&co')).toBe(
-      'ws://localhost:5173/api/editors/3/session?database=my+shop%26co',
+    expect(sessionUrl(3, location, ['my shop&co'])).toBe(
+      'ws://localhost:5173/api/editors/3/session?namespace=%5B%22my+shop%26co%22%5D',
+    )
+    expect(sessionUrl(3, location, [])).toBe(
+      'ws://localhost:5173/api/editors/3/session?namespace=%5B%5D',
     )
   })
 })
@@ -1398,7 +1453,7 @@ const READY: ServerMessage = {
     oldest_supported: null,
     capabilities: MYSQL_CAPABILITIES,
   },
-  database: 'shop',
+  namespace: ['shop'],
   transaction: false,
 }
 
@@ -1469,12 +1524,12 @@ describe('useQuerySession', () => {
         () => Promise.resolve([]),
         () => Promise.resolve([]),
         () => undefined,
-        'billing',
+        ['billing'],
       ),
     )!
     await vi.waitFor(() => expect(FakeSocket.opened).toHaveLength(1))
     const first = FakeSocket.opened[0]!
-    expect(first.url).toContain('?database=billing')
+    expect(first.url).toContain('?namespace=%5B%22billing%22%5D')
     first.emit('message', READY)
     first.emit('close')
     vi.advanceTimersByTime(100)
@@ -1483,9 +1538,9 @@ describe('useQuerySession', () => {
     session.run('SELECT 1', { cursor: 0 })
     expect(session.state.status).toBe('connecting')
     expect(FakeSocket.opened).toHaveLength(2)
-    // Opened again on the database the server saved, not on that of the first opening.
+    // Opened again on the namespace the server saved, not on that of the first opening.
     const second = FakeSocket.opened[1]!
-    expect(second.url).not.toContain('?database=')
+    expect(second.url).not.toContain('?namespace=')
     expect(second.sent).toEqual([])
 
     second.emit('message', READY)

@@ -9,7 +9,9 @@
 //! Prisme starts from them (`interrupt_unfinished`), and counts in its file
 //! the rows written after them. The query goes to the history of the queries
 //! (`sql_log`), with its execution time, until the columns, and the transfer
-//! time of its rows.
+//! time of its rows. While the query runs, how far it has gone, as its
+//! engine tells it (`progress::follow`), is announced too, at the same
+//! rhythm.
 //!
 //! An export that stops before the end of its result (stop of the user,
 //! failure to write) closes its connection on the server (`KILL
@@ -35,12 +37,10 @@ use tokio::io::AsyncWriteExt;
 use super::{ExportEvent, ExportsError, Running, csv, table};
 use crate::api::AppState;
 use crate::error_detail::ErrorDetail;
+use crate::progress::{self, PROGRESS_INTERVAL};
 
 /// Bytes of rows gathered before a write to the file.
 const CHUNK: usize = 256 * 1024;
-
-/// Least interval between two saves of the progress.
-const PROGRESS_INTERVAL: Duration = Duration::from_millis(500);
 
 /// Outcome of an export.
 pub(super) enum Outcome {
@@ -95,6 +95,17 @@ impl Job {
             columns,
             mut file,
         } = self;
+        let _following = progress::follow(connection.as_ref(), {
+            let (state, running) = (state.clone(), Arc::clone(&running));
+            move |told| {
+                running.told(told);
+                let event = ExportEvent::Changed {
+                    export: Box::new(running.snapshot()),
+                };
+                state.exports.announce(running.user_id, event);
+                async { true }
+            }
+        });
         let writer = Writer {
             state: &state,
             running: &running,

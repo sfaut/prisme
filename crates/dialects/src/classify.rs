@@ -3,16 +3,20 @@
 //! Serves the write switches (see `docs/V1.md`, section 2.4). Classification
 //! works on the AST, never on the text: `WITH ... DELETE` or
 //! `SELECT ... INTO` are writes, even though they start like a read. An allow
-//! list decides what a read is: everything else is a write.
+//! list decides what a read is: everything else is a write. A write nested
+//! in a statement counts too: `WITH x AS (DELETE ... RETURNING *) SELECT ...`
+//! deletes in DuckDB (`docs/SQL-COMPARISON.md`, section 7).
 //!
 //! A write has the kinds of the switches it needs (`WriteKind`): `REPLACE`
-//! inserts and deletes, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
+//! inserts and deletes, `MERGE` does the actions of its clauses, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
 //! updates, `CREATE INDEX` / `DROP INDEX` change the table, `ALTER VIEW`
-//! creates the view again. A write that no switch covers (`CALL`, database,
-//! trigger, account, file, server setting...) is forbidden.
+//! creates the view again. A `CALL` needs its switch. A write that no switch
+//! covers (database, trigger, account, file, server setting...) is forbidden.
 //!
 //! The structure of the temporary tables has its own switches, their data
-//! stays under the switches of the data. `CREATE TEMPORARY TABLE` and
+//! stays under the switches of the data. `CREATE OR REPLACE TABLE` drops
+//! the table it replaces, with its data: it needs the switch of the `DROP`
+//! too (`docs/TODO-DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
 //! `DROP TEMPORARY TABLE` need them by their syntax; `ALTER`, `RENAME` and
 //! `DROP TABLE` need them when all the tables they name are temporary tables
 //! known to the session (`classify_with`, `temporary.rs`). `TRUNCATE TABLE`
@@ -32,6 +36,14 @@
 //! `ATTACH` and `DETACH` have their switch; an `ATTACH` must name its file
 //! by a literal absolute path, or `':memory:'`. `VACUUM INTO`, which writes a
 //! new file, and triggers are refused.
+//!
+//! DuckDB follows the same switches, with its own forms and switches
+//! (`duckdb_classify.rs`, `docs/TODO-DUCKDB.md`, decisions 3, 13, 14 and 23
+//! to 31): files written, extensions, secrets kept, settings of security,
+//! schemas. A `CALL` needs its switch, for every engine. The functions a
+//! statement calls add the switches of their roles, per dialect
+//! (`DialectSpec::function_kinds`: `pragma_optimize` of SQLite, `checkpoint`
+//! or `postgres_execute` of DuckDB).
 //!
 //! The control of transactions is always allowed too (`docs/V1.md`,
 //! section 2.5): `START TRANSACTION`, `BEGIN`, `COMMIT`, `ROLLBACK`,
@@ -55,12 +67,13 @@ use std::ops::ControlFlow;
 
 use serde::{Deserialize, Serialize};
 use sqlparser::ast::{
-    ContextModifier, Expr, ObjectName, ObjectType, OnConflict, OnConflictAction, OnInsert, Set,
-    SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode, Value,
-    visit_relations,
+    ContextModifier, Expr, MergeAction, ObjectName, ObjectType, OnConflict, OnConflictAction,
+    OnInsert, Set, SetExpr, SqliteOnConflict, Statement, TransactionAccessMode, TransactionMode,
+    Value, visit_statements,
 };
 use ts_rs::TS;
 
+use crate::duckdb_statements::DuckdbStatement;
 use crate::limit::returns_rows;
 use crate::mysql_statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
@@ -151,13 +164,29 @@ pub enum WriteKind {
     /// `ATTACH` and `DETACH` of SQLite, for the session.
     Attach,
     /// `VACUUM`, `REINDEX`, `ANALYZE` of SQLite, and its pragmas that write
-    /// in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`).
+    /// in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`);
+    /// `CHECKPOINT`, `VACUUM`, `ANALYZE` of DuckDB.
     Maintenance,
+    /// `CALL` of a procedure (MySQL, MariaDB) or of a table function
+    /// (DuckDB).
+    Call,
+    /// `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA` of DuckDB.
+    Schemas,
+    /// Writing a file: `COPY ... TO`, `EXPORT DATABASE` of DuckDB.
+    FileWrite,
+    /// Installing an extension, and the functions of the extensions that
+    /// write outside DuckDB (`postgres_execute`...).
+    Extensions,
+    /// Secrets that DuckDB keeps in the data folder (`CREATE PERSISTENT SECRET`).
+    PersistentSecrets,
+    /// Changing a setting of security of DuckDB: external access, allowed
+    /// folders, extensions, secrets (`duckdb_pragmas.rs`).
+    SecuritySettings,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 29] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -176,11 +205,17 @@ impl WriteKind {
         Self::DropFunction,
         Self::CreateProcedure,
         Self::DropProcedure,
+        Self::Call,
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
+        Self::Schemas,
         Self::Attach,
         Self::Maintenance,
+        Self::FileWrite,
+        Self::Extensions,
+        Self::PersistentSecrets,
+        Self::SecuritySettings,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -209,6 +244,12 @@ impl WriteKind {
             Self::DropEvent => "drop_event",
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
+            Self::Call => "call",
+            Self::Schemas => "schemas",
+            Self::FileWrite => "file_write",
+            Self::Extensions => "extensions",
+            Self::PersistentSecrets => "persistent_secrets",
+            Self::SecuritySettings => "security_settings",
         }
     }
 
@@ -251,8 +292,13 @@ pub fn classify_with(
     let mut setting = false;
     let mut transaction = None;
     for statement in &statements {
-        if writes_by_pragma_function(statement, dialect) {
-            kinds.insert(WriteKind::Maintenance);
+        match (dialect.spec().function_kinds)(statement) {
+            Some(functions) => kinds.extend(functions),
+            None => return StatementKind::Forbidden,
+        }
+        match nested_write_kinds(statement, dialect, &temporary) {
+            Some(nested) => kinds.extend(nested),
+            None => return StatementKind::Forbidden,
         }
         match need(statement, dialect, &temporary) {
             Need::Read => {}
@@ -275,7 +321,7 @@ pub fn classify_with(
 }
 
 /// What one statement needs to run.
-enum Need {
+pub(crate) enum Need {
     /// Nothing: a read.
     Read,
     /// The connection of the session: a setting of the session.
@@ -297,6 +343,9 @@ enum Need {
 /// What a statement needs in the dialect; `temporary` tells the temporary
 /// tables of the connection.
 fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> bool) -> Need {
+    if let Some(need) = (dialect.spec().own_need)(statement, temporary) {
+        return need;
+    }
     match statement {
         Parsed::Sql(statement) if is_read(statement) => Need::Read,
         Parsed::Sql(statement) => {
@@ -322,6 +371,8 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
+        // Classified by `duckdb_classify.rs`, through `own_need`.
+        Parsed::Duckdb(_) => Need::Forbidden,
     }
 }
 
@@ -348,6 +399,39 @@ fn sqlite_need(statement: &SqliteStatement) -> Need {
     }
 }
 
+/// Kinds of the writes nested in a statement of `sqlparser`, at any depth
+/// (`WITH x AS (DELETE ... RETURNING *) SELECT ...`), the statement itself
+/// apart; `None` if no switch allows one of them.
+fn nested_write_kinds(
+    statement: &Parsed,
+    dialect: Dialect,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Option<Vec<WriteKind>> {
+    let Parsed::Sql(outer) = statement else {
+        return Some(Vec::new());
+    };
+    // EXPLAIN without ANALYZE runs nothing.
+    if matches!(outer, Statement::Explain { analyze: false, .. }) {
+        return Some(Vec::new());
+    }
+    let mut kinds = Vec::new();
+    let forbidden = visit_statements(outer, |inner| {
+        if std::ptr::eq(inner, outer) {
+            return ControlFlow::Continue(());
+        }
+        match write_kinds(inner, dialect, temporary) {
+            Some(nested) => {
+                kinds.extend(nested);
+                ControlFlow::Continue(())
+            }
+            None if is_read(inner) => ControlFlow::Continue(()),
+            None => ControlFlow::Break(()),
+        }
+    })
+    .is_break();
+    (!forbidden).then_some(kinds)
+}
+
 /// Is the table a table of the temporary schema of the dialect (`temp.t` in
 /// SQLite)?
 fn in_temporary_schema(table: &TableName, dialect: Dialect) -> bool {
@@ -361,30 +445,6 @@ fn in_temporary_schema(table: &TableName, dialect: Dialect) -> bool {
 /// Is the name that of a table of the temporary schema of the dialect?
 fn named_in_temporary_schema(name: &ObjectName, dialect: Dialect) -> bool {
     table_name(name).is_some_and(|table| in_temporary_schema(&table, dialect))
-}
-
-/// Does the statement read the table function of a pragma that writes in
-/// the file (`SELECT * FROM pragma_optimize`, SQLite)?
-fn writes_by_pragma_function(statement: &Parsed, dialect: Dialect) -> bool {
-    let Parsed::Sql(statement) = statement else {
-        return false;
-    };
-    dialect.spec().statements == crate::Statements::Sqlite
-        && visit_relations(statement, |name| {
-            let writes = name
-                .0
-                .last()
-                .and_then(|part| part.as_ident())
-                .is_some_and(|ident| {
-                    sqlite_pragmas::function_writes(&ident.value.to_ascii_lowercase())
-                });
-            if writes {
-                ControlFlow::Break(())
-            } else {
-                ControlFlow::Continue(())
-            }
-        })
-        .is_break()
 }
 
 /// Can an `ATTACH` of SQLite name this file? A literal that
@@ -479,7 +539,7 @@ fn is_session_setting(set: &Set) -> bool {
 }
 
 /// Do the names designate temporary tables only? Never for an empty list.
-fn all_temporary<'a>(
+pub(crate) fn all_temporary<'a>(
     names: impl IntoIterator<Item = &'a ObjectName>,
     temporary: &dyn Fn(&TableName) -> bool,
 ) -> bool {
@@ -489,7 +549,7 @@ fn all_temporary<'a>(
 }
 
 /// Kind of a write, according to whether it targets temporary tables only.
-fn on(temporary: bool, kind: WriteKind, temporary_kind: WriteKind) -> WriteKind {
+pub(crate) fn on(temporary: bool, kind: WriteKind, temporary_kind: WriteKind) -> WriteKind {
     if temporary { temporary_kind } else { kind }
 }
 
@@ -501,7 +561,7 @@ fn write_kinds(
     temporary: &dyn Fn(&TableName) -> bool,
 ) -> Option<Vec<WriteKind>> {
     use WriteKind::*;
-    let sqlite = dialect.spec().statements == crate::Statements::Sqlite;
+    let spec = dialect.spec();
     let kinds = match statement {
         Statement::Insert(insert) => {
             let mut kinds = vec![Insert];
@@ -528,6 +588,17 @@ fn write_kinds(
         }
         Statement::Update(_) => vec![Update],
         Statement::Delete(_) => vec![Delete],
+        // The actions of its clauses; `DO NOTHING` writes nothing.
+        Statement::Merge(merge) => merge
+            .clauses
+            .iter()
+            .filter_map(|clause| match clause.action {
+                MergeAction::Insert(_) => Some(Insert),
+                MergeAction::Update(_) => Some(Update),
+                MergeAction::Delete { .. } => Some(Delete),
+                MergeAction::DoNothing { .. } => None,
+            })
+            .collect(),
         // WITH ... INSERT / UPDATE / DELETE; SELECT ... INTO stays forbidden.
         Statement::Query(query) => match query.body.as_ref() {
             SetExpr::Insert(statement)
@@ -541,11 +612,15 @@ fn write_kinds(
         Statement::Explain { statement, .. } => {
             return write_kinds(statement, dialect, temporary);
         }
-        Statement::CreateTable(create) => vec![on(
-            create.temporary || named_in_temporary_schema(&create.name, dialect),
-            CreateTable,
-            CreateTemporaryTable,
-        )],
+        Statement::CreateTable(create) => {
+            let temporary = create.temporary || named_in_temporary_schema(&create.name, dialect);
+            let mut kinds = vec![on(temporary, CreateTable, CreateTemporaryTable)];
+            // The table it replaces is dropped, with its data.
+            if create.or_replace {
+                kinds.push(on(temporary, DropTable, DropTemporaryTable));
+            }
+            kinds
+        }
         // A virtual table of SQLite (fts5, rtree) is a table.
         Statement::CreateVirtualTable { name, .. } => vec![on(
             named_in_temporary_schema(name, dialect),
@@ -554,8 +629,8 @@ fn write_kinds(
         )],
         Statement::AttachDatabase {
             database_file_name, ..
-        } if sqlite && attachable(database_file_name) => vec![Attach],
-        Statement::Analyze(_) if sqlite => vec![Maintenance],
+        } if spec.attaches && attachable(database_file_name) => vec![Attach],
+        Statement::Analyze(_) if spec.analyze_maintains => vec![Maintenance],
         Statement::AlterTable(alter) => vec![on(
             all_temporary([&alter.name], temporary),
             AlterTable,
@@ -607,6 +682,7 @@ fn write_kinds(
         },
         Statement::DropFunction(_) => vec![DropFunction],
         Statement::DropProcedure { .. } => vec![DropProcedure],
+        Statement::Call(_) => vec![Call],
         _ => return None,
     };
     Some(kinds)
@@ -658,8 +734,8 @@ pub fn ends_transaction(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
 }
 
 /// Can the text `sql` change the current database of the session? `USE`,
-/// `DROP DATABASE` / `DROP SCHEMA` (the current database may disappear), and
-/// a text Prisme cannot parse, whose effect is unknown.
+/// `CONNECT`, `DETACH`, `DROP DATABASE` / `DROP SCHEMA` (the current database
+/// may disappear), and a text Prisme cannot parse, whose effect is unknown.
 pub fn changes_database(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
     let Ok(statements) = parse_statements(sql, dialect) else {
         return true;
@@ -669,11 +745,12 @@ pub fn changes_database(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
             statement,
             Parsed::Sql(
                 Statement::Use(_)
+                    | Statement::DetachDuckDBDatabase { .. }
                     | Statement::Drop {
                         object_type: ObjectType::Database | ObjectType::Schema,
                         ..
                     }
-            )
+            ) | Parsed::Duckdb(DuckdbStatement::Connect)
         )
     })
 }
@@ -692,9 +769,19 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             Parsed::Sql(Statement::Set(set)) if is_global(set) => {
                 return Some(SettingRefusal::Global);
             }
-            Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
+            Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. })
+            | Parsed::Duckdb(DuckdbStatement::Reset { global: true, .. }) => {
                 return Some(SettingRefusal::Global);
             }
+            _ => {}
+        }
+        if let Some(need) = (dialect.spec().own_need)(statement, &|_| false) {
+            match need {
+                Need::Setting => continue,
+                _ => return Some(SettingRefusal::NotASetting),
+            }
+        }
+        match statement {
             Parsed::Sql(Statement::Set(_))
             | Parsed::MySql(MySqlStatement::SetTransaction { .. }) => {}
             Parsed::Sqlite(statement @ SqliteStatement::Pragma { .. })
@@ -916,6 +1003,14 @@ mod tests {
                 vec![CreateTemporaryTable],
             ),
             ("CREATE TABLE t AS SELECT 1", vec![CreateTable]),
+            (
+                "CREATE OR REPLACE TABLE t (a INT)",
+                vec![CreateTable, DropTable],
+            ),
+            (
+                "CREATE OR REPLACE TEMPORARY TABLE t AS SELECT 1",
+                vec![CreateTemporaryTable, DropTemporaryTable],
+            ),
             ("ALTER TABLE t ADD b INT", vec![AlterTable]),
             ("ALTER TABLE t ALTER INDEX i INVISIBLE", vec![AlterTable]),
             ("ALTER TABLE t RENAME KEY i TO j", vec![AlterTable]),
@@ -956,6 +1051,62 @@ mod tests {
         ] {
             assert_eq!(
                 kind(sql),
+                StatementKind::Write(kinds.into_iter().collect()),
+                "query: {sql}"
+            );
+        }
+    }
+
+    #[test]
+    fn writes_nested_in_a_query_need_their_switches() {
+        use WriteKind::*;
+        let kind = |sql| classify(sql, Dialect::Duckdb);
+        for (sql, kinds) in [
+            (
+                "WITH x AS (DELETE FROM t RETURNING *) SELECT * FROM x",
+                vec![Delete],
+            ),
+            (
+                "WITH x AS (INSERT INTO t VALUES (1) RETURNING *) SELECT * FROM x",
+                vec![Insert],
+            ),
+            (
+                "SELECT * FROM (WITH x AS (UPDATE t SET a = 1 RETURNING *) SELECT * FROM x)",
+                vec![Update],
+            ),
+            (
+                "WITH x AS (DELETE FROM t RETURNING *) INSERT INTO u SELECT * FROM x",
+                vec![Insert, Delete],
+            ),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.into_iter().collect()),
+                "query: {sql}"
+            );
+        }
+        assert_eq!(
+            kind("WITH x AS (SELECT 1) SELECT * FROM x"),
+            StatementKind::Read
+        );
+        assert_eq!(kind("EXPLAIN DELETE FROM t"), StatementKind::Read);
+    }
+
+    #[test]
+    fn merge_needs_the_switches_of_its_actions() {
+        use WriteKind::*;
+        let merge = "MERGE INTO t USING s ON t.a = s.a";
+        for (clauses, kinds) in [
+            (
+                "WHEN MATCHED THEN UPDATE SET b = s.b WHEN NOT MATCHED THEN INSERT VALUES (s.a, s.b)",
+                vec![Insert, Update],
+            ),
+            ("WHEN MATCHED THEN DELETE", vec![Delete]),
+            ("WHEN NOT MATCHED BY SOURCE THEN DELETE", vec![Delete]),
+        ] {
+            let sql = format!("{merge} {clauses}");
+            assert_eq!(
+                classify(&sql, Dialect::Duckdb),
                 StatementKind::Write(kinds.into_iter().collect()),
                 "query: {sql}"
             );
@@ -1008,7 +1159,6 @@ mod tests {
     #[test]
     fn forbids_the_writes_without_a_switch() {
         for sql in [
-            "CALL p()",
             "CREATE DATABASE d",
             "DROP DATABASE d",
             "DROP TRIGGER g",
@@ -1019,11 +1169,21 @@ mod tests {
             "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
             "SET GLOBAL autocommit = 0",
             "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; CALL p()",
-            "COMMIT; CALL p()",
+            "DELETE FROM t; DROP DATABASE d",
+            "COMMIT; DROP DATABASE d",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
         }
+        // A procedure called needs the switch CALL (`docs/TODO-DUCKDB.md`,
+        // decision 28).
+        assert_eq!(
+            kind("CALL p()"),
+            StatementKind::Write([WriteKind::Call].into())
+        );
+        assert_eq!(
+            kind("DELETE FROM t; CALL p()"),
+            StatementKind::Write([WriteKind::Delete, WriteKind::Call].into())
+        );
         // Refused too, as `sqlparser` does not parse their MySQL syntax.
         for sql in [
             "LOAD DATA INFILE 'f.csv' INTO TABLE t",
@@ -1164,6 +1324,10 @@ mod tests {
             ("CREATE TABLE TEMP.x (a)", CreateTemporaryTable),
             (
                 "CREATE VIRTUAL TABLE temp.f USING fts5(a)",
+                CreateTemporaryTable,
+            ),
+            (
+                "CREATE VIRTUAL TABLE IF NOT EXISTS temp.\"prix\" USING csv(filename = 'D:\\data\\prix.tsv', header = yes, delimiter = '\\t')",
                 CreateTemporaryTable,
             ),
             ("ALTER TABLE temp.x ADD COLUMN b", AlterTemporaryTable),

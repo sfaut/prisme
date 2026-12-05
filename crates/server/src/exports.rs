@@ -52,7 +52,7 @@ use axum::response::Response;
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::routing::{delete, get, post};
 use futures_util::{Stream, stream};
-use prisme_connectors::api::{Canceller, Namespace, OpenOptions};
+use prisme_connectors::api::{Canceller, ExecutionProgress, Namespace, OpenOptions};
 use prisme_connectors::drivers;
 use prisme_dialects::SessionDialect;
 use prisme_dialects::classify::{StatementKind, classify};
@@ -68,10 +68,11 @@ use crate::analyze::session_dialect;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
-use crate::connections::{self, ConnectionsError};
+use crate::connections;
 use crate::console::{self, Action};
 use crate::error_detail::{ErrorDetail, Field};
 use crate::query_session::limit_error;
+use crate::settings;
 
 use self::job::{Job, Outcome};
 use self::table::NewExport;
@@ -103,10 +104,10 @@ pub enum ExportsError {
 pub struct ExportRequest {
     /// Connection to run the query on.
     pub connection_id: i64,
-    /// Database selected on connection, in place of the connection's.
+    /// Namespace selected on connection, in place of the connection's.
     #[serde(default)]
     #[ts(optional)]
-    pub database: Option<String>,
+    pub namespace: Option<Namespace>,
     /// Query, a read, run as it is written: without the limit of Prisme.
     pub sql: String,
     /// Index of each exported column in the result, in the displayed order;
@@ -191,6 +192,9 @@ pub struct ExportInfo {
     pub bytes: u64,
     /// Rows the result should have, when known in advance.
     pub expected_rows: Option<u64>,
+    /// How far the query has gone, as its engine last told it while the
+    /// export runs (`execution_progress`); `None` otherwise. Not saved.
+    pub engine_progress: Option<ExecutionProgress>,
     /// Instant the export started, in UTC, in ISO 8601 format.
     pub created_at: String,
     /// Instant the export ended, in UTC, in ISO 8601 format; `None` while it
@@ -270,6 +274,8 @@ pub(crate) struct Running {
     rows: AtomicU64,
     /// Bytes written.
     bytes: AtomicU64,
+    /// How far the query has gone, as its engine last told it.
+    engine_progress: Mutex<Option<ExecutionProgress>>,
     /// Stop requested by the user.
     cancelled: AtomicBool,
     /// Stop of the export's connection, which ends it on the source.
@@ -284,8 +290,21 @@ impl Running {
         ExportInfo {
             rows: self.rows.load(Ordering::Relaxed),
             bytes: self.bytes.load(Ordering::Relaxed),
+            engine_progress: self
+                .engine_progress
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
             ..self.info.clone()
         }
+    }
+
+    /// Keeps how far the query has gone, as its engine tells it.
+    fn told(&self, progress: ExecutionProgress) {
+        *self
+            .engine_progress
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some(progress);
     }
 
     /// Has the user stopped the export?
@@ -469,28 +488,25 @@ async fn start_export(
     }
     let user_id = user.id;
     let connection_id = request.connection_id;
-    let locations = state.locations();
-    let (target, connection_name) = state
+    let folders = state.sources();
+    let (target, connection_name, opening) = state
         .with_db(move |db, key| {
-            let target = connections::load_target(db, key, user_id, connection_id, &locations)?;
+            let target = connections::load_target(db, key, user_id, connection_id, &folders)?;
             let name = connections::name_of(db, user_id, connection_id)?;
-            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
+            let opening = settings::load(db, user_id)?.open_options();
+            Ok::<_, ApiError>(target.map(|target| (target, name, opening)))
         })
         .await?
         .ok_or(ApiError::NotFound)?;
     // A connection of its own, read-only whatever the settings of the
-    // sessions, on the database of the query when the engine changes
-    // databases, and on the databases of the session of its editor, those in
-    // memory and those it attached.
+    // sessions, in their time zone, on the namespace of the query when the
+    // engine changes namespaces, and on the databases of the session of its
+    // editor, those in memory and those it attached.
     let switches = drivers::of(target.engine).capabilities().switch_namespace;
     let options = OpenOptions {
         read_only: true,
-        namespace: request
-            .database
-            .as_deref()
-            .filter(|_| switches)
-            .map(Namespace::single),
-        ..OpenOptions::default()
+        namespace: request.namespace.clone().filter(|_| switches),
+        ..opening
     };
     let (target, options) =
         state
@@ -539,6 +555,7 @@ async fn start_export(
         editor_id,
         rows: AtomicU64::new(0),
         bytes: AtomicU64::new(0),
+        engine_progress: Mutex::new(None),
         cancelled: AtomicBool::new(false),
         canceller: connection.canceller(),
         ended: watch::Sender::new(false),

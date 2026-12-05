@@ -6,7 +6,7 @@ Each value is measured on the engine (`node bench/sql/run.mjs`, section 2) or qu
 
 ## 1. Engines and sources
 
-Measured on 2026-11-02, and on 2026-11-05 for the cases of `GROUP_CONCAT` added to section 3.6 (`agg.group_concat_*`, `agg.cut_bytes`):
+Measured on 2026-11-02, on 2026-11-05 for the cases of `GROUP_CONCAT` added to section 3.6 (`agg.group_concat_*`, `agg.cut_bytes`), and on 2026-12-05 for the cases of the summary of a table (section 3.20, `summary.*`):
 
 | Engine | Versions | Where |
 |---|---|---|
@@ -14,7 +14,7 @@ Measured on 2026-11-02, and on 2026-11-05 for the cases of `GROUP_CONCAT` added 
 | MariaDB | 10.6.3, 12.3.3, 13.0.2 | servers `mariadb-oldest`, `mariadb-lts`, `mariadb-latest` of `compose.yaml` |
 | PostgreSQL | 18.6 | container `prisme-probe-postgres-18.6` (image `postgres:latest` of 2026-10-06) |
 | SQLite | 3.53.4 | `node:sqlite` of Node 26.7.0, in memory; Prisme bundles SQLite 3.54.1 (`libsqlite3-sys` 0.40.0), measured in section 6 |
-| DuckDB | 2.0.0 | `@duckdb/node-api` 2.0.0-r.1, in memory |
+| DuckDB | 2.0.0, 2.0.1 | `@duckdb/node-api` 2.0.0-r.1, in memory; 2.0.1-r.1 measured again on 2026-12-02: the same values; Prisme embeds 2.0.1, measured in section 7 |
 
 Settings the values depend on, as the engines start (cases `info.*`):
 
@@ -48,6 +48,12 @@ node bench/sql/run.mjs
 `bench/sql/cases.mjs` lists the cases: a key, the expression run by default, and the form of each engine that writes the same question otherwise (`CAST(x AS SIGNED)` in MySQL for `CAST(x AS INTEGER)`, `STRFTIME` in SQLite). An engine that refuses the default form keeps it: its error is the measure. The command starts the container of PostgreSQL when it is stopped, then stops it again; it installs `@duckdb/node-api` in `target/sql-comparison/` on its first run, outside the dependencies of Prisme. It prints the table of the values, one column per server, and writes the values, the types, the warnings and the errors to `target/sql-comparison/results.json`.
 
 A new case goes into `bench/sql/cases.mjs`, then its values into this file, with the standard and ClickHouse when a source covers it.
+
+The progress of a running statement (section 3.19), measured by two connections at once, has its own script:
+
+```
+node bench/sql/progress.mjs
+```
 
 ## 3. Comparison by subject
 
@@ -424,6 +430,40 @@ Where each engine keeps the comment of an object, read by the navigator (`docs/D
 
 SQLite has no `COMMENT` clause. It keeps in `sqlite_schema.sql` the text of each `CREATE` statement as written, its comments included, from the word `CREATE` to the last token of the statement: a comment written before `CREATE`, or after the closing parenthesis of a table or the `END` of a trigger, is not kept. The comments `-- ...` and `/* ... */` are kept alike, on one line or several.
 
+### 3.19 Progress of a running statement
+
+What a second connection of the same account reads of the progress of a statement while it runs, before its first row: the progress bar of a query. Measured on 2026-12-04 by `bench/sql/progress.mjs`, on the six servers of `compose.yaml`, through an account whose rights are those of its own database only, as Prisme connects; a table of 2,000,000 rows, a reading every 300 ms. DuckDB: section 7, "Through `duckdb-neo`".
+
+| Statement | MySQL 8.0.11, 9.7.4, 26.10.0 | MariaDB 10.6.3 | MariaDB 12.3.3, 13.0.2 |
+|---|---|---|---|
+| `ALTER TABLE t FORCE` (in place) | `STATE` only (`altering table`) | `PROGRESS` 0 | `PROGRESS` 0 |
+| `ALTER TABLE t FORCE, ALGORITHM = COPY` | `STATE` only (`copy to tmp table`) | stage 1 of 2, `PROGRESS` from 0.3 to 96.7 | stage 1 of 4, `PROGRESS` from 6.2 to 94.5, then stage 2 of 4 (`Enabling keys`) at 0 |
+| `ALTER TABLE t ADD INDEX` | `STATE` only (`altering table`) | stage 1 of 1 in its last part only, `PROGRESS` from 0 to 95.9; before, `STAGE` and `MAX_STAGE` 0 | `PROGRESS` 0 |
+| `CREATE TABLE u AS SELECT ...` | `STATE` only (`Sending data`, `System lock`) | `PROGRESS` 0 | `PROGRESS` 0 |
+| Long `SELECT` | `STATE` only (`Sending data`, `executing`) | `PROGRESS` 0 | `PROGRESS` 0 |
+
+- MariaDB: `information_schema.PROCESSLIST` has `STAGE`, `MAX_STAGE` and `PROGRESS`, which the account reads for its own connections. `PROGRESS` is the share of the current stage, in percent: it starts again from 0 at each stage; the share of the statement is (`STAGE` - 1 + `PROGRESS` / 100) / `MAX_STAGE`. Outside the stages it reports, `STAGE` and `MAX_STAGE` are 0.
+- MySQL: `PROCESSLIST` has no progress column. `performance_schema.events_stages_current` (`WORK_COMPLETED`, `WORK_ESTIMATED`) is refused to the account (1142, "SELECT command denied"), and its consumer is off by default (`setup_consumers`: `events_stages_current=NO`); MariaDB starts with `performance_schema` off.
+- On every server, `STATE` names what the statement does, in the words of the server.
+- MariaDB 10.6.3, an index added to a table of 3,000,000 rows (measured on 2026-12-04, a reading every 0.7 s by a second client): `STAGE`, `MAX_STAGE` and `PROGRESS` stay 0 for about two thirds of the statement, then tell stage 1 of 1 until its end; Prisme keeps the last share told (`crates/server/src/progress.rs`).
+
+### 3.20 Summary of a table
+
+What the statistics of a summary of a table need on each engine (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 over the values 1, 2, 4, 8 and NULL (`summary.*`). MySQL and MariaDB measured as the six servers of `compose.yaml` answered, the same on the three versions of each; the window form (`... OVER ()`) for MariaDB, which has `PERCENTILE_CONT`, `PERCENTILE_DISC` and `MEDIAN` as window functions only. SQLite is that of Node (3.53.4), whose library has the percentile functions; the SQLite that Prisme ships has none of them (section 6).
+
+| Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
+|---|---|---|---|---|---|---|---|---|
+| `summary.count_distinct` | `COUNT(DISTINCT k)` | | `4` | `4` | `4` | `4` | `4` | |
+| `summary.null_count` | `COUNT(*) - COUNT(k)` | | `1` | `1` | `1` | `1` | `1` | |
+| `summary.approx_count_distinct` | `APPROX_COUNT_DISTINCT(k)` | | error 1046 (read as a stored function, no database selected) | error 1305 | error: function does not exist | error: no such function | `4` | |
+| `summary.stddev_samp` | `STDDEV_SAMP(k)` | | `3.095695936834452` (DOUBLE) | `3.0957` (DOUBLE) | `3.0956959368344517` (numeric) | error: no such function | `3.0956959368344514` (DOUBLE) | |
+| `summary.stddev_samp_one` | `STDDEV_SAMP(k)` of a single value | | NULL | NULL | NULL | error: no such function | NULL | |
+| `summary.percentile_cont` | `PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k)` (`percentile_cont(k, 0.25)` on SQLite) | | error 1064 | `1.7500000000` (window) | `1.75` | `1.75` | `1.75` | |
+| `summary.percentile_disc` | `PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k)` | | error 1064 | `1` (window) | `1` | `1.0` | `1` | |
+| `summary.median` | `MEDIAN(k)` | | error 1064 | `3.0000000000` (window) | error: function does not exist | `3.0` | `3.0` | |
+
+`COUNT(DISTINCT)` and the count of NULL are common to every engine; `APPROX_COUNT_DISTINCT` is DuckDB's alone, whose `SUMMARIZE` gives an estimate (98 distinct values for 100, DuckDB 1.4.4). MySQL has neither percentile nor median; MariaDB has them as window functions, which give one value per row; PostgreSQL has the percentiles as ordered aggregates, without `MEDIAN`. `STDDEV_SAMP` of a single value is NULL wherever it exists; MariaDB gives it at 4 decimals, MySQL at the full precision of a `DOUBLE`.
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |
@@ -668,3 +708,320 @@ Operations on an index, which the navigator writes (`web/src/components/navigato
 | `ALTER INDEX other.u RENAME TO v` | error: syntax, near `INDEX` |
 
 `pragma_index_list` gives the index of a constraint under the name `sqlite_autoindex_<table>_<n>`, with its origin (`u` for `UNIQUE`, `pk` for a primary key that is not an `INTEGER PRIMARY KEY`), and the others with the origin `c` and `partial` 1 for a partial index. SQLite reserves the names that start with `sqlite_`: an index of that name is always one of a constraint. Its `ALTER TABLE` neither adds nor drops a key ([ALTER TABLE](https://sqlite.org/lang_altertable.html)), and an index is neither renamed nor hidden.
+Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 with SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by `bench/sqlite/`, over 1, 2, 4, 8 and NULL: `COUNT(DISTINCT k)` gives `4`, `COUNT(*) - COUNT(k)` `1`, `AVG(k)` `3.75`; `STDDEV_SAMP`, `STDDEV`, `median`, `percentile`, `percentile_cont` and `percentile_disc` fail with "no such function". The SQLite of Node has the percentile functions and `median` (section 3.20); the library built by `rusqlite` has none of them.
+
+CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/TODO-SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
+
+- the width of the table is `columns = N`, or the count of values of the first line, whatever `schema` declares;
+- a row with fewer values than the width is read, each missing value an empty text (`''`), not `NULL`;
+- a row with more values than the width is read, the values beyond ignored, without an error;
+- a column a `schema` declares beyond the width is `NULL`;
+- no parameter changes this.
+
+## 7. DuckDB embedded in Prisme
+
+Behaviours of the DuckDB library that the DuckDB connector will rely on (`docs/TODO-DUCKDB.md`, step 0): those of the engine Prisme will ship, measured through the crate `duckdb` as the connector will call it. Measured on 2026-12-02 with DuckDB 2.0.1 (`duckdb` 1.20001.0, features `bundled`, `json`, `parquet`, `bundled-icu`), on Windows 11, by `bench/duckdb/` (`docs/DEVELOPER.md`, section "DuckDB embedded in Prisme"), and `sqlparser` 0.64.0 for its DuckDB dialect.
+
+Build: the first build of the crate (`release`, 22 threads) takes 27 minutes, nearly all of it the C++ of DuckDB (`libduckdb-sys`); the next builds reuse it. A `--target-dir` of 33 characters (`target/duckdb-measures`, under `C:\dev\projects\app-prisme`) builds without the error of the long paths of MSVC.
+
+Connections and instances:
+
+- A clone of a connection (`try_clone`) shares its instance: the tables of the database in memory, the databases attached by the other connection, and their writes. It has its own temporary tables (the schema `temp` of each connection) and its own current database: a `USE` on one does not move the other. The database stays open as long as one connection of the instance lives.
+- A file opened by an instance cannot be opened by another instance of the same process, whatever their modes ("File is already open in ... (PID n)"), but for two instances that both only read. `ATTACH` of that file by another instance fails the same way; by a clone of the instance that holds it, it fails with "Unique file handle conflict". One file under two aliases of one instance: the same refusal.
+- An instance in read-only mode (`access_mode = READ_ONLY`) refuses every write in its main database ("attached in read-only mode") and attaches its databases read-only, without `READ_ONLY` written (`duckdb_databases().readonly` true). It refuses `ATTACH ':memory:'` ("Cannot launch in-memory database in read-only mode"), but writes in its temporary tables. `access_mode` cannot change once the instance runs.
+
+Cost of the instances: `duckdb-measures instances <n>` opens `n` instances, each on a file of its own with a table of a million rows read once, and the memory and the threads of the process are read from outside (`Get-Process`), on 22 cores:
+
+| Instances | Working set | Private memory | Threads |
+|---|---|---|---|
+| 0 | 8 MB | 2 MB | 4 |
+| 1 | 41 MB | 31 MB | 113 |
+| 2 | 55 MB | 44 MB | 222 |
+| 5 | 104 MB | 105 MB | 549 |
+| 10 | 176 MB | 182 MB | 1094 |
+
+Each instance adds about 15 to 20 MB at rest and 110 threads; each one has its own limit of memory (`memory_limit`, 80 % of the memory of the machine by default, [configuration](https://duckdb.org/docs/2.0/configuration/overview.html)), not measured under load.
+
+Files:
+
+- An empty file (0 bytes) is not a database: "exists, but it is not a valid DuckDB database file". A text file: the same error. A folder: "Accès refusé" (the message of the system).
+- Opening a missing file read-only fails ("database does not exist") and creates nothing; read-write creates it. `ATTACH` of a missing path creates the file; with `READ_ONLY`, it fails and creates nothing.
+- A file that starts as a SQLite database (`SQLite format 3`) is opened through the extension `sqlite`, which DuckDB installs by itself from the network by default (`autoinstall_known_extensions`); without automatic installation, the opening fails, naming the extension to install. `ATTACH` of such a file gives a catalog of `type` `sqlite`.
+
+Names of the catalogs:
+
+- The catalog of a file is named after the name of the file up to its first dot, its leading dots skipped (`shop.duckdb` and `shop.v2.duckdb` give `shop`, `.hidden.duckdb` gives `hidden`); a file named `main`, `temp` or `system`, whatever its case, gives that name followed by `_db` (`main.duckdb` gives `main_db`, `Temp.x.duckdb` gives `Temp_db`), and `memory.duckdb` gives `memory` (measured on 2026-12-03, DuckDB 2.0.1, through `duckdb-neo`). A database in memory is named `memory`; the current schema is `main`. `duckdb_databases()` also lists `system` and `temp` (`internal` true).
+- `main`, `system` and `temp` are reserved names ("cannot be used because it is a reserved name"); `memory` is taken by the database in memory. An alias can hold a space (quoted). Two aliases that differ by their case collide: names of catalogs are compared without their case.
+- The current database cannot be detached ("it is the default database", `USE` another first).
+- Nested schemas (2.0): `CREATE SCHEMA finance.reports` creates `reports` in `finance`; `duckdb_schemas()` gives its parent (`parent_schema`).
+
+Interruption:
+
+- The `InterruptHandle` stops a running query at once ("INTERRUPT Error: Interrupted!", 301 ms for an interruption sent at 300 ms); the connection stays usable. An interruption sent while nothing runs stops nothing.
+- Interrupted inside a transaction, the query leaves the transaction aborted: the next statement fails until a `ROLLBACK` (or a `COMMIT`, which rolls back: the rows inserted before are gone).
+- A stream of batches interrupted between two batches gives the error of the interruption at the next batch.
+
+Transactions:
+
+- DuckDB 2.0 invalidates a transaction on any error (`default_transaction_invalidation_policy` `ALL_ERRORS_INVALIDATE_TRANSACTION`): after a failed statement, every statement fails with "Current transaction is aborted (please ROLLBACK)"; `COMMIT` then succeeds and rolls everything back. An error outside a transaction leaves the connection usable.
+- `is_autocommit()` of the crate always answers true, in a transaction too (its code returns `true`). `txid_current()` tells a transaction: two calls in a row give the same identifier inside a transaction, two different ones outside; in an aborted transaction it fails like any statement.
+- `BEGIN` inside a transaction, `COMMIT` without one: errors. `START TRANSACTION` works; `BEGIN TRANSACTION READ ONLY` refuses the writes. `SAVEPOINT` is a syntax error.
+- A result dropped before its end: a read is stopped; a write with `RETURNING` already wrote all its rows (100,000 inserted after one batch read), in a transaction as in autocommit.
+
+Outcome of a statement (columns of its result read as a stream):
+
+| Statement | Result |
+|---|---|
+| `INSERT` (3 rows), `UPDATE` (2 rows found, unchanged), `DELETE`, `TRUNCATE` (4 rows) | one column `Count` (`Int64`) and one row: `3`, `2`, `1`, `4`; an `UPDATE` that finds nothing gives `0` |
+| `INSERT ... ON CONFLICT DO UPDATE` (1 updated), `INSERT OR REPLACE` (1 replaced), `INSERT OR IGNORE` (1 of 2 inserted) | `Count` `1`, `1`, `1` |
+| `INSERT ... RETURNING id` | the column `id` and its rows, no count |
+| `CREATE TABLE`, `CREATE VIEW` | a column `Count` without a row |
+| `SET`, `CHECKPOINT`, `BEGIN`, `COMMIT` | a column `Success` (`Boolean`) without a row |
+| `PRAGMA version` | `library_version`, `source_id`, `codename`: `v2.0.1`, `8d78114e90`, `Cyanoptera` |
+| `DESCRIBE t` | `column_name`, `column_type`, `null`, `key`, `default`, `extra` |
+| `EXPLAIN SELECT 1` | `explain_key`, `explain_value` (the plan drawn as a text of several lines) |
+| `SUMMARIZE` | 12 columns, from `column_name` to `null_percentage` |
+
+DuckDB gives no identifier of an inserted row, and no origin of the columns of a result.
+
+Errors: the crate gives every error of the engine the same code (`Unknown`, extended code 1); the message starts with the type of the error: `Catalog Error`, `Binder Error`, `Parser Error`, `Constraint Error`, `Conversion Error`, `Invalid Input Error`, `IO Error`, `Permission Error`, `TransactionContext Error`, `INTERRUPT Error`, `Resource In Use Error`. The message of a syntax or name error holds its line (`LINE 1: ...`) and a caret under the place. `SET errors_as_json = true` gives them as JSON (`exception_type`, `exception_message`, `error_subtype`, `position`...).
+
+Text of the values: the batches of Arrow (`stream_arrow`), their type, the text of the formatter of Arrow, against the text of DuckDB (`CAST (... AS VARCHAR)`), with `SET TimeZone = 'Europe/Paris'`:
+
+| Value | Arrow type | Arrow text | DuckDB text |
+|---|---|---|---|
+| `true`, `42::TINYINT`, `18446744073709551615::UBIGINT` | `Boolean`, `Int8`, `UInt64` | the same as DuckDB | `true`, `42`, `18446744073709551615` |
+| `HUGEINT` max | `Decimal128(38, 0)` | `170141183460469231731687303715884105727` | the same |
+| `UHUGEINT` max | `Decimal128(38, 0)` | `-1` (wrong) | `340282366920938463463374607431768211455` |
+| `123.4500::DECIMAL(10,4)`, `DECIMAL(38,9)` | `Decimal128` | the same as DuckDB | `123.4500`, `12345678901234567890.123456789` |
+| `0.1`, `1e20`, `1e-7`, `1.5e300` (`DOUBLE`) | `Float64` | `0.1`, `1e20`, `1e-7`, `1.5e300` | `0.1`, `1e+20`, `1e-07`, `1.5e+300` |
+| `'nan'`, `'inf'` (`DOUBLE`) | `Float64` | `NaN`, `inf` | `nan`, `inf` |
+| `'\xFF\x00\x41'::BLOB` | `Binary` | `ff0041` | `\xFF\x00A` |
+| `'101'::BIT` | `Binary` | `05fd` | `101` |
+| `DATE '-0044-03-15'`, `'infinity'::DATE` | `Date32` | `-0044-03-15`, an error of the formatter | `0045-03-15 (BC)`, `infinity` |
+| `'13:45:30+02:00'::TIMETZ` | `Time64(µs)` | `13:45:30` (offset lost) | `13:45:30+02` |
+| `TIMESTAMP '2026-12-02 13:45:30.123456'` (and `_S`, `_MS`, `_NS`) | `Timestamp(µs)` (`s`, `ms`, `ns`) | `2026-12-02T13:45:30.123456` | `2026-12-02 13:45:30.123456` |
+| `TIMESTAMPTZ '2026-12-02 13:45:30+00'` | `Timestamp(µs, "Europe/Paris")` | an error of the formatter (named time zones need `chrono-tz`) | `2026-12-02 14:45:30+01` |
+| `INTERVAL '1 year 2 months 3 days 04:05:06.789'` | `Interval(MonthDayNano)` | `14 mons 3 days 4 hours 5 mins 6.789000000 secs` | `1 year 2 months 3 days 04:05:06.789` |
+| `UUID` | `Utf8` | the same as DuckDB | `550e8400-e29b-41d4-a716-446655440000` |
+| `ENUM` | `Dictionary(UInt8, Utf8)` | the same as DuckDB | `happy` |
+| `[1, 2, NULL]`, `['a', 'b''c']` | `List` | `[1, 2, ]`, `[a, b'c]` | `[1, 2, NULL]`, `[a, 'b\'c']` |
+| `{'a': 1, 'b': 'x'}`, `MAP {'k': 1, 'l': 2}` | `Struct`, `Map` | `{a: 1, b: x}`, `{k: 1, l: 2}` | `{'a': 1, 'b': x}`, `{k=1, l=2}` |
+| `UNION(num INTEGER, str VARCHAR)` of 2 | `Union(Sparse)` | `{num=2}` | `2` |
+| `BIGNUM` of 60 digits | `Binary` | the bytes in hexadecimal | the 60 digits |
+| `'POINT (1 2)'::GEOMETRY` | `Binary` | the bytes of the WKB in hexadecimal | `POINT (1 2)` |
+| `42::VARIANT` | | the stream fails: "decoding Variant columns is not supported" (the crate) | |
+| `NULL` | `Null` | | `NULL` (type `"NULL"`) |
+
+With `arrow_lossless_conversion = true` (false by default), `UUID` becomes `FixedSizeBinary(16)` (`arrow.uuid`), `HUGEINT` and `UHUGEINT` `FixedSizeBinary(16)`, `BIGNUM`, `BIT` and `TIMETZ` opaque binary values named by their type (`arrow.opaque`, `{"vendor_name":"DuckDB","type_name":"bignum"}`), `TIMESTAMPTZ` carries its zone; `VARIANT` still fails. `duckdb_value_varchar` of a materialized result (C interface, deprecated) writes `UHUGEINT` as DuckDB, but gives NULL for `VARIANT`, `TIMETZ` and a list. The text of a value as DuckDB writes it is therefore not given by the formatter of Arrow, which loses or misreads some types (`UHUGEINT`, `TIMETZ`) and fails on others (`TIMESTAMPTZ`, infinite dates).
+
+Lexical rules:
+
+| Text | DuckDB |
+|---|---|
+| `SELECT /* a /* nested */ b */ 1` | `1`: block comments nest |
+| `SELECT 1 --no space after` | `1`; `# hash` is a syntax error |
+| `SELECT $$it's$$`, `SELECT $tag$a $$ b$tag$` | `it's`, `a $$ b`: strings in dollars, tagged or not |
+| `SELECT E'a\nb'` | a line break: the backslash escapes in an `E''` string |
+| `SELECT length('a\nb')` | `4`: the backslash is an ordinary character elsewhere |
+| `SELECT 'it''s'` | `it's` |
+| `"col"`, `` `col` `` | a name; `[col]` is a list |
+| `SELECT 'a' 'b'` | syntax error; `'a'` and `'b'` on two lines are joined (`ab`) |
+| `X'FF'`, `B'101'` | a `BLOB`, a `BIT` (2.0) |
+| `FROM range(2)` | the two rows: a query may start with `FROM` |
+| `2 ** 3`, `7 // 2`, `'abc' ~ 'b'`, `'abc' ^@ 'a'` | `8.0`, `3`, `true` (partial match, 2.0), `true` |
+| `?`, `$1`, `$name` | parameters, refused without a value |
+| `SET VARIABLE x = 5; SELECT getvariable('x')` | `5` |
+| `x -> x + 1` | a column `x` (the arrow lambda is off in 2.0); `lambda x: x + 1` works |
+
+Where a text ends a statement, measured on 2026-12-02 by the value of a text whose `;` stands in a string, a name or a comment (`prepare` runs the statements before the last one, so a text split there would fail or give another value):
+
+| Text | DuckDB |
+|---|---|
+| `SELECT $$a;b$$`, `SELECT $t$a;$$;b$t$` | `a;b`, `a;$$;b`: a string in dollars ends only at its own tag |
+| `SELECT $T$a;b$T$`, `SELECT $t1$a;b$t1$` | `a;b`: a tag may hold capitals and digits |
+| `SELECT 1 /* a /* ; */ ; */` | `1`: the `;` of a nested comment ends nothing |
+| `SELECT E'\';'`, `SELECT e'\';'` | `';`: in an `E` string, of either case, `\'` is a quote |
+| `SELECT 'a\'` | `a\`: elsewhere the backslash escapes nothing |
+| `SELECT E'a' 'b'` | syntax error |
+| `SELECT 1 AS a$b`, `a$b$c`, `x$$` | names: `$` is a character of a name, and `$$` after a name opens no string |
+| `SELECT 1 AS E`, `SELECT 1 AS e1` | names |
+
+Triggers (2.0): the body of a `CREATE TRIGGER` is one statement, without `BEGIN ... END` (a syntax error at `BEGIN`), so no `;` stands inside a trigger. A trigger `FOR EACH ROW` must name a column of `NEW` or `OLD` ("must reference at least one NEW or OLD column"), and the triggers `FOR EACH STATEMENT` and `FOR EACH ROW` cannot mix on one table ("not yet supported"). `duckdb_triggers()` lists them with the text of their `CREATE TRIGGER`.
+
+Keywords: `duckdb_keywords()` lists 508 rows: 75 `reserved`, 342 `unreserved`, 55 `column_name`, 36 `type_function`; six words stand in both `column_name` and `type_function` (`columns`, `generated`, `map`, `struct`, `try_cast`, `tuple`), hence 502 keywords. Several names of types are keywords (`int`, `integer`, `varchar`, `time`: `column_name`; `double`, `text`, `enum`, `json`: `unreserved`), `array` and `union` reserved words. `duckdb_types()` gives 85 names of the catalog `system` (aliases included: `int4`, `string`, `datetime`...), among them the internal `TYPE`, `TUPLE`, `PARQUET_VARIANT` and the two names of several words `TIME WITH TIME ZONE`, `TIMESTAMP WITH TIME ZONE`. `current_date`, `current_time`, `current_timestamp`, `localtime`, `localtimestamp`, `current_catalog`, `current_schema`, `current_user`, `current_role`, `session_user` and `user` give a value without parentheses, and only `user` is a keyword; `today` and `now` need theirs.
+
+What the dialect of Prisme needs, measured on 2026-12-02:
+
+| Text | DuckDB |
+|---|---|
+| `VALUES (1), (2), (3) LIMIT 1`, `SELECT 1 UNION ALL VALUES (2), (3) LIMIT 1` | 1 row: a `LIMIT` follows a `VALUES` |
+| `FROM t LIMIT 1`, `FROM t SELECT a LIMIT 1` | 1 row |
+| `PIVOT t ON a USING sum(b) LIMIT 1`, `UNPIVOT t ON a, b INTO NAME n VALUE v LIMIT 1` | 1 row |
+| `SUMMARIZE SELECT * FROM t LIMIT 1` | 2 rows: the `LIMIT` belongs to the `SELECT` |
+| `DESCRIBE t LIMIT 1`, `SHOW TABLES LIMIT 1`, `SUMMARIZE t LIMIT 1` | "... with ORDER BY not allowed - wrap the statement in a subquery instead" |
+| `CALL range(5) LIMIT 1`, `PRAGMA table_info('t') LIMIT 1` | syntax error at `LIMIT` |
+| `EXPLAIN SELECT 1 LIMIT 1` | the plan |
+| `SELECT * FROM t WHERE a > 0 USING SAMPLE 50% (bernoulli, 3) LIMIT 1`, `... USING SAMPLE reservoir(2 ROWS) REPEATABLE (1) ORDER BY a LIMIT 1`, `... USING SAMPLE 2 ROWS LIMIT 1` | rows: `USING SAMPLE` comes after `WHERE`, before `ORDER BY` and `LIMIT` |
+| `SELECT * FROM t USING SAMPLE 50% (bernoulli) WHERE a > 0` | syntax error at `WHERE` |
+| `SELECT * FROM t TABLESAMPLE 50%`, `TABLESAMPLE reservoir(2 ROWS)` | rows: the sample of one table |
+| `x ASOF JOIN y ON x.a >= y.a`, `x ASOF LEFT JOIN y USING (a)` | rows; `x LEFT ASOF JOIN y` is a syntax error |
+| `SELECT 2 ** 3 ** 2`, `SELECT -2 ** 2`, `SELECT 2 * 3 ** 2` | a value |
+| `CREATE TABLE temp.t1 (a INTEGER)`, `CREATE TABLE temp.main.t2`, `CREATE VIEW temp.v1` | "Only TEMPORARY table names can use the "temp" catalog" |
+| `CREATE SCHEMA temp.s` | "Cannot create non-temporary entry "s" in temporary catalog" |
+| `WITH x AS (DELETE FROM t WHERE a = 5 RETURNING *) SELECT * FROM x`, `WITH x AS (INSERT INTO t VALUES (7, 8) RETURNING *) SELECT * FROM x` | the row deleted, the row inserted: a CTE writes |
+| `SELECT * FROM (DELETE FROM t WHERE a = 3 RETURNING *)` | syntax error at `FROM`: a subquery does not write |
+| `MERGE INTO t USING (...) AS s ON t.a = s.a WHEN MATCHED THEN UPDATE SET ... WHEN NOT MATCHED THEN INSERT VALUES (...)`, `... WHEN MATCHED THEN DELETE`, `... WHEN NOT MATCHED BY SOURCE THEN DELETE` | the count of the rows written |
+| `CREATE TEMP TABLE t3`, `CREATE TEMP VIEW v2`, `CREATE TEMP SEQUENCE q1`, `CREATE TEMP MACRO m1(x) AS x` | created: the tables and views in the catalog `temp`, schema `main` (`duckdb_tables().temporary` true); `t3`, `temp.t3` and `temp.main.t3` name the same table |
+
+Folders allowed, external access off and the configuration locked (`SET allowed_directories = ['<folder>\']`, `SET enable_external_access = false`, `SET lock_configuration = true`, in that order on an open connection):
+
+- In the allowed folder: `read_csv`, a glob, `COPY ... TO`, `ATTACH` of a new file work. Elsewhere, a relative path, or a path leaving the folder through `..`: "Permission Error: ... file system operations are disabled by configuration", for `read_csv`, `glob`, `COPY ... TO`, `ATTACH`, `EXPORT DATABASE`. `ATTACH ':memory:'` works. A clone is bound the same way.
+- `allowed_directories` also holds the folder of the temporary files of the database (`<file>.tmp/`), added by DuckDB.
+- Once locked, every setting is refused ("the configuration has been locked"), those of a session too (`TimeZone`, `Calendar`, `default_collation`, `errors_as_json`, `enable_progress_bar`, `explain_output`, `profiling_mode`, `preserve_insertion_order`, `arrow_lossless_conversion`...), but `search_path`, `schema` and the variables (`SET VARIABLE`); `INSTALL` fails as it writes outside the allowed folders. A setting made before the lock stays. `duckdb_settings()` gives 147 settings of scope `GLOBAL` and 17 `LOCAL`.
+- `allowed_directories` given at the opening (`Config::with`) is refused, as a list or as a path: it is set by `SET` once the instance is open.
+- Without the lock, the external access off cannot be turned on again ("Cannot enable external access while database is running"), nor `allowed_directories` changed ("Cannot change allowed_directories when enable_external_access is disabled"); `SET SESSION enable_external_access` is refused, the setting being global only (measured on 2026-12-03, DuckDB 2.0.1, through `duckdb-neo`). A new instance starts with `extension_directory` empty and `autoinstall_known_extensions`, `autoload_known_extensions` true.
+
+Extensions:
+
+- Built in (`install_mode` `STATICALLY_LINKED`): `core_functions`, `icu`, `json`, `parquet`. By default, the extensions go to `~/.duckdb/extensions/v2.0.1/windows_amd64/`, the known ones are installed and loaded on their first use (`autoinstall_known_extensions`, `autoload_known_extensions` true), the repository `community` is allowed (`allow_community_extensions` true), and the unsigned extensions are refused.
+- With `extension_directory` set and automatic installation off, a function of an extension not installed fails, naming the `INSTALL` to run. `INSTALL h3 FROM community` with `allow_community_extensions` false: "doesn't have a valid signature". `INSTALL httpfs` downloads the extension (26.7 s) into `<extension_directory>/v2.0.1/windows_amd64/` (the extension and its `.info`); `LOAD httpfs` then reads a remote Parquet file. `LOAD` of an extension built in works once the configuration is locked.
+
+Extensions once the external access is off (`SET allowed_directories = ['<data>']`, `SET enable_external_access = false`, without the lock; `extension_directory` set to an empty folder, automatic installation off; measured on 2026-12-04, DuckDB 2.0.1 through `@duckdb/node-api`, and DuckDB 1.4.4 on the command line, alike):
+
+- `duckdb_extensions()` fails ("Permission Error: Cannot access directory "<extension_directory>\v2.0.1\windows_amd64\repositories" - file system operations are disabled by configuration"); with the folder of the extensions among the allowed directories, it answers.
+- `INSTALL excel` fails, the folder of the extensions allowed or not (the second time on "Cannot access directory "C:\Users\<user>"").
+- `LOAD excel`, the extension installed beforehand in the same folder, fails: "Permission Error: Loading external extensions is disabled through configuration"; so does its automatic loading on the reading of an `.xlsx` file ("Extension Autoloading Error").
+- `duckdb_functions()` answers: the reading function of an extension (`read_xlsx`) is listed once the extension is loaded, before the restriction (Prisme, `crates/connectors/src/duckdb/folder_files.rs`, test `installs_and_loads_excel_before_the_restriction`).
+- `SELECT current_setting('extension_directory')`, `pragma_version()`, `pragma_platform()` answer.
+
+Nested values as text and as Parquet (measured on 2026-12-05, DuckDB 2.0.1 through `@duckdb/node-api`; for `docs/IDEAS-PARQUET.md`):
+
+- `CAST(... AS VARCHAR)` of a nested value quotes a string only when it holds a special character, its quote escaped by a backslash: `['a', 'b,c', 'd''e', '[x]', 'NULL', NULL, '', ' sp ']` gives `[a, 'b,c', 'd\'e', '[x]', 'NULL', NULL, '', ' sp ']`; a backslash is doubled inside quotes (`'back\\slash'`), a tab or a line feed stays bare and raw. A structure gives `{'k': 'v,w', 'n': NULL}`, a map `{'a=b'='c, d', e=NULL}`, a list of dates `[2026-01-02, NULL]`.
+- A union gives the text of its member alone: `union_value(n := 3)::UNION(n INTEGER, s VARCHAR)` gives `3`, as the string `'3'` would.
+- `COPY ... TO (FORMAT parquet)` writes a list as `LIST`, a map as `MAP` (`key_value`, its key required), a structure as a group; a union as a group of its tag (`INT32`, `UINT_8`) then one field per member; a variant as a group `metadata`, `value` (`BYTE_ARRAY`) and `typed_value`. A file of 300,000 rows holds row groups of 122,880 rows.
+
+Copy of a database in memory into a file: `ATTACH '<new file>' AS copy; COPY FROM DATABASE memory TO copy; DETACH copy` copies its tables, views, sequences and macros. Into an existing database, it works too.
+
+Progress of a query (`set_query_progress_tracking(true)`, `progress_handle()` read from another thread every 150 ms): the percentage, the rows processed and the rows to process (`0.44 %`, `13160448 / 3000000001`), growing along the query.
+
+`sqlparser` 0.64.0, `DuckDbDialect`, on 121 statements of DuckDB 2.0: 98 read, 23 not read:
+
+| Statement | Error of `sqlparser` |
+|---|---|
+| `SET VARIABLE x = 1` | expected an equals sign or `TO` |
+| `SELECT * FROM t1 ASOF JOIN t2 USING (k, ts)` | expected `MATCH_CONDITION` |
+| `PIVOT t ON a USING sum(b)`, `UNPIVOT t ON a, b INTO NAME n VALUE v` | expected a statement |
+| `CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a)` | expected an object type after `CREATE` |
+| `COMMENT ON TABLE t IS 'x'`, `COMMENT ON COLUMN t.a IS 'x'` | expected a statement |
+| `ATTACH 'ducklake:x.ducklake' AS l (DATA_PATH 'd')` | expected `READ_ONLY` or `TYPE` |
+| `CONNECT 'quack:host' AS r` | expected a statement |
+| `INSTALL h3 FROM community`, `FORCE INSTALL httpfs`, `UPDATE EXTENSIONS` | expected the end of the statement, a statement, `SET` |
+| `SUMMARIZE t`, `SUMMARIZE SELECT 1` | expected a statement |
+| `COPY FROM DATABASE a TO b` | expected `FROM` or `TO` |
+| `EXPORT DATABASE 'dir' (FORMAT parquet)`, `IMPORT DATABASE 'dir'` | expected `DATA`, a statement |
+| `CHECKPOINT`, `FORCE CHECKPOINT`, `CHECKPOINT x` | expected a statement |
+| `VACUUM ANALYZE t` | expected the end of the statement |
+| `SELECT * FROM t USING SAMPLE 10%` | expected the end of the statement |
+| `SELECT 2 ** 3` | expected an expression |
+
+Read, among others: `FROM` first, `EXCLUDE`, `REPLACE`, `COLUMNS`, `GROUP BY ALL`, structures, lists and maps, lambdas, `$x`, `POSITIONAL JOIN`, `NEAREST JOIN`, `QUALIFY`, macros, sequences, types, nested schemas, `CREATE SECRET`, `ATTACH` (`READ_ONLY`, `TYPE`, `IF NOT EXISTS`), `DETACH`, `USE`, `INSTALL`, `LOAD`, `PRAGMA`, `SET` (`GLOBAL`, `SESSION`), `RESET`, `SHOW`, `DESCRIBE`, `EXPLAIN ANALYZE`, `COPY`, `VACUUM`, `ANALYZE`, `MERGE`, CTEs that write, `PREPARE` / `EXECUTE`, nested comments and strings in dollars.
+
+Other forms not read by `sqlparser`, found while writing the dialect: `RESET GLOBAL x`, `DROP MACRO`, `DROP MACRO TABLE`, `ALTER SEQUENCE`, `INSTALL x FROM core`, `ATTACH OR REPLACE`, `EXPORT DATABASE`, `TABLESAMPLE 50%` and `TABLESAMPLE reservoir(...)`, `ASOF JOIN ... ON`, `POSITIONAL JOIN` after an alias, `LIMIT 10%`, `#1`, `GLOB` as an operator, the list comprehensions (`[x * 2 FOR x IN l]`), `AT (VERSION => 1)`, and the generated column without its type (`b GENERATED ALWAYS AS (a + 1)`).
+
+Pragmas (`duckdb-measures pragmas`): the library has 38 pragma functions (`duckdb_functions()`, `function_type = 'pragma'`):
+
+- reading: `collations`, `database_list`, `database_size`, `extension_versions`, `functions`, `metadata_info`, `platform`, `show`, `show_databases`, `show_tables`, `show_tables_expanded`, `storage_info`, `table_info`, `user_agent`, `version`;
+- switching a setting: `enable_` and `disable_` of `checkpoint_on_shutdown`, `object_cache`, `optimizer`, `print_progress_bar`, `profile`, `profiling`, `progress_bar`, `verification`, then `disable_verify_parallelism`, `verify_parallelism`, `add_parquet_key`;
+- writing: `force_checkpoint`, `copy_database`, `import_database`;
+- running a statement written in JSON: `json_execute_serialized_sql`.
+
+`PRAGMA threads = 3` sets the setting, as `SET threads = 3` does (`current_setting('threads')` gives 3), and fails on an unknown setting ("unrecognized configuration parameter"). `PRAGMA threads` and `PRAGMA threads(2)` fail: a setting is no pragma function ("Pragma Function with name threads does not exist"). `PRAGMA enable_profiling` writes the plan of each query on the standard output of the process. `CALL pragma_version()` reads as `PRAGMA version`.
+
+Settings (`duckdb_settings()`): 164, of which 15 have the scope `LOCAL` (of the connection: `enable_profiling`, `enable_progress_bar`, `profiling_output`, `schema`, `search_path`, `streaming_buffer_size`...) and the others `GLOBAL`, shared by the connections of the instance (`threads`, `memory_limit`, `TimeZone`, `Calendar`, `enable_external_access`, `allowed_directories`...). Several name a file DuckDB writes by itself: `log_query_path`, `profiling_output`, `profile_output`, `temp_directory`, `secret_directory`.
+
+Table functions: 103 in the library, of which these do more than read: `checkpoint`, `force_checkpoint` (write the file); `enable_logging`, `disable_logging`, `enable_profiling`, `disable_profiling`, `truncate_duckdb_logs` (journal and profiling); `add_grammar_extension`, `remove_grammar_extension` (change the parser); `query` (runs a text); `json_execute_serialized_sql`; `arrow_scan`, `arrow_scan_dumb` (read a stream of Arrow by its address in memory); `register_external_resource`, `register_external_resource_type`, `create_external_resource`, `destroy_external_resource`, `deregister_external_resource` (new in 2.0, without documentation). `query` reads a single `SELECT`: `query('INSERT ...')` fails ("Expected a single SELECT statement"), a CTE that writes too ("must be at the top level"); its text can be computed (`query('SELECT ' || '1')`). Of the scalar functions, `nextval` and `setval` change a sequence: `nextval` fails in a read-only transaction ("transaction is launched in read-only mode").
+
+Functions of the extensions that write outside DuckDB or run a text on another engine, from their documentation (<https://duckdb.org/docs/2.0/core_extensions/overview>, read on 2026-12-02): `postgres_execute`, `postgres_query` (runs its text as written, read-only by convention only), `postgres_configure_pool`, `mysql_execute`, `mysql_query`, `sqlite_attach` (replaced by `ATTACH`); `ducklake_expire_snapshots`, `ducklake_cleanup_old_files`, `ducklake_merge_adjacent_files`, `ducklake_delete_orphaned_files`, `ducklake_flush_inlined_data`, `ducklake_rewrite_data_files`, `ducklake_set_option`, `ducklake_set_commit_message`; `set_iceberg_table_properties`, `remove_iceberg_table_properties`, `set_iceberg_schema_properties`, `remove_iceberg_schema_properties`, `iceberg_rollback_to_snapshot`, `iceberg_rewrite_data_files`, `iceberg_to_ducklake`; the pragmas `create_fts_index`, `drop_fts_index` (full-text search) and `hnsw_compact_index` (vector search).
+
+External resources (new in 2.0, from the documentation, <https://duckdb.org/docs/2.0/resources/overview>, read on 2026-12-02): a type of resource (`register_external_resource_type(name, kind := ..., create_function := ..., status_function := ..., destroy_function := ..., list_function := ...)`) names table functions or table macros, its callbacks, which DuckDB calls on an internal connection of its own to create, follow, list and destroy a resource outside DuckDB (a bucket, a database server). `create_external_resource(type, params := ...)` creates one and waits for it (300 seconds at most by default), `destroy_external_resource(deleter_function, payload)` destroys it, `register_external_resource(type, name, handle)` and `deregister_external_resource(name)` record a resource or forget it without calling any callback; `duckdb_external_resources()` and `duckdb_external_resource_types()` list them. Types and records belong to the instance, shared by its connections, in memory, outside the transactions (a `ROLLBACK` keeps them). With `enable_external_access = false`, the statements `CREATE`, `REGISTER`, `DESTROY EXTERNAL RESOURCE` and the forms `ATTACH TO` / `CONNECT TO ... EXTERNAL RESOURCE` are refused before any callback; the documentation does not say clearly whether the functions are.
+
+Literals of a CTE of a result (`duckdb-measures literals`, measured on 2026-12-02), as the interface writes them (`web/src/components/result/cte.ts`): `WITH t (a, b) AS (VALUES (1, 'x'), (2, 'y'))` is read; `VALUES ROW (1)` is a syntax error. `DATE '2024-01-02'`, `TIMESTAMP '...'` and `TIME '...'` give the types `DATE`, `TIMESTAMP` and `TIME`; `DATE '2024-00-00'` fails ("date field value out of range"). `X'FF00'` is a `BLOB`; `_binary'abc'` fails (no type `_binary`), and `b'101'` gives the blob `05fd`, not a bit value. `CAST('{"a": 1}' AS JSON)` is a `JSON`. `1.5E0` is a `DOUBLE`, `1.5` a `DECIMAL(2,1)`. The backslash escapes nothing in a string (`'a\b'` has 3 characters); a quote doubles (`'it''s'`).
+
+Indexes (same measure): `CREATE [UNIQUE] INDEX i ON s.t (c)` names its index unqualified, in the schema of its table: `CREATE INDEX s.i ON t (c)` and `CREATE INDEX memory.s.i ON memory.s.t (c)` are syntax errors. `DROP INDEX s.i` and `DROP INDEX memory.s.i` work. `ALTER INDEX ... RENAME` and `REINDEX` are syntax errors. `duckdb_indexes()` lists the indexes created, not those of the constraints: a `PRIMARY KEY` and a `UNIQUE` are in `duckdb_constraints()` (`t_a_pkey`, `t_b_key`).
+
+Nested values cast back from their text (cases `nested.*` of `bench/sql/cases.mjs`, `@duckdb/node-api` 2.0.1-r.1, whose `version()` reads `v2.0.0`, measured on 2026-12-04), for the CTE of a result (`web/src/components/result/cte.ts`): `CAST(CAST(x AS VARCHAR) AS <type of x>) IS NOT DISTINCT FROM x`.
+
+| Case | Value cast back | Result |
+|---|---|---|
+| `nested.list_text_back` | `['a, b', 'it''s', 'x]y', '', NULL, 'NULL']` as `VARCHAR[]` | `true`: the text quotes the strings that need it (`['a, b', 'it\'s', 'x]y', '', NULL, 'NULL']`) |
+| `nested.list_nested_text_back` | `[[1, 2], [], NULL]` as `INTEGER[][]` | `true` |
+| `nested.array_text_back` | `[1, 2]` as `INTEGER[2]` | `true` |
+| `nested.struct_text_back` | `{'k:': 'v}', 'q''': {'b': [1, 2]}}` as `STRUCT("k:" VARCHAR, "q'" STRUCT(b INTEGER[]))` | `true` |
+| `nested.map_text_back` | `MAP {'x=y': 'a, b', 'n': 'NULL', 'z': NULL}` as `MAP(VARCHAR, VARCHAR)` | `true`: the text writes it `{'x=y'='a, b', n='NULL', z=NULL}` |
+| `nested.blob_list_text_back` | `[from_hex('00FF61')]` as `BLOB[]` | `true` (`['\\x00\\xFFa']`) |
+| `nested.union_text_back` | `union_value(i := 2)` as `UNION(i INTEGER, s VARCHAR)` | `false`: the text `2` comes back as the member `s` |
+| `nested.union_text_numbers` | `union_value(i := 2)` as `UNION(i INTEGER, j BIGINT)` | error: "VARCHAR can't be implicitly cast to any of the union member types" |
+| `nested.variant_text_back` | `[1, 2]::VARIANT` as `VARIANT` | `false`: the text comes back as a `VARCHAR` variant |
+
+The same probe gives `true` for lists of `DATE`, `TIME`, `TIMESTAMP WITH TIME ZONE`, `INTERVAL`, `UUID`, `ENUM`, `BIT`, `BOOLEAN`, `HUGEINT`, `DECIMAL(5,2)` and `DOUBLE` (`-0.0`, `nan`, `inf`, `1.5e+300`), for a map whose keys are structures, and for strings holding a line feed, a tab, a double quote or non-ASCII letters. The CTE of a result casts lists, structures and maps from their text to the type of their column; unions and variants stay strings.
+
+### Through `duckdb-neo`
+
+The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/TODO-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
+
+Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
+
+Types of statement and of result (`statement_type`, `result_type`), with the rows changed that `drain` gives:
+
+| Statement | Type of statement | Type of result | `drain` |
+|---|---|---|---|
+| `CREATE TABLE`, `DROP TABLE` | `Create`, `Drop` | `Nothing` | 0 |
+| `INSERT` (2 rows), `UPDATE` (3 rows), `COPY ... TO` (2 rows) | `Insert`, `Update`, `Copy` | `ChangedRows` | 2, 3, 2 |
+| `INSERT ... RETURNING`, `DELETE ... RETURNING` | `Insert`, `Delete` | `QueryResult` | 0 |
+| `SELECT`, `FROM t`, `DESCRIBE`, `SUMMARIZE`, `PRAGMA version` | `Select` | `QueryResult` | 0 |
+| `EXPLAIN`, `CALL duckdb_settings()`, `CHECKPOINT` | `Explain`, `Call`, `Call` | `QueryResult` | 0 |
+| `SET`, `BEGIN`, `COMMIT` | `Set`, `Transaction`, `Transaction` | `Nothing` | 0 |
+
+Interruption: a long query run step by step (`step`, `wait` while it waits) and interrupted from another thread after 300 ms ends with the step `Canceled` after 4 steps, 302 ms after its start; the connection runs the next query; interrupting an idle connection does nothing.
+
+A result given up (dropped) before its end:
+
+- a write whose result is never read (`INSERT ... SELECT` of 100,000 rows, with or without `RETURNING`) is aborted: no row is kept;
+- the same `INSERT ... RETURNING` dropped after its first chunk (2,048 rows) keeps its 100,000 rows: the statement had run to its end before its first rows came;
+- drained (`drain`), it keeps its 100,000 rows;
+- inside a transaction, a write dropped unread aborts the transaction: every next statement fails ("Current transaction is aborted (please ROLLBACK)", code `DatabaseTransaction`), `COMMIT` included, until a `ROLLBACK`, which undoes the writes of the transaction;
+- inside a transaction, a read dropped after its first chunk, or unread, aborts nothing: the writes before it are committed.
+
+Errors: each one carries a code besides its message, which keeps the type DuckDB writes at its start:
+
+| Statement | Code | Start of the message |
+|---|---|---|
+| `SELECT * FROM missing_table`, `SET missing_setting = 1` | `DatabaseCatalog` | `Catalog Error` |
+| `SELECT missing_column FROM t` | `QueryBinder` | `Binder Error` |
+| `SELEC 1` | `QueryParser` | `Parser Error` |
+| `INSERT` of a duplicate key | `DatabaseConstraint` | `Constraint Error` |
+| `SELECT 'x'::INTEGER` | `TypeConversion` | `Conversion Error` |
+| `read_csv` of a missing file, `ATTACH` in a missing folder, `LOAD` of a missing extension | `IoGeneral` | `IO Error` |
+| a statement after a write given up in a transaction | `DatabaseTransaction` | `TransactionContext Error` |
+
+`SELECT 1 / 0::INTEGER` is no error: its value is `NULL`.
+
+Instances (an `Environment` holds the instances of the process), measured on 2026-12-02 and 2026-12-03:
+
+- two connections of one instance that update the same row, each in its transaction: the second `UPDATE` fails at once ("TransactionContext Error: Conflict on update!"), its transaction then aborted, and its `COMMIT` rolls it back; the first one commits;
+- `SET threads = 3` on a connection is seen by the others (scope `GLOBAL`); `SET TimeZone = 'UTC'` on a connection leaves the others in their time zone;
+- an open database tells no mode of journal: DuckDB always writes a WAL (`<file>.wal`), checkpointed by itself past `checkpoint_threshold` (16 MiB by default); `pragma_database_size()` gives its size (`wal_size`);
+
+- two connections of one instance see the tables of each other;
+- the main catalog is named `memory` in memory, after its file without extension for a file (`neo_shop`), or after the alias it is attached under (`AttachBuilder::alias`, `shop`);
+- a second instance of the same environment on a file the first one holds fails ("Unique file handle conflict", code `ResourceInUse`); an instance of another environment fails as through `duckdb` ("File is already open in ... (PID n)", code `IoGeneral`);
+- an instance with the option `access_mode = READ_ONLY` reads its file and refuses a write ("attached in read-only mode", `Invalid Input Error`).
+
+Progress of a running query (`QueryProgressTracker`, read from another thread every 150 ms while the result is read step by step), measured on 2026-12-04:
+
+- the tracker turns the progress of its connection on (`enable_progress_bar`, without its printing), and reads it from another thread; it gives the percentage, the rows processed and the rows to process, `None` while nothing runs, before the first query as after each one;
+- it reads the query of its own connection only: a second connection of the instance, read by the tracker of the first, gives `None` all along; with a tracker of its own, its progress;
+- an aggregate (`SELECT count(*) FROM range(3000000000) WHERE ...`), a scan read slowly, `CREATE TABLE ... AS` and the aggregate of a table: a percentage growing along the query (`0.6 %`, `1.0 %`, `1.7 %`...);
+- a filter under a limit (`... WHERE range % 1000003 = 0 LIMIT 1001`), its chunks read every 100 ms: the share of the scan grows up to `33 %`, when the limit is reached, then `None` while the last chunks are read;
+- a recursive CTE: `0 %` all along (`0 / 1003`): DuckDB announces a total it never moves.

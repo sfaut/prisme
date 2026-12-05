@@ -33,6 +33,7 @@ function entry(changes: Partial<ExportInfo> = {}): ExportInfo {
     ended_at: '2026-10-29T10:00:04.000Z',
     error: null,
     file_missing: false,
+    engine_progress: null,
     ...changes,
   }
 }
@@ -109,6 +110,23 @@ describe('ExportItem', () => {
     const wrapper = mountItem(entry({ state: 'running', ended_at: null, expected_rows: 8000 }))
     expect(wrapper.findComponent(UiStatusBar).text()).toContain('2 000 lignes (25 %)')
     expect(buttons(wrapper)).toEqual(['Arrêter l’export', 'Retirer'])
+  })
+
+  it('shows the most advanced of the shares of the engine and of the rows', () => {
+    const told = (fraction: number, expected_rows: number | null) =>
+      mountItem(
+        entry({
+          state: 'running',
+          ended_at: null,
+          rows: 0,
+          expected_rows,
+          engine_progress: { fraction, stage: null },
+        }),
+      )
+        .findComponent(UiStatusBar)
+        .text()
+    expect(told(0.42, null)).toContain('0 ligne (42 %)')
+    expect(told(0.42, 8000)).toContain('(42 %)')
   })
 
   it('shows its state as a badge', () => {

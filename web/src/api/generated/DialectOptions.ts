@@ -3,7 +3,7 @@
 /**
  * Lexical settings of a session that change how its text reads, read on the
  * source when the session opens (MySQL's modes), or fixed by its engine
- * (SQLite: double quotes for the names, no backslash escapes).
+ * (SQLite, DuckDB: double quotes for the names, no backslash escapes).
  */
 export type DialectOptions = {
   /**

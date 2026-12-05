@@ -374,6 +374,63 @@ pub trait LocationProvider: Send + Sync {
     ) -> BoxFuture<'a, Result<Local, LocationError>>;
 }
 
+/// Copies the database at `from` into the file at `to`, which must not
+/// exist yet (`docs/TODO-DUCKDB.md`, decision 35): a remote database is
+/// downloaded within the limits of `remote`, through the cache of its
+/// copies, then copied. A file that cannot be written whole is removed.
+///
+/// # Errors
+///
+/// Fails if `to` is no file (`NotCreatable`) or exists already
+/// (`AlreadyExists`), if `from` cannot be read (`TooLarge`, `Unreachable`),
+/// or if the copy cannot be written (`Unreachable`).
+pub async fn import(from: &Location, to: &Location, remote: &Remote) -> Result<(), LocationError> {
+    if to.scheme != Scheme::File {
+        return Err(LocationError::NotCreatable { scheme: to.scheme });
+    }
+    let source = match locations::of(from.scheme).materialize(from, remote).await? {
+        Local::File { path, .. } => path,
+        Local::Memory => {
+            return Err(LocationError::NotCreatable {
+                scheme: from.scheme,
+            });
+        }
+    };
+    let failed = |error: std::io::Error| LocationError::Unreachable {
+        address: to.address.clone(),
+        message: error.to_string(),
+    };
+    // `create_new` refuses a file that exists, even created in between.
+    let mut target = match tokio::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&to.address)
+        .await
+    {
+        Ok(target) => target,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            return Err(LocationError::AlreadyExists {
+                address: to.address.clone(),
+            });
+        }
+        Err(error) => return Err(failed(error)),
+    };
+    let copied = async {
+        let mut source = tokio::fs::File::open(&source).await?;
+        tokio::io::copy(&mut source, &mut target).await?;
+        tokio::io::AsyncWriteExt::flush(&mut target).await
+    };
+    if let Err(error) = copied.await {
+        drop(target);
+        let _ = tokio::fs::remove_file(&to.address).await;
+        return Err(LocationError::Unreachable {
+            address: from.address.clone(),
+            message: error.to_string(),
+        });
+    }
+    Ok(())
+}
+
 /// Registry of the providers, by protocol.
 pub mod locations {
     use super::{LocationProvider, Scheme, file, http, memory};
@@ -536,5 +593,42 @@ mod tests {
         for scheme in Scheme::ALL {
             assert_eq!(Scheme::from_key(scheme.key()), Some(scheme));
         }
+    }
+
+    #[tokio::test]
+    async fn imports_a_database_into_a_new_file_only() {
+        let folder = tempfile::tempdir().unwrap();
+        let source = folder.path().join("source.db");
+        std::fs::write(&source, b"database").unwrap();
+        let at = |path: &Path| Location {
+            scheme: Scheme::File,
+            address: path.to_string_lossy().into_owned(),
+        };
+        let remote = Remote {
+            cache_dir: folder.path().join("cache"),
+            limits: RemoteLimits::default(),
+        };
+        let copy = folder.path().join("copy.db");
+        import(&at(&source), &at(&copy), &remote).await.unwrap();
+        assert_eq!(std::fs::read(&copy).unwrap(), b"database");
+        // A file that exists is kept as it is.
+        assert!(matches!(
+            import(&at(&source), &at(&copy), &remote).await,
+            Err(LocationError::AlreadyExists { .. })
+        ));
+        // A missing source leaves no file.
+        let missing = folder.path().join("missing.db");
+        let other = folder.path().join("other.db");
+        assert!(import(&at(&missing), &at(&other), &remote).await.is_err());
+        assert!(!other.exists());
+        // Only into a file.
+        let memory = Location {
+            scheme: Scheme::Memory,
+            address: String::new(),
+        };
+        assert!(matches!(
+            import(&at(&source), &memory, &remote).await,
+            Err(LocationError::NotCreatable { .. })
+        ));
     }
 }

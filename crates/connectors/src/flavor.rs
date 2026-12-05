@@ -18,12 +18,14 @@ pub enum Flavor {
     MariaDb,
     /// SQLite, the library embedded in Prisme.
     Sqlite,
+    /// DuckDB, the library embedded in Prisme.
+    Duckdb,
 }
 
 impl Flavor {
     /// Every flavor, as the reference table `flavors` of the internal
     /// database lists them.
-    pub const ALL: [Self; 3] = [Self::MySql, Self::MariaDb, Self::Sqlite];
+    pub const ALL: [Self; 4] = [Self::MySql, Self::MariaDb, Self::Sqlite, Self::Duckdb];
 
     /// Key of the flavor, as serialized and as the internal database stores
     /// it.
@@ -32,6 +34,7 @@ impl Flavor {
             Self::MySql => "mysql",
             Self::MariaDb => "mariadb",
             Self::Sqlite => "sqlite",
+            Self::Duckdb => "duckdb",
         }
     }
 
@@ -45,6 +48,7 @@ impl Flavor {
         match self {
             Self::MySql | Self::MariaDb => Engine::Mysql,
             Self::Sqlite => Engine::Sqlite,
+            Self::Duckdb => Engine::Duckdb,
         }
     }
 
@@ -57,6 +61,7 @@ impl Flavor {
             Self::MariaDb => "10.6.3",
             // The library is the one Prisme ships: never older.
             Self::Sqlite => rusqlite::version(),
+            Self::Duckdb => crate::duckdb::version(),
         }
     }
 }

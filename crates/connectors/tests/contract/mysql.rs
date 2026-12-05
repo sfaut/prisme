@@ -1,8 +1,9 @@
 //! Fixture of MySQL and MariaDB: each development server of `compose.yaml`
 //! (`test_servers`), in a database of its own per test.
 
-use prisme_connectors::api::{Namespace, Target};
+use prisme_connectors::api::{FileDatabase, Namespace, Target};
 use prisme_connectors::flavor::Flavor;
+use prisme_connectors::location::{Location, Scheme};
 use prisme_connectors::mysql::{connect, execute};
 use prisme_connectors::test_servers::{SERVERS, Server};
 
@@ -51,7 +52,27 @@ impl Fixture for Server {
         .await;
     }
 
+    /// Never asked: MySQL holds no databases in files.
+    fn new_database(&self, folder: &std::path::Path, alias: &str) -> FileDatabase {
+        FileDatabase {
+            alias: alias.to_string(),
+            location: Location {
+                scheme: Scheme::File,
+                address: folder.join(alias).to_string_lossy().into_owned(),
+            },
+        }
+    }
+
     fn long_statement(&self) -> &'static str {
         "SELECT SLEEP(30)"
+    }
+
+    /// Warning 1292: a text cast to an integer is truncated.
+    fn noticed_statement(&self) -> Option<&'static str> {
+        Some("SELECT CAST('x' AS SIGNED)")
+    }
+
+    fn analyze_statement(&self) -> &'static str {
+        "ANALYZE TABLE t"
     }
 }
