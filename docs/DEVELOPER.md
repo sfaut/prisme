@@ -287,6 +287,10 @@ Rules:
 | `User`, `Server`, `Settings` | Profile, connections, preferences | account menu |
 | `Languages`, `Database`, `Code`, `Grid2x2`, `SquareTerminal` | Sections of the preferences: language, queries, SQL editor, Pivoteur, console | preferences window |
 
+### Logos of the engines
+
+`web/src/assets/engines/` holds the logos of the database engines and services, one SVG per engine, named after it (`postgresql.svg`, `sql-server.svg`...), to illustrate the connectors. They were cleaned without any change to their drawing: identical rendering, pixel for pixel, at 16 and 512 px. The cleaning renames the ids of the Figma export after the logo (`postgresql-clip`, `sql-server-gradient-1`), so that two logos inlined in one page never share an id; it puts the definitions first, writes the colors in lowercase hexadecimal, drops the paint of the clipping shapes, writes the paths with their shortest separators, and indents by two spaces. Each logo is drawn on a 16 × 16 grid (`viewBox="0 0 16 16"`) in its own colors.
+
 ### Lengths in pixels
 
 The interface is built in lengths relative to the root, `:root` being fixed: steps of Tailwind's `--spacing`, in `rem`, and `ch` or `em` of a font (rule 10 of [CLAUDE.md](../CLAUDE.md)). Only the strokes of `:root` stay in pixels. A few APIs of dependencies accept nothing but a number of pixels, though. They receive a theme variable converted by `cssPixels` (`web/src/utils/cssLength.ts`): the theme stays the only source of the length, read once, on loading. As `:root` is fixed, and the zoom of the browser does not change the ratio of a `rem` to a CSS pixel, the value stays exact for the whole session; only a change of the browser's default font size, with the page open, needs a reload.
