@@ -94,6 +94,9 @@ Settled on 2026-12-03, with the connector (step 4):
 
 52. **Extensions of a restricted instance** (validated on 2026-12-05; amends decision 50): once its external access is off, DuckDB neither installs nor loads an extension, even installed (`docs/SQL-COMPARISON.md`, section 7). An instance restricted to its allowed folders therefore loads `excel` when it opens, before its restriction, installing it first if the switch **Extensions** is on (a download from the repository `core`, once). An Excel file is marked while `excel` is not loaded in the session, its reading function absent from the catalog; its reading is the `SELECT` alone, without `INSTALL`.
 
+53. **Extensions in the navigator** (validated on 2026-12-05): under a DuckDB source, after **Fichiers**, a folder **Extensions (n)** lists every extension DuckDB knows (`duckdb_extensions()`, 32 on DuckDB 2.0.1), those installed first, built in or from the repository `core`, then the others greyed; each with its version and whether it is loaded, `n` the count of those installed. **Rafraîchir** reads the list again. An instance restricted to its allowed folders cannot run `duckdb_extensions()` (`docs/SQL-COMPARISON.md`, section 7): it reads the list when it opens, before its restriction, and keeps it, exact for its life as it installs and loads nothing afterwards (decision 52).
+54. **Gesture on an extension** (validated on 2026-12-05): without **Dossiers autorisés**, Ctrl+click, Enter or the button of its line writes after the last query of the editor and runs `INSTALL x` for an extension not installed (switch **Extensions**), `LOAD x` for one installed and not loaded; a loaded extension has no gesture, nor does any extension of a restricted instance, where DuckDB refuses both.
+
 ## Contracts
 
 What the factoring of steps 1 and 2 adds to the contracts of `docs/TODO-SQLITE.md`:
@@ -230,7 +233,10 @@ Each one proposed and validated on its own before it starts.
     - ✅ Server: listing of a folder of a connection, neutral, its allowed folders at the root with the extensions its engine lacks, a path outside them refused, the format of each file; the columns of a file (`crates/server/src/navigator/folder_files.rs`, routes `/api/connections/{id}/files`)
     - ✅ Interface: folder **Fichiers** (forbidden sign with the switch off), folders and files with their sizes, columns of a file, reading written by the page as that of a table (Excel marked while `excel` is not loaded, decision 52), **Attacher une base…** filled; checked on screen in light and dark
 - ⬜ Export of a result as Parquet: postponed on 2026-12-05, its questions gathered in `docs/IDEAS-PARQUET.md`; a session writes Parquet by hand meanwhile (`COPY ... TO ... (FORMAT parquet)`)
-- ⬜ Extensions installed (`duckdb_extensions()`)
+- ⬜ Extensions in the navigator (decisions 53 and 54; validated on 2026-12-05):
+    - ⬜ Contract: the extensions of an engine (`ExtensionReader`, `ExtensionInfo`, `Capabilities::extensions`), read by DuckDB, kept at the restriction of an instance; contract test
+    - ⬜ Server: route `/api/connections/{id}/extensions`
+    - ⬜ Interface: folder **Extensions (n)**, the state and version of each one, the gesture `INSTALL` / `LOAD`; checked on screen in light and dark
 - ⬜ Settings (`duckdb_settings()`)
 - ⬜ Secrets saved, encrypted (rule 7 of `CLAUDE.md`)
 - ⬜ `SUMMARIZE` from the navigator
