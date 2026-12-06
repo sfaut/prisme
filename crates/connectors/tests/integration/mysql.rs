@@ -4,7 +4,8 @@
 //!
 //! Ignored by default, as they require these servers started
 //! (`docker compose up --detach --wait`). To run them:
-//! `cargo test -p prisme-connectors -- --include-ignored`.
+//! `cargo test -p prisme-connectors --test integration mysql:: --
+//! --include-ignored`.
 
 use std::time::{Duration, Instant};
 

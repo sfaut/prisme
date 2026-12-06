@@ -2010,3 +2010,215 @@ reports nothing for a `WITHOUT ROWID` table nor for a `DELETE` without
 (`docs/SQL-COMPARISON.md`, section 6), so the counts it would give could be
 false without telling it. The connector reports what `changes()` tells.
 
+
+## 19. Builds and tests: DuckDB compiled once
+
+Measures made on 2026-12-06, to shorten the builds and the tests of the
+backend, which the C++ of DuckDB weighs down.
+
+### 19.1 Question
+
+DuckDB (`libduckdb-sys`, the feature `duckdb` on by default) compiles its
+C++ in the build script of the crate: about half an hour in release. In
+development it seemed compiled again "every time", and `target/` held
+16 GB. Why, and what keeps it compiled once?
+
+### 19.2 Measurement
+
+On the development machine (22 threads, Windows, MSVC), in a target folder
+of its own (`--target-dir target/claude`), each measure with the timings
+report of Cargo (`--timings`):
+
+- cold build of every test binary: `cargo test --workspace --no-run`;
+- incremental build after a change of one file of `crates/connectors`
+  (`touch crates/connectors/src/api.rs`), then of `crates/server`, each
+  twice;
+- run of the tests without the development servers: `cargo test
+  --workspace`, twice, the second one counted;
+- sizes in the target folder.
+
+Reference, Cargo without any `[profile]` section:
+
+| Measure | Value |
+|---|---|
+| Cold build of the test binaries | 439 s, of which 312 s for the build script of `libduckdb-sys` |
+| `liblibduckdb_sys-*.rlib` | 3.15 GB |
+| Objects of DuckDB (`debug/build/libduckdb-sys-*/out`) | 5.8 GB |
+| Target folder | 18 GB (`deps` 9.7 GB, `build` 6.0 GB, `incremental` 2.0 GB) |
+| PDB of each of the five binaries that link DuckDB | 0.73 to 0.95 GB |
+| Incremental build, change in `connectors` | 64 s |
+| Incremental build, change in `server` | 32 to 43 s |
+| Tests | 68 s: `server` 49.5 s, `connectors` 9.3 s, contract suite 5.7 s |
+
+### 19.3 Causes
+
+1. **DuckDB compiled as debug code.** The build script compiles the C++
+   with the settings of the profile of its package (`opt-level`, `debug`),
+   which the crate reads through Cargo (`build_bundled_cc.rs` of
+   `libduckdb-sys`): in the dev and test profiles, without optimization,
+   with debug information, and with DuckDB's own `DEBUG` macro, which turns
+   on its assertions. The library weighs 3 GB, which each of the five
+   binaries that link it reads again at each link (unit tests of
+   `connectors` and `server`, `tests/contract`, `tests/cte`,
+   `tests/mysql`), and DuckDB runs slowly in the tests.
+2. **A second variant according to the packages selected.** The build
+   script depends on `sha2`, `cc`, `tar`, `flate2`... compiled for the
+   host. Cargo compiles a build dependency without debug information, but
+   a crate that is also a normal dependency of the packages selected is
+   compiled once for both, with the debug information of the profile
+   (`crypto-common`, `block-buffer`... in some selections). The
+   fingerprint of the build script then changes with the packages
+   selected: `cargo test --workspace` and `cargo test -p
+   prisme-connectors` each compile all of DuckDB (measured: 9 minutes for
+   the second one, after the first). The unit graph of Cargo shows it
+   (`RUSTC_BOOTSTRAP=1 cargo test -p prisme-connectors -Z unstable-options
+   --unit-graph`): the units of the build script differ by the
+   `debuginfo` of these crates.
+3. **One build per target folder.** A `--target-dir` of its own (a second
+   build beside the running Prisme, a benchmark) compiles DuckDB again,
+   and so does a target folder deleted to free the disk.
+
+### 19.4 DuckDB compiled as in release
+
+`[profile.dev.package.libduckdb-sys]` with `opt-level = 3` and `debug =
+false` (root `Cargo.toml`): the C++ is compiled optimized, without debug
+information nor the `DEBUG` macro, in every profile.
+
+| Measure | Reference | DuckDB as in release |
+|---|---|---|
+| Build script of `libduckdb-sys` (once) | 312 s | 554 s |
+| `liblibduckdb_sys-*.rlib` | 3.15 GB | 1.08 GB |
+| Objects of DuckDB | 5.8 GB | 1.9 GB |
+| Link of a test binary of `connectors` | 35 s | 16 to 18 s |
+| Incremental build, change in `connectors` | 64 s | 28 s |
+| Incremental build, change in `server` | 32 to 43 s | 17 s |
+| Tests of `connectors` | 9.3 s | 3.2 s |
+| Contract suite | 5.7 s | 3.4 s |
+
+The first build is longer, once; every build after it is about twice as
+fast. Optimized, DuckDB runs the query of the tests of the progress of a
+statement in 155 ms instead of seconds: the tests that need a statement
+long enough to be followed count to 400,000,000 (`crates/server`) and
+100,000,000 (`crates/connectors`), about 2.4 s and 0.6 s.
+
+### 19.5 SQLite without its memory statistics
+
+The tests of the server took 50 s, the longest suite, though each test,
+alone, takes 0.1 to 2.3 s. The same tests by number of threads of the test
+harness (`--test-threads`), process measured from outside:
+
+| Threads | Duration | Processor time | Of which in the kernel |
+|---|---|---|---|
+| 1 | 24 s | 16 s | 3 s |
+| 4 | 12 s | 36 s | 5 s |
+| 22 (default) | 56 s | 699 s | 457 s |
+
+The threads waited for one another. Even the tests of the internal
+database alone, an SQLite database in memory and its migrations, slowed
+down in parallel (`connections::`: 1.2 s in series, 5.1 s in parallel).
+SQLite keeps statistics of its memory by default (`SQLITE_DEFAULT_MEMSTATUS
+= 1`), under a global mutex taken on each of its allocations: its
+"Recommended Compile-time Options" turn them off, as "this helps the
+sqlite3_malloc() routines run much faster"
+([compile.html](https://www.sqlite.org/compile.html), section 2). Prisme
+reads none of them, and the heap limits that need them
+([hard_heap_limit64](https://www.sqlite.org/c3ref/hard_heap_limit64.html))
+are only read, never set (`crates/dialects/src/sqlite_pragmas.rs`).
+
+`LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"` in `.cargo/config.toml`,
+read by the build script of `libsqlite3-sys`:
+
+| Measure | With the statistics | Without |
+|---|---|---|
+| Tests of `connections::`, in parallel | 5.1 s | 0.38 s |
+| Tests of `store::`, in parallel | 5.6 s | 0.33 s |
+| Tests of `api::`, in parallel | 8.2 s | 2.3 s |
+| Every test of the server | 49.6 s | 4.5 s |
+
+The SQLite of the sources and of the internal database allocates faster in
+Prisme too, where several connections run at once.
+
+### 19.6 Debug information: line tables, none for the dependencies
+
+`[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"]
+debug = false` (root `Cargo.toml`): the crates of the workspace keep the
+files and lines of a backtrace, the dependencies have no debug information.
+A dependency then builds the same as a build dependency, so that the build
+script of DuckDB has one fingerprint whatever the packages selected (cause
+2 of section 19.3). Cold builds from an empty target folder, the settings
+of sections 19.4 and 19.5 in both columns:
+
+| Measure | Full debug information | Line tables, none for the dependencies |
+|---|---|---|
+| Cold build of the test binaries | 826 s (DuckDB 682 s) | 745 s (DuckDB 624 s) |
+| Target folder | 9.4 GB (`deps` 5.3 GB, `incremental` 2.0 GB) | 6.3 GB (`deps` 3.3 GB, `incremental` 0.9 GB) |
+| PDB of the five binaries that link DuckDB | 0.24 to 0.46 GB | 0.07 to 0.17 GB |
+| Incremental build, change in `connectors` | 28 s | 19 to 21 s |
+| Incremental build, change in `server` | 17 s | 13 to 15 s |
+| Tests (`cargo test --workspace`, built) | 15 s | 14 s |
+
+Then, one after the other on the same target folder, `cargo test -p
+prisme-connectors --no-run`, `cargo test -p prisme-server --no-run`,
+`cargo build`, `cargo clippy --all-targets`, `cargo check` and `cargo test
+--workspace --no-run`: none compiled the C++ of DuckDB again, where the
+first one compiled it before.
+
+Another variable changes the fingerprints: `RUSTC_BOOTSTRAP`, which
+`proc-macro2` reads in its build script. A command run once with it (to
+reach an unstable option of Cargo, such as `--unit-graph`, or of the test
+harness, such as `--report-time`) compiles the crates again, then again
+without it: such a command goes to a target folder of its own.
+
+### 19.7 Compiler cache
+
+sccache 0.21.0 as the wrapper of `rustc` (`build.rustc-wrapper`), which the
+`cc` crate of the build scripts also takes for the C and C++ of DuckDB,
+SQLite and `aws-lc-sys`; local disk cache, the target folders stripped from
+the paths before hashing (`basedirs`), settings of `docs/DEVELOPER.md`,
+"Build times". The settings of sections 19.4 to 19.6, cold builds of the
+test binaries from an empty target folder:
+
+| Build | Duration | Build script of DuckDB | Hits |
+|---|---|---|---|
+| Without sccache | 745 s | 624 s | |
+| sccache, empty cache | 808 s | 693 s | 0 of 1,004 |
+| sccache, full cache, same target folder | 155 s | 57 s | 1,003 of 1,004 |
+| sccache, full cache, another target folder (`target/`) | 153 s | 57 s | 998 of 1,004, every C / C++ |
+| `cargo build --release`, after the debug builds | 357 s | 152 s | DuckDB: all of it (411 of its 412 objects) |
+
+The objects of DuckDB are the same in every profile (section 19.4): a
+release reuses those of the debug builds. Those of `aws-lc-sys`, compiled
+with the settings of each profile, are compiled again. The cache holds
+498 MB after these builds. What remains of a hit is the reading of the
+objects and their archive, and the link of the binaries: about 2.5 minutes
+for a whole build, instead of 12 to 13.
+
+### 19.8 One binary of integration tests
+
+The three binaries of integration tests of `crates/connectors`
+(`tests/contract/`, `tests/cte.rs`, `tests/mysql.rs`), each linking the
+whole crate and DuckDB, became the modules of one binary
+(`tests/integration/main.rs`). Incremental build after a change in
+`crates/connectors`, three runs each: 18.9 to 21.3 s with three binaries,
+17.4 to 20.4 s with one, a gain within the variation of the runs; two
+executables and their PDB less in the target folder, about 0.4 GB. The
+gain grows with each new subject of integration tests, which joins the
+binary as a module instead of a binary of its own.
+
+### 19.9 Continuous integration
+
+The settings of sections 19.4 to 19.6 hold in the CI too. Two changes of
+`.github/workflows/ci.yaml` follow from them:
+
+- sccache in the backend job and in the builds of the executables, in the
+  cache of GitHub Actions: a change of `Cargo.lock` that leaves DuckDB as
+  it is reads its objects instead of compiling them, and the Linux build
+  of a release reads those the backend job saved on master, the objects of
+  DuckDB being the same in every profile;
+- the macOS executable built per architecture, in two jobs in parallel,
+  joined by `lipo` in a job of its own, instead of the two architectures
+  one after the other in a single job.
+
+To measure on the next runs: the duration of the backend job after a
+change of `Cargo.lock`, and of a release from its publication to its
+executables, against those of v0.17.0.

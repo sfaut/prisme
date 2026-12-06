@@ -537,7 +537,7 @@ async fn tells_how_far_the_query_of_an_export_has_gone() {
     let _created = crate::new_files::create(&connection).await.unwrap();
     let test = TestApp::with_connection(&connection, |_, _| {});
 
-    let sql = "SELECT count(*) FROM range(25000000) WHERE range % 7 = 0";
+    let sql = "SELECT count(*) FROM range(400000000) WHERE range % 7 = 0";
     let (status, started) = test
         .send("POST", "/api/exports", Some(export_request(sql, &[])))
         .await;

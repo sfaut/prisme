@@ -351,7 +351,7 @@ The expression names no column: an error on the column shows that the engine rea
 
 ### 3.15 Origin of the columns of a result
 
-What the metadata of a result tell of the column a result column reads, measured on 2026-11-01 by the test `tells_the_origin_of_the_columns_of_a_result` of `crates/connectors/tests/mysql.rs`, on the six servers of `compose.yaml`, and by `mysql --column-type-info`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; SQLite counts otherwise (section 6), and the other engines have no connector yet, and are not measured.
+What the metadata of a result tell of the column a result column reads, measured on 2026-11-01 by the test `tells_the_origin_of_the_columns_of_a_result` of `crates/connectors/tests/integration/mysql.rs`, on the six servers of `compose.yaml`, and by `mysql --column-type-info`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; SQLite counts otherwise (section 6), and the other engines have no connector yet, and are not measured.
 
 | Column of the result | `org_table`, `org_name` | `PRI_KEY_FLAG` |
 |---|---|---|
@@ -368,7 +368,7 @@ What the metadata of a result tell of the column a result column reads, measured
 
 ### 3.16 Outcome of a write
 
-What the server reports at the end of a statement without rows, in its OK packet, measured on 2026-11-21 by the test `reports_the_outcome_of_writes` of `crates/connectors/tests/mysql.rs` (through `mysql_async`, without `CLIENT_FOUND_ROWS`), on the six servers of `compose.yaml`, and by `mysql -vvv`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; the other engines have no connector yet, and are not measured. The connector turns it into the neutral counts of `StatementOutcome` (`crates/connectors/src/mysql/outcome.rs`).
+What the server reports at the end of a statement without rows, in its OK packet, measured on 2026-11-21 by the test `reports_the_outcome_of_writes` of `crates/connectors/tests/integration/mysql.rs` (through `mysql_async`, without `CLIENT_FOUND_ROWS`), on the six servers of `compose.yaml`, and by `mysql -vvv`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; the other engines have no connector yet, and are not measured. The connector turns it into the neutral counts of `StatementOutcome` (`crates/connectors/src/mysql/outcome.rs`).
 
 The table `t (id INT AUTO_INCREMENT PRIMARY KEY, a INT)` holds `(1, 1)`, `(2, 2)`, `(3, 3)` before the upsert and the `REPLACE`.
 
@@ -415,7 +415,7 @@ MySQL knows a closed list of options: any other name is a syntax error. MariaDB 
 
 ### 3.18 Comments of the objects
 
-Where each engine keeps the comment of an object, read by the navigator (`docs/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/tests/mysql.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
+Where each engine keeps the comment of an object, read by the navigator (`docs/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/tests/integration/mysql.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
 
 | Object | MySQL 8.0.11, 9.7.4, 26.10.0 | MariaDB 10.6.3, 12.3.3, 13.0.2 | SQLite 3.54.1 |
 |---|---|---|---|

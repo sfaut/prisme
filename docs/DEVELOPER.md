@@ -27,6 +27,7 @@ The backend is written in Rust (`tokio`, `axum`), the interface in Vue 3 and Typ
 | Visual Studio Build Tools (C++) | MSVC linker, and build of the embedded SQLite. | `winget install Microsoft.VisualStudio.2022.BuildTools`, with the "Desktop development with C++" workload |
 | Node.js and npm | Vue interface. | `winget install OpenJS.NodeJS` |
 | Docker Desktop | The MySQL and MariaDB development servers (see "Development servers"). The engine must be running. | `winget install Docker.DockerDesktop` |
+| sccache (recommended) | Compiler cache: the C++ of DuckDB compiled once for every target folder and profile (see "Build times"). | `winget install Mozilla.sccache`, or the executable of its [releases](https://github.com/mozilla/sccache/releases) in `~/.cargo/bin` |
 
 ## Running from source
 
@@ -423,7 +424,38 @@ cargo build --release
 
 `target/release/prisme.exe` then contains `web/dist` and runs on its own, without Node.js. On Windows, the C runtime is linked statically (`.cargo/config.toml`): the executable does not need the Visual C++ Redistributable.
 
-DuckDB is compiled in by the Cargo feature `duckdb`, on by default (`crates/server`, `crates/connectors`). Its first build compiles the C++ of DuckDB, about half an hour; the next builds reuse it. `cargo build --no-default-features` builds Prisme without it: the engine DuckDB stays listed, and its sessions are refused as not supported.
+DuckDB is compiled in by the Cargo feature `duckdb`, on by default (`crates/server`, `crates/connectors`). Its first build compiles the C++ of DuckDB, about ten minutes; the next builds reuse it (see "Build times"). `cargo build --no-default-features` builds Prisme without it: the engine DuckDB stays listed, and its sessions are refused as not supported.
+
+## Build times
+
+The C++ of DuckDB weighs on every build: what keeps it compiled once, measured in `docs/PERFORMANCES.md`, section 19.
+
+- **Profiles** (root `Cargo.toml`): DuckDB is compiled as in release in every profile (optimized, without debug information nor its assertions), the crates of the workspace keep line tables only, the dependencies no debug information. The build script of DuckDB then has a single fingerprint for `cargo build`, `cargo run`, `cargo test`, `cargo clippy` and any `-p`: none of them compiles it again after another.
+- **Compiler cache**: sccache keeps the objects of the Rust crates and of the C / C++ of the `-sys` crates out of the target folders. A new target folder, a `cargo clean`, a release after a debug build, a new version of Rust or of a dependency of the build script reuse the objects of DuckDB instead of compiling them again (cold build of the test binaries: 13 minutes, 2.5 minutes from the cache). Settings of the computer, outside the repository, as sccache is optional:
+
+  ```toml
+  # ~/.cargo/config.toml
+  [build]
+  rustc-wrapper = "sccache"
+  ```
+
+  ```toml
+  # %APPDATA%\Mozilla\sccache\config\config
+  # Folders stripped from the paths before hashing, the longest first: the
+  # target folders of the repository share their objects.
+  basedirs = [
+      'C:\dev\projects\app-prisme\target\claude', # the target folder of Claude Code
+      'C:\dev\projects\app-prisme\target',
+      'C:\dev\projects',
+  ]
+
+  [cache.disk]
+  size = 21474836480 # 20 GiB
+  ```
+
+  `sccache --show-stats` tells the hits and misses; a change of the settings takes effect once the server restarts (`sccache --stop-server`).
+- **Target folders**: each folder holds its own build. A second folder only for an executable to run beside a running Prisme, which locks `target/debug/prisme.exe` (`cargo test` and `cargo clippy` do not link it). A command run with `RUSTC_BOOTSTRAP=1` (an unstable option of Cargo) changes the fingerprints of the crates that read it (`proc-macro2`): it goes to a folder of its own.
+- **Without DuckDB**: `--no-default-features` remains the fastest build when a change does not touch it.
 
 ## Development servers
 
@@ -474,9 +506,9 @@ cargo fmt                            # formatting
 ```
 
 - **Unit tests** sit at the bottom of each `.rs` file, in a `#[cfg(test)] mod tests` block. They also cover the API: HTTP requests go to the application in memory, on an in-memory internal database, without opening a port.
-- **Integration tests** sit in the `tests/` folder of each crate.
-- **Contract suite** (`crates/connectors/tests/contract/`): the tests of the contracts of the connectors (`crates/connectors/src/api.rs`), written once against the traits and run on every engine, through the `Fixture` of each one (`mysql.rs`: the six development servers, ignored by default as the tests on real servers; `sqlite.rs`: a main database and one attached, empty files of a temporary folder). Each capability an engine declares (`Capabilities`) is checked against what its sessions do, both ways: what it claims works (transactions, stop, parallel sessions, notices, rows estimates, kinds of objects, levels of the namespaces, change of namespace, attachments and the rules of its files), what it denies is refused with `Unsupported`. An engine joins it with its fixture (a source of its own per test, a long statement, a statement that leaves a notice, one that computes the statistics of a table) and a line of `contract_tests!` (`main.rs`).
-- **SQLite** needs no server: its tests (connector, contract suite, query sessions, the CTE of a result read back by `sqlite_reads_back_the_cte` in `crates/connectors/tests/cte.rs`) run in memory and on files of a temporary folder, with a plain `cargo test`.
+- **Integration tests** sit in the `tests/` folder of each crate, in a single binary per crate (`tests/integration/main.rs`, one module per subject): each test binary links the whole crate, DuckDB included, and one link costs less than several (`docs/PERFORMANCES.md`, section 19). A new subject is a module of that binary, not a new file at the root of `tests/`.
+- **Contract suite** (`crates/connectors/tests/integration/contract/`): the tests of the contracts of the connectors (`crates/connectors/src/api.rs`), written once against the traits and run on every engine, through the `Fixture` of each one (`mysql.rs`: the six development servers, ignored by default as the tests on real servers; `sqlite.rs`: a main database and one attached, empty files of a temporary folder). Each capability an engine declares (`Capabilities`) is checked against what its sessions do, both ways: what it claims works (transactions, stop, parallel sessions, notices, rows estimates, kinds of objects, levels of the namespaces, change of namespace, attachments and the rules of its files), what it denies is refused with `Unsupported`. An engine joins it with its fixture (a source of its own per test, a long statement, a statement that leaves a notice, one that computes the statistics of a table) and a line of `contract_tests!` (`contract.rs`).
+- **SQLite** needs no server: its tests (connector, contract suite, query sessions, the CTE of a result read back by `sqlite_reads_back_the_cte` in `crates/connectors/tests/integration/cte.rs`) run in memory and on files of a temporary folder, with a plain `cargo test`.
 - **Tests on real servers** (connector, query sessions, exports) connect to the development servers (see "Development servers", and `crates/connectors/src/test_servers.rs`): each one runs on every server of the engines it concerns, in a database of its own, created for it, then dropped. They are ignored by default: start the servers (`docker compose up --detach --wait`), then add `-- --include-ignored`. A server that does not answer fails its tests, with that command.
 
 `cargo test` also regenerates the TypeScript types of `web/src/api/generated/` from the Rust structures (`ts-rs`). After changing a structure exchanged with the interface, run `cargo test`, then `npm run type-check`, and commit the generated types with the Rust change.
@@ -647,7 +679,7 @@ SQLite is the library that Prisme embeds (`rusqlite` 0.43.0, `bundled`: SQLite 3
 
 ### Version
 
-The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`.
+The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`. It is compiled without its memory statistics (`SQLITE_DEFAULT_MEMSTATUS=0`, set by `LIBSQLITE3_FLAGS` in `.cargo/config.toml`), as SQLite recommends: they take a global mutex on every allocation (`docs/PERFORMANCES.md`, section 19). The heap limits of SQLite, which need them, are only read by the pragmas `soft_heap_limit` and `hard_heap_limit`, never set.
 
 ### Source and locations
 
@@ -969,7 +1001,7 @@ Connector (`crates/connectors`):
 3. A module `src/<engine>/` (with `src/<engine>.rs`, its module comment and its declarations), its files named as in every connector, one concern each: `driver.rs` (what the engine is, its capabilities, how it opens), `session.rs` (a connection as a session uses it), `statement.rs` (running a statement, reading its rows), `values.rs` (the cells and the types of the columns), `outcome.rs` (what a statement wrote), `catalog.rs`, `failure.rs` (the errors of its driver), `progress.rs` for an engine that tells how far a statement has gone, `databases.rs` and `folder_files.rs` (the files of the allowed folders) for an engine held in files, and `extensions.rs` (its extensions; for SQLite, the refusal of an engine without any); a file of its own for what only it does (`statistics.rs` of SQLite). The module implements `Driver` (`probe`, `open`), `Session`, `Rows`, `CatalogReader`, `Canceller`, `ProgressReader` (how far a running statement has gone, `ExecutionProgress`; `NoProgress` for an engine that tells nothing of it) `FileReader` (the columns of a file of the allowed folders, and the extension its engine lacks to read it; `NoFiles` for an engine that reads no file) and `ExtensionReader` (the extensions the engine knows, `ExtensionInfo`, with `Capabilities::extensions`; `NoExtensions` for an engine without any), behind boxed futures; `capabilities()`, and `DialectOptions` read from the source. An operation the engine does not have answers `ConnectorError::Unsupported`. A library that blocks runs on the threads of `src/blocking.rs`, which also reads its results in a stream (`Guarded::execute`, `BlockingRows`) and interrupts them (`Interrupt`, `BlockingCanceller`). An engine held in files implements the contracts of its family (`src/files.rs`), one per concern and without default behaviour, so that the compiler names each one it forgets: `FileEngine` (its identity, its capabilities, the opening of its main database), and, on its connection, `BlockingSession` (statements, interruption, progress, transaction state, namespace), `FileDatabases` (state, attaching, listing, detaching and copying its databases), `BlockingCatalog`, `BlockingFiles` (the files of the allowed folders, whose formats its `FilesRules` give: `file_formats`, `database_extensions`) and `BlockingExtensions`; its driver, its session and its catalog reader are those of the family, written once over that trait (`FilesDriver`, `FilesSession`, `src/files/session.rs`), with the local form of its databases and the test without its main database.
 4. The values in the neutral forms: `ColumnMeta` and its `TypeFamily` (a new family only as a new variant: the saved tabs keep theirs), numbers in plain decimal (`src/number_text.rs`), `StatementOutcome`, the errors of its driver through `DriverError` (`src/failure.rs`: their `FailureCause`, an interruption, a file that is not a database), which the trace of the statements (`src/sql_log.rs`) and `ConnectFailure::opening` read for every driver, the catalog in `Namespace`, `NamespaceLevel` and `ObjectKind`.
 5. Its line in the registry `drivers::of` (`src/drivers.rs`). A library long to build goes behind a Cargo feature, on by default, as `duckdb` (`docs/TODO-DUCKDB.md`, decision 4): the engine, its capabilities and its flavors exist without it, its sessions answer `Unsupported`.
-6. Its `Fixture` in the contract suite (`tests/contract/<engine>.rs`) and its line of `contract_tests!` (`tests/contract/main.rs`); a server engine also gets its development servers (`compose.yaml`, `src/test_servers.rs`, section "Development servers").
+6. Its `Fixture` in the contract suite (`tests/integration/contract/<engine>.rs`) and its line of `contract_tests!` (`tests/integration/contract.rs`); a server engine also gets its development servers (`compose.yaml`, `src/test_servers.rs`, section "Development servers").
 
 Dialect (`crates/dialects`, `crates/splitter`):
 

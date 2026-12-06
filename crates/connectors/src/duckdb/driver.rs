@@ -402,7 +402,7 @@ mod tests {
         });
         rows_of(
             session.as_mut(),
-            "SELECT count(*) FROM range(30000000) WHERE range % 7 = 0",
+            "SELECT count(*) FROM range(100000000) WHERE range % 7 = 0",
         )
         .await;
         let shares = watcher.await.unwrap();

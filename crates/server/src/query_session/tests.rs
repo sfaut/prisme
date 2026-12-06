@@ -1470,7 +1470,7 @@ async fn tells_how_far_a_duckdb_query_has_gone() {
     opened(&mut socket).await;
     let messages = batch_messages(
         &mut socket,
-        "SELECT count(*) FROM range(25000000) WHERE range % 7 = 0",
+        "SELECT count(*) FROM range(400000000) WHERE range % 7 = 0",
     )
     .await;
     let progress = of_type(&messages, "progress");
