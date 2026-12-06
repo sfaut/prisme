@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/sfaut/prisme)](https://github.com/sfaut/prisme/releases/latest)
 [![License](https://img.shields.io/github/license/sfaut/prisme)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-informational)
-![Databases](https://img.shields.io/badge/databases-MySQL%20%7C%20MariaDB%20%7C%20SQLite-informational)
+![Databases](https://img.shields.io/badge/databases-MySQL%20%7C%20MariaDB%20%7C%20SQLite%20%7C%20DuckDB-informational)
 
 Prisme is a multi-database web client shaped like a SQL notebook: several sources, one view. It runs on your computer as a single executable and opens in your browser.
 
