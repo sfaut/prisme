@@ -2168,3 +2168,27 @@ Another variable changes the fingerprints: `RUSTC_BOOTSTRAP`, which
 reach an unstable option of Cargo, such as `--unit-graph`, or of the test
 harness, such as `--report-time`) compiles the crates again, then again
 without it: such a command goes to a target folder of its own.
+
+### 19.7 Compiler cache
+
+sccache 0.21.0 as the wrapper of `rustc` (`build.rustc-wrapper`), which the
+`cc` crate of the build scripts also takes for the C and C++ of DuckDB,
+SQLite and `aws-lc-sys`; local disk cache, the target folders stripped from
+the paths before hashing (`basedirs`), settings of `docs/DEVELOPER.md`,
+"Build times". The settings of sections 19.4 to 19.6, cold builds of the
+test binaries from an empty target folder:
+
+| Build | Duration | Build script of DuckDB | Hits |
+|---|---|---|---|
+| Without sccache | 745 s | 624 s | |
+| sccache, empty cache | 808 s | 693 s | 0 of 1,004 |
+| sccache, full cache, same target folder | 155 s | 57 s | 1,003 of 1,004 |
+| sccache, full cache, another target folder (`target/`) | 153 s | 57 s | 998 of 1,004, every C / C++ |
+| `cargo build --release`, after the debug builds | 357 s | 152 s | DuckDB: all of it (411 of its 412 objects) |
+
+The objects of DuckDB are the same in every profile (section 19.4): a
+release reuses those of the debug builds. Those of `aws-lc-sys`, compiled
+with the settings of each profile, are compiled again. The cache holds
+498 MB after these builds. What remains of a hit is the reading of the
+objects and their archive, and the link of the binaries: about 2.5 minutes
+for a whole build, instead of 12 to 13.

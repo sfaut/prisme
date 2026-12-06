@@ -27,6 +27,7 @@ The backend is written in Rust (`tokio`, `axum`), the interface in Vue 3 and Typ
 | Visual Studio Build Tools (C++) | MSVC linker, and build of the embedded SQLite. | `winget install Microsoft.VisualStudio.2022.BuildTools`, with the "Desktop development with C++" workload |
 | Node.js and npm | Vue interface. | `winget install OpenJS.NodeJS` |
 | Docker Desktop | The MySQL and MariaDB development servers (see "Development servers"). The engine must be running. | `winget install Docker.DockerDesktop` |
+| sccache (recommended) | Compiler cache: the C++ of DuckDB compiled once for every target folder and profile (see "Build times"). | `winget install Mozilla.sccache`, or the executable of its [releases](https://github.com/mozilla/sccache/releases) in `~/.cargo/bin` |
 
 ## Running from source
 
@@ -423,7 +424,38 @@ cargo build --release
 
 `target/release/prisme.exe` then contains `web/dist` and runs on its own, without Node.js. On Windows, the C runtime is linked statically (`.cargo/config.toml`): the executable does not need the Visual C++ Redistributable.
 
-DuckDB is compiled in by the Cargo feature `duckdb`, on by default (`crates/server`, `crates/connectors`). Its first build compiles the C++ of DuckDB, about half an hour; the next builds reuse it. `cargo build --no-default-features` builds Prisme without it: the engine DuckDB stays listed, and its sessions are refused as not supported.
+DuckDB is compiled in by the Cargo feature `duckdb`, on by default (`crates/server`, `crates/connectors`). Its first build compiles the C++ of DuckDB, about ten minutes; the next builds reuse it (see "Build times"). `cargo build --no-default-features` builds Prisme without it: the engine DuckDB stays listed, and its sessions are refused as not supported.
+
+## Build times
+
+The C++ of DuckDB weighs on every build: what keeps it compiled once, measured in `docs/PERFORMANCES.md`, section 19.
+
+- **Profiles** (root `Cargo.toml`): DuckDB is compiled as in release in every profile (optimized, without debug information nor its assertions), the crates of the workspace keep line tables only, the dependencies no debug information. The build script of DuckDB then has a single fingerprint for `cargo build`, `cargo run`, `cargo test`, `cargo clippy` and any `-p`: none of them compiles it again after another.
+- **Compiler cache**: sccache keeps the objects of the Rust crates and of the C / C++ of the `-sys` crates out of the target folders. A new target folder, a `cargo clean`, a release after a debug build, a new version of Rust or of a dependency of the build script reuse the objects of DuckDB instead of compiling them again (cold build of the test binaries: 13 minutes, 2.5 minutes from the cache). Settings of the computer, outside the repository, as sccache is optional:
+
+  ```toml
+  # ~/.cargo/config.toml
+  [build]
+  rustc-wrapper = "sccache"
+  ```
+
+  ```toml
+  # %APPDATA%\Mozilla\sccache\config\config
+  # Folders stripped from the paths before hashing, the longest first: the
+  # target folders of the repository share their objects.
+  basedirs = [
+      'C:\dev\projects\app-prisme\target\claude', # the target folder of Claude Code
+      'C:\dev\projects\app-prisme\target',
+      'C:\dev\projects',
+  ]
+
+  [cache.disk]
+  size = 21474836480 # 20 GiB
+  ```
+
+  `sccache --show-stats` tells the hits and misses; a change of the settings takes effect once the server restarts (`sccache --stop-server`).
+- **Target folders**: each folder holds its own build. A second folder only for an executable to run beside a running Prisme, which locks `target/debug/prisme.exe` (`cargo test` and `cargo clippy` do not link it). A command run with `RUSTC_BOOTSTRAP=1` (an unstable option of Cargo) changes the fingerprints of the crates that read it (`proc-macro2`): it goes to a folder of its own.
+- **Without DuckDB**: `--no-default-features` remains the fastest build when a change does not touch it.
 
 ## Development servers
 
