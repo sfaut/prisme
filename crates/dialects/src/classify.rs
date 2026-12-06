@@ -302,7 +302,7 @@ pub fn classify_with(
     let mut setting = false;
     let mut transaction = None;
     for statement in &statements {
-        match (dialect.spec().function_kinds)(statement) {
+        match dialect.spec().rules.function_kinds(statement) {
             Some(functions) => kinds.extend(functions),
             None => return StatementKind::Forbidden,
         }
@@ -353,7 +353,7 @@ pub(crate) enum Need {
 /// What a statement needs in the dialect; `temporary` tells the temporary
 /// tables of the connection.
 fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> bool) -> Need {
-    if let Some(need) = (dialect.spec().own_need)(statement, temporary) {
+    if let Some(need) = dialect.spec().rules.need(statement, temporary) {
         return need;
     }
     match statement {
@@ -381,7 +381,7 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb/classify.rs`, through `own_need`.
+        // Classified by `duckdb/classify.rs`, through `DialectRules::need`.
         Parsed::Duckdb(_) => Need::Forbidden,
     }
 }
@@ -791,7 +791,7 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             }
             _ => {}
         }
-        if let Some(need) = (dialect.spec().own_need)(statement, &|_| false) {
+        if let Some(need) = dialect.spec().rules.need(statement, &|_| false) {
             match need {
                 Need::Setting => continue,
                 _ => return Some(SettingRefusal::NotASetting),
