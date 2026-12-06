@@ -81,11 +81,7 @@ impl Driver for MysqlDriver {
     ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
         Box::pin(async move {
             let target = ServerTarget::of(target, &OpenOptions::default())?;
-            let mut connection = connect(&target).await?;
-            let info = server_info(&mut connection).await;
-            // The identity is read: a failure to disconnect changes nothing.
-            let _ = connection.disconnect().await;
-            Ok(source_info(info?))
+            Ok(source_info(probe(&target).await?))
         })
     }
 
@@ -277,12 +273,13 @@ fn has_mode(sql_mode: &str, name: &str) -> bool {
         .any(|mode| mode.trim().eq_ignore_ascii_case(name))
 }
 
-/// Connects to the server, reads its identity, then disconnects.
+/// Connects to the server, reads its identity, then disconnects; once the
+/// identity is read, a failure to disconnect changes nothing.
 pub async fn probe(target: &ServerTarget) -> Result<ServerInfo, ConnectorError> {
     let mut connection = connect(target).await?;
-    let info = server_info(&mut connection).await?;
-    connection.disconnect().await?;
-    Ok(info)
+    let info = server_info(&mut connection).await;
+    let _ = connection.disconnect().await;
+    info
 }
 
 #[cfg(test)]

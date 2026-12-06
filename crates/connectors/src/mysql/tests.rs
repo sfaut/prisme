@@ -1,25 +1,30 @@
-//! Integration tests of the MySQL / MariaDB connector, on the development
-//! servers of `compose.yaml`: each test runs on every server of the engines
-//! it concerns, in a database of its own.
+//! Tests of the MySQL / MariaDB connector on the development servers of
+//! `compose.yaml`, through its own functions: each test runs on every
+//! server of the engines it concerns, in a database of its own. What every
+//! engine promises is tested by the contract suite
+//! (`tests/integration/contract/`).
 //!
 //! Ignored by default, as they require these servers started
 //! (`docker compose up --detach --wait`). To run them:
-//! `cargo test -p prisme-connectors --test integration mysql:: --
-//! --include-ignored`.
+//! `cargo test -p prisme-connectors --lib mysql::tests -- --include-ignored`.
 
 use std::time::{Duration, Instant};
 
-use prisme_connectors::api::{Driver, OpenOptions};
-use prisme_connectors::catalog::ObjectKind;
-use prisme_connectors::flavor::Flavor;
-use prisme_connectors::mysql::catalog;
-use prisme_connectors::mysql::{
-    Connection, DRIVER, connect, execute, in_transaction, kill_query, probe, read_warnings,
-};
-use prisme_connectors::outcome::{NoticeLevel, OutcomeCounts, StatementOutcome};
-use prisme_connectors::test_servers::SERVERS;
 use prisme_dialects::Dialect;
 use prisme_dialects::classify::classify;
+
+use super::catalog;
+use super::driver::{DRIVER, connect, probe};
+use super::session::{in_transaction, kill_query, read_warnings};
+use super::statement::execute;
+use crate::api::{Driver, OpenOptions};
+use crate::catalog::ObjectKind;
+use crate::flavor::Flavor;
+use crate::outcome::{NoticeLevel, OutcomeCounts, StatementOutcome};
+use crate::test_servers::SERVERS;
+
+/// Open connection to a server.
+type Connection = mysql_async::Conn;
 
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
@@ -59,14 +64,12 @@ async fn streams_rows_and_reports_writes() {
                 assert_eq!(stream.next_row().await.unwrap(), None);
                 drop(stream);
 
-                let stream = execute(
+                let insert = outcome_of(
                     &mut connection,
                     "INSERT INTO t VALUES (1, 'clé €', 0xFF00), (2, NULL, NULL)",
                 )
-                .await
-                .unwrap();
-                assert_eq!(stream.affected_rows(), 2);
-                drop(stream);
+                .await;
+                assert_eq!(insert.counts.inserted, Some(2));
 
                 let mut stream =
                     execute(&mut connection, "SELECT id, label, data FROM t ORDER BY id")

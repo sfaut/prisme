@@ -12,11 +12,13 @@
 //! columns (`values`), what a statement did (`outcome`), the catalog
 //! (`catalog`), and the errors of the driver (`failure`). Each statement
 //! sent is traced for the history of the queries (`crate::sql_log`).
+//!
+//! The rest of Prisme reaches the connector through its driver alone
+//! (`DRIVER`, the contracts of `crate::api`); the development servers of
+//! the tests (`crate::test_servers`) prepare their databases with its
+//! connection.
 
-/// Open connection to a MySQL or MariaDB server.
-pub use mysql_async::Conn as Connection;
-
-pub mod catalog;
+mod catalog;
 mod driver;
 mod failure;
 mod outcome;
@@ -25,11 +27,13 @@ mod session;
 mod statement;
 mod values;
 
-pub use driver::{
-    DRIVER, MysqlDriver, ServerInfo, capabilities, connect, detect_flavor, is_supported, probe,
-    server_info, source_info,
-};
-pub use session::{
-    current_database, in_transaction, kill_connection, kill_query, read_warnings, use_database,
-};
-pub use statement::{ResultStream, execute};
+#[cfg(all(test, feature = "test-servers"))]
+mod tests;
+
+#[cfg(feature = "test-servers")]
+pub(crate) use driver::connect;
+pub use driver::{DRIVER, capabilities};
+#[cfg(feature = "test-servers")]
+pub(crate) use mysql_async::Conn as Connection;
+#[cfg(feature = "test-servers")]
+pub(crate) use statement::execute;

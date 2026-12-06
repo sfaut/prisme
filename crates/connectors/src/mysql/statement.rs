@@ -88,11 +88,6 @@ impl ResultStream<'_> {
         Ok(Some(cells))
     }
 
-    /// Number of affected rows, for a write.
-    pub fn affected_rows(&self) -> u64 {
-        self.result.affected_rows()
-    }
-
     /// Outcome of the statement of verb `verb`, in its neutral form, from
     /// the OK packet that ends it (`outcome` module): to read once the rows
     /// are read.
