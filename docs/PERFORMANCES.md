@@ -2204,3 +2204,21 @@ whole crate and DuckDB, became the modules of one binary
 executables and their PDB less in the target folder, about 0.4 GB. The
 gain grows with each new subject of integration tests, which joins the
 binary as a module instead of a binary of its own.
+
+### 19.9 Continuous integration
+
+The settings of sections 19.4 to 19.6 hold in the CI too. Two changes of
+`.github/workflows/ci.yaml` follow from them:
+
+- sccache in the backend job and in the builds of the executables, in the
+  cache of GitHub Actions: a change of `Cargo.lock` that leaves DuckDB as
+  it is reads its objects instead of compiling them, and the Linux build
+  of a release reads those the backend job saved on master, the objects of
+  DuckDB being the same in every profile;
+- the macOS executable built per architecture, in two jobs in parallel,
+  joined by `lipo` in a job of its own, instead of the two architectures
+  one after the other in a single job.
+
+To measure on the next runs: the duration of the backend job after a
+change of `Cargo.lock`, and of a release from its publication to its
+executables, against those of v0.17.0.
