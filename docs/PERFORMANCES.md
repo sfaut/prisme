@@ -2100,3 +2100,40 @@ fast. Optimized, DuckDB runs the query of the tests of the progress of a
 statement in 155 ms instead of seconds: the tests that need a statement
 long enough to be followed count to 400,000,000 (`crates/server`) and
 100,000,000 (`crates/connectors`), about 2.4 s and 0.6 s.
+
+### 19.5 SQLite without its memory statistics
+
+The tests of the server took 50 s, the longest suite, though each test,
+alone, takes 0.1 to 2.3 s. The same tests by number of threads of the test
+harness (`--test-threads`), process measured from outside:
+
+| Threads | Duration | Processor time | Of which in the kernel |
+|---|---|---|---|
+| 1 | 24 s | 16 s | 3 s |
+| 4 | 12 s | 36 s | 5 s |
+| 22 (default) | 56 s | 699 s | 457 s |
+
+The threads waited for one another. Even the tests of the internal
+database alone, an SQLite database in memory and its migrations, slowed
+down in parallel (`connections::`: 1.2 s in series, 5.1 s in parallel).
+SQLite keeps statistics of its memory by default (`SQLITE_DEFAULT_MEMSTATUS
+= 1`), under a global mutex taken on each of its allocations: its
+"Recommended Compile-time Options" turn them off, as "this helps the
+sqlite3_malloc() routines run much faster"
+([compile.html](https://www.sqlite.org/compile.html), section 2). Prisme
+reads none of them, and the heap limits that need them
+([hard_heap_limit64](https://www.sqlite.org/c3ref/hard_heap_limit64.html))
+are only read, never set (`crates/dialects/src/sqlite_pragmas.rs`).
+
+`LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"` in `.cargo/config.toml`,
+read by the build script of `libsqlite3-sys`:
+
+| Measure | With the statistics | Without |
+|---|---|---|
+| Tests of `connections::`, in parallel | 5.1 s | 0.38 s |
+| Tests of `store::`, in parallel | 5.6 s | 0.33 s |
+| Tests of `api::`, in parallel | 8.2 s | 2.3 s |
+| Every test of the server | 49.6 s | 4.5 s |
+
+The SQLite of the sources and of the internal database allocates faster in
+Prisme too, where several connections run at once.

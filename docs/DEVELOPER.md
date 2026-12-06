@@ -647,7 +647,7 @@ SQLite is the library that Prisme embeds (`rusqlite` 0.43.0, `bundled`: SQLite 3
 
 ### Version
 
-The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`.
+The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`. It is compiled without its memory statistics (`SQLITE_DEFAULT_MEMSTATUS=0`, set by `LIBSQLITE3_FLAGS` in `.cargo/config.toml`), as SQLite recommends: they take a global mutex on every allocation (`docs/PERFORMANCES.md`, section 19). The heap limits of SQLite, which need them, are only read by the pragmas `soft_heap_limit` and `hard_heap_limit`, never set.
 
 ### Source and locations
 
