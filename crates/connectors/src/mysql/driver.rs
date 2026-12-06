@@ -12,7 +12,7 @@ use mysql_async::prelude::Queryable;
 use prisme_dialects::classify::WriteKind;
 use secrecy::{ExposeSecret, SecretString};
 
-use super::failure::{self, MysqlError};
+use super::failure;
 use super::session::{MysqlSession, first_row};
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Driver, Engine, Namespace, NamespaceLevel,
@@ -123,7 +123,7 @@ impl Driver for MysqlDriver {
                 Ok(info) => source_info(info),
                 Err(error) => {
                     let _ = connection.disconnect().await;
-                    return Err(error.into());
+                    return Err(error);
                 }
             };
             let session = MysqlSession {
@@ -237,7 +237,7 @@ pub fn detect_flavor(version: &str) -> Flavor {
 /// On failure, the message says what is wrong (server unreachable, access
 /// denied, unknown database, initialisation query refused...) and what to
 /// check.
-pub async fn connect(target: &MysqlTarget) -> Result<Conn, MysqlError> {
+pub async fn connect(target: &MysqlTarget) -> Result<Conn, ConnectorError> {
     let database_name = Some(target.database_name.as_str()).filter(|name| !name.is_empty());
     let options = OptsBuilder::default()
         .ip_or_hostname(target.host.as_str())
@@ -247,9 +247,9 @@ pub async fn connect(target: &MysqlTarget) -> Result<Conn, MysqlError> {
         .db_name(database_name);
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
         Ok(Ok(connection)) => connection,
-        Ok(Err(error)) => return Err(MysqlError::Connect(failure::describe(target, &error))),
+        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),
         Err(_) => {
-            return Err(MysqlError::Connect(failure::timeout(
+            return Err(ConnectorError::Connect(failure::timeout(
                 target,
                 CONNECT_TIMEOUT,
             )));
@@ -259,7 +259,7 @@ pub async fn connect(target: &MysqlTarget) -> Result<Conn, MysqlError> {
         let sent = connection.query_drop(statement.as_str());
         if let Err(error) = sql_log::traced(statement, sent, |_| None).await {
             let _ = connection.disconnect().await;
-            return Err(MysqlError::Init {
+            return Err(ConnectorError::Init {
                 statement: statement.clone(),
                 cause: FailureCause::from(&error),
             });
@@ -269,11 +269,11 @@ pub async fn connect(target: &MysqlTarget) -> Result<Conn, MysqlError> {
 }
 
 /// Reads the server's identity on an open connection.
-pub async fn server_info(connection: &mut Conn) -> Result<ServerInfo, MysqlError> {
+pub async fn server_info(connection: &mut Conn) -> Result<ServerInfo, ConnectorError> {
     let sql = "SELECT VERSION(), @@SESSION.sql_mode";
     let row: Option<(String, String)> =
         sql_log::traced(sql, connection.query_first(sql), first_row).await?;
-    let (version, sql_mode) = row.ok_or(MysqlError::MissingVersion)?;
+    let (version, sql_mode) = row.ok_or(ConnectorError::MissingVersion)?;
     let flavor = detect_flavor(&version);
     Ok(ServerInfo {
         flavor,
@@ -315,7 +315,7 @@ fn has_mode(sql_mode: &str, name: &str) -> bool {
 }
 
 /// Connects to the server, reads its identity, then disconnects.
-pub async fn probe(target: &MysqlTarget) -> Result<ServerInfo, MysqlError> {
+pub async fn probe(target: &MysqlTarget) -> Result<ServerInfo, ConnectorError> {
     let mut connection = connect(target).await?;
     let info = server_info(&mut connection).await?;
     connection.disconnect().await?;

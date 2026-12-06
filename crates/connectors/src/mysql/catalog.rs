@@ -26,7 +26,7 @@
 use futures_util::future::BoxFuture;
 use mysql_async::prelude::{FromRow, Queryable};
 
-use super::{Connection, MysqlError};
+use super::Connection;
 use crate::api::{CatalogReader, ConnectorError, Namespace};
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails,
@@ -91,14 +91,14 @@ impl CatalogReader for MysqlCatalog<'_> {
         &'a mut self,
         namespace: &'a Namespace,
     ) -> BoxFuture<'a, Result<Vec<ObjectInfo>, ConnectorError>> {
-        Box::pin(async move { Ok(objects(self.connection, namespace.name()).await?) })
+        Box::pin(async move { objects(self.connection, namespace.name()).await })
     }
 
     fn details<'a>(
         &'a mut self,
         namespace: &'a Namespace,
     ) -> BoxFuture<'a, Result<Vec<TableDetails>, ConnectorError>> {
-        Box::pin(async move { Ok(details(self.connection, namespace.name()).await?) })
+        Box::pin(async move { details(self.connection, namespace.name()).await })
     }
 }
 
@@ -107,7 +107,7 @@ impl CatalogReader for MysqlCatalog<'_> {
 pub async fn commented_schemas(
     connection: &mut Connection,
     mariadb: bool,
-) -> Result<Vec<(String, String)>, MysqlError> {
+) -> Result<Vec<(String, String)>, ConnectorError> {
     let sql = if mariadb {
         "SELECT SCHEMA_NAME, SCHEMA_COMMENT FROM information_schema.SCHEMATA ORDER BY SCHEMA_NAME"
     } else {
@@ -122,7 +122,7 @@ async fn rows_of<T: FromRow + Send + 'static>(
     connection: &mut Connection,
     sql: &str,
     schema: &str,
-) -> Result<Vec<T>, MysqlError> {
+) -> Result<Vec<T>, ConnectorError> {
     let text = sql_log::bound(sql, &[schema]);
     Ok(
         sql_log::traced(&text, connection.exec(sql, (schema,)), |rows| {
@@ -138,7 +138,7 @@ async fn rows_of<T: FromRow + Send + 'static>(
 pub async fn objects(
     connection: &mut Connection,
     schema: &str,
-) -> Result<Vec<ObjectInfo>, MysqlError> {
+) -> Result<Vec<ObjectInfo>, ConnectorError> {
     let tables: Vec<(String, String, Option<u64>, String)> = rows_of(
         connection,
         "SELECT TABLE_NAME, TABLE_TYPE, TABLE_ROWS, TABLE_COMMENT FROM information_schema.TABLES
@@ -202,7 +202,7 @@ pub async fn objects(
 pub async fn details(
     connection: &mut Connection,
     schema: &str,
-) -> Result<Vec<TableDetails>, MysqlError> {
+) -> Result<Vec<TableDetails>, ConnectorError> {
     let columns: Vec<ColumnRow> = rows_of(
         connection,
         "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA,
