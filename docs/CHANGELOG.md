@@ -2,6 +2,60 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.17.0 (2026-12-06)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.17.0. Prisme now queries DuckDB 2.0.1, built in: a connection gathers a main database and attached databases, in files, on a web server or in memory, shares one DuckDB between its editors, and reads Parquet, CSV, JSON and Excel files from the folders it allows. The object navigator lists the files of these folders for DuckDB and SQLite, SQLite reads CSV files as tables, a remote database can be imported into a local file, and the progress bars follow the share of the work that the engine tells. One breaking change: SQLite connections now reach only their allowed folders, so that an `ATTACH` of another file is refused; please read it before upgrading.
+
+### ✨ New features
+
+- DuckDB sources: **Nouveau › Connexion › DuckDB** (New › Connection › DuckDB) creates a connection of a **Base principale** (Main database), an existing `.duckdb` file, a new file that DuckDB creates on saving, a database in memory, or a file on a web server, copied and read read-only, and of **Bases attachées** (Attached databases), each under a name of your choice. The main database takes the name DuckDB gives it, that of its file without its extension, shown by the **Vérification** (Check) step.
+- DuckDB in the navigator: each catalog, with the protocol of its database, then its schemas, their tables, views, sequences, macros and types. `USE shop.main` changes the current catalog and schema of the editor, as do a Ctrl+click on a schema and **Utiliser ce catalogue** (Use this catalog).
+- One DuckDB per connection: the editors of a DuckDB connection share one instance (one for the read-only sessions, one for the others), so that several editors work on the same file under one limit of memory and one set of threads. The databases in memory, the attachments, the global settings, the extensions and the secrets are those of the connection; the temporary tables and the current catalog stay those of each editor.
+- DuckDB queries: its dialect (nested comments, `$$` strings, `E''` strings), the default limit, transactions, with the badge of an aborted transaction until its `ROLLBACK`, and cancellation. Each value is shown as DuckDB writes it (lists, structures, maps, intervals, `HUGEINT` and `DECIMAL` exact), its nested types with icons of their own in the grid; an error names its kind, **DuckDB a répondu (Catalog Error)** (DuckDB answered), its caret under the word it points at.
+- DuckDB files, extensions and secrets: DuckDB reads files in SQL (`SELECT * FROM 'D:\data\sales.parquet'`, `read_csv`, `read_json`) within the **Dossiers autorisés** (Allowed folders) of the connection, a protection on by default; `COPY ... TO` and `EXPORT DATABASE` need the switch **Écriture de fichiers** (File writes). `json`, `parquet` and `icu` are built in; `INSTALL` needs the switch **Extensions** and keeps the extension in the data folder, those of the `community` repository and the unsigned ones being refused. `CREATE PERSISTENT SECRET` needs **Secrets enregistrés** (Saved secrets), and the history masks the secrets. **Réglages de sécurité** (Security settings), on by default, refuses the settings that would lift a protection.
+- DuckDB writes: the switches **ATTACH**, **Maintenance** (`CHECKPOINT`, `VACUUM`, `ANALYZE`), **Écriture de fichiers**, **Extensions**, **Secrets enregistrés** and **Réglages de sécurité** join those of the other engines; a pragma does what its list says, an unknown one is refused. The README details each statement.
+- Files in the navigator, for DuckDB and SQLite: the **Fichiers** (Files) folder lists the allowed folders of the source, their subfolders and the files its engine reads, with their sizes. A click opens a file on its columns; Ctrl+click, Enter or the eye writes its reading after the last query of the editor and runs it. A database file offers **Attacher une base…** (Attach a database), its path filled in.
+- SQLite: CSV files read as tables, every value as text: `CREATE VIRTUAL TABLE temp.sales USING csv(filename = 'D:\data\sales.csv', header = yes)`, under the **CREATE TABLE** switch, within the allowed folders. A row of another width is read as the `csv` extension of SQLite does, or refused with `flexible = no`; a tab is written `'\t'`.
+- Remote databases: **Importer…** (Import), beside a remote database of a saved connection, and **Importer dans un fichier…** (Import into a file), in its menu of the navigator, copy it into a new local file, which becomes its location.
+- Progress: the bar of a query tab and that of a full export follow the share of the work that the engine tells while it runs (DuckDB, and MariaDB for an `ALTER TABLE` by copy or an index added), then the most advanced of that share and of the rows received. The stage named by MySQL and MariaDB follows the execution time.
+- Preferences: **Fuseau horaire des sessions** (Time zone of the sessions) and **Horodatages avec fuseau** (Timestamps with time zone), in **Requêtes** (Queries), set the time zone of the DuckDB sessions and the text of a `TIMESTAMPTZ`, in that zone or in UTC.
+- Preferences: the read-only sessions, the database name required and the writes allowed move to a section of their own, **Protections**; a refusal names the section and the setting to change.
+- Write switches: `CALL`, refused until now, has its own switch. The schemas get one switch per verb, `CREATE`, `ALTER` and `DROP`, and the databases of MySQL and MariaDB, refused until now, come under them; a user who allowed the schemas keeps the three switches. The labels of the switches no longer name engines: the tooltip of each switch does.
+- Editor: **Enregistrement du texte** (Save of the text), in the **Éditeur SQL** (SQL editor) section of the preferences, sets the delay between the last change of the text and its save, from 0.1 to 10 seconds, 1 second by default, where it was a fixed 0.5 second ([#55](https://github.com/sfaut/prisme/issues/55)).
+- Navigator: the primary key and the unique indexes are in bold, as the indexed columns; their note (`PRIMARY KEY`, `UNIQUE`) stays in regular weight ([#54](https://github.com/sfaut/prisme/issues/54)).
+- Editors: an editor closed with a blank text is deleted at once, and never appears in the **Rouvrir** (Reopen) menu.
+- Layout: a panel that a drag folds or unfolds slides into place, raising the Pivoteur shrinks the editor and the results together, the panels of an editor's view go down to two grid rows, and the side panels share one default and smallest width. A panel's title ends in an ellipsis when its header lacks room.
+- Messages: the text that an engine quotes in its message is shown in monospace, its spaces kept, in the banners, the toasts, the exports and the **Vérification** step.
+
+### 💥 Breaking changes
+
+- SQLite connections: **Dossiers autorisés** (Allowed folders), in **Accès aux fichiers** (Access to files), is on for every connection, existing ones included. An `ATTACH` written in SQL, or asked from the navigator, reaches only the files of the allowed folders and those of the connection; SQLite answers "not authorized" for another file. A connection without folders reaches only its own files: add the folders it uses, or turn the switch off.
+
+### 🐞 Bug fixes
+
+- Layout: opening the data explorer showed a horizontal scrollbar for a frame, which made the navigator, the editors and the explorer jump; opening the console did the same with a vertical scrollbar ([#56](https://github.com/sfaut/prisme/issues/56)).
+- Running: **Exécuter tout** (Run all) ran a `USE` in parallel with the other reads, so that the queries after it did not follow it. A text with a query that can change the current database now runs in order, on the session's connection.
+- SQLite: `CREATE VIRTUAL TABLE` with module arguments other than names (`fts5(a, tokenize = 'porter')`) was refused as a query Prisme cannot parse.
+- Badges: the texts of the MySQL, MariaDB and SQLite badges reach the contrast of WCAG AA in light mode, and every badge is centered on the capitals beside it, the same in the navigator and in the connections manager.
+- Write switches: `CALL` stays on the row of the procedures.
+
+### 🔒 Security
+
+- MariaDB: `CREATE OR REPLACE TABLE` needs the **DROP TABLE** switch besides **CREATE TABLE**, as it drops the table it replaces with its data: a session without **DROP TABLE** could empty a table.
+
+### ⚙️ Internal improvements
+
+- DuckDB: `duckdb-neo` 0.20001.0 (DuckDB 2.0.1) is added, chosen over `duckdb`, whose public interface reaches neither the data chunks of a result nor the steps of a statement. It sits behind the Cargo feature `duckdb`, on by default, and the continuous integration checks the build without it.
+- SQLite: `csv` 1.4.0 is added, for the `csv` module; `rusqlite` gains its features `hooks` and `vtab`.
+- Connectors: each concern of an engine stands behind its own contract, the same for every engine, and the contract suite checks each capability an engine declares.
+- Dependencies: `@lucide/vue` 1.84.0 → 1.88.0, `@vitejs/plugin-vue` 6.0.11 → 6.1.1, `prettier` 3.10.1 → 3.10.2, `vite` 8.4.0 → 8.4.1, `vue` 3.5.46 → 3.5.47, `vue-eslint-parser` 10.4.2 → 10.5.1, `vue-tsc` 3.3.14 → 3.4.0.
+
+### 📝 Documentation
+
+- README: the DuckDB engine, the files of the navigator and the CSV files of SQLite. The comparison of the SQL engines covers DuckDB 2.0.1, and new notes gather the ideas on the settings, the extensions, the secrets, the summary of a table, the export as Parquet and the logos of the engines.
+
 ## v0.16.0 (2026-12-01)
 
 ### 🚀 Launch
