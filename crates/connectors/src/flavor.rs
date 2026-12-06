@@ -1,7 +1,8 @@
 //! Flavors of the sources: the product a connector detects when it connects
 //! (MySQL or MariaDB through the same driver), and what Prisme knows of
-//! each one.
+//! each one: its engine, its dialect, its oldest version supported.
 
+use prisme_dialects::Dialect;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -49,6 +50,16 @@ impl Flavor {
             Self::MySql | Self::MariaDb => Engine::Mysql,
             Self::Sqlite => Engine::Sqlite,
             Self::Duckdb => Engine::Duckdb,
+        }
+    }
+
+    /// SQL dialect of the texts of its sources.
+    pub fn dialect(self) -> Dialect {
+        match self {
+            Self::MySql => Dialect::MySql,
+            Self::MariaDb => Dialect::MariaDb,
+            Self::Sqlite => Dialect::Sqlite,
+            Self::Duckdb => Dialect::Duckdb,
         }
     }
 
