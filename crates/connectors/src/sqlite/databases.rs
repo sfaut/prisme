@@ -23,7 +23,7 @@
 
 use std::path::{Path, PathBuf};
 
-use prisme_dialects::sqlite_files::{AttachedFile, attached_file, file_uri};
+use prisme_dialects::sqlite::files::{AttachedFile, attached_file, file_uri};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, OpenFlags, ffi};
 

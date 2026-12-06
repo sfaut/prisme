@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use duckdb_neo::connection::Connection;
 use duckdb_neo::environment::{Environment, StorageLocation};
 use prisme_dialects::Dialect;
-use prisme_dialects::duckdb_functions::library_functions;
-use prisme_dialects::duckdb_pragmas::{library_pragmas, security_settings};
+use prisme_dialects::duckdb::functions::library_functions;
+use prisme_dialects::duckdb::pragmas::{library_pragmas, security_settings};
 use prisme_dialects::keywords::keywords;
 
 use super::values::texts;

@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use prisme_dialects::sqlite_files::{attached_paths, file_uri};
+use prisme_dialects::sqlite::files::{attached_paths, file_uri};
 use rusqlite::{Connection, InterruptHandle};
 
 use super::MAIN_SCHEMA;

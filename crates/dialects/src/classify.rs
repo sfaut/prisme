@@ -30,7 +30,7 @@
 //! need `INSERT` and `DELETE`, `UPDATE OR REPLACE` needs `UPDATE` and
 //! `DELETE`, `ON CONFLICT DO UPDATE` needs `INSERT` and `UPDATE`; a table of
 //! the schema `temp` is a temporary table. A pragma has the role its list
-//! gives it (`sqlite_pragmas.rs`): it reads, sets the connection (a setting
+//! gives it (`sqlite/pragmas.rs`): it reads, sets the connection (a setting
 //! of the session), writes the file (the "Maintenance" switch, as `VACUUM`,
 //! `REINDEX`, `ANALYZE` and the function `pragma_optimize`), or is refused.
 //! `ATTACH` and `DETACH` have their switch; an `ATTACH` must name its file
@@ -38,7 +38,7 @@
 //! new file, and triggers are refused.
 //!
 //! DuckDB follows the same switches, with its own forms and switches
-//! (`duckdb_classify.rs`, `docs/TODO-DUCKDB.md`, decisions 3, 13, 14 and 23
+//! (`duckdb/classify.rs`, `docs/TODO-DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
 //! schemas. A `CALL` needs its switch, for every engine. The functions a
 //! statement calls add the switches of their roles, per dialect
@@ -73,13 +73,13 @@ use sqlparser::ast::{
 };
 use ts_rs::TS;
 
-use crate::duckdb_statements::DuckdbStatement;
+use crate::duckdb::statements::DuckdbStatement;
 use crate::limit::returns_rows;
-use crate::mysql_statements::MySqlStatement;
+use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
-use crate::sqlite_files::attached_file;
-use crate::sqlite_pragmas::{self, PragmaRole};
-use crate::sqlite_statements::{PragmaForm, SqliteStatement};
+use crate::sqlite::files::attached_file;
+use crate::sqlite::statements::{PragmaForm, SqliteStatement};
+use crate::sqlite::{self, pragmas::PragmaRole};
 use crate::temporary::{TableName, table_name};
 use crate::{Dialect, SessionDialect};
 
@@ -186,7 +186,7 @@ pub enum WriteKind {
     /// Secrets that DuckDB keeps in the data folder (`CREATE PERSISTENT SECRET`).
     PersistentSecrets,
     /// Changing a setting of security of DuckDB: external access, allowed
-    /// folders, extensions, secrets (`duckdb_pragmas.rs`).
+    /// folders, extensions, secrets (`duckdb/pragmas.rs`).
     SecuritySettings,
 }
 
@@ -381,7 +381,7 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb_classify.rs`, through `own_need`.
+        // Classified by `duckdb/classify.rs`, through `own_need`.
         Parsed::Duckdb(_) => Need::Forbidden,
     }
 }
@@ -391,7 +391,7 @@ fn sqlite_need(statement: &SqliteStatement) -> Need {
     match statement {
         SqliteStatement::Pragma { name, form } => {
             let bare = *form == PragmaForm::Bare;
-            match sqlite_pragmas::role(name) {
+            match sqlite::pragmas::role(name) {
                 Some(PragmaRole::Read) if bare => Need::Read,
                 Some(PragmaRole::ReadArgument) => Need::Read,
                 Some(PragmaRole::Setting) if bare => Need::Read,
@@ -458,7 +458,7 @@ fn named_in_temporary_schema(name: &ObjectName, dialect: Dialect) -> bool {
 }
 
 /// Can an `ATTACH` of SQLite name this file? A literal that
-/// `sqlite_files::attached_file` accepts: an absolute path, `':memory:'`,
+/// `sqlite::files::attached_file` accepts: an absolute path, `':memory:'`,
 /// or the URI of a file in the default file system; never a computed name.
 fn attachable(file: &Expr) -> bool {
     let Expr::Value(value) = file else {
@@ -955,7 +955,7 @@ mod tests {
             "EXPLAIN SELECT * FROM t",
             "EXPLAIN UPDATE t SET a = 1",
             "USE test",
-            // Compound time units, unknown to `sqlparser` (`mysql_parser` module).
+            // Compound time units, unknown to `sqlparser` (`mysql::parser` module).
             "select extract(year_month from operation_date) from accounts.operations",
             "SELECT DATE_ADD(d, INTERVAL '1 2' DAY_HOUR) FROM t",
         ] {
@@ -1456,7 +1456,7 @@ mod tests {
         ];
         #[cfg(not(windows))]
         let paths = ["/srv/data/sales.db", "/tmp/s.db", "/s.db"];
-        let uri = crate::sqlite_files::file_uri(paths[0], false);
+        let uri = crate::sqlite::files::file_uri(paths[0], false);
         for path in paths.iter().chain(&[":memory:", uri.as_str()]) {
             for sql in [
                 format!("ATTACH '{path}' AS sales"),
@@ -1525,7 +1525,7 @@ mod tests {
     #[test]
     fn allows_only_the_settings_of_the_connection_at_its_opening() {
         let refusal = |sql: &str| session_setting_refusal(sql, Dialect::Sqlite);
-        for pragma in sqlite_pragmas::SESSION_PRAGMAS {
+        for pragma in sqlite::pragmas::SESSION_PRAGMAS {
             assert_eq!(refusal(&format!("PRAGMA {pragma} = 1")), None, "{pragma}");
         }
         assert_eq!(

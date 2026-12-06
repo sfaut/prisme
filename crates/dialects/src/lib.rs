@@ -1,7 +1,7 @@
 //! Prisme's SQL dialects: analysis and rewriting of queries per dialect.
 //!
 //! Relies on `sqlparser` (see `docs/V1.md`, section 3.2), with a MySQL
-//! dialect of its own for the compound time units (`mysql_parser` module).
+//! dialect of its own for the compound time units (`mysql::parser` module).
 //! For now: the default row limit (`limit` module), the read / write
 //! classification (`classify` module) and the verb it gives a statement
 //! (`verb` module), the beautifier (`beautify` module),
@@ -17,25 +17,16 @@ mod alias;
 pub mod analysis;
 pub mod beautify;
 pub mod classify;
-mod duckdb_classify;
-pub mod duckdb_functions;
-pub mod duckdb_pragmas;
-pub mod duckdb_statements;
-mod duckdb_tokens;
+pub mod duckdb;
 mod functions;
 pub mod keywords;
 mod layout;
 pub mod limit;
-mod mysql_parser;
-mod mysql_statements;
-mod mysql_table_options;
+mod mysql;
 mod offsets;
 mod parse;
 pub mod qualified;
-pub mod sqlite_comments;
-pub mod sqlite_files;
-pub mod sqlite_pragmas;
-mod sqlite_statements;
+pub mod sqlite;
 pub mod syntax;
 pub mod temporary;
 pub mod verb;
@@ -77,7 +68,7 @@ pub struct DialectSpec {
     /// Statements Prisme parses itself, which `sqlparser` misses.
     statements: Statements,
     /// Tokens of a text rewritten into a form `sqlparser` parses, before
-    /// they are parsed (`duckdb_tokens.rs`); unchanged for most dialects.
+    /// they are parsed (`duckdb/tokens.rs`); unchanged for most dialects.
     tokens: fn(Vec<TokenWithSpan>) -> Vec<TokenWithSpan>,
     /// Does a `LIMIT` follow a `VALUES` (MySQL, MariaDB)? SQLite refuses it:
     /// its `LIMIT` belongs to a `SELECT`.
@@ -110,7 +101,7 @@ pub struct DialectSpec {
     /// of them is refused.
     function_kinds: fn(&Parsed) -> Option<Vec<WriteKind>>,
     /// What a statement needs in the dialect, `None` when the rules shared
-    /// by the dialects apply (`duckdb_classify.rs`); the function tells the
+    /// by the dialects apply (`duckdb/classify.rs`); the function tells the
     /// temporary tables of the connection.
     own_need: OwnNeed,
     /// Are the lexical options of its sessions fixed by the engine, double
@@ -147,12 +138,12 @@ fn shared_need(_statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Statements {
     /// Routines, events, index operations, transactions of MySQL and MariaDB
-    /// (`mysql_statements.rs`).
+    /// (`mysql/statements.rs`).
     MySql,
-    /// `PRAGMA`, `DETACH`, `VACUUM`, `REINDEX` of SQLite (`sqlite_statements.rs`).
+    /// `PRAGMA`, `DETACH`, `VACUUM`, `REINDEX` of SQLite (`sqlite/statements.rs`).
     Sqlite,
     /// Variables, pivots, extensions, databases, checkpoints of DuckDB
-    /// (`duckdb_statements.rs`).
+    /// (`duckdb/statements.rs`).
     Duckdb,
 }
 
@@ -177,7 +168,7 @@ const MYSQL_LEXICAL: LexicalRules = LexicalRules {
 /// MySQL.
 static MYSQL: DialectSpec = DialectSpec {
     lexical: MYSQL_LEXICAL,
-    parser: || Box::new(mysql_parser::MySqlParserDialect::default()),
+    parser: || Box::new(mysql::parser::MySqlParserDialect::default()),
     keywords: include_str!("../keywords/mysql.yaml"),
     statements: Statements::MySql,
     tokens: same_tokens,
@@ -196,7 +187,7 @@ static MYSQL: DialectSpec = DialectSpec {
 /// MariaDB, read as MySQL with keywords of its own.
 static MARIADB: DialectSpec = DialectSpec {
     lexical: MYSQL_LEXICAL,
-    parser: || Box::new(mysql_parser::MySqlParserDialect::default()),
+    parser: || Box::new(mysql::parser::MySqlParserDialect::default()),
     keywords: include_str!("../keywords/mariadb.yaml"),
     statements: Statements::MySql,
     tokens: same_tokens,
@@ -240,7 +231,7 @@ static SQLITE: DialectSpec = DialectSpec {
     analyze_maintains: true,
     schemas: false,
     databases_are_schemas: false,
-    function_kinds: sqlite_pragmas::function_kinds,
+    function_kinds: sqlite::pragmas::function_kinds,
     own_need: shared_need,
     fixed_options: true,
 };
@@ -267,16 +258,16 @@ static DUCKDB: DialectSpec = DialectSpec {
     parser: || Box::new(sqlparser::dialect::DuckDbDialect {}),
     keywords: include_str!("../keywords/duckdb.yaml"),
     statements: Statements::Duckdb,
-    tokens: duckdb_tokens::rewrite,
+    tokens: duckdb::tokens::rewrite,
     values_take_limit: true,
-    rows_without_limit: duckdb_statements::returns_rows_without_limit,
+    rows_without_limit: duckdb::statements::returns_rows_without_limit,
     temporary_schema: Some("temp"),
     attaches: false,
     analyze_maintains: true,
     schemas: true,
     databases_are_schemas: false,
-    function_kinds: duckdb_classify::function_kinds,
-    own_need: duckdb_classify::need,
+    function_kinds: duckdb::classify::function_kinds,
+    own_need: duckdb::classify::need,
     fixed_options: true,
 };
 
@@ -366,7 +357,7 @@ impl SessionDialect {
     fn parser_dialect(self) -> Box<dyn sqlparser::dialect::Dialect> {
         match self.dialect {
             Dialect::MySql | Dialect::MariaDb => {
-                Box::new(mysql_parser::MySqlParserDialect::new(self.options))
+                Box::new(mysql::parser::MySqlParserDialect::new(self.options))
             }
             Dialect::Sqlite | Dialect::Duckdb => self.dialect.parser_dialect(),
         }

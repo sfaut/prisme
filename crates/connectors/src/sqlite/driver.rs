@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use prisme_dialects::classify::WriteKind;
-use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
+use prisme_dialects::sqlite::pragmas::SESSION_PRAGMAS;
 use rusqlite::Connection;
 
 use super::MAIN_SCHEMA;
@@ -159,7 +159,7 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use prisme_dialects::sqlite_files::file_uri;
+    use prisme_dialects::sqlite::files::file_uri;
 
     use super::*;
     use crate::api::{

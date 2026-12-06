@@ -2123,7 +2123,7 @@ sqlite3_malloc() routines run much faster"
 ([compile.html](https://www.sqlite.org/compile.html), section 2). Prisme
 reads none of them, and the heap limits that need them
 ([hard_heap_limit64](https://www.sqlite.org/c3ref/hard_heap_limit64.html))
-are only read, never set (`crates/dialects/src/sqlite_pragmas.rs`).
+are only read, never set (`crates/dialects/src/sqlite/pragmas.rs`).
 
 `LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"` in `.cargo/config.toml`,
 read by the build script of `libsqlite3-sys`:

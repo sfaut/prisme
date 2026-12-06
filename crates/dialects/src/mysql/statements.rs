@@ -4,7 +4,7 @@
 //! (`ALTER {DATABASE | SCHEMA}`), the operations of
 //! `ALTER TABLE` on an existing index (`ALTER INDEX i VISIBLE`, MariaDB's
 //! `IGNORED`, `RENAME KEY i TO j`, `DROP KEY i`) and its table options
-//! (`COMMENT = '...'`, `ENGINE = InnoDB`: `mysql_table_options.rs`),
+//! (`COMMENT = '...'`, `ENGINE = InnoDB`: `mysql/table_options.rs`),
 //! `START TRANSACTION WITH CONSISTENT SNAPSHOT`, the `RELEASE` of
 //! `COMMIT` and `ROLLBACK`, and the statements of XA transactions, only
 //! recognised, as Prisme refuses them. Also
@@ -37,7 +37,7 @@ use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use crate::Dialect;
-use crate::mysql_table_options::parse_table_options;
+use crate::mysql::table_options::parse_table_options;
 use crate::words::{
     expect_end, expect_word, expect_words, expected, parse_word, parse_words, word_is,
 };

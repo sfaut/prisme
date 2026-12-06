@@ -1,8 +1,8 @@
 //! Parsing of a text of several queries.
 //!
 //! `parse_statements` parses like `Parser::parse_sql`, plus the statements
-//! of the dialect that `sqlparser` does not know (`mysql_statements.rs`,
-//! `sqlite_statements.rs`, `duckdb_statements.rs`): the classification, the
+//! of the dialect that `sqlparser` does not know (`mysql/statements.rs`,
+//! `sqlite/statements.rs`, `duckdb/statements.rs`): the classification, the
 //! syntax errors and the default limit rely on it.
 //!
 //! `parse_each` parses query by query, for the beautifier. Several of its rules rely on the AST (aliases, function names). An
@@ -16,9 +16,9 @@ use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, Tokenizer};
 
-use crate::duckdb_statements::{DuckdbStatement, parse_duckdb_statement};
-use crate::mysql_statements::{self, MySqlStatement};
-use crate::sqlite_statements::{
+use crate::duckdb::statements::{DuckdbStatement, parse_duckdb_statement};
+use crate::mysql::{self, statements::MySqlStatement};
+use crate::sqlite::statements::{
     SqliteStatement, parse_replace, parse_sqlite_statement, parse_virtual_table,
 };
 use crate::words::expect_end;
@@ -43,7 +43,7 @@ pub(crate) enum Parsed {
 
 /// Parses the queries of the text, separated by `;`, as `Parser::parse_sql`
 /// does, with the statements Prisme parses itself and the tokens its dialect
-/// rewrites (`duckdb_tokens.rs`), in the lexical settings of the session
+/// rewrites (`duckdb/tokens.rs`), in the lexical settings of the session
 /// (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
 ///
 /// # Errors
@@ -90,8 +90,8 @@ pub(crate) fn parse_statements(
 /// not parse
 /// (`docs/DEVELOPER.md`, section "Workarounds").
 fn parse_mysql_statement(parser: &mut Parser, dialect: Dialect) -> Result<Parsed, ParserError> {
-    if let Some(statement) = mysql_statements::parse_routine_or_event(parser)
-        .or_else(|| mysql_statements::parse_set_transaction(parser))
+    if let Some(statement) = mysql::statements::parse_routine_or_event(parser)
+        .or_else(|| mysql::statements::parse_set_transaction(parser))
     {
         return statement.map(Parsed::MySql);
     }
@@ -103,17 +103,17 @@ fn parse_mysql_statement(parser: &mut Parser, dialect: Dialect) -> Result<Parsed
         })
         .map(Parsed::Sql)
         .or_else(|error| {
-            mysql_statements::parse_alter_table(parser, dialect)
-                .or_else(|| mysql_statements::parse_start_transaction(parser))
-                .or_else(|| mysql_statements::parse_end_transaction(parser))
-                .or_else(|| mysql_statements::parse_xa(parser))
+            mysql::statements::parse_alter_table(parser, dialect)
+                .or_else(|| mysql::statements::parse_start_transaction(parser))
+                .or_else(|| mysql::statements::parse_end_transaction(parser))
+                .or_else(|| mysql::statements::parse_xa(parser))
                 .map_or(Err(error), |statement| statement.map(Parsed::MySql))
         })
 }
 
 /// Parses the SQLite statement at the position of the parser, up to its `;`
 /// or the end of the text: a `PRAGMA`, `DETACH`, `VACUUM` or `REINDEX`
-/// (`sqlite_statements.rs`), a `REPLACE` read as `INSERT OR REPLACE`, a
+/// (`sqlite/statements.rs`), a `REPLACE` read as `INSERT OR REPLACE`, a
 /// `CREATE VIRTUAL TABLE` with any module arguments, else a statement of
 /// `sqlparser`.
 ///
@@ -132,7 +132,7 @@ fn parse_sqlite(parser: &mut Parser) -> Result<Parsed, ParserError> {
 }
 
 /// Parses the DuckDB statement at the position of the parser, up to its `;`
-/// or the end of the text: a statement of `duckdb_statements.rs`, else a
+/// or the end of the text: a statement of `duckdb/statements.rs`, else a
 /// statement of `sqlparser`.
 ///
 /// Workaround: the statements `sqlparser` does not parse (`docs/DEVELOPER.md`,

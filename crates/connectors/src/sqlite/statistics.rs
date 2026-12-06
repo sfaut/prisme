@@ -19,7 +19,7 @@
 
 use std::time::Duration;
 
-use prisme_dialects::sqlite_files::file_uri;
+use prisme_dialects::sqlite::files::file_uri;
 use rusqlite::{Connection, OpenFlags};
 
 use crate::api::FileDatabase;

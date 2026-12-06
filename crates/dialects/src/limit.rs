@@ -22,7 +22,7 @@ use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::SessionDialect;
-use crate::duckdb_statements::DuckdbStatement;
+use crate::duckdb::statements::DuckdbStatement;
 use crate::offsets::OffsetIndex;
 use crate::parse::{Parsed, parse_statements};
 

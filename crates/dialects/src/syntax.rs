@@ -7,7 +7,7 @@
 //! to a version): the error then says that Prisme does not understand it,
 //! which stays true, since the session refuses queries it cannot parse. The
 //! routines, events and index operations of MySQL and MariaDB that
-//! `sqlparser` does not know are parsed by Prisme (`mysql_statements.rs`).
+//! `sqlparser` does not know are parsed by Prisme (`mysql/statements.rs`).
 
 use sqlparser::parser::ParserError;
 

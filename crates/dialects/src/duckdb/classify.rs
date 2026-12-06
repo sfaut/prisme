@@ -8,13 +8,13 @@
 //! - `COPY ... TO`, `EXPORT DATABASE`: "Écriture de fichiers"; `COPY ... FROM`
 //!   inserts;
 //! - `INSTALL`, `FORCE INSTALL`, `UPDATE EXTENSIONS`, the functions of the
-//!   extensions that write outside DuckDB (`duckdb_functions.rs`):
+//!   extensions that write outside DuckDB (`duckdb/functions.rs`):
 //!   "Extensions"; `LOAD` is a setting of the session;
 //! - `CREATE PERSISTENT SECRET`, `DROP PERSISTENT SECRET`, and a secret kept
 //!   in a storage other than the memory: "Secrets enregistrés"; a temporary
 //!   secret is a setting of the session;
 //! - a `SET`, `RESET` or `PRAGMA name = value` of a setting of security
-//!   (`duckdb_pragmas.rs`), and `RESET ALL`: "Réglages de sécurité"; any
+//!   (`duckdb/pragmas.rs`), and `RESET ALL`: "Réglages de sécurité"; any
 //!   other setting is free; `SET GLOBAL` and `RESET GLOBAL` are refused;
 //! - `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA`: "Schémas";
 //! - sequences and types under the switches of the tables, macros under
@@ -29,7 +29,7 @@
 //!   DuckDB keeps.
 //!
 //! A function anywhere in a statement adds the switch of its role
-//! (`duckdb_functions.rs`): `SELECT * FROM checkpoint()` is a maintenance.
+//! (`duckdb/functions.rs`): `SELECT * FROM checkpoint()` is a maintenance.
 //! The text of `query('...')` is classified in turn; a text computed is
 //! refused, as nothing tells what it reads.
 
@@ -42,9 +42,9 @@ use sqlparser::ast::{
 
 use crate::Dialect;
 use crate::classify::{Need, StatementKind, WriteKind, all_temporary, classify, on};
-use crate::duckdb_functions::{FunctionRole, function_role};
-use crate::duckdb_pragmas::{PragmaRole, is_security_setting, pragma_role};
-use crate::duckdb_statements::{CommentObject, DuckdbStatement};
+use crate::duckdb::functions::{FunctionRole, function_role};
+use crate::duckdb::pragmas::{PragmaRole, is_security_setting, pragma_role};
+use crate::duckdb::statements::{CommentObject, DuckdbStatement};
 use crate::parse::Parsed;
 use crate::temporary::TableName;
 
@@ -59,7 +59,7 @@ pub(crate) fn need(statement: &Parsed, temporary: &dyn Fn(&TableName) -> bool) -
     }
 }
 
-/// What a statement of `duckdb_statements.rs` needs.
+/// What a statement of `duckdb/statements.rs` needs.
 fn statement_need(statement: &DuckdbStatement) -> Need {
     use WriteKind::*;
     match statement {
@@ -211,7 +211,7 @@ fn set_need(set: &Set) -> Option<Need> {
 
 /// What a `PRAGMA` needs: `PRAGMA name = value` sets the setting `name`;
 /// `PRAGMA name` and `PRAGMA name(arguments)` call a pragma function, by its
-/// role (`duckdb_pragmas.rs`).
+/// role (`duckdb/pragmas.rs`).
 fn pragma_need(name: &str, is_eq: bool) -> Need {
     use WriteKind::*;
     if is_eq {
@@ -238,7 +238,7 @@ fn last_part(name: &ObjectName) -> String {
 }
 
 /// Kinds of the functions that a statement calls, at any depth, by their
-/// role (`duckdb_functions.rs`); `None` if one of them is refused.
+/// role (`duckdb/functions.rs`); `None` if one of them is refused.
 pub(crate) fn function_kinds(statement: &Parsed) -> Option<Vec<WriteKind>> {
     let mut functions = Functions { kinds: Vec::new() };
     let refused = match statement {

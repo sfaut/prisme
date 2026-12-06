@@ -1218,7 +1218,7 @@ async fn tells_the_databases_of_a_sqlite_session_at_once_and_when_they_change() 
     assert_eq!(opening["databases"][0]["location"]["scheme"], "memory");
 
     // On a main database in memory, the file is named by its URI.
-    let uri = prisme_dialects::sqlite_files::file_uri(&other, false);
+    let uri = prisme_dialects::sqlite::files::file_uri(&other, false);
     let attached = batch_messages(&mut socket, &format!("ATTACH '{uri}' AS other")).await;
     let schemas: Vec<Value> = of_type(&attached, "databases")
         .iter()

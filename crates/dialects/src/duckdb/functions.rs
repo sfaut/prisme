@@ -25,7 +25,7 @@ pub(crate) enum FunctionRole {
     /// transaction; an external resource of 2.0 registered, created or
     /// destroyed (`create_external_resource`). Listed so that putting them
     /// under a switch later only takes a change of their role here and in
-    /// `duckdb_classify.rs` (`Functions::called`).
+    /// `duckdb/classify.rs` (`Functions::called`).
     Free,
     /// Runs the query written in its first argument (`query`): its text is
     /// classified in turn, refused unless it is a literal.

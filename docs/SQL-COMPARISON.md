@@ -392,7 +392,7 @@ The last auto-increment id of the packet is the id of the first row inserted: ge
 
 ### 3.17 Table options of `ALTER TABLE`
 
-What MySQL and MariaDB accept as table options in `ALTER TABLE t <option>`, measured on 2026-11-24 with the `mysql` and `mariadb` clients on the six servers of `compose.yaml`, on an InnoDB table, and read in their grammars ([MySQL `ALTER TABLE`](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html), [MySQL `CREATE TABLE`](https://dev.mysql.com/doc/refman/8.4/en/create-table.html), [MariaDB `CREATE TABLE`, table options](https://mariadb.com/kb/en/create-table/#table-options), [MariaDB `ALTER TABLE`](https://mariadb.com/kb/en/alter-table/)). This is a syntax of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions. Prisme parses these options in `crates/dialects/src/mysql_table_options.rs`, one list per engine. "Syntax" is error 1064, "Unknown option" error 1911.
+What MySQL and MariaDB accept as table options in `ALTER TABLE t <option>`, measured on 2026-11-24 with the `mysql` and `mariadb` clients on the six servers of `compose.yaml`, on an InnoDB table, and read in their grammars ([MySQL `ALTER TABLE`](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html), [MySQL `CREATE TABLE`](https://dev.mysql.com/doc/refman/8.4/en/create-table.html), [MariaDB `CREATE TABLE`, table options](https://mariadb.com/kb/en/create-table/#table-options), [MariaDB `ALTER TABLE`](https://mariadb.com/kb/en/alter-table/)). This is a syntax of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions. Prisme parses these options in `crates/dialects/src/mysql/table_options.rs`, one list per engine. "Syntax" is error 1064, "Unknown option" error 1911.
 
 | Option | MySQL 8.0.11 | MySQL 9.7.4, 26.10.0 | MariaDB 10.6.3 | MariaDB 12.3.3, 13.0.2 |
 |---|---|---|---|---|
@@ -619,7 +619,7 @@ A trigger whose body holds `CASE … END;` is created, and runs: SQLite ends the
 
 A `LIMIT` follows a `SELECT` only: a query whose last term is a `VALUES` takes none, and Prisme stops reading it after the extra row.
 
-Pragmas, which the classification gives a role by a closed list of those of the library (`crates/dialects/src/sqlite_pragmas.rs`):
+Pragmas, which the classification gives a role by a closed list of those of the library (`crates/dialects/src/sqlite/pragmas.rs`):
 
 - `pragma_list` names 67 pragmas on Windows, 66 on Linux (measured on 2026-11-24 by the tests of the CI): `data_store_directory` exists in the SQLite of Windows only ([PRAGMA statements](https://sqlite.org/pragma.html#pragma_data_store_directory)). 59 of them have a table function `pragma_<name>`, all but `case_sensitive_like`, `data_store_directory`, `incremental_vacuum`, `mmap_size`, `shrink_memory`, `temp_store_directory`, `wal_autocheckpoint` and `wal_checkpoint`. Of the three pragmas that write in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`), only `optimize` has one: `SELECT * FROM pragma_optimize` runs it.
 - `PRAGMA no_such_pragma` and `PRAGMA no_such_pragma = 1` run without an error, and return nothing.

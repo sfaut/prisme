@@ -17,7 +17,7 @@ DuckDB 1.4.4 lists 133 settings, 111 `GLOBAL` and 22 `LOCAL` (measured on 2026-1
 
 - The settings of a session are free, as `SET SESSION` for MySQL; `SET GLOBAL` is refused.
 - The settings that would lift a protection (external access, allowed folders, extensions, secrets, temporary files of DuckDB) are refused under **Réglages de sécurité** (`docs/TODO-DUCKDB.md`, decision 3).
-- The pragmas of SQLite and DuckDB are classified by a closed list (`crates/dialects/src/sqlite_pragmas.rs`, `duckdb_pragmas.rs`).
+- The pragmas of SQLite and DuckDB are classified by a closed list (`crates/dialects/src/sqlite/pragmas.rs`, `duckdb/pragmas.rs`).
 - In DuckDB, a `GLOBAL` setting changed in one editor changes it for every editor of the connection, which share one instance (README, DuckDB section).
 
 ## 3. Open questions

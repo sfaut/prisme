@@ -19,7 +19,7 @@ use sqlparser::ast::{ObjectName, ObjectType, Statement};
 use ts_rs::TS;
 
 use crate::SessionDialect;
-use crate::mysql_statements::MySqlStatement;
+use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
 use crate::temporary::{TableName, table_name};
 

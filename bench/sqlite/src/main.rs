@@ -649,7 +649,7 @@ fn shown(value: ValueRef<'_>) -> String {
 
 /// Pragmas: the forms of their value, an unknown name, their functions in a
 /// `SELECT`, and those that write on a read-only file; where Prisme's list
-/// of the pragmas (`crates/dialects/src/sqlite_pragmas.rs`) gives each its
+/// of the pragmas (`crates/dialects/src/sqlite/pragmas.rs`) gives each its
 /// role.
 fn pragmas(folder: &Path) {
     println!(
@@ -907,7 +907,7 @@ fn connector_opening(folder: &Path) {
         plain.replace('\\', "/").trim_start_matches('/')
     );
     // The forms of URI that the classification of ATTACH accepts
-    // (`prisme_dialects::sqlite_files::attached_file`).
+    // (`prisme_dialects::sqlite::files::attached_file`).
     let forward = plain.replace('\\', "/");
     let rooted = forward.trim_start_matches('/');
     let forms = [

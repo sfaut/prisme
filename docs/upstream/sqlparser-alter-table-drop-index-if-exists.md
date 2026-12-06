@@ -2,7 +2,7 @@
 
 Draft of a ticket for [apache/datafusion-sqlparser-rs](https://github.com/apache/datafusion-sqlparser-rs/issues),
 to post from the maintainer's account. Prisme works around it in `crates/dialects/src/parse.rs`: after
-the failure of `sqlparser`, the statement is parsed again by `crates/dialects/src/mysql_statements.rs`,
+the failure of `sqlparser`, the statement is parsed again by `crates/dialects/src/mysql/statements.rs`,
 which reads the optional `IF EXISTS` itself.
 
 ---
