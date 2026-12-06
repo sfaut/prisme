@@ -18,14 +18,15 @@ use mysql_async::Conn;
 use mysql_async::prelude::Queryable;
 use tokio::sync::Mutex;
 
-use super::driver::{MysqlTarget, connect};
+use super::driver::connect;
 use crate::api::{ExecutionProgress, ProgressReader};
+use crate::server::ServerTarget;
 
 /// Reader of the progress of the statements of a connection.
 pub(super) struct MysqlProgress {
     /// Settings of the readings' connection: those of the session, without
-    /// its initialisation queries.
-    target: MysqlTarget,
+    /// its initialisation queries nor its read-only mode.
+    target: ServerTarget,
     /// Id of the session's connection on the server (`Conn::id()`).
     connection_id: u32,
     /// Is the server MariaDB, which tells the share of some statements?
@@ -37,12 +38,9 @@ pub(super) struct MysqlProgress {
 impl MysqlProgress {
     /// Reader of the statements of the connection `connection_id` of a
     /// session opened with `target`.
-    pub(super) fn new(target: &MysqlTarget, connection_id: u32, mariadb: bool) -> Self {
+    pub(super) fn new(target: &ServerTarget, connection_id: u32, mariadb: bool) -> Self {
         Self {
-            target: MysqlTarget {
-                init_statements: Vec::new(),
-                ..target.clone()
-            },
+            target: ServerTarget::from(target.settings.clone()),
             connection_id,
             mariadb,
             reader: Mutex::new(None),

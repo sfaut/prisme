@@ -2,7 +2,7 @@
 
 Draft of a ticket for [apache/datafusion-sqlparser-rs](https://github.com/apache/datafusion-sqlparser-rs/issues),
 to post from the maintainer's account. Prisme works around it in `crates/dialects/src/parse.rs`: before
-`sqlparser`, `crates/dialects/src/mysql_statements.rs` parses `SET [GLOBAL | SESSION | LOCAL] TRANSACTION`
+`sqlparser`, `crates/dialects/src/mysql/statements.rs` parses `SET [GLOBAL | SESSION | LOCAL] TRANSACTION`
 itself and keeps its scope.
 
 ---

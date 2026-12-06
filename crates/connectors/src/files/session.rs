@@ -22,9 +22,10 @@ use super::{
     KnownDatabases, Planned, plan, private_key, probe,
 };
 use crate::api::{
-    AttachedDatabase, Canceller, Capabilities, CatalogReader, ConnectorError, DatabaseState,
-    Driver, Engine, ExtensionInfo, ExtensionReader, FileDatabase, FileFormat, FileReader,
-    Namespace, OpenOptions, ProgressReader, Rows, Session, Settings, SourceInfo, Target,
+    AttachedDatabase, Attachments, Canceller, Capabilities, CatalogReader, ConnectorError,
+    DatabaseState, Driver, Engine, ExtensionInfo, ExtensionReader, FileDatabase, FileFormat,
+    FileReader, Namespace, OpenOptions, ProgressReader, Rows, Session, Settings, SourceInfo,
+    Target,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
@@ -360,35 +361,6 @@ impl<E: FileEngine> Session for FilesSession<E> {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn attach<'a>(
-        &'a mut self,
-        database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
-        Box::pin(super::attach::<E>(
-            &self.worker,
-            &mut self.known,
-            database,
-            &self.remote,
-            &self.key,
-        ))
-    }
-
-    fn detach<'a>(&'a mut self, name: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(super::detach::<E>(&self.worker, &mut self.known, name))
-    }
-
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
-        Box::pin(super::databases::<E>(&self.worker, &self.known))
-    }
-
-    fn backup<'a>(
-        &'a mut self,
-        name: &'a str,
-        location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(super::backup::<E>(&self.worker, name, location))
-    }
-
     fn canceller(&self) -> Arc<dyn Canceller> {
         self.canceller.clone()
     }
@@ -399,6 +371,10 @@ impl<E: FileEngine> Session for FilesSession<E> {
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
         Box::new(FilesCatalog { session: self })
+    }
+
+    fn attachments(&mut self) -> Box<dyn Attachments + '_> {
+        Box::new(FilesAttachments { session: self })
     }
 
     fn files(&mut self) -> Box<dyn FileReader + '_> {
@@ -412,6 +388,52 @@ impl<E: FileEngine> Session for FilesSession<E> {
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
         // The thread closes the connection once its last order ran.
         Box::pin(async move { drop(self) })
+    }
+}
+
+/// Databases attached to a session held in files, on its connection.
+struct FilesAttachments<'a, E: FileEngine> {
+    /// Session whose connection attaches the databases.
+    session: &'a mut FilesSession<E>,
+}
+
+impl<E: FileEngine> Attachments for FilesAttachments<'_, E> {
+    fn attach<'a>(
+        &'a mut self,
+        database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
+        let session = &mut *self.session;
+        Box::pin(super::attach::<E>(
+            &session.worker,
+            &mut session.known,
+            database,
+            &session.remote,
+            &session.key,
+        ))
+    }
+
+    fn detach<'a>(&'a mut self, alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        let session = &mut *self.session;
+        Box::pin(super::detach::<E>(
+            &session.worker,
+            &mut session.known,
+            alias,
+        ))
+    }
+
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
+        Box::pin(super::databases::<E>(
+            &self.session.worker,
+            &self.session.known,
+        ))
+    }
+
+    fn backup<'a>(
+        &'a mut self,
+        alias: &'a str,
+        location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(super::backup::<E>(&self.session.worker, alias, location))
     }
 }
 

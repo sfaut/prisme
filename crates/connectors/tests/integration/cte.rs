@@ -21,7 +21,7 @@ use prisme_connectors::columns::{Cell, TypeFamily};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Remote, RemoteLimits, Scheme};
-use prisme_connectors::mysql::{Connection, connect, execute};
+use prisme_connectors::server::ServerTarget;
 use prisme_connectors::sqlite::MAIN_SCHEMA;
 use prisme_connectors::test_servers;
 use serde::Deserialize;
@@ -73,33 +73,32 @@ fn query(file: &str) -> String {
 
 /// Runs a reference file and checks what it gives back.
 async fn reads_back(
-    connection: &mut Connection,
+    session: &mut dyn Session,
     file: &str,
     reference: &Reference,
     families: &[TypeFamily],
 ) {
-    let sql = query(file);
-    let mut stream = execute(connection, &sql).await.unwrap();
-    assert_eq!(stream.column_names(), reference.columns, "{file}");
-    let read: Vec<TypeFamily> = stream
-        .column_types()
-        .into_iter()
-        .map(|column| column.family)
-        .collect();
+    let (names, read, rows) = result(session, &query(file)).await;
+    assert_eq!(names, reference.columns, "{file}");
     assert_eq!(read, families, "{file}");
-    let mut rows = Vec::new();
-    while let Some(row) = stream.next_row().await.unwrap() {
-        rows.push(row);
-    }
     assert_eq!(rows, reference.rows, "{file}");
 }
 
 /// Adds the `ANSI_QUOTES` and `NO_BACKSLASH_ESCAPES` modes to the session.
-async fn set_modes(connection: &mut Connection) {
+async fn set_modes(session: &mut dyn Session) {
     let sql =
         "SET SESSION sql_mode = CONCAT(@@SESSION.sql_mode, ',ANSI_QUOTES,NO_BACKSLASH_ESCAPES')";
-    let mut stream = execute(connection, sql).await.unwrap();
-    assert_eq!(stream.next_row().await.unwrap(), None);
+    let (_, _, rows) = result(session, sql).await;
+    assert!(rows.is_empty());
+}
+
+/// Session on the database of `target`, on its development server.
+async fn open(server: &test_servers::Server, target: &ServerTarget) -> Box<dyn Session> {
+    let source = server.source(&target.settings.database_name);
+    drivers::of(Engine::Mysql)
+        .open(&source, OpenOptions::default())
+        .await
+        .unwrap()
 }
 
 #[tokio::test]
@@ -109,25 +108,27 @@ async fn mysql_reads_back_the_cte() {
     for server in test_servers::of(Flavor::MySql) {
         server
             .with_database("cte", async |target| {
-                let mut connection = connect(&target).await.unwrap();
+                let mut session = open(&server, &target).await;
 
                 // MySQL reads `VALUES ROW` from 8.0.19 only (README): the oldest
                 // server, 8.0.11, refuses the CTE.
                 if server.name == "mysql-oldest" {
                     let sql = query("expected-mysql.sql");
-                    assert!(execute(&mut connection, &sql).await.is_err());
+                    assert!(session.execute(&sql).await.is_err());
+                    session.close().await;
                     return;
                 }
                 let families = &reference.read_back.mysql;
-                reads_back(&mut connection, "expected-mysql.sql", &reference, families).await;
-                set_modes(&mut connection).await;
+                reads_back(session.as_mut(), "expected-mysql.sql", &reference, families).await;
+                set_modes(session.as_mut()).await;
                 reads_back(
-                    &mut connection,
+                    session.as_mut(),
                     "expected-mysql-modes.sql",
                     &reference,
                     families,
                 )
                 .await;
+                session.close().await;
             })
             .await;
     }
@@ -140,31 +141,32 @@ async fn mariadb_reads_back_the_cte() {
     for server in test_servers::of(Flavor::MariaDb) {
         server
             .with_database("cte", async |target| {
-                let mut connection = connect(&target).await.unwrap();
+                let mut session = open(&server, &target).await;
 
                 let families = &reference.read_back.mariadb;
                 reads_back(
-                    &mut connection,
+                    session.as_mut(),
                     "expected-mariadb.sql",
                     &reference,
                     families,
                 )
                 .await;
-                set_modes(&mut connection).await;
+                set_modes(session.as_mut()).await;
                 reads_back(
-                    &mut connection,
+                    session.as_mut(),
                     "expected-mariadb-modes.sql",
                     &reference,
                     families,
                 )
                 .await;
+                session.close().await;
             })
             .await;
     }
 }
 
-/// Runs `sql` on a SQLite session: names, families and rows of its result.
-async fn sqlite_result(
+/// Runs `sql` on a session: names, families and rows of its result.
+async fn result(
     session: &mut dyn Session,
     sql: &str,
 ) -> (Vec<String>, Vec<TypeFamily>, Vec<Vec<Cell>>) {
@@ -227,10 +229,10 @@ async fn sqlite_reads_back_the_cte() {
         .map(|(name, declared)| format!("\"{name}\" {declared}"))
         .collect();
     let create = format!("CREATE TABLE source ({})", columns.join(", "));
-    sqlite_result(session.as_mut(), &create).await;
+    result(session.as_mut(), &create).await;
     let insert = format!("INSERT INTO source SELECT * FROM ({cte})");
-    sqlite_result(session.as_mut(), &insert).await;
-    let table = sqlite_result(session.as_mut(), "SELECT * FROM source ORDER BY rowid").await;
+    result(session.as_mut(), &insert).await;
+    let table = result(session.as_mut(), "SELECT * FROM source ORDER BY rowid").await;
     assert_eq!(
         table,
         (
@@ -241,7 +243,7 @@ async fn sqlite_reads_back_the_cte() {
     );
 
     // Its CTE gives them back.
-    let read = sqlite_result(session.as_mut(), &cte).await;
+    let read = result(session.as_mut(), &cte).await;
     assert_eq!(
         read,
         (reference.columns, reference.read_back, reference.rows)

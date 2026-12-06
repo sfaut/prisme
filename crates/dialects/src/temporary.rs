@@ -16,7 +16,7 @@ use sqlparser::ast::{
 };
 
 use crate::SessionDialect;
-use crate::mysql_statements::MySqlStatement;
+use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
 
 /// Name of a table in a query, unquoted.

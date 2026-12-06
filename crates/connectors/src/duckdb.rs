@@ -118,7 +118,7 @@ pub fn capabilities() -> Capabilities {
             ObjectKind::TableMacro,
             ObjectKind::Type,
         ],
-        // Those the classification of DuckDB gives (`duckdb_classify.rs`):
+        // Those the classification of DuckDB gives (`duckdb/classify.rs`):
         // neither `RENAME TABLE`, nor procedures, nor events.
         write_kinds: vec![
             Insert,

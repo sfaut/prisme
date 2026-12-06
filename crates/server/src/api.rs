@@ -54,7 +54,7 @@ use tokio::sync::broadcast;
 use tracing::Instrument;
 use ts_rs::TS;
 
-use crate::analyze::{self, Analysis, AnalyzeRequest, dialect_of};
+use crate::analyze::{self, Analysis, AnalyzeRequest};
 use crate::api_error::ApiError;
 use crate::api_log;
 use crate::auth::CurrentUser;
@@ -627,7 +627,7 @@ async fn beautify_sql(Json(request): Json<BeautifyRequest>) -> Result<Json<SqlTe
             routines: catalog.routines,
         };
         let options = BeautifyOptions {
-            dialect: request.flavor.map_or(Dialect::MySql, dialect_of),
+            dialect: request.flavor.map_or(Dialect::MySql, Flavor::dialect),
             version: request.version.as_deref(),
             catalog: &names,
             indent_size,
@@ -683,7 +683,7 @@ async fn dialect_syntax(
     Path(flavor): Path<Flavor>,
     Query(query): Query<KeywordsQuery>,
 ) -> Json<DialectSyntax> {
-    let dialect = dialect_of(flavor);
+    let dialect = flavor.dialect();
     let words = keywords(dialect, query.version.as_deref());
     Json(DialectSyntax {
         reserved: words.reserved,

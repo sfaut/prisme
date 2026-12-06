@@ -1,10 +1,10 @@
 //! Fixture of MySQL and MariaDB: each development server of `compose.yaml`
 //! (`test_servers`), in a database of its own per test.
 
-use prisme_connectors::api::{FileDatabase, Namespace, Target};
+use prisme_connectors::api::{Driver, FileDatabase, Namespace, OpenOptions, Session, Target};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Scheme};
-use prisme_connectors::mysql::{connect, execute};
+use prisme_connectors::mysql::DRIVER;
 use prisme_connectors::test_servers::{SERVERS, Server};
 
 use super::suite::Fixture;
@@ -26,28 +26,17 @@ impl Fixture for Server {
     async fn with_source(&self, name: &str, test: impl AsyncFnOnce(Target, Namespace)) {
         let other = format!("test_{name}_other");
         self.with_database(name, async |target| {
-            let mut connection = connect(&target).await.unwrap();
+            let source = self.source(&target.settings.database_name);
+            let mut session = DRIVER.open(&source, OpenOptions::default()).await.unwrap();
             for sql in [
                 format!("DROP DATABASE IF EXISTS {other}"),
                 format!("CREATE DATABASE {other}"),
             ] {
-                execute(&mut connection, &sql)
-                    .await
-                    .unwrap()
-                    .discard()
-                    .await;
+                run(session.as_mut(), &sql).await;
             }
-            test(
-                self.source(&target.database_name),
-                Namespace::single(&other),
-            )
-            .await;
-            let sql = format!("DROP DATABASE {other}");
-            execute(&mut connection, &sql)
-                .await
-                .unwrap()
-                .discard()
-                .await;
+            test(source, Namespace::single(&other)).await;
+            run(session.as_mut(), &format!("DROP DATABASE {other}")).await;
+            session.close().await;
         })
         .await;
     }
@@ -75,4 +64,9 @@ impl Fixture for Server {
     fn analyze_statement(&self) -> &'static str {
         "ANALYZE TABLE t"
     }
+}
+
+/// Runs a statement that prepares or ends a test.
+async fn run(session: &mut dyn Session, sql: &str) {
+    session.execute(sql).await.unwrap().discard().await;
 }

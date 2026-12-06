@@ -22,7 +22,7 @@ use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::SessionDialect;
-use crate::duckdb_statements::DuckdbStatement;
+use crate::duckdb::statements::DuckdbStatement;
 use crate::offsets::OffsetIndex;
 use crate::parse::{Parsed, parse_statements};
 
@@ -101,7 +101,7 @@ pub fn apply_default_limit(
             return Ok(unchanged(LimitOutcome::UserLimit));
         }
         [Parsed::Duckdb(DuckdbStatement::Pivot { limit: false, .. })] => false,
-        [statement] if (dialect.spec().rows_without_limit)(statement) => {
+        [statement] if dialect.spec().rules.rows_without_limit(statement) => {
             return Ok(unchanged(LimitOutcome::Capped));
         }
         [_] => return Ok(unchanged(LimitOutcome::NotApplicable)),

@@ -11,19 +11,17 @@ use mysql_async::consts::StatusFlags;
 use mysql_async::prelude::Queryable;
 
 use super::catalog::MysqlCatalog;
-use super::driver::{MysqlTarget, connect};
-use super::failure::MysqlError;
+use super::driver::connect;
 use super::outcome;
 use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
-    AttachedDatabase, Canceller, CatalogReader, ConnectorError, DatabaseState, ExtensionReader,
-    FileDatabase, FileReader, Namespace, NoExtensions, NoFiles, ProgressReader, Rows, Session,
-    SourceInfo,
+    Attachments, Canceller, CatalogReader, ConnectorError, ExtensionReader, FileReader, Namespace,
+    NoAttachments, NoExtensions, NoFiles, ProgressReader, Rows, Session, SourceInfo,
 };
 use crate::flavor::Flavor;
-use crate::location::Location;
 use crate::outcome::Notice;
+use crate::server::ServerTarget;
 use crate::sql_log;
 
 /// Session on a MySQL or MariaDB server: one connection.
@@ -31,7 +29,7 @@ pub(super) struct MysqlSession {
     /// Connection to the server.
     pub(super) connection: Conn,
     /// Settings the connection opened with, for the connection of a stop.
-    pub(super) target: MysqlTarget,
+    pub(super) target: ServerTarget,
     /// Identity of the server, read when the session opened.
     pub(super) info: SourceInfo,
 }
@@ -63,47 +61,15 @@ impl Session for MysqlSession {
         &'a mut self,
         namespace: &'a Namespace,
     ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(use_database(&mut self.connection, namespace.name()).await?) })
+        Box::pin(async move { use_database(&mut self.connection, namespace.name()).await })
     }
 
     fn transaction_state(&mut self, check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
-        Box::pin(async move { Ok(in_transaction(&mut self.connection, check).await?) })
+        Box::pin(async move { in_transaction(&mut self.connection, check).await })
     }
 
     fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {
-        Box::pin(async move { Ok(read_warnings(&mut self.connection).await?) })
-    }
-
-    /// Refused: a server has no databases to attach
-    /// (`Capabilities::attachments` is false).
-    fn attach<'a>(
-        &'a mut self,
-        _database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("attaching a database")) })
-    }
-
-    /// Refused, as `attach`.
-    fn detach<'a>(&'a mut self, _alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("detaching a database")) })
-    }
-
-    /// Refused, as `attach`.
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "listing the attached databases",
-            ))
-        })
-    }
-
-    /// Refused, as `attach`.
-    fn backup<'a>(
-        &'a mut self,
-        _alias: &'a str,
-        _location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
-        Box::pin(async { Err(ConnectorError::Unsupported("copying a database")) })
+        Box::pin(async move { read_warnings(&mut self.connection).await })
     }
 
     fn canceller(&self) -> Arc<dyn Canceller> {
@@ -127,6 +93,11 @@ impl Session for MysqlSession {
         Box::new(MysqlCatalog::new(&mut self.connection, mariadb))
     }
 
+    fn attachments(&mut self) -> Box<dyn Attachments + '_> {
+        // A server has no databases to attach.
+        Box::new(NoAttachments)
+    }
+
     fn files(&mut self) -> Box<dyn FileReader + '_> {
         Box::new(NoFiles)
     }
@@ -146,7 +117,7 @@ impl Session for MysqlSession {
 /// Current database on an open connection (`SELECT DATABASE()`), `None` if none.
 ///
 /// It changes with `USE`, or with the database chosen in the saved connection.
-pub async fn current_database(connection: &mut Conn) -> Result<Option<String>, MysqlError> {
+pub async fn current_database(connection: &mut Conn) -> Result<Option<String>, ConnectorError> {
     let sql = "SELECT DATABASE()";
     let database: Option<Option<String>> =
         sql_log::traced(sql, connection.query_first(sql), first_row).await?;
@@ -157,7 +128,7 @@ pub async fn current_database(connection: &mut Conn) -> Result<Option<String>, M
 /// (`SHOW WARNINGS`), which its OK packet only counts: to read before the
 /// next statement, which clears them. The server keeps `max_error_count`
 /// of them (64 by default).
-pub async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, MysqlError> {
+pub async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, ConnectorError> {
     let sql = "SHOW WARNINGS";
     let rows: Vec<(String, u32, String)> =
         sql_log::traced(sql, connection.query(sql), |rows: &Vec<_>| {
@@ -172,7 +143,7 @@ pub async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, MysqlEr
 
 /// Changes the current database (`USE`), for example so that an extra
 /// connection takes the database chosen in the session.
-pub async fn use_database(connection: &mut Conn, database: &str) -> Result<(), MysqlError> {
+pub async fn use_database(connection: &mut Conn, database: &str) -> Result<(), ConnectorError> {
     let sql = format!("USE `{}`", database.replace('`', "``"));
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
     Ok(())
@@ -190,7 +161,7 @@ pub async fn use_database(connection: &mut Conn, database: &str) -> Result<(), M
 /// # Errors
 ///
 /// Fails if the connection is lost: the server closed it, or the network.
-pub async fn in_transaction(connection: &mut Conn, check: bool) -> Result<bool, MysqlError> {
+pub async fn in_transaction(connection: &mut Conn, check: bool) -> Result<bool, ConnectorError> {
     if check || connection.last_ok_packet().is_none() {
         connection.ping().await?;
     }
@@ -204,18 +175,18 @@ pub async fn in_transaction(connection: &mut Conn, check: bool) -> Result<bool, 
 /// first one is busy reading.
 struct MysqlCanceller {
     /// Settings of the session's connection.
-    target: MysqlTarget,
+    target: ServerTarget,
     /// Id of the session's connection on the server (`Conn::id()`).
     connection_id: u32,
 }
 
 impl Canceller for MysqlCanceller {
     fn interrupt(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(kill_query(&self.target, self.connection_id).await?) })
+        Box::pin(async move { kill_query(&self.target, self.connection_id).await })
     }
 
     fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
-        Box::pin(async move { Ok(kill_connection(&self.target, self.connection_id).await?) })
+        Box::pin(async move { kill_connection(&self.target, self.connection_id).await })
     }
 }
 
@@ -223,7 +194,7 @@ impl Canceller for MysqlCanceller {
 ///
 /// Goes through a second connection, as the first one is busy with the query.
 /// The interrupted connection stays open and reusable.
-pub async fn kill_query(target: &MysqlTarget, connection_id: u32) -> Result<(), MysqlError> {
+pub async fn kill_query(target: &ServerTarget, connection_id: u32) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;
     let sql = format!("KILL QUERY {connection_id}");
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
@@ -238,7 +209,10 @@ pub async fn kill_query(target: &MysqlTarget, connection_id: u32) -> Result<(), 
 /// stops it all the same: the connection is gone. Its owner has nothing more
 /// to read than the rows already on their way, which `Conn::disconnect`
 /// reads before closing.
-pub async fn kill_connection(target: &MysqlTarget, connection_id: u32) -> Result<(), MysqlError> {
+pub async fn kill_connection(
+    target: &ServerTarget,
+    connection_id: u32,
+) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;
     let sql = format!("KILL CONNECTION {connection_id}");
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;

@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use prisme_dialects::classify::WriteKind;
-use prisme_dialects::sqlite_pragmas::SESSION_PRAGMAS;
+use prisme_dialects::sqlite::pragmas::SESSION_PRAGMAS;
 use rusqlite::Connection;
 
 use super::MAIN_SCHEMA;
@@ -159,7 +159,7 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use prisme_dialects::sqlite_files::file_uri;
+    use prisme_dialects::sqlite::files::file_uri;
 
     use super::*;
     use crate::api::{
@@ -627,6 +627,7 @@ mod tests {
             assert!(error.is_err(), "{refused}: {error:?}");
         }
         let state = session
+            .attachments()
             .attach(&file("far", &other.join("t.db")))
             .await
             .unwrap();
@@ -687,10 +688,18 @@ mod tests {
             .open(&target(vec![memory("main")], &[]), OpenOptions::default())
             .await
             .unwrap();
-        let state = session.attach(&file("other", &other)).await.unwrap();
+        let state = session
+            .attachments()
+            .attach(&file("other", &other))
+            .await
+            .unwrap();
         assert!(matches!(state.status, DatabaseStatus::Open { .. }));
         let missing = folder.path().join("missing.db");
-        let state = session.attach(&file("gone", &missing)).await.unwrap();
+        let state = session
+            .attachments()
+            .attach(&file("gone", &missing))
+            .await
+            .unwrap();
         assert!(matches!(state.status, DatabaseStatus::Unavailable { .. }));
         assert_eq!(
             rows_of(session.as_mut(), "SELECT count(*) FROM other.t")
@@ -698,11 +707,15 @@ mod tests {
                 .unwrap(),
             [[cell("1")]]
         );
-        session.detach("other").await.unwrap();
+        session.attachments().detach("other").await.unwrap();
         assert!(session.execute("SELECT * FROM other.t").await.is_err());
-        assert!(session.detach("other").await.is_err());
+        assert!(session.attachments().detach("other").await.is_err());
 
-        session.attach(&memory("scratch")).await.unwrap();
+        session
+            .attachments()
+            .attach(&memory("scratch"))
+            .await
+            .unwrap();
         rows_of(session.as_mut(), "CREATE TABLE scratch.m (x)")
             .await
             .unwrap();
@@ -714,7 +727,11 @@ mod tests {
             scheme: Scheme::File,
             address: copy.to_string_lossy().into_owned(),
         };
-        session.backup("scratch", &location).await.unwrap();
+        session
+            .attachments()
+            .backup("scratch", &location)
+            .await
+            .unwrap();
         let copied: i64 = Connection::open(&copy)
             .unwrap()
             .query_row("SELECT count(*) FROM m", [], |row| row.get(0))
@@ -722,13 +739,14 @@ mod tests {
         assert_eq!(copied, 1);
         // A file that exists is refused, and left as it is.
         assert!(matches!(
-            session.backup("scratch", &location).await,
+            session.attachments().backup("scratch", &location).await,
             Err(ConnectorError::Location(
                 LocationError::AlreadyExists { .. }
             ))
         ));
         assert!(
             session
+                .attachments()
                 .backup(
                     "nowhere",
                     &Location {
@@ -847,7 +865,7 @@ mod tests {
         };
         let at = |database: FileDatabase| (database.alias, Some(database.location));
         assert_eq!(
-            listed(session.databases().await.unwrap()),
+            listed(session.attachments().databases().await.unwrap()),
             [
                 at(file("main", &main)),
                 at(file("other", &other)),
@@ -859,12 +877,12 @@ mod tests {
 
         // Detached by the session, then attached again in SQL on another file:
         // the location is that of the new file.
-        session.detach("other").await.unwrap();
+        session.attachments().detach("other").await.unwrap();
         rows_of(session.as_mut(), "DETACH extra").await.unwrap();
         let sql = format!("ATTACH '{}' AS other", extra.display());
         rows_of(session.as_mut(), &sql).await.unwrap();
         assert_eq!(
-            listed(session.databases().await.unwrap()),
+            listed(session.attachments().databases().await.unwrap()),
             [
                 at(file("main", &main)),
                 at(memory("scratch")),

@@ -49,7 +49,6 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::analyze::dialect_of;
 use crate::error_detail::{ErrorDetail, Field};
 use crate::master_key::MasterKey;
 use crate::secrets::{self, SecretError};
@@ -624,7 +623,7 @@ fn engine_dialect(engine: Engine) -> Dialect {
     Flavor::ALL
         .into_iter()
         .find(|flavor| flavor.engine() == engine)
-        .map_or(Dialect::MySql, dialect_of)
+        .map_or(Dialect::MySql, Flavor::dialect)
 }
 
 /// On-connect queries, split as in the editor (`splitter` crate).

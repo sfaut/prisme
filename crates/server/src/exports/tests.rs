@@ -27,7 +27,7 @@ use crate::test_support::{
 };
 use prisme_connectors::api::Engine;
 use prisme_connectors::flavor::Flavor;
-use prisme_connectors::mysql::MysqlTarget;
+use prisme_connectors::server::ServerTarget;
 use prisme_connectors::test_servers;
 use prisme_dialects::classify::WriteKind;
 
@@ -46,16 +46,16 @@ struct TestApp {
 impl TestApp {
     /// Application with, for its user, a connection to `target` and the
     /// exports that `prepare` saves in its internal database.
-    fn new(target: &MysqlTarget, prepare: impl FnOnce(&rusqlite::Connection, i64)) -> Self {
+    fn new(target: &ServerTarget, prepare: impl FnOnce(&rusqlite::Connection, i64)) -> Self {
         let connection = NewConnection {
             name: "test".to_string(),
             engine: Engine::Mysql,
             settings: NewSettings::Server(NewServerSettings {
-                host: target.host.clone(),
-                port: target.port,
-                username: target.username.clone(),
-                password: target.password.clone(),
-                database_name: target.database_name.clone(),
+                host: target.settings.host.clone(),
+                port: target.settings.port,
+                username: target.settings.username.clone(),
+                password: target.settings.password.clone(),
+                database_name: target.settings.database_name.clone(),
             }),
             init_sql: String::new(),
             session_timeout_minutes: 5,

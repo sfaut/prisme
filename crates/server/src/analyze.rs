@@ -12,7 +12,7 @@ use crate::error_detail::ErrorDetail;
 use prisme_connectors::api::SourceInfo;
 use prisme_connectors::flavor::Flavor;
 use prisme_dialects::syntax::syntax_error;
-use prisme_dialects::{Dialect, DialectOptions, SessionDialect};
+use prisme_dialects::{DialectOptions, SessionDialect};
 use prisme_splitter::{Statement, split, text_end};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -80,21 +80,11 @@ pub struct StatementSpan {
     pub end: usize,
 }
 
-/// SQL dialect of a server flavor.
-pub fn dialect_of(flavor: Flavor) -> Dialect {
-    match flavor {
-        Flavor::MySql => Dialect::MySql,
-        Flavor::MariaDb => Dialect::MariaDb,
-        Flavor::Sqlite => Dialect::Sqlite,
-        Flavor::Duckdb => Dialect::Duckdb,
-    }
-}
-
 /// Dialect of the texts of a session: that of its flavor, with the lexical
 /// settings read on the source when it opened (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
 pub fn session_dialect(info: &SourceInfo) -> SessionDialect {
     SessionDialect {
-        dialect: dialect_of(info.flavor),
+        dialect: info.flavor.dialect(),
         options: info.dialect_options,
     }
 }
@@ -102,7 +92,7 @@ pub fn session_dialect(info: &SourceInfo) -> SessionDialect {
 /// Analyses the editor's text.
 pub fn analyze(request: &AnalyzeRequest) -> Analysis {
     let dialect = SessionDialect {
-        dialect: dialect_of(request.flavor),
+        dialect: request.flavor.dialect(),
         options: request.dialect_options,
     };
     let rules = &dialect.lexical_rules();

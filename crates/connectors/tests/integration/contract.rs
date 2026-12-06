@@ -30,6 +30,7 @@ macro_rules! contract_tests {
                 fails_a_statement_and_stays_usable,
                 follows_the_transaction,
                 interrupts_a_statement_and_stays_usable,
+                terminates_the_session,
                 tells_the_progress_of_a_statement,
                 refuses_writes_when_read_only,
                 opens_on_a_namespace,

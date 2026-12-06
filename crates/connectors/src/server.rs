@@ -1,0 +1,170 @@
+//! The engines reached over the network (MySQL and MariaDB): what their
+//! connectors share, whatever their protocol. The settings of a connection
+//! to a server (`ServerTarget`), the delay to open it (`CONNECT_TIMEOUT`),
+//! and the failures of the network sorted into their neutral form
+//! (`ConnectFailure`), for the user to know what to check.
+//!
+//! The pendant of `files`, for the engines held in files. The contract of a
+//! connector stays that of `api`: a server engine opens its connections
+//! with its own driver, and reads its rows with its own protocol.
+
+use std::io;
+use std::time::Duration;
+
+use crate::api::{ConnectorError, OpenOptions, ServerSettings, Settings, Target};
+use crate::failure::{ConnectFailure, FailureCause};
+
+/// Maximum delay to open a connection to a server.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Settings of the connections of a session to a server: those of its
+/// source, with the namespace asked, its initialisation statements, and its
+/// read-only mode.
+#[derive(Clone)]
+pub struct ServerTarget {
+    /// Server, account, and database selected on connection.
+    pub settings: ServerSettings,
+    /// Statements run when each connection opens, in order
+    /// (`SET NAMES utf8mb4`, `SET SESSION sql_mode = ...`).
+    pub init_statements: Vec<String>,
+    /// Does each connection refuse the writes, set by its engine after the
+    /// initialisation statements, so that they cannot switch it off?
+    pub read_only: bool,
+}
+
+impl ServerTarget {
+    /// Settings of the connections to the server of `target`, set by
+    /// `options`: the namespace asked instead of the database of the
+    /// settings, and the read-only mode.
+    ///
+    /// # Errors
+    ///
+    /// Fails for a source held in files.
+    pub fn of(target: &Target, options: &OpenOptions) -> Result<Self, ConnectorError> {
+        let Settings::Server(server) = &target.settings else {
+            return Err(ConnectorError::Unsupported("a source held in files"));
+        };
+        let mut settings = server.clone();
+        if let Some(namespace) = &options.namespace {
+            settings.database_name = namespace.name().to_string();
+        }
+        Ok(Self {
+            settings,
+            init_statements: target.init_statements.clone(),
+            read_only: options.read_only,
+        })
+    }
+}
+
+impl From<ServerSettings> for ServerTarget {
+    /// Connections to the server of `settings`, without initialisation
+    /// statements, open to the writes.
+    fn from(settings: ServerSettings) -> Self {
+        Self {
+            settings,
+            init_statements: Vec::new(),
+            read_only: false,
+        }
+    }
+}
+
+impl ServerSettings {
+    /// Address of the server, as `host:port`.
+    pub fn address(&self) -> String {
+        format!("{}:{}", self.host, self.port)
+    }
+}
+
+/// Failure when the server of `settings` does not answer within `timeout`.
+pub fn timeout(settings: &ServerSettings, timeout: Duration) -> ConnectFailure {
+    ConnectFailure::Timeout {
+        address: settings.address(),
+        seconds: timeout.as_secs(),
+    }
+}
+
+/// Failure of a connection to the server of `settings`, from the error of
+/// the network `error`: refused, unreachable, or another one, explained by
+/// `cause`.
+pub fn network_failure(
+    settings: &ServerSettings,
+    error: &io::Error,
+    cause: FailureCause,
+) -> ConnectFailure {
+    let address = settings.address();
+    match error.kind() {
+        io::ErrorKind::ConnectionRefused => ConnectFailure::Refused { address },
+        io::ErrorKind::TimedOut
+        | io::ErrorKind::HostUnreachable
+        | io::ErrorKind::NetworkUnreachable => ConnectFailure::Unreachable { address },
+        _ => ConnectFailure::Other { address, cause },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use secrecy::SecretString;
+
+    use super::*;
+    use crate::api::Namespace;
+
+    fn settings() -> ServerSettings {
+        ServerSettings {
+            host: "192.168.0.4".to_string(),
+            port: 3307,
+            username: "root".to_string(),
+            password: SecretString::from("x"),
+            database_name: "shop".to_string(),
+        }
+    }
+
+    #[test]
+    fn sorts_the_failures_of_the_network() {
+        let cause = || FailureCause::System {
+            message: "os error".to_string(),
+        };
+        let failure = |kind| network_failure(&settings(), &io::Error::from(kind), cause());
+        let address = "192.168.0.4:3307".to_string();
+        assert_eq!(
+            failure(io::ErrorKind::ConnectionRefused),
+            ConnectFailure::Refused {
+                address: address.clone()
+            }
+        );
+        assert_eq!(
+            failure(io::ErrorKind::TimedOut),
+            ConnectFailure::Unreachable {
+                address: address.clone()
+            }
+        );
+        assert_eq!(
+            failure(io::ErrorKind::BrokenPipe),
+            ConnectFailure::Other {
+                address,
+                cause: cause()
+            }
+        );
+    }
+
+    #[test]
+    fn opens_on_the_namespace_asked() {
+        let target = Target {
+            engine: crate::api::Engine::Mysql,
+            settings: Settings::Server(settings()),
+            init_statements: vec!["SET NAMES utf8mb4".to_string()],
+        };
+        let opened = ServerTarget::of(&target, &OpenOptions::default()).unwrap();
+        assert_eq!(opened.settings.database_name, "shop");
+        assert_eq!(opened.init_statements, ["SET NAMES utf8mb4"]);
+        assert!(!opened.read_only);
+
+        let options = OpenOptions {
+            namespace: Some(Namespace::single("sales")),
+            read_only: true,
+            ..OpenOptions::default()
+        };
+        let opened = ServerTarget::of(&target, &options).unwrap();
+        assert_eq!(opened.settings.database_name, "sales");
+        assert!(opened.read_only);
+    }
+}

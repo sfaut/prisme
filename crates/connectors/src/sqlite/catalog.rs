@@ -15,7 +15,7 @@
 //!
 //! SQLite has no `COMMENT` clause: the comment of a table, a view, a column,
 //! an index or a trigger is read in the text of its `CREATE` statement
-//! (`sqlite_schema.sql`), where it is written as `prisme_dialects::sqlite_comments`
+//! (`sqlite_schema.sql`), where it is written as `prisme_dialects::sqlite::comments`
 //! describes. A schema has none.
 
 use std::collections::BTreeMap;
@@ -29,7 +29,7 @@ use crate::catalog::{
 };
 use crate::files::BlockingCatalog;
 use crate::sql_log::{self, traced_blocking};
-use prisme_dialects::sqlite_comments::{object_comment, table_comments};
+use prisme_dialects::sqlite::comments::{object_comment, table_comments};
 
 /// Schema of the temporary tables of a connection.
 const TEMP_SCHEMA: &str = "temp";

@@ -351,7 +351,7 @@ The expression names no column: an error on the column shows that the engine rea
 
 ### 3.15 Origin of the columns of a result
 
-What the metadata of a result tell of the column a result column reads, measured on 2026-11-01 by the test `tells_the_origin_of_the_columns_of_a_result` of `crates/connectors/tests/integration/mysql.rs`, on the six servers of `compose.yaml`, and by `mysql --column-type-info`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; SQLite counts otherwise (section 6), and the other engines have no connector yet, and are not measured.
+What the metadata of a result tell of the column a result column reads, measured on 2026-11-01 by the test `tells_the_origin_of_the_columns_of_a_result` of `crates/connectors/src/mysql/tests.rs`, on the six servers of `compose.yaml`, and by `mysql --column-type-info`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; SQLite counts otherwise (section 6), and the other engines have no connector yet, and are not measured.
 
 | Column of the result | `org_table`, `org_name` | `PRI_KEY_FLAG` |
 |---|---|---|
@@ -368,7 +368,7 @@ What the metadata of a result tell of the column a result column reads, measured
 
 ### 3.16 Outcome of a write
 
-What the server reports at the end of a statement without rows, in its OK packet, measured on 2026-11-21 by the test `reports_the_outcome_of_writes` of `crates/connectors/tests/integration/mysql.rs` (through `mysql_async`, without `CLIENT_FOUND_ROWS`), on the six servers of `compose.yaml`, and by `mysql -vvv`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; the other engines have no connector yet, and are not measured. The connector turns it into the neutral counts of `StatementOutcome` (`crates/connectors/src/mysql/outcome.rs`).
+What the server reports at the end of a statement without rows, in its OK packet, measured on 2026-11-21 by the test `reports_the_outcome_of_writes` of `crates/connectors/src/mysql/tests.rs` (through `mysql_async`, without `CLIENT_FOUND_ROWS`), on the six servers of `compose.yaml`, and by `mysql -vvv`. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions; the other engines have no connector yet, and are not measured. The connector turns it into the neutral counts of `StatementOutcome` (`crates/connectors/src/mysql/outcome.rs`).
 
 The table `t (id INT AUTO_INCREMENT PRIMARY KEY, a INT)` holds `(1, 1)`, `(2, 2)`, `(3, 3)` before the upsert and the `REPLACE`.
 
@@ -392,7 +392,7 @@ The last auto-increment id of the packet is the id of the first row inserted: ge
 
 ### 3.17 Table options of `ALTER TABLE`
 
-What MySQL and MariaDB accept as table options in `ALTER TABLE t <option>`, measured on 2026-11-24 with the `mysql` and `mariadb` clients on the six servers of `compose.yaml`, on an InnoDB table, and read in their grammars ([MySQL `ALTER TABLE`](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html), [MySQL `CREATE TABLE`](https://dev.mysql.com/doc/refman/8.4/en/create-table.html), [MariaDB `CREATE TABLE`, table options](https://mariadb.com/kb/en/create-table/#table-options), [MariaDB `ALTER TABLE`](https://mariadb.com/kb/en/alter-table/)). This is a syntax of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions. Prisme parses these options in `crates/dialects/src/mysql_table_options.rs`, one list per engine. "Syntax" is error 1064, "Unknown option" error 1911.
+What MySQL and MariaDB accept as table options in `ALTER TABLE t <option>`, measured on 2026-11-24 with the `mysql` and `mariadb` clients on the six servers of `compose.yaml`, on an InnoDB table, and read in their grammars ([MySQL `ALTER TABLE`](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html), [MySQL `CREATE TABLE`](https://dev.mysql.com/doc/refman/8.4/en/create-table.html), [MariaDB `CREATE TABLE`, table options](https://mariadb.com/kb/en/create-table/#table-options), [MariaDB `ALTER TABLE`](https://mariadb.com/kb/en/alter-table/)). This is a syntax of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions. Prisme parses these options in `crates/dialects/src/mysql/table_options.rs`, one list per engine. "Syntax" is error 1064, "Unknown option" error 1911.
 
 | Option | MySQL 8.0.11 | MySQL 9.7.4, 26.10.0 | MariaDB 10.6.3 | MariaDB 12.3.3, 13.0.2 |
 |---|---|---|---|---|
@@ -415,7 +415,7 @@ MySQL knows a closed list of options: any other name is a syntax error. MariaDB 
 
 ### 3.18 Comments of the objects
 
-Where each engine keeps the comment of an object, read by the navigator (`docs/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/tests/integration/mysql.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
+Where each engine keeps the comment of an object, read by the navigator (`docs/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/src/mysql/tests.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
 
 | Object | MySQL 8.0.11, 9.7.4, 26.10.0 | MariaDB 10.6.3, 12.3.3, 13.0.2 | SQLite 3.54.1 |
 |---|---|---|---|
@@ -619,7 +619,7 @@ A trigger whose body holds `CASE … END;` is created, and runs: SQLite ends the
 
 A `LIMIT` follows a `SELECT` only: a query whose last term is a `VALUES` takes none, and Prisme stops reading it after the extra row.
 
-Pragmas, which the classification gives a role by a closed list of those of the library (`crates/dialects/src/sqlite_pragmas.rs`):
+Pragmas, which the classification gives a role by a closed list of those of the library (`crates/dialects/src/sqlite/pragmas.rs`):
 
 - `pragma_list` names 67 pragmas on Windows, 66 on Linux (measured on 2026-11-24 by the tests of the CI): `data_store_directory` exists in the SQLite of Windows only ([PRAGMA statements](https://sqlite.org/pragma.html#pragma_data_store_directory)). 59 of them have a table function `pragma_<name>`, all but `case_sensitive_like`, `data_store_directory`, `incremental_vacuum`, `mmap_size`, `shrink_memory`, `temp_store_directory`, `wal_autocheckpoint` and `wal_checkpoint`. Of the three pragmas that write in the file (`optimize`, `wal_checkpoint`, `incremental_vacuum`), only `optimize` has one: `SELECT * FROM pragma_optimize` runs it.
 - `PRAGMA no_such_pragma` and `PRAGMA no_such_pragma = 1` run without an error, and return nothing.

@@ -8,7 +8,6 @@ use mysql_async::prelude::Queryable;
 use mysql_async::{Conn, QueryResult, TextProtocol};
 use prisme_dialects::verb::StatementVerb;
 
-use super::failure::MysqlError;
 use super::outcome;
 use super::values::{self, cell, is_floating};
 use crate::api::{ColumnMeta, ConnectorError, Rows};
@@ -28,7 +27,7 @@ pub struct ResultStream<'a> {
 pub async fn execute<'a>(
     connection: &'a mut Conn,
     sql: &'a str,
-) -> Result<ResultStream<'a>, MysqlError> {
+) -> Result<ResultStream<'a>, ConnectorError> {
     let result = connection.query_iter(sql).await?;
     Ok(ResultStream { result })
 }
@@ -68,7 +67,7 @@ impl ResultStream<'_> {
     }
 
     /// Reads the next row, or `None` at the end of the result.
-    pub async fn next_row(&mut self) -> Result<Option<Vec<Cell>>, MysqlError> {
+    pub async fn next_row(&mut self) -> Result<Option<Vec<Cell>>, ConnectorError> {
         let Some(row) = self.result.next().await? else {
             return Ok(None);
         };
@@ -87,11 +86,6 @@ impl ResultStream<'_> {
             })
             .collect();
         Ok(Some(cells))
-    }
-
-    /// Number of affected rows, for a write.
-    pub fn affected_rows(&self) -> u64 {
-        self.result.affected_rows()
     }
 
     /// Outcome of the statement of verb `verb`, in its neutral form, from
@@ -146,7 +140,7 @@ impl<'a> Rows<'a> for MysqlRows<'a> {
     }
 
     fn next_row(&mut self) -> BoxFuture<'_, Result<Option<Vec<Cell>>, ConnectorError>> {
-        Box::pin(async move { Ok(self.stream.next_row().await?) })
+        Box::pin(async move { self.stream.next_row().await })
     }
 
     fn outcome(&self, verb: StatementVerb) -> StatementOutcome {

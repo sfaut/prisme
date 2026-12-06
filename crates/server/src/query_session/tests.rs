@@ -18,7 +18,7 @@ use crate::store;
 use crate::test_support::{ClientSocket, allow_writes, attachable_database, memory_connection};
 use prisme_connectors::api::Engine;
 use prisme_connectors::flavor::Flavor;
-use prisme_connectors::mysql::MysqlTarget;
+use prisme_connectors::server::ServerTarget;
 use prisme_connectors::test_servers;
 use prisme_dialects::Dialect;
 use prisme_dialects::classify::{WriteKind, classify};
@@ -27,22 +27,22 @@ use prisme_dialects::qualified::{QualifiedKind, unqualified_names};
 /// Starts Prisme on a free port, with a saved connection to `target` and
 /// an editor on this connection, and returns the server's address, the id
 /// of the connection and that of the editor. The sessions are read-only.
-async fn start(target: &MysqlTarget) -> (String, i64, i64) {
+async fn start(target: &ServerTarget) -> (String, i64, i64) {
     start_writing(target, None).await
 }
 
 /// Starts Prisme as `start` does; with `writes`, the sessions are not
 /// read-only and allow these writes.
-async fn start_writing(target: &MysqlTarget, writes: Option<&[WriteKind]>) -> (String, i64, i64) {
+async fn start_writing(target: &ServerTarget, writes: Option<&[WriteKind]>) -> (String, i64, i64) {
     let new = NewConnection {
         name: "test".to_string(),
         engine: Engine::Mysql,
         settings: NewSettings::Server(NewServerSettings {
-            host: target.host.clone(),
-            port: target.port,
-            username: target.username.clone(),
-            password: target.password.clone(),
-            database_name: target.database_name.clone(),
+            host: target.settings.host.clone(),
+            port: target.settings.port,
+            username: target.settings.username.clone(),
+            password: target.settings.password.clone(),
+            database_name: target.settings.database_name.clone(),
         }),
         // On-connect queries: the variable exists on each open connection,
         // and double quotes delimit identifiers there.
@@ -710,7 +710,7 @@ async fn streams_results_with_the_default_limit() {
                 assert_eq!(ready["type"], "ready");
                 assert_eq!(ready["server"]["flavor"], "mariadb");
                 assert_eq!(ready["server"]["ansi_quotes"], true);
-                assert_eq!(ready["namespace"][0], target.database_name);
+                assert_eq!(ready["namespace"][0], target.settings.database_name);
 
                 // No limit written: 1,000 rows shown out of 2,500, truncated result.
                 let result =
@@ -762,7 +762,7 @@ async fn streams_results_with_the_default_limit() {
                 assert_eq!(result.end["namespace"][0], "mysql");
 
                 // use changes the current database without a result; an unknown database gives a session error.
-                for database in [target.database_name.as_str(), "missing", "mysql"] {
+                for database in [target.settings.database_name.as_str(), "missing", "mysql"] {
                     let request = json!({ "type": "use", "namespace": [database] });
                     socket
                         .send(ClientMessage::Text(request.to_string().into()))
@@ -903,7 +903,7 @@ async fn closing_the_editor_session_ends_it_at_once() {
         let (mut socket, _) = connect_async(&url).await.unwrap();
         assert_eq!(
             next_json(&mut socket).await["namespace"][0],
-            target.database_name
+            target.settings.database_name
         );
         let result = run_one(&mut socket, "USE mysql", None).await;
         assert_eq!(result.end["namespace"][0], "mysql");
@@ -975,7 +975,7 @@ async fn editor_session_survives_a_disconnect() {
                 let (mut socket, _) = connect_async(&url).await.unwrap();
                 assert_eq!(
                     next_json(&mut socket).await["namespace"][0],
-                    target.database_name
+                    target.settings.database_name
                 );
 
                 // The current database changes on the session's connection.
@@ -1218,7 +1218,7 @@ async fn tells_the_databases_of_a_sqlite_session_at_once_and_when_they_change() 
     assert_eq!(opening["databases"][0]["location"]["scheme"], "memory");
 
     // On a main database in memory, the file is named by its URI.
-    let uri = prisme_dialects::sqlite_files::file_uri(&other, false);
+    let uri = prisme_dialects::sqlite::files::file_uri(&other, false);
     let attached = batch_messages(&mut socket, &format!("ATTACH '{uri}' AS other")).await;
     let schemas: Vec<Value> = of_type(&attached, "databases")
         .iter()

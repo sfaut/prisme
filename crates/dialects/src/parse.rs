@@ -1,8 +1,8 @@
 //! Parsing of a text of several queries.
 //!
 //! `parse_statements` parses like `Parser::parse_sql`, plus the statements
-//! of the dialect that `sqlparser` does not know (`mysql_statements.rs`,
-//! `sqlite_statements.rs`, `duckdb_statements.rs`): the classification, the
+//! of the dialect that `sqlparser` does not know (`mysql/statements.rs`,
+//! `sqlite/statements.rs`, `duckdb/statements.rs`): the classification, the
 //! syntax errors and the default limit rely on it.
 //!
 //! `parse_each` parses query by query, for the beautifier. Several of its rules rely on the AST (aliases, function names). An
@@ -16,13 +16,10 @@ use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, Tokenizer};
 
-use crate::duckdb_statements::{DuckdbStatement, parse_duckdb_statement};
-use crate::mysql_statements::{self, MySqlStatement};
-use crate::sqlite_statements::{
-    SqliteStatement, parse_replace, parse_sqlite_statement, parse_virtual_table,
-};
-use crate::words::expect_end;
-use crate::{Dialect, SessionDialect, Statements};
+use crate::duckdb::statements::DuckdbStatement;
+use crate::mysql::statements::MySqlStatement;
+use crate::sqlite::statements::SqliteStatement;
+use crate::{Dialect, SessionDialect};
 
 /// Statement parsed by `sqlparser`, or a MySQL / MariaDB statement it does
 /// not know.
@@ -43,7 +40,7 @@ pub(crate) enum Parsed {
 
 /// Parses the queries of the text, separated by `;`, as `Parser::parse_sql`
 /// does, with the statements Prisme parses itself and the tokens its dialect
-/// rewrites (`duckdb_tokens.rs`), in the lexical settings of the session
+/// rewrites (`DialectRules`), in the lexical settings of the session
 /// (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
 ///
 /// # Errors
@@ -54,96 +51,19 @@ pub(crate) fn parse_statements(
     dialect: impl Into<SessionDialect>,
 ) -> Result<Vec<Parsed>, ParserError> {
     let session: SessionDialect = dialect.into();
+    let rules = session.dialect.spec().rules;
     let parser_dialect = session.parser_dialect();
     let tokens = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location()?;
-    let mut parser = Parser::new(parser_dialect.as_ref()).with_tokens_with_locations((session
-        .dialect
-        .spec()
-        .tokens)(
-        tokens
-    ));
+    let mut parser = Parser::new(parser_dialect.as_ref())
+        .with_tokens_with_locations(rules.rewrite_tokens(tokens));
     let mut statements = Vec::new();
     loop {
         while parser.consume_token(&Token::SemiColon) {}
         if parser.peek_token_ref().token == Token::EOF {
             return Ok(statements);
         }
-        statements.push(match session.dialect.spec().statements {
-            Statements::MySql => parse_mysql_statement(&mut parser, session.dialect)?,
-            Statements::Sqlite => parse_sqlite(&mut parser)?,
-            Statements::Duckdb => parse_duckdb(&mut parser)?,
-        });
+        statements.push(rules.parse_statement(&mut parser, session.dialect)?);
     }
-}
-
-/// Parses the MySQL or MariaDB statement at the position of the parser, up
-/// to its `;` or the end of the text: a routine, an event or a `SET ... TRANSACTION` (whose
-/// scope `sqlparser` drops), else a statement of `sqlparser`, else an
-/// `ALTER TABLE` with an operation on an existing index (`sqlparser` reads
-/// `DROP INDEX IF EXISTS i` as the index `IF`, then stops) or table options
-/// of the dialect (`COMMENT = '...'`), a
-/// `START TRANSACTION WITH CONSISTENT SNAPSHOT`, a `COMMIT` or `ROLLBACK`
-/// with `RELEASE`, or a statement of an XA transaction.
-///
-/// Workaround: the bugs of `sqlparser` on `DROP INDEX IF EXISTS` and on the
-/// scope of `SET TRANSACTION`, and the statements and table options it does
-/// not parse
-/// (`docs/DEVELOPER.md`, section "Workarounds").
-fn parse_mysql_statement(parser: &mut Parser, dialect: Dialect) -> Result<Parsed, ParserError> {
-    if let Some(statement) = mysql_statements::parse_routine_or_event(parser)
-        .or_else(|| mysql_statements::parse_set_transaction(parser))
-    {
-        return statement.map(Parsed::MySql);
-    }
-    parser
-        .try_parse(|parser| {
-            let statement = parser.parse_statement()?;
-            expect_end(parser)?;
-            Ok(statement)
-        })
-        .map(Parsed::Sql)
-        .or_else(|error| {
-            mysql_statements::parse_alter_table(parser, dialect)
-                .or_else(|| mysql_statements::parse_start_transaction(parser))
-                .or_else(|| mysql_statements::parse_end_transaction(parser))
-                .or_else(|| mysql_statements::parse_xa(parser))
-                .map_or(Err(error), |statement| statement.map(Parsed::MySql))
-        })
-}
-
-/// Parses the SQLite statement at the position of the parser, up to its `;`
-/// or the end of the text: a `PRAGMA`, `DETACH`, `VACUUM` or `REINDEX`
-/// (`sqlite_statements.rs`), a `REPLACE` read as `INSERT OR REPLACE`, a
-/// `CREATE VIRTUAL TABLE` with any module arguments, else a statement of
-/// `sqlparser`.
-///
-/// Workaround: the statements `sqlparser` does not parse (`docs/DEVELOPER.md`,
-/// section "Workarounds").
-fn parse_sqlite(parser: &mut Parser) -> Result<Parsed, ParserError> {
-    if let Some(statement) = parse_sqlite_statement(parser) {
-        return statement.map(Parsed::Sqlite);
-    }
-    let statement = match parse_replace(parser).or_else(|| parse_virtual_table(parser)) {
-        Some(statement) => statement?,
-        None => parser.parse_statement()?,
-    };
-    expect_end(parser)?;
-    Ok(Parsed::Sql(statement))
-}
-
-/// Parses the DuckDB statement at the position of the parser, up to its `;`
-/// or the end of the text: a statement of `duckdb_statements.rs`, else a
-/// statement of `sqlparser`.
-///
-/// Workaround: the statements `sqlparser` does not parse (`docs/DEVELOPER.md`,
-/// section "Workarounds").
-fn parse_duckdb(parser: &mut Parser) -> Result<Parsed, ParserError> {
-    if let Some(statement) = parse_duckdb_statement(parser) {
-        return statement.map(Parsed::Duckdb);
-    }
-    let statement = parser.parse_statement()?;
-    expect_end(parser)?;
-    Ok(Parsed::Sql(statement))
 }
 
 /// Parses the queries of the text one by one; after a query not understood,

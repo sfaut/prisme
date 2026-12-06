@@ -252,6 +252,61 @@ pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
         .await;
 }
 
+/// The canceller of an engine with cancellation ends the session: a long
+/// statement stops, and the next one fails; ended before its statement,
+/// the session runs it no more. Another engine refuses with `Unsupported`.
+pub async fn terminates_the_session(fixture: &impl Fixture) {
+    fixture
+        .with_source("terminates", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let canceller = session.canceller();
+            if !session.info().capabilities.cancellation {
+                let refused = canceller.terminate().await;
+                assert!(
+                    matches!(refused, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+                session.close().await;
+                return;
+            }
+
+            // During the statement.
+            let stopping = tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                canceller.terminate().await.unwrap();
+            });
+            let started = Instant::now();
+            if let Ok(mut stream) = session.execute(fixture.long_statement()).await {
+                while let Ok(Some(_)) = stream.next_row().await {}
+                stream.discard().await;
+            }
+            stopping.await.unwrap();
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "{}",
+                fixture.name()
+            );
+            assert!(
+                session.execute("SELECT 1").await.is_err(),
+                "{}",
+                fixture.name()
+            );
+            session.close().await;
+
+            // Before the statement.
+            let mut session = open(&target, OpenOptions::default()).await;
+            session.canceller().terminate().await.unwrap();
+            assert!(
+                session.execute(fixture.long_statement()).await.is_err(),
+                "{}",
+                fixture.name()
+            );
+            session.close().await;
+        })
+        .await;
+}
+
 /// The progress reader of an engine with `execution_progress` tells how
 /// far a long statement has gone while it runs (a share from 0 to 1, a
 /// stage, or both), and nothing once it has ended; that of another engine
@@ -370,7 +425,7 @@ pub async fn lists_the_attached_databases(fixture: &impl Fixture) {
     fixture
         .with_source("attached", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            let listed = session.databases().await;
+            let listed = session.attachments().databases().await;
             match &target.settings {
                 Settings::Files(files) if drivers::of(target.engine).capabilities().attachments => {
                     let expected: Vec<AttachedDatabase> = files
@@ -627,15 +682,18 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                 let folder = tempfile::tempdir().unwrap();
                 let database = fixture.new_database(folder.path(), "extra");
                 assert!(matches!(
-                    session.attach(&database).await,
+                    session.attachments().attach(&database).await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 assert!(matches!(
-                    session.detach("extra").await,
+                    session.attachments().detach("extra").await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 assert!(matches!(
-                    session.backup("extra", &database.location).await,
+                    session
+                        .attachments()
+                        .backup("extra", &database.location)
+                        .await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 session.close().await;
@@ -644,7 +702,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
 
             // The main database comes first, under the name its engine gives
             // it: that of the first level of the namespace of the target.
-            let listed = session.databases().await.unwrap();
+            let listed = session.attachments().databases().await.unwrap();
             let main = drivers::of(target.engine).namespace(&target).unwrap();
             assert_eq!(listed[0].alias, main.0[0], "{}", fixture.name());
 
@@ -655,20 +713,24 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             let room = limit.map_or(2, |max| max - attached);
             for index in 0..room {
                 let database = fixture.new_database(folder.path(), &format!("extra{index}"));
-                let state = session.attach(&database).await.unwrap();
+                let state = session.attachments().attach(&database).await.unwrap();
                 assert!(
                     matches!(state.status, DatabaseStatus::Open { .. }),
                     "{}: {state:?}",
                     fixture.name()
                 );
             }
-            let listed = session.databases().await.unwrap();
+            let listed = session.attachments().databases().await.unwrap();
             assert_eq!(listed.len(), attached + room + 1, "{}", fixture.name());
             if limit.is_some() {
                 let over = fixture.new_database(folder.path(), "over");
-                assert!(!opened(session.attach(&over).await), "{}", fixture.name());
+                assert!(
+                    !opened(session.attachments().attach(&over).await),
+                    "{}",
+                    fixture.name()
+                );
             }
-            session.detach("extra0").await.unwrap();
+            session.attachments().detach("extra0").await.unwrap();
 
             for name in &rules.reserved_names {
                 let reserved = FileDatabase {
@@ -676,7 +738,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                     ..fixture.new_database(folder.path(), "reserved")
                 };
                 assert!(
-                    !opened(session.attach(&reserved).await),
+                    !opened(session.attachments().attach(&reserved).await),
                     "{}: {name}",
                     fixture.name()
                 );
@@ -686,7 +748,11 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                     alias: files.databases[1].alias.to_ascii_uppercase(),
                     ..fixture.new_database(folder.path(), "taken")
                 };
-                assert!(!opened(session.attach(&taken).await), "{}", fixture.name());
+                assert!(
+                    !opened(session.attachments().attach(&taken).await),
+                    "{}",
+                    fixture.name()
+                );
             }
             session.close().await;
         })
