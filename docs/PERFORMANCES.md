@@ -2010,3 +2010,93 @@ reports nothing for a `WITHOUT ROWID` table nor for a `DELETE` without
 (`docs/SQL-COMPARISON.md`, section 6), so the counts it would give could be
 false without telling it. The connector reports what `changes()` tells.
 
+
+## 19. Builds and tests: DuckDB compiled once
+
+Measures made on 2026-12-06, to shorten the builds and the tests of the
+backend, which the C++ of DuckDB weighs down.
+
+### 19.1 Question
+
+DuckDB (`libduckdb-sys`, the feature `duckdb` on by default) compiles its
+C++ in the build script of the crate: about half an hour in release. In
+development it seemed compiled again "every time", and `target/` held
+16 GB. Why, and what keeps it compiled once?
+
+### 19.2 Measurement
+
+On the development machine (22 threads, Windows, MSVC), in a target folder
+of its own (`--target-dir target/claude`), each measure with the timings
+report of Cargo (`--timings`):
+
+- cold build of every test binary: `cargo test --workspace --no-run`;
+- incremental build after a change of one file of `crates/connectors`
+  (`touch crates/connectors/src/api.rs`), then of `crates/server`, each
+  twice;
+- run of the tests without the development servers: `cargo test
+  --workspace`, twice, the second one counted;
+- sizes in the target folder.
+
+Reference, Cargo without any `[profile]` section:
+
+| Measure | Value |
+|---|---|
+| Cold build of the test binaries | 439 s, of which 312 s for the build script of `libduckdb-sys` |
+| `liblibduckdb_sys-*.rlib` | 3.15 GB |
+| Objects of DuckDB (`debug/build/libduckdb-sys-*/out`) | 5.8 GB |
+| Target folder | 18 GB (`deps` 9.7 GB, `build` 6.0 GB, `incremental` 2.0 GB) |
+| PDB of each of the five binaries that link DuckDB | 0.73 to 0.95 GB |
+| Incremental build, change in `connectors` | 64 s |
+| Incremental build, change in `server` | 32 to 43 s |
+| Tests | 68 s: `server` 49.5 s, `connectors` 9.3 s, contract suite 5.7 s |
+
+### 19.3 Causes
+
+1. **DuckDB compiled as debug code.** The build script compiles the C++
+   with the settings of the profile of its package (`opt-level`, `debug`),
+   which the crate reads through Cargo (`build_bundled_cc.rs` of
+   `libduckdb-sys`): in the dev and test profiles, without optimization,
+   with debug information, and with DuckDB's own `DEBUG` macro, which turns
+   on its assertions. The library weighs 3 GB, which each of the five
+   binaries that link it reads again at each link (unit tests of
+   `connectors` and `server`, `tests/contract`, `tests/cte`,
+   `tests/mysql`), and DuckDB runs slowly in the tests.
+2. **A second variant according to the packages selected.** The build
+   script depends on `sha2`, `cc`, `tar`, `flate2`... compiled for the
+   host. Cargo compiles a build dependency without debug information, but
+   a crate that is also a normal dependency of the packages selected is
+   compiled once for both, with the debug information of the profile
+   (`crypto-common`, `block-buffer`... in some selections). The
+   fingerprint of the build script then changes with the packages
+   selected: `cargo test --workspace` and `cargo test -p
+   prisme-connectors` each compile all of DuckDB (measured: 9 minutes for
+   the second one, after the first). The unit graph of Cargo shows it
+   (`RUSTC_BOOTSTRAP=1 cargo test -p prisme-connectors -Z unstable-options
+   --unit-graph`): the units of the build script differ by the
+   `debuginfo` of these crates.
+3. **One build per target folder.** A `--target-dir` of its own (a second
+   build beside the running Prisme, a benchmark) compiles DuckDB again,
+   and so does a target folder deleted to free the disk.
+
+### 19.4 DuckDB compiled as in release
+
+`[profile.dev.package.libduckdb-sys]` with `opt-level = 3` and `debug =
+false` (root `Cargo.toml`): the C++ is compiled optimized, without debug
+information nor the `DEBUG` macro, in every profile.
+
+| Measure | Reference | DuckDB as in release |
+|---|---|---|
+| Build script of `libduckdb-sys` (once) | 312 s | 554 s |
+| `liblibduckdb_sys-*.rlib` | 3.15 GB | 1.08 GB |
+| Objects of DuckDB | 5.8 GB | 1.9 GB |
+| Link of a test binary of `connectors` | 35 s | 16 to 18 s |
+| Incremental build, change in `connectors` | 64 s | 28 s |
+| Incremental build, change in `server` | 32 to 43 s | 17 s |
+| Tests of `connectors` | 9.3 s | 3.2 s |
+| Contract suite | 5.7 s | 3.4 s |
+
+The first build is longer, once; every build after it is about twice as
+fast. Optimized, DuckDB runs the query of the tests of the progress of a
+statement in 155 ms instead of seconds: the tests that need a statement
+long enough to be followed count to 400,000,000 (`crates/server`) and
+100,000,000 (`crates/connectors`), about 2.4 s and 0.6 s.
