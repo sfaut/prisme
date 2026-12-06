@@ -2137,3 +2137,34 @@ read by the build script of `libsqlite3-sys`:
 
 The SQLite of the sources and of the internal database allocates faster in
 Prisme too, where several connections run at once.
+
+### 19.6 Debug information: line tables, none for the dependencies
+
+`[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"]
+debug = false` (root `Cargo.toml`): the crates of the workspace keep the
+files and lines of a backtrace, the dependencies have no debug information.
+A dependency then builds the same as a build dependency, so that the build
+script of DuckDB has one fingerprint whatever the packages selected (cause
+2 of section 19.3). Cold builds from an empty target folder, the settings
+of sections 19.4 and 19.5 in both columns:
+
+| Measure | Full debug information | Line tables, none for the dependencies |
+|---|---|---|
+| Cold build of the test binaries | 826 s (DuckDB 682 s) | 745 s (DuckDB 624 s) |
+| Target folder | 9.4 GB (`deps` 5.3 GB, `incremental` 2.0 GB) | 6.3 GB (`deps` 3.3 GB, `incremental` 0.9 GB) |
+| PDB of the five binaries that link DuckDB | 0.24 to 0.46 GB | 0.07 to 0.17 GB |
+| Incremental build, change in `connectors` | 28 s | 19 to 21 s |
+| Incremental build, change in `server` | 17 s | 13 to 15 s |
+| Tests (`cargo test --workspace`, built) | 15 s | 14 s |
+
+Then, one after the other on the same target folder, `cargo test -p
+prisme-connectors --no-run`, `cargo test -p prisme-server --no-run`,
+`cargo build`, `cargo clippy --all-targets`, `cargo check` and `cargo test
+--workspace --no-run`: none compiled the C++ of DuckDB again, where the
+first one compiled it before.
+
+Another variable changes the fingerprints: `RUSTC_BOOTSTRAP`, which
+`proc-macro2` reads in its build script. A command run once with it (to
+reach an unstable option of Cargo, such as `--unit-graph`, or of the test
+harness, such as `--report-time`) compiles the crates again, then again
+without it: such a command goes to a target folder of its own.

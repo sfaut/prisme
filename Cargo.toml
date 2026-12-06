@@ -12,6 +12,18 @@ version = "0.17.0"
 edition = "2024"
 license = "MIT"
 
+# Debug information: line tables for the crates of the workspace (a
+# backtrace gives its files and lines), none for the dependencies. A
+# dependency then builds the same as a build dependency, which Cargo
+# compiles without debug information: the build script of DuckDB keeps the
+# same fingerprint whatever the packages selected (`-p`), instead of a
+# second build of its C++ (docs/PERFORMANCES.md, section 19).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # The C++ of DuckDB is compiled as in release even in the dev and test
 # profiles: `libduckdb-sys` reads the profile of its package (optimization,
 # debug information, and DuckDB's own `DEBUG` macro, which turns on its
