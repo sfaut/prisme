@@ -252,6 +252,61 @@ pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
         .await;
 }
 
+/// The canceller of an engine with cancellation ends the session: a long
+/// statement stops, and the next one fails; ended before its statement,
+/// the session runs it no more. Another engine refuses with `Unsupported`.
+pub async fn terminates_the_session(fixture: &impl Fixture) {
+    fixture
+        .with_source("terminates", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let canceller = session.canceller();
+            if !session.info().capabilities.cancellation {
+                let refused = canceller.terminate().await;
+                assert!(
+                    matches!(refused, Err(ConnectorError::Unsupported(_))),
+                    "{}",
+                    fixture.name()
+                );
+                session.close().await;
+                return;
+            }
+
+            // During the statement.
+            let stopping = tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(500)).await;
+                canceller.terminate().await.unwrap();
+            });
+            let started = Instant::now();
+            if let Ok(mut stream) = session.execute(fixture.long_statement()).await {
+                while let Ok(Some(_)) = stream.next_row().await {}
+                stream.discard().await;
+            }
+            stopping.await.unwrap();
+            assert!(
+                started.elapsed() < Duration::from_secs(10),
+                "{}",
+                fixture.name()
+            );
+            assert!(
+                session.execute("SELECT 1").await.is_err(),
+                "{}",
+                fixture.name()
+            );
+            session.close().await;
+
+            // Before the statement.
+            let mut session = open(&target, OpenOptions::default()).await;
+            session.canceller().terminate().await.unwrap();
+            assert!(
+                session.execute(fixture.long_statement()).await.is_err(),
+                "{}",
+                fixture.name()
+            );
+            session.close().await;
+        })
+        .await;
+}
+
 /// The progress reader of an engine with `execution_progress` tells how
 /// far a long statement has gone while it runs (a share from 0 to 1, a
 /// stage, or both), and nothing once it has ended; that of another engine
