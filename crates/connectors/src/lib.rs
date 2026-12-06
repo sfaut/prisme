@@ -12,7 +12,8 @@
 //! files are reached through the providers of their locations (`location`).
 //! The engines whose driver blocks run each connection on a thread of its
 //! own (`blocking`); the sources held in files share the handling of their
-//! databases (`files`).
+//! databases (`files`), the servers the settings of their connections and
+//! the failures of the network (`server`).
 
 pub mod api;
 pub mod blocking;
@@ -28,6 +29,7 @@ pub mod mysql;
 pub mod number_text;
 pub mod outcome;
 mod secret_mask;
+pub mod server;
 pub mod sql_log;
 pub mod sqlite;
 #[cfg(feature = "test-servers")]

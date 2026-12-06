@@ -1,16 +1,14 @@
 //! MySQL and MariaDB as an engine of Prisme: what they can do, and how a
 //! session opens on a server (`Driver`): the connection, within
-//! `CONNECT_TIMEOUT`, its initialisation queries, then the identity of the
-//! server, whose flavor comes from `SELECT VERSION()`.
-
-use std::time::Duration;
+//! `server::CONNECT_TIMEOUT`, its initialisation queries, then the identity
+//! of the server, whose flavor comes from `SELECT VERSION()`.
 
 use futures_util::future::BoxFuture;
 use mysql_async::Conn;
 use mysql_async::OptsBuilder;
 use mysql_async::prelude::Queryable;
 use prisme_dialects::classify::WriteKind;
-use secrecy::{ExposeSecret, SecretString};
+use secrecy::ExposeSecret;
 
 use super::failure;
 use super::session::{MysqlSession, first_row};
@@ -21,28 +19,8 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
+use crate::server::{self, CONNECT_TIMEOUT, ServerTarget};
 use crate::sql_log;
-
-/// Maximum delay to open a connection to the server.
-pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-
-/// Connection settings for a MySQL or MariaDB server.
-#[derive(Clone)]
-pub struct MysqlTarget {
-    /// Host name or IP address of the server.
-    pub host: String,
-    /// TCP port of the server (usually 3306).
-    pub port: u16,
-    /// Connection account.
-    pub username: String,
-    /// Password of the account, never shown in a log.
-    pub password: SecretString,
-    /// Database selected on connection. Empty string: none.
-    pub database_name: String,
-    /// Queries run when each connection opens, in order
-    /// (`SET NAMES utf8mb4`, `SET SESSION sql_mode = ...`).
-    pub init_statements: Vec<String>,
-}
 
 /// Identity of a server, obtained on connection; the server and the
 /// interface see it as a `SourceInfo` (`driver::source_info`).
@@ -102,7 +80,7 @@ impl Driver for MysqlDriver {
         target: &'a Target,
     ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
         Box::pin(async move {
-            let target = mysql_target(target, &OpenOptions::default())?;
+            let target = ServerTarget::of(target, &OpenOptions::default())?;
             let mut connection = connect(&target).await?;
             let info = server_info(&mut connection).await;
             // The identity is read: a failure to disconnect changes nothing.
@@ -117,7 +95,7 @@ impl Driver for MysqlDriver {
         options: OpenOptions,
     ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
         Box::pin(async move {
-            let target = mysql_target(target, &options)?;
+            let target = ServerTarget::of(target, &options)?;
             let mut connection = connect(&target).await?;
             let info = match server_info(&mut connection).await {
                 Ok(info) => source_info(info),
@@ -193,33 +171,16 @@ pub fn source_info(info: ServerInfo) -> SourceInfo {
     }
 }
 
-/// Settings of a connection to the server of `target`, set by `options`:
-/// the namespace asked instead of the database of the settings, and the
-/// read-only mode after the statements of the target, so that they cannot
+/// Statements run when a connection of `target` opens: those of the
+/// target, then the statement of the read-only mode, so that they cannot
 /// switch it off.
-///
-/// # Errors
-///
-/// Fails for a source held in files.
-fn mysql_target(target: &Target, options: &OpenOptions) -> Result<MysqlTarget, ConnectorError> {
-    let Settings::Server(server) = &target.settings else {
-        return Err(ConnectorError::Unsupported("a source held in files"));
-    };
-    let mut init_statements = target.init_statements.clone();
-    if options.read_only {
-        init_statements.push(READ_ONLY_STATEMENT.to_string());
-    }
-    Ok(MysqlTarget {
-        host: server.host.clone(),
-        port: server.port,
-        username: server.username.clone(),
-        password: server.password.clone(),
-        database_name: options.namespace.as_ref().map_or_else(
-            || server.database_name.clone(),
-            |namespace| namespace.name().to_string(),
-        ),
-        init_statements,
-    })
+fn connection_statements(target: &ServerTarget) -> impl Iterator<Item = &str> {
+    let read_only = target.read_only.then_some(READ_ONLY_STATEMENT);
+    target
+        .init_statements
+        .iter()
+        .map(String::as_str)
+        .chain(read_only)
 }
 
 /// Deduces the server's flavor from the result of `SELECT VERSION()`.
@@ -232,35 +193,37 @@ pub fn detect_flavor(version: &str) -> Flavor {
 }
 
 /// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, then
-/// runs the target's initialisation queries on it, in order.
+/// runs the target's initialisation queries on it, in order, and the
+/// statement of the read-only mode last (`connection_statements`).
 ///
 /// On failure, the message says what is wrong (server unreachable, access
 /// denied, unknown database, initialisation query refused...) and what to
 /// check.
-pub async fn connect(target: &MysqlTarget) -> Result<Conn, ConnectorError> {
-    let database_name = Some(target.database_name.as_str()).filter(|name| !name.is_empty());
+pub async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
+    let settings = &target.settings;
+    let database_name = Some(settings.database_name.as_str()).filter(|name| !name.is_empty());
     let options = OptsBuilder::default()
-        .ip_or_hostname(target.host.as_str())
-        .tcp_port(target.port)
-        .user(Some(target.username.as_str()))
-        .pass(Some(target.password.expose_secret()))
+        .ip_or_hostname(settings.host.as_str())
+        .tcp_port(settings.port)
+        .user(Some(settings.username.as_str()))
+        .pass(Some(settings.password.expose_secret()))
         .db_name(database_name);
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
         Ok(Ok(connection)) => connection,
-        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),
+        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(settings, &error))),
         Err(_) => {
-            return Err(ConnectorError::Connect(failure::timeout(
-                target,
+            return Err(ConnectorError::Connect(server::timeout(
+                settings,
                 CONNECT_TIMEOUT,
             )));
         }
     };
-    for statement in &target.init_statements {
-        let sent = connection.query_drop(statement.as_str());
+    for statement in connection_statements(target) {
+        let sent = connection.query_drop(statement);
         if let Err(error) = sql_log::traced(statement, sent, |_| None).await {
             let _ = connection.disconnect().await;
             return Err(ConnectorError::Init {
-                statement: statement.clone(),
+                statement: statement.to_string(),
                 cause: FailureCause::from(&error),
             });
         }
@@ -315,7 +278,7 @@ fn has_mode(sql_mode: &str, name: &str) -> bool {
 }
 
 /// Connects to the server, reads its identity, then disconnects.
-pub async fn probe(target: &MysqlTarget) -> Result<ServerInfo, ConnectorError> {
+pub async fn probe(target: &ServerTarget) -> Result<ServerInfo, ConnectorError> {
     let mut connection = connect(target).await?;
     let info = server_info(&mut connection).await?;
     connection.disconnect().await?;
@@ -324,6 +287,8 @@ pub async fn probe(target: &MysqlTarget) -> Result<ServerInfo, ConnectorError> {
 
 #[cfg(test)]
 mod tests {
+    use secrecy::SecretString;
+
     use super::*;
     use crate::api::ServerSettings;
 
@@ -399,37 +364,20 @@ mod tests {
 
     #[test]
     fn read_only_comes_last_and_only_when_asked() {
+        let statements = |options| {
+            let target = ServerTarget::of(&target(), &options).unwrap();
+            connection_statements(&target)
+                .map(str::to_string)
+                .collect::<Vec<_>>()
+        };
         let read_only = OpenOptions {
             read_only: true,
             ..OpenOptions::default()
         };
         assert_eq!(
-            mysql_target(&target(), &read_only).unwrap().init_statements,
+            statements(read_only),
             ["SET NAMES utf8mb4", READ_ONLY_STATEMENT]
         );
-        assert_eq!(
-            mysql_target(&target(), &OpenOptions::default())
-                .unwrap()
-                .init_statements,
-            ["SET NAMES utf8mb4"]
-        );
-    }
-
-    #[test]
-    fn opens_on_the_namespace_asked_or_on_the_database_of_the_settings() {
-        let elsewhere = OpenOptions {
-            namespace: Some(Namespace::single("xlist")),
-            ..OpenOptions::default()
-        };
-        assert_eq!(
-            mysql_target(&target(), &elsewhere).unwrap().database_name,
-            "xlist"
-        );
-        assert_eq!(
-            mysql_target(&target(), &OpenOptions::default())
-                .unwrap()
-                .database_name,
-            "shop"
-        );
+        assert_eq!(statements(OpenOptions::default()), ["SET NAMES utf8mb4"]);
     }
 }

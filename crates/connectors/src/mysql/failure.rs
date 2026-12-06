@@ -8,12 +8,9 @@
 //! `FailureCause::from` sorts them by the author of their text
 //! (`crate::failure`).
 
-use std::io::ErrorKind;
-use std::time::Duration;
-
-use super::driver::MysqlTarget;
-use crate::api::ConnectorError;
+use crate::api::{ConnectorError, ServerSettings};
 use crate::failure::{ConnectFailure, FailureCause};
+use crate::server;
 use mysql_async::{DriverError, IoError};
 
 /// MySQL error code: access denied (password, or account unknown for this host).
@@ -67,58 +64,40 @@ impl From<&mysql_async::Error> for FailureCause {
     }
 }
 
-/// Failure when the server `target` does not answer within `timeout`.
-pub fn timeout(target: &MysqlTarget, timeout: Duration) -> ConnectFailure {
-    ConnectFailure::Timeout {
-        address: address(target),
-        seconds: timeout.as_secs(),
-    }
-}
-
-/// Failure of a connection to `target`, reported by the driver.
-pub fn describe(target: &MysqlTarget, error: &mysql_async::Error) -> ConnectFailure {
-    let address = address(target);
+/// Failure of a connection to the server of `settings`, reported by the
+/// driver.
+pub fn describe(settings: &ServerSettings, error: &mysql_async::Error) -> ConnectFailure {
+    let address = settings.address();
     let cause = FailureCause::from(error);
     match error {
-        mysql_async::Error::Io(IoError::Io(io)) => match io.kind() {
-            ErrorKind::ConnectionRefused => ConnectFailure::Refused { address },
-            ErrorKind::TimedOut | ErrorKind::HostUnreachable | ErrorKind::NetworkUnreachable => {
-                ConnectFailure::Unreachable { address }
-            }
-            _ => ConnectFailure::Other { address, cause },
-        },
+        mysql_async::Error::Io(IoError::Io(io)) => server::network_failure(settings, io, cause),
         mysql_async::Error::Server(server) => match server.code {
             ER_ACCESS_DENIED => ConnectFailure::AccessDenied {
-                username: target.username.clone(),
+                username: settings.username.clone(),
                 cause,
             },
             ER_HOST_NOT_PRIVILEGED => ConnectFailure::HostNotAllowed {
-                username: target.username.clone(),
+                username: settings.username.clone(),
                 cause,
             },
             ER_BAD_DB => ConnectFailure::UnknownDatabase {
-                database: target.database_name.clone(),
+                database: settings.database_name.clone(),
                 address,
             },
             ER_DB_ACCESS_DENIED => ConnectFailure::DatabaseAccessDenied {
-                username: target.username.clone(),
-                database: target.database_name.clone(),
+                username: settings.username.clone(),
+                database: settings.database_name.clone(),
             },
             _ => ConnectFailure::ServerRefused { address, cause },
         },
         mysql_async::Error::Driver(DriverError::UnknownAuthPlugin { name }) => {
             ConnectFailure::UnsupportedAuthentication {
-                username: target.username.clone(),
+                username: settings.username.clone(),
                 plugin: name.clone(),
             }
         }
         _ => ConnectFailure::Other { address, cause },
     }
-}
-
-/// Address of the server, as `host:port`.
-fn address(target: &MysqlTarget) -> String {
-    format!("{}:{}", target.host, target.port)
 }
 
 impl From<mysql_async::Error> for ConnectorError {
@@ -131,21 +110,20 @@ impl From<mysql_async::Error> for ConnectorError {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
+    use std::io::{self, ErrorKind};
 
     use mysql_async::ServerError;
     use secrecy::SecretString;
 
     use super::*;
 
-    fn target() -> MysqlTarget {
-        MysqlTarget {
+    fn target() -> ServerSettings {
+        ServerSettings {
             host: "192.168.0.4".to_string(),
             port: 3307,
             username: "root".to_string(),
             password: SecretString::from("x"),
             database_name: "shop".to_string(),
-            init_statements: Vec::new(),
         }
     }
 
@@ -176,7 +154,7 @@ mod tests {
                 address: address.clone()
             }
         );
-        let failure = timeout(&target(), Duration::from_secs(10));
+        let failure = server::timeout(&target(), std::time::Duration::from_secs(10));
         assert_eq!(
             failure,
             ConnectFailure::Timeout {

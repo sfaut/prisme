@@ -38,7 +38,7 @@ impl Fixture for Server {
                     .await;
             }
             test(
-                self.source(&target.database_name),
+                self.source(&target.settings.database_name),
                 Namespace::single(&other),
             )
             .await;

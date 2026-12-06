@@ -13,7 +13,8 @@ use secrecy::SecretString;
 
 use crate::api::{Engine, ServerSettings, Settings, Target};
 use crate::flavor::Flavor;
-use crate::mysql::{Connection, MysqlTarget, connect, execute};
+use crate::mysql::{Connection, connect, execute};
+use crate::server::ServerTarget;
 
 /// A development server of `compose.yaml`.
 #[derive(Debug, Clone, Copy)]
@@ -69,41 +70,32 @@ pub fn of(flavor: Flavor) -> impl Iterator<Item = Server> {
 
 /// Settings of a connection to port 1 of the machine, where no server
 /// listens: for the tests that do not reach a server, or that fail to.
-pub fn unreachable() -> MysqlTarget {
-    MysqlTarget {
-        port: 1,
-        ..SERVERS[0].target("")
-    }
+pub fn unreachable() -> ServerTarget {
+    let mut target = SERVERS[0].target("");
+    target.settings.port = 1;
+    target
 }
 
 impl Server {
     /// Settings of a connection to `database` (empty: none), root account
     /// without a password.
-    pub fn target(&self, database: &str) -> MysqlTarget {
-        MysqlTarget {
+    pub fn target(&self, database: &str) -> ServerTarget {
+        ServerTarget::from(ServerSettings {
             host: "127.0.0.1".to_string(),
             port: self.port,
             username: "root".to_string(),
             password: SecretString::from(""),
             database_name: database.to_string(),
-            init_statements: Vec::new(),
-        }
+        })
     }
 
     /// The source of the server, in the form of the contracts
     /// (`crate::api`), on `database` (empty: none).
     pub fn source(&self, database: &str) -> Target {
-        let target = self.target(database);
         Target {
             engine: Engine::Mysql,
-            settings: Settings::Server(ServerSettings {
-                host: target.host,
-                port: target.port,
-                username: target.username,
-                password: target.password,
-                database_name: target.database_name,
-            }),
-            init_statements: target.init_statements,
+            settings: Settings::Server(self.target(database).settings),
+            init_statements: Vec::new(),
         }
     }
 
@@ -117,7 +109,7 @@ impl Server {
     /// # Panics
     ///
     /// When the server does not answer, with the command that starts it.
-    pub async fn with_database(&self, name: &str, test: impl AsyncFnOnce(MysqlTarget)) {
+    pub async fn with_database(&self, name: &str, test: impl AsyncFnOnce(ServerTarget)) {
         let database = format!("test_{name}");
         eprintln!("{}: database {database}", self.name);
         let mut connection = connect(&self.target("")).await.unwrap_or_else(|error| {

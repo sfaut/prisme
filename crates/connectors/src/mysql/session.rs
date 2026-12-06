@@ -11,7 +11,7 @@ use mysql_async::consts::StatusFlags;
 use mysql_async::prelude::Queryable;
 
 use super::catalog::MysqlCatalog;
-use super::driver::{MysqlTarget, connect};
+use super::driver::connect;
 use super::outcome;
 use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
@@ -21,6 +21,7 @@ use crate::api::{
 };
 use crate::flavor::Flavor;
 use crate::outcome::Notice;
+use crate::server::ServerTarget;
 use crate::sql_log;
 
 /// Session on a MySQL or MariaDB server: one connection.
@@ -28,7 +29,7 @@ pub(super) struct MysqlSession {
     /// Connection to the server.
     pub(super) connection: Conn,
     /// Settings the connection opened with, for the connection of a stop.
-    pub(super) target: MysqlTarget,
+    pub(super) target: ServerTarget,
     /// Identity of the server, read when the session opened.
     pub(super) info: SourceInfo,
 }
@@ -174,7 +175,7 @@ pub async fn in_transaction(connection: &mut Conn, check: bool) -> Result<bool, 
 /// first one is busy reading.
 struct MysqlCanceller {
     /// Settings of the session's connection.
-    target: MysqlTarget,
+    target: ServerTarget,
     /// Id of the session's connection on the server (`Conn::id()`).
     connection_id: u32,
 }
@@ -193,7 +194,7 @@ impl Canceller for MysqlCanceller {
 ///
 /// Goes through a second connection, as the first one is busy with the query.
 /// The interrupted connection stays open and reusable.
-pub async fn kill_query(target: &MysqlTarget, connection_id: u32) -> Result<(), ConnectorError> {
+pub async fn kill_query(target: &ServerTarget, connection_id: u32) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;
     let sql = format!("KILL QUERY {connection_id}");
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
@@ -209,7 +210,7 @@ pub async fn kill_query(target: &MysqlTarget, connection_id: u32) -> Result<(), 
 /// to read than the rows already on their way, which `Conn::disconnect`
 /// reads before closing.
 pub async fn kill_connection(
-    target: &MysqlTarget,
+    target: &ServerTarget,
     connection_id: u32,
 ) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;

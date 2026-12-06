@@ -338,7 +338,7 @@ async fn reads_the_catalog_schema_by_schema() {
         }
         let mariadb = server.flavor == Flavor::MariaDb;
         if mariadb {
-            let sql = format!("ALTER DATABASE `{}` COMMENT 'Catalog'", target.database_name);
+            let sql = format!("ALTER DATABASE `{}` COMMENT 'Catalog'", target.settings.database_name);
             execute(&mut connection, &sql).await.unwrap().discard().await;
         }
 
@@ -348,12 +348,12 @@ async fn reads_the_catalog_schema_by_schema() {
                 // A database has a comment in MariaDB only.
                 let comment = if mariadb { "Catalog" } else { "" };
                 assert!(
-                    schemas.contains(&(target.database_name.clone(), comment.to_string())),
+                    schemas.contains(&(target.settings.database_name.clone(), comment.to_string())),
                     "{}",
                     server.name
                 );
 
-                let objects = catalog::objects(&mut connection, &target.database_name)
+                let objects = catalog::objects(&mut connection, &target.settings.database_name)
                     .await
                     .unwrap();
                 let kinds: Vec<_> = objects
@@ -401,7 +401,7 @@ async fn reads_the_catalog_schema_by_schema() {
                     server.name
                 );
 
-                let details = catalog::details(&mut connection, &target.database_name)
+                let details = catalog::details(&mut connection, &target.settings.database_name)
                     .await
                     .unwrap();
                 let t = details.iter().find(|table| table.table == "t").unwrap();
@@ -419,7 +419,7 @@ async fn reads_the_catalog_schema_by_schema() {
                 assert_eq!(indexes, ["PRIMARY", "fk_p", "idx_label"]);
                 assert_eq!(t.foreign_keys[0].name, "fk_p");
                 // The navigator finds the references of a table by this database.
-                assert_eq!(t.foreign_keys[0].referenced_schema, target.database_name);
+                assert_eq!(t.foreign_keys[0].referenced_schema, target.settings.database_name);
                 assert_eq!(t.foreign_keys[0].referenced_table, "p");
                 assert_eq!(t.foreign_keys[0].referenced_columns, ["id"]);
                 assert_eq!(t.triggers[0].name, "t_bi");
@@ -559,7 +559,7 @@ async fn tells_the_origin_of_the_columns_of_a_result() {
                 let stream = execute(&mut connection, "SELECT id FROM f").await.unwrap();
                 let schema = stream.column_types()[0].origin.clone().unwrap().schema;
                 stream.discard().await;
-                assert_eq!(schema, target.database_name, "{}", server.name);
+                assert_eq!(schema, target.settings.database_name, "{}", server.name);
             })
             .await;
     }
@@ -603,7 +603,7 @@ async fn read_only_session_refuses_writes() {
                     .discard()
                     .await;
 
-                let source = server.source(&target.database_name);
+                let source = server.source(&target.settings.database_name);
                 let read_only = OpenOptions {
                     read_only: true,
                     ..OpenOptions::default()

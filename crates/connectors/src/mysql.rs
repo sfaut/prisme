@@ -26,8 +26,8 @@ mod statement;
 mod values;
 
 pub use driver::{
-    CONNECT_TIMEOUT, DRIVER, MysqlDriver, MysqlTarget, ServerInfo, capabilities, connect,
-    detect_flavor, is_supported, probe, server_info, source_info,
+    DRIVER, MysqlDriver, ServerInfo, capabilities, connect, detect_flavor, is_supported, probe,
+    server_info, source_info,
 };
 pub use session::{
     current_database, in_transaction, kill_connection, kill_query, read_warnings, use_database,
