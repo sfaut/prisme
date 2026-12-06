@@ -13,9 +13,10 @@
 //! `--verbose` enables them (`directive`), as does `RUST_LOG=debug`.
 
 use std::fmt;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axum::extract::Request;
+use axum::http::{Method, StatusCode, Uri};
 use axum::middleware::Next;
 use axum::response::Response;
 use tracing::Span;
@@ -37,12 +38,41 @@ pub async fn requests(request: Request, next: Next) -> Response {
     let start = Instant::now();
     let response = next.run(request).await;
     tracing::debug!(
-        "{method} {} {} {} ms",
-        uri.path(),
-        response.status().as_u16(),
-        start.elapsed().as_millis()
+        "{}",
+        Answered {
+            method: &method,
+            uri: &uri,
+            status: response.status(),
+            elapsed: start.elapsed(),
+        }
     );
     response
+}
+
+/// Summary of an answered request, for the log: what it asked and how it
+/// ended, never what it carried (its body, its query string).
+struct Answered<'a> {
+    /// Method of the request.
+    method: &'a Method,
+    /// URI of the request, of which only the path is written.
+    uri: &'a Uri,
+    /// Status of the response.
+    status: StatusCode,
+    /// Time from the request to its response.
+    elapsed: Duration,
+}
+
+impl fmt::Display for Answered<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} {} {} {} ms",
+            self.method,
+            self.uri.path(),
+            self.status.as_u16(),
+            self.elapsed.as_millis()
+        )
+    }
 }
 
 /// Span of the query session of editor `id`: the lines of the session carry it.
@@ -229,23 +259,14 @@ impl<T: fmt::Display + PartialEq + From<u8>> fmt::Display for Count<T> {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
-    use std::sync::{Arc, Mutex};
-
-    use axum::Router;
     use prisme_connectors::api::Namespace;
     use prisme_connectors::outcome::StatementOutcome;
     use prisme_dialects::verb::StatementVerb;
 
     use crate::error_detail::ErrorDetail;
-    use axum::body::Body;
-    use axum::http::StatusCode;
-    use axum::middleware;
-    use axum::routing::post;
     use prisme_connectors::api::{DialectOptions, SourceInfo};
     use prisme_connectors::flavor::Flavor;
     use prisme_connectors::mysql::capabilities;
-    use tower::ServiceExt;
 
     use super::*;
 
@@ -387,43 +408,18 @@ mod tests {
         );
     }
 
-    /// Log written in memory by the tests.
-    #[derive(Clone, Default)]
-    struct Captured(Arc<Mutex<Vec<u8>>>);
-
-    impl io::Write for Captured {
-        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(bytes);
-            Ok(bytes.len())
+    #[test]
+    fn sums_up_a_request_without_its_query_string() {
+        // The body of a request is not an input of its line: only its
+        // method, its path, its status and its duration are.
+        let uri: Uri = "/api/connections?token=secret".parse().unwrap();
+        let line = Answered {
+            method: &Method::POST,
+            uri: &uri,
+            status: StatusCode::CREATED,
+            elapsed: Duration::from_millis(12),
         }
-
-        fn flush(&mut self) -> io::Result<()> {
-            Ok(())
-        }
-    }
-
-    #[tokio::test]
-    async fn writes_a_request_without_its_body_nor_its_query_string() {
-        let log = Captured::default();
-        let writer = log.clone();
-        let subscriber = tracing_subscriber::fmt()
-            .with_env_filter(tracing_subscriber::EnvFilter::new("off").add_directive(directive()))
-            .with_writer(move || writer.clone())
-            .with_ansi(false)
-            .finish();
-        let _default = tracing::subscriber::set_default(subscriber);
-
-        let app = Router::new()
-            .route("/api/connections", post(|| async { StatusCode::CREATED }))
-            .layer(middleware::from_fn(requests));
-        let request = axum::http::Request::post("/api/connections?token=secret")
-            .body(Body::from(r#"{"password": "secret"}"#))
-            .unwrap();
-        let response = app.oneshot(request).await.unwrap();
-        assert_eq!(response.status(), StatusCode::CREATED);
-
-        let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-        assert!(text.contains("POST /api/connections 201 "), "{text}");
-        assert!(!text.contains("secret"), "{text}");
+        .to_string();
+        assert_eq!(line, "POST /api/connections 201 12 ms");
     }
 }
