@@ -1,16 +1,16 @@
 //! Contract suite of the connectors: the same tests, written once against
 //! the traits of `prisme_connectors::api`, run on every engine. An engine
-//! joins the suite with its `Fixture` (a module of this folder) and a line
-//! of `contract_tests!` below (`docs/DEVELOPER.md`, section "Adding an
-//! engine"). Each capability an engine declares (`Capabilities`) is checked
-//! against what its sessions do, both ways: what it claims works, what it
-//! denies is refused.
+//! joins the suite with its `Fixture` (a module of the folder `contract/`)
+//! and a line of `contract_tests!` below (`docs/DEVELOPER.md`, section
+//! "Adding an engine"). Each capability an engine declares (`Capabilities`)
+//! is checked against what its sessions do, both ways: what it claims works,
+//! what it denies is refused.
 //!
 //! The MySQL and MariaDB tests need the development servers, so they are
-//! ignored by default: `cargo test -p prisme-connectors -- --include-ignored`
-//! after `docker compose up --detach --wait`. The SQLite tests run on files
-//! of a temporary folder, the DuckDB tests too, in a build with the feature
-//! `duckdb`.
+//! ignored by default: `cargo test -p prisme-connectors --test integration
+//! contract:: -- --include-ignored` after `docker compose up --detach
+//! --wait`. The SQLite tests run on files of a temporary folder, the DuckDB
+//! tests too, in a build with the feature `duckdb`.
 
 #[cfg(feature = "duckdb")]
 mod duckdb;

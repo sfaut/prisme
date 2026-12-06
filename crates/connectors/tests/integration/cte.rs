@@ -9,7 +9,8 @@
 //!
 //! The tests of MySQL and MariaDB are ignored by default, as they require
 //! these servers started (`docker compose up --detach --wait`). To run them:
-//! `cargo test -p prisme-connectors --test cte -- --include-ignored`.
+//! `cargo test -p prisme-connectors --test integration cte:: --
+//! --include-ignored`.
 
 use std::path::PathBuf;
 

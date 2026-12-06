@@ -2192,3 +2192,15 @@ with the settings of each profile, are compiled again. The cache holds
 498 MB after these builds. What remains of a hit is the reading of the
 objects and their archive, and the link of the binaries: about 2.5 minutes
 for a whole build, instead of 12 to 13.
+
+### 19.8 One binary of integration tests
+
+The three binaries of integration tests of `crates/connectors`
+(`tests/contract/`, `tests/cte.rs`, `tests/mysql.rs`), each linking the
+whole crate and DuckDB, became the modules of one binary
+(`tests/integration/main.rs`). Incremental build after a change in
+`crates/connectors`, three runs each: 18.9 to 21.3 s with three binaries,
+17.4 to 20.4 s with one, a gain within the variation of the runs; two
+executables and their PDB less in the target folder, about 0.4 GB. The
+gain grows with each new subject of integration tests, which joins the
+binary as a module instead of a binary of its own.

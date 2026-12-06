@@ -42,7 +42,7 @@ Architecture:
 - **Dialect**: `DialectSpec` per dialect, `LexicalRules` read by the splitter and the editor.
 - **Storage**: `engines`, `flavors`, `schemes`; `connections` with the common columns; `connection_servers`, `connection_files`, `connection_probes`.
 - **Interface**: the registry of the flavors (`web/src/api/flavors.ts`, `Record<Flavor, FlavorSpec>`), components that test capabilities, never a flavor; one form per family of settings.
-- **Contract suite** (`crates/connectors/tests/contract/`): generic tests over a `Fixture` per engine.
+- **Contract suite** (`crates/connectors/tests/integration/contract/`): generic tests over a `Fixture` per engine.
 - **Checklists**: `docs/DEVELOPER.md`, sections "Adding an engine" and "Adding a protocol".
 
 ## 0. Measures
