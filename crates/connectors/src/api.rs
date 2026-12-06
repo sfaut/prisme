@@ -429,7 +429,7 @@ pub struct SourceInfo {
 }
 
 /// Database attached to the connection of a session, as the engine lists it
-/// (`Session::databases`).
+/// (`Attachments::databases`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct AttachedDatabase {
@@ -633,33 +633,6 @@ pub trait Session: Send {
     /// only counts: to read before the next statement, which clears them.
     fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>>;
 
-    /// Attaches `database` to the session, for the session only, and tells
-    /// its state: open, or why not. Only for an engine with
-    /// `Capabilities::attachments`.
-    fn attach<'a>(
-        &'a mut self,
-        database: &'a FileDatabase,
-    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>>;
-
-    /// Detaches the database of alias `alias` from the session. Only for an
-    /// engine with `Capabilities::attachments`.
-    fn detach<'a>(&'a mut self, alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>>;
-
-    /// Databases attached to the connection of the session now, the main
-    /// one first, in the order of their attachment, `temp` left out: those
-    /// of its opening and of `attach`, and those of the `ATTACH` written in
-    /// SQL. Only for an engine with `Capabilities::attachments`.
-    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>>;
-
-    /// Copies the database of alias `alias` into a new file at
-    /// `location`, which must not exist (a database in memory saved). Only
-    /// for an engine with `Capabilities::attachments`.
-    fn backup<'a>(
-        &'a mut self,
-        alias: &'a str,
-        location: &'a Location,
-    ) -> BoxFuture<'a, Result<(), ConnectorError>>;
-
     /// Stops the running statement of the session, from another task.
     fn canceller(&self) -> Arc<dyn Canceller>;
 
@@ -670,6 +643,11 @@ pub trait Session: Send {
     /// Reader of the catalog of the source, through the connection of the
     /// session, which it borrows until it is dropped.
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_>;
+
+    /// Databases attached to the session, through its connection, which
+    /// it borrows until it is dropped; `NoAttachments` for an engine
+    /// without `Capabilities::attachments`.
+    fn attachments(&mut self) -> Box<dyn Attachments + '_>;
 
     /// Reader of the files of the allowed folders, through the connection
     /// of the session, which it borrows until it is dropped.
@@ -799,6 +777,65 @@ impl FileFormat {
             "xlsx" => Some(Self::Excel),
             _ => None,
         }
+    }
+}
+
+/// Databases attached to a session, through its connection: those of its
+/// opening, of `attach`, and of the `ATTACH` written in SQL. Only for an
+/// engine with `Capabilities::attachments`.
+pub trait Attachments: Send {
+    /// Attaches `database` to the session, for the session only, and tells
+    /// its state: open, or why not.
+    fn attach<'a>(
+        &'a mut self,
+        database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>>;
+
+    /// Detaches the database of alias `alias` from the session.
+    fn detach<'a>(&'a mut self, alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>>;
+
+    /// Databases attached to the connection of the session now, the main
+    /// one first, in the order of their attachment, `temp` left out.
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>>;
+
+    /// Copies the database of alias `alias` into a new file at
+    /// `location`, which must not exist (a database in memory saved).
+    fn backup<'a>(
+        &'a mut self,
+        alias: &'a str,
+        location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>>;
+}
+
+/// Attachments of an engine that attaches no database (a server, MySQL):
+/// every request is refused.
+pub struct NoAttachments;
+
+/// What the sessions of an engine that attaches no database cannot do.
+const NO_ATTACHMENTS: &str = "attaching databases, on an engine that attaches none,";
+
+impl Attachments for NoAttachments {
+    fn attach<'a>(
+        &'a mut self,
+        _database: &'a FileDatabase,
+    ) -> BoxFuture<'a, Result<DatabaseState, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_ATTACHMENTS)) })
+    }
+
+    fn detach<'a>(&'a mut self, _alias: &'a str) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_ATTACHMENTS)) })
+    }
+
+    fn databases(&mut self) -> BoxFuture<'_, Result<Vec<AttachedDatabase>, ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_ATTACHMENTS)) })
+    }
+
+    fn backup<'a>(
+        &'a mut self,
+        _alias: &'a str,
+        _location: &'a Location,
+    ) -> BoxFuture<'a, Result<(), ConnectorError>> {
+        Box::pin(async { Err(ConnectorError::Unsupported(NO_ATTACHMENTS)) })
     }
 }
 

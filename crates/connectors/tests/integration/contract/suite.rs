@@ -370,7 +370,7 @@ pub async fn lists_the_attached_databases(fixture: &impl Fixture) {
     fixture
         .with_source("attached", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            let listed = session.databases().await;
+            let listed = session.attachments().databases().await;
             match &target.settings {
                 Settings::Files(files) if drivers::of(target.engine).capabilities().attachments => {
                     let expected: Vec<AttachedDatabase> = files
@@ -627,15 +627,18 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                 let folder = tempfile::tempdir().unwrap();
                 let database = fixture.new_database(folder.path(), "extra");
                 assert!(matches!(
-                    session.attach(&database).await,
+                    session.attachments().attach(&database).await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 assert!(matches!(
-                    session.detach("extra").await,
+                    session.attachments().detach("extra").await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 assert!(matches!(
-                    session.backup("extra", &database.location).await,
+                    session
+                        .attachments()
+                        .backup("extra", &database.location)
+                        .await,
                     Err(ConnectorError::Unsupported(_))
                 ));
                 session.close().await;
@@ -644,7 +647,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
 
             // The main database comes first, under the name its engine gives
             // it: that of the first level of the namespace of the target.
-            let listed = session.databases().await.unwrap();
+            let listed = session.attachments().databases().await.unwrap();
             let main = drivers::of(target.engine).namespace(&target).unwrap();
             assert_eq!(listed[0].alias, main.0[0], "{}", fixture.name());
 
@@ -655,20 +658,24 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
             let room = limit.map_or(2, |max| max - attached);
             for index in 0..room {
                 let database = fixture.new_database(folder.path(), &format!("extra{index}"));
-                let state = session.attach(&database).await.unwrap();
+                let state = session.attachments().attach(&database).await.unwrap();
                 assert!(
                     matches!(state.status, DatabaseStatus::Open { .. }),
                     "{}: {state:?}",
                     fixture.name()
                 );
             }
-            let listed = session.databases().await.unwrap();
+            let listed = session.attachments().databases().await.unwrap();
             assert_eq!(listed.len(), attached + room + 1, "{}", fixture.name());
             if limit.is_some() {
                 let over = fixture.new_database(folder.path(), "over");
-                assert!(!opened(session.attach(&over).await), "{}", fixture.name());
+                assert!(
+                    !opened(session.attachments().attach(&over).await),
+                    "{}",
+                    fixture.name()
+                );
             }
-            session.detach("extra0").await.unwrap();
+            session.attachments().detach("extra0").await.unwrap();
 
             for name in &rules.reserved_names {
                 let reserved = FileDatabase {
@@ -676,7 +683,7 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                     ..fixture.new_database(folder.path(), "reserved")
                 };
                 assert!(
-                    !opened(session.attach(&reserved).await),
+                    !opened(session.attachments().attach(&reserved).await),
                     "{}: {name}",
                     fixture.name()
                 );
@@ -686,7 +693,11 @@ pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
                     alias: files.databases[1].alias.to_ascii_uppercase(),
                     ..fixture.new_database(folder.path(), "taken")
                 };
-                assert!(!opened(session.attach(&taken).await), "{}", fixture.name());
+                assert!(
+                    !opened(session.attachments().attach(&taken).await),
+                    "{}",
+                    fixture.name()
+                );
             }
             session.close().await;
         })

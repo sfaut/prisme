@@ -4,7 +4,7 @@
 //! session's connection, which each of its other connections attaches too.
 //!
 //! The session lists the databases of its connection when it opens, then
-//! after each statement that attaches or detaches one (`Session::databases`).
+//! after each statement that attaches or detaches one (`Attachments::databases`).
 //! A database private to its connection (an `ATTACH ':memory:'` written in
 //! SQL) cannot be attached elsewhere: the session then runs its batches in
 //! sequence, on its own connection.

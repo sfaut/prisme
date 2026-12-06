@@ -347,7 +347,11 @@ impl Session<'_> {
         location: &str,
     ) -> Result<(), SessionStopped> {
         let copied = match Location::parse(location) {
-            Ok(location) => connection.backup(alias, &location).await.map(|()| location),
+            Ok(location) => connection
+                .attachments()
+                .backup(alias, &location)
+                .await
+                .map(|()| location),
             Err(error) => Err(ConnectorError::Location(error)),
         };
         match copied {
@@ -392,14 +396,15 @@ impl Session<'_> {
             Err(ConnectionsError::Invalid(detail)) => return self.outbox.error(None, detail).await,
             Err(_) => return self.outbox.error(None, ErrorDetail::Internal).await,
         };
-        match connection.attach(&database).await {
+        let attached = connection.attachments().attach(&database).await;
+        match attached {
             Ok(DatabaseState {
                 status: DatabaseStatus::Open { .. },
                 ..
             }) => {
                 if save && let Err(detail) = self.save_database(&rules, &database).await {
                     // Not saved: the session goes back to its databases.
-                    let _ = connection.detach(&database.alias).await;
+                    let _ = connection.attachments().detach(&database.alias).await;
                     return self.outbox.error(None, detail).await;
                 }
                 self.tell_databases(connection).await
@@ -448,7 +453,8 @@ impl Session<'_> {
         language: Language,
         alias: &str,
     ) -> Result<(), SessionStopped> {
-        match connection.detach(alias).await {
+        let detached = connection.attachments().detach(alias).await;
+        match detached {
             Ok(()) => self.tell_databases(connection).await,
             Err(error) => {
                 let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
@@ -570,7 +576,8 @@ impl Session<'_> {
         if !connection.info().capabilities.attachments {
             return false;
         }
-        match connection.databases().await {
+        let listed = connection.attachments().databases().await;
+        match listed {
             Ok(listed) => self.source.shared.follow(&listed),
             Err(error) => {
                 tracing::warn!("cannot list the attached databases: {error}");

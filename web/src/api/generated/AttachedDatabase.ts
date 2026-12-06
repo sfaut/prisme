@@ -3,7 +3,7 @@ import type { Location } from "./Location";
 
 /**
  * Database attached to the connection of a session, as the engine lists it
- * (`Session::databases`).
+ * (`Attachments::databases`).
  */
 export type AttachedDatabase = {
   /**
