@@ -688,7 +688,7 @@ async fn runs_the_writes_the_settings_allow() {
             result.end["detail"],
             json!({ "code": "write_not_allowed", "kinds": ["delete"] })
         );
-        let result = run_one(&mut socket, "CALL p()", None).await;
+        let result = run_one(&mut socket, "DROP TRIGGER g", None).await;
         assert_eq!(result.end["detail"]["code"], "write_forbidden");
         }).await;
     }
