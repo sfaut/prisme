@@ -1177,6 +1177,7 @@ Most dependencies accept any compatible version (`^` in `web/package.json`, the 
 |---|---|---|
 | Rust (`rust-toolchain.toml`) | `1.99.1` | Every machine and the CI build with the same compiler, `clippy` and `rustfmt`: each Rust version brings new `clippy` lints, which would otherwise break the "no warning" rule on one machine and not on another. |
 | `sqlparser` | `=0.64.0` | `crates/dialects/src/mysql_parser.rs` takes over methods of `MySqlDialect` written for this version, to parse the compound time units of MySQL and MariaDB (`YEAR_MONTH`...). An upgrade compares them first (see its module comment and [V1.md](V1.md), section 3.2). |
+| `duckdb-neo` | `=0.20001.0` | In beta: its interface can change with any version. Its version follows that of DuckDB (0.20001.0 ships DuckDB 2.0.1), which Prisme reviews as a whole, its behaviours measured again (`docs/SQL-COMPARISON.md`, section 7). |
 | `prettier` | `3.10.2` | Exact version, as Prettier recommends: a new version, even a patch, can format differently, and the CI checks the formatting. |
 | `typescript` | `~6.0.0` | TypeScript does not follow semantic versioning: a minor version can add type errors. `typescript-eslint` also requires a version below 6.1. |
 | `oxlint`, `eslint-plugin-oxlint` | `~1.96.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |

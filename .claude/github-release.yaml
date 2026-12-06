@@ -20,6 +20,8 @@ dependencies:                       # one entry per ecosystem and folder
     pinned:                         # exact versions kept while their reason holds
       - name: sqlparser
         reason: "crates/dialects/src/mysql_parser.rs delegates the methods MySqlDialect overrides in this version; on an upgrade, compare them (see its module comment)"
+      - name: duckdb-neo
+        reason: "in beta, at the version of DuckDB that Prisme ships (0.20001.0: DuckDB 2.0.1); reviewed with each version of DuckDB, its behaviours measured again (docs/SQL-COMPARISON.md)"
   - ecosystem: npm
     cwd: web
     outdated: npm outdated
