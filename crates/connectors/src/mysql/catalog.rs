@@ -26,13 +26,13 @@
 use futures_util::future::BoxFuture;
 use mysql_async::prelude::{FromRow, Queryable};
 
-use super::Connection;
 use crate::api::{CatalogReader, ConnectorError, Namespace};
 use crate::catalog::{
     ColumnInfo, ForeignKeyInfo, IndexInfo, NamespaceInfo, ObjectInfo, ObjectKind, TableDetails,
     TableDetailsBuilder, TriggerInfo, indexed_column,
 };
 use crate::sql_log;
+use mysql_async::Conn as Connection;
 
 /// Row of `information_schema.COLUMNS`: table, column, type, nullability,
 /// index, extra information (`auto_increment`...), comment.
