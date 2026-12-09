@@ -75,7 +75,7 @@ import {
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Cell, UserFilter } from '@/api/querySession'
-import { cssPixels } from '@/utils/cssLength'
+import { cssPixels, rootFontPixels } from '@/utils/cssLength'
 import { type ExplorerContent, useExplorerStore } from '@/stores/explorer'
 import { injectEditorId } from '@/components/editor/editorId'
 
@@ -423,8 +423,7 @@ function onResizeStart(event: PointerEvent, column: number): void {
   // width drawn, in pixels too, and the width it reaches converts into `rem`
   // with the root's font size (`docs/DEVELOPER.md`, section "Lengths in pixels").
   const width = handle.parentElement?.getBoundingClientRect().width ?? 0
-  const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  resizing = { column, x: event.clientX, width, rootSize }
+  resizing = { column, x: event.clientX, width, rootSize: rootFontPixels() }
 }
 
 /**

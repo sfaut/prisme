@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { cssPixels } from '../cssLength'
+import { cssPixels, rootFontPixels } from '../cssLength'
 
 afterEach(() => {
   document.documentElement.removeAttribute('style')
+})
+
+describe('rootFontPixels', () => {
+  it('reads the font size of the root', () => {
+    document.documentElement.style.fontSize = '12px'
+    expect(rootFontPixels()).toBe(12)
+  })
 })
 
 describe('cssPixels', () => {
