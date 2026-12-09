@@ -2,7 +2,8 @@
  * Result tabs for the tests of the components that show them: a finished
  * query, with its columns and its rows, as the server saves it.
  */
-import { NO_OUTCOME, NO_PIVOT, savedTab, type QueryTab } from '@/api/querySession'
+import { NO_OUTCOME, NO_PIVOT, type QueryTab } from '@/api/querySession/state'
+import { savedTab } from '@/api/querySession/saved'
 
 /**
  * Finished tab of a query.

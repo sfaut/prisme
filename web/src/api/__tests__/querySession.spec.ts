@@ -1,36 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
 
+import { NO_PIVOT, initialState, schemaChangeSettled } from '../querySession/state'
+import { applyMessage, startRefresh, removeTab, startBatch } from '../querySession/reducer'
+import { awaitingTab, nextReading, savedTab } from '../querySession/saved'
 import {
-  NO_PIVOT,
-  applyMessage,
-  awaitingTab,
   batchProgress,
   executionDuration,
   failed as hasFailed,
   stoppable,
-  parseMessage,
   refreshState,
-  startRefresh,
+  runningStage,
+  tabFraction,
+  tabProgress,
+  transferDuration,
+} from '../querySession/selectors'
+import { parseMessage, sessionUrl, useQuerySession, utf8Length } from '../querySession'
+import {
   formatRowCount,
   droppedNotices,
   formatWarnings,
   insertedIdLabel,
-  initialState,
-  nextReading,
   outcomeSummary,
-  removeTab,
-  runningStage,
-  savedTab,
-  schemaChangeSettled,
-  sessionUrl,
-  startBatch,
-  tabFraction,
-  tabProgress,
-  transferDuration,
-  useQuerySession,
-  utf8Length,
-} from '../querySession'
+} from '../querySession/labels'
 import type { ResultTab } from '../generated/ResultTab'
 import type { ErrorDetail } from '../generated/ErrorDetail'
 import type { OutcomeCounts } from '../generated/OutcomeCounts'

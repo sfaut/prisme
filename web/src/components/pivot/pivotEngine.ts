@@ -23,7 +23,7 @@ import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotForm } from '@/api/generated/PivotForm'
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { PivotTest } from '@/api/generated/PivotTest'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { TOTAL_TEXT } from './pivotLayout'
 import { NULL_TEXT, compareCells } from '@/components/result/resultGrid'

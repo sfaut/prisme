@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import PivotFilterValues from '../PivotFilterValues.vue'
 

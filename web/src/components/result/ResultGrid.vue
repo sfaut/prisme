@@ -74,7 +74,7 @@ import {
 } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell, UserFilter } from '@/api/querySession'
+import type { Cell, UserFilter } from '@/api/querySession/state'
 import { cssPixels, rootFontPixels } from '@/utils/cssLength'
 import { type ExplorerContent, useExplorerStore } from '@/stores/explorer'
 import { injectEditorId } from '@/components/editor/editorId'
@@ -117,7 +117,7 @@ import {
   viewFrame,
 } from './resultGrid'
 import { startingLayout } from './gridDisplay'
-import type { GridLayout } from '@/api/querySession'
+import type { GridLayout } from '@/api/querySession/state'
 import { type ContentKind, detectContent, isWebAddress } from './contentKind'
 import { columnIcon } from './typeIcons'
 import { notify } from '@/components/ui/toasts'

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { mount } from '@vue/test-utils'
 
-import type { UserFilter } from '@/api/querySession'
+import type { UserFilter } from '@/api/querySession/state'
 
 import ResultFilter from '../ResultFilter.vue'
 

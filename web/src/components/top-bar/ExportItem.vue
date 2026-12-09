@@ -22,7 +22,7 @@ import { computed } from 'vue'
 import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportState } from '@/api/generated/ExportState'
 import { describe } from '@/api/messages'
-import { formatRowCount } from '@/api/querySession'
+import { formatRowCount } from '@/api/querySession/labels'
 import { formatBytes, formatDuration } from '@/utils/format'
 import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 

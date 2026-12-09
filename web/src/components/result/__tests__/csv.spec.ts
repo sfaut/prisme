@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { csvBlob, csvCell, csvField, duplicateNames } from '../csv'
 import { emptySelection, selectCell, selectionFrame, viewFrame } from '../resultGrid'

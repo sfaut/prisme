@@ -37,7 +37,7 @@ import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportRequest } from '@/api/generated/ExportRequest'
 import type { FolderUsage } from '@/api/generated/FolderUsage'
 import { describe } from '@/api/messages'
-import { formatRowCount } from '@/api/querySession'
+import { formatRowCount } from '@/api/querySession/labels'
 import { saveUrl } from '@/utils/download'
 import { notify } from '@/components/ui/toasts'
 

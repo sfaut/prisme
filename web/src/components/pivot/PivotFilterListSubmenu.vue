@@ -5,7 +5,7 @@
   applies at once.
 -->
 <script setup lang="ts">
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import PivotFilterValues from './PivotFilterValues.vue'
 

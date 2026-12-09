@@ -8,7 +8,7 @@
   failure.
 -->
 <script setup lang="ts">
-import type { TabProgress } from '@/api/querySession'
+import type { TabProgress } from '@/api/querySession/selectors'
 
 defineProps<{
   /**

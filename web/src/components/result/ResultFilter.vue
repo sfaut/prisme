@@ -8,7 +8,7 @@
 import { Search, X } from '@lucide/vue'
 import { computed, onMounted, useTemplateRef } from 'vue'
 
-import type { UserFilter } from '@/api/querySession'
+import type { UserFilter } from '@/api/querySession/state'
 
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'

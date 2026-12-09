@@ -4,7 +4,7 @@
  */
 
 import { type RequestOptions, request } from './http'
-import type { Cell } from './querySession'
+import type { Cell } from './querySession/state'
 import type { ClosedEditor } from './generated/ClosedEditor'
 import type { Editor } from './generated/Editor'
 import type { EditorDisplay } from './generated/EditorDisplay'

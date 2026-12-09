@@ -23,7 +23,7 @@
  */
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { visitByChunks } from './chunks'
 import { type LiteralOptions, cteLiteral } from './cte'

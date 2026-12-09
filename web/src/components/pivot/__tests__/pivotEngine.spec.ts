@@ -5,7 +5,7 @@ import enginePath from 'virtual:pivot-engine-path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import {
   type PivotArea,

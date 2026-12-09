@@ -4,7 +4,7 @@ import { defineComponent, h } from 'vue'
 
 import { type VueWrapper, mount } from '@vue/test-utils'
 
-import type { TabProgress } from '@/api/querySession'
+import type { TabProgress } from '@/api/querySession/selectors'
 
 import DocumentTab from '../DocumentTab.vue'
 import { useTabDrag } from '../tabDrag'

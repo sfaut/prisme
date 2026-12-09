@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import PivotSections from '../PivotSections.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'

@@ -11,7 +11,7 @@
  */
 
 import type { PivotForm } from '@/api/generated/PivotForm'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import type { PivotColumn, PivotLine, PivotValueTarget } from './pivotEngine'
 import { NULL_TEXT } from '@/components/result/resultGrid'

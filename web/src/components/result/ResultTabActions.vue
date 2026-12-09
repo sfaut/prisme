@@ -17,7 +17,8 @@
 import { Funnel, RefreshCw, RefreshCwOff, Share } from '@lucide/vue'
 import { computed } from 'vue'
 
-import { type QueryTab, type RefreshState, showsGrid } from '@/api/querySession'
+import { type QueryTab } from '@/api/querySession/state'
+import { type RefreshState, showsGrid } from '@/api/querySession/selectors'
 
 import type { MenuGroup } from '@/components/ui/menuItem'
 import UiButton from '@/components/ui/UiButton.vue'

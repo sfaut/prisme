@@ -48,7 +48,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, watch
 import type { AttachedDatabase } from './api/generated/AttachedDatabase'
 import type { Namespace } from './api/generated/Namespace'
 import type { Panels } from './api/generated/Panels'
-import type { SessionStatus } from './api/querySession'
+import type { SessionStatus } from './api/querySession/state'
 
 import { useConnectionsStore } from './stores/connections'
 import { useConsoleStore } from './stores/console'

@@ -88,15 +88,17 @@ import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
 import {
   type BatchProgress,
+  batchProgress,
+  stoppable,
+  refreshState,
+} from '@/api/querySession/selectors'
+import {
   type QueryTab,
   type RunTarget,
   type SessionStatus,
-  batchProgress,
   schemaChangeSettled,
-  stoppable,
-  refreshState,
-  useQuerySession,
-} from '@/api/querySession'
+} from '@/api/querySession/state'
+import { useQuerySession } from '@/api/querySession'
 import { innerLevel } from '@/api/namespaceLevels'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'

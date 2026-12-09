@@ -71,7 +71,7 @@ import {
 } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 import { cssPixels } from '@/utils/cssLength'
 
 import { AGGREGATES, PRECISION_ICONS } from './pivotChoices'

@@ -46,14 +46,9 @@ import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { updateResultPivot } from '@/api/editors'
 import { errorMessage } from '@/api/errorMessage'
-import {
-  type Cell,
-  type QueryResult,
-  type QueryTab,
-  failed,
-  formatRowCount,
-  shownResult,
-} from '@/api/querySession'
+import { type Cell, type QueryResult, type QueryTab } from '@/api/querySession/state'
+import { failed, shownResult } from '@/api/querySession/selectors'
+import { formatRowCount } from '@/api/querySession/labels'
 import { formatDuration } from '@/utils/format'
 
 import { detectContent } from '@/components/result/contentKind'

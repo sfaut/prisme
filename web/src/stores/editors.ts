@@ -18,7 +18,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { clearPending, markPending } from '@/api/sync'
-import type { BatchProgress } from '@/api/querySession'
+import type { BatchProgress } from '@/api/querySession/selectors'
 import { useExplorerStore } from '@/stores/explorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useSettingsStore } from '@/stores/settings'

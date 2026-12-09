@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 
 import type { PivotColumnFilter, PivotFilter, PivotLevel, PivotMeasureFilter } from '../pivotConfig'

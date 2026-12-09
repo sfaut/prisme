@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 
 import { mount } from '@vue/test-utils'
 
-import type { QueryTab, RefreshState } from '@/api/querySession'
+import type { QueryTab } from '@/api/querySession/state'
+import type { RefreshState } from '@/api/querySession/selectors'
 
 import ResultTabActions from '../ResultTabActions.vue'
 import type { MenuGroup } from '@/components/ui/menuItem'
