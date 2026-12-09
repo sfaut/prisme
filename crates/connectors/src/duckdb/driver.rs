@@ -9,7 +9,7 @@ use std::path::Path;
 
 use duckdb_neo::environment::{Environment, StorageLocation};
 
-use super::databases::{literal, main_catalog, open_instance};
+use super::databases::{main_catalog, open_instance};
 use super::instances;
 use super::session::DuckdbConnection;
 use super::values::texts;
@@ -21,6 +21,7 @@ use crate::failure::ConnectFailure;
 use crate::files::{FileEngine, FilesDriver};
 use crate::flavor::Flavor;
 use crate::location::Local;
+use crate::quoting::literal;
 
 /// Driver of DuckDB.
 pub(crate) static DRIVER: DuckdbDriver = FilesDriver::new();

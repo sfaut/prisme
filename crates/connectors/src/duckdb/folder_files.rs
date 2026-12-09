@@ -25,6 +25,7 @@ use super::values::{text, texts};
 use crate::api::{ConnectorError, FileFormat};
 use crate::catalog::ColumnInfo;
 use crate::files::BlockingFiles;
+use crate::quoting::literal;
 
 /// Extension DuckDB needs for a format it does not read by itself.
 struct NeededExtension {
@@ -93,8 +94,8 @@ impl BlockingFiles for DuckdbConnection {
                 "the columns of a database, attached rather than read,",
             ));
         }
-        let path = path.to_string_lossy().replace('\'', "''");
-        let described = texts(&self.connection, &format!("DESCRIBE FROM '{path}'"), &[])?;
+        let path = literal(&path.to_string_lossy());
+        let described = texts(&self.connection, &format!("DESCRIBE FROM {path}"), &[])?;
         Ok(described
             .iter()
             .map(|row| ColumnInfo {

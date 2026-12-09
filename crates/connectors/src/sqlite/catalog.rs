@@ -28,6 +28,7 @@ use crate::catalog::{
     TableDetails, TableDetailsBuilder, TriggerInfo, indexed_column, mark_index_keys,
 };
 use crate::files::BlockingCatalog;
+use crate::quoting::quoted_name;
 use crate::sql_log::{self, traced_blocking};
 use prisme_dialects::sqlite::comments::{object_comment, table_comments};
 
@@ -145,7 +146,7 @@ struct ForeignKeyRow {
 fn row_estimates(connection: &Connection, schema: &str) -> rusqlite::Result<BTreeMap<String, u64>> {
     let exists = format!(
         "SELECT 1 FROM {}.sqlite_schema WHERE type = 'table' AND name = 'sqlite_stat1'",
-        quoted(schema)
+        quoted_name(schema)
     );
     if query(connection, &exists, &[], |_| Ok(()))?.is_empty() {
         return Ok(BTreeMap::new());
@@ -154,7 +155,7 @@ fn row_estimates(connection: &Connection, schema: &str) -> rusqlite::Result<BTre
     let sql = format!(
         "SELECT tbl, MAX(CAST(stat AS INTEGER)) FROM {}.sqlite_stat1 \
          WHERE stat IS NOT NULL GROUP BY tbl",
-        quoted(schema)
+        quoted_name(schema)
     );
     Ok(query(connection, &sql, &[], |row| {
         let rows: i64 = row.get(1)?;
@@ -174,7 +175,7 @@ fn create_texts(
     let sql = format!(
         "SELECT name, sql FROM {}.sqlite_schema \
          WHERE type IN ('table', 'view', 'index') AND sql IS NOT NULL",
-        quoted(schema)
+        quoted_name(schema)
     );
     Ok(
         query(connection, &sql, &[], |row| Ok((row.get(0)?, row.get(1)?)))?
@@ -242,7 +243,7 @@ pub(super) fn details(
     let triggers_sql = format!(
         "SELECT tbl_name, name, sql FROM {}.sqlite_schema \
          WHERE type = 'trigger' ORDER BY tbl_name, name",
-        quoted(schema)
+        quoted_name(schema)
     );
     let triggers = query(connection, &triggers_sql, &[], |row| {
         let sql: String = row.get(2)?;
@@ -407,11 +408,6 @@ fn query<T>(
         let rows = statement.query_map(rusqlite::params_from_iter(parameters), read)?;
         rows.collect()
     })
-}
-
-/// Identifier quoted for SQLite.
-fn quoted(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 /// Timing (`BEFORE`, `AFTER`, `INSTEAD OF`) and event (`INSERT`, `UPDATE`,

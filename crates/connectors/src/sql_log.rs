@@ -18,6 +18,7 @@ use std::future::Future;
 use std::time::{Duration, Instant};
 
 use crate::failure::DriverError;
+use crate::quoting::literal;
 use crate::secret_mask::masked;
 
 /// Target of the trace events, and of the spans that give their context.
@@ -122,7 +123,6 @@ pub(crate) fn traced_blocking<T, E: DriverError>(
 /// server with its parameters apart. A `?` takes the next parameter; a
 /// numbered marker (`?1`, `$1`) the parameter of its number, from 1.
 pub(crate) fn bound(sql: &str, parameters: &[&str]) -> String {
-    let quoted = |parameter: &str| format!("'{}'", parameter.replace('\'', "''"));
     let mut next = parameters.iter();
     let mut text = String::with_capacity(sql.len());
     let mut characters = sql.char_indices().peekable();
@@ -148,7 +148,7 @@ pub(crate) fn bound(sql: &str, parameters: &[&str]) -> String {
                 .and_then(|number| parameters.get(number.checked_sub(1)?))
         };
         match parameter {
-            Some(parameter) => text.push_str(&quoted(parameter)),
+            Some(parameter) => text.push_str(&literal(parameter)),
             None => text.push_str(&sql[start..end]),
         }
     }

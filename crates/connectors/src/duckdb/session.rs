@@ -23,6 +23,7 @@ use crate::api::{ConnectorError, Namespace, ProgressReader, ZonedText};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
+use crate::quoting::quoted_name;
 
 /// A connection of a DuckDB instance.
 pub(crate) struct DuckdbConnection {
@@ -94,15 +95,10 @@ impl BlockingSession for DuckdbConnection {
     }
 
     fn switch_namespace(&mut self, namespace: &Namespace) -> Result<(), ConnectorError> {
-        let path: Vec<String> = namespace.0.iter().map(|name| quoted(name)).collect();
+        let path: Vec<String> = namespace.0.iter().map(|name| quoted_name(name)).collect();
         texts(&self.connection, &format!("USE {}", path.join(".")), &[])?;
         Ok(())
     }
-}
-
-/// `name` between double quotes, those it holds doubled.
-pub(super) fn quoted(name: &str) -> String {
-    format!("\"{}\"", name.replace('"', "\"\""))
 }
 
 impl Interrupt for InterruptHandle {

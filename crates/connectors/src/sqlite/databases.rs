@@ -32,6 +32,7 @@ use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
 use crate::files::{FileDatabases, Planned, Reach};
 use crate::location::Local;
+use crate::quoting::literal;
 use crate::sql_log::{self, traced_blocking};
 
 /// Flags of a connection: read-write, or read-only for a read-only session;
@@ -89,7 +90,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
     let location = &database.database.location;
     let name = file_name(local, schema, key);
     // A literal, which the authorizer reads (`restrict`).
-    let sql = format!("ATTACH '{}' AS ?1", name.replace('\'', "''"));
+    let sql = format!("ATTACH {} AS ?1", literal(&name));
     let attached = traced_blocking(&sql_log::bound(&sql, &[schema]), || {
         connection.execute(&sql, [schema])
     });
