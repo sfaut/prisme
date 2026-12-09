@@ -32,7 +32,12 @@ const LABELS = {
 </script>
 
 <template>
-  <span class="progress-dot" :class="progress" role="img" :aria-label="LABELS[progress]" />
+  <span
+    class="progress-dot rounded-full"
+    :class="progress"
+    role="img"
+    :aria-label="LABELS[progress]"
+  />
 </template>
 
 <style scoped>
@@ -42,7 +47,6 @@ const LABELS = {
   flex: none;
   width: --spacing(3);
   aspect-ratio: 1;
-  border-radius: 50%;
 }
 
 .idle {

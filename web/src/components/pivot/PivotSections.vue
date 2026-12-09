@@ -1106,6 +1106,6 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--tracking-tighter);
 }
 </style>

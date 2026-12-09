@@ -128,7 +128,7 @@ col.duration {
    place, up to half of the cell. */
 .message {
   display: flex;
-  gap: 0.5ch;
+  gap: --spacing(1);
   min-inline-size: 0;
 }
 

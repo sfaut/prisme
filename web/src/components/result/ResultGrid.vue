@@ -1234,7 +1234,7 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--tracking-tighter);
   text-box: trim-both cap alphabetic;
 }
 
