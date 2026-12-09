@@ -923,17 +923,18 @@ pub trait ExtensionReader: Send {
     fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>>;
 }
 
-/// Extensions of an engine that has none (MySQL, SQLite): every request is
-/// refused.
+/// Refusal of the extensions of an engine that has none.
+pub(crate) const NO_EXTENSIONS: ConnectorError =
+    ConnectorError::Unsupported("the extensions, on an engine that has none,");
+
+/// Extensions of a server engine that has none (MySQL): every request is
+/// refused. SQLite, held in files, refuses them through its family
+/// (`BlockingExtensions`).
 pub struct NoExtensions;
 
 impl ExtensionReader for NoExtensions {
     fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "the extensions, on an engine that has none,",
-            ))
-        })
+        Box::pin(async { Err(NO_EXTENSIONS) })
     }
 }
 
