@@ -105,6 +105,7 @@ import { useConnectionsStore } from '@/stores/connections'
 import { useSettingsStore } from '@/stores/settings'
 
 import EditorTransactionBadge from '@/components/editor/EditorTransactionBadge.vue'
+import EditorViewPanel from '@/components/editor/EditorViewPanel.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
@@ -119,7 +120,6 @@ import ResultTab from '@/components/result/ResultTab.vue'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
-import SplitPanel from '@/components/split/SplitPanel.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
@@ -275,16 +275,6 @@ provide(EDITOR_ID, props.editorId)
  * results and the Pivoteur start closed.
  */
 const panels = display.panels
-
-/**
- * Opens or closes a panel of the view, as its splitter asks.
- *
- * @param panel Panel of the view.
- * @param folded Is it closed?
- */
-function setFolded(panel: ViewPanel, folded: boolean): void {
-  panels[panel].open = !folded
-}
 
 /**
  * Id of a panel, unique to the editor: the line that resizes it names it.
@@ -990,15 +980,11 @@ defineExpose({
       banners of the session, then the editor, which takes the remaining
       room. Closed, the editor stays mounted, out of reach.
     -->
-    <split-panel
+    <editor-view-panel
       :id="panelId('editor')"
-      :folded="!panels.editor.open"
+      v-model:open="panels.editor.open"
       :fill="fillPanel === 'editor'"
       min-size="var(--editor-min-height)"
-      hold-min-size
-      folded-size="0px"
-      class="flex flex-col"
-      @update:folded="setFolded('editor', $event)"
     >
       <div
         class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-3 pb-3"
@@ -1103,7 +1089,7 @@ defineExpose({
           class="min-h-0 flex-1"
         />
       </div>
-    </split-panel>
+    </editor-view-panel>
     <!--
       Line between the editor and the results, both open: it resizes the
       results; below their smallest height, they close.
@@ -1118,16 +1104,12 @@ defineExpose({
       Middle panel: the results. Its first line is its header, the bar of
       its tabs, between its title and its buttons.
     -->
-    <split-panel
+    <editor-view-panel
       :id="panelId('results')"
+      v-model:open="panels.results.open"
       v-model:size="panels.results.size"
-      :folded="!panels.results.open"
       :fill="fillPanel === 'results'"
       min-size="var(--results-min-height)"
-      hold-min-size
-      folded-size="0px"
-      class="flex flex-col"
-      @update:folded="setFolded('results', $event)"
     >
       <!--
         The result grid must have a bounded height: otherwise its scroll area
@@ -1221,7 +1203,7 @@ defineExpose({
           />
         </tabs-content>
       </tabs-root>
-    </split-panel>
+    </editor-view-panel>
     <!--
       Line above the Pivoteur, open under another open panel: it resizes the
       Pivoteur; below its smallest height, it closes.
@@ -1237,16 +1219,12 @@ defineExpose({
       mounted and keeps the configuration of each tab; it computes nothing
       and stops its Worker.
     -->
-    <split-panel
+    <editor-view-panel
       :id="panelId('pivot')"
+      v-model:open="panels.pivot.open"
       v-model:size="panels.pivot.size"
-      :folded="!panels.pivot.open"
       :fill="fillPanel === 'pivot'"
       min-size="var(--pivot-min-height)"
-      hold-min-size
-      folded-size="0px"
-      class="flex flex-col"
-      @update:folded="setFolded('pivot', $event)"
     >
       <pivot-panel
         :tab="shownTab"
@@ -1254,7 +1232,7 @@ defineExpose({
         :connection-id="connection.id"
         :editor-id="editorId"
       />
-    </split-panel>
+    </editor-view-panel>
     <!--
       All the panels closed: the height they leave stays free, on the sunken
       background, which tells it from a panel. Always there, without any
