@@ -956,7 +956,7 @@ A connection is split by family of settings (migration `0037_connections_by_fami
 | `connection_probes` | Last successful connection of each connection: flavor, version, date. A connection never connected has no row. |
 | `write_kinds` | Kinds of write that a switch allows (`WriteKind`), `attach` and `maintenance` of SQLite included (migration `0040_write_kinds_sqlite.sql`), `call` for every engine (`0050_write_kinds_call.sql`), those of DuckDB: `file_write`, `extensions`, `persistent_secrets`, `security_settings` (`0051_write_kinds_duckdb.sql`), and `create_schema`, `alter_schema`, `drop_schema`, which replaced its `schemas` (`0055_write_kinds_schemas.sql`, a user who allowed it keeps the three); `user_allowed_writes` holds those a user allows. |
 
-The API sends the settings tagged by their family (`"family": "server"`, `"family": "files"`, see "Testing the API by hand"); `crates/server/src/connections.rs` reads and writes them, and repeats the lengths of the `CHECK`s in its validation.
+The API sends the settings tagged by their family (`"family": "server"`, `"family": "files"`, see "Testing the API by hand"); `crates/server/src/connections/` reads and writes them (`storage.rs`), and repeats the lengths of the `CHECK`s in its validation (`validate.rs`).
 
 ## Comments of the objects
 
@@ -1012,7 +1012,7 @@ Dialect (`crates/dialects`, `crates/splitter`):
 
 Internal database (`crates/server/migrations/`):
 
-11. A migration that inserts its rows into `engines` and `flavors`, and its kinds of write into `write_kinds`. A new family of settings gets its row in `setting_families`, its table `connection_<family>` (each column with its comment, its length and its `CHECK`), its variant of `Settings` (`crates/connectors/src/api.rs`) and its reading and writing in `crates/server/src/connections.rs`.
+11. A migration that inserts its rows into `engines` and `flavors`, and its kinds of write into `write_kinds`. A new family of settings gets its row in `setting_families`, its table `connection_<family>` (each column with its comment, its length and its `CHECK`), its variant of `Settings` (`crates/connectors/src/api.rs`) and its reading and writing in `crates/server/src/connections/` (`model.rs`, `validate.rs`, `storage.rs`, `targets.rs`).
 
 Interface (`web/`), where the compiler names each missing entry (`Record<Flavor, …>`, `Record<Engine, …>`):
 
