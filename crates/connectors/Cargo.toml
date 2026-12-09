@@ -54,9 +54,9 @@ test-servers = []
 axum = "0.8.9"
 # The crate itself, with the development servers for its tests on real servers.
 prisme-connectors = { path = ".", default-features = false, features = ["test-servers"] }
-# Generated TypeScript types formatted (dprint), only in the tests that write them.
 # Temporary folders of the tests of the locations.
 tempfile = "3.27.0"
+# Generated TypeScript types formatted (dprint), only in the tests that write them.
 ts-rs = { version = "12.0.1", features = ["format"] }
 tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "time"] }
 
