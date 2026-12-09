@@ -11,7 +11,8 @@ import { computed, reactive, watch } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 
-import { type PivotFilter, operandCount, operandExample, operandRefusal } from './pivotConfig'
+import { type PivotFilter } from './pivotConfig'
+import { operandCount, operandExample, operandRefusal } from './config/filters'
 import { useSubmenuDrafts } from '@/components/ui/submenuDrafts'
 import UiInput from '@/components/ui/UiInput.vue'
 

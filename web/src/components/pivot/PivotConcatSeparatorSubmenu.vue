@@ -13,7 +13,7 @@
 import { ref, watch } from 'vue'
 
 import { SEPARATORS } from './pivotChoices'
-import { escapeSeparator, separatorLiteral, unescapeSeparator } from './pivotConfig'
+import { escapeSeparator, separatorLiteral, unescapeSeparator } from './config/measures'
 import { MENU_ENTRY } from '@/components/ui/menuItem'
 import { useSubmenuDrafts } from '@/components/ui/submenuDrafts'
 import UiInput from '@/components/ui/UiInput.vue'

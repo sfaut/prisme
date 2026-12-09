@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 
 import PivotLayoutPopover from '../PivotLayoutPopover.vue'
-import { type PivotConfig, type PivotLevel, engineLayout } from '../pivotConfig'
+import { type PivotConfig, type PivotLevel } from '../pivotConfig'
+import { engineLayout } from '../config/engine'
 import UiSelect from '@/components/ui/UiSelect.vue'
 
 /**

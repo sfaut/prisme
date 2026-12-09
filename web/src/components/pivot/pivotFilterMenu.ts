@@ -24,18 +24,19 @@ import {
   type PivotFilter,
   type PivotLevel,
   type PivotMeasureFilter,
-  addsNumbers,
   chosenLevel,
-  elementLabel,
+} from './pivotConfig'
+import {
+  addsNumbers,
   filterable,
   keptPrecision,
-  measureExpression,
   measurePrecision,
-  operandCount,
   precisionChoices,
   summable,
   takesPrecision,
-} from './pivotConfig'
+} from './config/measures'
+import { elementLabel, measureExpression } from './config/labels'
+import { operandCount } from './config/filters'
 import PivotFilterListSubmenu from './PivotFilterListSubmenu.vue'
 import PivotFilterOperandSubmenu from './PivotFilterOperandSubmenu.vue'
 

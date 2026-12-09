@@ -61,27 +61,25 @@ import {
   type DatePrecision,
   type PivotAxis,
   type PivotConfig,
-  activeFilterPlace,
-  elementLabel,
   emptyConfig,
+  fittedConfig,
+  hasTable,
+  isEmptyConfig,
+  shownConfig,
+  storedIndex,
+} from './pivotConfig'
+import { activeFilterPlace } from './config/filters'
+import { elementLabel, zoneLabels } from './config/labels'
+import {
   engineLayout,
   engineOrder,
   engineRequest,
   engineTargets,
-  fittedConfig,
-  hasTable,
-  isEmptyConfig,
   sameOrder,
   sameRequest,
   sameTableLayout,
-  shownConfig,
-  storedIndex,
-  withColumnWidth,
-  withLabelWidth,
-  withLevelSort,
-  withValueSort,
-  zoneLabels,
-} from './pivotConfig'
+} from './config/engine'
+import { withColumnWidth, withLabelWidth, withLevelSort, withValueSort } from './config/layout'
 import {
   type PivotArea,
   type PivotFailure,

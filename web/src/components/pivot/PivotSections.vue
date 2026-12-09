@@ -82,33 +82,34 @@ import {
   type PivotSection,
   type PivotZone,
   type ZonePlace,
+  isHidden,
+  withHidden,
+} from './pivotConfig'
+import {
   addsNumbers,
-  aggregateLabel,
   concatOf,
   defaultAggregate,
-  elementExpression,
-  elementLabel,
   filterable,
-  isHidden,
-  isRefused,
   measurePrecision,
-  placeColumn,
   precisionChoices,
-  removeElement,
   shareOf,
-  sectionWidth,
   summable,
   takesPrecision,
   takesShare,
+} from './config/measures'
+import { aggregateLabel, elementExpression, elementLabel } from './config/labels'
+import { isRefused } from './config/filters'
+import {
+  placeColumn,
+  removeElement,
   withAggregate,
   withConcat,
   withFilter,
-  withHidden,
   withName,
   withPrecision,
   withShare,
-  withSectionWidth,
-} from './pivotConfig'
+} from './config/edits'
+import { sectionWidth, withSectionWidth } from './config/layout'
 import type { PivotMeasure } from './pivotEngine'
 import { filterGroups, operandLine } from './pivotFilterMenu'
 import { concatGroup, shareGroup } from './pivotMenus'
