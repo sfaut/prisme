@@ -64,21 +64,7 @@ impl blocking::Ending for Ending {
 /// together: only their sum is told then.
 pub(super) fn outcome(verb: StatementVerb, ending: Ending) -> StatementOutcome {
     let rows = ending.changes;
-    let counts = match verb {
-        StatementVerb::Insert => OutcomeCounts {
-            inserted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        StatementVerb::Update => OutcomeCounts {
-            matched: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        StatementVerb::Delete => OutcomeCounts {
-            deleted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        _ => OutcomeCounts::default(),
-    };
+    let counts = OutcomeCounts::of_verb(verb, rows);
     let data = matches!(
         verb,
         StatementVerb::Insert

@@ -13,6 +13,7 @@
 //! session asks the connector for them right after the statement, before
 //! the next one clears them (`StatementOutcome::lacks_notices`).
 
+use prisme_dialects::verb::StatementVerb;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -100,4 +101,21 @@ pub struct OutcomeCounts {
     /// Rows the statement skipped, such as the duplicates of an
     /// `INSERT IGNORE`.
     pub ignored: Option<u64>,
+}
+
+impl OutcomeCounts {
+    /// Counts of a statement of verb `verb` whose engine tells only the
+    /// number of rows it wrote, `rows`: the rows inserted by an `INSERT`,
+    /// found by an `UPDATE`, deleted by a `DELETE`. Nothing for another
+    /// verb, whose single number mixes several counts.
+    pub(crate) fn of_verb(verb: StatementVerb, rows: u64) -> Self {
+        let mut counts = Self::default();
+        match verb {
+            StatementVerb::Insert => counts.inserted = Some(rows),
+            StatementVerb::Update => counts.matched = Some(rows),
+            StatementVerb::Delete => counts.deleted = Some(rows),
+            _ => {}
+        }
+        counts
+    }
 }

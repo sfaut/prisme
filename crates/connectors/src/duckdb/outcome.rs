@@ -27,21 +27,9 @@ impl blocking::Ending for Ending {
 /// Outcome of the statement of verb `verb` that ended with `ending`: the
 /// rows changed, counted by what happened to them as the verb tells.
 pub(super) fn outcome(verb: StatementVerb, ending: Ending) -> StatementOutcome {
-    let counts = match (verb, ending.changed) {
-        (StatementVerb::Insert, Some(rows)) => OutcomeCounts {
-            inserted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        (StatementVerb::Update, Some(rows)) => OutcomeCounts {
-            matched: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        (StatementVerb::Delete, Some(rows)) => OutcomeCounts {
-            deleted: Some(rows),
-            ..OutcomeCounts::default()
-        },
-        _ => OutcomeCounts::default(),
-    };
+    let counts = ending.changed.map_or_else(OutcomeCounts::default, |rows| {
+        OutcomeCounts::of_verb(verb, rows)
+    });
     StatementOutcome {
         affected: ending.changed,
         counts,
