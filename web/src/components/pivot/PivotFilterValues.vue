@@ -21,7 +21,7 @@ import {
 } from 'reka-ui'
 import { computed, ref, shallowRef } from 'vue'
 
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 import { cssPixels } from '@/utils/cssLength'
 
 import { NULL_TEXT } from '@/components/result/resultGrid'

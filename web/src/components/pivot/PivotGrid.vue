@@ -51,7 +51,7 @@ import { cssPixels } from '@/utils/cssLength'
 
 import type { PivotTableWindow } from './pivotClient'
 import type { PivotAxis } from './pivotConfig'
-import { sameTarget } from './pivotConfig'
+import { sameTarget } from './config/layout'
 import type {
   PivotArea,
   PivotLayout,

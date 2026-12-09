@@ -46,15 +46,10 @@ import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { updateResultPivot } from '@/api/editors'
 import { errorMessage } from '@/api/errorMessage'
-import {
-  type Cell,
-  type QueryResult,
-  type QueryTab,
-  failed,
-  formatDuration,
-  formatRowCount,
-  shownResult,
-} from '@/api/querySession'
+import { type Cell, type QueryResult, type QueryTab } from '@/api/querySession/state'
+import { failed, shownResult } from '@/api/querySession/selectors'
+import { formatRowCount } from '@/api/querySession/labels'
+import { formatDuration } from '@/utils/format'
 
 import { detectContent } from '@/components/result/contentKind'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
@@ -66,27 +61,25 @@ import {
   type DatePrecision,
   type PivotAxis,
   type PivotConfig,
-  activeFilterPlace,
-  elementLabel,
   emptyConfig,
+  fittedConfig,
+  hasTable,
+  isEmptyConfig,
+  shownConfig,
+  storedIndex,
+} from './pivotConfig'
+import { activeFilterPlace } from './config/filters'
+import { elementLabel, zoneLabels } from './config/labels'
+import {
   engineLayout,
   engineOrder,
   engineRequest,
   engineTargets,
-  fittedConfig,
-  hasTable,
-  isEmptyConfig,
   sameOrder,
   sameRequest,
   sameTableLayout,
-  shownConfig,
-  storedIndex,
-  withColumnWidth,
-  withLabelWidth,
-  withLevelSort,
-  withValueSort,
-  zoneLabels,
-} from './pivotConfig'
+} from './config/engine'
+import { withColumnWidth, withLabelWidth, withLevelSort, withValueSort } from './config/layout'
 import {
   type PivotArea,
   type PivotFailure,

@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import { TabsList, TabsRoot } from 'reka-ui'
 import { defineComponent, h } from 'vue'
 
-import type { QueryTab } from '@/api/querySession'
+import type { QueryTab } from '@/api/querySession/state'
 
 import ResultTab from '../ResultTab.vue'
 import { useTabDrag } from '@/components/tab/tabDrag'

@@ -66,7 +66,7 @@ impl From<&mysql_async::Error> for FailureCause {
 
 /// Failure of a connection to the server of `settings`, reported by the
 /// driver.
-pub fn describe(settings: &ServerSettings, error: &mysql_async::Error) -> ConnectFailure {
+pub(super) fn describe(settings: &ServerSettings, error: &mysql_async::Error) -> ConnectFailure {
     let address = settings.address();
     let cause = FailureCause::from(error);
     match error {

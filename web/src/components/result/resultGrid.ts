@@ -12,7 +12,7 @@
  */
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell, UserFilter } from '@/api/querySession'
+import type { Cell, UserFilter } from '@/api/querySession/state'
 
 import type { DataCell } from '@/components/explorer/dataFormat'
 

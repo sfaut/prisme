@@ -12,7 +12,7 @@
  */
 import { saveResultGrid } from '@/api/editors'
 import type { GridDisplay } from '@/api/generated/GridDisplay'
-import type { GridLayout, QueryTab } from '@/api/querySession'
+import type { GridLayout, QueryTab } from '@/api/querySession/state'
 import { deferredSave } from '@/utils/deferredSave'
 
 import type { SortState } from './resultGrid'

@@ -60,7 +60,7 @@ import { type Component, computed } from 'vue'
 
 import type { FileFormat } from '@/api/generated/FileFormat'
 import { LEVEL_NAMES } from '@/api/namespaceLevels'
-import type { SessionStatus } from '@/api/querySession'
+import type { SessionStatus } from '@/api/querySession/state'
 
 import type { EntryKind, NavigatorNode } from './navigatorNodes'
 import type { TableSort } from '@/stores/navigator'

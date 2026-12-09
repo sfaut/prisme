@@ -18,7 +18,7 @@
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { writeByChunks } from './chunks'
 import { type GridFrame, frameCell } from './resultGrid'

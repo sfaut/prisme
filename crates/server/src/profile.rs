@@ -12,12 +12,12 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Longest first or last name, in characters: the database checks the same limit (`length()` counts characters).
-pub const NAME_MAX_CHARS: usize = 100;
+pub(crate) const NAME_MAX_CHARS: usize = 100;
 
 /// Profile of a user, as returned by the API.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct Profile {
+pub(crate) struct Profile {
     /// Email address, read only here.
     pub email: String,
     /// First name, empty until the user fills it in.
@@ -29,7 +29,7 @@ pub struct Profile {
 /// Change of the profile requested by the user.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct ProfileUpdate {
+pub(crate) struct ProfileUpdate {
     /// New first name, trimmed, at most `NAME_MAX_CHARS` characters.
     pub first_name: String,
     /// New last name, trimmed, at most `NAME_MAX_CHARS` characters.
@@ -38,7 +38,7 @@ pub struct ProfileUpdate {
 
 /// Errors of profile management.
 #[derive(Debug, thiserror::Error)]
-pub enum ProfileError {
+pub(crate) enum ProfileError {
     /// Name too long.
     #[error("{field}: at most {max} characters", max = NAME_MAX_CHARS)]
     NameTooLong {
@@ -59,7 +59,7 @@ pub enum ProfileError {
 ///
 /// Returns `ProfileError::NameTooLong` if a name exceeds `NAME_MAX_CHARS`
 /// characters.
-pub fn check_update(update: &ProfileUpdate) -> Result<(String, String), ProfileError> {
+pub(crate) fn check_update(update: &ProfileUpdate) -> Result<(String, String), ProfileError> {
     let first_name = update.first_name.trim();
     let last_name = update.last_name.trim();
     for (field, name) in [(Field::FirstName, first_name), (Field::LastName, last_name)] {
@@ -75,7 +75,7 @@ pub fn check_update(update: &ProfileUpdate) -> Result<(String, String), ProfileE
 }
 
 /// Reads the profile of user `user_id`.
-pub fn load(db: &Connection, user_id: i64) -> Result<Profile, ProfileError> {
+pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Profile, ProfileError> {
     let profile = db.query_row(
         "SELECT email, first_name, last_name FROM users WHERE id = ?1",
         params![user_id],
@@ -91,7 +91,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<Profile, ProfileError> {
 }
 
 /// Changes the profile of user `user_id` and returns the updated profile.
-pub fn update(
+pub(crate) fn update(
     db: &Connection,
     user_id: i64,
     update: &ProfileUpdate,

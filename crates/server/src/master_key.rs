@@ -18,14 +18,14 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use secrecy::{ExposeSecret, SecretSlice, SecretString};
 
 /// Name of the key file in the data folder.
-pub const FILE_NAME: &str = "prisme.key";
+pub(crate) const FILE_NAME: &str = "prisme.key";
 
 /// Length of the key in bytes (AES-256).
 const KEY_LENGTH: usize = 32;
 
 /// Errors reading or creating the master key.
 #[derive(Debug, thiserror::Error)]
-pub enum MasterKeyError {
+pub(crate) enum MasterKeyError {
     /// The key file is unreadable or cannot be created.
     #[error("key file {path}: {source}")]
     Io { path: String, source: io::Error },
@@ -40,18 +40,18 @@ pub enum MasterKeyError {
 }
 
 /// Master key in memory, wiped when dropped and never shown in a log.
-pub struct MasterKey(SecretSlice<u8>);
+pub(crate) struct MasterKey(SecretSlice<u8>);
 
 impl MasterKey {
     /// Builds the AES-256-GCM cipher associated with the key.
-    pub fn cipher(&self) -> Aes256Gcm {
+    pub(crate) fn cipher(&self) -> Aes256Gcm {
         // The length is checked when MasterKey is built: failure is impossible.
         Aes256Gcm::new_from_slice(self.0.expose_secret())
             .expect("the key length is checked when MasterKey is built")
     }
 
     /// Generates a new random key, without saving it.
-    pub fn generate() -> Self {
+    pub(crate) fn generate() -> Self {
         let key = Key::<Aes256Gcm>::generate();
         Self(SecretSlice::from(key.to_vec()))
     }
@@ -61,7 +61,7 @@ impl MasterKey {
 ///
 /// An existing but invalid file produces an error: it is never overwritten,
 /// as the secrets already encrypted would become unreadable.
-pub fn load_or_create(path: &Path) -> Result<MasterKey, MasterKeyError> {
+pub(crate) fn load_or_create(path: &Path) -> Result<MasterKey, MasterKeyError> {
     match std::fs::read_to_string(path) {
         Ok(text) => decode(path, SecretString::from(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => create(path),

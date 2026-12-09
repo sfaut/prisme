@@ -4,7 +4,7 @@ import { type VueWrapper, flushPromises, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import type { PivotColumnFilter, PivotFilter, PivotMeasureFilter } from '../pivotConfig'
 import PivotFilterListSubmenu from '../PivotFilterListSubmenu.vue'

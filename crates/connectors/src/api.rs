@@ -24,6 +24,11 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 pub use prisme_dialects::DialectOptions;
+
+/// Files a restricted session reaches, also checked by the server for the
+/// files of the navigator.
+pub use crate::files::Reach;
+use prisme_dialects::Dialect;
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::verb::StatementVerb;
 use secrecy::SecretString;
@@ -77,6 +82,17 @@ impl Engine {
     /// Engine of the key `key`, as the internal database stores it.
     pub fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|engine| engine.key() == key)
+    }
+
+    /// Dialect that every flavor of the engine reads, for the statements
+    /// of its connections: MySQL's also serves MariaDB, which shares the
+    /// syntax of the settings.
+    pub fn dialect(self) -> Dialect {
+        match self {
+            Self::Mysql => Dialect::MySql,
+            Self::Sqlite => Dialect::Sqlite,
+            Self::Duckdb => Dialect::Duckdb,
+        }
     }
 }
 
@@ -919,23 +935,35 @@ pub trait ExtensionReader: Send {
     fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>>;
 }
 
-/// Extensions of an engine that has none (MySQL, SQLite): every request is
-/// refused.
+/// Refusal of the extensions of an engine that has none.
+pub(crate) const NO_EXTENSIONS: ConnectorError =
+    ConnectorError::Unsupported("the extensions, on an engine that has none,");
+
+/// Extensions of a server engine that has none (MySQL): every request is
+/// refused. SQLite, held in files, refuses them through its family
+/// (`BlockingExtensions`).
 pub struct NoExtensions;
 
 impl ExtensionReader for NoExtensions {
     fn list(&mut self) -> BoxFuture<'_, Result<Vec<ExtensionInfo>, ConnectorError>> {
-        Box::pin(async {
-            Err(ConnectorError::Unsupported(
-                "the extensions, on an engine that has none,",
-            ))
-        })
+        Box::pin(async { Err(NO_EXTENSIONS) })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gives_each_engine_the_dialect_of_its_first_flavor() {
+        for flavor in Flavor::ALL
+            .into_iter()
+            .filter(|flavor| *flavor != Flavor::MariaDb)
+        {
+            assert_eq!(flavor.engine().dialect(), flavor.dialect());
+        }
+        assert_eq!(Flavor::MariaDb.engine().dialect(), Dialect::MySql);
+    }
 
     #[test]
     fn tells_the_format_of_a_file_its_engine_reads() {

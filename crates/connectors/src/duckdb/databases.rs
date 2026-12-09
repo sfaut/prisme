@@ -21,12 +21,13 @@ use duckdb_neo::environment::{Environment, StorageLocation};
 use duckdb_neo::instance::{AttachBuilder, Instance, InstanceBuilder};
 
 use super::failure::cause;
-use super::session::{DuckdbConnection, quoted};
+use super::session::DuckdbConnection;
 use super::values::texts;
 use crate::api::{ConnectorError, DatabaseStatus, FileDatabase, FilesAccess};
 use crate::failure::ConnectFailure;
 use crate::files::{FileDatabases, Planned};
 use crate::location::{Local, Location, Scheme};
+use crate::quoting::{literal, quoted_name};
 
 /// Name of the main database in memory, as DuckDB names it.
 pub(super) const MEMORY: &str = "memory";
@@ -166,11 +167,6 @@ pub(super) fn open_instance(
     Ok(instance)
 }
 
-/// A text as a literal of DuckDB, between single quotes.
-pub(super) fn literal(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "''"))
-}
-
 impl DuckdbConnection {
     /// State of the open database `name`: its size, and whether it is
     /// read-only.
@@ -233,7 +229,7 @@ impl DuckdbConnection {
         };
         texts(
             &self.connection,
-            &format!("ATTACH {source} AS {}{options}", quoted(name)),
+            &format!("ATTACH {source} AS {}{options}", quoted_name(name)),
             &[],
         )?;
         Ok(())
@@ -362,7 +358,11 @@ impl FileDatabases for DuckdbConnection {
     }
 
     fn detach(&self, name: &str) -> Result<(), ConnectorError> {
-        texts(&self.connection, &format!("DETACH {}", quoted(name)), &[])?;
+        texts(
+            &self.connection,
+            &format!("DETACH {}", quoted_name(name)),
+            &[],
+        )?;
         Ok(())
     }
 
@@ -378,18 +378,22 @@ impl FileDatabases for DuckdbConnection {
                 &format!(
                     "ATTACH {} AS {}",
                     literal(&path.to_string_lossy()),
-                    quoted(&target)
+                    quoted_name(&target)
                 ),
                 &[],
             )?;
             let copied = texts(
                 &self.connection,
-                &format!("COPY FROM DATABASE {} TO {}", quoted(name), quoted(&target)),
+                &format!(
+                    "COPY FROM DATABASE {} TO {}",
+                    quoted_name(name),
+                    quoted_name(&target)
+                ),
                 &[],
             );
             let detached = texts(
                 &self.connection,
-                &format!("DETACH {}", quoted(&target)),
+                &format!("DETACH {}", quoted_name(&target)),
                 &[],
             );
             copied?;

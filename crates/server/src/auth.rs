@@ -15,7 +15,7 @@ use axum::http::request::Parts;
 use crate::api::AppState;
 
 /// User on whose behalf the request runs.
-pub struct CurrentUser {
+pub(crate) struct CurrentUser {
     /// Id in the `users` table.
     pub id: i64,
 }

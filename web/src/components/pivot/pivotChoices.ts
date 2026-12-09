@@ -49,7 +49,8 @@ import type { Component } from 'vue'
 
 import type { PivotShare } from '@/api/generated/PivotShare'
 
-import type { PivotCondition, PrecisionLabel } from './pivotConfig'
+import type { PivotCondition } from './pivotConfig'
+import type { PrecisionLabel } from './config/measures'
 import type { PivotMeasure } from './pivotEngine'
 
 /**

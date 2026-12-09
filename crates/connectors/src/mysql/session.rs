@@ -117,7 +117,9 @@ impl Session for MysqlSession {
 /// Current database on an open connection (`SELECT DATABASE()`), `None` if none.
 ///
 /// It changes with `USE`, or with the database chosen in the saved connection.
-pub async fn current_database(connection: &mut Conn) -> Result<Option<String>, ConnectorError> {
+pub(super) async fn current_database(
+    connection: &mut Conn,
+) -> Result<Option<String>, ConnectorError> {
     let sql = "SELECT DATABASE()";
     let database: Option<Option<String>> =
         sql_log::traced(sql, connection.query_first(sql), first_row).await?;
@@ -128,7 +130,7 @@ pub async fn current_database(connection: &mut Conn) -> Result<Option<String>, C
 /// (`SHOW WARNINGS`), which its OK packet only counts: to read before the
 /// next statement, which clears them. The server keeps `max_error_count`
 /// of them (64 by default).
-pub async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, ConnectorError> {
+pub(super) async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, ConnectorError> {
     let sql = "SHOW WARNINGS";
     let rows: Vec<(String, u32, String)> =
         sql_log::traced(sql, connection.query(sql), |rows: &Vec<_>| {
@@ -143,7 +145,10 @@ pub async fn read_warnings(connection: &mut Conn) -> Result<Vec<Notice>, Connect
 
 /// Changes the current database (`USE`), for example so that an extra
 /// connection takes the database chosen in the session.
-pub async fn use_database(connection: &mut Conn, database: &str) -> Result<(), ConnectorError> {
+pub(super) async fn use_database(
+    connection: &mut Conn,
+    database: &str,
+) -> Result<(), ConnectorError> {
     let sql = format!("USE `{}`", database.replace('`', "``"));
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
     Ok(())
@@ -161,7 +166,10 @@ pub async fn use_database(connection: &mut Conn, database: &str) -> Result<(), C
 /// # Errors
 ///
 /// Fails if the connection is lost: the server closed it, or the network.
-pub async fn in_transaction(connection: &mut Conn, check: bool) -> Result<bool, ConnectorError> {
+pub(super) async fn in_transaction(
+    connection: &mut Conn,
+    check: bool,
+) -> Result<bool, ConnectorError> {
     if check || connection.last_ok_packet().is_none() {
         connection.ping().await?;
     }
@@ -194,12 +202,11 @@ impl Canceller for MysqlCanceller {
 ///
 /// Goes through a second connection, as the first one is busy with the query.
 /// The interrupted connection stays open and reusable.
-pub async fn kill_query(target: &ServerTarget, connection_id: u32) -> Result<(), ConnectorError> {
-    let mut connection = connect(target).await?;
-    let sql = format!("KILL QUERY {connection_id}");
-    sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
-    connection.disconnect().await?;
-    Ok(())
+pub(super) async fn kill_query(
+    target: &ServerTarget,
+    connection_id: u32,
+) -> Result<(), ConnectorError> {
+    kill(target, "QUERY", connection_id).await
 }
 
 /// Closes connection `connection_id` (`Conn::id()`) on the server, which
@@ -209,12 +216,18 @@ pub async fn kill_query(target: &ServerTarget, connection_id: u32) -> Result<(),
 /// stops it all the same: the connection is gone. Its owner has nothing more
 /// to read than the rows already on their way, which `Conn::disconnect`
 /// reads before closing.
-pub async fn kill_connection(
+pub(super) async fn kill_connection(
     target: &ServerTarget,
     connection_id: u32,
 ) -> Result<(), ConnectorError> {
+    kill(target, "CONNECTION", connection_id).await
+}
+
+/// Runs `KILL <what> <connection_id>` (`QUERY` or `CONNECTION`) on a
+/// connection of its own to the server of `target`, then closes it.
+async fn kill(target: &ServerTarget, what: &str, connection_id: u32) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;
-    let sql = format!("KILL CONNECTION {connection_id}");
+    let sql = format!("KILL {what} {connection_id}");
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
     connection.disconnect().await?;
     Ok(())

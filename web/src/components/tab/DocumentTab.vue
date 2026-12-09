@@ -37,7 +37,7 @@ import { X } from '@lucide/vue'
 import { TabsTrigger } from 'reka-ui'
 import { computed } from 'vue'
 
-import type { TabProgress } from '@/api/querySession'
+import type { TabProgress } from '@/api/querySession/selectors'
 
 import type { TabDrag } from './tabDrag'
 import UiButton from '@/components/ui/UiButton.vue'

@@ -16,7 +16,8 @@
 <script setup lang="ts">
 import { Pin, Square } from '@lucide/vue'
 
-import { type QueryTab, tabFraction, tabProgress } from '@/api/querySession'
+import { type QueryTab } from '@/api/querySession/state'
+import { tabFraction, tabProgress } from '@/api/querySession/selectors'
 
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'

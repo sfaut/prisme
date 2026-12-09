@@ -10,7 +10,7 @@ use prisme_connectors::test_servers::{SERVERS, Server};
 use super::suite::Fixture;
 
 /// The six development servers.
-pub fn fixtures() -> impl Iterator<Item = Server> {
+pub(super) fn fixtures() -> impl Iterator<Item = Server> {
     SERVERS.into_iter()
 }
 

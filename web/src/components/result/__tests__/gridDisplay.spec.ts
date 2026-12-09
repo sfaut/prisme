@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { type GridLayout, type QueryTab, NO_FILTER } from '@/api/querySession'
+import { type GridLayout, type QueryTab, NO_FILTER } from '@/api/querySession/state'
 
 import { gridDocument, startingLayout } from '../gridDisplay'
 

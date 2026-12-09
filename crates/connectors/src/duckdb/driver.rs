@@ -9,7 +9,7 @@ use std::path::Path;
 
 use duckdb_neo::environment::{Environment, StorageLocation};
 
-use super::databases::{literal, main_catalog, open_instance};
+use super::databases::{main_catalog, open_instance};
 use super::instances;
 use super::session::DuckdbConnection;
 use super::values::texts;
@@ -21,12 +21,13 @@ use crate::failure::ConnectFailure;
 use crate::files::{FileEngine, FilesDriver};
 use crate::flavor::Flavor;
 use crate::location::Local;
+use crate::quoting::literal;
 
 /// Driver of DuckDB.
-pub static DRIVER: DuckdbDriver = FilesDriver::new();
+pub(crate) static DRIVER: DuckdbDriver = FilesDriver::new();
 
 /// Driver of DuckDB, embedded in Prisme.
-pub type DuckdbDriver = FilesDriver<DuckdbFiles>;
+pub(super) type DuckdbDriver = FilesDriver<DuckdbFiles>;
 
 /// Schema a catalog of DuckDB opens on.
 const MAIN_SCHEMA: &str = "main";
@@ -40,7 +41,7 @@ const DIALECT_OPTIONS: DialectOptions = DialectOptions {
 };
 
 /// DuckDB, an engine of the family held in files.
-pub struct DuckdbFiles;
+pub(crate) struct DuckdbFiles;
 
 impl FileEngine for DuckdbFiles {
     type Connection = DuckdbConnection;

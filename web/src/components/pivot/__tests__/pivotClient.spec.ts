@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import enginePath from 'virtual:pivot-engine-path'
 import { beforeAll, describe, expect, it } from 'vitest'
 
-import { NO_OUTCOME, type Cell, type QueryResult } from '@/api/querySession'
+import { NO_OUTCOME, type Cell, type QueryResult } from '@/api/querySession/state'
 
 import { BLOCK_ROWS, PivotClient, type PivotWorkerPort } from '../pivotClient'
 import {

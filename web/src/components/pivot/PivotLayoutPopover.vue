@@ -16,17 +16,16 @@ import { computed } from 'vue'
 import type { PivotForm } from '@/api/generated/PivotForm'
 import { cssPixels } from '@/utils/cssLength'
 
+import { type PivotAxis, type PivotConfig } from './pivotConfig'
 import {
-  type PivotAxis,
-  type PivotConfig,
   hasGrandTotal,
   withAllSubtotals,
   withForm,
   withGrandTotal,
   withRepeatedLabels,
   withSubtotal,
-  zoneLabels,
-} from './pivotConfig'
+} from './config/layout'
+import { zoneLabels } from './config/labels'
 import { MENU_PANEL } from '@/components/ui/menuItem'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'

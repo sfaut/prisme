@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import type { PivotColumn, PivotLine } from '../pivotEngine'
 import {

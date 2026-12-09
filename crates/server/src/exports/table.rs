@@ -17,7 +17,7 @@ const COLUMNS: &str = "id, name, connection_name, sql, state, row_count, byte_co
      expected_rows, created_at, ended_at, error";
 
 /// Export to save, as it starts.
-pub struct NewExport<'a> {
+pub(super) struct NewExport<'a> {
     /// Name of the connection.
     pub connection_name: &'a str,
     /// Name of the file offered on download.
@@ -31,7 +31,7 @@ pub struct NewExport<'a> {
 /// Saves a running export of `user_id`, created at instant `millis` (ms
 /// since the Unix epoch), and returns it with the name of its file in the
 /// exports folder.
-pub fn insert(
+pub(super) fn insert(
     db: &Connection,
     user_id: i64,
     new: &NewExport<'_>,
@@ -62,7 +62,7 @@ pub fn insert(
 
 /// Saves the counters of running export `id`, as it progresses. An export
 /// already ended keeps those of its outcome.
-pub fn progress(db: &Connection, id: i64, rows: u64, bytes: u64) -> rusqlite::Result<()> {
+pub(super) fn progress(db: &Connection, id: i64, rows: u64, bytes: u64) -> rusqlite::Result<()> {
     db.execute(
         "UPDATE exports SET row_count = ?1, byte_count = ?2 WHERE id = ?3 AND state = 'running'",
         params![stored(rows), stored(bytes), id],
@@ -72,7 +72,7 @@ pub fn progress(db: &Connection, id: i64, rows: u64, bytes: u64) -> rusqlite::Re
 
 /// Saves the outcome of export `id`, and returns it; `None` if the export
 /// was removed in the meantime.
-pub fn finish(
+pub(super) fn finish(
     db: &Connection,
     id: i64,
     state: ExportState,
@@ -97,7 +97,7 @@ pub fn finish(
 
 /// Export still running at startup, which Prisme was writing when it
 /// stopped, with its last saved counters.
-pub struct Unfinished {
+pub(super) struct Unfinished {
     /// Id of the export.
     pub id: i64,
     /// File of the export in the exports folder.
@@ -110,7 +110,7 @@ pub struct Unfinished {
 
 /// Exports still running: at startup, those that Prisme was writing when it
 /// stopped.
-pub fn unfinished(db: &Connection) -> rusqlite::Result<Vec<Unfinished>> {
+pub(super) fn unfinished(db: &Connection) -> rusqlite::Result<Vec<Unfinished>> {
     let mut statement =
         db.prepare("SELECT id, file, row_count, byte_count FROM exports WHERE state = 'running'")?;
     statement
@@ -127,7 +127,7 @@ pub fn unfinished(db: &Connection) -> rusqlite::Result<Vec<Unfinished>> {
 
 /// Marks export `id` as interrupted, with its counters, ended at instant
 /// `ended_millis` (ms since the Unix epoch), or now if unknown.
-pub fn interrupt(
+pub(super) fn interrupt(
     db: &Connection,
     id: i64,
     rows: u64,
@@ -149,7 +149,7 @@ pub fn interrupt(
 }
 
 /// Exports of `user_id`, the most recent first, each with its file.
-pub fn list(db: &Connection, user_id: i64) -> rusqlite::Result<Vec<(ExportInfo, String)>> {
+pub(super) fn list(db: &Connection, user_id: i64) -> rusqlite::Result<Vec<(ExportInfo, String)>> {
     let mut statement = db.prepare(&format!(
         "SELECT {COLUMNS}, file FROM exports WHERE user_id = ?1 ORDER BY id DESC"
     ))?;
@@ -159,14 +159,14 @@ pub fn list(db: &Connection, user_id: i64) -> rusqlite::Result<Vec<(ExportInfo, 
 }
 
 /// Files of all the exports, all users together.
-pub fn files(db: &Connection) -> rusqlite::Result<HashSet<String>> {
+pub(super) fn files(db: &Connection) -> rusqlite::Result<HashSet<String>> {
     let mut statement = db.prepare("SELECT file FROM exports")?;
     statement.query_map([], |row| row.get(0))?.collect()
 }
 
 /// File of export `id` of `user_id` and the name offered on download;
 /// `None` if the export does not exist or belongs to another user.
-pub fn file_of(
+pub(super) fn file_of(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -181,7 +181,7 @@ pub fn file_of(
 
 /// Deletes export `id` of `user_id` from the table. Returns `false` if it
 /// does not exist or belongs to another user.
-pub fn delete(db: &Connection, user_id: i64, id: i64) -> rusqlite::Result<bool> {
+pub(super) fn delete(db: &Connection, user_id: i64, id: i64) -> rusqlite::Result<bool> {
     let deleted = db.execute(
         "DELETE FROM exports WHERE id = ?1 AND user_id = ?2",
         params![id, user_id],

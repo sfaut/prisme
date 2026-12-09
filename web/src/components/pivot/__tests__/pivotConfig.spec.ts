@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import {
   type DatePrecision,
@@ -13,61 +13,68 @@ import {
   type PivotFilter,
   type PivotLevel,
   type PivotMeasureFilter,
-  activeFilterPlace,
+  emptyConfig,
+  fittedConfig,
+  hasTable,
+  isEmptyConfig,
+  shownConfig,
+  storedIndex,
+  withHidden,
+} from '../pivotConfig'
+import { activeFilterPlace, isRefused, operandExample, operandRefusal } from '../config/filters'
+import {
   addsNumbers,
-  aggregateLabel,
-  columnAt,
   defaultAggregate,
+  escapeSeparator,
+  filterable,
+  precisionChoices,
+  separatorLiteral,
+  takesPrecision,
+  takesShare,
+  unescapeSeparator,
+} from '../config/measures'
+import {
+  aggregateLabel,
   elementExpression,
   elementLabel,
-  emptyConfig,
+  measureExpression,
+  zoneLabels,
+} from '../config/labels'
+import {
+  columnAt,
+  placeColumn,
+  removeElement,
+  withAggregate,
+  withConcat,
+  withFilter,
+  withName,
+  withPrecision,
+  withShare,
+} from '../config/edits'
+import {
   engineLayout,
   engineOrder,
   engineRequest,
   engineTargets,
-  escapeSeparator,
-  filterable,
-  fittedConfig,
-  hasGrandTotal,
-  hasTable,
-  isEmptyConfig,
-  isRefused,
-  measureExpression,
-  operandExample,
-  operandRefusal,
-  placeColumn,
-  precisionChoices,
-  removeElement,
   sameOrder,
   sameRequest,
   sameTableLayout,
+} from '../config/engine'
+import {
+  hasGrandTotal,
   sameTarget,
   sectionWidth,
-  separatorLiteral,
-  shownConfig,
-  storedIndex,
-  takesPrecision,
-  takesShare,
-  unescapeSeparator,
-  withAggregate,
   withAllSubtotals,
   withColumnWidth,
-  withConcat,
-  withFilter,
   withForm,
   withGrandTotal,
-  withHidden,
   withLabelWidth,
   withLevelSort,
-  withName,
-  withPrecision,
   withRepeatedLabels,
   withSectionWidth,
-  withShare,
   withSubtotal,
   withValueSort,
-  zoneLabels,
-} from '../pivotConfig'
+} from '../config/layout'
 
 /**
  * Columns of the example of the specification.

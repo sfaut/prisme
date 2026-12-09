@@ -44,11 +44,10 @@
   opening, the focus goes to the window, not to the filter of the list.
 -->
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, CopyPlus, PlugZap, Trash2 } from '@lucide/vue'
+import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { probeConnection, probeMessage, probeSettings } from '@/api/connections'
-import { serverName } from '@/api/flavors'
 import { errorMessage } from '@/api/errorMessage'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { DatabaseState } from '@/api/generated/DatabaseState'
@@ -57,9 +56,7 @@ import { useEditorsStore } from '@/stores/editors'
 
 import {
   type ConnectionForm as Form,
-  connectedText,
   copyForm,
-  attachedText,
   connectionOf,
   ENGINE_FAMILIES,
   filesOf,
@@ -75,10 +72,9 @@ import { ENGINE_TYPES, SOURCE_FAMILIES } from './sourceTypes'
 import { openTransactionsNotice } from './transactionNotice'
 
 import ConnectionCheckFiles from './ConnectionCheckFiles.vue'
-import ConnectionFlavorBadge from './ConnectionFlavorBadge.vue'
 import ConnectionFormFiles from './ConnectionFormFiles.vue'
 import ConnectionFormServer from './ConnectionFormServer.vue'
-import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
+import ConnectionManagerCard from './ConnectionManagerCard.vue'
 import ConnectionManagerList from './ConnectionManagerList.vue'
 import ConnectionManagerSteps from './ConnectionManagerSteps.vue'
 import ConnectionManagerTypes from './ConnectionManagerTypes.vue'
@@ -87,7 +83,6 @@ import ConnectionRemoveDialog from './ConnectionRemoveDialog.vue'
 import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
-import { vTooltip } from '@/components/ui/tooltip'
 
 const connections = useConnectionsStore()
 const editors = useEditorsStore()
@@ -203,12 +198,6 @@ const form = computed<Form | null>(() =>
  * Creation shown on the right, `null` when a saved connection is.
  */
 const shownCreation = computed(() => (selected.value === 'new' ? creation.value : null))
-
-/**
- * Protocol of the main database and number of the databases attached, of
- * the saved connection shown if it is held in files.
- */
-const savedFiles = computed(() => (saved.value === null ? null : filesOf(saved.value.settings)))
 
 /**
  * Positions of the remote databases of the connection shown that can be
@@ -735,78 +724,16 @@ function onRemoved(id: number): void {
         @submit.prevent="submit"
       >
         <!-- Card of the saved connection shown. -->
-        <div
+        <connection-manager-card
           v-if="saved && form"
-          class="flex items-center gap-4 border-b border-line px-8 pt-6 pb-4"
-        >
-          <span
-            class="grid size-12 shrink-0 place-items-center rounded-control bg-primary/15 text-primary"
-            aria-hidden="true"
-          >
-            <component :is="ENGINE_TYPES[saved.engine].icon" class="size-5" />
-          </span>
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 class="flex min-w-0 items-center gap-2 text-lg font-semibold text-fg-strong">
-              <span class="truncate text-trim">{{ form.name || '(sans nom)' }}</span>
-              <connection-flavor-badge
-                v-if="saved.probe"
-                :flavor="saved.probe.flavor"
-                :version="saved.probe.version"
-              />
-            </h3>
-            <div class="flex min-w-0 items-center gap-4 text-sm text-fg-secondary">
-              <span v-if="saved.probe" class="truncate font-mono">
-                {{ serverName(saved.probe.flavor, saved.probe.version) }}
-              </span>
-              <span class="flex shrink-0 items-center gap-2">
-                <span
-                  class="size-2 rounded-full"
-                  :class="
-                    shownChanged
-                      ? 'bg-warning'
-                      : saved.probe !== null
-                        ? 'bg-success'
-                        : 'bg-fg-faint'
-                  "
-                  aria-hidden="true"
-                />
-                {{ shownChanged ? 'Modifiée, non enregistrée' : connectedText(saved) }}
-              </span>
-            </div>
-            <div
-              v-if="savedFiles"
-              class="flex min-w-0 items-center gap-2 text-sm text-fg-secondary"
-            >
-              <connection-scheme-badge :scheme="savedFiles.scheme" />
-              <span v-if="savedFiles.scheme !== 'memory'" class="truncate font-mono text-trim">
-                {{ placeOf(saved.settings) }}
-              </span>
-              <span class="shrink-0 text-trim">{{ attachedText(savedFiles.attached) }}</span>
-            </div>
-          </div>
-          <div class="flex shrink-0 items-center gap-3">
-            <ui-button :icon="PlugZap" label="Tester" :loading="probing" @click="probe" />
-            <ui-button
-              :icon="CopyPlus"
-              aria-label="Dupliquer"
-              v-tooltip="{
-                title: 'Dupliquer',
-                description: 'Nouvelle connexion avec ces réglages',
-              }"
-              @click="duplicate"
-            />
-            <ui-button
-              :icon="Trash2"
-              tone="error"
-              aria-label="Supprimer"
-              v-tooltip="{
-                title: 'Supprimer',
-                description: 'Supprime la connexion, après confirmation',
-              }"
-              @click="removing = saved"
-            />
-          </div>
-        </div>
+          :connection="saved"
+          :name="form.name"
+          :changed="shownChanged"
+          :probing="probing"
+          @probe="probe"
+          @duplicate="duplicate"
+          @remove="removing = saved"
+        />
 
         <div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-8 py-6">
           <template v-if="shownCreation && stepHeading">

@@ -5,7 +5,7 @@ import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import { type GridLayout, NO_FILTER, type UserFilter } from '@/api/querySession'
+import { type GridLayout, NO_FILTER, type UserFilter } from '@/api/querySession/state'
 import { useExplorerStore } from '@/stores/explorer'
 
 import ResultGrid from '../ResultGrid.vue'

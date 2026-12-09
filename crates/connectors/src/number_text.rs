@@ -14,7 +14,7 @@ use std::borrow::Cow;
 /// those of the engine; trailing zeros after the point go, then the point if
 /// nothing follows it. A text without exponent, or that is not a number
 /// (`inf`, `NaN`), is returned as it is.
-pub fn plain_decimal(text: &str) -> Cow<'_, str> {
+pub(crate) fn plain_decimal(text: &str) -> Cow<'_, str> {
     match scientific(text) {
         Some(parts) => Cow::Owned(parts.plain()),
         None => Cow::Borrowed(text),
@@ -25,7 +25,7 @@ pub fn plain_decimal(text: &str) -> Cow<'_, str> {
 /// decimal, with the fewest digits that read back the same value (`1e20`
 /// gives `100000000000000000000`, `0.1 + 0.2` gives `0.30000000000000004`);
 /// `inf`, `-inf` and `NaN` for the values that are not finite.
-pub fn float(number: f64) -> String {
+pub(crate) fn float(number: f64) -> String {
     // Rust writes a `f64` so, never in scientific notation.
     number.to_string()
 }

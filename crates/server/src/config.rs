@@ -38,7 +38,7 @@ First launch:
     max_term_width = HELP_WIDTH,
     disable_version_flag = true
 )]
-pub struct Config {
+pub(crate) struct Config {
     /// Print version
     // Prisme's own version option: -v as the short form (clap offers -V), --version as the long one.
     #[arg(short = 'v', long, action = clap::ArgAction::Version)]
@@ -75,7 +75,7 @@ pub struct Config {
 impl Config {
     /// Checks the consistency of the options: without authentication,
     /// listening must be local; the email address must be well formed.
-    pub fn validate(&self) -> anyhow::Result<()> {
+    pub(crate) fn validate(&self) -> anyhow::Result<()> {
         if let Some(listen) = self.listen
             && !listen.ip().is_loopback()
         {
@@ -91,7 +91,7 @@ impl Config {
     }
 
     /// Returns the data folder: that of `--data-dir`, otherwise the default folder.
-    pub fn data_dir(&self) -> anyhow::Result<PathBuf> {
+    pub(crate) fn data_dir(&self) -> anyhow::Result<PathBuf> {
         match &self.data_dir {
             Some(dir) => Ok(dir.clone()),
             None => dirs::data_dir()

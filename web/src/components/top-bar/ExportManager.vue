@@ -17,7 +17,7 @@ import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka
 import { computed, onMounted, onUnmounted } from 'vue'
 
 import type { FolderUsage } from '@/api/generated/FolderUsage'
-import { formatBytes } from '@/api/querySession'
+import { formatBytes } from '@/utils/format'
 import { cssPixels } from '@/utils/cssLength'
 import { useExportsStore } from '@/stores/exports'
 

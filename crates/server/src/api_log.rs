@@ -25,14 +25,14 @@ use tracing_subscriber::filter::Directive;
 use crate::query_session::{ClientMessage, LimitReport, ServerMessage};
 
 /// Filter directive that enables this log: its target, at the `debug` level.
-pub fn directive() -> Directive {
+pub(crate) fn directive() -> Directive {
     concat!(module_path!(), "=debug")
         .parse()
         .expect("a module path followed by a level is a valid directive")
 }
 
 /// Writes each request, with its status and duration, once it is answered.
-pub async fn requests(request: Request, next: Next) -> Response {
+pub(crate) async fn requests(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let uri = request.uri().clone();
     let start = Instant::now();
@@ -76,29 +76,29 @@ impl fmt::Display for Answered<'_> {
 }
 
 /// Span of the query session of editor `id`: the lines of the session carry it.
-pub fn editor_span(id: i64) -> Span {
+pub(crate) fn editor_span(id: i64) -> Span {
     tracing::debug_span!("editor", id)
 }
 
 /// Span of a query session opened on connection `id`, outside an editor.
-pub fn connection_span(id: i64) -> Span {
+pub(crate) fn connection_span(id: i64) -> Span {
     tracing::debug_span!("connection", id)
 }
 
 /// Writes a message received from the client of a query session, `None` for
 /// a message that cannot be read.
-pub fn received(message: Option<&ClientMessage>) {
+pub(crate) fn received(message: Option<&ClientMessage>) {
     tracing::debug!("received {}", Received(message));
 }
 
 /// Writes a message sent to the client of a query session.
-pub fn sent(message: &ServerMessage) {
+pub(crate) fn sent(message: &ServerMessage) {
     tracing::debug!("sent {}", Sent(message));
 }
 
 /// Writes a `resumed_rows` message of the query `query` sent as saved, the
 /// chunk `position` of its rows, without decoding them.
-pub fn sent_chunk(query: u32, position: u32) {
+pub(crate) fn sent_chunk(query: u32, position: u32) {
     tracing::debug!("sent resumed_rows, query {query}, chunk {position}");
 }
 
@@ -264,9 +264,9 @@ mod tests {
     use prisme_dialects::verb::StatementVerb;
 
     use crate::error_detail::ErrorDetail;
-    use prisme_connectors::api::{DialectOptions, SourceInfo};
+    use prisme_connectors::api::{DialectOptions, Engine, SourceInfo};
+    use prisme_connectors::drivers;
     use prisme_connectors::flavor::Flavor;
-    use prisme_connectors::mysql::capabilities;
 
     use super::*;
 
@@ -316,7 +316,7 @@ mod tests {
                     version: "10.6.28-MariaDB".to_string(),
                     dialect_options: DialectOptions::default(),
                     oldest_supported: None,
-                    capabilities: capabilities(),
+                    capabilities: drivers::of(Engine::Mysql).capabilities(),
                     databases: Vec::new(),
                 },
                 namespace: Namespace::single("shop"),

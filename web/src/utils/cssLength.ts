@@ -13,6 +13,14 @@
  */
 
 /**
+ * Font size of the root in pixels, the length of a `rem`: 16, the default of
+ * the browsers, when it cannot be read (tests without a stylesheet).
+ */
+export function rootFontPixels(): number {
+  return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+}
+
+/**
  * Value in pixels of a CSS variable of the theme, computed in `px` (registered
  * length) or written in `rem`, or in `em`: read on the root, an `em` is one of
  * its font, a `rem`.
@@ -29,7 +37,7 @@ export function cssPixels(name: string, fallback: number): number {
     return fallback
   }
   if (value.endsWith('em')) {
-    return number * (Number.parseFloat(style.fontSize) || 16)
+    return number * rootFontPixels()
   }
   return value.endsWith('px') ? number : fallback
 }

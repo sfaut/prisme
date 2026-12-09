@@ -56,7 +56,7 @@ import { FLAVORS } from '@/api/flavors'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Flavor } from '@/api/generated/Flavor'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { writeByChunks } from './chunks'
 import { quoteIfNeeded } from '@/components/navigator/navigatorNodes'

@@ -74,8 +74,8 @@ import {
 } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell, UserFilter } from '@/api/querySession'
-import { cssPixels } from '@/utils/cssLength'
+import type { Cell, UserFilter } from '@/api/querySession/state'
+import { cssPixels, rootFontPixels } from '@/utils/cssLength'
 import { type ExplorerContent, useExplorerStore } from '@/stores/explorer'
 import { injectEditorId } from '@/components/editor/editorId'
 
@@ -117,7 +117,7 @@ import {
   viewFrame,
 } from './resultGrid'
 import { startingLayout } from './gridDisplay'
-import type { GridLayout } from '@/api/querySession'
+import type { GridLayout } from '@/api/querySession/state'
 import { type ContentKind, detectContent, isWebAddress } from './contentKind'
 import { columnIcon } from './typeIcons'
 import { notify } from '@/components/ui/toasts'
@@ -423,8 +423,7 @@ function onResizeStart(event: PointerEvent, column: number): void {
   // width drawn, in pixels too, and the width it reaches converts into `rem`
   // with the root's font size (`docs/DEVELOPER.md`, section "Lengths in pixels").
   const width = handle.parentElement?.getBoundingClientRect().width ?? 0
-  const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
-  resizing = { column, x: event.clientX, width, rootSize }
+  resizing = { column, x: event.clientX, width, rootSize: rootFontPixels() }
 }
 
 /**
@@ -1235,7 +1234,7 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--tracking-tighter);
   text-box: trim-both cap alphabetic;
 }
 

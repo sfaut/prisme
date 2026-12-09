@@ -4,13 +4,11 @@
 
 use rusqlite::Connection;
 
-use crate::api::{ConnectorError, ExtensionInfo};
+use crate::api::{ConnectorError, ExtensionInfo, NO_EXTENSIONS};
 use crate::files::BlockingExtensions;
 
 impl BlockingExtensions for Connection {
     fn extensions(&mut self) -> Result<Vec<ExtensionInfo>, ConnectorError> {
-        Err(ConnectorError::Unsupported(
-            "the extensions, on an engine that has none,",
-        ))
+        Err(NO_EXTENSIONS)
     }
 }

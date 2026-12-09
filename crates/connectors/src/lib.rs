@@ -8,7 +8,8 @@
 //! flavor of its source (`flavor`), the columns and cells of a result
 //! (`columns`), the outcome of a statement (`outcome`), its failures
 //! (`failure`) and the trace of the statements sent (`sql_log`); numbers
-//! are written alike for every engine (`number_text`). The databases held in
+//! are written alike for every engine (`number_text`), names and texts
+//! quoted alike for the engines that follow the standard (`quoting`). The databases held in
 //! files are reached through the providers of their locations (`location`).
 //! The engines whose driver blocks run each connection on a thread of its
 //! own (`blocking`); the sources held in files share the handling of their
@@ -16,18 +17,19 @@
 //! the failures of the network (`server`).
 
 pub mod api;
-pub mod blocking;
+mod blocking;
 pub mod catalog;
 pub mod columns;
 pub mod drivers;
-pub mod duckdb;
+mod duckdb;
 pub mod failure;
-pub mod files;
+mod files;
 pub mod flavor;
 pub mod location;
 pub mod mysql;
-pub mod number_text;
+mod number_text;
 pub mod outcome;
+mod quoting;
 mod secret_mask;
 pub mod server;
 pub mod sql_log;

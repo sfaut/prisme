@@ -5,7 +5,7 @@
  * name and tone of the levels and name of the sources.
  */
 
-import { formatDuration, formatInstant } from '@/api/querySession'
+import { formatDuration, formatInstant } from '@/utils/format'
 import type { Action } from '@/api/generated/Action'
 import type { DebugLevel } from '@/api/generated/DebugLevel'
 import type { DebugSource } from '@/api/generated/DebugSource'

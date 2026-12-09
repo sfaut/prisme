@@ -89,25 +89,24 @@ import type { Namespace } from '@/api/generated/Namespace'
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import { fetchDialectSyntax } from '@/api/dialectSyntax'
+import { type QueryTab, type UserFilter } from '@/api/querySession/state'
 import {
-  type QueryTab,
-  type UserFilter,
   executionDuration,
   runningStage,
   failed,
-  formatBytes,
-  formatDuration,
-  formatInstant,
+  shownResult,
+  showsGrid,
+  transferDuration,
+} from '@/api/querySession/selectors'
+import {
   formatRowCount,
   NOTICE_LABELS,
   droppedNotices,
   formatWarnings,
   insertedIdLabel,
   outcomeSummary,
-  shownResult,
-  showsGrid,
-  transferDuration,
-} from '@/api/querySession'
+} from '@/api/querySession/labels'
+import { formatBytes, formatDuration, formatInstant } from '@/utils/format'
 import { useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'

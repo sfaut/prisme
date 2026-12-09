@@ -12,7 +12,7 @@ import { Columns3, Layers, ListChecks, Rows3, TextCursorInput } from '@lucide/vu
 import type { Component } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 
 import { AGGREGATES, CONDITIONS, PRECISION_ICONS } from './pivotChoices'
@@ -24,18 +24,19 @@ import {
   type PivotFilter,
   type PivotLevel,
   type PivotMeasureFilter,
-  addsNumbers,
   chosenLevel,
-  elementLabel,
+} from './pivotConfig'
+import {
+  addsNumbers,
   filterable,
   keptPrecision,
-  measureExpression,
   measurePrecision,
-  operandCount,
   precisionChoices,
   summable,
   takesPrecision,
-} from './pivotConfig'
+} from './config/measures'
+import { elementLabel, measureExpression } from './config/labels'
+import { operandCount } from './config/filters'
 import PivotFilterListSubmenu from './PivotFilterListSubmenu.vue'
 import PivotFilterOperandSubmenu from './PivotFilterOperandSubmenu.vue'
 

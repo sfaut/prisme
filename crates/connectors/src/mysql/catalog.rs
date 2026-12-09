@@ -54,7 +54,7 @@ const SYSTEM_SCHEMAS: [&str; 4] = ["information_schema", "mysql", "performance_s
 
 /// Reader of the catalog of a MySQL or MariaDB server, on the connection of
 /// a session. A namespace is a database.
-pub struct MysqlCatalog<'a> {
+pub(super) struct MysqlCatalog<'a> {
     /// Connection of the session.
     connection: &'a mut Connection,
     /// Is the server a MariaDB, whose databases have a comment?
@@ -64,7 +64,7 @@ pub struct MysqlCatalog<'a> {
 impl<'a> MysqlCatalog<'a> {
     /// Reader on the connection of a session, which it borrows, to a MariaDB
     /// server or not.
-    pub fn new(connection: &'a mut Connection, mariadb: bool) -> Self {
+    pub(super) fn new(connection: &'a mut Connection, mariadb: bool) -> Self {
         Self {
             connection,
             mariadb,
@@ -104,7 +104,7 @@ impl CatalogReader for MysqlCatalog<'_> {
 
 /// Lists the server's databases, by name, with their comment: that of
 /// `SCHEMA_COMMENT` in MariaDB, empty in MySQL, which has none.
-pub async fn commented_schemas(
+pub(super) async fn commented_schemas(
     connection: &mut Connection,
     mariadb: bool,
 ) -> Result<Vec<(String, String)>, ConnectorError> {
@@ -135,7 +135,7 @@ async fn rows_of<T: FromRow + Send + 'static>(
 /// Lists the objects of the database `schema`, in the order of the
 /// navigator: tables and views, procedures and functions, then events, each
 /// group by name.
-pub async fn objects(
+pub(super) async fn objects(
     connection: &mut Connection,
     schema: &str,
 ) -> Result<Vec<ObjectInfo>, ConnectorError> {
@@ -199,7 +199,7 @@ pub async fn objects(
 }
 
 /// Reads the details of all the tables of the database `schema`, table by table.
-pub async fn details(
+pub(super) async fn details(
     connection: &mut Connection,
     schema: &str,
 ) -> Result<Vec<TableDetails>, ConnectorError> {

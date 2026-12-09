@@ -230,10 +230,21 @@ pub fn indexed_column(column: Option<String>) -> String {
     column.unwrap_or_else(|| "(expression)".to_string())
 }
 
-/// Marks `UNI` or `MUL` the columns that come first in an index and are not
-/// in the primary key, as MySQL does: `UNI` for a unique index of one
-/// column, `MUL` otherwise. For the engines that do not tell it.
+/// Marks the keys of the columns as MySQL does, for the engines that do not
+/// tell them: `PRI` every column of the primary key (the index `PRIMARY`),
+/// then, for the other columns that come first in an index, `UNI` for a
+/// unique index of one column, `MUL` otherwise.
 pub fn mark_index_keys(details: &mut TableDetails) {
+    let primary = details.indexes.iter().filter(|index| index.name == PRIMARY);
+    for name in primary.flat_map(|index| &index.columns) {
+        if let Some(column) = details
+            .columns
+            .iter_mut()
+            .find(|column| column.name == *name)
+        {
+            column.key = "PRI".to_string();
+        }
+    }
     for index in &details.indexes {
         let Some(first) = index.columns.first() else {
             continue;
@@ -318,13 +329,25 @@ mod tests {
     fn marks_the_first_column_of_each_index() {
         let mut details = TableDetails {
             table: "t".to_string(),
-            columns: vec![column("a"), column("b"), column("c")],
-            indexes: vec![index("u", "a", true), index("m", "b", false)],
+            columns: vec![
+                column("a"),
+                column("b"),
+                column("c"),
+                column("d"),
+                column("e"),
+            ],
+            indexes: vec![
+                index(PRIMARY, "d", true),
+                index("u", "a", true),
+                index("m", "b", false),
+                index("on_d", "d", false),
+            ],
             ..TableDetails::default()
         };
-        details.indexes[1].columns.push("c".to_string());
+        details.indexes[0].columns.push("e".to_string());
+        details.indexes[2].columns.push("c".to_string());
         mark_index_keys(&mut details);
         let keys: Vec<&str> = details.columns.iter().map(|c| c.key.as_str()).collect();
-        assert_eq!(keys, ["UNI", "MUL", ""]);
+        assert_eq!(keys, ["UNI", "MUL", "", "PRI", "PRI"]);
     }
 }

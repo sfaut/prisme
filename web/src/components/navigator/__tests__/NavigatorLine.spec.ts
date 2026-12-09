@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { mount } from '@vue/test-utils'
 
-import type { SessionStatus } from '@/api/querySession'
+import type { SessionStatus } from '@/api/querySession/state'
 
 import NavigatorLine from '../NavigatorLine.vue'
 import type { NavigatorNode } from '../navigatorNodes'

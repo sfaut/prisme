@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Flavor } from '@/api/generated/Flavor'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { type CteOptions, cteLiteral, cteStatement, cteString, cteText } from '../cte'
 import { viewFrame } from '../resultGrid'

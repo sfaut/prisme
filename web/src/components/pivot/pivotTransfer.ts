@@ -9,7 +9,7 @@
  * by cell.
  */
 
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 /**
  * Exports of the module the copy uses.

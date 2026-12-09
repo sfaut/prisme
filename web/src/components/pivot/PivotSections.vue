@@ -71,7 +71,7 @@ import {
 } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 import { cssPixels } from '@/utils/cssLength'
 
 import { AGGREGATES, PRECISION_ICONS } from './pivotChoices'
@@ -82,33 +82,34 @@ import {
   type PivotSection,
   type PivotZone,
   type ZonePlace,
+  isHidden,
+  withHidden,
+} from './pivotConfig'
+import {
   addsNumbers,
-  aggregateLabel,
   concatOf,
   defaultAggregate,
-  elementExpression,
-  elementLabel,
   filterable,
-  isHidden,
-  isRefused,
   measurePrecision,
-  placeColumn,
   precisionChoices,
-  removeElement,
   shareOf,
-  sectionWidth,
   summable,
   takesPrecision,
   takesShare,
+} from './config/measures'
+import { aggregateLabel, elementExpression, elementLabel } from './config/labels'
+import { isRefused } from './config/filters'
+import {
+  placeColumn,
+  removeElement,
   withAggregate,
   withConcat,
   withFilter,
-  withHidden,
   withName,
   withPrecision,
   withShare,
-  withSectionWidth,
-} from './pivotConfig'
+} from './config/edits'
+import { sectionWidth, withSectionWidth } from './config/layout'
 import type { PivotMeasure } from './pivotEngine'
 import { filterGroups, operandLine } from './pivotFilterMenu'
 import { concatGroup, shareGroup } from './pivotMenus'
@@ -1106,6 +1107,6 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: -0.05em;
+  letter-spacing: var(--tracking-tighter);
 }
 </style>

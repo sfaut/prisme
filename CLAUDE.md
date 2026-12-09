@@ -1,6 +1,6 @@
 # Prisme
 
-Multi-database web client: several sources, one view. Prisme is a SQL notebook that queries MySQL, MariaDB, PostgreSQL, SQLite and DuckDB, in their native dialect or in another dialect that Prisme translates. Eventually, a federated engine joins several sources (databases, CSV) in a single query.
+Multi-database web client: several sources, one view. Prisme is a SQL notebook that queries MySQL, MariaDB, SQLite and DuckDB (PostgreSQL next), in their native dialect or in another dialect that Prisme translates. Eventually, a federated engine joins several sources (databases, CSV) in a single query.
 
 This file is short. Detailed decisions are in `docs/`:
 
@@ -19,6 +19,8 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/IDEAS-SECRETS.md`: ideas for a management of the secrets common to the engines.
 - `docs/IDEAS-ICONS.md`: ideas for illustrating the connectors with the logos of their engines.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
+- `docs/TODO-PIVOTER.md`, `docs/TODO-SQLITE.md`, `docs/TODO-DUCKDB.md`: steps of the work on the Pivoteur, SQLite and DuckDB, ticked as they are done.
+- `docs/upstream/`: drafts of tickets for the dependencies, posted by the maintainer.
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.
 
@@ -40,7 +42,7 @@ This file is short. Detailed decisions are in `docs/`:
 ## Stack (decided)
 
 - **Backend**: Rust, `tokio` + `axum`, WebSocket for streaming results and cancellation.
-- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres`, `rusqlite`, `duckdb-neo` (behind the Cargo feature `duckdb`, on by default, as it takes long to compile; `--no-default-features` builds without it). `rusqlite` and `duckdb-neo` are synchronous: run them in dedicated blocking tasks.
+- **Native drivers, one per engine**: `mysql_async` (MySQL and MariaDB), `tokio-postgres` (planned), `rusqlite`, `duckdb-neo` (behind the Cargo feature `duckdb`, on by default, as it takes long to compile; `--no-default-features` builds without it). `rusqlite` and `duckdb-neo` are synchronous: run them in dedicated blocking tasks.
 - **SQL parser**: `sqlparser-rs`. It has no MariaDB dialect and plans none: Prisme extends its MySQL dialect, and tells MySQL from MariaDB itself (`docs/DEVELOPER.md`, section "Workarounds").
 - **Internal database**: SQLite in WAL mode (connections, notebooks, metrics, users). Credentials encrypted (`aes-gcm`), passwords hashed (`argon2`).
 - **Frontend**: Vue 3 + TypeScript + Vite, `.vue` files with `<script setup lang="ts">`, `vue-tsc`, Pinia, Vitest, CodeMirror 6 (npm), Reka UI (component behaviour) and Tailwind CSS, `@lucide/vue` icons, ESLint + Prettier.
@@ -54,8 +56,6 @@ Each Rust crate is presented in section 3.2 of `docs/V1.md` (role, PHP equivalen
 
 ```
 crates/        Cargo workspace
-  types/       internal values, nullability
-  plan/        logical plan nodes
   dialects/    analysis and rewriting per dialect: default limit, read / write, then function catalog and emitters
   splitter/    splitting queries per dialect (Ctrl+Enter)
   connectors/  common interface and one implementation per engine
@@ -64,10 +64,11 @@ crates/        Cargo workspace
   store/       rows of a result in columns: text of the cells, dictionaries, numbers
   web-engine/  engine of the Pivoteur compiled to WebAssembly, for the Worker of the page
 web/           Vue application
-bench/         benchmarks outside the workspace (batches/: batches of rows from the server to the page; pivot/: engine of the Pivoteur; reload/: saved results; store/: store of the results; see docs/DEVELOPER.md)
+bench/         benchmarks outside the workspace (one folder per subject: batches/, duckdb/, parser/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/DEVELOPER.md)
 docs/          decisions and notes
 design/        brief of the interface for Claude Design, its screenshots and their capture
 servers/       data of the development database servers (compose.yaml)
+tests/         reference files of the tests (fixtures/export/: CSV writer, CTE results)
 ```
 
 In development, Vite serves the interface and forwards the API to `axum`. In production, `rust-embed` embeds `web/dist`.

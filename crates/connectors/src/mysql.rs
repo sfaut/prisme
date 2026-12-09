@@ -30,9 +30,9 @@ mod values;
 #[cfg(all(test, feature = "test-servers"))]
 mod tests;
 
+pub use driver::DRIVER;
 #[cfg(feature = "test-servers")]
 pub(crate) use driver::connect;
-pub use driver::{DRIVER, capabilities};
 #[cfg(feature = "test-servers")]
 pub(crate) use mysql_async::Conn as Connection;
 #[cfg(feature = "test-servers")]

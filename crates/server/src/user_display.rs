@@ -27,7 +27,7 @@ use crate::auth::CurrentUser;
 
 /// Errors reading or saving the display of a user.
 #[derive(Debug, thiserror::Error)]
-pub enum UserDisplayError {
+pub(crate) enum UserDisplayError {
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -41,7 +41,7 @@ pub enum UserDisplayError {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
-pub enum Theme {
+pub(crate) enum Theme {
     /// Follows the setting of the machine.
     #[default]
     System,
@@ -75,7 +75,7 @@ impl Theme {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
-pub enum ConsoleTab {
+pub(crate) enum ConsoleTab {
     /// History of the queries.
     #[default]
     History,
@@ -86,7 +86,7 @@ pub enum ConsoleTab {
 /// Display settings of the user.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct UserDisplay {
+pub(crate) struct UserDisplay {
     /// Theme of the interface, `system` by default.
     pub theme: Theme,
     /// Id of the active editor; `null`, or an editor no longer open: the
@@ -102,7 +102,7 @@ pub struct UserDisplay {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct ConsoleDisplay {
+pub(crate) struct ConsoleDisplay {
     /// Tab shown, the history by default.
     pub tab: ConsoleTab,
     /// Do the lists show the elements of all the editors? Off by default:
@@ -120,7 +120,7 @@ pub struct ConsoleDisplay {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct ConsoleHistoryFilter {
+pub(crate) struct ConsoleHistoryFilter {
     /// Actions kept; all of them when empty.
     pub action: Vec<String>,
 }
@@ -129,7 +129,7 @@ pub struct ConsoleHistoryFilter {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct ConsoleDebugFilter {
+pub(crate) struct ConsoleDebugFilter {
     /// Levels kept; all of them when empty.
     pub level: Vec<String>,
     /// Sources kept; all of them when empty.
@@ -140,7 +140,7 @@ pub struct ConsoleDebugFilter {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct ExplorerDisplay {
+pub(crate) struct ExplorerDisplay {
     /// Are long lines wrapped to the width of the panel? Off by default.
     pub wrap: bool,
 }
@@ -156,7 +156,7 @@ struct StoredDisplay {
 }
 
 /// Display settings of the user `user_id`.
-pub fn load(db: &Connection, user_id: i64) -> Result<UserDisplay, UserDisplayError> {
+pub(crate) fn load(db: &Connection, user_id: i64) -> Result<UserDisplay, UserDisplayError> {
     let (theme, display): (String, String) = db.query_row(
         "SELECT theme, display FROM users WHERE id = ?1",
         params![user_id],
@@ -177,7 +177,7 @@ pub fn load(db: &Connection, user_id: i64) -> Result<UserDisplay, UserDisplayErr
 }
 
 /// Saves the display settings of the user `user_id`.
-pub fn update(
+pub(crate) fn update(
     db: &Connection,
     user_id: i64,
     display: &UserDisplay,
@@ -199,7 +199,7 @@ pub fn update(
 }
 
 /// Routes of the display settings of the user.
-pub fn routes() -> Router<AppState> {
+pub(crate) fn routes() -> Router<AppState> {
     Router::new().route("/api/display", get(get_display).put(put_display))
 }
 

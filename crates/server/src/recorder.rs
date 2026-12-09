@@ -114,7 +114,7 @@ pub(crate) struct Snapshot {
 }
 
 /// Recorder of an editor's results.
-pub struct Recorder {
+pub(crate) struct Recorder {
     /// State of the application, for the internal database.
     state: AppState,
     /// Editor whose results are recorded.
@@ -161,7 +161,7 @@ struct Record {
 
 impl Recorder {
     /// Creates the recorder of the results of editor `editor_id`.
-    pub fn new(state: AppState, editor_id: i64) -> Self {
+    pub(crate) fn new(state: AppState, editor_id: i64) -> Self {
         Self {
             state,
             editor_id,
@@ -172,7 +172,7 @@ impl Recorder {
 
     /// Takes note of a message before it is sent to the client. For `batch`,
     /// completes each query with the id of its tab.
-    pub async fn observe(&self, message: &mut ServerMessage) {
+    pub(crate) async fn observe(&self, message: &mut ServerMessage) {
         self.follow_namespace(message).await;
         let mut records = self.records.lock().await;
         let bytes = serde_json::to_vec(message).map_or(0, |json| json.len() as u64);
@@ -364,7 +364,7 @@ impl Recorder {
 
     /// End of the session: unfinished queries are saved as failed, except a
     /// refresh, whose tab keeps its saved result.
-    pub async fn finish(&self) {
+    pub(crate) async fn finish(&self) {
         let mut records = self.records.lock().await;
         for record in records.values_mut().filter(|record| !record.result.done) {
             record.result.done = true;

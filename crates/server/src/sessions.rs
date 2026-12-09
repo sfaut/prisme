@@ -27,7 +27,7 @@ use crate::session_relay::SessionHandle;
 
 /// Open editor sessions.
 #[derive(Default)]
-pub struct Sessions {
+pub(crate) struct Sessions {
     /// Open session of each editor, by editor id.
     entries: Mutex<HashMap<i64, Entry>>,
     /// Number of the next session opened.

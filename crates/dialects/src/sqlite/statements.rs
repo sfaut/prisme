@@ -23,7 +23,7 @@ use crate::words::{expect_end, expect_word, expected, parse_word, parse_words, w
 
 /// Statement of SQLite that `sqlparser` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SqliteStatement {
+pub(crate) enum SqliteStatement {
     /// `PRAGMA [schema.]name [= value | (value)]`.
     Pragma {
         /// Name of the pragma, in lowercase, without its schema.
@@ -46,7 +46,7 @@ pub enum SqliteStatement {
 /// `name(value)` alike for a pragma that changes a setting; the parentheses
 /// give the argument of a pragma that reads (`table_info(t)`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PragmaForm {
+pub(crate) enum PragmaForm {
     /// Without a value: `PRAGMA journal_mode`.
     Bare,
     /// `PRAGMA name = value`.

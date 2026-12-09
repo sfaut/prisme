@@ -24,7 +24,7 @@ const SEPARATOR: char = ';';
 const LINE_END: &str = "\r\n";
 
 /// Writes the start of the file: the BOM, then the line of the column names.
-pub fn write_start<'a>(out: &mut String, names: impl IntoIterator<Item = &'a str>) {
+pub(super) fn write_start<'a>(out: &mut String, names: impl IntoIterator<Item = &'a str>) {
     out.push(BOM);
     for (position, name) in names.into_iter().enumerate() {
         if position > 0 {
@@ -39,7 +39,7 @@ pub fn write_start<'a>(out: &mut String, names: impl IntoIterator<Item = &'a str
 ///
 /// `order` gives the index in `row` of each written column, `families` the
 /// family of its type.
-pub fn write_row(out: &mut String, row: &[Cell], order: &[usize], families: &[TypeFamily]) {
+pub(super) fn write_row(out: &mut String, row: &[Cell], order: &[usize], families: &[TypeFamily]) {
     for (position, (&index, &family)) in order.iter().zip(families).enumerate() {
         if position > 0 {
             out.push(SEPARATOR);
@@ -78,7 +78,7 @@ fn write_field(out: &mut String, value: &str) {
 ///
 /// The bytes are read one by one: in UTF-8, those of a character of
 /// several bytes are never a quote nor a line feed.
-pub fn count_lines(mut reader: impl Read) -> io::Result<u64> {
+pub(super) fn count_lines(mut reader: impl Read) -> io::Result<u64> {
     let mut buffer = vec![0; 64 * 1024];
     let mut quoted = false;
     let mut lines = 0;

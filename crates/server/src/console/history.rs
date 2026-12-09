@@ -30,7 +30,7 @@ use super::Traced;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-pub enum Action {
+pub(crate) enum Action {
     /// Opening of a query session: initialisation, identity of the server,
     /// current database.
     Session,
@@ -63,7 +63,7 @@ pub enum Action {
 
 impl Action {
     /// Name of the action, as stored and sent to the interface.
-    pub fn as_str(self) -> &'static str {
+    pub(crate) fn as_str(self) -> &'static str {
         match self {
             Self::Session => "session",
             Self::Run => "run",
@@ -104,7 +104,7 @@ impl Action {
 /// Query of the history, as the interface receives it.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
-pub struct QueryEntry {
+pub(crate) struct QueryEntry {
     /// Number of the query in the history.
     pub id: i64,
     /// Editor whose session, navigator or export sent the query, 0 outside
@@ -142,7 +142,7 @@ pub struct QueryEntry {
 /// Queries kept by a page of the history, read from the query string
 /// (`action=run&action=run_all`). An unknown action refuses the request (400).
 #[derive(Debug, Default, Deserialize)]
-pub struct HistoryFilter {
+pub(super) struct HistoryFilter {
     /// Actions kept; all of them when empty.
     #[serde(default, rename = "action")]
     pub actions: Vec<Action>,
@@ -152,7 +152,7 @@ pub struct HistoryFilter {
 
 /// Query traced by the connector, with its context, before it is saved.
 #[derive(Debug, Default)]
-pub struct TracedQuery {
+pub(crate) struct TracedQuery {
     /// User who sent it, `None` outside a user's span.
     pub user_id: Option<i64>,
     /// Editor whose session sent it, 0 outside an editor's span.
@@ -169,7 +169,7 @@ pub struct TracedQuery {
 
 /// Fields of a trace event (`sql_log::record`).
 #[derive(Debug, Default)]
-pub struct QueryFields {
+pub(crate) struct QueryFields {
     /// Text of the query, as sent.
     pub sql: String,
     /// Execution time, in microseconds.
@@ -273,7 +273,7 @@ impl Visit for SpanContext {
 
 /// Span of the queries sent for user `user_id` on the connection named
 /// `connection_name`.
-pub fn connection_span(user_id: i64, connection_name: &str) -> Span {
+pub(crate) fn connection_span(user_id: i64, connection_name: &str) -> Span {
     tracing::debug_span!(target: TARGET, "sql", user_id, connection = connection_name)
 }
 
@@ -281,7 +281,7 @@ pub fn connection_span(user_id: i64, connection_name: &str) -> Span {
 /// `editor_id`, on the connection named `connection_name`: the console of
 /// the editor shows them, with the lines of the log written under it
 /// (`debug.rs`).
-pub fn editor_span(user_id: i64, connection_name: &str, editor_id: i64) -> Span {
+pub(crate) fn editor_span(user_id: i64, connection_name: &str, editor_id: i64) -> Span {
     tracing::debug_span!(
         target: TARGET,
         "sql",
@@ -292,7 +292,7 @@ pub fn editor_span(user_id: i64, connection_name: &str, editor_id: i64) -> Span 
 }
 
 /// Span of the queries sent by `action`, within a connection's span.
-pub fn action_span(action: Action) -> Span {
+pub(crate) fn action_span(action: Action) -> Span {
     tracing::debug_span!(target: TARGET, "sql", action = action.as_str())
 }
 
@@ -300,7 +300,12 @@ pub fn action_span(action: Action) -> Span {
 /// connection named `connection_name`, out of any session: for editor
 /// `editor` (its navigator, its exports), in its console, or outside the
 /// editors when `None`.
-pub fn sql_span(user_id: i64, connection_name: &str, editor: Option<i64>, action: Action) -> Span {
+pub(crate) fn sql_span(
+    user_id: i64,
+    connection_name: &str,
+    editor: Option<i64>,
+    action: Action,
+) -> Span {
     let outer = match editor {
         Some(editor_id) => editor_span(user_id, connection_name, editor_id),
         None => connection_span(user_id, connection_name),
@@ -311,7 +316,7 @@ pub fn sql_span(user_id: i64, connection_name: &str, editor: Option<i64>, action
 /// Layer of `tracing` that turns the trace events of the connector into
 /// queries of the history, handed to the console's writer. It sees only
 /// the target `TARGET` (per-layer filter set in `console::layer`).
-pub struct HistoryLayer {
+pub(super) struct HistoryLayer {
     /// To the console's writer.
     pub(super) sender: mpsc::UnboundedSender<Traced>,
 }
@@ -360,7 +365,7 @@ const COLUMNS: &str = "id, started_at, action, connection_name, sql, duration_us
 /// Saves a traced query in the history of `user_id` (that of the query when
 /// it carries one), and returns it as the interface receives it. A query
 /// sent outside an action counts as one of a session.
-pub fn insert(
+pub(super) fn insert(
     db: &Connection,
     user_id: i64,
     query: &TracedQuery,
@@ -398,7 +403,7 @@ pub fn insert(
 /// Queries of the history of `user_id` that `filter` keeps, at most
 /// `limit`, the most recent ones before query `before` (all of them when
 /// absent), in chronological order.
-pub fn list(
+pub(super) fn list(
     db: &Connection,
     user_id: i64,
     filter: &HistoryFilter,
@@ -429,7 +434,11 @@ pub fn list(
 
 /// Deletes the history of `user_id`: the queries of editor `editor`, all of
 /// them when `None`. Returns the number of queries deleted.
-pub fn clear(db: &Connection, user_id: i64, editor: Option<i64>) -> Result<usize, rusqlite::Error> {
+pub(super) fn clear(
+    db: &Connection,
+    user_id: i64,
+    editor: Option<i64>,
+) -> Result<usize, rusqlite::Error> {
     db.execute(
         "DELETE FROM query_history WHERE user_id = ?1 AND (?2 IS NULL OR editor_id = ?2)",
         params![user_id, editor],

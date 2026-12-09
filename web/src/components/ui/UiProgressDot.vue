@@ -8,7 +8,7 @@
   failure.
 -->
 <script setup lang="ts">
-import type { TabProgress } from '@/api/querySession'
+import type { TabProgress } from '@/api/querySession/selectors'
 
 defineProps<{
   /**
@@ -42,7 +42,7 @@ const LABELS = {
   flex: none;
   width: --spacing(3);
   aspect-ratio: 1;
-  border-radius: 50%;
+  @apply rounded-full;
 }
 
 .idle {

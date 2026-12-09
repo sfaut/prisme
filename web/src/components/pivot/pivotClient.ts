@@ -16,7 +16,7 @@ import { toRaw } from 'vue'
 
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell, QueryResult } from '@/api/querySession'
+import type { Cell, QueryResult } from '@/api/querySession/state'
 
 import {
   type PivotAnswer,

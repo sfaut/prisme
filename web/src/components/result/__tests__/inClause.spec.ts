@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import type { Cell } from '@/api/querySession'
+import type { Cell } from '@/api/querySession/state'
 
 import { type InClauseOptions, inClause } from '../inClause'
 import { viewFrame } from '../resultGrid'
