@@ -264,9 +264,9 @@ mod tests {
     use prisme_dialects::verb::StatementVerb;
 
     use crate::error_detail::ErrorDetail;
-    use prisme_connectors::api::{DialectOptions, SourceInfo};
+    use prisme_connectors::api::{DialectOptions, Engine, SourceInfo};
+    use prisme_connectors::drivers;
     use prisme_connectors::flavor::Flavor;
-    use prisme_connectors::mysql::capabilities;
 
     use super::*;
 
@@ -316,7 +316,7 @@ mod tests {
                     version: "10.6.28-MariaDB".to_string(),
                     dialect_options: DialectOptions::default(),
                     oldest_supported: None,
-                    capabilities: capabilities(),
+                    capabilities: drivers::of(Engine::Mysql).capabilities(),
                     databases: Vec::new(),
                 },
                 namespace: Namespace::single("shop"),

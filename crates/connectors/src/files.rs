@@ -33,7 +33,7 @@ use crate::location::{Local, Location, LocationError, Remote, Scheme, locations}
 
 mod session;
 
-pub use session::{FilesDriver, FilesSession};
+pub use session::FilesDriver;
 
 /// An engine whose sources are held in files, and whose library blocks:
 /// what it is, and how a connection opens on its main database. The other

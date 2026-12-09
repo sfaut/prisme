@@ -1341,7 +1341,6 @@ pub fn probe_target(
 #[cfg(test)]
 mod tests {
     use prisme_connectors::api::DialectOptions;
-    use prisme_connectors::mysql::capabilities;
 
     use super::*;
     use crate::store;
@@ -1686,7 +1685,7 @@ mod tests {
             version: "10.11.11-MariaDB".to_string(),
             dialect_options: DialectOptions::default(),
             oldest_supported: None,
-            capabilities: capabilities(),
+            capabilities: drivers::of(Engine::Mysql).capabilities(),
             databases: Vec::new(),
         };
         remember_server(&db, user_id, id, &server).unwrap();

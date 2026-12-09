@@ -43,9 +43,9 @@ mod statement;
 mod values;
 
 #[cfg(feature = "duckdb")]
-pub use driver::{DRIVER, DuckdbDriver};
+pub use driver::DRIVER;
 #[cfg(not(feature = "duckdb"))]
-pub use unsupported::{DRIVER, DuckdbDriver};
+pub use unsupported::DRIVER;
 
 /// The engine in a build without its library: its capabilities, and no
 /// session.

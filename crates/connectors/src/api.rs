@@ -24,6 +24,10 @@ use std::sync::Arc;
 
 use futures_util::future::BoxFuture;
 pub use prisme_dialects::DialectOptions;
+
+/// Files a restricted session reaches, also checked by the server for the
+/// files of the navigator.
+pub use crate::files::Reach;
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::verb::StatementVerb;
 use secrecy::SecretString;

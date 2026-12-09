@@ -16,17 +16,17 @@
 //! the failures of the network (`server`).
 
 pub mod api;
-pub mod blocking;
+mod blocking;
 pub mod catalog;
 pub mod columns;
 pub mod drivers;
-pub mod duckdb;
+mod duckdb;
 pub mod failure;
-pub mod files;
+mod files;
 pub mod flavor;
 pub mod location;
 pub mod mysql;
-pub mod number_text;
+mod number_text;
 pub mod outcome;
 mod secret_mask;
 pub mod server;
