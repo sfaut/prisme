@@ -327,7 +327,7 @@ fn assemble(
             ColumnInfo {
                 comment,
                 nullable: !column.not_null && !(in_key && (alias || column.without_rowid)),
-                key: if in_key { "PRI" } else { "" }.to_string(),
+                key: String::new(),
                 auto_increment: alias,
                 column_type: column.declared,
                 name: column.name,

@@ -243,17 +243,6 @@ pub(super) fn details(
     }
     let mut tables = builder.build();
     for details in &mut tables {
-        let primary: Vec<String> = details
-            .indexes
-            .iter()
-            .filter(|index| index.name == PRIMARY)
-            .flat_map(|index| index.columns.clone())
-            .collect();
-        for column in &mut details.columns {
-            if primary.contains(&column.name) {
-                column.key = "PRI".to_string();
-            }
-        }
         mark_index_keys(details);
     }
     Ok(tables)
