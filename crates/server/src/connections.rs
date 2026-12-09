@@ -345,7 +345,7 @@ impl NewConnection {
                 max: SESSION_TIMEOUT_MAX_MINUTES,
             }));
         }
-        let dialect = engine_dialect(self.engine);
+        let dialect = self.engine.dialect();
         for statement in init_statements(&self.init_sql, dialect) {
             if let Some(refusal) = session_setting_refusal(&statement, dialect) {
                 return Err(ConnectionsError::Invalid(refused_setting(
@@ -617,16 +617,6 @@ pub(crate) fn attachment(
         alias: alias.to_string(),
         location,
     })
-}
-
-/// Dialect of the engine `engine`, for its on-connect queries: that of its
-/// first flavor (MySQL's also serves MariaDB, which shares the syntax of
-/// settings).
-fn engine_dialect(engine: Engine) -> Dialect {
-    Flavor::ALL
-        .into_iter()
-        .find(|flavor| flavor.engine() == engine)
-        .map_or(Dialect::MySql, Flavor::dialect)
 }
 
 /// On-connect queries, split as in the editor (`splitter` crate).
@@ -1224,7 +1214,7 @@ pub(crate) fn load_target(
     Ok(Some(Target {
         engine,
         settings,
-        init_statements: init_statements(&init_sql, engine_dialect(engine)),
+        init_statements: init_statements(&init_sql, engine.dialect()),
     }))
 }
 
@@ -1296,7 +1286,7 @@ pub(crate) fn probe_target(
         connection,
         saved_id,
     } = request;
-    let dialect = engine_dialect(connection.engine);
+    let dialect = connection.engine.dialect();
     let settings = match connection.settings {
         NewSettings::Server(server) => {
             let password = match saved_id {
