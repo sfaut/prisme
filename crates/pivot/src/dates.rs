@@ -442,7 +442,7 @@ impl DerivedLevel {
         }
         let mut order: Vec<u32> = (0..self.slots.len() as u32).collect();
         order.sort_unstable_by_key(|&code| self.slots[code as usize]);
-        self.ranks = crate::ranks_of(&order);
+        self.ranks = crate::ranking::ranks_of(&order);
     }
 
     /// Drops what only the values to come need, once the column has

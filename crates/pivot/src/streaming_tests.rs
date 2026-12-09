@@ -6,6 +6,7 @@
 use prisme_store::Store;
 
 use super::*;
+use crate::ranking::ranks_of;
 use crate::tests::flat;
 
 /// Columns of the generated rows.
