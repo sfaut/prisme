@@ -31,8 +31,8 @@
 mod debug;
 mod history;
 
-pub use debug::{DebugEntry, DebugLevel};
-pub use history::{Action, QueryEntry, action_span, connection_span, editor_span, sql_span};
+pub(crate) use debug::{DebugEntry, DebugLevel};
+pub(crate) use history::{Action, QueryEntry, action_span, connection_span, editor_span, sql_span};
 
 use std::convert::Infallible;
 use std::time::Duration;
@@ -65,7 +65,7 @@ use history::{HistoryFilter, HistoryLayer, TracedQuery};
 
 /// Number of console events kept for the slowest subscriber: beyond, it
 /// receives `lagged` and reads the history again.
-pub const EVENTS_CAPACITY: usize = 1024;
+pub(crate) const EVENTS_CAPACITY: usize = 1024;
 
 /// Most elements saved in one transaction.
 const BATCH: usize = 500;
@@ -79,7 +79,7 @@ const MAX_PAGE: u32 = 2000;
 
 /// Element traced for the console, before it is saved.
 #[derive(Debug)]
-pub enum Traced {
+pub(crate) enum Traced {
     /// Query sent to a target server.
     Query(TracedQuery),
     /// Line of the debug log.
@@ -88,7 +88,7 @@ pub enum Traced {
 
 /// Element saved, announced to the interfaces.
 #[derive(Debug, Clone)]
-pub enum ConsoleEvent {
+pub(crate) enum ConsoleEvent {
     /// New query in the history of user `user_id`.
     Query {
         /// Owner of the history.
@@ -116,7 +116,7 @@ pub enum ConsoleEvent {
 /// them (`history-cleared`, `debug-cleared`).
 #[derive(Debug, Clone, Copy, Serialize, TS)]
 #[ts(export)]
-pub struct ConsoleCleared {
+pub(crate) struct ConsoleCleared {
     /// Editor whose elements were cleared; all of them when `None`.
     pub editor_id: Option<i64>,
 }
@@ -153,7 +153,7 @@ impl ConsoleEvent {
 
 /// Errors of the console.
 #[derive(Debug, thiserror::Error)]
-pub enum ConsoleError {
+pub(crate) enum ConsoleError {
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -168,7 +168,7 @@ impl From<ConsoleError> for ApiError {
 }
 
 /// Channel from the log to the console's writer.
-pub fn channel() -> (
+pub(crate) fn channel() -> (
     mpsc::UnboundedSender<Traced>,
     mpsc::UnboundedReceiver<Traced>,
 ) {
@@ -177,7 +177,7 @@ pub fn channel() -> (
 
 /// Layer of the log that feeds the console: the queries traced by the
 /// connector, under the target `TARGET` only.
-pub fn layer<S>(sender: mpsc::UnboundedSender<Traced>) -> impl Layer<S>
+pub(crate) fn layer<S>(sender: mpsc::UnboundedSender<Traced>) -> impl Layer<S>
 where
     S: Subscriber + for<'lookup> LookupSpan<'lookup>,
 {
@@ -187,7 +187,10 @@ where
 /// Layer of the log that feeds the debug log: the lines that `filter` lets
 /// through, that of the terminal, and the spans of the history, which give
 /// their editor to the lines written under them.
-pub fn debug_layer<S>(sender: mpsc::UnboundedSender<Traced>, filter: EnvFilter) -> impl Layer<S>
+pub(crate) fn debug_layer<S>(
+    sender: mpsc::UnboundedSender<Traced>,
+    filter: EnvFilter,
+) -> impl Layer<S>
 where
     S: Subscriber + for<'lookup> LookupSpan<'lookup>,
 {
@@ -197,7 +200,7 @@ where
 /// Saves the traced elements, by batches, then announces them to the
 /// interfaces. Runs until the channel closes. A failure loses the batch,
 /// without stopping the writer.
-pub async fn write(state: AppState, mut receiver: mpsc::UnboundedReceiver<Traced>) {
+pub(crate) async fn write(state: AppState, mut receiver: mpsc::UnboundedReceiver<Traced>) {
     while let Some(first) = receiver.recv().await {
         let mut batch = vec![first];
         while batch.len() < BATCH
@@ -249,7 +252,7 @@ fn save(
 /// older than their `history_retention_days`, the lines of the debug log
 /// older than the `debug_retention_days` of `local_user_id`. Returns the
 /// number of elements deleted.
-pub fn purge(db: &Connection, local_user_id: i64) -> Result<usize, ConsoleError> {
+pub(crate) fn purge(db: &Connection, local_user_id: i64) -> Result<usize, ConsoleError> {
     let queries = db.execute(
         "DELETE FROM query_history
          WHERE started_at < (
@@ -270,7 +273,7 @@ pub fn purge(db: &Connection, local_user_id: i64) -> Result<usize, ConsoleError>
 }
 
 /// Purges the elements past their retention now, then every `PURGE_INTERVAL`.
-pub async fn purge_regularly(state: AppState) {
+pub(crate) async fn purge_regularly(state: AppState) {
     let mut interval = tokio::time::interval(PURGE_INTERVAL);
     loop {
         interval.tick().await;
@@ -285,7 +288,7 @@ pub async fn purge_regularly(state: AppState) {
 }
 
 /// Routes of the console, to merge into the API router.
-pub fn routes() -> Router<AppState> {
+pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(
             "/api/console/history",
@@ -392,7 +395,7 @@ async fn list_debug(
 /// Notification shown by the interface.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct Notification {
+pub(crate) struct Notification {
     /// Level: `error` for a failure, `info` otherwise.
     pub level: DebugLevel,
     /// Text of the notification, cut beyond 2,000 characters.

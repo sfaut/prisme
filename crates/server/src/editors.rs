@@ -68,7 +68,7 @@ const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /// Errors managing editors.
 #[derive(Debug, thiserror::Error)]
-pub enum EditorsError {
+pub(crate) enum EditorsError {
     /// Invalid input: the message says which field and why.
     #[error("{0}")]
     Invalid(ErrorDetail),
@@ -85,7 +85,7 @@ pub enum EditorsError {
 /// Open editor, as the interface receives it.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct Editor {
+pub(crate) struct Editor {
     /// Id of the editor.
     pub id: i64,
     /// Name of the editor: never empty (`normalize_name`).
@@ -101,7 +101,7 @@ pub struct Editor {
 /// Saved result tab.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ResultTab {
+pub(crate) struct ResultTab {
     /// Id of the tab.
     pub id: i64,
     /// Number of the query in its batch.
@@ -126,7 +126,7 @@ pub struct ResultTab {
 /// Columns of a result and what comes with them (`columns` message).
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct SavedColumns {
+pub(crate) struct SavedColumns {
     /// Names of the columns.
     pub columns: Vec<String>,
     /// For each column, are its values right-aligned?
@@ -153,7 +153,7 @@ pub struct SavedColumns {
 #[derive(Debug, Clone, Default, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(default)]
-pub struct SavedResult {
+pub(crate) struct SavedResult {
     /// Has the query started?
     pub started: bool,
     /// Has the query ended, successfully or not?
@@ -182,7 +182,7 @@ pub struct SavedResult {
 /// Closed editor, reopenable until its purge.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ClosedEditor {
+pub(crate) struct ClosedEditor {
     /// Id of the editor.
     pub id: i64,
     /// Name of the editor: never empty (`normalize_name`).
@@ -199,7 +199,7 @@ pub struct ClosedEditor {
 /// Change of an editor: name, text and connection, all sent.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct EditorUpdate {
+pub(crate) struct EditorUpdate {
     /// Name, with its blanks cleaned by `normalize_name`; empty or blank, the name of the connection.
     pub name: String,
     /// SQL text.
@@ -211,7 +211,7 @@ pub struct EditorUpdate {
 /// Change of a result tab.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct ResultTabUpdate {
+pub(crate) struct ResultTabUpdate {
     /// Name, empty string for the default label.
     pub name: String,
     /// Pinned tab?
@@ -221,7 +221,7 @@ pub struct ResultTabUpdate {
 /// New order of a list: ids in display order.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct Order {
+pub(crate) struct Order {
     /// Ids, from first to last.
     pub ids: Vec<i64>,
 }
@@ -230,7 +230,7 @@ pub struct Order {
 #[derive(Debug, Default, Deserialize, TS)]
 #[ts(export)]
 #[serde(default)]
-pub struct NewEditor {
+pub(crate) struct NewEditor {
     /// Initial connection, absent for none.
     #[ts(optional)]
     pub connection_id: Option<i64>,
@@ -252,7 +252,7 @@ fn check_name(name: &str) -> Result<(), EditorsError> {
 
 /// Cleans a name typed by the user: every run of blanks (space, tab, line
 /// breaks...) becomes a single space, and the ends are trimmed.
-pub fn normalize_name(name: &str) -> String {
+pub(crate) fn normalize_name(name: &str) -> String {
     name.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -276,7 +276,7 @@ fn default_name(
 /// Deletes the editors closed for longer than the retention of their user
 /// (`closed_editors_retention_days`), all users together, with their result
 /// tabs. Returns their number.
-pub fn purge(db: &Connection) -> Result<usize, EditorsError> {
+pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
     Ok(db.execute(
         "DELETE FROM editors WHERE closed_at != ''
          AND closed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (
@@ -288,7 +288,7 @@ pub fn purge(db: &Connection) -> Result<usize, EditorsError> {
 
 /// Open editors of the user, in order (without their result tabs, read
 /// editor by editor: `results_of`).
-pub fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsError> {
+pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
         "SELECT id, name, connection_id, sql, display FROM editors
@@ -323,7 +323,7 @@ pub fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsEr
 
 /// Result tabs of the open editor `editor_id`, if it belongs to the user;
 /// `None` otherwise.
-pub fn results_of(
+pub(crate) fn results_of(
     db: &Connection,
     user_id: i64,
     editor_id: i64,
@@ -379,7 +379,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Editor
 /// Chunk `position` of the saved rows of the result tab `id`, if it belongs
 /// to an editor of the user: the JSON text of its rows, as saved. `None`
 /// otherwise.
-pub fn saved_chunk(
+pub(crate) fn saved_chunk(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -400,7 +400,7 @@ pub fn saved_chunk(
 
 /// Chunk `position` of the rows of run `run` of the result tab `tab_id`: the
 /// JSON text of its rows, as saved. `None` if it does not exist.
-pub fn chunk(
+pub(crate) fn chunk(
     db: &Connection,
     tab_id: i64,
     run: i64,
@@ -417,7 +417,7 @@ pub fn chunk(
 
 /// Connection of the open editor `id`, if it belongs to the user: `None` if
 /// the editor does not exist, `Some(None)` if it has no connection.
-pub fn connection_of(
+pub(crate) fn connection_of(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -435,7 +435,11 @@ pub fn connection_of(
 /// `save_namespace`), empty if none was, or if the editor does not exist or
 /// belongs to another user: its session then opens on the namespace of the
 /// connection.
-pub fn namespace_of(db: &Connection, user_id: i64, id: i64) -> Result<Namespace, EditorsError> {
+pub(crate) fn namespace_of(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+) -> Result<Namespace, EditorsError> {
     let saved: Option<String> = db
         .query_row(
             "SELECT namespace FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
@@ -451,7 +455,11 @@ pub fn namespace_of(db: &Connection, user_id: i64, id: i64) -> Result<Namespace,
 
 /// Saves the current namespace of the query session of editor `id` (empty:
 /// none), on which its next session opens when none is chosen.
-pub fn save_namespace(db: &Connection, id: i64, namespace: &Namespace) -> Result<(), EditorsError> {
+pub(crate) fn save_namespace(
+    db: &Connection,
+    id: i64,
+    namespace: &Namespace,
+) -> Result<(), EditorsError> {
     db.execute(
         "UPDATE editors SET namespace = ?2 WHERE id = ?1",
         params![id, json_of(namespace)],
@@ -462,7 +470,7 @@ pub fn save_namespace(db: &Connection, id: i64, namespace: &Namespace) -> Result
 /// Forgets the namespace saved for editor `id` if one of its levels is
 /// `name`, which no longer opens (database dropped, access withdrawn): its
 /// next session opens on the namespace of the connection.
-pub fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), EditorsError> {
+pub(crate) fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), EditorsError> {
     db.execute(
         "UPDATE editors SET namespace = '[]'
          WHERE id = ?1 AND EXISTS (SELECT 1 FROM json_each(namespace) WHERE value = ?2)",
@@ -479,7 +487,11 @@ fn json_of(namespace: &Namespace) -> String {
 
 /// Creates an empty editor after the open editors and returns it. Its name is
 /// that of its connection.
-pub fn create(db: &Connection, user_id: i64, new: &NewEditor) -> Result<Editor, EditorsError> {
+pub(crate) fn create(
+    db: &Connection,
+    user_id: i64,
+    new: &NewEditor,
+) -> Result<Editor, EditorsError> {
     let name = default_name(db, user_id, new.connection_id)?;
     db.execute(
         "INSERT INTO editors (user_id, name, connection_id, position)
@@ -500,7 +512,7 @@ pub fn create(db: &Connection, user_id: i64, new: &NewEditor) -> Result<Editor, 
 /// a blank one becomes the name of its connection. Another connection forgets the database
 /// saved for its session, which belonged to the previous one. Returns
 /// `false` if it does not exist or belongs to another user.
-pub fn update(
+pub(crate) fn update(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -525,7 +537,7 @@ pub fn update(
 
 /// Saves the display of the open editor `id`. Returns `false` if it does not
 /// exist or belongs to another user.
-pub fn update_display(
+pub(crate) fn update_display(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -540,7 +552,7 @@ pub fn update_display(
 }
 
 /// Orders the user's open editors as given.
-pub fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<(), EditorsError> {
+pub(crate) fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<(), EditorsError> {
     for (position, id) in (0_i64..).zip(&order.ids) {
         db.execute(
             "UPDATE editors SET position = ?3 WHERE id = ?1 AND user_id = ?2",
@@ -562,7 +574,7 @@ fn is_blank(text: &str) -> bool {
 /// text is blank (`is_blank`) holds nothing worth reopening: it is deleted at
 /// once, with its result tabs. Returns `false` if it does not exist, is
 /// already closed or belongs to another user.
-pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
+pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
     let text: Option<String> = db
         .query_row(
             "SELECT sql FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
@@ -586,7 +598,10 @@ pub fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsErro
 
 /// Closed editors of the user not purged yet, from the most recent to the
 /// oldest.
-pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor>, EditorsError> {
+pub(crate) fn closed_recently(
+    db: &Connection,
+    user_id: i64,
+) -> Result<Vec<ClosedEditor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
         "SELECT editors.id, editors.name, editors.created_at,
@@ -613,7 +628,7 @@ pub fn closed_recently(db: &Connection, user_id: i64) -> Result<Vec<ClosedEditor
 
 /// Reopens the closed editor `id`, after the open editors. Returns `false` if
 /// it does not exist, is already open or belongs to another user.
-pub fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
+pub(crate) fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
     let reopened = db.execute(
         "UPDATE editors SET closed_at = '',
              position = (SELECT COALESCE(MAX(position) + 1, 0) FROM editors
@@ -626,7 +641,7 @@ pub fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsErr
 
 /// Renames or pins the result tab `id`, if it belongs to an editor of the
 /// user. Returns `false` otherwise.
-pub fn update_result_tab(
+pub(crate) fn update_result_tab(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -650,7 +665,7 @@ fn read_grid(grid: &str) -> Result<Option<GridDisplay>, serde_json::Error> {
 
 /// Saves the display of the grid of the result tab `id`, if it belongs to an
 /// editor of the user. Returns `false` otherwise.
-pub fn update_result_grid(
+pub(crate) fn update_result_grid(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -666,7 +681,7 @@ pub fn update_result_grid(
 
 /// Saves the configuration of the Pivoteur of the result tab `id`, if it
 /// belongs to an editor of the user. Returns `false` otherwise.
-pub fn update_result_pivot(
+pub(crate) fn update_result_pivot(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -682,7 +697,11 @@ pub fn update_result_pivot(
 
 /// Deletes the result tab `id` and its rows, if it belongs to an editor of
 /// the user. Returns `false` otherwise.
-pub fn delete_result_tab(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
+pub(crate) fn delete_result_tab(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+) -> Result<bool, EditorsError> {
     let deleted = db.execute(
         "DELETE FROM result_tabs
          WHERE id = ?1 AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
@@ -692,7 +711,7 @@ pub fn delete_result_tab(db: &Connection, user_id: i64, id: i64) -> Result<bool,
 }
 
 /// Orders the result tabs of editor `editor_id` as given.
-pub fn reorder_result_tabs(
+pub(crate) fn reorder_result_tabs(
     db: &Connection,
     user_id: i64,
     editor_id: i64,
@@ -741,7 +760,7 @@ fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, Ed
 /// the Pivoteur and the display of the grid of the tab it replaces. Returns
 /// the id, the configuration and the display of the new tabs, in the order
 /// of the queries.
-pub fn start_batch(
+pub(crate) fn start_batch(
     db: &Connection,
     editor_id: i64,
     queries: &[(u32, String)],
@@ -784,7 +803,7 @@ pub fn start_batch(
 /// the run whose chunks the refresh writes, the one after the saved run;
 /// `None` if the tab is not the editor's. The chunks of a refresh that never
 /// ended, Prisme stopped during it, are deleted.
-pub fn start_refresh(
+pub(crate) fn start_refresh(
     db: &Connection,
     editor_id: i64,
     tab_id: i64,
@@ -809,7 +828,7 @@ pub fn start_refresh(
 /// Saves the chunk `position` of the rows of run `run` of the result tab
 /// `tab_id`; `rows` is their JSON text. Without effect if the tab was deleted
 /// in the meantime (closed by the user).
-pub fn save_chunk(
+pub(crate) fn save_chunk(
     db: &Connection,
     tab_id: i64,
     run: i64,
@@ -826,7 +845,11 @@ pub fn save_chunk(
 
 /// Saves the state of a result tab, whose rows are saved in chunks
 /// (`save_chunk`). Without effect if the tab was deleted in the meantime.
-pub fn save_result(db: &Connection, tab_id: i64, result: &SavedResult) -> Result<(), EditorsError> {
+pub(crate) fn save_result(
+    db: &Connection,
+    tab_id: i64,
+    result: &SavedResult,
+) -> Result<(), EditorsError> {
     db.execute(
         "UPDATE result_tabs SET result = ?2 WHERE id = ?1",
         params![tab_id, serde_json::to_string(result)?],
@@ -837,7 +860,7 @@ pub fn save_result(db: &Connection, tab_id: i64, result: &SavedResult) -> Result
 /// Ends the refresh of the result tab `tab_id`, which succeeded: its state
 /// and the chunks of its run `run` replace the saved result, whose chunks are
 /// deleted. Without effect if the tab was deleted in the meantime.
-pub fn finish_refresh(
+pub(crate) fn finish_refresh(
     db: &Connection,
     tab_id: i64,
     run: i64,
@@ -859,7 +882,7 @@ pub fn finish_refresh(
 /// Deletes the chunks of run `run` of the result tab `tab_id`: those of a
 /// refresh that failed, or that the end of the session interrupted. The tab
 /// keeps its saved result.
-pub fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), EditorsError> {
+pub(crate) fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), EditorsError> {
     db.execute(
         "DELETE FROM result_chunks WHERE tab_id = ?1 AND run = ?2",
         params![tab_id, run],
@@ -868,7 +891,7 @@ pub fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), Editors
 }
 
 /// Routes of the editors.
-pub fn routes() -> Router<AppState> {
+pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/editors", get(list_editors).post(create_editor))
         .route("/api/editors/order", put(reorder_editors))

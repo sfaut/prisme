@@ -20,7 +20,7 @@ use ts_rs::TS;
 /// Text to analyse.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct AnalyzeRequest {
+pub(crate) struct AnalyzeRequest {
     /// Whole text of the editor.
     pub sql: String,
     /// Flavor of the session's server, which sets the dialect of the analysis.
@@ -34,7 +34,7 @@ pub struct AnalyzeRequest {
 /// Result of the analysis.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct Analysis {
+pub(crate) struct Analysis {
     /// Queries of the text, in order.
     pub statements: Vec<StatementSpan>,
     /// Syntax errors, at most one per query.
@@ -46,7 +46,7 @@ pub struct Analysis {
 /// What a query appended at the end of the text needs.
 #[derive(Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
-pub struct TextEnd {
+pub(crate) struct TextEnd {
     /// Separator in force at the end of the text: `;`, or that of the last
     /// `DELIMITER` command.
     pub delimiter: String,
@@ -59,7 +59,7 @@ pub struct TextEnd {
 /// Syntax error to underline in the editor.
 #[derive(Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
-pub struct SyntaxIssue {
+pub(crate) struct SyntaxIssue {
     /// Start of the underlined passage, in UTF-16 units.
     pub start: usize,
     /// End of the underlined passage, in UTF-16 units.
@@ -73,7 +73,7 @@ pub struct SyntaxIssue {
 /// Location of a query in the text, in UTF-16 units.
 #[derive(Debug, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
-pub struct StatementSpan {
+pub(crate) struct StatementSpan {
     /// First significant character of the query.
     pub start: usize,
     /// End of the query, separator included.
@@ -82,7 +82,7 @@ pub struct StatementSpan {
 
 /// Dialect of the texts of a session: that of its flavor, with the lexical
 /// settings read on the source when it opened (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`).
-pub fn session_dialect(info: &SourceInfo) -> SessionDialect {
+pub(crate) fn session_dialect(info: &SourceInfo) -> SessionDialect {
     SessionDialect {
         dialect: info.flavor.dialect(),
         options: info.dialect_options,
@@ -90,7 +90,7 @@ pub fn session_dialect(info: &SourceInfo) -> SessionDialect {
 }
 
 /// Analyses the editor's text.
-pub fn analyze(request: &AnalyzeRequest) -> Analysis {
+pub(crate) fn analyze(request: &AnalyzeRequest) -> Analysis {
     let dialect = SessionDialect {
         dialect: request.flavor.dialect(),
         options: request.dialect_options,

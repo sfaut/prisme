@@ -30,7 +30,7 @@ use super::{
 };
 
 /// Provider of the web files, for the registry (`locations::of`).
-pub static PROVIDER: HttpProvider = HttpProvider;
+pub(super) static PROVIDER: HttpProvider = HttpProvider;
 
 /// Redirects followed at most for a request.
 const MAX_REDIRECTS: usize = 5;
@@ -45,7 +45,7 @@ const COPY_EXTENSION: &str = "db";
 const PART_EXTENSION: &str = "part";
 
 /// Provider of the files of public web servers.
-pub struct HttpProvider;
+pub(super) struct HttpProvider;
 
 /// What the cache knows of the copy of a location.
 #[derive(Debug, Serialize, Deserialize)]

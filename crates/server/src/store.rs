@@ -12,7 +12,7 @@ use rusqlite::{Connection, params};
 use rusqlite_migration::{M, Migrations};
 
 /// Name of the internal database file in the data folder.
-pub const FILE_NAME: &str = "prisme.db";
+pub(crate) const FILE_NAME: &str = "prisme.db";
 
 /// Migrations of the schema, in order. A published migration is never
 /// modified again: any change goes through a new migration added at the end of
@@ -123,7 +123,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
 
 /// Errors accessing the internal database.
 #[derive(Debug, thiserror::Error)]
-pub enum StoreError {
+pub(crate) enum StoreError {
     /// SQLite error.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -134,7 +134,7 @@ pub enum StoreError {
 }
 
 /// Opens (or creates) the internal database at `path` and brings its schema up to date.
-pub fn open(path: &Path) -> Result<Connection, StoreError> {
+pub(crate) fn open(path: &Path) -> Result<Connection, StoreError> {
     let mut connection = Connection::open(path)?;
     // WAL: reads do not block writes, and conversely.
     connection.pragma_update(None, "journal_mode", "WAL")?;
@@ -157,7 +157,7 @@ fn prepare(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// Creates the user `email` if it does not exist yet, and returns its id.
-pub fn ensure_user(connection: &Connection, email: &str) -> Result<i64, StoreError> {
+pub(crate) fn ensure_user(connection: &Connection, email: &str) -> Result<i64, StoreError> {
     connection.execute(
         "INSERT INTO users (email) VALUES (?1) ON CONFLICT (email) DO NOTHING",
         params![email],
@@ -172,7 +172,7 @@ pub fn ensure_user(connection: &Connection, email: &str) -> Result<i64, StoreErr
 
 /// Opens an in-memory internal database, schema up to date, for the tests.
 #[cfg(test)]
-pub fn open_in_memory() -> Connection {
+pub(crate) fn open_in_memory() -> Connection {
     let mut connection = Connection::open_in_memory().unwrap();
     prepare(&mut connection).unwrap();
     connection

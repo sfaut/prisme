@@ -43,9 +43,9 @@ mod statement;
 mod values;
 
 #[cfg(feature = "duckdb")]
-pub use driver::DRIVER;
+pub(crate) use driver::DRIVER;
 #[cfg(not(feature = "duckdb"))]
-pub use unsupported::DRIVER;
+pub(crate) use unsupported::DRIVER;
 
 /// The engine in a build without its library: its capabilities, and no
 /// session.
@@ -59,10 +59,10 @@ mod unsupported {
     };
 
     /// Driver of DuckDB.
-    pub static DRIVER: DuckdbDriver = DuckdbDriver;
+    pub(crate) static DRIVER: DuckdbDriver = DuckdbDriver;
 
     /// Driver of DuckDB, without its library.
-    pub struct DuckdbDriver;
+    pub(crate) struct DuckdbDriver;
 
     /// What a session of DuckDB is, for the error of an engine that opens
     /// none.
@@ -100,7 +100,7 @@ mod unsupported {
 
 /// What DuckDB can do. A session sees the catalogs of its instance and their
 /// schemas, and changes its current namespace (`USE`).
-pub fn capabilities() -> Capabilities {
+pub(crate) fn capabilities() -> Capabilities {
     use WriteKind::*;
     Capabilities {
         transactions: true,
@@ -182,14 +182,14 @@ fn files_rules() -> FilesRules {
 
 /// Version of the library compiled in, without its `v` (`2.0.1`).
 #[cfg(feature = "duckdb")]
-pub fn version() -> &'static str {
+pub(crate) fn version() -> &'static str {
     let version = duckdb_neo::library_version().unwrap_or_default();
     version.strip_prefix('v').unwrap_or(version)
 }
 
 /// Version of the library, empty in a build without it: no session opens.
 #[cfg(not(feature = "duckdb"))]
-pub fn version() -> &'static str {
+pub(crate) fn version() -> &'static str {
     ""
 }
 

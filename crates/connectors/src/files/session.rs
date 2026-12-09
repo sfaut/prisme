@@ -33,14 +33,14 @@ use crate::location::{Local, Location, LocationError, Remote, Scheme, locations}
 use crate::outcome::Notice;
 
 /// Driver of the engine `E`, held in files.
-pub struct FilesDriver<E> {
+pub(crate) struct FilesDriver<E> {
     /// The engine, known by its type only.
     engine: PhantomData<fn() -> E>,
 }
 
 impl<E> FilesDriver<E> {
     /// Driver of the engine `E`, for the registry (`drivers::of`).
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             engine: PhantomData,
         }
@@ -271,7 +271,7 @@ fn prepare<E: FileEngine>(
 
 /// Session of an engine held in files: a connection held by a thread of
 /// its own.
-pub struct FilesSession<E: FileEngine> {
+pub(super) struct FilesSession<E: FileEngine> {
     /// Thread of the connection, until the session is ended.
     worker: Guarded<E::Connection>,
     /// Identity of the source and state of its databases, read at the

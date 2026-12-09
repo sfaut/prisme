@@ -24,7 +24,7 @@ const TAG_LENGTH: usize = 16;
 
 /// Errors encrypting or decrypting a secret.
 #[derive(Debug, thiserror::Error)]
-pub enum SecretError {
+pub(crate) enum SecretError {
     /// Encryption failed (secret of excessive size).
     #[error("cannot encrypt the secret")]
     Encrypt,
@@ -43,7 +43,7 @@ pub enum SecretError {
 }
 
 /// Encrypts a secret with the master key and returns the block to store.
-pub fn encrypt(key: &MasterKey, secret: &SecretString) -> Result<Vec<u8>, SecretError> {
+pub(crate) fn encrypt(key: &MasterKey, secret: &SecretString) -> Result<Vec<u8>, SecretError> {
     let nonce = Nonce::generate();
     let ciphertext = key
         .cipher()
@@ -57,7 +57,7 @@ pub fn encrypt(key: &MasterKey, secret: &SecretString) -> Result<Vec<u8>, Secret
 }
 
 /// Decrypts a block produced by [`encrypt`] with the same master key.
-pub fn decrypt(key: &MasterKey, block: &[u8]) -> Result<SecretString, SecretError> {
+pub(crate) fn decrypt(key: &MasterKey, block: &[u8]) -> Result<SecretString, SecretError> {
     if block.len() < NONCE_LENGTH + TAG_LENGTH {
         return Err(SecretError::Truncated(block.len()));
     }

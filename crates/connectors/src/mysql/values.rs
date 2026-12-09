@@ -29,7 +29,12 @@ use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, text_or_hex
 use crate::number_text;
 
 /// Origin of a result column, from its metadata: none without a table.
-pub fn origin(schema: &str, table: &str, column: &str, flags: ColumnFlags) -> Option<ColumnOrigin> {
+pub(super) fn origin(
+    schema: &str,
+    table: &str,
+    column: &str,
+    flags: ColumnFlags,
+) -> Option<ColumnOrigin> {
     (!table.is_empty()).then(|| ColumnOrigin {
         schema: schema.to_string(),
         table: table.to_string(),
@@ -49,7 +54,7 @@ const NOT_FIXED_DEC: u8 = 31;
 ///
 /// `length` is the announced length (in bytes for a text), `charset` the
 /// collation id of the results.
-pub fn describe(
+pub(super) fn describe(
     column_type: ColumnType,
     flags: ColumnFlags,
     length: u32,

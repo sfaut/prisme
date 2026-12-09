@@ -78,7 +78,7 @@ use self::job::{Job, Outcome};
 use self::table::NewExport;
 
 /// Name of the exports folder in the data folder.
-pub const FOLDER: &str = "exports";
+pub(crate) const FOLDER: &str = "exports";
 
 /// Maximum length of the name of a file, in characters.
 const NAME_MAX_LENGTH: usize = 200;
@@ -88,7 +88,7 @@ const EVENTS_CAPACITY: usize = 256;
 
 /// Errors managing exports.
 #[derive(Debug, thiserror::Error)]
-pub enum ExportsError {
+pub(crate) enum ExportsError {
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -101,7 +101,7 @@ pub enum ExportsError {
 /// Export requested by the interface.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct ExportRequest {
+pub(crate) struct ExportRequest {
     /// Connection to run the query on.
     pub connection_id: i64,
     /// Namespace selected on connection, in place of the connection's.
@@ -131,7 +131,7 @@ pub struct ExportRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-pub enum ExportState {
+pub(crate) enum ExportState {
     /// The rows are being written.
     Running,
     /// The file is complete.
@@ -174,7 +174,7 @@ impl ExportState {
 /// Export, as the interface receives it.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
-pub struct ExportInfo {
+pub(crate) struct ExportInfo {
     /// Id of the export.
     pub id: i64,
     /// Name of the file offered on download.
@@ -209,7 +209,7 @@ pub struct ExportInfo {
 /// Files and their total size.
 #[derive(Debug, Default, Serialize, TS)]
 #[ts(export)]
-pub struct FolderUsage {
+pub(crate) struct FolderUsage {
     /// Number of files.
     pub count: u32,
     /// Total size, in bytes.
@@ -228,7 +228,7 @@ impl FolderUsage {
 /// references.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ExportList {
+pub(crate) struct ExportList {
     /// Exports, the most recent first.
     pub exports: Vec<ExportInfo>,
     /// Files of Prisme in the folder that no export references (copied
@@ -240,7 +240,7 @@ pub struct ExportList {
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum ExportEvent {
+pub(crate) enum ExportEvent {
     /// An export started, progressed or ended.
     Changed {
         /// The export, with its counters.
@@ -348,7 +348,7 @@ impl Running {
 
 /// Exports of the server: the folder of their files, those being written and
 /// their events.
-pub struct Exports {
+pub(crate) struct Exports {
     /// Exports folder.
     folder: PathBuf,
     /// Running exports, by id.
@@ -359,7 +359,7 @@ pub struct Exports {
 
 impl Exports {
     /// Exports writing their files into `folder`, created with the first export.
-    pub fn new(folder: PathBuf) -> Self {
+    pub(crate) fn new(folder: PathBuf) -> Self {
         Self {
             folder,
             running: Mutex::default(),
@@ -400,7 +400,7 @@ impl Exports {
 /// rows of the progress saved last, plus those written after it, counted in
 /// the file; its size; its last write as their end. An export whose file
 /// cannot be read keeps its last saved counters. Returns their number.
-pub fn interrupt_unfinished(
+pub(crate) fn interrupt_unfinished(
     db: &rusqlite::Connection,
     folder: &std::path::Path,
 ) -> rusqlite::Result<usize> {
@@ -429,7 +429,7 @@ pub fn interrupt_unfinished(
 }
 
 /// Routes of the exports, to merge into the API router.
-pub fn routes() -> Router<AppState> {
+pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/exports", get(list_exports).post(start_export))
         .route("/api/exports/stream", get(stream_events))

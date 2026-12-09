@@ -9,10 +9,10 @@ use super::{
 };
 
 /// Provider of the databases in memory, for the registry (`locations::of`).
-pub static PROVIDER: MemoryProvider = MemoryProvider;
+pub(super) static PROVIDER: MemoryProvider = MemoryProvider;
 
 /// Provider of the databases in memory.
-pub struct MemoryProvider;
+pub(super) struct MemoryProvider;
 
 impl LocationProvider for MemoryProvider {
     fn capabilities(&self) -> ProviderCapabilities {

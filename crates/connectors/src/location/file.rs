@@ -12,10 +12,10 @@ use super::{
 };
 
 /// Provider of the files, for the registry (`locations::of`).
-pub static PROVIDER: FileProvider = FileProvider;
+pub(super) static PROVIDER: FileProvider = FileProvider;
 
 /// Provider of the files reachable by the process of Prisme.
-pub struct FileProvider;
+pub(super) struct FileProvider;
 
 impl LocationProvider for FileProvider {
     fn capabilities(&self) -> ProviderCapabilities {

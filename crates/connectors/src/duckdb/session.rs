@@ -25,7 +25,7 @@ use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
 
 /// A connection of a DuckDB instance.
-pub struct DuckdbConnection {
+pub(crate) struct DuckdbConnection {
     /// The connection, dropped first.
     pub(super) connection: Connection,
     /// Its instance, shared with the other sessions of its key, held

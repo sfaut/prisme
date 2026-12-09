@@ -11,7 +11,7 @@ use crate::outcome::{OutcomeCounts, StatementOutcome};
 
 /// What a statement wrote, read once it ran.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Ending {
+pub(crate) struct Ending {
     /// Rows the statement wrote itself (`changes()`), 0 for a statement that
     /// wrote none.
     pub(super) changes: u64,

@@ -80,7 +80,7 @@ use crate::web_assets;
 
 /// State shared by all the routes.
 #[derive(Clone)]
-pub struct AppState {
+pub(crate) struct AppState {
     /// Internal database. `rusqlite` is synchronous: one access at a time, in a blocking task.
     db: Arc<Mutex<Connection>>,
     /// Master key, to encrypt and decrypt the passwords.
@@ -98,7 +98,7 @@ pub struct AppState {
 }
 
 /// Folders of the data folder the server writes into.
-pub struct Folders {
+pub(crate) struct Folders {
     /// Exports of full results (`exports::FOLDER`).
     pub exports: PathBuf,
     /// Folders the sources read and write.
@@ -107,7 +107,7 @@ pub struct Folders {
 
 impl Folders {
     /// Folders of the data folder `data_dir`.
-    pub fn of(data_dir: &std::path::Path) -> Self {
+    pub(crate) fn of(data_dir: &std::path::Path) -> Self {
         Self {
             exports: data_dir.join(exports::FOLDER),
             sources: SourceFolders::of(data_dir),
@@ -117,7 +117,7 @@ impl Folders {
     /// Folders of the tests that neither export nor read a remote database:
     /// never created.
     #[cfg(test)]
-    pub fn unused() -> Self {
+    pub(crate) fn unused() -> Self {
         Self::of(&std::env::temp_dir().join("prisme-tests-without-files"))
     }
 }
@@ -125,7 +125,12 @@ impl Folders {
 impl AppState {
     /// Builds the state from the open internal database, the key, the local
     /// user and the folders it writes into.
-    pub fn new(db: Connection, key: MasterKey, local_user_id: i64, folders: Folders) -> Self {
+    pub(crate) fn new(
+        db: Connection,
+        key: MasterKey,
+        local_user_id: i64,
+        folders: Folders,
+    ) -> Self {
         Self {
             db: Arc::new(Mutex::new(db)),
             key: Arc::new(key),
@@ -138,18 +143,18 @@ impl AppState {
     }
 
     /// Folders the sources read and write (`Folders::sources`).
-    pub fn sources(&self) -> Arc<SourceFolders> {
+    pub(crate) fn sources(&self) -> Arc<SourceFolders> {
         Arc::clone(&self.sources)
     }
 
     /// Internal database, for the console's writer: it must not write to the
     /// log on failure, as `with_db` does, since it saves the log itself.
-    pub fn database(&self) -> Arc<Mutex<Connection>> {
+    pub(crate) fn database(&self) -> Arc<Mutex<Connection>> {
         Arc::clone(&self.db)
     }
 
     /// Runs `task` on the internal database in a blocking task, outside `tokio`'s threads.
-    pub async fn with_db<T, E, F>(&self, task: F) -> Result<T, ApiError>
+    pub(crate) async fn with_db<T, E, F>(&self, task: F) -> Result<T, ApiError>
     where
         F: FnOnce(&Connection, &MasterKey) -> Result<T, E> + Send + 'static,
         E: Into<ApiError>,
@@ -202,7 +207,7 @@ struct EngineInfo {
 }
 
 /// Builds the router of the API.
-pub fn router(state: AppState) -> Router {
+pub(crate) fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/version", get(version))

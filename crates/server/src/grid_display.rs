@@ -18,7 +18,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct GridDisplay {
+pub(crate) struct GridDisplay {
     /// Names of the columns of the result the display was made on, in the
     /// order of the `SELECT`.
     pub columns: Vec<String>,
@@ -44,7 +44,7 @@ pub struct GridDisplay {
 /// Sort of the rows of a grid.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct GridSort {
+pub(crate) struct GridSort {
     /// Index in the `SELECT` of the sorted column.
     pub column: u32,
     /// Direction of the sort.
@@ -55,7 +55,7 @@ pub struct GridSort {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]
 #[ts(export)]
-pub enum SortDirection {
+pub(crate) enum SortDirection {
     /// Ascending.
     Asc,
     /// Descending.
@@ -66,7 +66,7 @@ pub enum SortDirection {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(default)]
 #[ts(export)]
-pub struct GridFilter {
+pub(crate) struct GridFilter {
     /// Searched text, case-insensitive; empty: no filter.
     pub text: String,
     /// Index in the `SELECT` of the targeted column; `null`: all of them.

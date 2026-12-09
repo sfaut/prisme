@@ -28,22 +28,22 @@ use crate::store;
 
 /// Listening port proposed on first launch, saved as it is without a
 /// terminal.
-pub const DEFAULT_PORT: u16 = 10000;
+pub(crate) const DEFAULT_PORT: u16 = 10000;
 
 /// Name of Prisme in the browser: a name under `.localhost`, which browsers
 /// resolve to this machine, gives Prisme an origin of its own, apart from the
 /// other tools served on `localhost` (`request_guard.rs`).
-pub const HOST_NAME: &str = "prisme.localhost";
+pub(crate) const HOST_NAME: &str = "prisme.localhost";
 
 /// Email address proposed on first launch.
-pub const DEFAULT_EMAIL: &str = "me@local";
+pub(crate) const DEFAULT_EMAIL: &str = "me@local";
 
 /// Allowed lengths of an email address, like the constraint of the `users` table.
 const EMAIL_LENGTH: std::ops::RangeInclusive<usize> = 3..=254;
 
 /// Settings kept for this launch.
 #[derive(Debug, PartialEq)]
-pub struct Startup {
+pub(crate) struct Startup {
     /// Listening address of the web server.
     pub listen: SocketAddr,
     /// Id of the single user.
@@ -53,7 +53,7 @@ pub struct Startup {
 }
 
 /// Terminal where the questions are asked.
-pub struct Terminal<'a> {
+pub(crate) struct Terminal<'a> {
     /// Answers typed by the user, one per line.
     pub input: &'a mut dyn BufRead,
     /// Questions and error messages.
@@ -106,7 +106,7 @@ impl Terminal<'_> {
 /// `terminal` is absent for a launch without an interactive terminal;
 /// `port_free` checks that a proposed port is free (in production, the
 /// `port_free` function of this module).
-pub fn settle(
+pub(crate) fn settle(
     db: &Connection,
     config: &Config,
     first_launch: bool,
@@ -173,7 +173,7 @@ pub fn settle(
 }
 
 /// Reads a port number, from 1 to 65535.
-pub fn parse_port(text: &str) -> Result<u16, String> {
+pub(crate) fn parse_port(text: &str) -> Result<u16, String> {
     match text.parse::<u16>() {
         Ok(port) if port > 0 => Ok(port),
         _ => Err(format!(
@@ -184,7 +184,7 @@ pub fn parse_port(text: &str) -> Result<u16, String> {
 
 /// Checks that a port is free on 127.0.0.1, by listening on it for a moment:
 /// a port already taken, or reserved (below 1024 on Linux), is refused.
-pub fn port_free(port: u16) -> Result<(), String> {
+pub(crate) fn port_free(port: u16) -> Result<(), String> {
     TcpListener::bind((Ipv4Addr::LOCALHOST, port))
         .map(drop)
         .map_err(|error| format!("Port {port} is not available: {error}."))
@@ -193,7 +193,7 @@ pub fn port_free(port: u16) -> Result<(), String> {
 /// Checks an email address, simply: an `@` between two non-empty parts, no
 /// whitespace, 254 characters at most. The domain may have no dot
 /// (`me@local`).
-pub fn parse_email(text: &str) -> Result<String, String> {
+pub(crate) fn parse_email(text: &str) -> Result<String, String> {
     let well_formed = text.split_once('@').is_some_and(|(name, domain)| {
         !name.is_empty() && !domain.is_empty() && !domain.contains('@')
     }) && !text.chars().any(char::is_whitespace)

@@ -12,6 +12,12 @@ version = "0.17.0"
 edition = "2024"
 license = "MIT"
 
+# Lints of every crate (`[lints] workspace = true` in each one): an item
+# marked `pub` that no other crate can reach says `pub(crate)`, so that the
+# public API of a crate is what it exports, and nothing more.
+[workspace.lints.rust]
+unreachable_pub = "warn"
+
 # Debug information: line tables for the crates of the workspace (a
 # backtrace gives its files and lines), none for the dependencies. A
 # dependency then builds the same as a build dependency, which Cargo

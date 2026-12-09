@@ -16,7 +16,7 @@ use ts_rs::TS;
 /// Display of an editor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct EditorDisplay {
+pub(crate) struct EditorDisplay {
     /// Panels of the editor's tab.
     pub panels: Panels,
     /// Tree of the object navigator.
@@ -36,7 +36,7 @@ pub struct EditorDisplay {
 /// changed elsewhere since, is brought back to its end.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct SqlPosition {
+pub(crate) struct SqlPosition {
     /// Start of the selection; the cursor when it is empty.
     pub anchor: u32,
     /// End of the selection, where the cursor stands.
@@ -50,7 +50,7 @@ pub struct SqlPosition {
 /// Panels of an editor's tab, each open or closed, with its size.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct Panels {
+pub(crate) struct Panels {
     /// Object navigator, on the left; its size is a width.
     pub navigator: Panel,
     /// Data explorer, on the right; its size is a width.
@@ -69,7 +69,7 @@ pub struct Panels {
 /// Panel of an editor's tab.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct Panel {
+pub(crate) struct Panel {
     /// Is the panel open?
     pub open: bool,
     /// Size given by the user, in CSS pixels; `null`: the default size of
@@ -80,7 +80,7 @@ pub struct Panel {
 /// Tree of the object navigator of an editor.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct NavigatorTree {
+pub(crate) struct NavigatorTree {
     /// Keys of the open nodes.
     pub expanded: Vec<String>,
     /// Position of the tree's scroll, in CSS pixels.

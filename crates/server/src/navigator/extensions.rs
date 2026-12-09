@@ -27,7 +27,7 @@ use crate::auth::CurrentUser;
 /// Extensions of the engine of a connection.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ExtensionsList {
+pub(super) struct ExtensionsList {
     /// Are the statements of the connection restricted to its allowed
     /// folders (switch **Dossiers autorisés**)? Its engine then neither
     /// installs nor loads an extension.
@@ -44,7 +44,7 @@ struct EditorQuery {
 }
 
 /// Route of the extensions of the navigator, to merge into its router.
-pub fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<AppState> {
     Router::new().route("/api/connections/{id}/extensions", get(list))
 }
 

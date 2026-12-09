@@ -23,7 +23,7 @@ use ts_rs::TS;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-pub enum Field {
+pub(crate) enum Field {
     /// Name of a connection, an editor or a result tab.
     Name,
     /// Host of a connection.
@@ -90,7 +90,7 @@ impl fmt::Display for Field {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS, thiserror::Error)]
 #[ts(export)]
 #[serde(tag = "code", rename_all = "snake_case")]
-pub enum ErrorDetail {
+pub(crate) enum ErrorDetail {
     /// Missing resource, or one belonging to another user.
     #[error("resource not found")]
     NotFound,
@@ -393,7 +393,7 @@ impl ErrorDetail {
     ///
     /// * `error` - Failure of the connector.
     /// * `flavor` - Flavor of the source, when the connection told it.
-    pub fn of_connector(error: &ConnectorError, flavor: Option<Flavor>) -> Self {
+    pub(crate) fn of_connector(error: &ConnectorError, flavor: Option<Flavor>) -> Self {
         match error {
             ConnectorError::Connect(failure) => Self::Connect {
                 failure: failure.clone(),

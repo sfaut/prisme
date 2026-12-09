@@ -25,7 +25,7 @@ use crate::user_display::UserDisplayError;
 /// JSON body of an error response.
 #[derive(Serialize, TS)]
 #[ts(export)]
-pub struct ErrorBody {
+pub(crate) struct ErrorBody {
     /// Message in English, as the logs keep it.
     pub error: String,
     /// What went wrong, for the interface to tell the user.
@@ -34,7 +34,7 @@ pub struct ErrorBody {
 
 /// Error returned by an API route.
 #[derive(Debug)]
-pub enum ApiError {
+pub(crate) enum ApiError {
     /// Invalid input (400).
     BadRequest(ErrorDetail),
     /// Missing resource, or one belonging to another user (404).

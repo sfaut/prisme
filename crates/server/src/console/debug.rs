@@ -30,7 +30,7 @@ use ts_rs::TS;
 use super::Traced;
 
 /// Longest message kept, in characters: beyond, it is cut.
-pub const MAX_MESSAGE: usize = 2000;
+pub(super) const MAX_MESSAGE: usize = 2000;
 
 /// Longest target kept, in characters.
 const MAX_TARGET: usize = 200;
@@ -39,7 +39,7 @@ const MAX_TARGET: usize = 200;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-pub enum DebugLevel {
+pub(crate) enum DebugLevel {
     /// Failure.
     Error,
     /// Anomaly that does not stop the work.
@@ -93,7 +93,7 @@ impl From<Level> for DebugLevel {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-pub enum DebugSource {
+pub(crate) enum DebugSource {
     /// Log of the server.
     Server,
     /// Notification shown by the interface.
@@ -114,7 +114,7 @@ impl DebugSource {
 /// (`level=error&level=warn&source=interface`). An unknown level or source
 /// refuses the request (400).
 #[derive(Debug, Default, Deserialize)]
-pub struct DebugFilter {
+pub(super) struct DebugFilter {
     /// Levels kept; all of them when empty.
     #[serde(default, rename = "level")]
     pub levels: Vec<DebugLevel>,
@@ -128,7 +128,7 @@ pub struct DebugFilter {
 /// Line of the debug log, as the interface receives it.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
-pub struct DebugEntry {
+pub(crate) struct DebugEntry {
     /// Number of the line in the log.
     pub id: i64,
     /// Editor whose session wrote the line, 0 outside an editor.
@@ -147,7 +147,7 @@ pub struct DebugEntry {
 
 /// Line of the log, before it is saved.
 #[derive(Debug)]
-pub struct TracedLine {
+pub(crate) struct TracedLine {
     /// Instant of the line, in milliseconds since the Unix epoch.
     pub logged_at_ms: u64,
     /// Level of the line.
@@ -164,7 +164,7 @@ pub struct TracedLine {
 
 impl TracedLine {
     /// Line written now, outside an editor.
-    pub fn now(level: DebugLevel, source: DebugSource, target: &str, message: &str) -> Self {
+    pub(crate) fn now(level: DebugLevel, source: DebugSource, target: &str, message: &str) -> Self {
         Self {
             logged_at_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -229,7 +229,7 @@ impl Visit for Message {
 /// writer. It sees what the terminal shows, plus the spans of the history,
 /// whose editor it gives to the lines written under them (per-layer filter
 /// set in `console::debug_layer`); it leaves out the queries of the history.
-pub struct DebugLayer {
+pub(super) struct DebugLayer {
     /// To the console's writer.
     pub(super) sender: mpsc::UnboundedSender<Traced>,
 }
@@ -274,7 +274,7 @@ where
 const COLUMNS: &str = "id, logged_at, level, source, target, message, editor_id";
 
 /// Saves a line in the debug log, and returns it as the interface receives it.
-pub fn insert(db: &Connection, line: &TracedLine) -> Result<DebugEntry, rusqlite::Error> {
+pub(super) fn insert(db: &Connection, line: &TracedLine) -> Result<DebugEntry, rusqlite::Error> {
     db.query_row(
         &format!(
             "INSERT INTO debug_log (logged_at, level, source, target, message, editor_id)
@@ -296,7 +296,7 @@ pub fn insert(db: &Connection, line: &TracedLine) -> Result<DebugEntry, rusqlite
 /// Lines of the debug log that `filter` keeps, at most `limit`, the most
 /// recent ones before line `before` (all of them when absent), in
 /// chronological order.
-pub fn list(
+pub(super) fn list(
     db: &Connection,
     filter: &DebugFilter,
     before: Option<i64>,
@@ -327,7 +327,7 @@ pub fn list(
 
 /// Deletes the lines of editor `editor` from the debug log, all of them when
 /// `None`. Returns the number of lines deleted.
-pub fn clear(db: &Connection, editor: Option<i64>) -> Result<usize, rusqlite::Error> {
+pub(super) fn clear(db: &Connection, editor: Option<i64>) -> Result<usize, rusqlite::Error> {
     db.execute(
         "DELETE FROM debug_log WHERE ?1 IS NULL OR editor_id = ?1",
         [editor],

@@ -8,7 +8,7 @@ use prisme_pivot::{Engine, Error, Label, Table, TextLengths, Value};
 use prisme_store::{BlockError, NumberError};
 
 /// Writes a text as a JSON string.
-pub fn string(json: &mut String, text: &str) {
+pub(crate) fn string(json: &mut String, text: &str) {
     json.push('"');
     for character in text.chars() {
         match character {
@@ -51,13 +51,13 @@ fn array<T>(
 }
 
 /// Writes the distinct values of a column, by code.
-pub fn distinct(json: &mut String, values: &[Option<&str>]) {
+pub(crate) fn distinct(json: &mut String, values: &[Option<&str>]) {
     array(json, values, |json, &value| cell(json, value));
 }
 
 /// Writes what `grow` took in: the rows taken into account, and the columns
 /// whose ranks given by the page were dropped.
-pub fn grown(json: &mut String, rows: usize, dropped: &[usize]) {
+pub(crate) fn grown(json: &mut String, rows: usize, dropped: &[usize]) {
     let _ = write!(json, r#"{{"rows":{rows},"dropped":"#);
     array(json, dropped, |json, &column| {
         let _ = write!(json, "{column}");
@@ -68,7 +68,7 @@ pub fn grown(json: &mut String, rows: usize, dropped: &[usize]) {
 /// Writes the shape of a computed table: its numbers of lines, of columns of
 /// values, of levels on each axis, of finest groups and of rows taken into
 /// account.
-pub fn shape(json: &mut String, table: &Table) {
+pub(crate) fn shape(json: &mut String, table: &Table) {
     let _ = write!(
         json,
         r#"{{"lines":{},"columns":{},"rowLevels":{},"columnLevels":{},"groups":{},"rows":{}}}"#,
@@ -83,7 +83,7 @@ pub fn shape(json: &mut String, table: &Table) {
 
 /// Writes the lengths of the texts of the columns of values, in characters:
 /// `{"values", "labels"}`, one number per column in each.
-pub fn text_lengths(json: &mut String, lengths: &[TextLengths]) {
+pub(crate) fn text_lengths(json: &mut String, lengths: &[TextLengths]) {
     json.push_str(r#"{"values":"#);
     array(json, lengths, |json, column| {
         let _ = write!(json, "{}", column.values);
@@ -97,7 +97,7 @@ pub fn text_lengths(json: &mut String, lengths: &[TextLengths]) {
 
 /// Writes positions of columns of values, `null` for a column the table does
 /// not show.
-pub fn positions(json: &mut String, positions: &[Option<usize>]) {
+pub(crate) fn positions(json: &mut String, positions: &[Option<usize>]) {
     json.push('[');
     for (index, position) in positions.iter().enumerate() {
         if index > 0 {
@@ -124,7 +124,7 @@ pub fn positions(json: &mut String, positions: &[Option<usize>]) {
 ///   holding `[node, value]` per level;
 /// - `cells`: one array per line, a value as a string, `null` for NULL,
 ///   `false` for an empty cell.
-pub fn window(
+pub(crate) fn window(
     json: &mut String,
     engine: &Engine,
     table: &Table,
@@ -178,7 +178,7 @@ pub fn window(
 }
 
 /// Writes an error of the engine: `{"error": {"kind", …}}`.
-pub fn error(json: &mut String, error: &Error) {
+pub(crate) fn error(json: &mut String, error: &Error) {
     json.push_str(r#"{"error":"#);
     let _ = match error {
         Error::UnknownColumn(column) => {
@@ -219,7 +219,7 @@ pub fn error(json: &mut String, error: &Error) {
 
 /// Writes an error of the module itself: a call out of order, a block of
 /// cells refused.
-pub fn state_error(json: &mut String, kind: &str, block: Option<&BlockError>) {
+pub(crate) fn state_error(json: &mut String, kind: &str, block: Option<&BlockError>) {
     let _ = write!(json, r#"{{"error":{{"kind":"{kind}""#);
     if let Some(block) = block {
         json.push_str(r#","detail":"#);

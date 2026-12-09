@@ -46,7 +46,7 @@ async fn purge(locations: &Path, retentions: &[(i64, u32)]) -> usize {
 }
 
 /// Purges the caches of the users now, then every `PURGE_INTERVAL`.
-pub async fn purge_regularly(state: AppState) {
+pub(crate) async fn purge_regularly(state: AppState) {
     let mut interval = tokio::time::interval(PURGE_INTERVAL);
     loop {
         interval.tick().await;

@@ -14,10 +14,10 @@ use super::suite::Fixture;
 const OTHER_SCHEMA: &str = "other";
 
 /// SQLite, embedded in Prisme.
-pub struct Sqlite;
+pub(super) struct Sqlite;
 
 /// The single SQLite of Prisme.
-pub fn fixtures() -> impl Iterator<Item = Sqlite> {
+pub(super) fn fixtures() -> impl Iterator<Item = Sqlite> {
     std::iter::once(Sqlite)
 }
 

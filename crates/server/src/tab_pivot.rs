@@ -17,7 +17,7 @@ use crate::grid_display::GridDisplay;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotAggregate {
+pub(crate) enum PivotAggregate {
     /// `COUNT(*)`.
     CountStar,
     /// `COUNT(col)`.
@@ -44,7 +44,7 @@ pub enum PivotAggregate {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum DatePrecision {
+pub(crate) enum DatePrecision {
     /// The values of the column, as they are.
     #[default]
     None,
@@ -74,7 +74,7 @@ pub enum DatePrecision {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotForm {
+pub(crate) enum PivotForm {
     /// One column of labels, indented: a group has a line of its own, above its
     /// members, with its subtotal.
     #[default]
@@ -101,7 +101,7 @@ fn is_whole(precision: &DatePrecision) -> bool {
 /// Level of the rows or of the columns.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotLevel {
+pub(crate) struct PivotLevel {
     /// Index of the column of the result.
     pub column: u32,
     /// Name given to the level, empty string without one: the level then shows
@@ -135,7 +135,7 @@ pub struct PivotLevel {
 /// Measure of the configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct NamedMeasure {
+pub(crate) struct NamedMeasure {
     /// Aggregate.
     pub aggregate: PivotAggregate,
     /// Column the measure comes from; `COUNT(*)` keeps it, for its label and
@@ -170,7 +170,7 @@ pub struct NamedMeasure {
 /// makes of the total of its line or of its column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotShare {
+pub(crate) struct PivotShare {
     /// Total each value is divided by.
     pub of: PivotShareOf,
     /// Digits after the point, 0 to 6.
@@ -181,7 +181,7 @@ pub struct PivotShare {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotShareOf {
+pub(crate) enum PivotShareOf {
     /// Total of the line: the row total.
     Row,
     /// Total of the column: the column total.
@@ -193,7 +193,7 @@ pub enum PivotShareOf {
 /// measure.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotConcat {
+pub(crate) struct PivotConcat {
     /// Is each value taken once (`DISTINCT`)?
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
@@ -218,7 +218,7 @@ pub struct PivotConcat {
 /// Key of the order of the values of a `GROUP_CONCAT(col)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotConcatKey {
+pub(crate) struct PivotConcatKey {
     /// Index of the column of the result.
     pub column: u32,
     /// Is the order descending?
@@ -236,7 +236,7 @@ fn is_zero(offset: &u32) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotTest {
+pub(crate) enum PivotTest {
     /// `=`.
     Equal,
     /// `<>`.
@@ -264,7 +264,7 @@ pub enum PivotTest {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotCondition {
+pub(crate) enum PivotCondition {
     /// `IN`.
     #[default]
     InList,
@@ -299,7 +299,7 @@ pub enum PivotCondition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 #[ts(export)]
-pub enum PivotFilter {
+pub(crate) enum PivotFilter {
     /// Keeps the rows whose value of a column passes a condition.
     #[serde(alias = "values")]
     Column {
@@ -378,7 +378,7 @@ pub enum PivotFilter {
 /// the table no longer holds ranks nothing, and ranks again once it comes back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotValueSort {
+pub(crate) struct PivotValueSort {
     /// Values of the levels of the node, the outermost first, `null` for NULL.
     /// A shorter path reads a subtotal, an empty one the grand total.
     pub path: Vec<Option<String>>,
@@ -393,7 +393,7 @@ pub struct PivotValueSort {
 /// width, and finds it again once it comes back.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotColumnWidth {
+pub(crate) struct PivotColumnWidth {
     /// Values of the levels of the node, the outermost first, `null` for NULL.
     /// A shorter path reads a subtotal, an empty one the grand total.
     pub path: Vec<Option<String>>,
@@ -408,7 +408,7 @@ pub struct PivotColumnWidth {
 /// layout of the table and the widths of its columns.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct PivotConfig {
+pub(crate) struct PivotConfig {
     /// Levels of the rows.
     pub rows: Vec<PivotLevel>,
     /// Levels of the columns.
@@ -479,7 +479,7 @@ pub struct PivotConfig {
 /// Configuration of the Pivoteur of a result tab.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
-pub struct TabPivot {
+pub(crate) struct TabPivot {
     /// Names of the columns of the result the configuration was made for: its
     /// indexes read them, and a new result is compared to them.
     #[serde(default)]
@@ -491,7 +491,7 @@ pub struct TabPivot {
 
 /// Result tab that a new run replaces.
 #[derive(Debug)]
-pub struct ReplacedTab {
+pub(crate) struct ReplacedTab {
     /// Number of the query in its batch.
     pub query: u32,
     /// Text of the query.
@@ -512,7 +512,7 @@ type Rule = fn(&ReplacedTab, &(u32, String)) -> bool;
 ///
 /// * `replaced`: tabs replaced.
 /// * `queries`: number and text of each query.
-pub fn carry_over(
+pub(crate) fn carry_over(
     mut replaced: Vec<ReplacedTab>,
     queries: &[(u32, String)],
 ) -> Vec<Option<ReplacedTab>> {

@@ -42,7 +42,7 @@ use crate::error_detail::ErrorDetail;
 /// Root of the files of a connection.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct FilesRoot {
+pub(super) struct FilesRoot {
     /// Allowed folders, in the order of the connection; `None` with the
     /// switch **Dossiers autorisés** off, every folder being reached then.
     pub folders: Option<Vec<String>>,
@@ -53,7 +53,7 @@ pub struct FilesRoot {
 /// An extension the engine lacks to read the files of a format.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
-pub struct MissingExtension {
+pub(super) struct MissingExtension {
     /// Format of the files.
     pub format: FileFormat,
     /// Extension to install (`excel`).
@@ -64,7 +64,7 @@ pub struct MissingExtension {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "kind", rename_all = "snake_case")]
-pub enum FolderEntry {
+pub(super) enum FolderEntry {
     /// A subfolder.
     Folder {
         /// Its name.
@@ -103,7 +103,7 @@ struct PathQuery {
 }
 
 /// Routes of the files of the navigator, to merge into its router.
-pub fn routes() -> Router<AppState> {
+pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/connections/{id}/files", get(root))
         .route("/api/connections/{id}/files/folder", get(folder))

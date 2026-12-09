@@ -16,14 +16,14 @@ use crate::error_detail::ErrorDetail;
 /// Files created for a connection being saved, removed by `discard` if it
 /// is not saved.
 #[must_use = "the files are to discard if the connection is not saved"]
-pub struct NewFiles {
+pub(crate) struct NewFiles {
     /// Paths of the files created.
     paths: Vec<PathBuf>,
 }
 
 impl NewFiles {
     /// Removes the files created: the connection was not saved.
-    pub fn discard(self) {
+    pub(crate) fn discard(self) {
         for path in self.paths {
             if let Err(error) = std::fs::remove_file(&path) {
                 tracing::warn!("cannot remove {}: {error}", path.display());
@@ -34,7 +34,7 @@ impl NewFiles {
 
 /// Creates the empty databases `connection` asks for, validated; at the
 /// first failure, removes those created already.
-pub async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsError> {
+pub(crate) async fn create(connection: &NewConnection) -> Result<NewFiles, ConnectionsError> {
     let NewSettings::Files(files) = &connection.settings else {
         return Ok(NewFiles { paths: Vec::new() });
     };

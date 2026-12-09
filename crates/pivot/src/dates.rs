@@ -249,7 +249,7 @@ fn is_time(text: &str) -> bool {
 /// Text of a date, an instant or an hour that compares in the order of time: the
 /// cell without the zeros that end its fraction, so that `10:30:00.50` equals
 /// `10:30:00.5`. `None` for a text outside of the calendar or of the day.
-pub fn comparable(family: Family, cell: &str) -> Option<&str> {
+pub(crate) fn comparable(family: Family, cell: &str) -> Option<&str> {
     let date = |text: &str| text.len() == 10 && CellDate::parse(text).is_some();
     let valid = match family {
         Family::Date => date(cell),
@@ -270,7 +270,7 @@ pub fn comparable(family: Family, cell: &str) -> Option<&str> {
 
 /// Is a text a label a precision can give? A period that does not hold a date of
 /// a column, such as a week 53 of a year of 52 weeks, is one: it keeps nothing.
-pub fn is_label(precision: Precision, text: &str) -> bool {
+pub(crate) fn is_label(precision: Precision, text: &str) -> bool {
     let (Some(year), Some(rest)) = (text.get(..4), text.get(4..)) else {
         return false;
     };
@@ -366,7 +366,7 @@ enum Slot {
 /// values and the rows that the dictionary gains (`extend`): the codes already
 /// given never change, as those of the dictionary.
 #[derive(Debug)]
-pub struct DerivedLevel {
+pub(crate) struct DerivedLevel {
     /// Precision of the level.
     precision: Precision,
     /// Code of each row, one code per period, NULL included.
@@ -387,7 +387,7 @@ pub struct DerivedLevel {
 
 impl DerivedLevel {
     /// Reads the dates of a column.
-    pub fn of(cells: &TextColumn, values: &Dictionary, precision: Precision) -> Self {
+    pub(crate) fn of(cells: &TextColumn, values: &Dictionary, precision: Precision) -> Self {
         let mut level = DerivedLevel {
             precision,
             dictionary: Dictionary::default(),
@@ -404,7 +404,7 @@ impl DerivedLevel {
 
     /// Reads the values and the rows that the dictionary of the column has
     /// gained since the level was built.
-    pub fn extend(&mut self, cells: &TextColumn, values: &Dictionary) {
+    pub(crate) fn extend(&mut self, cells: &TextColumn, values: &Dictionary) {
         let known = self.slots.len();
         for &row in &values.first_rows[self.code_of_value.len()..] {
             let slot = match cells.get(row as usize) {
@@ -447,7 +447,7 @@ impl DerivedLevel {
 
     /// Drops what only the values to come need, once the column has
     /// received its last row: the code of each value of the column.
-    pub fn seal(&mut self) {
+    pub(crate) fn seal(&mut self) {
         self.code_of_value = Vec::new();
         self.dictionary.codes.shrink_to_fit();
     }
@@ -458,7 +458,7 @@ impl DerivedLevel {
     }
 
     /// First of some rows whose cell is outside of the calendar.
-    pub fn first_outside(&self, rows: &[u32]) -> Option<u32> {
+    pub(crate) fn first_outside(&self, rows: &[u32]) -> Option<u32> {
         let code = self.outside()?;
         rows.iter()
             .copied()
@@ -466,23 +466,23 @@ impl DerivedLevel {
     }
 
     /// Label of the period of a row, `None` for NULL.
-    pub fn label(&self, row: u32) -> Option<&str> {
+    pub(crate) fn label(&self, row: u32) -> Option<&str> {
         self.code_label(self.dictionary.codes.get(row as usize))
     }
 
     /// Label of a code, `None` for NULL or for the cells outside of the calendar.
-    pub fn code_label(&self, code: u32) -> Option<&str> {
+    pub(crate) fn code_label(&self, code: u32) -> Option<&str> {
         self.labels[code as usize].as_deref()
     }
 
     /// Is this the code of the cells outside of the calendar?
-    pub fn is_outside(&self, code: u32) -> bool {
+    pub(crate) fn is_outside(&self, code: u32) -> bool {
         self.outside() == Some(code)
     }
 
     /// Labels of the periods in the order of time, NULL first, without the cells
     /// outside of the calendar, which have no period to offer.
-    pub fn listed(&self) -> Vec<Option<&str>> {
+    pub(crate) fn listed(&self) -> Vec<Option<&str>> {
         let mut codes: Vec<u32> = (0..self.labels.len() as u32)
             .filter(|&code| !self.is_outside(code))
             .collect();

@@ -32,7 +32,7 @@ const MASK: &str = "***";
 const HINTS: [&str; 3] = ["password", "identified", "replace"];
 
 /// Text of `sql`, its secrets replaced by `'***'`.
-pub fn masked(sql: &str) -> Cow<'_, str> {
+pub(crate) fn masked(sql: &str) -> Cow<'_, str> {
     let lower = sql.to_ascii_lowercase();
     if !HINTS.iter().any(|hint| lower.contains(hint)) {
         return Cow::Borrowed(sql);

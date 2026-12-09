@@ -25,7 +25,7 @@ use crate::sql_log;
 /// Identity of a server, obtained on connection; the server and the
 /// interface see it as a `SourceInfo` (`driver::source_info`).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ServerInfo {
+pub(super) struct ServerInfo {
     /// MySQL or MariaDB.
     pub flavor: Flavor,
     /// Raw result of `SELECT VERSION()`, for example `8.1.0` or `11.3.2-MariaDB-1:11.3.2+maria~ubu2204`.
@@ -111,7 +111,7 @@ impl Driver for MysqlDriver {
 }
 
 /// What MySQL and MariaDB can do.
-pub fn capabilities() -> Capabilities {
+pub(super) fn capabilities() -> Capabilities {
     Capabilities {
         transactions: true,
         cancellation: true,
@@ -153,7 +153,7 @@ pub fn capabilities() -> Capabilities {
 }
 
 /// Identity of a server in its neutral form.
-pub fn source_info(info: ServerInfo) -> SourceInfo {
+pub(super) fn source_info(info: ServerInfo) -> SourceInfo {
     SourceInfo {
         flavor: info.flavor,
         version: info.version,
@@ -180,7 +180,7 @@ fn connection_statements(target: &ServerTarget) -> impl Iterator<Item = &str> {
 }
 
 /// Deduces the server's flavor from the result of `SELECT VERSION()`.
-pub fn detect_flavor(version: &str) -> Flavor {
+pub(super) fn detect_flavor(version: &str) -> Flavor {
     if version.to_ascii_lowercase().contains("mariadb") {
         Flavor::MariaDb
     } else {
@@ -195,7 +195,7 @@ pub fn detect_flavor(version: &str) -> Flavor {
 /// On failure, the message says what is wrong (server unreachable, access
 /// denied, unknown database, initialisation query refused...) and what to
 /// check.
-pub async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
+pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
     let settings = &target.settings;
     let database_name = Some(settings.database_name.as_str()).filter(|name| !name.is_empty());
     let options = OptsBuilder::default()
@@ -228,7 +228,7 @@ pub async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
 }
 
 /// Reads the server's identity on an open connection.
-pub async fn server_info(connection: &mut Conn) -> Result<ServerInfo, ConnectorError> {
+pub(super) async fn server_info(connection: &mut Conn) -> Result<ServerInfo, ConnectorError> {
     let sql = "SELECT VERSION(), @@SESSION.sql_mode";
     let row: Option<(String, String)> =
         sql_log::traced(sql, connection.query_first(sql), first_row).await?;
@@ -246,7 +246,7 @@ pub async fn server_info(connection: &mut Conn) -> Result<ServerInfo, ConnectorE
 
 /// Is `version`, as `SELECT VERSION()` gives it, at least the oldest version
 /// of `flavor` that Prisme supports?
-pub fn is_supported(flavor: Flavor, version: &str) -> bool {
+pub(super) fn is_supported(flavor: Flavor, version: &str) -> bool {
     version_numbers(version) >= version_numbers(flavor.oldest_supported())
 }
 
@@ -275,7 +275,7 @@ fn has_mode(sql_mode: &str, name: &str) -> bool {
 
 /// Connects to the server, reads its identity, then disconnects; once the
 /// identity is read, a failure to disconnect changes nothing.
-pub async fn probe(target: &ServerTarget) -> Result<ServerInfo, ConnectorError> {
+pub(super) async fn probe(target: &ServerTarget) -> Result<ServerInfo, ConnectorError> {
     let mut connection = connect(target).await?;
     let info = server_info(&mut connection).await;
     let _ = connection.disconnect().await;

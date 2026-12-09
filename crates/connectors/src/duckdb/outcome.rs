@@ -13,7 +13,7 @@ use crate::outcome::{OutcomeCounts, StatementOutcome};
 
 /// What a statement wrote, read once it ran.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct Ending {
+pub(crate) struct Ending {
     /// Rows changed, for a statement whose result is their count.
     pub(super) changed: Option<u64>,
 }

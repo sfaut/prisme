@@ -68,7 +68,7 @@ const TIME_UNITS: [&str; 20] = [
 
 /// Statement of MySQL or MariaDB that `sqlparser` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum MySqlStatement {
+pub(crate) enum MySqlStatement {
     /// `CREATE [OR REPLACE] PROCEDURE`.
     CreateProcedure {
         /// Name of the procedure.

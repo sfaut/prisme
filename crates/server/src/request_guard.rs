@@ -29,7 +29,7 @@ const LOOPBACK_ADDRESSES: &[&str] = &["127.0.0.1", "[::1]"];
 const LOCALHOST: &str = "localhost";
 
 /// Passes the request on if it comes from this machine, refuses it otherwise.
-pub async fn local_only(request: Request, next: Next) -> Response {
+pub(crate) async fn local_only(request: Request, next: Next) -> Response {
     if is_local(request.headers()) {
         next.run(request).await
     } else {

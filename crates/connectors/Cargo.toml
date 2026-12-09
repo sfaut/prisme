@@ -4,6 +4,9 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[lints]
+workspace = true
+
 [dependencies]
 # Driver of DuckDB, through its C interface v2: the engine compiled in
 # (`bundled-*`) with the extensions json, parquet and icu, results read as

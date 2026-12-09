@@ -14,7 +14,7 @@ use prisme_connectors::flavor::Flavor;
 use prisme_dialects::verb::StatementVerb;
 
 /// What the suite needs to know of an engine, and of one of its sources.
-pub trait Fixture {
+pub(super) trait Fixture {
     /// Name of the source in the messages of the failures.
     fn name(&self) -> String;
 
@@ -90,7 +90,7 @@ async fn fill(session: &mut dyn Session) {
 
 /// The driver tests the source and tells its identity, the same as an open
 /// session tells; the capabilities are those of the engine.
-pub async fn probes_the_source(fixture: &impl Fixture) {
+pub(super) async fn probes_the_source(fixture: &impl Fixture) {
     fixture
         .with_source("probes", async |target, _| {
             let driver = drivers::of(target.engine);
@@ -108,7 +108,7 @@ pub async fn probes_the_source(fixture: &impl Fixture) {
 /// The main database of a source held in files takes the name its engine
 /// gives it, the first level of the namespace of its sessions, whatever its
 /// settings say (`docs/TODO-DUCKDB.md`, decision 39).
-pub async fn names_the_main_database_by_its_engine(fixture: &impl Fixture) {
+pub(super) async fn names_the_main_database_by_its_engine(fixture: &impl Fixture) {
     fixture
         .with_source("main_name", async |mut target, _| {
             let driver = drivers::of(target.engine);
@@ -126,7 +126,7 @@ pub async fn names_the_main_database_by_its_engine(fixture: &impl Fixture) {
 
 /// A write tells its rows; a read gives its columns and its rows, text and
 /// NULL as they are.
-pub async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {
+pub(super) async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {
     fixture
         .with_source("streams", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -161,7 +161,7 @@ pub async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {
 }
 
 /// A failed statement gives the text of the source, and the session goes on.
-pub async fn fails_a_statement_and_stays_usable(fixture: &impl Fixture) {
+pub(super) async fn fails_a_statement_and_stays_usable(fixture: &impl Fixture) {
     fixture
         .with_source("fails", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -186,7 +186,7 @@ pub async fn fails_a_statement_and_stays_usable(fixture: &impl Fixture) {
 
 /// The session of an engine with transactions tells when a transaction
 /// opens and ends, and a rollback undoes its writes.
-pub async fn follows_the_transaction(fixture: &impl Fixture) {
+pub(super) async fn follows_the_transaction(fixture: &impl Fixture) {
     fixture
         .with_source("transaction", async |target, _| {
             if !drivers::of(target.engine).capabilities().transactions {
@@ -213,7 +213,7 @@ pub async fn follows_the_transaction(fixture: &impl Fixture) {
 /// another task; the session goes on. Interrupted, a statement may end with
 /// an error or with a result, depending on the moment: only the duration
 /// counts. Another engine refuses the stop with `Unsupported`.
-pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
+pub(super) async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
     fixture
         .with_source("interrupts", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -255,7 +255,7 @@ pub async fn interrupts_a_statement_and_stays_usable(fixture: &impl Fixture) {
 /// The canceller of an engine with cancellation ends the session: a long
 /// statement stops, and the next one fails; ended before its statement,
 /// the session runs it no more. Another engine refuses with `Unsupported`.
-pub async fn terminates_the_session(fixture: &impl Fixture) {
+pub(super) async fn terminates_the_session(fixture: &impl Fixture) {
     fixture
         .with_source("terminates", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -311,7 +311,7 @@ pub async fn terminates_the_session(fixture: &impl Fixture) {
 /// far a long statement has gone while it runs (a share from 0 to 1, a
 /// stage, or both), and nothing once it has ended; that of another engine
 /// never tells anything.
-pub async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
+pub(super) async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
     fixture
         .with_source("progress", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -359,7 +359,7 @@ pub async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
 }
 
 /// A read-only session reads, and the source refuses its writes.
-pub async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
+pub(super) async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
     fixture
         .with_source("read_only", async |target, _| {
             let mut writer = open(&target, OpenOptions::default()).await;
@@ -385,7 +385,7 @@ pub async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
 /// A session opens on the namespace of its options, else on that of its
 /// settings; an engine that does not change namespaces refuses another one
 /// with `Unsupported`.
-pub async fn opens_on_a_namespace(fixture: &impl Fixture) {
+pub(super) async fn opens_on_a_namespace(fixture: &impl Fixture) {
     fixture
         .with_source("namespace", async |target, other| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -421,7 +421,7 @@ pub async fn opens_on_a_namespace(fixture: &impl Fixture) {
 /// An engine with attachments lists the databases attached to a session,
 /// those of its settings, each at its location; another refuses it with
 /// `Unsupported`.
-pub async fn lists_the_attached_databases(fixture: &impl Fixture) {
+pub(super) async fn lists_the_attached_databases(fixture: &impl Fixture) {
     fixture
         .with_source("attached", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -451,7 +451,7 @@ pub async fn lists_the_attached_databases(fixture: &impl Fixture) {
 
 /// An engine that changes namespaces does it; another refuses it with
 /// `Unsupported`.
-pub async fn switches_the_namespace(fixture: &impl Fixture) {
+pub(super) async fn switches_the_namespace(fixture: &impl Fixture) {
     fixture
         .with_source("switch", async |target, other| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -469,7 +469,7 @@ pub async fn switches_the_namespace(fixture: &impl Fixture) {
 
 /// The catalog lists the namespace of the source, its table, and the columns
 /// of that table.
-pub async fn reads_the_catalog(fixture: &impl Fixture) {
+pub(super) async fn reads_the_catalog(fixture: &impl Fixture) {
     fixture
         .with_source("catalog", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -516,7 +516,7 @@ pub async fn reads_the_catalog(fixture: &impl Fixture) {
 
 /// Two sessions of an engine with parallel sessions are open at once on the
 /// same source: each sees what the other wrote, once written.
-pub async fn runs_parallel_sessions(fixture: &impl Fixture) {
+pub(super) async fn runs_parallel_sessions(fixture: &impl Fixture) {
     fixture
         .with_source("parallel", async |target, _| {
             if !drivers::of(target.engine).capabilities().parallel_sessions {
@@ -546,7 +546,7 @@ pub async fn runs_parallel_sessions(fixture: &impl Fixture) {
 
 /// An engine with notices tells those of the last statement; another one
 /// tells none.
-pub async fn tells_the_notices(fixture: &impl Fixture) {
+pub(super) async fn tells_the_notices(fixture: &impl Fixture) {
     fixture
         .with_source("notices", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -568,7 +568,7 @@ pub async fn tells_the_notices(fixture: &impl Fixture) {
 
 /// The catalog of an engine with rows estimates gives one for a table with
 /// statistics; another one gives none.
-pub async fn estimates_the_rows(fixture: &impl Fixture) {
+pub(super) async fn estimates_the_rows(fixture: &impl Fixture) {
     fixture
         .with_source("estimates", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -595,7 +595,7 @@ pub async fn estimates_the_rows(fixture: &impl Fixture) {
 
 /// The catalog lists only the kinds of objects the engine declares, a view
 /// as a view.
-pub async fn lists_the_object_kinds(fixture: &impl Fixture) {
+pub(super) async fn lists_the_object_kinds(fixture: &impl Fixture) {
     fixture
         .with_source("kinds", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -635,7 +635,7 @@ pub async fn lists_the_object_kinds(fixture: &impl Fixture) {
 
 /// Each namespace has a name per level the engine declares: the one a
 /// session opens on, the current one, and those of the catalog.
-pub async fn names_the_namespaces_by_level(fixture: &impl Fixture) {
+pub(super) async fn names_the_namespaces_by_level(fixture: &impl Fixture) {
     fixture
         .with_source("levels", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -668,7 +668,7 @@ pub async fn names_the_namespaces_by_level(fixture: &impl Fixture) {
 /// the main one first under its name, and refuses a reserved name, or a
 /// name taken when the names ignore their case; it detaches them. Another
 /// engine refuses attaching, detaching and copying with `Unsupported`.
-pub async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
+pub(super) async fn attaches_by_the_rules_of_its_files(fixture: &impl Fixture) {
     fixture
         .with_source("rules", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
@@ -766,7 +766,7 @@ fn opened(attached: Result<prisme_connectors::api::DatabaseState, ConnectorError
 
 /// An engine whose statements read CSV files gives the columns of one,
 /// with nothing to install first; another refuses with `Unsupported`.
-pub async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
+pub(super) async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
     let folder = tempfile::tempdir().unwrap();
     let csv = folder.path().join("ventes.csv");
     std::fs::write(&csv, "id,produit\n1,pomme\n").unwrap();
@@ -810,7 +810,7 @@ pub async fn reads_the_columns_of_a_file(fixture: &impl Fixture) {
 
 /// The extensions of an engine that has some: those installed first, a
 /// built-in one loaded; the others refuse the request.
-pub async fn lists_the_extensions(fixture: &impl Fixture) {
+pub(super) async fn lists_the_extensions(fixture: &impl Fixture) {
     fixture
         .with_source("extensions", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;

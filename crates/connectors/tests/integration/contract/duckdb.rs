@@ -15,10 +15,10 @@ use super::suite::Fixture;
 const OTHER_CATALOG: &str = "other";
 
 /// DuckDB, embedded in Prisme.
-pub struct Duckdb;
+pub(super) struct Duckdb;
 
 /// The single DuckDB of Prisme.
-pub fn fixtures() -> impl Iterator<Item = Duckdb> {
+pub(super) fn fixtures() -> impl Iterator<Item = Duckdb> {
     std::iter::once(Duckdb)
 }
 

@@ -60,7 +60,7 @@ impl From<Stopped> for ConnectorError {
 
 /// Connection held by a thread of its own. Dropping the worker ends the
 /// thread once its last order ran, which closes the connection.
-pub struct Worker<T> {
+pub(crate) struct Worker<T> {
     /// Orders to the thread.
     orders: mpsc::Sender<Order<T>>,
 }
@@ -74,7 +74,7 @@ impl<T: 'static> Worker<T> {
     ///
     /// Fails with the error of `open`, or `Stopped` if the thread could not
     /// start.
-    pub async fn spawn<E: Send + 'static>(
+    pub(crate) async fn spawn<E: Send + 'static>(
         name: &str,
         open: impl FnOnce() -> Result<T, E> + Send + 'static,
     ) -> Result<Result<Self, E>, Stopped> {
@@ -112,7 +112,7 @@ impl<T: 'static> Worker<T> {
     /// # Errors
     ///
     /// Fails if the thread stopped (a panic of an order).
-    pub async fn run<R: Send + 'static>(
+    pub(crate) async fn run<R: Send + 'static>(
         &self,
         order: impl FnOnce(&mut T) -> R + Send + 'static,
     ) -> Result<R, Stopped> {
@@ -130,7 +130,7 @@ impl<T: 'static> Worker<T> {
     /// # Errors
     ///
     /// Fails if the thread stopped.
-    pub fn send(&self, order: impl FnOnce(&mut T) + Send + 'static) -> Result<(), Stopped> {
+    pub(crate) fn send(&self, order: impl FnOnce(&mut T) + Send + 'static) -> Result<(), Stopped> {
         let span = tracing::Span::current();
         self.orders
             .send(Box::new(move |connection| {
@@ -141,11 +141,11 @@ impl<T: 'static> Worker<T> {
 }
 
 /// Rows sent ahead of the reader of a result at most.
-pub const ROWS_AHEAD: usize = 256;
+pub(crate) const ROWS_AHEAD: usize = 256;
 
 /// What a statement wrote, read by its engine once it ran, and the outcome
 /// the session tells of it.
-pub trait Ending: Send + Default + 'static {
+pub(crate) trait Ending: Send + Default + 'static {
     /// Outcome of the statement of verb `verb` that ended so.
     fn outcome(&self, verb: StatementVerb) -> StatementOutcome;
 }
@@ -153,7 +153,7 @@ pub trait Ending: Send + Default + 'static {
 /// Start of a result: its columns, its first row, and its end when it has
 /// at most one row. The first row is read before the head is sent: a
 /// statement can fail at its first step as at its preparation.
-pub struct Head<E> {
+pub(crate) struct Head<E> {
     /// Columns of the result, empty for a statement without rows.
     pub columns: Vec<ColumnMeta>,
     /// First row, `None` for a result without rows.
@@ -164,7 +164,7 @@ pub struct Head<E> {
 
 /// Message of the thread of a connection to the reader of a result, after
 /// its head.
-pub enum Message<E> {
+pub(crate) enum Message<E> {
     /// Next row.
     Row(Vec<Cell>),
     /// The statement ran to its end.
@@ -174,13 +174,13 @@ pub enum Message<E> {
 }
 
 /// Sender of the head of a result.
-pub type HeadSender<E> = oneshot::Sender<Result<Head<E>, ConnectorError>>;
+pub(crate) type HeadSender<E> = oneshot::Sender<Result<Head<E>, ConnectorError>>;
 
 /// Sender of the rows of a result, after its head.
-pub type RowSender<E> = stream::Sender<Message<E>>;
+pub(crate) type RowSender<E> = stream::Sender<Message<E>>;
 
 /// How the sending of the rows of a result stopped.
-pub enum Streamed {
+pub(crate) enum Streamed {
     /// Every row was sent: the engine sends the end of the statement.
     Ended,
     /// Reading a row failed: the engine sends the error.
@@ -192,7 +192,7 @@ pub enum Streamed {
 /// Sends to the reader the rows that `next` reads, until the last one, a
 /// failure, or the reader gone. The channel holds the thread while the
 /// reader is behind.
-pub fn send_rows<E>(
+pub(crate) fn send_rows<E>(
     rows: &RowSender<E>,
     mut next: impl FnMut() -> Result<Option<Vec<Cell>>, ConnectorError>,
 ) -> Streamed {
@@ -219,7 +219,7 @@ fn ended() -> ConnectorError {
 /// Worker of a session, whose orders fail once the session was ended
 /// (`BlockingCanceller::terminate`), even an order that arrives after the
 /// interruption of the running statement.
-pub struct Guarded<T> {
+pub(crate) struct Guarded<T> {
     /// Thread of the connection.
     worker: Worker<T>,
     /// Was the session ended?
@@ -228,7 +228,7 @@ pub struct Guarded<T> {
 
 impl<T: 'static> Guarded<T> {
     /// Guards the orders of `worker`.
-    pub fn new(worker: Worker<T>) -> Self {
+    pub(crate) fn new(worker: Worker<T>) -> Self {
         Self {
             worker,
             ended: Arc::new(AtomicBool::new(false)),
@@ -237,7 +237,7 @@ impl<T: 'static> Guarded<T> {
 
     /// Canceller of the session, which interrupts its statements by
     /// `handle`, and ends it.
-    pub fn canceller<H: Interrupt>(&self, handle: H) -> Arc<BlockingCanceller<H>> {
+    pub(crate) fn canceller<H: Interrupt>(&self, handle: H) -> Arc<BlockingCanceller<H>> {
         Arc::new(BlockingCanceller {
             handle,
             ended: Arc::clone(&self.ended),
@@ -250,7 +250,7 @@ impl<T: 'static> Guarded<T> {
     ///
     /// Fails with the error of `order`, if the session was ended, or if the
     /// thread stopped.
-    pub async fn run<R: Send + 'static>(
+    pub(crate) async fn run<R: Send + 'static>(
         &self,
         order: impl FnOnce(&mut T) -> Result<R, ConnectorError> + Send + 'static,
     ) -> Result<R, ConnectorError> {
@@ -273,7 +273,7 @@ impl<T: 'static> Guarded<T> {
     ///
     /// Fails if the statement failed before its first row, if the session
     /// was ended, or if the thread stopped.
-    pub async fn execute<'a, E: Ending>(
+    pub(crate) async fn execute<'a, E: Ending>(
         &'a self,
         read: impl FnOnce(&mut T, HeadSender<E>, RowSender<E>) + Send + 'static,
     ) -> Result<BlockingRows<'a, E>, ConnectorError> {
@@ -301,7 +301,7 @@ impl<T: 'static> Guarded<T> {
 
 /// Result of a statement being read: its head, then the rows the thread of
 /// the connection sends.
-pub struct BlockingRows<'a, E> {
+pub(crate) struct BlockingRows<'a, E> {
     /// Columns of the result.
     columns: Vec<ColumnMeta>,
     /// First row, not given yet.
@@ -361,13 +361,13 @@ impl<'a, E: Ending> Rows<'a> for BlockingRows<'a, E> {
 
 /// Interruption of the running statement of a connection, callable from
 /// any thread.
-pub trait Interrupt: Send + Sync + 'static {
+pub(crate) trait Interrupt: Send + Sync + 'static {
     /// Interrupts the running statement, if any.
     fn interrupt(&self);
 }
 
 /// Interruption of the statements of a session, from another task.
-pub struct BlockingCanceller<H> {
+pub(crate) struct BlockingCanceller<H> {
     /// Interruption of the running statement of the connection.
     handle: H,
     /// Was the session ended? Its waiting orders fail then.

@@ -16,7 +16,7 @@ use crate::number_text;
 use crate::outcome::StatementOutcome;
 
 /// Result of a query being read, row by row.
-pub struct ResultStream<'a> {
+pub(crate) struct ResultStream<'a> {
     /// Driver result, which keeps the connection borrowed until the end of the reading.
     result: QueryResult<'a, 'static, TextProtocol>,
 }
@@ -24,7 +24,7 @@ pub struct ResultStream<'a> {
 /// Runs the query `sql` and returns its result, to read row by row. The
 /// reader traces the statement once read (`sql_log::record`): only it knows
 /// the transfer time and the end of the result.
-pub async fn execute<'a>(
+pub(crate) async fn execute<'a>(
     connection: &'a mut Conn,
     sql: &'a str,
 ) -> Result<ResultStream<'a>, ConnectorError> {
@@ -34,7 +34,7 @@ pub async fn execute<'a>(
 
 impl ResultStream<'_> {
     /// Column names. Empty for a query that returns no rows.
-    pub fn column_names(&self) -> Vec<String> {
+    pub(crate) fn column_names(&self) -> Vec<String> {
         self.result
             .columns_ref()
             .iter()
@@ -44,7 +44,7 @@ impl ResultStream<'_> {
 
     /// Type and origin of each column, from the result's metadata (see the
     /// `values` module).
-    pub fn column_types(&self) -> Vec<ColumnTypeInfo> {
+    pub(crate) fn column_types(&self) -> Vec<ColumnTypeInfo> {
         self.result
             .columns_ref()
             .iter()
@@ -67,7 +67,7 @@ impl ResultStream<'_> {
     }
 
     /// Reads the next row, or `None` at the end of the result.
-    pub async fn next_row(&mut self) -> Result<Option<Vec<Cell>>, ConnectorError> {
+    pub(crate) async fn next_row(&mut self) -> Result<Option<Vec<Cell>>, ConnectorError> {
         let Some(row) = self.result.next().await? else {
             return Ok(None);
         };
@@ -91,7 +91,7 @@ impl ResultStream<'_> {
     /// Outcome of the statement of verb `verb`, in its neutral form, from
     /// the OK packet that ends it (`outcome` module): to read once the rows
     /// are read.
-    pub fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
+    pub(crate) fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
         let info = self.result.info();
         let packet = outcome::OkPacket {
             affected: self.result.affected_rows(),
@@ -106,7 +106,7 @@ impl ResultStream<'_> {
     /// driver, so that the connection becomes usable again. After a
     /// `kill_query`, the server sends no more and the interruption error is
     /// ignored.
-    pub async fn discard(self) {
+    pub(crate) async fn discard(self) {
         // The error expected here is the interruption's: nothing to do with it.
         let _ = self.result.drop_result().await;
     }

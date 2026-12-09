@@ -64,7 +64,7 @@ const NO_VALUE: u32 = u32::MAX;
 const CUT_MARK: &str = "…";
 
 /// Values a measure reads.
-pub enum Input<'a> {
+pub(crate) enum Input<'a> {
     /// The rows themselves (`COUNT(*)`).
     Rows,
     /// Validity of the cells of a column (`COUNT(col)`).
@@ -92,7 +92,7 @@ pub enum Input<'a> {
 
 /// Values `MIN` or `MAX` compares.
 #[derive(Clone, Copy)]
-pub struct Extreme<'a> {
+pub(crate) struct Extreme<'a> {
     /// Level of the values: its column, at a precision of its dates or not.
     pub level: Level,
     /// Codes of the values of the level.
@@ -254,7 +254,7 @@ impl Longest {
 
 /// What a sort compares of a value of a measure.
 #[derive(Debug, Clone, Copy)]
-pub enum SortKey<'a> {
+pub(crate) enum SortKey<'a> {
     /// Empty cell or NULL, smaller than any value (D22).
     Missing,
     /// Count, exact number, or rank of a cell: the values of a measure share
@@ -268,7 +268,7 @@ pub enum SortKey<'a> {
 
 impl SortKey<'_> {
     /// Compares two keys of a measure.
-    pub fn compare(self, other: Self) -> Ordering {
+    pub(crate) fn compare(self, other: Self) -> Ordering {
         match (self, other) {
             (SortKey::Missing, SortKey::Missing) => Ordering::Equal,
             (SortKey::Missing, _) => Ordering::Less,
@@ -562,7 +562,7 @@ impl Extreme<'_> {
 }
 
 /// Key of the order of the values of a `GROUP_CONCAT`: a column of the result.
-pub struct OrderKey<'a> {
+pub(crate) struct OrderKey<'a> {
     /// Code of each row in the dictionary of the column.
     pub codes: &'a Codes,
     /// Rank of each code, as `MIN` and `MAX` compare the values.
@@ -588,7 +588,7 @@ impl OrderKey<'_> {
 }
 
 /// Values a `GROUP_CONCAT` joins.
-pub struct Joined<'a> {
+pub(crate) struct Joined<'a> {
     /// Engine, which gives the text of each value.
     pub engine: &'a Engine,
     /// What the measure asks.
@@ -767,7 +767,7 @@ fn widen_by_steps<T: Clone>(states: &mut Vec<T>, groups: usize, value: T) {
 /// States of the finest groups of a measure that adds up, which the rows
 /// read later add to.
 #[derive(Debug, Clone)]
-pub enum Partial {
+pub(crate) enum Partial {
     /// Counts (`COUNT`).
     Count(Vec<u64>),
     /// Sums of exact numbers, scaled to `scale`, and number of values added
@@ -795,7 +795,7 @@ pub enum Partial {
 impl Partial {
     /// States of no group of the measure that reads `input`; `None` for one
     /// that does not add up: its distinct values, its texts.
-    pub fn of(input: &Input) -> Option<Self> {
+    pub(crate) fn of(input: &Input) -> Option<Self> {
         match input {
             Input::Rows | Input::Cells(_) => Some(Partial::Count(Vec::new())),
             Input::Exact(numbers, _) => Some(Partial::Exact {
@@ -818,7 +818,7 @@ impl Partial {
 
     /// Scale of the sums of exact numbers: rows of a finer scale cannot add
     /// to them.
-    pub fn scale(&self) -> Option<u32> {
+    pub(crate) fn scale(&self) -> Option<u32> {
         match self {
             Partial::Exact { scale, .. } => Some(*scale),
             _ => None,
@@ -836,7 +836,7 @@ impl Partial {
     /// # Panics
     ///
     /// If the input is not the one of the states.
-    pub fn add(
+    pub(crate) fn add(
         &mut self,
         input: &Input,
         rows: &[u32],
@@ -896,7 +896,12 @@ impl Partial {
     /// # Panics
     ///
     /// If the input is not the one of the states.
-    pub fn state(self, input: &Input, groups: usize, merges: &[Merge]) -> Result<State, Overflow> {
+    pub(crate) fn state(
+        self,
+        input: &Input,
+        groups: usize,
+        merges: &[Merge],
+    ) -> Result<State, Overflow> {
         let state = match self {
             Partial::Count(mut counts) => {
                 widen(&mut counts, groups, 0);
@@ -963,7 +968,7 @@ impl Partial {
 /// - `finest`: finest group of each selected row;
 /// - `groups`: number of groups, all sets included;
 /// - `merges`: merges of the sets of groups, in their order.
-pub fn accumulate(
+pub(crate) fn accumulate(
     input: &Input,
     selection: &[u32],
     finest: &[u32],

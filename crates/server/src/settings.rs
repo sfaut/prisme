@@ -34,54 +34,54 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Row limits offered to the user. The only place to change to modify the list.
-pub const ROW_LIMIT_CHOICES: [u32; 5] = [1_000, 2_000, 5_000, 10_000, 50_000];
+pub(crate) const ROW_LIMIT_CHOICES: [u32; 5] = [1_000, 2_000, 5_000, 10_000, 50_000];
 
 /// Bounds of a retention (console, closed editors), in days: the database
 /// checks the same.
-pub const RETENTION_DAYS: std::ops::RangeInclusive<u16> = 1..=3650;
+pub(crate) const RETENTION_DAYS: std::ops::RangeInclusive<u16> = 1..=3650;
 
 /// Bounds of the indentation of the SQL editor, in spaces: the database checks the same.
-pub const INDENT_SIZE: std::ops::RangeInclusive<u8> = 1..=8;
+pub(crate) const INDENT_SIZE: std::ops::RangeInclusive<u8> = 1..=8;
 
 /// Bounds of the delay between the last change of the text of an SQL
 /// editor and its save, in milliseconds: from 0.1 s to 10 s. The database
 /// checks the same.
-pub const EDITOR_SAVE_MS: std::ops::RangeInclusive<u32> = 100..=10_000;
+pub(crate) const EDITOR_SAVE_MS: std::ops::RangeInclusive<u32> = 100..=10_000;
 
 /// Bounds of the longest text of a `GROUP_CONCAT`, in bytes: from room for a
 /// few values to the default `group_concat_max_len` of MariaDB (1 MiB). The
 /// database checks the same.
-pub const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_048_576;
+pub(crate) const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_048_576;
 
 /// Bounds of the shortest delay between the starts of two computations of the
 /// Pivoteur during the reception of the rows, in milliseconds: from 0.2 s to
 /// one minute. The database checks the same.
-pub const PIVOT_REFRESH_MS: std::ops::RangeInclusive<u32> = 200..=60_000;
+pub(crate) const PIVOT_REFRESH_MS: std::ops::RangeInclusive<u32> = 200..=60_000;
 
 /// Bounds of the wait for the connection to a web server, in seconds. The
 /// database checks the same.
-pub const REMOTE_CONNECT_TIMEOUT_SECONDS: std::ops::RangeInclusive<u32> = 1..=300;
+pub(crate) const REMOTE_CONNECT_TIMEOUT_SECONDS: std::ops::RangeInclusive<u32> = 1..=300;
 
 /// Bounds of the wait for a whole download, in minutes: up to a day. The
 /// database checks the same.
-pub const REMOTE_DOWNLOAD_TIMEOUT_MINUTES: std::ops::RangeInclusive<u32> = 1..=1_440;
+pub(crate) const REMOTE_DOWNLOAD_TIMEOUT_MINUTES: std::ops::RangeInclusive<u32> = 1..=1_440;
 
 /// Bounds of the largest remote file downloaded, in mebibytes: up to
 /// 100 GiB. The database checks the same.
-pub const REMOTE_MAX_MEBIBYTES: std::ops::RangeInclusive<u32> = 1..=102_400;
+pub(crate) const REMOTE_MAX_MEBIBYTES: std::ops::RangeInclusive<u32> = 1..=102_400;
 
 /// Bounds of the days after which an unused copy of a remote file is
 /// deleted. The database checks the same.
-pub const REMOTE_CACHE_DAYS: std::ops::RangeInclusive<u32> = 1..=3_650;
+pub(crate) const REMOTE_CACHE_DAYS: std::ops::RangeInclusive<u32> = 1..=3_650;
 
 /// Longest name of a time zone, in characters. The database checks the
 /// same.
-pub const TIME_ZONE_MAX_LENGTH: usize = 64;
+pub(crate) const TIME_ZONE_MAX_LENGTH: usize = 64;
 
 /// Settings of a user, as returned by the API.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct Settings {
+pub(crate) struct Settings {
     /// Default row limit.
     pub row_limit: u32,
     /// Allowed limits, to build the interface's list of choices.
@@ -138,7 +138,7 @@ pub struct Settings {
 impl Settings {
     /// How the sessions of the user open: read-only or not, in their time
     /// zone, their timestamps written as they chose.
-    pub fn open_options(&self) -> OpenOptions {
+    pub(crate) fn open_options(&self) -> OpenOptions {
         OpenOptions {
             read_only: self.read_only_session,
             time_zone: (!self.time_zone.is_empty()).then(|| self.time_zone.clone()),
@@ -151,7 +151,7 @@ impl Settings {
 /// Change of settings requested by the user.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub struct SettingsUpdate {
+pub(crate) struct SettingsUpdate {
     /// New default row limit, among `ROW_LIMIT_CHOICES`.
     pub row_limit: u32,
     /// New read-only mode of the query sessions.
@@ -195,7 +195,7 @@ pub struct SettingsUpdate {
 
 /// Errors of settings management.
 #[derive(Debug, thiserror::Error)]
-pub enum SettingsError {
+pub(crate) enum SettingsError {
     /// Limit outside the list of choices.
     #[error("row_limit: {0} is not allowed, possible choices: {choices:?}", choices = ROW_LIMIT_CHOICES)]
     InvalidRowLimit(u32),
@@ -246,7 +246,7 @@ pub enum SettingsError {
 impl SettingsError {
     /// What went wrong, for the interface; `Internal` for a failure of the
     /// internal database, detailed in the log only.
-    pub fn detail(&self) -> ErrorDetail {
+    pub(crate) fn detail(&self) -> ErrorDetail {
         match self {
             Self::InvalidRowLimit(value) => ErrorDetail::RowLimitNotAllowed {
                 value: *value,
@@ -291,7 +291,7 @@ impl SettingsError {
 }
 
 /// Checks that a row limit is among the allowed choices.
-pub fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
+pub(crate) fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
     if ROW_LIMIT_CHOICES.contains(&row_limit) {
         Ok(row_limit)
     } else {
@@ -315,7 +315,7 @@ pub fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
 /// `SettingsError::PivotRefreshMsOutOfRange` if the delay is out of
 /// `PIVOT_REFRESH_MS`, `SettingsError::RemoteOutOfRange` if a preference of
 /// the remote locations is out of its bounds (`REMOTE_*`).
-pub fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
+pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     check_row_limit(update.row_limit)?;
     for (field, days) in [
         (Field::HistoryRetentionDays, update.history_retention_days),
@@ -392,7 +392,7 @@ fn is_time_zone_name(name: &str) -> bool {
 }
 
 /// Reads the settings of user `user_id`.
-pub fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
+pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
     let settings = db.query_row(
         "SELECT row_limit, read_only_session, history_retention_days, debug_retention_days,
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
@@ -449,7 +449,11 @@ fn qualified_names(db: &Connection, user_id: i64) -> Result<Vec<QualifiedKind>, 
 /// # Errors
 ///
 /// Fails if the internal database cannot be read.
-pub fn allows(db: &Connection, user_id: i64, kind: WriteKind) -> Result<bool, rusqlite::Error> {
+pub(crate) fn allows(
+    db: &Connection,
+    user_id: i64,
+    kind: WriteKind,
+) -> Result<bool, rusqlite::Error> {
     Ok(allowed_writes(db, user_id)?.contains(&kind))
 }
 
@@ -466,7 +470,7 @@ fn allowed_writes(db: &Connection, user_id: i64) -> Result<Vec<WriteKind>, rusql
 }
 
 /// Changes the settings of user `user_id` and returns the updated settings.
-pub fn update(
+pub(crate) fn update(
     db: &Connection,
     user_id: i64,
     update: &SettingsUpdate,
@@ -529,7 +533,7 @@ pub fn update(
 
 /// Limits of the reading of the remote locations of user `user_id`, as their
 /// preferences set them.
-pub fn remote_limits(db: &Connection, user_id: i64) -> rusqlite::Result<RemoteLimits> {
+pub(crate) fn remote_limits(db: &Connection, user_id: i64) -> rusqlite::Result<RemoteLimits> {
     db.query_row(
         "SELECT remote_connect_timeout_seconds, remote_download_timeout_minutes, remote_max_mebibytes
          FROM users WHERE id = ?1",

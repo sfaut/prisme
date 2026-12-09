@@ -89,7 +89,7 @@ const SESSION_TIMEOUT_DEFAULT_MINUTES: u32 = 5;
 /// Connection to save, as typed by the user.
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct NewConnection {
+pub(crate) struct NewConnection {
     /// Name chosen by the user, unique among their connections.
     pub name: String,
     /// Engine of the source: its family is that of the settings.
@@ -117,7 +117,7 @@ pub struct NewConnection {
 #[derive(Deserialize, TS)]
 #[ts(export)]
 #[serde(tag = "family", rename_all = "snake_case")]
-pub enum NewSettings {
+pub(crate) enum NewSettings {
     /// A server reached over the network.
     Server(NewServerSettings),
     /// Databases held in files.
@@ -137,7 +137,7 @@ impl NewSettings {
 /// Databases of a source held in files, as typed by the user.
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct NewFilesSettings {
+pub(crate) struct NewFilesSettings {
     /// The main database (`main`) first, then those attached to it, in the
     /// order of their attachment.
     pub databases: Vec<NewFileDatabase>,
@@ -165,7 +165,7 @@ fn yes() -> bool {
 /// Database of a source held in files, as typed by the user.
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct NewFileDatabase {
+pub(crate) struct NewFileDatabase {
     /// Its alias in the sessions; that of the first one, the main
     /// database, is given by its engine (`Driver::namespace`), whatever
     /// typed here.
@@ -182,7 +182,7 @@ pub struct NewFileDatabase {
 /// Settings of a server to save, as typed by the user.
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct NewServerSettings {
+pub(crate) struct NewServerSettings {
     /// Host name or IP address of the server.
     pub host: String,
     /// TCP port of the server.
@@ -212,7 +212,7 @@ fn default_session_timeout() -> u32 {
 /// Typed settings to test, before saving them.
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct ProbeRequest {
+pub(crate) struct ProbeRequest {
     /// Connection as typed; only the name is not used.
     pub connection: NewConnection,
     /// Saved connection being edited: if the typed password is empty, its own
@@ -225,7 +225,7 @@ pub struct ProbeRequest {
 /// Saved connection, without its password.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ConnectionSummary {
+pub(crate) struct ConnectionSummary {
     /// Id of the connection.
     pub id: i64,
     /// Name chosen by the user.
@@ -251,7 +251,7 @@ pub struct ConnectionSummary {
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "family", rename_all = "snake_case")]
-pub enum SavedSettings {
+pub(crate) enum SavedSettings {
     /// A server reached over the network.
     Server(SavedServerSettings),
     /// Databases held in files.
@@ -261,7 +261,7 @@ pub enum SavedSettings {
 /// Saved databases of a source held in files.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct SavedFilesSettings {
+pub(crate) struct SavedFilesSettings {
     /// The main database first, then those attached to it, in their order.
     pub databases: Vec<FileDatabase>,
     /// Does each session refresh the statistics of the query planner of the
@@ -277,7 +277,7 @@ pub struct SavedFilesSettings {
 /// Saved settings of a server, without its password.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct SavedServerSettings {
+pub(crate) struct SavedServerSettings {
     /// Host name or IP address of the server.
     pub host: String,
     /// TCP port of the server.
@@ -291,7 +291,7 @@ pub struct SavedServerSettings {
 /// What the last successful connection to a source detected.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub struct ConnectionProbe {
+pub(crate) struct ConnectionProbe {
     /// Flavor of the source.
     pub flavor: Flavor,
     /// Version of the source, as it gives it (`SELECT VERSION()` for MySQL).
@@ -302,7 +302,7 @@ pub struct ConnectionProbe {
 
 /// Errors managing saved connections.
 #[derive(Debug, thiserror::Error)]
-pub enum ConnectionsError {
+pub(crate) enum ConnectionsError {
     /// Invalid input: the detail says which field and why.
     #[error("{0}")]
     Invalid(ErrorDetail),
@@ -323,7 +323,7 @@ pub enum ConnectionsError {
 impl NewConnection {
     /// Checks the input, with the same limits as the tables of the
     /// connections.
-    pub fn validate(&self) -> Result<(), ConnectionsError> {
+    pub(crate) fn validate(&self) -> Result<(), ConnectionsError> {
         check_length(Field::Name, &self.name, 1, NAME_MAX_LENGTH)?;
         if self.engine.family() != self.settings.family() {
             return Err(ConnectionsError::Invalid(ErrorDetail::SettingsFamily {
@@ -384,7 +384,7 @@ impl NewServerSettings {
 /// # Errors
 ///
 /// Fails if the engine is of another family.
-pub fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError> {
+pub(crate) fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError> {
     drivers::of(engine).capabilities().files.ok_or_else(|| {
         ConnectionsError::Invalid(ErrorDetail::SettingsFamily {
             engine: engine.key().to_string(),
@@ -423,7 +423,7 @@ impl NewFilesSettings {
     /// Allowed folders of the settings, trimmed, checked with the same
     /// limits as `connection_allowed_folders`: absolute paths, each one
     /// once.
-    pub fn folders(&self) -> Result<Vec<String>, ConnectionsError> {
+    pub(crate) fn folders(&self) -> Result<Vec<String>, ConnectionsError> {
         let mut read: Vec<String> = Vec::with_capacity(self.allowed_folders.len());
         for folder in &self.allowed_folders {
             let folder = folder.trim();
@@ -450,7 +450,10 @@ impl NewFilesSettings {
     /// Databases of the settings for the engine `engine`, checked by its
     /// rules and with the same limits as `connection_files`, each with its
     /// location read; `create` asked only for a file.
-    pub fn databases(&self, engine: Engine) -> Result<Vec<(FileDatabase, bool)>, ConnectionsError> {
+    pub(crate) fn databases(
+        &self,
+        engine: Engine,
+    ) -> Result<Vec<(FileDatabase, bool)>, ConnectionsError> {
         let rules = files_rules(engine)?;
         let invalid = |detail| Err(ConnectionsError::Invalid(detail));
         if let Some(attached_max) = rules.attached_max.map(|max| max as usize)
@@ -510,7 +513,7 @@ impl NewFilesSettings {
 /// asked (`docs/TODO-DUCKDB.md`, decision 35).
 #[derive(Deserialize, TS)]
 #[ts(export)]
-pub struct ImportRequest {
+pub(crate) struct ImportRequest {
     /// Alias of the database, remote.
     pub alias: String,
     /// Absolute path of the file to create, which must not exist yet.
@@ -519,7 +522,7 @@ pub struct ImportRequest {
 
 /// An import checked: the remote database, the file it is copied into, and
 /// how its user reads the web.
-pub struct Import {
+pub(crate) struct Import {
     /// Location of the remote database.
     pub from: Location,
     /// Location of the file to create.
@@ -532,7 +535,7 @@ pub struct Import {
 /// `user_id`: a remote database, into a file. Returns `None` if the
 /// connection does not exist, belongs to another user, or has no database
 /// of that alias.
-pub fn import_of(
+pub(crate) fn import_of(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -571,7 +574,7 @@ pub fn import_of(
 /// Points the database `alias` of connection `id` of user `user_id` to the
 /// file `to`, where it was imported. Returns `false` if there is no such
 /// database.
-pub fn imported(
+pub(crate) fn imported(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -591,7 +594,7 @@ pub fn imported(
 /// as an attached database of `connection_files` by the rules of its engine
 /// (name of its alias, `main`, that of the main database of the session, and
 /// the reserved ones refused), its location read.
-pub fn attachment(
+pub(crate) fn attachment(
     rules: &FilesRules,
     main: &str,
     alias: &str,
@@ -658,12 +661,12 @@ fn check_length(field: Field, value: &str, min: usize, max: usize) -> Result<(),
 }
 
 /// A number of characters, for an error detail (saturates beyond `u32::MAX`).
-pub fn count(characters: usize) -> u32 {
+pub(crate) fn count(characters: usize) -> u32 {
     u32::try_from(characters).unwrap_or(u32::MAX)
 }
 
 /// Saves a connection for user `user_id` and returns its id.
-pub fn insert(
+pub(crate) fn insert(
     db: &Connection,
     key: &MasterKey,
     user_id: i64,
@@ -684,7 +687,7 @@ pub fn insert(
 ///
 /// Returns `None` if the source does not exist, belongs to another user, or
 /// is of another engine.
-pub fn insert_copy(
+pub(crate) fn insert_copy(
     db: &Connection,
     key: &MasterKey,
     user_id: i64,
@@ -852,7 +855,7 @@ fn file_options_of(db: &Connection, id: i64) -> rusqlite::Result<FileOptions> {
 /// the rules of its engine (attached databases at most, schema unique).
 /// Returns `false` if the connection does not exist, belongs to another
 /// user, or holds no files.
-pub fn append_file(
+pub(crate) fn append_file(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -896,7 +899,7 @@ pub fn append_file(
 ///
 /// Returns `false` if the connection does not exist, belongs to another user,
 /// or is of another engine.
-pub fn update(
+pub(crate) fn update(
     db: &Connection,
     key: &MasterKey,
     user_id: i64,
@@ -1029,7 +1032,10 @@ fn files_of(
 }
 
 /// Lists the connections of user `user_id`, by name, without their password.
-pub fn list(db: &Connection, user_id: i64) -> Result<Vec<ConnectionSummary>, ConnectionsError> {
+pub(crate) fn list(
+    db: &Connection,
+    user_id: i64,
+) -> Result<Vec<ConnectionSummary>, ConnectionsError> {
     let mut files = files_of(db, user_id, None)?;
     let mut statement = db.prepare(
         "SELECT c.id, c.name, c.engine, s.host, s.port, s.username, s.database_name, c.init_sql,
@@ -1090,7 +1096,7 @@ pub fn list(db: &Connection, user_id: i64) -> Result<Vec<ConnectionSummary>, Con
 /// Deletes connection `id` of user `user_id`, with its settings and its probe.
 ///
 /// Returns `false` if the connection does not exist or belongs to another user.
-pub fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, ConnectionsError> {
+pub(crate) fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, ConnectionsError> {
     let deleted = db.execute(
         "DELETE FROM connections WHERE id = ?1 AND user_id = ?2",
         params![id, user_id],
@@ -1100,7 +1106,7 @@ pub fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, Connection
 
 /// Folders of the data folder the sources read and write.
 #[derive(Debug, Clone)]
-pub struct SourceFolders {
+pub(crate) struct SourceFolders {
     /// Cache of the copies of the remote databases, one folder per user
     /// (`cache/locations`).
     pub locations: PathBuf,
@@ -1112,7 +1118,7 @@ pub struct SourceFolders {
 
 impl SourceFolders {
     /// Folders of the data folder `data_dir`.
-    pub fn of(data_dir: &Path) -> Self {
+    pub(crate) fn of(data_dir: &Path) -> Self {
         Self {
             locations: data_dir.join("cache").join("locations"),
             extensions: data_dir.join("duckdb").join("extensions"),
@@ -1156,7 +1162,7 @@ fn access_of(
 /// extensions and secrets kept in theirs.
 ///
 /// Returns `None` if the connection does not exist or belongs to another user.
-pub fn load_target(
+pub(crate) fn load_target(
     db: &Connection,
     key: &MasterKey,
     user_id: i64,
@@ -1224,7 +1230,7 @@ pub fn load_target(
 
 /// Name of connection `id` of user `user_id`, empty if it does not exist or
 /// belongs to another user.
-pub fn name_of(db: &Connection, user_id: i64, id: i64) -> Result<String, ConnectionsError> {
+pub(crate) fn name_of(db: &Connection, user_id: i64, id: i64) -> Result<String, ConnectionsError> {
     let name = db
         .query_row(
             "SELECT name FROM connections WHERE id = ?1 AND user_id = ?2",
@@ -1237,7 +1243,7 @@ pub fn name_of(db: &Connection, user_id: i64, id: i64) -> Result<String, Connect
 
 /// Remembers the flavor and the version of the source of connection `id`,
 /// seen on a successful connection, and the date of that connection.
-pub fn remember_server(
+pub(crate) fn remember_server(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -1258,7 +1264,7 @@ pub fn remember_server(
 /// Keep-alive delay of the sessions of connection `id`, in minutes.
 ///
 /// Returns `None` if the connection does not exist or belongs to another user.
-pub fn session_timeout(
+pub(crate) fn session_timeout(
     db: &Connection,
     user_id: i64,
     id: i64,
@@ -1279,7 +1285,7 @@ pub fn session_timeout(
 ///
 /// Returns `None` if `saved_id` designates a missing connection or one
 /// belonging to another user.
-pub fn probe_target(
+pub(crate) fn probe_target(
     db: &Connection,
     key: &MasterKey,
     user_id: i64,

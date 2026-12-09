@@ -59,7 +59,7 @@ const BUFFER: usize = 16;
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum CatalogEvent {
+pub(crate) enum CatalogEvent {
     /// All the namespaces, in alphabetical order, and the identity of the
     /// source.
     Namespaces {
@@ -96,7 +96,7 @@ struct CatalogQuery {
 }
 
 /// Routes of the navigator, to merge into the API router.
-pub fn routes() -> Router<AppState> {
+pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/connections/{id}/catalog", get(stream_catalog))
         .merge(folder_files::routes())

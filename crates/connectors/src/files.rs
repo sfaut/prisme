@@ -33,7 +33,7 @@ use crate::location::{Local, Location, LocationError, Remote, Scheme, locations}
 
 mod session;
 
-pub use session::FilesDriver;
+pub(crate) use session::FilesDriver;
 
 /// An engine whose sources are held in files, and whose library blocks:
 /// what it is, and how a connection opens on its main database. The other
@@ -41,7 +41,7 @@ pub use session::FilesDriver;
 /// `FileDatabases`, `BlockingCatalog`); the driver, the session and the
 /// catalog reader of `api` are written once over them (`FilesDriver`,
 /// `FilesSession`).
-pub trait FileEngine: Send + Sync + 'static {
+pub(crate) trait FileEngine: Send + Sync + 'static {
     /// Connection of the library, held by the thread of a session.
     type Connection: BlockingSession
         + FileDatabases
@@ -106,7 +106,7 @@ pub trait FileEngine: Send + Sync + 'static {
 
 /// A connection of a library that blocks, as a session uses it, on the
 /// thread of the connection: the counterpart of `api::Session`.
-pub trait BlockingSession {
+pub(crate) trait BlockingSession {
     /// What a statement wrote, read once it ran.
     type Ending: Ending;
     /// Interruption of the running statement, from another thread.
@@ -169,7 +169,7 @@ pub trait BlockingSession {
 
 /// The databases of a connection held in files: the main one, and those
 /// attached to it.
-pub trait FileDatabases {
+pub(crate) trait FileDatabases {
     /// State of the main database `main`.
     ///
     /// # Errors
@@ -253,7 +253,7 @@ impl Reach {
 
 /// Catalog read on a connection of a library that blocks: the counterpart
 /// of `api::CatalogReader`.
-pub trait BlockingCatalog {
+pub(crate) trait BlockingCatalog {
     /// Namespaces of the catalog.
     ///
     /// # Errors
@@ -278,7 +278,7 @@ pub trait BlockingCatalog {
 
 /// Files of the allowed folders, read on a connection of a library that
 /// blocks: the counterpart of `api::FileReader`.
-pub trait BlockingFiles {
+pub(crate) trait BlockingFiles {
     /// Columns of the file at `path`, of the format `format`.
     ///
     /// # Errors
@@ -301,7 +301,7 @@ pub trait BlockingFiles {
 
 /// Extensions of the engine, read on a connection of a library that blocks:
 /// the counterpart of `api::ExtensionReader`.
-pub trait BlockingExtensions {
+pub(crate) trait BlockingExtensions {
     /// Every extension the engine knows, those installed first, then by
     /// name.
     ///
@@ -313,7 +313,7 @@ pub trait BlockingExtensions {
 
 /// A database of the settings, in the form the library opens.
 #[derive(Debug, Clone)]
-pub struct Planned {
+pub(crate) struct Planned {
     /// Name and location of the database.
     pub database: FileDatabase,
     /// Its local form, or why it cannot be reached.
@@ -322,7 +322,7 @@ pub struct Planned {
 
 /// Local forms of the databases of `files`: a file as it is (it must
 /// exist), a remote file copied into the cache, a database in memory.
-pub async fn plan(files: &FilesSettings) -> Vec<Planned> {
+pub(crate) async fn plan(files: &FilesSettings) -> Vec<Planned> {
     let mut planned = Vec::with_capacity(files.databases.len());
     for database in &files.databases {
         planned.push(plan_one(database, &files.remote).await);
@@ -331,7 +331,7 @@ pub async fn plan(files: &FilesSettings) -> Vec<Planned> {
 }
 
 /// Local form of `database`, its remote file read within `remote`.
-pub async fn plan_one(database: &FileDatabase, remote: &Remote) -> Planned {
+pub(crate) async fn plan_one(database: &FileDatabase, remote: &Remote) -> Planned {
     Planned {
         database: database.clone(),
         local: local_form(&database.location, remote).await,
@@ -363,7 +363,7 @@ async fn local_form(location: &Location, remote: &Remote) -> Result<Local, Conne
 
 /// Name of the resources of a connection outside any session: its own
 /// databases in memory.
-pub fn private_key() -> String {
+pub(crate) fn private_key() -> String {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     format!("connection-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
@@ -380,7 +380,7 @@ struct Known {
 
 /// Databases a session attached itself, at its opening and by `attach`,
 /// still attached, their aliases compared by the rules of their engine.
-pub struct KnownDatabases {
+pub(crate) struct KnownDatabases {
     /// Rules of the engine, for the comparison of the aliases.
     rules: FilesRules,
     /// The databases.
@@ -391,7 +391,11 @@ impl KnownDatabases {
     /// Databases of `states` that opened, each with its file in `listed`,
     /// the databases attached to the connection; `rules`, those of the
     /// engine, compare their aliases.
-    pub fn of(rules: FilesRules, states: &[DatabaseState], listed: &[(String, String)]) -> Self {
+    pub(crate) fn of(
+        rules: FilesRules,
+        states: &[DatabaseState],
+        listed: &[(String, String)],
+    ) -> Self {
         let mut known = Self {
             rules,
             known: Vec::new(),
@@ -424,7 +428,7 @@ impl KnownDatabases {
     }
 
     /// Location of the database `name` the session attached.
-    pub fn location(&self, name: &str) -> Option<&Location> {
+    pub(crate) fn location(&self, name: &str) -> Option<&Location> {
         self.known
             .iter()
             .find(|known| self.rules.same_name(&known.database.alias, name))
@@ -435,7 +439,7 @@ impl KnownDatabases {
     /// that of the database the session attached itself under the name and
     /// to the file listed, else the file listed, else none: a database in
     /// memory attached in SQL, private to its connection.
-    pub fn attached(&self, listed: Vec<(String, String)>) -> Vec<AttachedDatabase> {
+    pub(crate) fn attached(&self, listed: Vec<(String, String)>) -> Vec<AttachedDatabase> {
         listed
             .into_iter()
             .map(|(alias, file)| {
@@ -466,7 +470,7 @@ impl KnownDatabases {
 ///
 /// Fails if the name is reserved, if the session was ended, or if the
 /// databases cannot be listed.
-pub async fn attach<E: FileEngine>(
+pub(crate) async fn attach<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     known: &mut KnownDatabases,
     database: &FileDatabase,
@@ -501,7 +505,7 @@ pub async fn attach<E: FileEngine>(
 /// # Errors
 ///
 /// Fails if the session was ended, or if the library refuses it.
-pub async fn detach<E: FileEngine>(
+pub(crate) async fn detach<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     known: &mut KnownDatabases,
     name: &str,
@@ -522,7 +526,7 @@ pub async fn detach<E: FileEngine>(
 /// # Errors
 ///
 /// Fails if the session was ended, or if the databases cannot be listed.
-pub async fn databases<E: FileEngine>(
+pub(crate) async fn databases<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     known: &KnownDatabases,
 ) -> Result<Vec<AttachedDatabase>, ConnectorError> {
@@ -537,7 +541,7 @@ pub async fn databases<E: FileEngine>(
 ///
 /// Fails if the location cannot be created on this computer, if the file
 /// exists, or if the copy fails.
-pub async fn backup<E: FileEngine>(
+pub(crate) async fn backup<E: FileEngine>(
     worker: &Guarded<E::Connection>,
     name: &str,
     location: &Location,
@@ -574,7 +578,7 @@ async fn reserve(location: &Location) -> Result<PathBuf, ConnectorError> {
 /// # Errors
 ///
 /// Fails if a statement of the target fails.
-pub async fn probe<F, O>(target: &Target, open: O) -> Result<SourceInfo, ConnectorError>
+pub(crate) async fn probe<F, O>(target: &Target, open: O) -> Result<SourceInfo, ConnectorError>
 where
     O: Fn(Target) -> F,
     F: Future<Output = Result<SourceInfo, ConnectorError>>,

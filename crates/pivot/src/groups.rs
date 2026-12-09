@@ -126,7 +126,7 @@ enum Keys {
 /// Finest groups of a table: the combinations of the codes of their rows on
 /// all the levels, numbered in the order of their first appearance.
 #[derive(Debug)]
-pub struct Finest {
+pub(crate) struct Finest {
     /// Width of the codes of each level in a packed key: the bits of the codes
     /// of its dictionary when the keys were last built.
     widths: Vec<u32>,
@@ -138,7 +138,7 @@ pub struct Finest {
 
 impl Finest {
     /// Finest groups of no row, on `levels` levels.
-    pub fn new(levels: usize) -> Self {
+    pub(crate) fn new(levels: usize) -> Self {
         Finest {
             widths: vec![0; levels],
             keys: Keys::Narrow(FxMap::default()),
@@ -147,7 +147,7 @@ impl Finest {
     }
 
     /// Number of groups.
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.first_rows.len()
     }
 
@@ -157,7 +157,7 @@ impl Finest {
     /// # Panics
     ///
     /// If the levels are not those of the groups.
-    pub fn add(&mut self, levels: &[&Dictionary], rows: &[u32]) -> Vec<u32> {
+    pub(crate) fn add(&mut self, levels: &[&Dictionary], rows: &[u32]) -> Vec<u32> {
         assert_eq!(levels.len(), self.widths.len(), "the levels of the groups");
         let widths: Vec<u32> = levels.iter().map(|level| bits(level.len())).collect();
         if widths.iter().zip(&self.widths).any(|(new, old)| new > old) {
@@ -217,7 +217,7 @@ impl Finest {
 ///
 /// The tree, and the deepest node of each finest group (the root if the
 /// axis has no level).
-pub fn tree(levels: &[&Dictionary], first_rows: &[u32]) -> (Tree, Vec<u32>) {
+pub(crate) fn tree(levels: &[&Dictionary], first_rows: &[u32]) -> (Tree, Vec<u32>) {
     let mut nodes = vec![Node {
         parent: 0,
         code: 0,

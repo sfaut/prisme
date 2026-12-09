@@ -20,11 +20,11 @@ use crate::connections::{NewConnection, NewFileDatabase, NewFilesSettings, NewSe
 use crate::settings::{self, SettingsUpdate};
 
 /// WebSocket of a query session, on the client side.
-pub type ClientSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+pub(crate) type ClientSocket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// Connection of SQLite to a main database in memory, which reaches every
 /// file.
-pub fn memory_connection() -> NewConnection {
+pub(crate) fn memory_connection() -> NewConnection {
     NewConnection {
         name: "memory".to_string(),
         engine: Engine::Sqlite,
@@ -47,7 +47,7 @@ pub fn memory_connection() -> NewConnection {
 /// Connection of SQLite to a main database in the file `main.db` of
 /// `folder`, created empty, and a database in memory attached as `scratch`;
 /// its statements reach the files of `folder` alone.
-pub fn files_connection(folder: &Path) -> NewConnection {
+pub(crate) fn files_connection(folder: &Path) -> NewConnection {
     let main = folder.join("main.db");
     rusqlite::Connection::open(&main).unwrap();
     let database = |schema: &str, location: String| NewFileDatabase {
@@ -72,7 +72,7 @@ pub fn files_connection(folder: &Path) -> NewConnection {
 
 /// Creates a database of SQLite in `folder`, named `name`, holding a table
 /// `u` of three rows, and returns the absolute path of its file.
-pub fn attachable_database(folder: &Path, name: &str) -> String {
+pub(crate) fn attachable_database(folder: &Path, name: &str) -> String {
     let path = folder.join(format!("{name}.db"));
     rusqlite::Connection::open(&path)
         .unwrap()
@@ -82,7 +82,7 @@ pub fn attachable_database(folder: &Path, name: &str) -> String {
 }
 
 /// Makes the sessions of user `user_id` read-write, allowing `writes`.
-pub fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind]) {
+pub(crate) fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind]) {
     let current = settings::load(db, user_id).unwrap();
     let update = SettingsUpdate {
         row_limit: current.row_limit,
@@ -107,7 +107,7 @@ pub fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[WriteKind
 }
 
 /// Serves `app` on a free port of the loopback, and returns its address.
-pub async fn serve(app: Router) -> SocketAddr {
+pub(crate) async fn serve(app: Router) -> SocketAddr {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
@@ -116,7 +116,7 @@ pub async fn serve(app: Router) -> SocketAddr {
 
 /// Runs `sql` under the cursor on the session of `socket`, until the end of
 /// its batch; an error fails the test.
-pub async fn run_on_session(socket: &mut ClientSocket, sql: &str) {
+pub(crate) async fn run_on_session(socket: &mut ClientSocket, sql: &str) {
     let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
     socket
         .send(Message::Text(request.to_string().into()))

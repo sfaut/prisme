@@ -45,7 +45,7 @@ const REVALIDATE: &str = "no-cache";
 
 /// Fallback handler of the router: serves the interface file requested by the
 /// URL, or a 404 error.
-pub async fn serve(uri: Uri) -> Response {
+pub(crate) async fn serve(uri: Uri) -> Response {
     serve_from::<WebDist>(uri.path())
 }
 

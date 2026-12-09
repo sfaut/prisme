@@ -18,7 +18,7 @@ const EXTENSION: &str = ".csv";
 
 /// Name of the file of export `id`, created at instant `millis` (ms since
 /// the Unix epoch): two exports never share a file.
-pub fn file_name(id: i64, millis: u128) -> String {
+pub(super) fn file_name(id: i64, millis: u128) -> String {
     format!("{id}-{millis}{EXTENSION}")
 }
 
@@ -32,7 +32,7 @@ fn is_export_file(name: &str) -> bool {
 
 /// Files of Prisme in `folder`, with their size in bytes. A folder not
 /// created yet holds none.
-pub fn scan(folder: &Path) -> io::Result<HashMap<String, u64>> {
+pub(super) fn scan(folder: &Path) -> io::Result<HashMap<String, u64>> {
     let entries = match std::fs::read_dir(folder) {
         Ok(entries) => entries,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(HashMap::new()),
@@ -53,7 +53,7 @@ pub fn scan(folder: &Path) -> io::Result<HashMap<String, u64>> {
 }
 
 /// Deletes file `file` of `folder`. A file already gone is not an error.
-pub fn remove(folder: &Path, file: &str) -> io::Result<()> {
+pub(super) fn remove(folder: &Path, file: &str) -> io::Result<()> {
     match std::fs::remove_file(folder.join(file)) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
@@ -62,7 +62,7 @@ pub fn remove(folder: &Path, file: &str) -> io::Result<()> {
 
 /// Deletes the files of Prisme of `folder` that are not in `referenced`.
 /// Goes on after a failure, and returns the first one.
-pub fn remove_orphans(folder: &Path, referenced: &HashSet<String>) -> io::Result<()> {
+pub(super) fn remove_orphans(folder: &Path, referenced: &HashSet<String>) -> io::Result<()> {
     let mut failure = None;
     for file in scan(folder)?.into_keys() {
         if !referenced.contains(&file)
@@ -76,7 +76,7 @@ pub fn remove_orphans(folder: &Path, referenced: &HashSet<String>) -> io::Result
 
 /// End of a file, beyond a size known to end a line.
 #[derive(Debug)]
-pub struct Tail {
+pub(super) struct Tail {
     /// Lines that end beyond that size.
     pub lines: u64,
     /// Size of the file, in bytes.
@@ -88,7 +88,7 @@ pub struct Tail {
 /// Reads file `path` beyond its first `offset` bytes, which end a line (or
 /// are 0): the lines that end there, its size and the instant of its last
 /// write.
-pub fn tail(path: &Path, offset: u64) -> io::Result<Tail> {
+pub(super) fn tail(path: &Path, offset: u64) -> io::Result<Tail> {
     let mut file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
     file.seek(SeekFrom::Start(offset))?;
@@ -102,7 +102,7 @@ pub fn tail(path: &Path, offset: u64) -> io::Result<Tail> {
 /// Value of the `Content-Disposition` header that offers to save the file as
 /// `name` (RFC 6266): the name in UTF-8, percent-encoded, and an ASCII
 /// version for the clients that do not read it.
-pub fn content_disposition(name: &str) -> String {
+pub(super) fn content_disposition(name: &str) -> String {
     let ascii: String = name
         .chars()
         .map(|character| match character {
