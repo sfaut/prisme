@@ -507,9 +507,9 @@ cargo fmt                            # formatting
 
 - **Unit tests** sit at the bottom of each `.rs` file, in a `#[cfg(test)] mod tests` block. They also cover the API: HTTP requests go to the application in memory, on an in-memory internal database, without opening a port.
 - **Integration tests** sit in the `tests/` folder of each crate, in a single binary per crate (`tests/integration/main.rs`, one module per subject): each test binary links the whole crate, DuckDB included, and one link costs less than several (`docs/PERFORMANCES.md`, section 19). A new subject is a module of that binary, not a new file at the root of `tests/`.
-- **Contract suite** (`crates/connectors/tests/integration/contract/`): the tests of the contracts of the connectors (`crates/connectors/src/api.rs`), written once against the traits and run on every engine, through the `Fixture` of each one (`mysql.rs`: the six development servers, ignored by default as the tests on real servers; `sqlite.rs`: a main database and one attached, empty files of a temporary folder). Each capability an engine declares (`Capabilities`) is checked against what its sessions do, both ways: what it claims works (transactions, stop of a statement and end of a session, parallel sessions, notices, rows estimates, kinds of objects, levels of the namespaces, change of namespace, attachments and the rules of its files), what it denies is refused with `Unsupported`. An engine joins it with its fixture (a source of its own per test, a long statement, a statement that leaves a notice, one that computes the statistics of a table) and a line of `contract_tests!` (`contract.rs`).
+- **Contract suite** (`crates/connectors/tests/integration/contract/`): the tests of the contracts of the connectors (`crates/connectors/src/api.rs`), written once against the traits and run on every engine, through the `Fixture` of each one (`mysql.rs`: the six development servers, ignored by default as the tests on real servers; `sqlite.rs` and `duckdb.rs`: a main database and one attached, empty files of a temporary folder; `duckdb.rs` behind the feature `duckdb`). Each capability an engine declares (`Capabilities`) is checked against what its sessions do, both ways: what it claims works (transactions, stop of a statement and end of a session, parallel sessions, notices, rows estimates, kinds of objects, levels of the namespaces, change of namespace, attachments and the rules of its files), what it denies is refused with `Unsupported`. An engine joins it with its fixture (a source of its own per test, a long statement, a statement that leaves a notice, one that computes the statistics of a table) and a line of `contract_tests!` (`contract.rs`).
 - **SQLite** needs no server: its tests (connector, contract suite, query sessions, the CTE of a result read back by `sqlite_reads_back_the_cte` in `crates/connectors/tests/integration/cte.rs`) run in memory and on files of a temporary folder, with a plain `cargo test`.
-- **Tests on real servers** (connector, query sessions, exports) connect to the development servers (see "Development servers", and `crates/connectors/src/test_servers.rs`): each one runs on every server of the engines it concerns, in a database of its own, created for it, then dropped. They are ignored by default: start the servers (`docker compose up --detach --wait`), then add `-- --include-ignored`. A server that does not answer fails its tests, with that command.
+- **Tests on real servers** (connector, query sessions, exports) connect to the development servers (see "Development servers", and `crates/connectors/src/test_servers.rs`): each one runs on every server of the engines it concerns, in a database of its own, created for it, then dropped. They are ignored by default: start the servers (`docker compose up --detach --wait`), then add `-- --include-ignored`. A server that does not answer fails its tests, with that command. The servers and their accounts (`src/test_servers.rs`) are compiled only under the feature `test-servers` of `prisme-connectors`, which the dev-dependencies of `prisme-connectors` and `prisme-server` turn on: `cargo test` and `cargo clippy --all-targets` have it, a plain `cargo build` or `cargo clippy` checks the build without it.
 
 `cargo test` also regenerates the TypeScript types of `web/src/api/generated/` from the Rust structures (`ts-rs`). After changing a structure exchanged with the interface, run `cargo test`, then `npm run type-check`, and commit the generated types with the Rust change.
 
@@ -665,7 +665,7 @@ The program works in a temporary folder of its own, deleted at the end, and prin
 
 ### DuckDB embedded in Prisme
 
-`bench/duckdb/` measures the DuckDB library that Prisme will ship, through the crate `duckdb` at the version and with the features of `docs/TODO-DUCKDB.md` (decision 5), as the DuckDB connector will call it: clones of a connection, one file opened by two instances, empty and missing files, names of the catalogs, read-only instance, interruption, transactions after an error (and `txid_current()`, as `is_autocommit()` of the crate always answers true), outcome of each statement, errors, text of each type through Arrow against DuckDB's own, lexical rules, where a text ends a statement and the body of a trigger, keywords, folders allowed with the configuration locked, settings once locked, extensions (one `INSTALL httpfs` from the network), copy of a database in memory, progress of a query, and what the DuckDB dialect of `sqlparser` reads of DuckDB 2.0. Its argument `neo` measures the same library through `duckdb-neo`, the crate of the connector (`src/neo.rs`): the text of each value read from the data chunks, the types of statement and of result, the interruption step by step, a write given up before its end, the codes of the errors, the instances of one environment, read-only, the progress of a running query (`QueryProgressTracker`). Its results are in `docs/SQL-COMPARISON.md`, section 7. From the root of the repository:
+`bench/duckdb/` measures the DuckDB library that Prisme ships, through the crate `duckdb` at the version and with the features of `docs/TODO-DUCKDB.md` (decision 5): clones of a connection, one file opened by two instances, empty and missing files, names of the catalogs, read-only instance, interruption, transactions after an error (and `txid_current()`, as `is_autocommit()` of the crate always answers true), outcome of each statement, errors, text of each type through Arrow against DuckDB's own, lexical rules, where a text ends a statement and the body of a trigger, keywords, folders allowed with the configuration locked, settings once locked, extensions (one `INSTALL httpfs` from the network), copy of a database in memory, progress of a query, and what the DuckDB dialect of `sqlparser` reads of DuckDB 2.0. Its argument `neo` measures the same library through `duckdb-neo`, the crate of the connector (`src/neo.rs`): the text of each value read from the data chunks, the types of statement and of result, the interruption step by step, a write given up before its end, the codes of the errors, the instances of one environment, read-only, the progress of a running query (`QueryProgressTracker`). Its results are in `docs/SQL-COMPARISON.md`, section 7. From the root of the repository:
 
 ```
 cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures
@@ -695,11 +695,11 @@ A protocol Prisme knows without serving it yet (`s3`, `ftp`...) is refused by a 
 
 ### Opening a session
 
-`crates/connectors/src/sqlite/open.rs`. The connection:
+`crates/connectors/src/sqlite/databases.rs`. The connection:
 
-1. computes the local form of each database on the async side (`plan`): the path of a file, the copy of a remote file, found in the cache or downloaded, or the name of a database in memory;
+1. computes the local form of each database on the async side (`files::plan`, shared with DuckDB): the path of a file, the copy of a remote file, found in the cache or downloaded, or the name of a database in memory;
 2. opens the main database without `SQLITE_OPEN_CREATE`: a session never creates a file, and its attachments inherit the flag. A missing file, a file that is not a database or a file that cannot be read fails the opening, with its own failure (`ConnectFailure::FileNotFound`, `NotADatabase`, `FileUnreadable`, `Location` for a protocol or a download);
-3. attaches the other databases, each by a URI that names its file system (`file:///D:/data/v.db?vfs=win32`, `vfs=unix` elsewhere; `sqlite::files::file_uri`), so that a file is read from the disk even on a main database in memory. A database that cannot be attached is left out: the session opens without it, and the identity of the source tells why (`SourceInfo::databases`, a state per database, the main one included). The interface shows it in a banner of the editor and in the **Vérification** (Check) step of the connections manager;
+3. attaches the other databases, each by a URI that names its file system (`file:///D:/data/v.db?vfs=win32`, `vfs=unix` elsewhere; `file_uri`, `crates/dialects/src/sqlite/files.rs`), so that a file is read from the disk even on a main database in memory. A database that cannot be attached is left out: the session opens without it, and the identity of the source tells why (`SourceInfo::databases`, a state per database, the main one included). The interface shows it in a banner of the editor and in the **Vérification** (Check) step of the connections manager;
 4. runs the SQL of the connection (**À la connexion**), whose statements may only change a setting of the connection: the pragmas of `SESSION_PRAGMAS` (`busy_timeout`, `cache_size`, `case_sensitive_like`, `defer_foreign_keys`, `foreign_keys`, `recursive_triggers`, `temp_store`), which the capabilities of the engine carry (`session_settings`) and the field states.
 
 A read-only session (**Sessions en lecture seule**) opens its connection with `SQLITE_OPEN_READ_ONLY`, which its attachments inherit: the library refuses every write ("attempt to write a readonly database"), whatever the switches.
@@ -792,7 +792,7 @@ Decided on 2026-11-23. The measures behind each point are in `docs/SQL-COMPARISO
 
 ### Why the main database in memory is a `memdb` database
 
-A SQLite connection whose main database is **En mémoire** (or a `:memory:` database of its settings, or one attached from the navigator) holds a scratch database that lives with its session. A session opens several connections on the same source: the editor's, one per query run in parallel (Ctrl+Shift+Enter), the navigator's, the exports'. A database opened as `:memory:` belongs to its connection alone: a table created in the editor would be missing from the navigator, the parallel queries and the exports. The connector therefore opens these databases in the file system (VFS) `memdb` of SQLite, under a name of the session (`file:/prisme/<session key>/<schema>?vfs=memdb`, `crates/connectors/src/sqlite/open.rs`): every connection of the session sees the same database, freed once the last one closes.
+A SQLite connection whose main database is **En mémoire** (or a `:memory:` database of its settings, or one attached from the navigator) holds a scratch database that lives with its session. A session opens several connections on the same source: the editor's, one per query run in parallel (Ctrl+Shift+Enter), the navigator's, the exports'. A database opened as `:memory:` belongs to its connection alone: a table created in the editor would be missing from the navigator, the parallel queries and the exports. The connector therefore opens these databases in the file system (VFS) `memdb` of SQLite, under a name of the session (`file:/prisme/<session key>/<schema>?vfs=memdb`, `crates/connectors/src/sqlite/databases.rs`): every connection of the session sees the same database, freed once the last one closes.
 
 Two kinds of databases in memory follow, which the navigator tells apart by their badge (`docs/TODO-SQLITE.md`, step 6):
 
@@ -817,7 +817,7 @@ Refused, before anything runs:
 - any other URI: `vfs=memdb` would name a database in memory of another session, of the same user or of another, and the parameters `mode` and `cache` would change the opening that the connector chose (read-only, no creation of a file). Same refusal;
 - a path alone on a connection whose main database is in memory: the connector (`check_attached_paths`, `crates/connectors/src/sqlite/driver.rs`) gives `attach_path_in_memory`, whose message gives the URI to write for the system Prisme runs on (`file:///D:/data/sales.db?vfs=win32` on Windows, `file:///srv/sales.db?vfs=unix` elsewhere).
 
-The attachments of the navigator and of the settings go through that URI already (`sqlite::files::file_uri`): only the `ATTACH` written in SQL meets these restrictions.
+The attachments of the navigator and of the settings go through that URI already (`file_uri`, `crates/dialects/src/sqlite/files.rs`): only the `ATTACH` written in SQL meets these restrictions.
 
 ### Solutions considered
 
@@ -1081,7 +1081,7 @@ Invoke-RestMethod "$api/connections" -Method Post -ContentType "application/json
 # List the connections (the password never appears)
 Invoke-RestMethod "$api/connections"
 
-# Connect: returns the flavor (mysql, mariadb or sqlite) and the version
+# Connect: returns the flavor (mysql, mariadb, sqlite or duckdb) and the version
 Invoke-RestMethod "$api/connections/1/probe" -Method Post
 
 # Settings: read, then change (row limit 1000, 2000, 5000, 10000 or 50000; retentions 1 to 3650 days; indentation 1 to 8 spaces; longest GROUP_CONCAT 100 to 1048576 bytes; delay of the Pivoteur 200 to 60000 milliseconds)
@@ -1180,7 +1180,7 @@ To look at the internal database, open `./tmp/prisme.db` with any SQLite client 
 
 ## SQL keywords
 
-Syntax highlighting and the beautifier share the keywords of each dialect, one file per dialect, edited directly: `crates/dialects/keywords/mysql.yaml`, `mariadb.yaml` and `sqlite.yaml`. They list reserved words, non-reserved keywords, types and values, with, when needed, the version a word appeared in (`since`). The editor only highlights the words of the server's version. The beautifier rules are described in section 2.9 of [V1.md](V1.md). A non-reserved word added there (`COMMENT`) goes to capitals in the word-by-word reading of the beautifier, unless it is also the name of a table or a column of the catalog.
+Syntax highlighting and the beautifier share the keywords of each dialect, one file per dialect, edited directly: `crates/dialects/keywords/mysql.yaml`, `mariadb.yaml`, `sqlite.yaml` and `duckdb.yaml`. They list reserved words, non-reserved keywords, types and values, with, when needed, the version a word appeared in (`since`). The editor only highlights the words of the server's version. The beautifier rules are described in section 2.9 of [V1.md](V1.md). A non-reserved word added there (`COMMENT`) goes to capitals in the word-by-word reading of the beautifier, unless it is also the name of a table or a column of the catalog.
 
 ## Continuous integration and releases
 
@@ -1264,7 +1264,7 @@ The APIs that only take pixels are workarounds too, listed apart, with their the
 
 ```
 crates/
-  connectors/      access to target databases (MySQL / MariaDB and SQLite for now): contracts (api.rs), registry of the drivers, one module per engine
+  connectors/      access to target databases (MySQL / MariaDB, SQLite and DuckDB for now): contracts (api.rs), registry of the drivers, one module per engine
     tests/         integration tests on the development servers; contract/: contract suite of the engines
   dialects/        query analysis: default limit, read / write, beautifier, keywords
   splitter/        splitting a text into queries, per dialect
@@ -1296,13 +1296,15 @@ web/               Vue interface
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
-  duckdb/          behaviours of the DuckDB embedded in Prisme that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
+  duckdb/          behaviours of the DuckDB embedded in Prisme that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
   parser/          sqlparser compiled to WebAssembly: size of the module, time of a parse (run.mjs)
   pivot/           engine of the Pivoteur: native, WebAssembly, JavaScript (run.mjs)
   reload/          saved results: their save, and their reading again by the page (run.mjs)
   sql/             answers of the SQL engines to the same expressions, for docs/SQL-COMPARISON.md (run.mjs)
   sqlite/          behaviours of the SQLite embedded in Prisme that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
   store/           reception of a result, and windows of rows asked to a Worker (run.mjs, trace.mjs, profile.mjs)
+  streaming/       a table of the Pivoteur kept up to date while the rows of a result arrive (cargo run, run.mjs)
+  widths/          default widths of the columns of values of the Pivoteur (cargo run)
 docs/              design decisions and notes
   upstream/        drafts of tickets for the dependencies and for Chromium
 design/            brief of the interface for Claude Design (README.md)
