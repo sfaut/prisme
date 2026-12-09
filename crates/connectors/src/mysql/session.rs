@@ -206,11 +206,7 @@ pub(super) async fn kill_query(
     target: &ServerTarget,
     connection_id: u32,
 ) -> Result<(), ConnectorError> {
-    let mut connection = connect(target).await?;
-    let sql = format!("KILL QUERY {connection_id}");
-    sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
-    connection.disconnect().await?;
-    Ok(())
+    kill(target, "QUERY", connection_id).await
 }
 
 /// Closes connection `connection_id` (`Conn::id()`) on the server, which
@@ -224,8 +220,14 @@ pub(super) async fn kill_connection(
     target: &ServerTarget,
     connection_id: u32,
 ) -> Result<(), ConnectorError> {
+    kill(target, "CONNECTION", connection_id).await
+}
+
+/// Runs `KILL <what> <connection_id>` (`QUERY` or `CONNECTION`) on a
+/// connection of its own to the server of `target`, then closes it.
+async fn kill(target: &ServerTarget, what: &str, connection_id: u32) -> Result<(), ConnectorError> {
     let mut connection = connect(target).await?;
-    let sql = format!("KILL CONNECTION {connection_id}");
+    let sql = format!("KILL {what} {connection_id}");
     sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
     connection.disconnect().await?;
     Ok(())
