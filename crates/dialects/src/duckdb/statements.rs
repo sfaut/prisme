@@ -25,8 +25,6 @@ use sqlparser::tokenizer::Token;
 use crate::words::{expect_end, expect_word, expected, parse_word, parse_words, word_is};
 
 /// Statement of DuckDB that `sqlparser` does not parse.
-// A `PIVOT` holds its source query: short-lived, as `Parsed`.
-#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Clone, PartialEq)]
 pub enum DuckdbStatement {
     /// `SET VARIABLE name = value`, `RESET VARIABLE name`: a variable of the

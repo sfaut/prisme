@@ -23,8 +23,10 @@ use crate::{Dialect, SessionDialect};
 
 /// Statement parsed by `sqlparser`, or a MySQL / MariaDB statement it does
 /// not know.
-// As large as the `Statement`s that `Parser::parse_sql` returns: short-lived.
-#[allow(clippy::large_enum_variant)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "as large as the `Statement`s that `Parser::parse_sql` returns: short-lived"
+)]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Parsed {
     /// Statement of `sqlparser`.
