@@ -11,7 +11,7 @@
  */
 import type { DatabaseState } from '@/api/generated/DatabaseState'
 import { connectMessage } from '@/api/messages'
-import { formatBytes } from '@/api/querySession'
+import { formatBytes } from '@/utils/format'
 
 import type { DatabaseInput } from './connectionForm'
 

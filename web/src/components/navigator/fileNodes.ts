@@ -23,7 +23,7 @@
 import type { ColumnInfo } from '@/api/generated/ColumnInfo'
 import type { FileFormat } from '@/api/generated/FileFormat'
 import type { FolderEntry } from '@/api/generated/FolderEntry'
-import { formatBytes } from '@/api/querySession'
+import { formatBytes } from '@/utils/format'
 import type { ConnectionFiles } from '@/stores/folderFiles'
 
 import { type NavigatorNode, type Place, columnDetails, loadingNode } from './navigatorNodes'

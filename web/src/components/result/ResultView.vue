@@ -95,9 +95,6 @@ import {
   executionDuration,
   runningStage,
   failed,
-  formatBytes,
-  formatDuration,
-  formatInstant,
   formatRowCount,
   NOTICE_LABELS,
   droppedNotices,
@@ -108,6 +105,7 @@ import {
   showsGrid,
   transferDuration,
 } from '@/api/querySession'
+import { formatBytes, formatDuration, formatInstant } from '@/utils/format'
 import { useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'

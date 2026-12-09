@@ -51,10 +51,10 @@ import {
   type QueryResult,
   type QueryTab,
   failed,
-  formatDuration,
   formatRowCount,
   shownResult,
 } from '@/api/querySession'
+import { formatDuration } from '@/utils/format'
 
 import { detectContent } from '@/components/result/contentKind'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
