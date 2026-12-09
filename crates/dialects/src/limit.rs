@@ -44,6 +44,20 @@ pub enum LimitOutcome {
     Unparsed,
 }
 
+impl LimitOutcome {
+    /// Is the result limited by Prisme to `max_rows + 1` rows, by the limit
+    /// it added or by its reading?
+    pub fn set_by_prisme(self) -> bool {
+        self == Self::Added || self.stopped_by_reading()
+    }
+
+    /// Must reading stop by itself after `max_rows + 1` rows, the query
+    /// going to the server without a limit?
+    pub fn stopped_by_reading(self) -> bool {
+        matches!(self, Self::Capped | Self::Unparsed)
+    }
+}
+
 /// Query ready to run, with what was done with its limit.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LimitedQuery {
@@ -225,6 +239,21 @@ fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
 mod tests {
     use super::*;
     use crate::Dialect;
+
+    #[test]
+    fn tells_the_limits_set_by_prisme() {
+        let outcomes = [
+            LimitOutcome::Added,
+            LimitOutcome::UserLimit,
+            LimitOutcome::NotApplicable,
+            LimitOutcome::Capped,
+            LimitOutcome::Unparsed,
+        ];
+        let set: Vec<bool> = outcomes.iter().map(|o| o.set_by_prisme()).collect();
+        let by_reading: Vec<bool> = outcomes.iter().map(|o| o.stopped_by_reading()).collect();
+        assert_eq!(set, [true, false, false, true, true]);
+        assert_eq!(by_reading, [false, false, false, true, true]);
+    }
 
     /// Applies a limit of 1,000 rows in the MySQL dialect.
     fn limit(sql: &str) -> LimitedQuery {

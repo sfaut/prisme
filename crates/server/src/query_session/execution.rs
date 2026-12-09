@@ -14,7 +14,7 @@ use prisme_connectors::columns::Cell;
 use prisme_connectors::drivers;
 use prisme_connectors::sql_log::{self, Sent};
 use prisme_dialects::classify::{StatementKind, changes_database, classify, classify_with};
-use prisme_dialects::limit::{LimitOutcome, apply_default_limit, written_limit};
+use prisme_dialects::limit::{LimitOutcome, LimitedQuery, apply_default_limit, written_limit};
 use prisme_dialects::qualified::unqualified_names;
 use prisme_dialects::temporary::TableName;
 use prisme_splitter::{Statement, pieces_in, statement_at, statements_in};
@@ -45,6 +45,79 @@ const BATCH_WAIT: Duration = Duration::from_millis(100);
 
 /// Maximum number of queries run at the same time (one connection each).
 const MAX_PARALLEL: usize = 8;
+
+/// How the reading of the rows of a query ended.
+enum RowsRead {
+    /// Every row read, or up to the first beyond the limit Prisme set
+    /// (`truncated`).
+    All {
+        /// Rows sent to the client.
+        row_count: usize,
+        /// Did rows remain beyond the limit?
+        truncated: bool,
+    },
+    /// Reading stopped before the end: a failure of the source, or a stop
+    /// asked.
+    Stopped {
+        /// Rows sent to the client before the stop.
+        row_count: usize,
+        /// Why reading stopped.
+        detail: ErrorDetail,
+    },
+}
+
+/// Checks the query `sql` against the switches of `limits` (its writes, the
+/// tables it names without their database), then gives its kind and its
+/// text with the default limit of `limits`. `temporary` tells the temporary
+/// tables of the session.
+///
+/// # Errors
+///
+/// The detail of the refusal, or of a text that cannot be limited.
+fn prepared(
+    sql: &str,
+    language: Language,
+    limits: &RunLimits,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Result<(StatementKind, LimitedQuery), ErrorDetail> {
+    let kind = classify_with(sql, language.dialect, temporary);
+    if let Some(refusal) = write_refusal(&kind, &limits.writes) {
+        return Err(refusal);
+    }
+    let unqualified = unqualified_names(sql, language.dialect, temporary);
+    if let Some(refusal) = qualified_refusal(&unqualified, &limits.writes) {
+        return Err(refusal);
+    }
+    let limited = apply_default_limit(sql, language.dialect, limits.max_rows as u64)
+        .map_err(|error| limit_error(&error))?;
+    Ok((kind, limited))
+}
+
+/// Message of the columns of the query `query`, before its rows: their
+/// names, alignments and types, the text sent (`limited`), the rows
+/// expected, and how long the source took to answer (`execution`).
+fn columns_message(
+    query: u32,
+    columns: &[api::ColumnMeta],
+    limited: &LimitedQuery,
+    expected_rows: Option<u64>,
+    execution: Duration,
+) -> ServerMessage {
+    ServerMessage::Columns {
+        query,
+        columns: columns.iter().map(|column| column.name.clone()).collect(),
+        right_aligned: columns.iter().map(|column| column.right_aligned).collect(),
+        types: columns
+            .iter()
+            .map(|column| column.type_info.clone())
+            .collect(),
+        sql: limited.sql.clone(),
+        limit: report(limited.outcome),
+        expected_rows,
+        execution_us: u64::try_from(execution.as_micros()).unwrap_or(u64::MAX),
+        executed_at: unix_millis(),
+    }
+}
 
 impl Session<'_> {
     /// Runs the query `query` of the batch on the session's connection. The
@@ -218,28 +291,13 @@ impl Session<'_> {
         let namespace = self.current_namespace();
         let database = namespace.innermost();
         let temporary = |table: &TableName| self.is_temporary(table, database);
-        let kind = classify_with(sql, language.dialect, &temporary);
-        if let Some(refusal) = write_refusal(&kind, &limits.writes) {
-            self.outbox.error(Some(query), refusal).await?;
-            return Ok(None);
-        }
-        let unqualified = unqualified_names(sql, language.dialect, &temporary);
-        if let Some(refusal) = qualified_refusal(&unqualified, &limits.writes) {
-            self.outbox.error(Some(query), refusal).await?;
-            return Ok(None);
-        }
-        let limited = match apply_default_limit(sql, language.dialect, max_rows as u64) {
-            Ok(limited) => limited,
-            Err(error) => {
-                self.outbox.error(Some(query), limit_error(&error)).await?;
+        let (kind, limited) = match prepared(sql, language, limits, &temporary) {
+            Ok(prepared) => prepared,
+            Err(refusal) => {
+                self.outbox.error(Some(query), refusal).await?;
                 return Ok(None);
             }
         };
-        // Reading only stops by itself if Prisme set the limit.
-        let capped = matches!(
-            limited.outcome,
-            LimitOutcome::Added | LimitOutcome::Unparsed | LimitOutcome::Capped
-        );
 
         let started = Instant::now();
         let canceller = connection.canceller();
@@ -304,38 +362,80 @@ impl Session<'_> {
                     interrupted: matches!(error, Some(ErrorDetail::QueryInterrupted)),
                 });
             };
+        let expected_rows = match limited.outcome {
+            LimitOutcome::UserLimit => written_limit(sql, language.dialect),
+            outcome => outcome.set_by_prisme().then_some(max_rows as u64),
+        };
         self.outbox
-            .send(ServerMessage::Columns {
+            .send(columns_message(
                 query,
-                columns: stream
-                    .columns()
-                    .iter()
-                    .map(|column| column.name.clone())
-                    .collect(),
-                right_aligned: stream
-                    .columns()
-                    .iter()
-                    .map(|column| column.right_aligned)
-                    .collect(),
-                types: stream
-                    .columns()
-                    .iter()
-                    .map(|column| column.type_info.clone())
-                    .collect(),
-                sql: limited.sql.clone(),
-                limit: report(limited.outcome),
-                expected_rows: match limited.outcome {
-                    LimitOutcome::Added | LimitOutcome::Unparsed | LimitOutcome::Capped => {
-                        Some(max_rows as u64)
-                    }
-                    LimitOutcome::UserLimit => written_limit(sql, language.dialect),
-                    LimitOutcome::NotApplicable => None,
-                },
-                execution_us: u64::try_from(execution.as_micros()).unwrap_or(u64::MAX),
-                executed_at: unix_millis(),
-            })
+                stream.columns(),
+                &limited,
+                expected_rows,
+                execution,
+            ))
             .await?;
 
+        let read = self
+            .stream_rows(
+                query,
+                language,
+                stream.as_mut(),
+                &*canceller,
+                &limited,
+                max_rows,
+            )
+            .await?;
+        let (row_count, truncated) = match read {
+            RowsRead::All {
+                row_count,
+                truncated,
+            } => (row_count, truncated),
+            RowsRead::Stopped { row_count, detail } => {
+                stream.discard().await;
+                trace(row_count, false, 0, Some(&detail));
+                self.outbox.error(Some(query), detail).await?;
+                return Ok(None);
+            }
+        };
+
+        let verb = kind.verb();
+        let mut outcome = stream.outcome(verb);
+        stream.discard().await;
+        trace(row_count, truncated, outcome.affected.unwrap_or(0), None);
+        if notices && !returns_rows && outcome.lacks_notices() {
+            // The next statement would clear them: they are read at once.
+            let reading = connection
+                .notices()
+                .instrument(console::action_span(Action::Diagnostics));
+            match reading.await {
+                Ok(notices) => outcome.notices = notices,
+                Err(error) => tracing::warn!("cannot read the warnings of the query: {error}"),
+            }
+        }
+        Ok(Some(Summary {
+            row_count,
+            truncated,
+            verb,
+            outcome,
+            elapsed_ms: started.elapsed().as_millis(),
+        }))
+    }
+
+    /// Reads the rows of the query `query` from `stream` and sends them to
+    /// the client in batches, until the last one, the first beyond a limit
+    /// Prisme set on `limited` (the source is then interrupted through
+    /// `canceller` if the query has no limit), a failure or a stop asked.
+    async fn stream_rows(
+        &self,
+        query: u32,
+        language: Language,
+        stream: &mut (dyn api::Rows<'_> + '_),
+        canceller: &dyn api::Canceller,
+        limited: &LimitedQuery,
+        max_rows: usize,
+    ) -> Result<RowsRead, SessionStopped> {
+        let capped = limited.outcome.set_by_prisme();
         let mut batches = RowBatches::new();
         let mut row_count = 0;
         let mut truncated = false;
@@ -363,28 +463,19 @@ impl Session<'_> {
                 Ok(Some(row)) => row,
                 Ok(None) => break,
                 Err(error) => {
-                    stream.discard().await;
                     let detail = self.failure(query, language, &error);
-                    trace(row_count, false, 0, Some(&detail));
-                    self.outbox.error(Some(query), detail).await?;
-                    return Ok(None);
+                    return Ok(RowsRead::Stopped { row_count, detail });
                 }
             };
             if self.is_cancelled(query) {
                 // The server has already received KILL QUERY: reading stops.
-                stream.discard().await;
                 let detail = ErrorDetail::QueryInterrupted;
-                trace(row_count, false, 0, Some(&detail));
-                self.outbox.error(Some(query), detail).await?;
-                return Ok(None);
+                return Ok(RowsRead::Stopped { row_count, detail });
             }
             if capped && row_count == max_rows {
                 // Row N + 1: the result is truncated, no need to read further.
                 truncated = true;
-                if matches!(
-                    limited.outcome,
-                    LimitOutcome::Unparsed | LimitOutcome::Capped
-                ) {
+                if limited.outcome.stopped_by_reading() {
                     // Without LIMIT, the source would keep sending rows: it is interrupted.
                     let interrupting = canceller
                         .interrupt()
@@ -407,28 +498,10 @@ impl Session<'_> {
                 .send(ServerMessage::Rows { query, rows })
                 .await?;
         }
-
-        let verb = kind.verb();
-        let mut outcome = stream.outcome(verb);
-        stream.discard().await;
-        trace(row_count, truncated, outcome.affected.unwrap_or(0), None);
-        if notices && !returns_rows && outcome.lacks_notices() {
-            // The next statement would clear them: they are read at once.
-            let reading = connection
-                .notices()
-                .instrument(console::action_span(Action::Diagnostics));
-            match reading.await {
-                Ok(notices) => outcome.notices = notices,
-                Err(error) => tracing::warn!("cannot read the warnings of the query: {error}"),
-            }
-        }
-        Ok(Some(Summary {
+        Ok(RowsRead::All {
             row_count,
             truncated,
-            verb,
-            outcome,
-            elapsed_ms: started.elapsed().as_millis(),
-        }))
+        })
     }
 
     /// Has stopping the query `query` of this batch been requested?
