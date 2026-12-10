@@ -60,6 +60,7 @@ import TopBar from '@/components/top-bar/TopBar.vue'
 import ConsolePanel from '@/components/console/ConsolePanel.vue'
 import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import EditorTabBar from '@/components/editor/EditorTabBar.vue'
+import LibraryDialog from '@/components/library/LibraryDialog.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
@@ -537,6 +538,7 @@ function selectSource(editorId: number, connectionId: number): void {
         <ui-alert tone="error" :title="editorsError" @close="editorsError = null" />
       </div>
       <editor-tab-bar @close="closeEditor" />
+      <library-dialog />
       <tabs-content
         v-for="editor in editors.editors"
         :key="editor.id"

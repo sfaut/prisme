@@ -26,4 +26,6 @@ export type Field =
   | "remote_cache_days"
   | "alias"
   | "allowed_folder"
-  | "time_zone";
+  | "time_zone"
+  | "description"
+  | "badge";

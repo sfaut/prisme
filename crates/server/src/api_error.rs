@@ -18,6 +18,7 @@ use crate::connections::ConnectionsError;
 use crate::editors::EditorsError;
 use crate::error_detail::ErrorDetail;
 use crate::exports::ExportsError;
+use crate::library::LibraryError;
 use crate::profile::ProfileError;
 use crate::settings::SettingsError;
 use crate::user_display::UserDisplayError;
@@ -60,6 +61,22 @@ impl From<ConnectionsError> for ApiError {
                 Self::Conflict(ErrorDetail::DuplicateConnectionName { name })
             }
             ConnectionsError::Secret(_) | ConnectionsError::Sqlite(_) => {
+                tracing::error!("{error}");
+                Self::Internal
+            }
+        }
+    }
+}
+
+impl From<LibraryError> for ApiError {
+    /// Translates an error of the library into an HTTP error.
+    fn from(error: LibraryError) -> Self {
+        match error {
+            LibraryError::Invalid(detail) => Self::BadRequest(detail),
+            LibraryError::Conflict(detail) => Self::Conflict(detail),
+            LibraryError::NotFound => Self::NotFound,
+            LibraryError::Editors(error) => error.into(),
+            LibraryError::Sqlite(_) => {
                 tracing::error!("{error}");
                 Self::Internal
             }

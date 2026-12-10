@@ -73,6 +73,10 @@ pub(crate) enum Field {
     AllowedFolder,
     /// Time zone of the sessions.
     TimeZone,
+    /// Description of a saved editor.
+    Description,
+    /// Badge of a saved editor.
+    Badge,
 }
 
 impl fmt::Display for Field {
@@ -384,6 +388,21 @@ pub(crate) enum ErrorDetail {
         /// Name of the file in the exports folder.
         file: String,
     },
+    /// The place of a folder of the library already holds a folder of this
+    /// name, case ignored.
+    #[error("a folder named \"{name}\" already exists here")]
+    DuplicateLibraryFolder {
+        /// Name taken.
+        name: String,
+    },
+    /// A folder of the library still holds folders or editors: only an empty
+    /// folder is deleted.
+    #[error("the folder is not empty")]
+    LibraryFolderNotEmpty,
+    /// A folder of the library moved into itself or into one of its
+    /// subfolders.
+    #[error("a folder cannot move into itself or one of its subfolders")]
+    LibraryFolderCycle,
 }
 
 impl ErrorDetail {

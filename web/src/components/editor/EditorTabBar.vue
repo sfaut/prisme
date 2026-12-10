@@ -8,30 +8,31 @@
     (`idle`), so that the first run does not widen the tab. The dot stays
     while a new batch starts, until its queries are announced.
   - Label: the name given by the user, otherwise the name of the editor's
-    connection; a double click renames it (`DocumentTabLabel`).
-  - Cross (or middle click): asks to close the editor (`close`); it can
-    be reopened until its purge (the days set in the preferences) from the
-    "Rouvrir" menu, which gives the dates and the time left of each one.
+    connection; a double click renames it (`DocumentTabLabel`). A draft,
+    never saved in the library, is in italics: it is purged after its
+    closing.
+  - Cross (or middle click): asks to close the editor (`close`); a saved
+    editor stays in the library, a draft can be reopened from it until its
+    purge (the days set in the preferences).
   - Dragging a tab moves it, like a column of the grid.
-  - At the right end, the button that reopens a closed editor.
+  - At the right end, the buttons that save the active editor in the
+    library and open the library (`LibraryDialog`), with their shortcuts.
 
   To place in the Reka UI `TabsRoot` that holds the editors (`App.vue`).
 -->
 <script setup lang="ts">
-import { History } from '@lucide/vue'
+import { Library, Save } from '@lucide/vue'
 import { TabsList } from 'reka-ui'
-import { computed } from 'vue'
 
 import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
+import { attempt, useLibraryStore } from '@/stores/library'
 
-import { closedEditorDetails } from '@/components/editor/closedEditor'
+import { LIBRARY_KEY, SAVE_KEY, chordLabel } from '@/components/panel/panelChord'
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
 import UiButton from '@/components/ui/UiButton.vue'
-import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
-import type { MenuItem } from '@/components/ui/menuItem'
 import { vTooltip } from '@/components/ui/tooltip'
 
 const emit = defineEmits<{
@@ -44,6 +45,7 @@ const emit = defineEmits<{
 
 const editors = useEditorsStore()
 const connections = useConnectionsStore()
+const library = useLibraryStore()
 
 /**
  * Default label of an editor: the name of its connection, or "Nouvel éditeur".
@@ -74,24 +76,14 @@ function rename(editor: EditorEntry, name: string | null): void {
 }
 
 /**
- * Choices of the "Rouvrir" menu: the closed editors not purged yet, on two
- * lines: the name of the tab, then, in columns, its creation, its closing
- * and the time left before its purge.
+ * Saves the active editor in the library: the window opens on its card.
  */
-const reopenItems = computed<MenuItem[]>(() => {
-  if (editors.closed.length === 0) {
-    return [{ label: 'Aucun éditeur fermé à rouvrir', icon: History, disabled: true }]
+function saveActive(): void {
+  const id = editors.activeId
+  if (id !== null) {
+    void attempt(() => library.save(id))
   }
-  const now = Date.now()
-  return editors.closed.map((editor) => {
-    return {
-      label: editor.name.length > 50 ? `${editor.name.slice(0, 50)}…` : editor.name,
-      icon: History,
-      details: closedEditorDetails(editor, now),
-      onSelect: () => void editors.reopen(editor.id),
-    }
-  })
-})
+}
 </script>
 
 <template>
@@ -107,30 +99,39 @@ const reopenItems = computed<MenuItem[]>(() => {
         :progress="editors.progress[editor.id]?.progress ?? 'idle'"
         :fraction="editors.progress[editor.id]?.fraction"
         close-label="Fermer l’éditeur"
-        :close-tooltip="{ title: 'Fermer l’éditeur', description: 'Rouvrable jusqu’à sa purge' }"
+        :close-tooltip="{
+          title: 'Fermer l’éditeur',
+          description: editor.saved
+            ? 'Gardé dans la bibliothèque'
+            : 'Brouillon, rouvrable jusqu’à sa purge',
+        }"
         @close="emit('close', editor.id)"
       >
         <document-tab-label
+          :class="{ italic: !editor.saved }"
           :name="editor.name === '' ? null : editor.name"
           :default-label="defaultLabel(editor.connectionId)"
           @rename="(name) => rename(editor, name)"
         />
       </document-tab>
     </tabs-list>
-    <div class="flex flex-1 items-center justify-end">
-      <ui-dropdown-menu :items="reopenItems">
-        <ui-button
-          :icon="History"
-          variant="ghost"
-          small
-          aria-label="Rouvrir un éditeur fermé"
-          v-tooltip="{
-            title: 'Rouvrir un éditeur fermé',
-            description: 'Éditeurs fermés, pas encore purgés',
-          }"
-          @click="editors.loadClosed()"
-        />
-      </ui-dropdown-menu>
+    <div class="flex flex-1 items-center justify-end gap-1">
+      <ui-button
+        :icon="Save"
+        variant="ghost"
+        small
+        aria-label="Enregistrer l’éditeur dans la bibliothèque"
+        v-tooltip="{ title: 'Enregistrer dans la bibliothèque', description: chordLabel(SAVE_KEY) }"
+        @click="saveActive"
+      />
+      <ui-button
+        :icon="Library"
+        variant="ghost"
+        small
+        aria-label="Bibliothèque des éditeurs"
+        v-tooltip="{ title: 'Bibliothèque des éditeurs', description: chordLabel(LIBRARY_KEY) }"
+        @click="attempt(() => library.show())"
+      />
     </div>
   </div>
 </template>

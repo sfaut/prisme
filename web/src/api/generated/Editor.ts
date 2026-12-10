@@ -25,4 +25,8 @@ export type Editor = {
    * Its display, absent as long as none was saved.
    */
   display: EditorDisplay | null;
+  /**
+   * Saved in the library: kept when closed. `false` for a draft.
+   */
+  saved: boolean;
 };

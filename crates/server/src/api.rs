@@ -66,6 +66,7 @@ use crate::console::{self, Action, ConsoleEvent};
 use crate::editors;
 use crate::error_detail::ErrorDetail;
 use crate::exports::{self, Exports};
+use crate::library;
 use crate::master_key::MasterKey;
 use crate::navigator;
 use crate::new_files;
@@ -237,6 +238,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(navigator::routes())
         .merge(console::routes())
         .merge(editors::routes())
+        .merge(library::routes())
         .merge(user_display::routes())
         .merge(exports::routes())
         .fallback(web_assets::serve)
@@ -893,6 +895,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn saves_an_editor_in_a_folder_of_the_library() {
+        let app = test_app();
+        let (_, created) = send(&app, "POST", "/api/editors", Some(json!({}))).await;
+        let id = created["id"].as_i64().unwrap();
+        let (status, folder) = send(
+            &app,
+            "POST",
+            "/api/library/folders",
+            Some(json!({ "name": "Ventes", "parent_id": null })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        let card = json!({
+            "name": "Top",
+            "description": "",
+            "folder_id": folder["id"],
+            "badges": ["rapport"],
+        });
+        let (status, _) = send(&app, "PUT", &format!("/api/editors/{id}/save"), Some(card)).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        assert_eq!(editors[0]["saved"], true);
+        let (_, library) = send(&app, "GET", "/api/library", None).await;
+        assert_eq!(library["editors"][0]["folder_id"], folder["id"]);
+        assert_eq!(library["badges"][0]["name"], "rapport");
+
+        // A folder that holds an editor stays: 409.
+        let folder_uri = format!("/api/library/folders/{}", folder["id"]);
+        let (status, error) = send(&app, "DELETE", &folder_uri, None).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(error["detail"]["code"], "library_folder_not_empty");
+
+        let (status, _) = send(&app, "DELETE", &format!("/api/editors/{id}/save"), None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _) = send(&app, "DELETE", &folder_uri, None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _) = send(&app, "DELETE", "/api/editors/999/save", None).await;
+        assert_eq!(status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
     async fn creates_renames_closes_and_reopens_editors() {
         let app = test_app();
         let (status, created) = send(&app, "POST", "/api/editors", Some(json!({}))).await;
@@ -907,8 +950,9 @@ mod tests {
 
         let (status, _) = send(&app, "DELETE", &uri, None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        let (_, closed) = send(&app, "GET", "/api/editors/closed", None).await;
-        assert_eq!(closed[0]["name"], "Sales");
+        let (_, library) = send(&app, "GET", "/api/library", None).await;
+        assert_eq!(library["editors"][0]["name"], "Sales");
+        assert_eq!(library["editors"][0]["open"], false);
         let (status, _) = send(&app, "POST", &format!("{uri}/reopen"), None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (_, editors) = send(&app, "GET", "/api/editors", None).await;

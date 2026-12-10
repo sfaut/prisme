@@ -303,4 +303,13 @@ export type ErrorDetail =
      * Name of the file in the exports folder.
      */
     file: string;
-  };
+  }
+  | {
+    "code": "duplicate_library_folder";
+    /**
+     * Name taken.
+     */
+    name: string;
+  }
+  | { "code": "library_folder_not_empty" }
+  | { "code": "library_folder_cycle" };

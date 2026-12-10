@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ClosedEditor } from '@/api/generated/ClosedEditor'
-
-import { closedEditorDetails, formatMoment, formatRemaining, formatWhen } from '../closedEditor'
+import { formatMoment, formatRemaining, formatWhen, purgeNotice } from '../libraryDates'
 
 const NOW = new Date(2026, 10, 29, 12, 0, 0).getTime()
 
@@ -47,25 +45,15 @@ describe('formatWhen', () => {
   })
 })
 
-describe('closedEditorDetails', () => {
-  const editor: ClosedEditor = {
-    id: 1,
-    name: '',
-    created_at: local(2026, 11, 14, 10, 5),
-    closed_at: local(2026, 11, 28, 18, 0),
-    purge_at: local(2026, 11, 29, 18, 0),
-  }
+describe('purgeNotice', () => {
+  const purgeAt = local(2026, 11, 29, 18, 0)
 
-  it('gives the creation, the closing and the time left before the purge', () => {
-    expect(closedEditorDetails(editor, NOW)).toEqual([
-      { text: 'Créé le 14/11 10:05' },
-      { text: 'Fermé hier à 18:00' },
-      { text: 'Purge dans 6 h 00 min', tone: undefined },
-    ])
+  it('gives the time left before the purge', () => {
+    expect(purgeNotice(purgeAt, 1, NOW)).toEqual({ text: 'purge dans 6 h 00 min', soon: false })
   })
 
-  it('warns when the purge is close', () => {
+  it('warns when less than a fifth of the retention is left', () => {
     const soon = new Date(local(2026, 11, 29, 17, 0)).getTime()
-    expect(closedEditorDetails(editor, soon)[2]?.tone).toBe('warning')
+    expect(purgeNotice(purgeAt, 1, soon).soon).toBe(true)
   })
 })

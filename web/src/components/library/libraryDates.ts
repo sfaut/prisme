@@ -1,13 +1,16 @@
 /**
- * Details of a closed editor in the menu that reopens it: when it was
- * created and closed, and the time left before its purge, so that the user
- * sees what they would lose by waiting.
+ * Dates of the library of the editors: when an editor changed, and the time
+ * left before the purge of a closed draft.
  */
-import type { ClosedEditor } from '@/api/generated/ClosedEditor'
-import type { MenuDetail } from '@/components/ui/menuItem'
 
 /**
- * Formats an instant for the menu: day, month and time, with the year when it
+ * Fraction of its retention under which a closed draft is about to be
+ * purged: its time left is then shown as a warning.
+ */
+const PURGE_SOON = 0.2
+
+/**
+ * Formats an instant for the library: day, month and time, with the year when it
  * is not the current one.
  *
  * @param iso Instant, in ISO 8601.
@@ -46,13 +49,7 @@ export function formatRemaining(milliseconds: number): string {
 }
 
 /**
- * Fraction of its retention under which a closed editor is about to be
- * purged: its time left is then shown as a warning.
- */
-const PURGE_SOON = 0.2
-
-/**
- * Formats a past instant for the menu: relative up to yesterday ("il y a
+ * Formats a past instant for the library: relative up to yesterday ("il y a
  * 38 min", "il y a 4 h", "hier à 17:48"), then the date and time as
  * `formatMoment` writes them ("le 28/11 09:10").
  *
@@ -83,22 +80,22 @@ export function formatWhen(iso: string, now: number): string {
 }
 
 /**
- * Details of a closed editor, one per column of its entry: creation,
- * closing, time left before its purge, the last one as a warning when the
- * purge is close.
+ * Time left before the purge of a closed draft, as the list of the library
+ * shows it, with a warning tone when less than a fifth of the retention is
+ * left: the user sees what they would lose by waiting.
  *
- * @param editor Closed editor.
+ * @param purgeAt Date of the purge, in ISO 8601.
+ * @param retentionDays Retention of the closed editors, in days.
  * @param now Current instant, in milliseconds since the Unix epoch.
  */
-export function closedEditorDetails(editor: ClosedEditor, now: number): MenuDetail[] {
-  const left = new Date(editor.purge_at).getTime() - now
-  const retention = new Date(editor.purge_at).getTime() - new Date(editor.closed_at).getTime()
-  return [
-    { text: `Créé ${formatWhen(editor.created_at, now)}` },
-    { text: `Fermé ${formatWhen(editor.closed_at, now)}` },
-    {
-      text: `Purge dans ${formatRemaining(left)}`,
-      tone: left < retention * PURGE_SOON ? 'warning' : undefined,
-    },
-  ]
+export function purgeNotice(
+  purgeAt: string,
+  retentionDays: number,
+  now: number,
+): { text: string; soon: boolean } {
+  const left = new Date(purgeAt).getTime() - now
+  return {
+    text: `purge dans ${formatRemaining(left)}`,
+    soon: left < retentionDays * 86_400_000 * PURGE_SOON,
+  }
 }

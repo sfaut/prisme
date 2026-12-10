@@ -52,6 +52,8 @@ const FIELD_LABELS: Record<Field, string> = {
   alias: 'Schéma',
   allowed_folder: 'Dossier autorisé',
   time_zone: 'Fuseau horaire',
+  description: 'Description',
+  badge: 'Badge',
 }
 
 /**
@@ -282,6 +284,12 @@ export function describe(detail: ErrorDetail): string {
       return `Limite de ${number(detail.value)} lignes non proposée : choisir parmi ${detail.choices.map(number).join(', ')}.`
     case 'duplicate_connection_name':
       return `Une connexion nommée « ${detail.name} » existe déjà.`
+    case 'duplicate_library_folder':
+      return `Un dossier nommé « ${detail.name} » existe déjà à cet endroit.`
+    case 'library_folder_not_empty':
+      return 'Le dossier n’est pas vide : déplacer d’abord ses éditeurs et ses dossiers.'
+    case 'library_folder_cycle':
+      return 'Un dossier ne se déplace ni dans lui-même ni dans l’un de ses sous-dossiers.'
     case 'settings_family':
       return `Les réglages envoyés ne conviennent pas au moteur « ${detail.engine} ».`
     case 'main_database_first':
