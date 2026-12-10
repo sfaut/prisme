@@ -53,6 +53,7 @@ function connection(id: number, name: string): ConnectionSummary {
     id,
     name,
     engine: 'mysql',
+    capabilities: MYSQL_CAPABILITIES,
     settings: {
       family: 'server',
       host: `${name}.lan`,

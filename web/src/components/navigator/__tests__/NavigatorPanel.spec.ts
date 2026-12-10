@@ -1,5 +1,5 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { MYSQL_SOURCE } from '@/api/__tests__/capabilities'
+import { MYSQL_CAPABILITIES, MYSQL_SOURCE } from '@/api/__tests__/capabilities'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
@@ -104,6 +104,7 @@ function connection(id: number, name: string): ConnectionSummary {
     id,
     name,
     engine: 'mysql',
+    capabilities: MYSQL_CAPABILITIES,
     settings: {
       family: 'server',
       host: 'localhost',
