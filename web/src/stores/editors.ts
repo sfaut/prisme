@@ -27,13 +27,11 @@ import { useUserDisplayStore } from '@/stores/userDisplay'
 import {
   closeEditor,
   createEditor,
-  listClosedEditors,
   listEditors,
   reopenEditor,
   reorderEditors,
   updateEditor,
 } from '@/api/editors'
-import type { ClosedEditor } from '@/api/generated/ClosedEditor'
 import type { Editor } from '@/api/generated/Editor'
 
 /**
@@ -56,6 +54,11 @@ export interface EditorEntry {
    * SQL text.
    */
   sql: string
+  /**
+   * Saved in the library: kept when closed. `false` for a draft, purged
+   * after its closing.
+   */
+  saved: boolean
 }
 
 /**
@@ -84,6 +87,7 @@ function entryOf(editor: Editor): EditorEntry {
     name: editor.name,
     connectionId: editor.connection_id,
     sql: editor.sql,
+    saved: editor.saved,
   }
 }
 
@@ -97,11 +101,6 @@ export const useEditorsStore = defineStore('editors', () => {
    * Id of the active editor, `null` before loading.
    */
   const activeId = ref<number | null>(null)
-
-  /**
-   * Closed editors not purged yet, which can be reopened.
-   */
-  const closed = ref<ClosedEditor[]>([])
 
   /**
    * Is a transaction open on each editor's session? Told by its view.
@@ -322,13 +321,6 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Reads again the list of the closed editors not purged yet.
-   */
-  async function loadClosed(): Promise<void> {
-    closed.value = await listClosedEditors()
-  }
-
-  /**
    * Reopens a closed editor and makes it active; its view will read its result tabs again.
    *
    * @param id Id of the editor.
@@ -340,7 +332,36 @@ export const useEditorsStore = defineStore('editors', () => {
       editors.value = [...editors.value, received(reopened)]
       activate(id)
     }
-    closed.value = closed.value.filter((editor) => editor.id !== id)
+  }
+
+  /**
+   * Shows an editor of the library: active if it is open, reopened
+   * otherwise.
+   *
+   * @param id Id of the editor.
+   */
+  async function show(id: number): Promise<void> {
+    if (editors.value.some((editor) => editor.id === id)) {
+      activate(id)
+    } else {
+      await reopen(id)
+    }
+  }
+
+  /**
+   * Takes over the card of an open editor saved in the library: its name,
+   * which the server cleaned, and its state.
+   *
+   * @param id Id of the editor.
+   * @param name Name saved.
+   * @param saved Saved in the library, `false` for a draft again.
+   */
+  function applyCard(id: number, name: string, saved: boolean): void {
+    const editor = editors.value.find((item) => item.id === id)
+    if (editor) {
+      editor.name = name
+      editor.saved = saved
+    }
   }
 
   // The page can close within the delay of a save: the pending texts go out first.
@@ -355,7 +376,6 @@ export const useEditorsStore = defineStore('editors', () => {
     editors,
     activeId,
     active,
-    closed,
     transactions,
     progress,
     inTransaction,
@@ -367,7 +387,9 @@ export const useEditorsStore = defineStore('editors', () => {
     setConnection,
     close,
     reorder,
-    loadClosed,
     reopen,
+    show,
+    applyCard,
+    save,
   }
 })

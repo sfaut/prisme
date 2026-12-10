@@ -14,7 +14,8 @@
   again: the open panels of the view take equal heights, the side panels
   and the console their default size.
   Each button has its shortcut, Ctrl-K then a key (`panelChord.ts`), given
-  in its tooltip; the bar of the active editor alone follows them.
+  in its tooltip; the bar of the active editor alone follows them, those of
+  the library included (O opens it, S saves the editor in it).
 
   The panels are those of the display of the editor (`editorDisplays`
   store), kept even while it has no connection.
@@ -38,7 +39,9 @@ import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useEditorsStore } from '@/stores/editors'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
-import { chordLabel, followChords } from './panelChord'
+import { attempt, useLibraryStore } from '@/stores/library'
+
+import { LIBRARY_KEY, SAVE_KEY, chordLabel, followChords } from './panelChord'
 
 const props = defineProps<{
   /**
@@ -184,6 +187,14 @@ const RESET_KEY = '0'
  * @returns Is the key one of the bar's?
  */
 function runChord(key: string): boolean {
+  if (key === LIBRARY_KEY) {
+    void attempt(() => useLibraryStore().show())
+    return true
+  }
+  if (key === SAVE_KEY) {
+    void attempt(() => useLibraryStore().save(props.editorId))
+    return true
+  }
   if (key === DISTRIBUTE_KEY) {
     distribute()
     return true

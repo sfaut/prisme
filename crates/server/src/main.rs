@@ -23,6 +23,7 @@ mod editors;
 mod error_detail;
 mod exports;
 mod grid_display;
+mod library;
 mod master_key;
 mod navigator;
 mod new_files;

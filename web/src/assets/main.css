@@ -137,6 +137,18 @@
   --badge-duckdb: light-dark(var(--color-black), var(--color-black));
   --badge-duckdb-bg: light-dark(var(--color-yellow-300), var(--color-yellow-400));
 
+  /* Hues of the badges of the library (`BadgeHue`, `LibraryBadge.vue`),
+     given in turn by the server: text in the hue on a background tinted
+     with it, as the badges of the engines. */
+  --hue-blue: light-dark(var(--color-blue-700), var(--color-blue-300));
+  --hue-violet: light-dark(var(--color-violet-700), var(--color-violet-300));
+  --hue-green: light-dark(var(--color-green-700), var(--color-green-300));
+  --hue-amber: light-dark(var(--color-amber-800), var(--color-amber-300));
+  --hue-red: light-dark(var(--color-red-700), var(--color-red-300));
+  --hue-teal: light-dark(var(--color-teal-800), var(--color-teal-300));
+  --hue-pink: light-dark(var(--color-pink-700), var(--color-pink-300));
+  --hue-cyan: light-dark(var(--color-cyan-800), var(--color-cyan-300));
+
   /* Syntax highlighting of the SQL editor (`editorTheme.ts`). */
   --sql-keyword: light-dark(var(--color-violet-600), var(--color-violet-300));
   --sql-type: light-dark(var(--color-cyan-700), var(--color-cyan-300));

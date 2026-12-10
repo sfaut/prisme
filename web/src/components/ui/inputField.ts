@@ -1,6 +1,6 @@
 /**
- * Look of a single-line input field, shared by `UiInput.vue` and the fields a dependency draws
- * (`ListboxFilter` of Reka UI).
+ * Look of an input field, shared by `UiInput.vue`, the fields a dependency draws (`ListboxFilter`
+ * of Reka UI) and the text areas of prose (the description of an editor in the library).
  */
 
 /**
@@ -19,3 +19,9 @@ export const INPUT_FIELD = `h-8 px-3 text-base ${LOOK}`
  * small button: the focus ring covers the border, and the text keeps its distance from it.
  */
 export const INPUT_FIELD_SMALL = `h-7 px-2 text-sm ${LOOK}`
+
+/**
+ * Classes of a text area of prose, in the font of the text, as the single-line fields: its height
+ * is that of its rows. `UiTextarea.vue` is for code.
+ */
+export const TEXT_AREA = `resize-none px-3 py-1 text-base ${LOOK}`

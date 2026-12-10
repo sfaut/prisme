@@ -25,6 +25,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
   - [DuckDB databases](#duckdb-databases)
   - [Object navigator](#object-navigator)
   - [Editors](#editors)
+  - [Editors library](#editors-library)
   - [Running queries](#running-queries)
   - [Transactions](#transactions)
   - [Writing SQL](#writing-sql)
@@ -300,11 +301,23 @@ The tab bar above the SQL editor holds several editors:
 - **Nouveau** (New), the blue button at the right of the top bar, opens an editor on the connection of the active one.
 - A **dot** and a **progress bar**, as on the [result tabs](#result-tabs), follow the last run of the editor's queries: pulsing while they run, then green once all are done, red if one failed.
 - **Double-click** a tab to rename it. Drag it to move it. A new editor is named after its connection; a name emptied (or made of blanks only) goes back to the name of the connection, and the blanks of a name are cleaned: the ends are trimmed, each run of blanks becomes a single space.
-- The **cross** (or a middle click) closes it. A closed editor can be reopened until its purge (1 day by default, see **Purge des éditeurs fermés** in the preferences) from the **Rouvrir** (Reopen) button, the clock icon, whose menu shows, for each editor, two lines: the name of its tab, then, in three columns, when it was created, when it was closed (relative up to yesterday, such as "il y a 38 min" or "hier à 17:48", then a date and a time) and the time left before its purge, in the warning color when it is close; its panels come back as they were left (open or closed, their sizes), and its object navigator with its open levels, its scroll and its sorts. An editor closed with a blank text is deleted at once, with its results: it does not appear in this menu.
+- The **cross** (or a middle click) closes it. An editor saved in the [library](#editors-library) stays there, closed. Any other editor is a **draft**, its name in *italics*: closed, it can be reopened from the library until its purge (1 day by default, see **Purge des éditeurs fermés** in the preferences); a draft closed with a blank text is deleted at once, with its results. A reopened editor comes back as it was left: its text, its results, its panels and their sizes, its object navigator with its open levels, its scroll and its sorts.
 
 Each editor has its own connection, its own session (and therefore its own transactions, see [Transactions](#transactions)) and its own results. Everything is saved as you type: texts, editors, result tabs and rows, and the display of each editor and of the console. A page reload, a browser restart or another browser brings everything back. The result tabs show at once, the one you were looking at in front, and their rows arrive in the background, the tab shown first, the status bar counting them ("Chargement : 120 000 / 1 000 000 lignes"): the grid and the Pivoteur follow them as during a run, and the editor can run queries meanwhile.
 
 The current database of each editor (the last `USE`, or the database made current in the navigator) is remembered too: a new session of the editor opens on it, after **Reconnecter** (Reconnect) as after a page reload once its session has closed. Choosing another source for the editor forgets it. A database that no longer opens (dropped, access withdrawn) shows its error, and the next session opens on the database of the connection.
+
+### Editors library
+
+The **Bibliothèque des éditeurs** (Editors library), opened from the account menu of the [top bar](#top-bar) or by **Ctrl-K then O**, keeps the editors you saved, in folders and with badges, and the drafts not purged yet. One window shows everything:
+
+- On the left, **Tous les éditeurs** (All editors), **Brouillons** (Drafts), then the folders under **Mes éditeurs** (My editors), their root, and the badges, each with its number of editors.
+- In the middle, the path of the folder shown, its folders, then its editors: name, badges, description, connection, state (open, or the time left before the purge of a closed draft, in the warning color when it is close) and last change. The search, which has the focus on opening, finds the editors in every folder by their name, description, badges or connection, case and accents ignored.
+- On the right, the card of the editor selected: its name, description and badges, changed in place and saved at once, its folder, connection and last change; **Ouvrir** (Open) activates its tab or reopens it, **Retirer de la bibliothèque** (Remove from the library) makes it a draft again, purged after the retention once closed: until then, saving it again brings it back. Without a selection, the card is hidden.
+
+The **arrows** go through the editors of the list, **Enter** opens the one selected, **Escape** hides the card, then closes the window. **Nouveau dossier** (New folder) creates a folder in the folder shown, its name ready to type; the pencil of the path renames the folder shown, the bin deletes it when it is empty. Editors and folders move by dragging them onto a folder of the tree or of the list, or onto **Mes éditeurs**.
+
+**Saving an editor.** The disk icon of the tab bar, or **Ctrl-K then S**, opens the library on the card of the active editor. A draft goes into the folder shown, marked in dashes in the list: choose its folder, its name, description and badges, then **Enregistrer dans « … »** (Save in). A saved editor keeps saving everything as you work (text, results, Pivoteur, display), as a draft does; it is never purged. The badges stand in their field: a badge is added by typing its name then Enter, a comma or a semicolon, or by leaving the field, or by clicking one of the badges your other editors carry, under the field; it is taken off by its cross, or by Backspace in the empty field, which selects the last one, then Backspace again (the arrows go from badge to badge). Each new badge takes the next color, and a badge no editor carries any more disappears.
 
 ### Running queries
 
@@ -585,6 +598,7 @@ Both tabs are kept in the internal database, 30 days by default: the **Historiqu
 - **Account** menu, the round avatar with your initials (those of your first and last names, or the first letter of your email address). The menu opens on your name and your email address, above its choices:
   - **Profil** (Profile): your first and last names, and your email address (read-only);
   - **Connexions** (Connections): the window of your [connections](#connections);
+  - **Bibliothèque des éditeurs** (Editors library): the [library](#editors-library) of your saved editors and drafts;
   - **Préférences** (Preferences): one window for the settings, in sections listed on its left; each setting says under its name what it changes, and **Enregistrer** (Save) saves them all:
     - **Langue** (Language): the language of the interface, French only for now;
     - **Requêtes** (Queries): the default row limit; **Fuseau horaire des sessions** (Time zone of the sessions), the time zone of the DuckDB sessions, a name such as `Europe/Paris`, empty for that of the system, for the sessions opened afterwards; **Horodatages avec fuseau** (Timestamps with time zone), the text of a `TIMESTAMPTZ` in the results and the exports, in the time zone of the session (by default) or in UTC;

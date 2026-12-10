@@ -4,7 +4,7 @@ This document is the prompt given to Claude Design. It describes the interface o
 
 - `main-light.png`, `main-dark.png`: the main screen, data explorer folded;
 - `explorer-light.png`, `explorer-dark.png`: the same screen, data explorer open on the `attributes` of the first four rows of the grid;
-- `menu-*-light.png`, `menu-*-dark.png`: each menu and list of choices of the main screen open, cut around it and its trigger, the pointer on its first item: `menu-account` (account menu), `menu-sources`, `menu-source` and `menu-notebooks` ("⋮" menus of **Sources de données**, of the source **local** and of **Notebooks**, with their row), `menu-reopen` (editors closed less than 24 hours ago), `menu-limit` (row limit of the SQL cell), `menu-filter` (column of the result filter, beside its field).
+- `menu-*-light.png`, `menu-*-dark.png`: each menu and list of choices of the main screen open, cut around it and its trigger, the pointer on its first item: `menu-account` (account menu), `menu-sources`, `menu-source` and `menu-notebooks` ("⋮" menus of **Sources de données**, of the source **local** and of **Notebooks**, with their row), `menu-limit` (row limit of the SQL cell), `menu-filter` (column of the result filter, beside its field).
 
 ## 1. The product
 
@@ -82,7 +82,7 @@ Other variables of the theme:
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │ Prisme v0.7.0                                                 (sync)  [Système ▾]  (M) │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
-│ [boutique ×] [prod ×]  [+]                                                      [h][^] │
+│ [boutique ×] [prod ×]  [+]                                                      [s][^] │
 ├─────────────────┬────────────────────────────────────────────────────────────┬─────────┤
 │ Navigateur  [«] │ [▶ Exécuter] [Exécuter précisément] [Exécuter tout]        │ [»]     │
 │ d’objets        │ [Enjoliver] [1 000 lignes ▾]         (Transaction ouverte) │ Explo-  │
@@ -102,14 +102,14 @@ Other variables of the theme:
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[h]` reopen a closed editor (`History`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
+Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[s]` save the editor in the library (`Save`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
 
 - **Top bar** across the whole width. Below it, the frame of the editors: their tabs across the whole width, then three columns that share the width in splitters: the object navigator on the left (default width 100 steps, smallest 67), the view of the active editor in the middle (smallest width 213 steps), the data explorer on the right (default width 140 steps, smallest 120, enough for its header on one line; closed by default). Both side panels go from the editors' tabs down to the console, the activity bar down to the bottom of the tab.
 - **Console** at the bottom of each editor's tab, under the three columns and as wide as them, right of the activity bar (default height 73 steps, smallest 40); the columns and the console share the height in a splitter. It shows the elements of its editor; **Tous les éditeurs**, a checkbox in its header before the filter button, shows those of all the editors.
 - **Inside an editor**: the editor with its buttons on top, the results below, in a splitter of their own; the editor takes a third of the height by default. Either one folds: the folded editor disappears with its buttons, under the editors' tabs; the folded results keep their tab bar. Both are never folded at once.
 - **Padding**: the editors' tabs `px-4 pt-4`; side panels `px-4 pt-3 pb-4`, their header level with the buttons of the editor (`py-3`, `px-4` inside each part of the view); the console `px-4 pt-1 pb-4`.
 - **Splitter handle**: the line between two panels (1px border, `line`), grabbed over a band 3 steps wide, with a grip in its middle (9 steps long, 1 step thick, rounded, `line` color). On hover or drag, the band takes `primary` at 30% and the grip `primary`. Dragging moves the line within the bounds of the panels; dragged further, the line shrinks the next panel down to closing it. The layout is remembered.
-- **Activity bar**: on the left edge of an editor's tab, under the editors' tabs, a column 12 steps wide on `activity` (zinc-900, zinc-950 in dark mode), `py-2`, which opens and closes the panels of the tab: one button `size-8 rounded-control` per panel, icon `size-5` in `on-activity` (zinc-500), hovered `on-activity-strong` (white); pressed (open panel), `bg-on-activity-strong/10`, icon `on-activity-strong`, and a 2px `primary` mark on the bar's edge, inset by 2 steps. Groups set apart by a 5-step `activity-line` stroke: navigator (`ListTree`); editor (`Code`), results (`Table`), Pivoteur (`TableProperties`); data explorer (`Braces`), console (`SquareTerminal`). A closed panel takes no room and leaves no trace. At the bottom of the bar, **Répartir les volets** (`LayoutDashboard`, no pressed state): equal heights for the open panels of the view, default sizes for the side panels and the console. Each button's tooltip names its panel, without a verb, then its shortcut in `text-xs`, `tooltip-fg-subtle`: Ctrl-K then a key, N, E, R, P, X, C, and `=` to share the room.
+- **Activity bar**: on the left edge of an editor's tab, under the editors' tabs, a column 12 steps wide on `activity` (zinc-900, zinc-950 in dark mode), `py-2`, which opens and closes the panels of the tab: one button `size-8 rounded-control` per panel, icon `size-5` in `on-activity` (zinc-500), hovered `on-activity-strong` (white); pressed (open panel), `bg-on-activity-strong/10`, icon `on-activity-strong`, and a 2px `primary` mark on the bar's edge, inset by 2 steps. Groups set apart by a 5-step `activity-line` stroke: navigator (`ListTree`); editor (`Code`), results (`Table`), Pivoteur (`TableProperties`); data explorer (`Braces`), console (`SquareTerminal`). A closed panel takes no room and leaves no trace. At the bottom of the bar, **Répartir les volets** (`LayoutDashboard`, no pressed state): equal heights for the open panels of the view, default sizes for the side panels and the console. Each button's tooltip names its panel, without a verb, then its shortcut in `text-xs`, `tooltip-fg-subtle`: Ctrl-K then a key, N, E, R, P, X, C, and `=` to share the room. The bar of the active editor also follows Ctrl-K then O (library of the editors) and Ctrl-K then S (save the editor in it).
 - **Panel header**: title (`text-base` semibold `fg-strong`) on a line of a control's height (`h-8`), an optional line under it (`text-sm fg-secondary`), the actions (small ghost buttons) on the right.
 
 ## 6. Building blocks
@@ -143,7 +143,7 @@ Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `P
 - Right:
   - synchronisation icon, `size-5`, `fg-secondary`, explained by its tooltip: `Database` nothing exchanged yet, `DatabaseArrowDown` reading, `DatabaseArrowUp` saving, `DatabaseCheck` everything saved, `DatabaseX` in `error` when the last save was refused;
   - theme list, 37 steps wide: **Système** (System, `Monitor`), **Clair** (Light, `Sun`), **Sombre** (Dark, `Moon`);
-  - round avatar (`size-8`, `rounded-full`, initials `text-sm` semibold, `text-primary` on `bg-primary/15`; hovered or open, `bg-primary text-on-primary`), which opens the account menu (`max-w-96`): first the user, set apart by a `line` from edge to edge (`p-4`): avatar of the initials (`size-10`, same colors), first and last names (medium, `fg-strong`) and email address under them (`text-sm fg-secondary`; the address alone, without names), both truncated; then **Profil** (Profile, `User`), **Préférences** (Preferences, `Settings`).
+  - round avatar (`size-8`, `rounded-full`, initials `text-sm` semibold, `text-primary` on `bg-primary/15`; hovered or open, `bg-primary text-on-primary`), which opens the account menu (`max-w-96`): first the user, set apart by a `line` from edge to edge (`p-4`): avatar of the initials (`size-10`, same colors), first and last names (medium, `fg-strong`) and email address under them (`text-sm fg-secondary`; the address alone, without names), both truncated; then **Profil** (Profile, `User`), **Connexions** (Connections, `Server`), **Bibliothèque des éditeurs** (Editors library, `Library`, also Ctrl-K then O), **Préférences** (Preferences, `Settings`).
 
 ### 7.2 Object navigator (left panel)
 
@@ -173,7 +173,17 @@ Header **Navigateur d’objets** (Object navigator), then a tree with virtual sc
 
 ### 7.3 Editors' bar
 
-Document tabs, one per SQL editor; label: the name given by the user, else the name of the connection. After the tabs: `+` (`Plus`, **Nouvel éditeur**, New editor). At the right end: `History` (**Rouvrir un éditeur fermé**, Reopen a closed editor: a menu of the editors closed less than 24 hours ago).
+Document tabs, one per SQL editor; label: the name given by the user, else the name of the connection, in italics for a draft (never saved in the library, purged after its closing). At the right end, a ghost small button `Save` (**Enregistrer dans la bibliothèque**, Ctrl-K then S). The library opens from the account menu (**Bibliothèque des éditeurs**) or Ctrl-K then O.
+
+#### Editors library
+
+One `UiDialog` window, `large` (`h-236 max-w-308`), to browse, save and change the editors: no other window. Under its header, a bar `px-6 py-3 border-b`: the search field (`Search`, focus on opening, "Chercher par nom, description, badge ou connexion") and **Nouveau dossier** (`FolderPlus`, outline). Then three columns:
+
+- **Tree** (`w-72`, `border-e`, `p-3`): **Tous les éditeurs** (`Library`), **Brouillons** (`FilePen`); the section **Dossiers** (title `text-sm fg-secondary`), its root **Mes éditeurs**, then the folders (`Folder` / `FolderOpen` for the place shown), a chevron per level that has subfolders; the section **Badges**, a dot in the hue of each. Entries `h-8 rounded-control px-2`, hovered `surface-sunken`, the place shown `surface-strong fg-strong`, the count `text-sm fg-faint` at the end. A folder or the root over which an item can be dropped: `bg-primary/15`.
+- **List**: a path bar `h-12 border-b px-4` (each folder of the path clickable, the last one `font-semibold fg-strong`; for a folder, `Pencil` renames it in place and `Trash2` deletes it, disabled unless it is empty); then the rows, `px-3 py-3`, each set apart by a `border-b line-faint`: folders (`Folder`, name `font-medium`, "N éditeurs" `text-sm fg-faint`), then editors: `FileCode`, name `text-lg font-semibold fg-strong` (italic for a draft) and its badges; the description `fg-secondary`, as typed (its line breaks and spaces kept, `whitespace-pre-wrap`), the name and the description trimmed to their capitals (`text-trim`) into one block; `gap-2` under it, a line `text-sm fg-faint`: flavor badge and connection name, state (`ouvert`, or "purge dans …", `warning` when less than a fifth of the retention is left), the folder during a search, "modifié …". Selected row: `bg-primary/10` and a `--marker-width` mark in `primary` on its left edge. The draft being saved shows first, in a dashed `primary` border.
+- **Card** (`w-96`, `border-s`, `surface-raised`, `p-4 gap-4`), only for a selected editor: **Nom**, **Description** (3 rows, prose font), **Badges** (`LibraryBadgeInput`: a field of the height of the others (`min-h-8 px-1 gap-x-1`, each badge and the text typed in a row `h-7`, whose line keeps the descenders whole), its badges inside it, each with its cross, before the text typed, "Ajouter un badge" while it has none; Enter, `,`, `;` or leaving the field adds the name typed; the badge selected by the keyboard outlined in its hue; under the field, the badges the other editors carry at 60 % opacity, clickable, filtered by the text typed), then a `text-sm` grid **Emplacement**, **Connexion**, **Modifié**; buttons **Ouvrir** (solid primary) and **Retirer de la bibliothèque** (outline error), or for a draft **Ouvrir** and **Enregistrer**. While a draft is saved: a title "Enregistrer « nom »" `text-lg font-semibold`, and **Enregistrer dans « dossier »** (solid primary) with **Annuler** (ghost). No informative text.
+
+Badges: `UiBadge` `text-xs` pills, text in their hue (`--hue-blue`, `violet`, `green`, `amber`, `red`, `teal`, `pink`, `cyan`) on a background tinted with it at 14 %.
 
 An editor without a connection shows, centered: a round `bg-surface-raised p-4` disc with a `Database` icon in `fg-secondary`, and the text "Faites Ctrl+clic (Cmd+clic sous macOS) sur une source de données pour la choisir pour cet éditeur, ou ajoutez une connexion par le menu « ⋮ »" (Ctrl+click a data source to choose it for this editor, or add a connection from the "⋮" menu), `fg-secondary`, balanced, at most `max-w-xs`.
 
@@ -273,7 +283,7 @@ FROM customer
 GROUP BY country;
 ```
 
-- Two editors on **local** closed less than 24 hours ago, most recent first in the **Rouvrir** menu: **brouillon** (`` SELECT COUNT(*) FROM `order`; ``), then an editor without a name, listed by the start of its query (`SELECT name, price FROM product WHERE price > 100;`).
+- Two drafts on **local** closed less than 24 hours ago, most recent first in the **Brouillons** view of the library: **brouillon** (`` SELECT COUNT(*) FROM `order`; ``), then an editor without a name, listed by the start of its query (`SELECT name, price FROM product WHERE price > 100;`).
 - Rows of the first query:
 
 | id | name | email | country | website | attributes | created_at |

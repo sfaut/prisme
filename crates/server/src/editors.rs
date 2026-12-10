@@ -9,10 +9,11 @@
 //! one by one: neither a value of the internal database nor an answer holds
 //! the rows of a whole result, whatever its size. Its display (panels,
 //! object navigator) is saved with it (`editor_display.rs`). Closing an editor marks
-//! it as closed (`closed_at`), with everything it holds; it stays reopenable
-//! for the days set in the preferences of the user (1 by default), then it is
-//! purged. An editor closed with a blank text is deleted at once, results
-//! included.
+//! it as closed (`closed_at`), with everything it holds. A draft, an editor
+//! never saved in the library (`library.rs`), stays reopenable for the days
+//! set in the preferences of the user (1 by default), then it is purged; a
+//! draft closed with a blank text is deleted at once, results included. A
+//! saved editor is kept, closed, in the library.
 //!
 //! Routes:
 //!
@@ -24,7 +25,6 @@
 //! | `PUT /api/editors/{id}/display`          | Saves the display of the editor (204).                  |
 //! | `DELETE /api/editors/{id}`               | Closes the editor, reopenable unless blank (204).       |
 //! | `PUT /api/editors/order`                 | Orders the open editors as given (204).                 |
-//! | `GET /api/editors/closed`                | Closed editors not purged yet.                          |
 //! | `POST /api/editors/{id}/reopen`          | Reopens a closed editor (204).                          |
 //! | `GET /api/editors/{id}/results`          | Result tabs of the editor, with their number of chunks. |
 //! | `PUT /api/editors/{id}/results/order`    | Orders the result tabs as given (204).                  |
@@ -64,7 +64,7 @@ const NAME_MAX_LENGTH: usize = 100;
 const DEFAULT_NAME: &str = "Nouvel éditeur";
 
 /// Current instant, in the format of the internal database's date columns.
-const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
+pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 /// Errors managing editors.
 #[derive(Debug, thiserror::Error)]
@@ -96,6 +96,8 @@ pub(crate) struct Editor {
     pub sql: String,
     /// Its display, absent as long as none was saved.
     pub display: Option<EditorDisplay>,
+    /// Saved in the library: kept when closed. `false` for a draft.
+    pub saved: bool,
 }
 
 /// Saved result tab.
@@ -179,23 +181,6 @@ pub(crate) struct SavedResult {
     pub bytes: u64,
 }
 
-/// Closed editor, reopenable until its purge.
-#[derive(Debug, Serialize, TS)]
-#[ts(export)]
-pub(crate) struct ClosedEditor {
-    /// Id of the editor.
-    pub id: i64,
-    /// Name of the editor: never empty (`normalize_name`).
-    pub name: String,
-    /// Creation date, in UTC, in ISO 8601 format.
-    pub created_at: String,
-    /// Closing date, in UTC, in ISO 8601 format.
-    pub closed_at: String,
-    /// Date of the purge, in UTC, in ISO 8601 format: the closing date plus
-    /// the retention of the closed editors set in the preferences of the user.
-    pub purge_at: String,
-}
-
 /// Change of an editor: name, text and connection, all sent.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
@@ -237,7 +222,7 @@ pub(crate) struct NewEditor {
 }
 
 /// Checks the length of a name.
-fn check_name(name: &str) -> Result<(), EditorsError> {
+pub(crate) fn check_name(name: &str) -> Result<(), EditorsError> {
     let length = name.chars().count();
     if length > NAME_MAX_LENGTH {
         return Err(EditorsError::Invalid(ErrorDetail::FieldLength {
@@ -258,7 +243,7 @@ pub(crate) fn normalize_name(name: &str) -> String {
 
 /// Name given to an editor that has none: the name of its connection, or
 /// `DEFAULT_NAME` without a connection (or with one of another user).
-fn default_name(
+pub(crate) fn default_name(
     db: &Connection,
     user_id: i64,
     connection_id: Option<i64>,
@@ -273,12 +258,12 @@ fn default_name(
     Ok(name.unwrap_or_else(|| DEFAULT_NAME.to_string()))
 }
 
-/// Deletes the editors closed for longer than the retention of their user
+/// Deletes the drafts closed for longer than the retention of their user
 /// (`closed_editors_retention_days`), all users together, with their result
-/// tabs. Returns their number.
+/// tabs: a saved editor is kept. Returns their number.
 pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
     Ok(db.execute(
-        "DELETE FROM editors WHERE closed_at != ''
+        "DELETE FROM editors WHERE closed_at != '' AND saved_at = ''
          AND closed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (
              SELECT closed_editors_retention_days FROM users WHERE users.id = editors.user_id
          ) || ' days')",
@@ -291,7 +276,7 @@ pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
 pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
-        "SELECT id, name, connection_id, sql, display FROM editors
+        "SELECT id, name, connection_id, sql, display, saved_at != '' FROM editors
          WHERE user_id = ?1 AND closed_at = '' ORDER BY position, id",
     )?;
     let rows = statement
@@ -302,11 +287,12 @@ pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, Ed
                 row.get(2)?,
                 row.get(3)?,
                 row.get::<_, String>(4)?,
+                row.get(5)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     rows.into_iter()
-        .map(|(id, name, connection_id, sql, display)| {
+        .map(|(id, name, connection_id, sql, display, saved)| {
             Ok(Editor {
                 id,
                 name,
@@ -316,6 +302,7 @@ pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, Ed
                 display: (!display.is_empty())
                     .then(|| serde_json::from_str(&display))
                     .transpose()?,
+                saved,
             })
         })
         .collect()
@@ -505,6 +492,7 @@ pub(crate) fn create(
         connection_id: new.connection_id,
         sql: String::new(),
         display: None,
+        saved: false,
     })
 }
 
@@ -570,22 +558,24 @@ fn is_blank(text: &str) -> bool {
         .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
-/// Closes editor `id`: it stays reopenable until its purge. An editor whose
-/// text is blank (`is_blank`) holds nothing worth reopening: it is deleted at
-/// once, with its result tabs. Returns `false` if it does not exist, is
-/// already closed or belongs to another user.
+/// Closes editor `id`: a saved editor stays in the library, a draft stays
+/// reopenable until its purge. A draft whose text is blank (`is_blank`) holds
+/// nothing worth reopening: it is deleted at once, with its result tabs.
+/// Returns `false` if it does not exist, is already closed or belongs to
+/// another user.
 pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
-    let text: Option<String> = db
+    let editor: Option<(String, bool)> = db
         .query_row(
-            "SELECT sql FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+            "SELECT sql, saved_at != '' FROM editors
+             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some(text) = text else {
+    let Some((text, saved)) = editor else {
         return Ok(false);
     };
-    if is_blank(&text) {
+    if !saved && is_blank(&text) {
         db.execute("DELETE FROM editors WHERE id = ?1", params![id])?;
     } else {
         db.execute(
@@ -594,36 +584,6 @@ pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, Edit
         )?;
     }
     Ok(true)
-}
-
-/// Closed editors of the user not purged yet, from the most recent to the
-/// oldest.
-pub(crate) fn closed_recently(
-    db: &Connection,
-    user_id: i64,
-) -> Result<Vec<ClosedEditor>, EditorsError> {
-    purge(db)?;
-    let mut statement = db.prepare(
-        "SELECT editors.id, editors.name, editors.created_at,
-                editors.closed_at,
-                strftime('%Y-%m-%dT%H:%M:%fZ', editors.closed_at,
-                         '+' || users.closed_editors_retention_days || ' days')
-         FROM editors JOIN users ON users.id = editors.user_id
-         WHERE editors.user_id = ?1 AND editors.closed_at != ''
-         ORDER BY editors.closed_at DESC",
-    )?;
-    let editors = statement
-        .query_map(params![user_id], |row| {
-            Ok(ClosedEditor {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                created_at: row.get(2)?,
-                closed_at: row.get(3)?,
-                purge_at: row.get(4)?,
-            })
-        })?
-        .collect::<Result<_, _>>()?;
-    Ok(editors)
 }
 
 /// Reopens the closed editor `id`, after the open editors. Returns `false` if
@@ -895,7 +855,6 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/editors", get(list_editors).post(create_editor))
         .route("/api/editors/order", put(reorder_editors))
-        .route("/api/editors/closed", get(list_closed_editors))
         .route("/api/editors/{id}", put(update_editor).delete(close_editor))
         .route("/api/editors/{id}/reopen", post(reopen_editor))
         .route("/api/editors/{id}/display", put(save_display))
@@ -977,17 +936,6 @@ async fn reorder_editors(
         .with_db(move |db, _| reorder(db, user.id, &order))
         .await?;
     Ok(StatusCode::NO_CONTENT)
-}
-
-/// `GET /api/editors/closed`: closed editors not purged yet.
-async fn list_closed_editors(
-    State(state): State<AppState>,
-    user: CurrentUser,
-) -> Result<Json<Vec<ClosedEditor>>, ApiError> {
-    let editors = state
-        .with_db(move |db, _| closed_recently(db, user.id))
-        .await?;
-    Ok(Json(editors))
 }
 
 /// `POST /api/editors/{id}/reopen`: reopens a closed editor.
@@ -1168,28 +1116,27 @@ mod tests {
         assert!(!update(&db, other, first.id, &changed).unwrap());
     }
 
+    /// Number of the closed editors of the user still kept, after a purge.
+    fn closed_count(db: &Connection, user_id: i64) -> i64 {
+        purge(db).unwrap();
+        db.query_row(
+            "SELECT COUNT(*) FROM editors WHERE user_id = ?1 AND closed_at != ''",
+            params![user_id],
+            |row| row.get(0),
+        )
+        .unwrap()
+    }
+
     #[test]
     fn closes_reopens_and_purges_after_the_retention_of_the_user() {
         let (db, user_id) = setup();
         let editor = written(&db, user_id);
         assert!(close(&db, user_id, editor.id).unwrap());
         assert!(list_open(&db, user_id).unwrap().is_empty());
-        assert_eq!(closed_recently(&db, user_id).unwrap().len(), 1);
+        assert_eq!(closed_count(&db, user_id), 1);
         assert!(reopen(&db, user_id, editor.id).unwrap());
         assert_eq!(list_open(&db, user_id).unwrap().len(), 1);
-
-        // The purge date is the closing date plus the retention (1 day).
         assert!(close(&db, user_id, editor.id).unwrap());
-        let closed = closed_recently(&db, user_id).unwrap();
-        let purge_at: String = db
-            .query_row(
-                "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', ?1, '+1 days')",
-                params![closed[0].closed_at],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(closed[0].purge_at, purge_at);
-        assert!(!closed[0].created_at.is_empty());
 
         // Closed more than 24 hours ago: purged.
         db.execute(
@@ -1197,7 +1144,7 @@ mod tests {
             [],
         )
         .unwrap();
-        assert!(closed_recently(&db, user_id).unwrap().is_empty());
+        assert_eq!(closed_count(&db, user_id), 0);
         assert!(!reopen(&db, user_id, editor.id).unwrap());
     }
 
@@ -1235,7 +1182,7 @@ mod tests {
 
         assert!(close(&db, user_id, editor.id).unwrap());
         assert!(list_open(&db, user_id).unwrap().is_empty());
-        assert!(closed_recently(&db, user_id).unwrap().is_empty());
+        assert_eq!(closed_count(&db, user_id), 0);
         assert!(!reopen(&db, user_id, editor.id).unwrap());
         let tabs: i64 = db
             .query_row("SELECT COUNT(*) FROM result_tabs", [], |row| row.get(0))
@@ -1263,8 +1210,8 @@ mod tests {
         .unwrap();
 
         // 50 hours: within the 3 days of the first user, past the 1 day of the other.
-        assert_eq!(closed_recently(&db, user_id).unwrap().len(), 1);
-        assert!(closed_recently(&db, other).unwrap().is_empty());
+        assert_eq!(closed_count(&db, user_id), 1);
+        assert_eq!(closed_count(&db, other), 0);
     }
 
     #[test]

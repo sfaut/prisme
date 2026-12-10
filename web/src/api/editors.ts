@@ -5,7 +5,6 @@
 
 import { type RequestOptions, request } from './http'
 import type { Cell } from './querySession/state'
-import type { ClosedEditor } from './generated/ClosedEditor'
 import type { Editor } from './generated/Editor'
 import type { EditorDisplay } from './generated/EditorDisplay'
 import type { EditorUpdate } from './generated/EditorUpdate'
@@ -61,8 +60,9 @@ export async function saveEditorDisplay(
 }
 
 /**
- * Closes an editor: it can be reopened until its purge, unless its text is
- * blank (the server then deletes it at once, with its results).
+ * Closes an editor: a saved editor stays in the library; a draft can be
+ * reopened until its purge, unless its text is blank (the server then
+ * deletes it at once, with its results).
  *
  * @param id Id of the editor.
  */
@@ -88,13 +88,6 @@ export async function closeSession(id: number): Promise<void> {
  */
 export async function reorderEditors(ids: number[]): Promise<void> {
   await request('PUT', '/api/editors/order', { ids })
-}
-
-/**
- * Closed editors not purged yet, from the most recent to the oldest.
- */
-export async function listClosedEditors(): Promise<ClosedEditor[]> {
-  return request<ClosedEditor[]>('GET', '/api/editors/closed')
 }
 
 /**

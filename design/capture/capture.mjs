@@ -1,7 +1,7 @@
 // Retakes the screenshots of the design brief (`design/screenshots/`).
 // Starts Prisme on a throwaway data folder, then a headless Chrome at a
 // scale of 150 % on a throwaway profile; prepares two connections, two
-// editors and two closed editors through the API, runs the queries, opens
+// editors and two closed drafts through the API, runs the queries, opens
 // the tree down to the columns of `customer`, then takes the main screen,
 // each menu open with its trigger, and the data explorer, each in light and
 // dark. Stops both programs and removes their folders at the end, even after
@@ -124,8 +124,8 @@ async function api(method, path, body) {
  * Prepares the state of the screenshots: the connections "local" (MariaDB)
  * and "prod" (MySQL), the editor "boutique" with two queries, an editor
  * without a name on "prod", whose query names a table that does not exist,
- * and two closed editors for the "Rouvrir" menu, one with a name, the other
- * known by the start of its query.
+ * and two closed drafts for the "Brouillons" view of the library, one with
+ * a name, the other known by the start of its query.
  */
 async function prepare() {
   const local = await api('POST', '/api/connections', {
@@ -364,7 +364,7 @@ async function menuShots(page, name, trigger, context = trigger) {
 /**
  * Takes each menu and list of choices of the main screen open: account
  * menu of the top bar; "⋮" menus of the root, of a source and of the
- * notebooks, with their row; editors to reopen; row limit of the SQL cell;
+ * notebooks, with their row; row limit of the SQL cell;
  * column of the result filter, with the filter's field.
  *
  * @param {Awaited<ReturnType<typeof connect>>} page Page of Prisme.
@@ -379,7 +379,6 @@ async function menusScreen(page) {
     const row = treeRow(label)
     await menuShots(page, name, `(${row}).querySelector('button[aria-label="Actions"]')`, row)
   }
-  await menuShots(page, 'menu-reopen', visible('button[aria-label="Rouvrir un éditeur fermé"]'))
   await menuShots(page, 'menu-limit', visible('button[aria-label="Limite de lignes"]'))
 
   await page.clickOn('button[aria-label="Filtrer"]')
