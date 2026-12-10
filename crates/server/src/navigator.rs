@@ -423,6 +423,7 @@ mod tests {
         allow_writes(&db, user_id, &[WriteKind::Attach, WriteKind::CreateTable]);
         let editor = NewEditor {
             connection_id: Some(id),
+            ..NewEditor::default()
         };
         let editor_id = editors::create(&db, user_id, &editor).unwrap().id;
         let app = router(AppState::new(db, key, user_id, Folders::unused()));

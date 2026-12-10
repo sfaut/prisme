@@ -64,6 +64,7 @@ async fn start_connection(new: &NewConnection, writes: Option<&[WriteKind]>) -> 
     let id = connections::insert(&db, &key, user_id, new).unwrap();
     let new_editor = NewEditor {
         connection_id: Some(id),
+        ..NewEditor::default()
     };
     let editor = editors::create(&db, user_id, &new_editor).unwrap();
 

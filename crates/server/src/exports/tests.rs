@@ -491,6 +491,7 @@ async fn exports_from_the_databases_of_the_session_of_its_editor() {
         );
         let editor = NewEditor {
             connection_id: Some(1),
+            ..NewEditor::default()
         };
         editor_id = editors::create(db, user_id, &editor).unwrap().id;
     });

@@ -9,6 +9,7 @@ import type { Editor } from './generated/Editor'
 import type { EditorDisplay } from './generated/EditorDisplay'
 import type { EditorUpdate } from './generated/EditorUpdate'
 import type { GridDisplay } from './generated/GridDisplay'
+import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResultTabUpdate } from './generated/ResultTabUpdate'
 import type { TabPivot } from './generated/TabPivot'
@@ -24,9 +25,16 @@ export async function listEditors(): Promise<Editor[]> {
  * Creates an empty editor, after the others.
  *
  * @param connectionId Initial connection, `null` for none.
+ * @param namespace Namespace its session opens on, empty for that of the connection.
  */
-export async function createEditor(connectionId: number | null): Promise<Editor> {
-  return request<Editor>('POST', '/api/editors', { connection_id: connectionId ?? undefined })
+export async function createEditor(
+  connectionId: number | null,
+  namespace: Namespace = [],
+): Promise<Editor> {
+  return request<Editor>('POST', '/api/editors', {
+    connection_id: connectionId ?? undefined,
+    namespace,
+  })
 }
 
 /**

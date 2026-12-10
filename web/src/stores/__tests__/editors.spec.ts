@@ -37,6 +37,21 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+describe('creation of an editor', () => {
+  it('sends the namespace its session opens on, with its connection', async () => {
+    const editors = useEditorsStore()
+    await editors.create(3, ['ventes', 'public'])
+
+    const [path, init] = vi.mocked(fetch).mock.calls[0]!
+    expect(path).toBe('/api/editors')
+    expect(JSON.parse(String(init?.body))).toEqual({
+      connection_id: 3,
+      namespace: ['ventes', 'public'],
+    })
+    expect(editors.active?.id).toBe(1)
+  })
+})
+
 describe('synchronisation state of the editors', () => {
   // The shortest delay of the settings: the saves come within the wait of `vi.waitFor`.
   beforeEach(() => {

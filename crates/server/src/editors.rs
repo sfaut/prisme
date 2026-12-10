@@ -219,6 +219,9 @@ pub(crate) struct NewEditor {
     /// Initial connection, absent for none.
     #[ts(optional)]
     pub connection_id: Option<i64>,
+    /// Namespace its first session opens on (`USE`), empty for that of the
+    /// connection; ignored without a connection.
+    pub namespace: Namespace,
 }
 
 /// Checks the length of a name.
@@ -473,18 +476,23 @@ fn json_of(namespace: &Namespace) -> String {
 }
 
 /// Creates an empty editor after the open editors and returns it. Its name is
-/// that of its connection.
+/// that of its connection; its session opens on the namespace chosen with the
+/// connection, saved as the current one.
 pub(crate) fn create(
     db: &Connection,
     user_id: i64,
     new: &NewEditor,
 ) -> Result<Editor, EditorsError> {
     let name = default_name(db, user_id, new.connection_id)?;
+    let namespace = match new.connection_id {
+        Some(_) => json_of(&new.namespace),
+        None => json_of(&Namespace::default()),
+    };
     db.execute(
-        "INSERT INTO editors (user_id, name, connection_id, position)
-         SELECT ?1, ?3, ?2, COALESCE(MAX(position) + 1, 0) FROM editors
+        "INSERT INTO editors (user_id, name, connection_id, namespace, position)
+         SELECT ?1, ?3, ?2, ?4, COALESCE(MAX(position) + 1, 0) FROM editors
          WHERE user_id = ?1 AND closed_at = ''",
-        params![user_id, new.connection_id, name],
+        params![user_id, new.connection_id, name, namespace],
     )?;
     Ok(Editor {
         id: db.last_insert_rowid(),
@@ -1465,6 +1473,7 @@ mod tests {
             user_id,
             &NewEditor {
                 connection_id: Some(local),
+                ..NewEditor::default()
             },
         )
         .unwrap();
@@ -1478,6 +1487,7 @@ mod tests {
         let theirs = create_connection(&db, other, "theirs");
         let borrowed = NewEditor {
             connection_id: Some(theirs),
+            ..NewEditor::default()
         };
         assert_eq!(create(&db, user_id, &borrowed).unwrap().name, DEFAULT_NAME);
     }
@@ -1607,5 +1617,30 @@ mod tests {
         save_namespace(&db, editor.id, &shop).unwrap();
         let other = store::ensure_user(&db, "other@example.com").unwrap();
         assert_eq!(namespace_of(&db, other, editor.id).unwrap(), none);
+    }
+
+    #[test]
+    fn creates_an_editor_on_the_namespace_chosen_with_its_connection() {
+        let (db, user_id) = setup();
+        let local = create_connection(&db, user_id, "local");
+        let shop = Namespace::single("shop");
+
+        let chosen = NewEditor {
+            connection_id: Some(local),
+            namespace: shop.clone(),
+        };
+        let editor = create(&db, user_id, &chosen).unwrap();
+        assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), shop);
+
+        // Without a connection, the namespace means nothing.
+        let alone = NewEditor {
+            connection_id: None,
+            namespace: shop,
+        };
+        let editor = create(&db, user_id, &alone).unwrap();
+        assert_eq!(
+            namespace_of(&db, user_id, editor.id).unwrap(),
+            Namespace::default()
+        );
     }
 }

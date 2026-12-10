@@ -33,6 +33,7 @@ import {
   updateEditor,
 } from '@/api/editors'
 import type { Editor } from '@/api/generated/Editor'
+import type { Namespace } from '@/api/generated/Namespace'
 
 /**
  * Editor open in the interface.
@@ -176,9 +177,10 @@ export const useEditorsStore = defineStore('editors', () => {
    * Creates an editor after the others and makes it active.
    *
    * @param connectionId Initial connection, `null` for none.
+   * @param namespace Namespace its session opens on (`USE`), empty for that of the connection.
    */
-  async function create(connectionId: number | null): Promise<void> {
-    const editor = await createEditor(connectionId)
+  async function create(connectionId: number | null, namespace: Namespace = []): Promise<void> {
+    const editor = await createEditor(connectionId, namespace)
     editors.value = [...editors.value, received(editor)]
     activate(editor.id)
   }
