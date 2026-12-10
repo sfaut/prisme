@@ -2,14 +2,17 @@
   Field of the badges of an editor, in its card: the badges stand in the
   field itself, before the text being typed (`TagsInput` of Reka UI).
 
-  - Enter (or a comma, or a paste of names split by commas) adds the name
-    typed, its blanks cleaned, once: a name already there, case and accents
+  - Enter, a comma, a semicolon or leaving the field adds the name typed
+    (a paste adds each name between commas or semicolons), its blanks
+    cleaned, once: a name already there, case and accents
     ignored, is not added again.
   - The cross of a badge, or Backspace in the empty field then Backspace
     again on the badge it selects, takes it off; the arrows go from badge
     to badge.
   - Under the field, the other badges of the library, those whose name
-    holds the text typed, each added by a click. Only the badges other
+    holds the text typed, each added by a click, in place of the text
+    typed: the field keeps the focus, so that leaving it does not add that
+    text too. Only the badges other
     editors carry are offered: one no editor carries any more is forgotten
     by the server, and offering it would show it for an instant.
 -->
@@ -22,7 +25,7 @@ import {
   TagsInputItemText,
   TagsInputRoot,
 } from 'reka-ui'
-import { computed, ref } from 'vue'
+import { computed, ref, useTemplateRef } from 'vue'
 
 import type { LibraryBadge as Badge } from '@/api/generated/LibraryBadge'
 
@@ -51,6 +54,11 @@ const badges = defineModel<string[]>({ required: true })
 const typed = ref('')
 
 /**
+ * Field where the names are typed.
+ */
+const input = useTemplateRef<{ $el: HTMLInputElement }>('input')
+
+/**
  * Hue of each known badge, by folded name.
  */
 const hues = computed(() => new Map(props.known.map((badge) => [folded(badge.name), badge.hue])))
@@ -65,6 +73,18 @@ const suggestions = computed(() => {
     (badge) => !carried.has(folded(badge.name)) && folded(badge.name).includes(search),
   )
 })
+
+/**
+ * Adds an offered badge in place of the text typed.
+ *
+ * @param name Name of the badge.
+ */
+function choose(name: string): void {
+  if (input.value !== null) {
+    input.value.$el.value = ''
+  }
+  change([...badges.value, name])
+}
 
 /**
  * Takes the names of the field: blanks cleaned, empty and repeated names left out.
@@ -90,7 +110,9 @@ function change(names: string[]): void {
   <div class="flex flex-col gap-2">
     <tags-input-root
       :model-value="badges"
+      :delimiter="/[,;]/"
       add-on-paste
+      add-on-blur
       class="flex min-h-8 w-full flex-wrap items-center gap-x-1 rounded-control border border-line bg-surface px-1 data-focused:outline-(length:--focus-width) data-focused:outline-offset-(--focus-offset) data-focused:outline-primary"
       @update:model-value="(names) => change(names as string[])"
     >
@@ -119,6 +141,7 @@ function change(names: string[]): void {
         </library-badge>
       </tags-input-item>
       <tags-input-input
+        ref="input"
         :max-length="50"
         :placeholder="badges.length === 0 ? 'Ajouter un badge' : ''"
         aria-label="Ajouter un badge"
@@ -133,7 +156,8 @@ function change(names: string[]): void {
         type="button"
         class="cursor-pointer rounded-full opacity-60 hover:opacity-100"
         :aria-label="`Ajouter le badge ${badge.name}`"
-        @click="change([...badges, badge.name])"
+        @mousedown.prevent
+        @click="choose(badge.name)"
       >
         <library-badge :name="badge.name" :hue="badge.hue" />
       </button>
