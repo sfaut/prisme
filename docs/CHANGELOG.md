@@ -2,6 +2,30 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.18.0 (2026-12-10)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.18.0. The editors you want to keep now have a library: save an editor with a name, a description and badges, file it in folders, and find it again by searching, in one window. A new editor can also open straight on the connection and the database of your choice, from the **Nouveau** (New) button.
+
+### ✨ New features
+
+- Editors library: **Bibliothèque des éditeurs** (Editors library), in the account menu or by **Ctrl-K then O**, shows in one window the folders under **Mes éditeurs** (My editors), the drafts and the badges, the editors of the folder shown, and the card of the editor selected. The search finds an editor in every folder by its name, description, badges or connection, case and accents ignored. The card changes the name, the description and the badges in place; **Ouvrir** (Open) brings the editor back, and editors and folders move by drag and drop. The library replaces the **Rouvrir** (Reopen) menu.
+- Saving an editor: the disk icon of the tab bar, or **Ctrl-K then S**, opens the library on the card of the active editor, to choose its folder, name, description and badges. A saved editor is never purged; a new editor stays a draft, purged after its closing as before.
+- Badges: typed in their field, a badge is added by Enter, a comma, a semicolon or by leaving the field, or picked among those of your other editors; its cross or Backspace takes it off. Each new badge takes the next color.
+- New editor on a connection: **Nouveau ▸ Éditeur** (New ▸ Editor) lists the connections; one opens an editor on it, its session on the database of the connection. Pointing at a MySQL or MariaDB connection lists its databases, a DuckDB one its schemas under their catalog; one opens the editor on it, as a `USE` would. The system databases show only if the connection shows them in its navigator; a SQLite session always opens on its main database, so its connections have no such list.
+
+### ⚙️ Internal improvements
+
+- Connectors: each engine is reached through its driver only, its attachments, dialect and errors behind contracts shared by every engine, tested by the contract suite; the guide to add an engine follows them.
+- Code: the query session, the saved connections, the run of a query and the configuration of the Pivoteur are split by concern, and the items no other crate reaches are kept private by a lint.
+- Builds: DuckDB is compiled as in release in every profile, SQLite without its memory statistics, and the dependencies without debug information: incremental builds are about twice as fast and the target folder a third smaller. The CI caches the compiler, and builds the two macOS architectures in parallel.
+- Dependencies: `serde` 1.0.229 → 1.0.230, `serde_json` 1.0.154 → 1.0.157, `@lucide/vue` 1.88.0 → 1.89.0, `eslint-config-prettier` 10.1.9 → 10.2.0, `oxlint` and `eslint-plugin-oxlint` 1.96.0 → 1.97.0, `vite` 8.4.1 → 8.4.2, `vue-tsc` 3.4.0 → 3.4.1.
+
+### 📝 Documentation
+
+- The developer guide, the v1 document and the project overview match the code and the repository again.
+
 ## v0.17.0 (2026-12-06)
 
 ### 🚀 Launch
