@@ -6,7 +6,10 @@
   then footer (`footer` slot, for the buttons). `wide` gives a wider window
   of a fixed height, for a window of several sections: its header and its
   footer, buttons at the end, are set apart by a line, and its content goes
-  from edge to edge (a list of sections on the full height). On opening, the focus goes
+  from edge to edge (a list of sections on the full height); `large` makes it
+  larger still, for a window of several columns (the library of the
+  editors). Escape is told first (`escapeKeyDown`): the window can use it
+  for itself, and then keep open. On opening, the focus goes
   to the first input field, or failing that to the first button of the
   footer ("Annuler" of a confirmation); with `focusWindow`, to the window
   itself, for a window whose first field is not where the user starts (the
@@ -41,10 +44,22 @@ const props = defineProps<{
    */
   wide?: boolean
   /**
+   * Window wider and higher than `wide`, laid out as it, for a window of
+   * several columns.
+   */
+  large?: boolean
+  /**
    * On opening, the focus goes to the window itself, not to its first field:
    * Tab then reaches the fields in order.
    */
   focusWindow?: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * Escape is pressed in the window: `preventDefault` keeps it open.
+   */
+  escapeKeyDown: [event: KeyboardEvent]
 }>()
 
 /**
@@ -83,16 +98,21 @@ function focusFirst(event: Event): void {
       <dialog-content
         class="fixed top-1/2 left-1/2 z-50 flex w-[calc(100vw-(--spacing(11)))] -translate-1/2 flex-col rounded-overlay border border-line bg-surface text-base shadow-xl"
         :class="
-          wide
-            ? 'h-207 max-h-[calc(100dvh-(--spacing(11)))] max-w-266 overflow-hidden'
-            : 'max-w-149 gap-4 p-4'
+          large
+            ? 'h-236 max-h-[calc(100dvh-(--spacing(11)))] max-w-308 overflow-hidden'
+            : wide
+              ? 'h-207 max-h-[calc(100dvh-(--spacing(11)))] max-w-266 overflow-hidden'
+              : 'max-w-149 gap-4 p-4'
         "
         :aria-describedby="description ? undefined : ''"
         @open-auto-focus="focusFirst"
+        @escape-key-down="emit('escapeKeyDown', $event)"
       >
         <header
           class="flex gap-3"
-          :class="wide ? 'items-center border-b border-line py-4 ps-6 pe-4' : 'items-start'"
+          :class="
+            wide || large ? 'items-center border-b border-line py-4 ps-6 pe-4' : 'items-start'
+          "
         >
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             <dialog-title class="text-lg font-semibold text-fg-strong">{{ title }}</dialog-title>
@@ -108,7 +128,7 @@ function focusFirst(event: Event): void {
         <footer
           v-if="$slots.footer"
           class="flex gap-3"
-          :class="{ 'justify-end border-t border-line px-6 py-4': wide }"
+          :class="{ 'justify-end border-t border-line px-6 py-4': wide || large }"
         >
           <slot name="footer" />
         </footer>
