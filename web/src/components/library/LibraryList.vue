@@ -6,7 +6,9 @@
   - Path bar: each folder of the path shows it; for a folder, its name is
     typed in place (Renommer), and an empty folder is deleted.
   - A folder row shows the folder, and takes what is dropped on it.
-  - An editor row: its name and badges, its description, then its
+  - An editor row: its name and badges, its description with its line
+    breaks and spaces (`v-text`, which the formatting of the template
+    leaves alone), then its
     connection, its state (open, time left before the purge of a closed
     draft, folder in a search) and its last change. A click shows its card,
     a double click opens it; a saved editor is dragged to a folder.
@@ -320,9 +322,11 @@ watch(
                 :hue="badge.hue"
               />
             </div>
-            <p v-if="editor.description !== ''" class="break-words text-fg-secondary">
-              {{ editor.description }}
-            </p>
+            <p
+              v-if="editor.description !== ''"
+              class="break-words whitespace-pre-wrap text-fg-secondary"
+              v-text="editor.description"
+            />
             <div class="flex flex-wrap items-center gap-2 text-sm text-fg-faint">
               <template v-if="connectionOf(editor.connection_id)">
                 <connection-flavor-badge
