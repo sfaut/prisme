@@ -9,7 +9,9 @@
     again on the badge it selects, takes it off; the arrows go from badge
     to badge.
   - Under the field, the other badges of the library, those whose name
-    holds the text typed, each added by a click.
+    holds the text typed, each added by a click. Only the badges other
+    editors carry are offered: one no editor carries any more is forgotten
+    by the server, and offering it would show it for an instant.
 -->
 <script setup lang="ts">
 import { X } from '@lucide/vue'

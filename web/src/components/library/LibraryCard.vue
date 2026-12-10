@@ -11,7 +11,7 @@
   - Other draft: open it, or start saving it.
 
   The badges are typed in their field (`LibraryBadgeInput`), which offers
-  the other badges of the library.
+  those other editors carry.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -111,6 +111,21 @@ const connection = computed(() =>
 )
 
 /**
+ * Badges of the library that other editors carry: those that stay once
+ * this editor drops them.
+ */
+const offered = computed(() => {
+  const library = store.library
+  if (library === null) {
+    return []
+  }
+  const carried = new Set(
+    library.editors.filter((item) => item.id !== props.editor.id).flatMap((item) => item.badges),
+  )
+  return library.badges.filter((badge) => carried.has(badge.id))
+})
+
+/**
  * Saves the card of a saved editor, if it changed.
  */
 function commit(): void {
@@ -170,11 +185,7 @@ function cancel(): void {
     </label>
     <div class="flex flex-col gap-1">
       <span class="font-medium text-fg-strong">Badges</span>
-      <library-badge-input
-        v-model="badges"
-        :known="store.library?.badges ?? []"
-        :offered="store.library?.badges ?? []"
-      />
+      <library-badge-input v-model="badges" :known="store.library?.badges ?? []" :offered />
     </div>
     <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
       <dt class="text-fg-secondary">Emplacement</dt>
