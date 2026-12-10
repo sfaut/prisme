@@ -1,3 +1,4 @@
+import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, onMounted, type PropType } from 'vue'
@@ -19,6 +20,7 @@ function summary(id: number, name: string): ConnectionSummary {
     id,
     name,
     engine: 'mysql',
+    capabilities: MYSQL_CAPABILITIES,
     settings: {
       family: 'server',
       host: 'localhost',

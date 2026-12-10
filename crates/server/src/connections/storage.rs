@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use prisme_connectors::api::{Engine, Family, FileDatabase, FilesRules};
+use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Scheme};
 use rusqlite::types::Type;
@@ -436,6 +437,7 @@ pub(crate) fn list(
             id,
             name: row.get(1)?,
             engine,
+            capabilities: drivers::of(engine).capabilities(),
             settings,
             init_sql: row.get(7)?,
             session_timeout_minutes: row.get(8)?,

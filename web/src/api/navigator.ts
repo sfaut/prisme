@@ -1,5 +1,6 @@
 /**
- * Object navigator: catalog of a connection, received progressively.
+ * Object navigator: catalog of a connection, received progressively, and the
+ * namespaces alone of a connection.
  *
  * The server sends one JSON line per message (`CatalogEvent`): the
  * databases, then the tables database by database, then the columns database
@@ -7,8 +8,19 @@
  * waiting for the end of the stream.
  */
 
-import { ApiError, UNREACHABLE, fetchApi, toApiError } from './http'
+import { ApiError, UNREACHABLE, fetchApi, request, toApiError } from './http'
 import type { CatalogEvent } from './generated/CatalogEvent'
+import type { NamespaceList } from './generated/NamespaceList'
+
+/**
+ * Reads the namespaces of a connection, without their objects, and the identity of its source.
+ *
+ * @param connectionId Id of the connection.
+ * @throws {ApiError} If the connection to the target server fails.
+ */
+export async function fetchNamespaces(connectionId: number): Promise<NamespaceList> {
+  return request<NamespaceList>('GET', `/api/connections/${connectionId}/namespaces`)
+}
 
 /**
  * Reads the catalog of a connection and passes on each message as soon as it arrives.

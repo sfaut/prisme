@@ -1,3 +1,4 @@
+import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import { describe, expect, it } from 'vitest'
 
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
@@ -26,6 +27,7 @@ function saved(connected_at: string | null = null): ConnectionSummary {
     id: 1,
     name: 'prod',
     engine: 'mysql',
+    capabilities: MYSQL_CAPABILITIES,
     settings: {
       family: 'server',
       host: '10.0.4.12',
@@ -51,6 +53,7 @@ function savedFiles(): ConnectionSummary {
     id: 2,
     name: 'ventes',
     engine: 'sqlite',
+    capabilities: { ...MYSQL_CAPABILITIES, switch_namespace: false, namespace_levels: ['schema'] },
     settings: {
       family: 'files',
       databases: [

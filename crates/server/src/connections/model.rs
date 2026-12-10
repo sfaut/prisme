@@ -1,7 +1,7 @@
 //! What the API receives and sends of the connections: the settings
 //! typed, the connections saved, their last probe, and the errors.
 
-use prisme_connectors::api::{Engine, Family, FileDatabase};
+use prisme_connectors::api::{Capabilities, Engine, Family, FileDatabase};
 use prisme_connectors::flavor::Flavor;
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
@@ -157,6 +157,10 @@ pub(crate) struct ConnectionSummary {
     pub name: String,
     /// Engine of the source.
     pub engine: Engine,
+    /// What the engine allows, from its driver: the page offers only that
+    /// (opening a session on a namespace of its choice...), without knowing
+    /// the engines.
+    pub capabilities: Capabilities,
     /// Settings of the source, by family, without the password.
     pub settings: SavedSettings,
     /// Queries run each time a connection opens, empty string if none.
