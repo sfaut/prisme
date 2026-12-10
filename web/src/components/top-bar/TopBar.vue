@@ -8,21 +8,23 @@
   manager (`ExportManager`), synchronisation state
   (`SyncStatus`), theme choice, and the account menu, headed by the user
   (initials, name, email address), which opens the user's profile
-  (`ProfileDialog`), the connections manager (`ConnectionManager`) and the
+  (`ProfileDialog`), the connections manager (`ConnectionManager`), the
+  library of the editors (`LibraryDialog`, also Ctrl-K then O) and the
   preferences, the settings (`PreferencesDialog`).
 
   The windows it opens are its own: the menu only chooses which one shows.
-  The connections manager opens through its store, as the navigator opens
-  it too.
+  The connections manager and the library open through their store, as the
+  navigator and the shortcuts open them too.
 -->
 <script setup lang="ts">
-import { Code, Monitor, Moon, Plus, Server, Settings, Sun, User } from '@lucide/vue'
+import { Code, Library, Monitor, Moon, Plus, Server, Settings, Sun, User } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
 import { useConnectionsStore } from '@/stores/connections'
 import { useEditorsStore } from '@/stores/editors'
+import { attempt, useLibraryStore } from '@/stores/library'
 import { useProfileStore } from '@/stores/profile'
 
 import ExportManager from './ExportManager.vue'
@@ -44,6 +46,7 @@ const version = ref<string | null>(null)
 const profile = useProfileStore()
 const editors = useEditorsStore()
 const connections = useConnectionsStore()
+const library = useLibraryStore()
 
 onMounted(async () => {
   try {
@@ -101,6 +104,11 @@ const newItems: MenuItem[] = [
 const menuItems: MenuItem[] = [
   { label: 'Profil', icon: User, onSelect: () => (profileOpen.value = true) },
   { label: 'Connexions', icon: Server, onSelect: () => connections.openManager() },
+  {
+    label: 'Bibliothèque des éditeurs',
+    icon: Library,
+    onSelect: () => void attempt(() => library.show()),
+  },
   { label: 'Préférences', icon: Settings, onSelect: () => (preferencesOpen.value = true) },
 ]
 </script>

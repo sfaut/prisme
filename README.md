@@ -309,7 +309,7 @@ The current database of each editor (the last `USE`, or the database made curren
 
 ### Editors library
 
-The **Bibliothèque des éditeurs** (Editors library), the books icon at the right end of the tab bar or **Ctrl-K then O**, keeps the editors you saved, in folders and with badges, and the drafts not purged yet. One window shows everything:
+The **Bibliothèque des éditeurs** (Editors library), opened from the account menu of the [top bar](#top-bar) or by **Ctrl-K then O**, keeps the editors you saved, in folders and with badges, and the drafts not purged yet. One window shows everything:
 
 - On the left, **Tous les éditeurs** (All editors), **Brouillons** (Drafts), then the folders under **Mes éditeurs** (My editors), their root, and the badges, each with its number of editors.
 - In the middle, the path of the folder shown, its folders, then its editors: name, badges, description, connection, state (open, or the time left before the purge of a closed draft, in the warning color when it is close) and last change. The search, which has the focus on opening, finds the editors in every folder by their name, description, badges or connection, case and accents ignored.
@@ -598,6 +598,7 @@ Both tabs are kept in the internal database, 30 days by default: the **Historiqu
 - **Account** menu, the round avatar with your initials (those of your first and last names, or the first letter of your email address). The menu opens on your name and your email address, above its choices:
   - **Profil** (Profile): your first and last names, and your email address (read-only);
   - **Connexions** (Connections): the window of your [connections](#connections);
+  - **Bibliothèque des éditeurs** (Editors library): the [library](#editors-library) of your saved editors and drafts;
   - **Préférences** (Preferences): one window for the settings, in sections listed on its left; each setting says under its name what it changes, and **Enregistrer** (Save) saves them all:
     - **Langue** (Language): the language of the interface, French only for now;
     - **Requêtes** (Queries): the default row limit; **Fuseau horaire des sessions** (Time zone of the sessions), the time zone of the DuckDB sessions, a name such as `Europe/Paris`, empty for that of the system, for the sessions opened afterwards; **Horodatages avec fuseau** (Timestamps with time zone), the text of a `TIMESTAMPTZ` in the results and the exports, in the time zone of the session (by default) or in UTC;

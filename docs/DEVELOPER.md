@@ -199,7 +199,7 @@ Rules:
 | `ChevronDown` | Menu of what "Nouveau" creates | top bar, joined to "Nouveau" (`UiSplitButton`) |
 | `Code`, `Server` | Create an editor, a connection | menu of "Nouveau" |
 | `Save` | Save the active editor in the library (Ctrl-K then S) | editors' bar |
-| `Library` | Open the library of the editors (Ctrl-K then O); its view "Tous les éditeurs" | editors' bar; library's tree (`LibraryTree`) |
+| `Library` | Open the library of the editors (Ctrl-K then O); its view "Tous les éditeurs" | account menu of the top bar (`TopBar`); library's tree (`LibraryTree`) |
 | `FilePen` | Drafts of the library | library's tree |
 | `FileCode` | An editor of the library | library's list (`LibraryList`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |

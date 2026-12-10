@@ -15,20 +15,21 @@
     editor stays in the library, a draft can be reopened from it until its
     purge (the days set in the preferences).
   - Dragging a tab moves it, like a column of the grid.
-  - At the right end, the buttons that save the active editor in the
-    library and open the library (`LibraryDialog`), with their shortcuts.
+  - At the right end, the button that saves the active editor in the
+    library (`LibraryDialog`), with its shortcut. The library itself opens
+    from the account menu of the top bar, or Ctrl-K then O.
 
   To place in the Reka UI `TabsRoot` that holds the editors (`App.vue`).
 -->
 <script setup lang="ts">
-import { Library, Save } from '@lucide/vue'
+import { Save } from '@lucide/vue'
 import { TabsList } from 'reka-ui'
 
 import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
 
-import { LIBRARY_KEY, SAVE_KEY, chordLabel } from '@/components/panel/panelChord'
+import { SAVE_KEY, chordLabel } from '@/components/panel/panelChord'
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
@@ -115,7 +116,7 @@ function saveActive(): void {
         />
       </document-tab>
     </tabs-list>
-    <div class="flex flex-1 items-center justify-end gap-1">
+    <div class="flex flex-1 items-center justify-end">
       <ui-button
         :icon="Save"
         variant="ghost"
@@ -123,14 +124,6 @@ function saveActive(): void {
         aria-label="Enregistrer l’éditeur dans la bibliothèque"
         v-tooltip="{ title: 'Enregistrer dans la bibliothèque', description: chordLabel(SAVE_KEY) }"
         @click="saveActive"
-      />
-      <ui-button
-        :icon="Library"
-        variant="ghost"
-        small
-        aria-label="Bibliothèque des éditeurs"
-        v-tooltip="{ title: 'Bibliothèque des éditeurs', description: chordLabel(LIBRARY_KEY) }"
-        @click="attempt(() => library.show())"
       />
     </div>
   </div>

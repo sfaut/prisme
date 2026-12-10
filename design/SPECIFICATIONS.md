@@ -82,7 +82,7 @@ Other variables of the theme:
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │ Prisme v0.7.0                                                 (sync)  [Système ▾]  (M) │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
-│ [boutique ×] [prod ×]  [+]                                                   [s][l][^] │
+│ [boutique ×] [prod ×]  [+]                                                      [s][^] │
 ├─────────────────┬────────────────────────────────────────────────────────────┬─────────┤
 │ Navigateur  [«] │ [▶ Exécuter] [Exécuter précisément] [Exécuter tout]        │ [»]     │
 │ d’objets        │ [Enjoliver] [1 000 lignes ▾]         (Transaction ouverte) │ Explo-  │
@@ -102,7 +102,7 @@ Other variables of the theme:
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[s]` save the editor in the library (`Save`); `[l]` library of the editors (`Library`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
+Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[s]` save the editor in the library (`Save`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
 
 - **Top bar** across the whole width. Below it, the frame of the editors: their tabs across the whole width, then three columns that share the width in splitters: the object navigator on the left (default width 100 steps, smallest 67), the view of the active editor in the middle (smallest width 213 steps), the data explorer on the right (default width 140 steps, smallest 120, enough for its header on one line; closed by default). Both side panels go from the editors' tabs down to the console, the activity bar down to the bottom of the tab.
 - **Console** at the bottom of each editor's tab, under the three columns and as wide as them, right of the activity bar (default height 73 steps, smallest 40); the columns and the console share the height in a splitter. It shows the elements of its editor; **Tous les éditeurs**, a checkbox in its header before the filter button, shows those of all the editors.
@@ -143,7 +143,7 @@ Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `P
 - Right:
   - synchronisation icon, `size-5`, `fg-secondary`, explained by its tooltip: `Database` nothing exchanged yet, `DatabaseArrowDown` reading, `DatabaseArrowUp` saving, `DatabaseCheck` everything saved, `DatabaseX` in `error` when the last save was refused;
   - theme list, 37 steps wide: **Système** (System, `Monitor`), **Clair** (Light, `Sun`), **Sombre** (Dark, `Moon`);
-  - round avatar (`size-8`, `rounded-full`, initials `text-sm` semibold, `text-primary` on `bg-primary/15`; hovered or open, `bg-primary text-on-primary`), which opens the account menu (`max-w-96`): first the user, set apart by a `line` from edge to edge (`p-4`): avatar of the initials (`size-10`, same colors), first and last names (medium, `fg-strong`) and email address under them (`text-sm fg-secondary`; the address alone, without names), both truncated; then **Profil** (Profile, `User`), **Préférences** (Preferences, `Settings`).
+  - round avatar (`size-8`, `rounded-full`, initials `text-sm` semibold, `text-primary` on `bg-primary/15`; hovered or open, `bg-primary text-on-primary`), which opens the account menu (`max-w-96`): first the user, set apart by a `line` from edge to edge (`p-4`): avatar of the initials (`size-10`, same colors), first and last names (medium, `fg-strong`) and email address under them (`text-sm fg-secondary`; the address alone, without names), both truncated; then **Profil** (Profile, `User`), **Connexions** (Connections, `Server`), **Bibliothèque des éditeurs** (Editors library, `Library`, also Ctrl-K then O), **Préférences** (Preferences, `Settings`).
 
 ### 7.2 Object navigator (left panel)
 
@@ -173,7 +173,7 @@ Header **Navigateur d’objets** (Object navigator), then a tree with virtual sc
 
 ### 7.3 Editors' bar
 
-Document tabs, one per SQL editor; label: the name given by the user, else the name of the connection, in italics for a draft (never saved in the library, purged after its closing). At the right end, ghost small buttons: `Save` (**Enregistrer dans la bibliothèque**, Ctrl-K then S) and `Library` (**Bibliothèque des éditeurs**, Ctrl-K then O).
+Document tabs, one per SQL editor; label: the name given by the user, else the name of the connection, in italics for a draft (never saved in the library, purged after its closing). At the right end, a ghost small button `Save` (**Enregistrer dans la bibliothèque**, Ctrl-K then S). The library opens from the account menu (**Bibliothèque des éditeurs**) or Ctrl-K then O.
 
 #### Editors library
 
