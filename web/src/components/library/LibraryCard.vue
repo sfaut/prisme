@@ -10,8 +10,8 @@
     saves it in the folder shown; Annuler gives up.
   - Other draft: open it, or start saving it.
 
-  A badge is added by typing its name (Enter), or by choosing one of the
-  existing badges offered under the field.
+  The badges are typed in their field (`LibraryBadgeInput`), which offers
+  the other badges of the library.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
@@ -25,9 +25,9 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import { TEXT_AREA } from '@/components/ui/inputField'
 
-import LibraryBadge from './LibraryBadge.vue'
+import LibraryBadgeInput from './LibraryBadgeInput.vue'
 import { formatWhen } from './libraryDates'
-import { folded, folderLabel } from './libraryView'
+import { folderLabel } from './libraryView'
 
 const props = defineProps<{
   /**
@@ -61,10 +61,12 @@ const description = ref('')
  */
 const badges = ref<string[]>([])
 
-/**
- * Name of a badge being typed.
- */
-const newBadge = ref('')
+// A saved editor saves its badges as soon as they change.
+watch(badges, (now, before) => {
+  if (JSON.stringify(now) !== JSON.stringify(before)) {
+    commit()
+  }
+})
 
 // The fields start from the card of each editor shown.
 watch(
@@ -109,25 +111,6 @@ const connection = computed(() =>
 )
 
 /**
- * Hue of each badge already known, by folded name.
- */
-const hues = computed(
-  () => new Map((store.library?.badges ?? []).map((badge) => [folded(badge.name), badge.hue])),
-)
-
-/**
- * Existing badges the editor does not carry, those whose name holds the
- * text typed.
- */
-const suggestions = computed(() => {
-  const carried = new Set(badges.value.map(folded))
-  const typed = folded(newBadge.value.trim())
-  return (store.library?.badges ?? []).filter(
-    (badge) => !carried.has(folded(badge.name)) && folded(badge.name).includes(typed),
-  )
-})
-
-/**
  * Saves the card of a saved editor, if it changed.
  */
 function commit(): void {
@@ -144,30 +127,6 @@ function commit(): void {
   if (JSON.stringify(card) !== JSON.stringify(before)) {
     void attempt(() => store.saveCard(props.editor.id, card))
   }
-}
-
-/**
- * Adds a badge to the card, once; a saved editor saves it at once.
- *
- * @param badge Name of the badge.
- */
-function addBadge(badge: string): void {
-  const cleaned = badge.trim().replace(/\s+/gu, ' ')
-  newBadge.value = ''
-  if (cleaned !== '' && !badges.value.some((item) => folded(item) === folded(cleaned))) {
-    badges.value = [...badges.value, cleaned]
-    commit()
-  }
-}
-
-/**
- * Takes a badge off the card; a saved editor saves it at once.
- *
- * @param badge Name of the badge.
- */
-function removeBadge(badge: string): void {
-  badges.value = badges.value.filter((item) => item !== badge)
-  commit()
 }
 
 /**
@@ -209,39 +168,13 @@ function cancel(): void {
       <span class="font-medium text-fg-strong">Description</span>
       <textarea v-model="description" rows="3" maxlength="300" :class="TEXT_AREA" @blur="commit" />
     </label>
-    <div class="flex flex-col gap-2">
-      <label class="flex flex-col gap-1">
-        <span class="font-medium text-fg-strong">Badges</span>
-        <ui-input
-          v-model="newBadge"
-          small
-          maxlength="50"
-          placeholder="Ajouter un badge"
-          @keydown.enter.prevent="addBadge(newBadge)"
-        />
-      </label>
-      <div v-if="badges.length > 0" class="flex flex-wrap gap-1">
-        <library-badge
-          v-for="badge in badges"
-          :key="badge"
-          :name="badge"
-          :hue="hues.get(folded(badge)) ?? 'blue'"
-          removable
-          @remove="removeBadge(badge)"
-        />
-      </div>
-      <div v-if="suggestions.length > 0" class="flex flex-wrap gap-1">
-        <button
-          v-for="badge in suggestions"
-          :key="badge.id"
-          type="button"
-          class="cursor-pointer rounded-full opacity-60 hover:opacity-100"
-          :aria-label="`Ajouter le badge ${badge.name}`"
-          @click="addBadge(badge.name)"
-        >
-          <library-badge :name="badge.name" :hue="badge.hue" />
-        </button>
-      </div>
+    <div class="flex flex-col gap-1">
+      <span class="font-medium text-fg-strong">Badges</span>
+      <library-badge-input
+        v-model="badges"
+        :known="store.library?.badges ?? []"
+        :offered="store.library?.badges ?? []"
+      />
     </div>
     <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
       <dt class="text-fg-secondary">Emplacement</dt>
