@@ -1219,7 +1219,7 @@ Most dependencies accept any compatible version (`^` in `web/package.json`, the 
 | `duckdb-neo` | `=0.20001.0` | In beta: its interface can change with any version. Its version follows that of DuckDB (0.20001.0 ships DuckDB 2.0.1), which Prisme reviews as a whole, its behaviours measured again (`docs/SQL-COMPARISON.md`, section 7). |
 | `prettier` | `3.10.2` | Exact version, as Prettier recommends: a new version, even a patch, can format differently, and the CI checks the formatting. |
 | `typescript` | `~6.0.0` | TypeScript does not follow semantic versioning: a minor version can add type errors. `typescript-eslint` also requires a version below 6.1. |
-| `oxlint`, `eslint-plugin-oxlint` | `~1.96.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |
+| `oxlint`, `eslint-plugin-oxlint` | `~1.97.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |
 | `eslint-plugin-vue` | `~10.13.0` | A minor version can report more errors (new rules, rule fixes, as ESLint's versioning policy allows). |
 | `@types/node` | `^24` | The types follow Node 24, the version of the TypeScript configuration (`@tsconfig/node24`) and of `engines` (`web/package.json`): the types of Node 26 would offer APIs that Node 24 lacks. |
 
@@ -1231,7 +1231,7 @@ Before each release, the dependencies go to their latest version, major versions
 
 | Dependency | Version kept | Version tried | Cause | Date |
 |---|---|---|---|---|
-| `typescript` | 6.0 | 7.0.2 | TypeScript 7, rewritten in Go, no longer provides the JavaScript API of the compiler. `vue-tsc` 3.3.11 crashes on start (`ERR_PACKAGE_PATH_NOT_EXPORTED: ./lib/tsc`), its support comes with Vue Language Tools v4 ([language-tools #5381](https://github.com/vuejs/language-tools/issues/5381)). `typescript-eslint` requires TypeScript `>=4.8.4 <6.1.0` ([typescript-eslint #12518](https://github.com/typescript-eslint/typescript-eslint/issues/12518)). Both expect TypeScript 7.1. 7.0.2, still the latest version on 2026-12-06, not tried again; `vue-tsc` 3.4.0 is still of the v3 line. | 2026-10-20 |
+| `typescript` | 6.0 | 7.0.2 | TypeScript 7, rewritten in Go, no longer provides the JavaScript API of the compiler. `vue-tsc` 3.3.11 crashes on start (`ERR_PACKAGE_PATH_NOT_EXPORTED: ./lib/tsc`), its support comes with Vue Language Tools v4 ([language-tools #5381](https://github.com/vuejs/language-tools/issues/5381)). `typescript-eslint` requires TypeScript `>=4.8.4 <6.1.0` ([typescript-eslint #12518](https://github.com/typescript-eslint/typescript-eslint/issues/12518)). Both expect TypeScript 7.1. 7.0.2, still the latest version on 2026-12-10, not tried again; `vue-tsc` 3.4.1 is still of the v3 line. | 2026-10-20 |
 
 The versions fixed on purpose, for another reason than a failed upgrade, are in "Pinned versions".
 

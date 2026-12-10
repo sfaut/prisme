@@ -31,9 +31,9 @@ rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_declty
 # Client of the web files (location/http.rs), TLS by rustls: nothing to install on the system.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 secrecy = "0.10.3"
-serde = { version = "1.0.229", features = ["derive"] }
+serde = { version = "1.0.230", features = ["derive"] }
 # Records of the copies of the web files in the cache (location/http.rs).
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 # Names of the copies of the web files in the cache: digest of their URL (location/http.rs).
 sha2 = "0.11.3"
 thiserror = "2.0.21"
