@@ -27,15 +27,24 @@ export interface LevelNames {
    * courant`.
    */
   current: string
+  /**
+   * Absence of any, capitalized: `Aucune base`, `Aucun schéma`.
+   */
+  none: string
 }
 
 /**
  * Names of each level.
  */
 export const LEVEL_NAMES: Record<NamespaceLevel, LevelNames> = {
-  database: { name: 'base', this: 'cette base', current: 'Base courante' },
-  schema: { name: 'schéma', this: 'ce schéma', current: 'Schéma courant' },
-  catalog: { name: 'catalogue', this: 'ce catalogue', current: 'Catalogue courant' },
+  database: { name: 'base', this: 'cette base', current: 'Base courante', none: 'Aucune base' },
+  schema: { name: 'schéma', this: 'ce schéma', current: 'Schéma courant', none: 'Aucun schéma' },
+  catalog: {
+    name: 'catalogue',
+    this: 'ce catalogue',
+    current: 'Catalogue courant',
+    none: 'Aucun catalogue',
+  },
 }
 
 /**

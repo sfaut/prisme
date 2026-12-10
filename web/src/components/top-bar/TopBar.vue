@@ -4,7 +4,9 @@
   from the server), on the left; on the right, the "Nouveau" button, the
   main action, filled in the primary color, which opens an editor on the
   connection of the active one, its chevron a menu of what it creates: an
-  editor, or a connection in the connections manager (later, a notebook), exports
+  editor, on the connection of the active one or, from its submenu, on a
+  connection or one of its databases (`newEditorMenu.ts`), or a connection in
+  the connections manager (later, a notebook), exports
   manager (`ExportManager`), synchronisation state
   (`SyncStatus`), theme choice, and the account menu, headed by the user
   (initials, name, email address), which opens the user's profile
@@ -18,16 +20,18 @@
 -->
 <script setup lang="ts">
 import { Code, Library, Monitor, Moon, Plus, Server, Settings, Sun, User } from '@lucide/vue'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
 import { useConnectionsStore } from '@/stores/connections'
 import { useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
+import { useNamespacesStore } from '@/stores/namespaces'
 import { useProfileStore } from '@/stores/profile'
 
 import ExportManager from './ExportManager.vue'
+import { newEditorItems } from './newEditorMenu'
 import PreferencesDialog from './PreferencesDialog.vue'
 import ProfileDialog from './ProfileDialog.vue'
 import SyncStatus from './SyncStatus.vue'
@@ -47,12 +51,21 @@ const profile = useProfileStore()
 const editors = useEditorsStore()
 const connections = useConnectionsStore()
 const library = useLibraryStore()
+const namespaces = useNamespacesStore()
 
 onMounted(async () => {
   try {
     version.value = `v${(await getVersion()).version}`
   } catch {
     // Server unreachable: the version stays hidden, nothing else depends on it.
+  }
+})
+
+onMounted(async () => {
+  try {
+    await connections.ensureLoaded()
+  } catch {
+    // Server unreachable: "Éditeur" opens no submenu of connections, its action stays.
   }
 })
 
@@ -91,12 +104,25 @@ function newEditor(): void {
 }
 
 /**
- * Choices of the menu of the "Nouveau" button: what it creates.
+ * Choices of the menu of the "Nouveau" button: what it creates. "Éditeur" opens an editor on
+ * the connection of the active one, and its submenu on a connection of the user's choice.
  */
-const newItems: MenuItem[] = [
-  { label: 'Éditeur', icon: Code, onSelect: newEditor },
-  { label: 'Connexion', icon: Server, onSelect: () => connections.openManager('new') },
-]
+const newItems = computed<MenuItem[]>(() => {
+  const onConnections = newEditorItems(connections.connections, {
+    namespacesOf: namespaces.of,
+    loadNamespaces: (connectionId) => void namespaces.load(connectionId),
+    create: (connectionId, namespace) => void editors.create(connectionId, namespace),
+  })
+  return [
+    {
+      label: 'Éditeur',
+      icon: Code,
+      onSelect: newEditor,
+      ...(onConnections.length > 0 && { items: onConnections }),
+    },
+    { label: 'Connexion', icon: Server, onSelect: () => connections.openManager('new') },
+  ]
+})
 
 /**
  * Choices of the account menu, opened from the avatar.
