@@ -91,14 +91,21 @@ function change(names: string[]): void {
     <tags-input-root
       :model-value="badges"
       add-on-paste
-      class="flex min-h-8 w-full flex-wrap items-center gap-1 rounded-control border border-line bg-surface p-1 data-focused:outline-(length:--focus-width) data-focused:outline-offset-(--focus-offset) data-focused:outline-primary"
+      class="flex min-h-8 w-full flex-wrap items-center gap-x-1 rounded-control border border-line bg-surface px-1 data-focused:outline-(length:--focus-width) data-focused:outline-offset-(--focus-offset) data-focused:outline-primary"
       @update:model-value="(names) => change(names as string[])"
     >
-      <tags-input-item v-for="badge in badges" :key="badge" :value="badge" as-child>
+      <!-- Each item stands in a row of h-7: the badges keep their distance from the border and from
+           the next row, whether a row holds the text typed or not. -->
+      <tags-input-item
+        v-for="badge in badges"
+        :key="badge"
+        :value="badge"
+        class="group flex h-7 items-center"
+      >
         <library-badge
           :name="badge"
           :hue="hues.get(folded(badge)) ?? 'blue'"
-          class="data-[state=active]:outline-(length:--focus-width) data-[state=active]:outline-(color:--hue)"
+          class="group-data-[state=active]:outline-(length:--focus-width) group-data-[state=active]:outline-(color:--hue)"
         >
           <tags-input-item-text />
           <template #action>
@@ -115,7 +122,7 @@ function change(names: string[]): void {
         :max-length="50"
         :placeholder="badges.length === 0 ? 'Ajouter un badge' : ''"
         aria-label="Ajouter un badge"
-        class="h-5 min-w-24 flex-1 bg-transparent px-2 text-base text-fg-strong outline-none placeholder:text-fg-faint"
+        class="h-7 min-w-24 flex-1 bg-transparent px-2 text-base text-fg-strong outline-none placeholder:text-fg-faint"
         @input="typed = ($event.target as HTMLInputElement).value"
       />
     </tags-input-root>
