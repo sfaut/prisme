@@ -8,7 +8,7 @@
   - A folder row shows the folder, and takes what is dropped on it.
   - An editor row: its name and badges, its description with its line
     breaks and spaces (`v-text`, which the formatting of the template
-    leaves alone), then its
+    leaves alone), the two in one block trimmed to their capitals, then its
     connection, its state (open, time left before the purge of a closed
     draft, folder in a search) and its last change. A click shows its card,
     a double click opens it; a saved editor is dragged to a folder.
@@ -310,23 +310,29 @@ watch(
           @dragend="endDrag"
         >
           <file-code class="size-5 shrink-0 text-fg-secondary" aria-hidden="true" />
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-lg font-semibold text-fg-strong" :class="{ italic: !editor.saved }">
-                {{ editor.name }}
-              </span>
-              <library-badge
-                v-for="badge in badgesOf(editor)"
-                :key="badge.id"
-                :name="badge.name"
-                :hue="badge.hue"
+          <div class="flex min-w-0 flex-1 flex-col gap-2">
+            <!-- The name and its description, trimmed to their capitals: one block. -->
+            <div class="flex flex-col">
+              <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="text-lg font-semibold text-fg-strong text-trim"
+                  :class="{ italic: !editor.saved }"
+                >
+                  {{ editor.name }}
+                </span>
+                <library-badge
+                  v-for="badge in badgesOf(editor)"
+                  :key="badge.id"
+                  :name="badge.name"
+                  :hue="badge.hue"
+                />
+              </div>
+              <p
+                v-if="editor.description !== ''"
+                class="break-words whitespace-pre-wrap text-fg-secondary text-trim"
+                v-text="editor.description"
               />
             </div>
-            <p
-              v-if="editor.description !== ''"
-              class="break-words whitespace-pre-wrap text-fg-secondary"
-              v-text="editor.description"
-            />
             <div class="flex flex-wrap items-center gap-2 text-sm text-fg-faint">
               <template v-if="connectionOf(editor.connection_id)">
                 <connection-flavor-badge
