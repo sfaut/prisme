@@ -30,7 +30,8 @@ export interface MenuItem {
   hint?: string | Tooltip
   /**
    * Line of details under the label (and under its details), in a smaller
-   * font: the choice then takes two lines.
+   * font: the choice then takes two lines, or more for a long text, which
+   * wraps within a bounded width.
    */
   description?: string
   /**

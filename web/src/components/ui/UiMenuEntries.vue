@@ -258,7 +258,7 @@ function keepKeys(event: KeyboardEvent, item: MenuItem): void {
             >{{ detail.text }}</span
           >
         </span>
-        <span v-if="item.description" class="text-sm text-fg-secondary text-trim">{{
+        <span v-if="item.description" class="max-w-96 text-sm text-fg-secondary text-trim">{{
           item.description
         }}</span>
       </span>
