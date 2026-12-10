@@ -4,7 +4,7 @@
  * menu and its submenus (`UiMenuEntries.vue`).
  */
 
-import type { Component } from 'vue'
+import type { Component, InjectionKey } from 'vue'
 
 import type { Tooltip } from './tooltip'
 
@@ -59,9 +59,14 @@ export interface MenuItem {
    */
   keepOpen?: boolean
   /**
-   * Action started on choosing.
+   * Action started on choosing. A choice with a submenu can have one too: a click, Enter or Space
+   * start it and close the menu, the pointer resting on it or the right arrow open its submenu.
    */
   onSelect?: () => void
+  /**
+   * Opening of the submenu of this choice, to load its choices when they are needed.
+   */
+  onOpen?: () => void
   /**
    * Current value of the setting that the submenu of this choice sets, on the right of its label.
    */
@@ -123,6 +128,12 @@ export interface MenuGroup {
    */
   items: MenuItem[]
 }
+
+/**
+ * Closing of the whole menu, given by the menu (`UiDropdownMenu.vue`) to its choices: a choice
+ * that opens a submenu does not close it by itself when it acts.
+ */
+export const CLOSE_MENU: InjectionKey<() => void> = Symbol('closeMenu')
 
 /**
  * Classes of the frame of a menu, without its padding: that of a menu whose

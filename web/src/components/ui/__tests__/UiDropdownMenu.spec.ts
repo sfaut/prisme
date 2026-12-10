@@ -57,6 +57,45 @@ describe('UiDropdownMenu', () => {
     wrapper.unmount()
   })
 
+  it('acts on a choice that also opens a submenu, which the right arrow opens and tells', async () => {
+    const create = vi.fn<() => void>()
+    const load = vi.fn<() => void>()
+    const items: MenuItem[] = [
+      {
+        label: 'Éditeur',
+        icon: FileCode,
+        onSelect: create,
+        onOpen: load,
+        items: [{ label: 'Production', icon: FileCode }],
+      },
+    ]
+    const closed = vi.fn<(open: boolean) => void>()
+    const wrapper = mount(UiDropdownMenu, {
+      props: { items, 'onUpdate:open': closed },
+      slots: { default: () => h('button', { type: 'button' }, 'Menu') },
+      attachTo: document.body,
+    })
+    press(wrapper.find('button').element, 'Enter')
+    await vi.waitFor(() => expect(shownLabels()).toEqual(['Éditeur']))
+
+    const trigger = document.querySelector('[role="menuitem"]')!
+    press(trigger, 'ArrowRight')
+    await vi.waitFor(() => expect(shownLabels()).toEqual(['Éditeur', 'Production']))
+    expect(load).toHaveBeenCalledOnce()
+    expect(create).not.toHaveBeenCalled()
+
+    press(trigger, 'Enter')
+    expect(create).toHaveBeenCalledOnce()
+    await vi.waitFor(() => expect(closed).toHaveBeenLastCalledWith(false))
+
+    press(wrapper.find('button').element, 'Enter')
+    await vi.waitFor(() => expect(shownLabels()).toEqual(['Éditeur']))
+    ;(document.querySelector('[role="menuitem"]') as HTMLElement).click()
+    expect(create).toHaveBeenCalledTimes(2)
+    await vi.waitFor(() => expect(shownLabels()).toEqual([]))
+    wrapper.unmount()
+  })
+
   it('gathers choices in groups, each named by its heading', async () => {
     const groups: MenuGroup[] = [
       { label: 'Fichier', items: [{ label: 'En CSV', icon: Download }] },

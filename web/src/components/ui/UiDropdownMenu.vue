@@ -12,7 +12,8 @@
   Closed, the menu gives the focus back to its trigger, unless the parent
   prevents it (`closeAutoFocus`), to give it to a field opened by a choice.
   Removed while open, with the element of its trigger, it tells its parent
-  that it is closed, which it could not do once removed.
+  that it is closed, which it could not do once removed. It gives its choices
+  the way to close it (`CLOSE_MENU`), for those that act and open a submenu.
 -->
 <script setup lang="ts">
 import {
@@ -22,9 +23,9 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger,
 } from 'reka-ui'
-import { onBeforeUnmount } from 'vue'
+import { onBeforeUnmount, provide } from 'vue'
 
-import { MENU_FRAME, MENU_PANEL, type MenuGroup, type MenuItem } from './menuItem'
+import { CLOSE_MENU, MENU_FRAME, MENU_PANEL, type MenuGroup, type MenuItem } from './menuItem'
 import UiMenuEntries from './UiMenuEntries.vue'
 
 import { cssPixels } from '@/utils/cssLength'
@@ -66,6 +67,7 @@ const emit = defineEmits<{
 }>()
 
 onBeforeUnmount(() => (open.value = false))
+provide(CLOSE_MENU, () => (open.value = false))
 </script>
 
 <template>
