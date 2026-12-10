@@ -21,15 +21,19 @@
 //! editor, its databases in memory and those it attached
 //! (`query_session::Shared`). The namespace chosen in the connection is read first, those the
 //! source provides itself (`information_schema`, `mysql`...) last.
+//!
+//! Route: `GET /api/connections/{id}/namespaces`. Only the namespaces of the
+//! source and its identity, in one JSON answer (`NamespaceList`), without
+//! their objects: what a menu that opens an editor on one of them needs.
 
 use std::convert::Infallible;
 
-use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use axum::{Json, Router};
 use futures_util::stream;
 use prisme_connectors::api::{
     CatalogReader, ConnectorError, Namespace, OpenOptions, Session, SourceInfo, Target,
@@ -99,6 +103,7 @@ struct CatalogQuery {
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/connections/{id}/catalog", get(stream_catalog))
+        .route("/api/connections/{id}/namespaces", get(list_namespaces))
         .merge(folder_files::routes())
         .merge(extensions::routes())
 }
@@ -157,6 +162,49 @@ async fn stream_catalog(
         Body::from_stream(lines),
     )
         .into_response())
+}
+
+/// Namespaces of a source, without their objects, and its identity, whose
+/// capabilities tell the levels of the namespaces.
+#[derive(Debug, Serialize, TS)]
+#[ts(export)]
+pub(crate) struct NamespaceList {
+    /// Identity of the source.
+    source: SourceInfo,
+    /// All the namespaces, in alphabetical order.
+    namespaces: Vec<NamespaceInfo>,
+}
+
+/// `GET /api/connections/{id}/namespaces`: namespaces of the source.
+///
+/// A connection opens for the time of the read, outside the editors: its
+/// failure is an HTTP error response (502, 504), as for the catalog.
+async fn list_namespaces(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<Json<NamespaceList>, ApiError> {
+    let user_id = user.id;
+    let Opened {
+        mut connection,
+        span,
+        ..
+    } = prepare(&state, user_id, id, None).await?.open().await?;
+    let source = connection.info().clone();
+    let remembered = source.clone();
+    state
+        .with_db(move |db, _| connections::remember_server(db, user_id, id, &remembered))
+        .await?;
+    let namespaces = connection
+        .catalog()
+        .namespaces()
+        .instrument(span.clone())
+        .await;
+    connection.close().instrument(span).await;
+    Ok(Json(NamespaceList {
+        source,
+        namespaces: namespaces?,
+    }))
 }
 
 /// Target of a saved connection for the navigator of an editor, before a
@@ -470,8 +518,42 @@ mod tests {
         );
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn lists_the_namespaces_of_a_source_without_their_objects() {
+        let db = store::open_in_memory();
+        let key = MasterKey::generate();
+        let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let id = connections::insert(&db, &key, user_id, &files_connection(folder.path())).unwrap();
+        let app = router(AppState::new(db, key, user_id, Folders::unused()));
+
+        let request = Request::get(format!("/api/connections/{id}/namespaces"))
+            .header("host", "localhost:8484")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let list: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let names: Vec<&serde_json::Value> = list["namespaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|info| &info["namespace"])
+            .collect();
+        assert!(names.contains(&&json!(["main"])), "{list}");
+        assert!(names.contains(&&json!(["scratch"])), "{list}");
+        assert_eq!(list["source"]["flavor"], "sqlite", "{list}");
+    }
+
     #[tokio::test]
     async fn unreachable_server_gives_bad_gateway() {
+        assert_eq!(
+            status_of("/api/connections/1/namespaces").await,
+            StatusCode::BAD_GATEWAY
+        );
         assert_eq!(
             status_of("/api/connections/1/catalog").await,
             StatusCode::BAD_GATEWAY
