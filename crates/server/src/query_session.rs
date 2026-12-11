@@ -107,7 +107,9 @@ use session::serve;
 pub(crate) use shared::Shared;
 
 /// Largest message of a session, and largest frame, in bytes: the run
-/// request of an editor's whole text.
+/// request of an editor's whole text, whose largest saved text
+/// (`settings::EDITOR_MAX_MEBIBYTES`, 50 MiB) it holds with room for its
+/// escaping in JSON.
 pub(crate) const MESSAGE_MAX_BYTES: usize = 64 << 20;
 
 /// WebSocket of a session, its messages and frames up to

@@ -27,6 +27,17 @@ describe('messages of the errors', () => {
     )
   })
 
+  it('tells the size of a text of an editor too large, and the setting to change', () => {
+    expect(
+      describeError({ code: 'editor_text_too_large', bytes: 13_002_342, max_mebibytes: 10 }),
+    ).toBe(
+      'Texte de l’éditeur trop volumineux : 12,4 Mio, au-delà de la limite de 10 Mio (Préférences, Éditeur SQL, Taille du texte).',
+    )
+    expect(
+      describeError({ code: 'field_range', field: 'editor_max_mebibytes', min: 1, max: 50 }),
+    ).toBe('Taille du texte : valeur attendue entre 1 et 50 Mio.')
+  })
+
   it('writes a size in mebibytes, to the tenth', () => {
     expect([mebibytes(2 ** 20), mebibytes(64 * 2 ** 20 + 1), mebibytes(1_572_864)]).toEqual([
       '1 Mio',

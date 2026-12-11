@@ -43,6 +43,7 @@ const FIELD_LABELS: Record<Field, string> = {
   closed_editors_retention_days: 'Éditeurs fermés',
   indent_size: 'Indentation',
   editor_save_ms: 'Enregistrement du texte',
+  editor_max_mebibytes: 'Taille du texte',
   concat_max_bytes: 'GROUP_CONCAT',
   pivot_refresh_ms: 'Mise à jour du Pivoteur',
   remote_connect_timeout_seconds: 'Délai de connexion',
@@ -66,6 +67,7 @@ const FIELD_UNITS: Partial<Record<Field, string>> = {
   closed_editors_retention_days: ' jours',
   indent_size: ' espaces',
   editor_save_ms: ' millisecondes',
+  editor_max_mebibytes: ' Mio',
   concat_max_bytes: ' octets',
   pivot_refresh_ms: ' millisecondes',
   remote_connect_timeout_seconds: ' secondes',
@@ -290,6 +292,8 @@ export function describe(detail: ErrorDetail): string {
       const unit = FIELD_UNITS[detail.field] ?? ''
       return `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`
     }
+    case 'editor_text_too_large':
+      return `Texte de l’éditeur trop volumineux : ${mebibytes(detail.bytes)}, au-delà de la limite de ${number(detail.max_mebibytes)} Mio (Préférences, Éditeur SQL, Taille du texte).`
     case 'row_limit_not_allowed':
       return `Limite de ${number(detail.value)} lignes non proposée : choisir parmi ${detail.choices.map(number).join(', ')}.`
     case 'duplicate_connection_name':

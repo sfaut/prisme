@@ -34,7 +34,7 @@
 //! | `PUT /api/results/{id}/grid`             | Saves the display of the grid of a tab (204).           |
 //! | `DELETE /api/results/{id}`               | Deletes a result tab and its rows (204).                |
 
-use axum::extract::{Path, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
@@ -55,6 +55,7 @@ use crate::editor_display::EditorDisplay;
 use crate::error_detail::{ErrorDetail, Field};
 use crate::grid_display::GridDisplay;
 use crate::query_session::LimitReport;
+use crate::settings::EDITOR_MAX_MEBIBYTES;
 use crate::tab_pivot::{ReplacedTab, TabPivot, carry_over};
 
 /// Maximum length of the name of an editor or a result tab, in characters.
@@ -62,6 +63,13 @@ const NAME_MAX_LENGTH: usize = 100;
 
 /// Name of an editor that has neither a name given by its user nor a connection.
 const DEFAULT_NAME: &str = "Nouvel éditeur";
+
+/// Largest body of `PUT /api/editors/{id}`, in bytes: the largest text of
+/// the settings (`EDITOR_MAX_MEBIBYTES`), twice for its escaping in JSON
+/// (`"`, the backslash and the line ends take two bytes), plus 1 MiB for the rest. The
+/// default limit of axum, 2 MiB, refused a text of about 1.9 MiB. The
+/// setting of the user is checked on the text itself (`check_text_size`).
+const UPDATE_BODY_MAX_BYTES: usize = (2 * (*EDITOR_MAX_MEBIBYTES.end() as usize) + 1) << 20;
 
 /// Current instant, in the format of the internal database's date columns.
 pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -512,12 +520,19 @@ pub(crate) fn create(
 /// a blank one becomes the name of its connection. Another connection forgets the database
 /// saved for its session, which belonged to the previous one. Returns
 /// `false` if it does not exist or belongs to another user.
+///
+/// # Errors
+///
+/// `EditorsError::Invalid` with `ErrorDetail::EditorTextTooLarge` for a text
+/// larger than the setting of the user (`editor_max_mebibytes`), with
+/// `ErrorDetail::FieldLength` for a name too long.
 pub(crate) fn update(
     db: &Connection,
     user_id: i64,
     id: i64,
     changed: &EditorUpdate,
 ) -> Result<bool, EditorsError> {
+    check_text_size(db, user_id, &changed.sql)?;
     let mut name = normalize_name(&changed.name);
     if name.is_empty() {
         name = default_name(db, user_id, changed.connection_id)?;
@@ -533,6 +548,23 @@ pub(crate) fn update(
         params![id, user_id, name, changed.sql, changed.connection_id],
     )?;
     Ok(updated == 1)
+}
+
+/// Checks that the text of an editor stays within the largest text of the
+/// settings of user `user_id`, in bytes of UTF-8.
+fn check_text_size(db: &Connection, user_id: i64, sql: &str) -> Result<(), EditorsError> {
+    let max_mebibytes: u32 = db.query_row(
+        "SELECT editor_max_mebibytes FROM users WHERE id = ?1",
+        params![user_id],
+        |row| row.get(0),
+    )?;
+    if sql.len() > (max_mebibytes as usize) << 20 {
+        return Err(EditorsError::Invalid(ErrorDetail::EditorTextTooLarge {
+            bytes: u32::try_from(sql.len()).unwrap_or(u32::MAX),
+            max_mebibytes,
+        }));
+    }
+    Ok(())
 }
 
 /// Saves the display of the open editor `id`. Returns `false` if it does not
@@ -896,7 +928,12 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/editors", get(list_editors).post(create_editor))
         .route("/api/editors/order", put(reorder_editors))
-        .route("/api/editors/{id}", put(update_editor).delete(close_editor))
+        .route(
+            "/api/editors/{id}",
+            put(update_editor)
+                .layer(DefaultBodyLimit::max(UPDATE_BODY_MAX_BYTES))
+                .delete(close_editor),
+        )
         .route("/api/editors/{id}/reopen", post(reopen_editor))
         .route("/api/editors/{id}/display", put(save_display))
         .route("/api/editors/{id}/results", get(list_results))

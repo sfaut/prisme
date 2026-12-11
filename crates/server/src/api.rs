@@ -969,6 +969,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn saves_the_text_of_an_editor_up_to_the_size_of_the_settings() {
+        let app = test_app();
+        let (_, created) = send(&app, "POST", "/api/editors", Some(json!({}))).await;
+        let uri = format!("/api/editors/{}", created["id"]);
+        let mebibyte = 1 << 20;
+        let save = |bytes: usize| {
+            // Quotes, escaped in JSON: the body is twice as large as the text.
+            json!({ "name": "big", "sql": "\"".repeat(bytes), "connection_id": null })
+        };
+
+        // Above the default limit of axum (2 MiB of body), within the
+        // default setting (10 MiB of text).
+        let (status, _) = send(&app, "PUT", &uri, Some(save(3 * mebibyte))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, _) = send(&app, "PUT", &uri, Some(save(10 * mebibyte))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, refused) = send(&app, "PUT", &uri, Some(save(10 * mebibyte + 1))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            refused["detail"],
+            json!({ "code": "editor_text_too_large", "bytes": 10 * mebibyte + 1, "max_mebibytes": 10 })
+        );
+        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        assert_eq!(
+            editors[0]["sql"].as_str().map(str::len),
+            Some(10 * mebibyte)
+        );
+
+        // The largest setting, its text escaped twice over in the body.
+        let (_, mut settings) = send(&app, "GET", "/api/settings", None).await;
+        settings["editor_max_mebibytes"] = json!(50);
+        let (status, _) = send(&app, "PUT", "/api/settings", Some(settings)).await;
+        assert_eq!(status, StatusCode::OK);
+        let (status, _) = send(&app, "PUT", &uri, Some(save(50 * mebibyte))).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let (status, refused) = send(&app, "PUT", &uri, Some(save(50 * mebibyte + 1))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(refused["detail"]["code"], "editor_text_too_large");
+
+        // A body beyond the limit of the route is refused by axum.
+        let (status, _) = send(&app, "PUT", &uri, Some(save(51 * mebibyte))).await;
+        assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
+    }
+
+    #[tokio::test]
     async fn sends_the_saved_rows_of_a_tab_chunk_by_chunk() {
         use crate::editors::{self, NewEditor};
 
@@ -1214,6 +1259,7 @@ mod tests {
         assert_eq!(settings["closed_editors_retention_days"], 1);
         assert_eq!(settings["indent_size"], 4);
         assert_eq!(settings["editor_save_ms"], 1000);
+        assert_eq!(settings["editor_max_mebibytes"], 10);
         assert_eq!(settings["concat_max_bytes"], 1000);
         assert_eq!(settings["pivot_refresh_ms"], 1000);
         assert_eq!(settings["remote_max_mebibytes"], 1024);
@@ -1229,6 +1275,7 @@ mod tests {
                 "closed_editors_retention_days": 3,
                 "indent_size": 2,
                 "editor_save_ms": 1500,
+                "editor_max_mebibytes": 20,
                 "concat_max_bytes": 4000,
                 "pivot_refresh_ms": 2500,
                 "remote_connect_timeout_seconds": 10,
@@ -1256,6 +1303,7 @@ mod tests {
         assert_eq!(settings["closed_editors_retention_days"], 3);
         assert_eq!(settings["indent_size"], 2);
         assert_eq!(settings["editor_save_ms"], 1500);
+        assert_eq!(settings["editor_max_mebibytes"], 20);
         assert_eq!(settings["concat_max_bytes"], 4000);
         assert_eq!(settings["pivot_refresh_ms"], 2500);
 
@@ -1266,6 +1314,10 @@ mod tests {
         let mut wide = update(1000, 90);
         wide["indent_size"] = json!(9);
         let (status, _) = send(&app, "PUT", "/api/settings", Some(wide)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let mut large = update(1000, 90);
+        large["editor_max_mebibytes"] = json!(51);
+        let (status, _) = send(&app, "PUT", "/api/settings", Some(large)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let mut short = update(1000, 90);
         short["concat_max_bytes"] = json!(99);
