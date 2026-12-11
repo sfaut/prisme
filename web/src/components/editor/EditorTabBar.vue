@@ -11,9 +11,10 @@
     connection; a double click renames it (`DocumentTabLabel`). A draft,
     never saved in the library, is in italics: it is purged after its
     closing.
-  - Cross (or middle click): asks to close the editor (`close`); a saved
-    editor stays in the library, a draft can be reopened from it until its
-    purge (the days set in the preferences).
+  - Cross (or middle click, or Ctrl-K then W from the activity bar): asks
+    to close the editor (`close`); a saved editor stays in the library, a
+    draft can be reopened from it until its purge (the days set in the
+    preferences).
   - Dragging a tab moves it, like a column of the grid.
   - At the right end, the button that saves the active editor in the
     library (`LibraryDialog`), with its shortcut. The library itself opens
@@ -29,7 +30,7 @@ import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
 
-import { SAVE_KEY, chordLabel } from '@/components/panel/panelChord'
+import { CLOSE_KEY, SAVE_KEY, chordLabel } from '@/components/panel/panelChord'
 import DocumentTab from '@/components/tab/DocumentTab.vue'
 import DocumentTabLabel from '@/components/tab/DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
@@ -105,6 +106,7 @@ function saveActive(): void {
           description: editor.saved
             ? 'Gardé dans la bibliothèque'
             : 'Brouillon, rouvrable jusqu’à sa purge',
+          shortcut: chordLabel(CLOSE_KEY),
         }"
         @close="emit('close', editor.id)"
       >

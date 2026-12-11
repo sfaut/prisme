@@ -15,7 +15,8 @@
   and the console their default size.
   Each button has its shortcut, Ctrl-K then a key (`panelChord.ts`), given
   in its tooltip; the bar of the active editor alone follows them, those of
-  the library included (O opens it, S saves the editor in it).
+  the library included (O opens it, S saves the editor in it), and W,
+  which asks `App.vue` to close the editor (`close`), as its tab's cross.
 
   The panels are those of the display of the editor (`editorDisplays`
   store), kept even while it has no connection.
@@ -41,7 +42,7 @@ import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
 import { attempt, useLibraryStore } from '@/stores/library'
 
-import { LIBRARY_KEY, SAVE_KEY, chordLabel, followChords } from './panelChord'
+import { CLOSE_KEY, LIBRARY_KEY, SAVE_KEY, chordLabel, followChords } from './panelChord'
 
 const props = defineProps<{
   /**
@@ -52,6 +53,14 @@ const props = defineProps<{
    * Is the editor the active one? Its bar follows the shortcuts.
    */
   active: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * The user asks to close the editor (Ctrl-K then W): `App.vue` asks first
+   * for a confirmation if its transaction is open.
+   */
+  close: []
 }>()
 
 const displays = useEditorDisplaysStore()
@@ -193,6 +202,10 @@ function runChord(key: string): boolean {
   }
   if (key === SAVE_KEY) {
     void attempt(() => useLibraryStore().save(props.editorId))
+    return true
+  }
+  if (key === CLOSE_KEY) {
+    emit('close')
     return true
   }
   if (key === DISTRIBUTE_KEY) {
