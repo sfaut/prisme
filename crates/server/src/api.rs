@@ -444,7 +444,7 @@ async fn query_socket(
         })
         .await?;
     let source = Source::new(id, target.ok_or(ApiError::NotFound)?, opening, None);
-    Ok(upgrade.on_upgrade(move |socket| {
+    Ok(query_session::sized(upgrade).on_upgrade(move |socket| {
         let span = api_log::connection_span(id);
         let history = span.in_scope(|| console::connection_span(user_id, &name));
         async move {
@@ -521,7 +521,7 @@ async fn editor_session(
     let namespace = opening_namespace(chosen, saved_namespace);
     let source = Source::new(connection_id, target, opening, namespace);
     let keep_alive = Duration::from_secs(u64::from(minutes) * 60);
-    Ok(upgrade.on_upgrade(move |socket| {
+    Ok(query_session::sized(upgrade).on_upgrade(move |socket| {
         let span = api_log::editor_span(id);
         let history = span.in_scope(|| console::editor_span(user_id, &name, id));
         async move {

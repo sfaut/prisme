@@ -84,6 +84,16 @@ function number(value: number): string {
 }
 
 /**
+ * Size in mebibytes, to the tenth, in French notation (`12,4 Mio`).
+ *
+ * @param bytes Size in bytes.
+ */
+export function mebibytes(bytes: number): string {
+  const value = bytes / 2 ** 20
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mio`
+}
+
+/**
  * End of the sentence that introduces a quoted text: its colon, then a blank
  * line (`quoted`). No sentence of Prisme ends so otherwise, so that
  * `messageParts` finds the quote of a message.

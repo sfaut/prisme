@@ -62,6 +62,11 @@
 //! database of `SELECT DATABASE()`, `[]` if none): that of the saved
 //! connection at first, then the one chosen by `USE`.
 //!
+//! A message of the client holds 64 MiB at most, in a single frame
+//! (`MESSAGE_MAX_BYTES`): a browser sends a message in one frame, and the
+//! frames of `tungstenite` hold 16 MiB by default, which would close the
+//! session on the run of a larger text.
+//!
 //! The row limit follows `docs/V1.md`, section 2.3: the request's
 //! `row_limit`, otherwise the user's setting. Until the write switches exist,
 //! writes and queries that cannot be parsed are refused (`docs/V1.md`,
@@ -86,7 +91,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
-use axum::extract::ws::WebSocket;
+use axum::extract::ws::{WebSocket, WebSocketUpgrade};
 
 use prisme_connectors::api::{Namespace, OpenOptions, Target};
 use prisme_connectors::drivers;
@@ -100,6 +105,18 @@ use crate::session_relay::{Relay, SessionHandle};
 use outbox::Outbox;
 use session::serve;
 pub(crate) use shared::Shared;
+
+/// Largest message of a session, and largest frame, in bytes: the run
+/// request of an editor's whole text.
+pub(crate) const MESSAGE_MAX_BYTES: usize = 64 << 20;
+
+/// WebSocket of a session, its messages and frames up to
+/// `MESSAGE_MAX_BYTES`.
+pub(crate) fn sized(upgrade: WebSocketUpgrade) -> WebSocketUpgrade {
+    upgrade
+        .max_message_size(MESSAGE_MAX_BYTES)
+        .max_frame_size(MESSAGE_MAX_BYTES)
+}
 
 /// The source of a session, and how its connections open on it: read-only
 /// or not, on the namespace chosen for the session, else on the one of its

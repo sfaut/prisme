@@ -1140,6 +1140,8 @@ Queries go through a WebSocket, one session per saved connection: `ws://127.0.0.
 npx wscat -c ws://127.0.0.1:10000/api/connections/1/query
 ```
 
+A message of the client holds 64 MiB at most (`query_session::MESSAGE_MAX_BYTES`), frames included: a browser sends a message in a single frame, and `tungstenite` limits a frame to 16 MiB by default, which closed the session (code 1006) on the run of a text of more than 16 MiB (measured 2026-12-11). Above 64 MiB, the server closes the session; the page refuses such a run request before sending it ("Texte trop volumineux pour être exécuté").
+
 Prisme answers `{"type":"ready",...}` once connected to the target server. Then each line typed is a JSON message:
 
 - `run` runs `sql`, one or more queries. With `cursor` (a position in the text), only the query under the cursor runs. Without it, the queries touched by the passages of `selection` (`start` and `end` positions, `end` excluded) run in parallel; without either, all of them. With `exact` set to `true`, only the selected text runs: of each query the passages touch, the part inside them; without a selection, nothing runs. `row_limit` overrides the default limit for this run. In the session of an editor, `tab` refreshes a saved result tab: `sql` is its query, run alone, and the tab is kept; only a complete result replaces the saved one.

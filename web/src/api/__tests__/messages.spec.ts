@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { describe as describeError, locationMessage, messageParts, quoted } from '../messages'
+import {
+  describe as describeError,
+  locationMessage,
+  mebibytes,
+  messageParts,
+  quoted,
+} from '../messages'
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -19,6 +25,14 @@ describe('messages of the errors', () => {
     expect(describeError({ code: 'query_skipped' })).toBe(
       'Requête non exécutée : une requête précédente du lot a échoué.',
     )
+  })
+
+  it('writes a size in mebibytes, to the tenth', () => {
+    expect([mebibytes(2 ** 20), mebibytes(64 * 2 ** 20 + 1), mebibytes(1_572_864)]).toEqual([
+      '1 Mio',
+      '64 Mio',
+      '1,5 Mio',
+    ])
   })
 
   it('names the switches that a refused write needs', () => {

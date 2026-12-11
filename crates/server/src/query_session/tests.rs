@@ -1501,3 +1501,34 @@ async fn tells_how_far_a_duckdb_query_has_gone() {
         .unwrap();
     assert!(first < done);
 }
+
+#[tokio::test]
+async fn runs_a_text_as_large_as_a_message_of_the_session() {
+    let (address, _, editor_id) = start_connection(&memory_connection(), None).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    opened(&mut socket).await;
+    // A single frame, as a browser sends it: above the 16 MiB of the frames
+    // of tungstenite by default, within `MESSAGE_MAX_BYTES`.
+    let query = "SELECT 1;\n-- ";
+    let room = super::MESSAGE_MAX_BYTES - 100;
+    let sql = format!("{query}{}", "-".repeat(room - query.len()));
+    let batch = batch_messages(&mut socket, &sql).await;
+    assert_eq!(batch[0]["type"], "batch", "{}", batch[0]);
+    assert_eq!(batch[0]["queries"][0]["sql"], "SELECT 1");
+
+    // A message beyond it closes the socket.
+    let sql = "-".repeat(super::MESSAGE_MAX_BYTES + 1);
+    let request = json!({ "type": "run", "sql": sql, "cursor": 0 });
+    let _ = socket
+        .send(ClientMessage::Text(request.to_string().into()))
+        .await;
+    let closed = loop {
+        match socket.next().await {
+            Some(Ok(ClientMessage::Close(_)) | Err(_)) | None => break true,
+            Some(Ok(ClientMessage::Text(text))) if text.contains("\"batch\"") => break false,
+            Some(Ok(_)) => {}
+        }
+    };
+    assert!(closed);
+}

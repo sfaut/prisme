@@ -49,6 +49,7 @@
  */
 
 import { errorMessage } from './errorMessage'
+import { mebibytes } from './messages'
 import type { ClientMessage } from './generated/ClientMessage'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
@@ -78,6 +79,13 @@ import { markRaw, onScopeDispose, reactive } from 'vue'
  * received, which keeps it responsive while running.
  */
 const FLUSH_DELAY = 100
+
+/**
+ * Largest message sent to a session, in bytes of UTF-8: the server closes
+ * the session on a larger one (`query_session::MESSAGE_MAX_BYTES`, 64 MiB),
+ * so that a larger run request is refused before it leaves.
+ */
+export const MESSAGE_MAX_BYTES = 64 * 2 ** 20
 
 /**
  * Parses a message received from the server.
@@ -383,15 +391,21 @@ export function useQuerySession(
     if (state.status !== 'ready') {
       return
     }
-    startBatch(state)
-    send({
+    const request = JSON.stringify({
       type: 'run',
       sql,
       cursor: target.cursor,
       selection: target.selection,
       exact: target.exact,
       row_limit: rowLimit,
-    })
+    } satisfies ClientMessage)
+    const bytes = utf8Length(request)
+    if (bytes > MESSAGE_MAX_BYTES) {
+      state.error = `Texte trop volumineux pour être exécuté : ${mebibytes(bytes)}, ${mebibytes(MESSAGE_MAX_BYTES)} au plus.`
+      return
+    }
+    startBatch(state)
+    socket?.send(request)
   }
 
   /**
