@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clearPending, markPending, syncState, trackRead, trackWrite } from '../sync'
+import { clearPending, markPending, syncFailure, syncState, trackRead, trackWrite } from '../sync'
 
 describe('synchronisation state', () => {
   it('is idle before any exchange', () => {
@@ -31,9 +31,11 @@ describe('synchronisation state', () => {
   it('is failed after a refused write, and the failure is passed on', async () => {
     await expect(trackWrite(Promise.reject(new Error('refused')))).rejects.toThrow('refused')
     expect(syncState.value).toBe('failed')
+    expect(syncFailure.value).toBe('refused')
 
     await trackWrite(Promise.resolve(undefined))
     expect(syncState.value).toBe('synced')
+    expect(syncFailure.value).toBeNull()
   })
 
   it('stays synced after a refused read, whose failure is passed on', async () => {

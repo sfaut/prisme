@@ -9,6 +9,10 @@
  * tabs again); the active editor is remembered in the browser. There is
  * always at least one open editor.
  *
+ * A refused save of an editor shows as an error toast with its cause, which
+ * the debug log of the console keeps too (`notify`): once per series of
+ * failures with the same cause, until a save of the editor succeeds.
+ *
  * The store also knows which editors have a transaction open on their
  * session, as their views tell it: closing such a session rolls the
  * transaction back, which the interface confirms first.
@@ -17,7 +21,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import { errorMessage } from '@/api/errorMessage'
 import { clearPending, markPending } from '@/api/sync'
+import { notify } from '@/components/ui/toasts'
 import type { BatchProgress } from '@/api/querySession/selectors'
 import { useExplorerStore } from '@/stores/explorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
@@ -131,6 +137,12 @@ export const useEditorsStore = defineStore('editors', () => {
   const timers = new Map<number, ReturnType<typeof setTimeout>>()
 
   /**
+   * Cause of the last refused save of each editor, already shown: the next
+   * failures with the same cause show no new toast.
+   */
+  const reported = new Map<number, string>()
+
+  /**
    * Active editor, `null` before loading.
    */
   const active = computed(
@@ -190,6 +202,7 @@ export const useEditorsStore = defineStore('editors', () => {
    *
    * @param id Id of the editor.
    * @param keepalive Lets the save outlive the page, for a save made as it closes.
+   * @throws The refusal of the save, after its toast.
    */
   async function save(id: number, keepalive = false): Promise<void> {
     clearTimeout(timers.get(id))
@@ -209,6 +222,17 @@ export const useEditorsStore = defineStore('editors', () => {
         },
         { keepalive },
       )
+      reported.delete(id)
+    } catch (failure) {
+      const cause = errorMessage(failure)
+      if (reported.get(id) !== cause) {
+        reported.set(id, cause)
+        notify(
+          `Échec de l’enregistrement de l’éditeur « ${editor.name} » dans la base locale.\n\n${cause}`,
+          'error',
+        )
+      }
+      throw failure
     } finally {
       // A change made during the request keeps its own save pending.
       if (!timers.has(id)) {
