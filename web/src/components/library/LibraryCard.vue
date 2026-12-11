@@ -7,7 +7,8 @@
     the description when their field is left). Buttons: open it, take it
     out of the library.
   - Draft being saved: its card, a title naming it, and the button that
-    saves it in the folder shown; Annuler gives up.
+    saves it in the folder shown, named under Emplacement (a long path in
+    the button would widen the card); Annuler gives up.
   - Other draft: open it, or start saving it.
 
   The badges are typed in their field (`LibraryBadgeInput`), which offers
@@ -207,12 +208,7 @@ function cancel(): void {
     </dl>
     <div class="flex flex-wrap gap-2">
       <template v-if="saving">
-        <ui-button
-          variant="solid"
-          tone="primary"
-          :label="`Enregistrer dans « ${place} »`"
-          @click="save"
-        />
+        <ui-button variant="solid" tone="primary" label="Enregistrer" @click="save" />
         <ui-button variant="ghost" label="Annuler" @click="cancel" />
       </template>
       <template v-else>
