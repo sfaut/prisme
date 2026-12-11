@@ -1,8 +1,9 @@
 <!--
   Tab of a query, in the result tab bar of its editor (a `DocumentTab`).
 
-  - Progress dot, then label: the name given by the user, or the number and
-    the start of the query; a double click renames it (`DocumentTabLabel`).
+  - Progress dot, then label: the name given by the user, or "Résultat No 3"
+    (`resultLabel`, its number given by the server); a double click renames
+    it (`DocumentTabLabel`).
   - Stop, while the query runs or waits for its turn (`stoppable`): it
     stops this query alone, the rows received kept. Always visible then.
   - Pin: a pinned tab stays when the query is run again. It is always

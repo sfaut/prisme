@@ -16,6 +16,7 @@ export function finishedTab(columns: string[], rows: string[][] = []): QueryTab 
     {
       id: 1,
       query: 0,
+      ordinal: 1,
       sql: 'SELECT 1',
       name: '',
       pinned: false,

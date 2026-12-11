@@ -71,6 +71,8 @@ pub(crate) struct ResumedQuery {
     query: u32,
     /// Saved result tab of the query.
     tab: i64,
+    /// Number of the tab in its default label, from 1.
+    ordinal: u32,
     /// Text of the query, without a separator.
     sql: String,
     /// State of the result.
@@ -130,6 +132,8 @@ pub(crate) struct Recorder {
 struct Record {
     /// Result tab of the query.
     tab_id: i64,
+    /// Number of the tab in its default label, from 1.
+    ordinal: u32,
     /// Text of the query.
     sql: String,
     /// State of the result.
@@ -325,6 +329,7 @@ impl Recorder {
             .map(|(&query, record)| ResumedQuery {
                 query,
                 tab: record.tab_id,
+                ordinal: record.ordinal,
                 sql: record.sql.clone(),
                 result: record.result.clone(),
                 resumed_rows: record.written_rows + record.pending.len(),
@@ -377,8 +382,8 @@ impl Recorder {
     }
 
     /// New batch: the editor's unpinned tabs disappear, and each query gets a
-    /// new tab, whose id, configuration of the Pivoteur and display of the
-    /// grid it takes.
+    /// new tab, whose id, number, configuration of the Pivoteur and display
+    /// of the grid it takes.
     async fn create_tabs(&self, records: &mut HashMap<u32, Record>, queries: &mut [BatchQuery]) {
         let editor_id = self.editor_id;
         let wanted: Vec<_> = queries.iter().map(|q| (q.query, q.sql.clone())).collect();
@@ -388,11 +393,13 @@ impl Recorder {
             .await;
         match created {
             Ok(tabs) => {
-                for (query, (tab_id, pivot, grid)) in queries.iter_mut().zip(tabs) {
-                    query.tab = tab_id;
-                    query.pivot = Some(pivot);
-                    query.grid = grid;
-                    records.insert(query.query, Record::new(tab_id, &query.sql, 0, false));
+                for (query, tab) in queries.iter_mut().zip(tabs) {
+                    query.tab = tab.id;
+                    query.ordinal = tab.ordinal;
+                    query.pivot = Some(tab.pivot);
+                    query.grid = tab.grid;
+                    let record = Record::new(tab.id, tab.ordinal, &query.sql, 0, false);
+                    records.insert(query.query, record);
                 }
             }
             Err(_) => tracing::warn!("result tabs not created, editor {editor_id}"),
@@ -410,8 +417,11 @@ impl Recorder {
             .state
             .with_db(move |db, _| editors::start_refresh(db, editor_id, tab_id))
             .await;
-        if let Ok(Some(run)) = started {
-            records.insert(query.query, Record::new(tab_id, &query.sql, run, true));
+        if let Ok(Some((run, ordinal))) = started {
+            records.insert(
+                query.query,
+                Record::new(tab_id, ordinal, &query.sql, run, true),
+            );
         } else {
             query.tab = 0;
         }
@@ -518,9 +528,10 @@ async fn settle(record: &mut Record) {
 impl Record {
     /// Empty result of tab `tab_id`, for the query `sql`, which writes the
     /// chunks of run `run` and `refresh`es the tab or not.
-    fn new(tab_id: i64, sql: &str, run: i64, refresh: bool) -> Self {
+    fn new(tab_id: i64, ordinal: u32, sql: &str, run: i64, refresh: bool) -> Self {
         Self {
             tab_id,
+            ordinal,
             sql: sql.to_string(),
             result: SavedResult::default(),
             run,
@@ -662,6 +673,7 @@ mod tests {
                 .map(|query| BatchQuery {
                     query,
                     tab: 0,
+                    ordinal: 0,
                     sql: format!("SELECT {query}"),
                     start: 0,
                     end: 8,
@@ -675,6 +687,13 @@ mod tests {
             unreachable!()
         };
         assert!(queries.iter().all(|query| query.tab > 0));
+        assert_eq!(
+            queries
+                .iter()
+                .map(|query| query.ordinal)
+                .collect::<Vec<_>>(),
+            [1, 2]
+        );
         assert!(queries.iter().all(|query| query.pivot.is_some()));
 
         for mut message in [
@@ -821,6 +840,7 @@ mod tests {
             queries: vec![BatchQuery {
                 query: 0,
                 tab,
+                ordinal: 0,
                 sql: "SELECT 1".to_string(),
                 start: 0,
                 end: 8,
@@ -900,7 +920,7 @@ mod tests {
             .with_db(move |db, _| editors::start_batch(db, other, &[(0, "SELECT 2".into())]))
             .await
             .unwrap()[0]
-            .0;
+            .id;
         let mut refresh = single_query(foreign);
         recorder.observe(&mut refresh).await;
         assert_eq!(tab_of(&refresh), 0);

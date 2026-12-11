@@ -372,6 +372,7 @@ The editor, the results and the Pivoteur each stand under a header, its title on
 
 Each query gets its own tab:
 
+- Its **label**, without a name of yours, is **Résultat No 1**, **Résultat No 2**...: a run numbers its tabs after the largest number among the tabs still open (pinned ones included), so successive runs count up, and once every tab is closed the count starts again at 1. A refresh keeps the number of its tab. The downloaded and exported files of a tab take its label.
 - A **dot** shows its progress: grey while waiting its turn, blue and pulsing while running and receiving rows, green when done, orange when you stopped it, red on failure.
 - A **progress bar** on its bottom edge fills as the query advances: while the engine runs it, with the share the engine tells (DuckDB, and MariaDB for some statements: an `ALTER TABLE` by copy, an index added), then while rows arrive, with the most advanced of that share and of the rows received out of those expected.
 - The **stop** button (red square), while the query runs or waits its turn, stops this query alone; the other queries of a read run go on. Stopped during the reception, the result keeps the rows received: a **Résultat tronqué** (Cut result) badge opens the bar under the grid, its tooltip giving the rows received, and the grid, the exports and the Pivoteur work on these rows. Stopped before its first row, the tab says **Requête arrêtée.** (Query stopped).

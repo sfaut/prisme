@@ -24,7 +24,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     id: saved.id,
     batch: 0,
     query: saved.query,
-    number: saved.query,
+    number: saved.ordinal,
     sql: saved.sql,
     result:
       columns === null

@@ -975,7 +975,7 @@ mod tests {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "test@example.com").unwrap();
         let editor = editors::create(&db, user_id, &NewEditor::default()).unwrap();
-        let tab = editors::start_batch(&db, editor.id, &[(0, "SELECT 1".into())]).unwrap()[0].0;
+        let tab = editors::start_batch(&db, editor.id, &[(0, "SELECT 1".into())]).unwrap()[0].id;
         editors::save_chunk(&db, tab, 0, 0, r#"[["1",null]]"#).unwrap();
         let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
         let app = router(state);

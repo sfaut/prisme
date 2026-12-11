@@ -108,6 +108,8 @@ pub(crate) struct ResultTab {
     pub id: i64,
     /// Number of the query in its batch.
     pub query: u32,
+    /// Number of the tab in its default label ("Résultat No 3"), from 1.
+    pub ordinal: u32,
     /// Text of the query.
     pub sql: String,
     /// Name given by the user, empty string for the default label.
@@ -331,7 +333,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Editor
         "SELECT id, query, sql, name, pinned, pivot, result,
              (SELECT COUNT(*) FROM result_chunks
               WHERE tab_id = result_tabs.id AND run = result_tabs.run),
-             grid
+             grid, ordinal
          FROM result_tabs
          WHERE editor_id = ?1 ORDER BY position, id",
     )?;
@@ -346,14 +348,16 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Editor
             row.get::<_, String>(6)?,
             row.get::<_, u32>(7)?,
             row.get::<_, String>(8)?,
+            row.get::<_, u32>(9)?,
         ))
     })?;
     let mut tabs = Vec::new();
     for row in rows {
-        let (id, query, sql, name, pinned, pivot, result, chunks, grid) = row?;
+        let (id, query, sql, name, pinned, pivot, result, chunks, grid, ordinal) = row?;
         tabs.push(ResultTab {
             id,
             query,
+            ordinal,
             sql,
             name,
             pinned,
@@ -723,17 +727,37 @@ fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, Ed
     Ok(tabs)
 }
 
+/// Result tab created by a batch (`start_batch`).
+#[derive(Debug)]
+pub(crate) struct NewTab {
+    /// Id of the tab.
+    pub id: i64,
+    /// Number of the tab in its default label, from 1.
+    pub ordinal: u32,
+    /// Configuration of the Pivoteur, taken from the tab it replaces.
+    pub pivot: TabPivot,
+    /// Display of the grid, taken from the tab it replaces, if it saved one.
+    pub grid: Option<GridDisplay>,
+}
+
 /// Start of a batch in editor `editor_id`: the unpinned tabs disappear, one
 /// tab per query is created after the pinned tabs, with the configuration of
-/// the Pivoteur and the display of the grid of the tab it replaces. Returns
-/// the id, the configuration and the display of the new tabs, in the order
-/// of the queries.
+/// the Pivoteur and the display of the grid of the tab it replaces. The new
+/// tabs are numbered from the largest number among the tabs open before the
+/// batch, pinned or not, plus 1: successive runs count up, and once every
+/// tab is closed the count starts again at 1. Returns the new tabs, in the
+/// order of the queries.
 pub(crate) fn start_batch(
     db: &Connection,
     editor_id: i64,
     queries: &[(u32, String)],
-) -> Result<Vec<(i64, TabPivot, Option<GridDisplay>)>, EditorsError> {
+) -> Result<Vec<NewTab>, EditorsError> {
     let carried = carry_over(replaced_tabs(db, editor_id)?, queries);
+    let last: u32 = db.query_row(
+        "SELECT COALESCE(MAX(ordinal), 0) FROM result_tabs WHERE editor_id = ?1",
+        params![editor_id],
+        |row| row.get(0),
+    )?;
     db.execute(
         "DELETE FROM result_tabs WHERE editor_id = ?1 AND pinned = 0",
         params![editor_id],
@@ -744,15 +768,18 @@ pub(crate) fn start_batch(
         |row| row.get(0),
     )?;
     let mut tabs = Vec::with_capacity(queries.len());
-    for ((position, (query, sql)), replaced) in (first..).zip(queries).zip(carried) {
+    for (((position, ordinal), (query, sql)), replaced) in
+        (first..).zip(last + 1..).zip(queries).zip(carried)
+    {
         let (pivot, grid) = replaced.map_or_else(Default::default, |tab| (tab.pivot, tab.grid));
         db.execute(
-            "INSERT INTO result_tabs (editor_id, position, query, sql, pivot, grid)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            "INSERT INTO result_tabs (editor_id, position, query, ordinal, sql, pivot, grid)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 editor_id,
                 position,
                 query,
+                ordinal,
                 sql,
                 serde_json::to_string(&pivot)?,
                 grid.as_ref()
@@ -761,36 +788,42 @@ pub(crate) fn start_batch(
                     .unwrap_or_default()
             ],
         )?;
-        tabs.push((db.last_insert_rowid(), pivot, grid));
+        tabs.push(NewTab {
+            id: db.last_insert_rowid(),
+            ordinal,
+            pivot,
+            grid,
+        });
     }
     Ok(tabs)
 }
 
 /// Starts the refresh of the result tab `tab_id`, if it belongs to editor
 /// `editor_id` (a refresh only runs again a tab of its own editor). Returns
-/// the run whose chunks the refresh writes, the one after the saved run;
-/// `None` if the tab is not the editor's. The chunks of a refresh that never
+/// the run whose chunks the refresh writes, the one after the saved run,
+/// and the number of the tab, which it keeps; `None` if the tab is not the
+/// editor's. The chunks of a refresh that never
 /// ended, Prisme stopped during it, are deleted.
 pub(crate) fn start_refresh(
     db: &Connection,
     editor_id: i64,
     tab_id: i64,
-) -> Result<Option<i64>, EditorsError> {
-    let run: Option<i64> = db
+) -> Result<Option<(i64, u32)>, EditorsError> {
+    let saved: Option<(i64, u32)> = db
         .query_row(
-            "SELECT run FROM result_tabs WHERE id = ?1 AND editor_id = ?2",
+            "SELECT run, ordinal FROM result_tabs WHERE id = ?1 AND editor_id = ?2",
             params![tab_id, editor_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some(run) = run else {
+    let Some((run, ordinal)) = saved else {
         return Ok(None);
     };
     db.execute(
         "DELETE FROM result_chunks WHERE tab_id = ?1 AND run <> ?2",
         params![tab_id, run],
     )?;
-    Ok(Some(run + 1))
+    Ok(Some((run + 1, ordinal)))
 }
 
 /// Saves the chunk `position` of the rows of run `run` of the result tab
@@ -1264,6 +1297,51 @@ mod tests {
     }
 
     #[test]
+    fn numbers_the_result_tabs_after_the_largest_one_still_open() {
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let run = |count: u32| -> Vec<(i64, u32)> {
+            let queries: Vec<_> = (0..count).map(|query| (query, "SELECT 1".into())).collect();
+            start_batch(&db, editor.id, &queries)
+                .unwrap()
+                .into_iter()
+                .map(|tab| (tab.id, tab.ordinal))
+                .collect()
+        };
+        let ordinals = |tabs: &[(i64, u32)]| tabs.iter().map(|tab| tab.1).collect::<Vec<_>>();
+
+        // Successive runs count up, from the tabs they replace.
+        assert_eq!(ordinals(&run(2)), [1, 2]);
+        let second = run(1);
+        assert_eq!(ordinals(&second), [3]);
+
+        // A pinned tab stays open: the count goes on after it.
+        let pin = ResultTabUpdate {
+            name: String::new(),
+            pinned: true,
+        };
+        assert!(update_result_tab(&db, user_id, second[0].0, &pin).unwrap());
+        let third = run(2);
+        assert_eq!(ordinals(&third), [4, 5]);
+        let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
+        assert_eq!(
+            tabs.iter().map(|tab| tab.ordinal).collect::<Vec<_>>(),
+            [3, 4, 5]
+        );
+
+        // Every tab closed: the count starts again at 1.
+        for (id, _) in second.iter().chain(&third) {
+            assert!(delete_result_tab(&db, user_id, *id).unwrap());
+        }
+        assert_eq!(ordinals(&run(1)), [1]);
+
+        // A refresh keeps the number of its tab.
+        let tab = run(1)[0];
+        assert_eq!(tab.1, 2);
+        assert_eq!(start_refresh(&db, editor.id, tab.0).unwrap(), Some((1, 2)));
+    }
+
+    #[test]
     fn keeps_pinned_result_tabs_when_a_batch_starts() {
         let (db, user_id) = setup();
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
@@ -1274,7 +1352,7 @@ mod tests {
         )
         .unwrap()
         .into_iter()
-        .map(|(id, _, _)| id)
+        .map(|tab| tab.id)
         .collect();
         let result = SavedResult {
             started: true,
@@ -1290,8 +1368,8 @@ mod tests {
         };
         assert!(update_result_tab(&db, user_id, first[0], &pin).unwrap());
 
-        let second = start_batch(&db, editor.id, &[(0, "SELECT 3".into())]).unwrap()[0].0;
-        assert_eq!(start_refresh(&db, editor.id, second).unwrap(), Some(1));
+        let second = start_batch(&db, editor.id, &[(0, "SELECT 3".into())]).unwrap()[0].id;
+        assert_eq!(start_refresh(&db, editor.id, second).unwrap(), Some((1, 3)));
         assert_eq!(start_refresh(&db, editor.id, second + 1).unwrap(), None);
         assert_eq!(start_refresh(&db, editor.id + 1, second).unwrap(), None);
         let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
@@ -1320,7 +1398,7 @@ mod tests {
     fn a_refresh_replaces_the_saved_chunks_only_once_it_succeeds() {
         let (db, user_id) = setup();
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
-        let tab = start_batch(&db, editor.id, &[(0, "SELECT x".into())]).unwrap()[0].0;
+        let tab = start_batch(&db, editor.id, &[(0, "SELECT x".into())]).unwrap()[0].id;
         let result = SavedResult {
             done: true,
             ..SavedResult::default()
@@ -1330,7 +1408,7 @@ mod tests {
         let saved = |db: &Connection| saved_chunk(db, user_id, tab, 0).unwrap();
 
         // A failed refresh leaves the saved chunks as they were.
-        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some(1));
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((1, 1)));
         save_chunk(&db, tab, 1, 0, r#"[["new"]]"#).unwrap();
         assert_eq!(saved(&db).as_deref(), Some(r#"[["old"]]"#));
         discard_run(&db, tab, 1).unwrap();
@@ -1338,7 +1416,7 @@ mod tests {
         assert_eq!(saved(&db).as_deref(), Some(r#"[["old"]]"#));
 
         // A complete refresh replaces them.
-        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some(1));
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((1, 1)));
         save_chunk(&db, tab, 1, 0, r#"[["new"]]"#).unwrap();
         finish_refresh(&db, tab, 1, &result).unwrap();
         assert_eq!(saved(&db).as_deref(), Some(r#"[["new"]]"#));
@@ -1346,7 +1424,7 @@ mod tests {
 
         // The chunks of a refresh that never ended go at the next one.
         save_chunk(&db, tab, 2, 0, r#"[["lost"]]"#).unwrap();
-        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some(2));
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((2, 1)));
         assert!(chunk(&db, tab, 2, 0).unwrap().is_none());
 
         // The chunks leave with their tab, and a closed tab receives no more.
@@ -1363,7 +1441,11 @@ mod tests {
         let (db, user_id) = setup();
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
         let queries = [(0, "SELECT a, b FROM t".to_string())];
-        let (first, _, none) = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        let NewTab {
+            id: first,
+            grid: none,
+            ..
+        } = start_batch(&db, editor.id, &queries).unwrap().remove(0);
         assert_eq!(none, None);
         assert_eq!(
             results_of(&db, user_id, editor.id).unwrap().unwrap()[0].grid,
@@ -1392,7 +1474,11 @@ mod tests {
         let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
         assert_eq!(tabs[0].grid.as_ref(), Some(&grid));
 
-        let (second, _, carried) = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        let NewTab {
+            id: second,
+            grid: carried,
+            ..
+        } = start_batch(&db, editor.id, &queries).unwrap().remove(0);
         assert_eq!(carried.as_ref(), Some(&grid));
         let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
         assert_eq!((tabs[0].id, tabs[0].grid.as_ref()), (second, Some(&grid)));
@@ -1426,7 +1512,11 @@ mod tests {
             },
         };
         let queries = [(0, "SELECT region FROM t".to_string())];
-        let (first, empty, _) = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        let NewTab {
+            id: first,
+            pivot: empty,
+            ..
+        } = start_batch(&db, editor.id, &queries).unwrap().remove(0);
         assert_eq!(empty, TabPivot::default());
 
         let other = store::ensure_user(&db, "other@example.com").unwrap();
@@ -1436,14 +1526,22 @@ mod tests {
         assert_eq!(tabs[0].pivot, pivot);
 
         // A pinned tab keeps its configuration, and gives it to no other.
-        let (second, carried, _) = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        let NewTab {
+            id: second,
+            pivot: carried,
+            ..
+        } = start_batch(&db, editor.id, &queries).unwrap().remove(0);
         assert_eq!(carried, pivot);
         let pin = ResultTabUpdate {
             name: String::new(),
             pinned: true,
         };
         assert!(update_result_tab(&db, user_id, second, &pin).unwrap());
-        let (third, none, _) = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        let NewTab {
+            id: third,
+            pivot: none,
+            ..
+        } = start_batch(&db, editor.id, &queries).unwrap().remove(0);
         assert_eq!(none, TabPivot::default());
         let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
         assert_eq!(

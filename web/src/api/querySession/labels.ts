@@ -1,12 +1,22 @@
 /**
- * Texts of a result for the interface, in French: its row count, what a
- * statement did, its warnings.
+ * Texts of a result for the interface, in French: the default label of its
+ * tab, its row count, what a statement did, its warnings.
  */
 
 import type { NoticeLevel } from '../generated/NoticeLevel'
 import type { OutcomeCounts } from '../generated/OutcomeCounts'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { StatementVerb } from '../generated/StatementVerb'
+
+/**
+ * Default label of a result tab, without a name given by the user:
+ * "Résultat No 3". Also the name of its downloaded files.
+ *
+ * @param ordinal Number of the tab, from 1.
+ */
+export function resultLabel(ordinal: number): string {
+  return `Résultat No ${ordinal}`
+}
 
 /**
  * Formats the number of rows of a result, for its status bar: "5 000

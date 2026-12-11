@@ -127,6 +127,10 @@ pub(crate) struct BatchQuery {
     /// Saved result tab of the query (session of an editor), 0 if the session
     /// does not save its results.
     pub(crate) tab: i64,
+    /// Number of its new tab in its default label ("Résultat No 3"), from 1
+    /// (`editors::start_batch`); 0 for a refresh, which keeps its tab, or if
+    /// the session does not save its results.
+    pub(crate) ordinal: u32,
     /// Text of the query, without a separator.
     pub(crate) sql: String,
     /// Start of the query in the editor's text, in UTF-16 units.

@@ -105,6 +105,7 @@ import {
   formatWarnings,
   insertedIdLabel,
   outcomeSummary,
+  resultLabel,
 } from '@/api/querySession/labels'
 import { formatBytes, formatDuration, formatInstant } from '@/utils/format'
 import { useExportsStore } from '@/stores/exports'
@@ -354,7 +355,7 @@ const exports = useExportsStore()
 /**
  * Name of the downloaded files, before their date: that of the tab.
  */
-const fileLabel = computed(() => props.tab.name ?? `Requête ${props.tab.number + 1}`)
+const fileLabel = computed(() => props.tab.name ?? resultLabel(props.tab.number))
 
 /**
  * What each dialect of the CTE reads, in the tooltip of its choice.
