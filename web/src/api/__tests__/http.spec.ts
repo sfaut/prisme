@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, UNREACHABLE, request } from '../http'
+import { ApiError, KEEPALIVE_MAX_BYTES, UNREACHABLE, request } from '../http'
 import { beautify } from '../beautify'
 import { streamCatalog } from '../navigator'
 import type { CatalogEvent } from '../generated/CatalogEvent'
@@ -44,6 +44,17 @@ describe('request', () => {
       '/api/editors/1',
       expect.objectContaining({ keepalive: true }),
     )
+  })
+
+  it('sends a body beyond what the browser keeps alive as an ordinary request', async () => {
+    const fake = mockFetch(200, '')
+    // The braces, the key and its quotes: 10 bytes around the text.
+    const fits = { sql: 'é'.repeat((KEEPALIVE_MAX_BYTES - 10) / 2) }
+    await request('PUT', '/api/editors/1', fits, { keepalive: true })
+    expect(fake.mock.calls[0]![1].keepalive).toBe(true)
+
+    await request('PUT', '/api/editors/1', { sql: `${fits.sql}x` }, { keepalive: true })
+    expect(fake.mock.calls[1]![1].keepalive).toBe(false)
   })
 
   it('throws an ApiError with the message written from the detail of the server', async () => {
