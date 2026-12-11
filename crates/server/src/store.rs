@@ -123,6 +123,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0059_users_editor_max_mebibytes.sql"
         )),
+        M::up(include_str!(
+            "../migrations/0060_users_editor_max_megabytes.sql"
+        )),
     ])
 });
 

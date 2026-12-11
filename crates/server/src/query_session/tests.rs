@@ -1508,7 +1508,7 @@ async fn runs_a_text_as_large_as_a_message_of_the_session() {
     let url = format!("ws://{address}/api/editors/{editor_id}/session");
     let (mut socket, _) = connect_async(&url).await.unwrap();
     opened(&mut socket).await;
-    // A single frame, as a browser sends it: above the 16 MiB of the frames
+    // A single frame, as a browser sends it: above the 16,777,216 bytes of the frames
     // of tungstenite by default, within `MESSAGE_MAX_BYTES`.
     let query = "SELECT 1;\n-- ";
     let room = super::MESSAGE_MAX_BYTES - 100;

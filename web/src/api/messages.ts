@@ -43,7 +43,7 @@ const FIELD_LABELS: Record<Field, string> = {
   closed_editors_retention_days: 'Éditeurs fermés',
   indent_size: 'Indentation',
   editor_save_ms: 'Enregistrement du texte',
-  editor_max_mebibytes: 'Taille du texte',
+  editor_max_megabytes: 'Taille du texte',
   concat_max_bytes: 'GROUP_CONCAT',
   pivot_refresh_ms: 'Mise à jour du Pivoteur',
   remote_connect_timeout_seconds: 'Délai de connexion',
@@ -67,7 +67,7 @@ const FIELD_UNITS: Partial<Record<Field, string>> = {
   closed_editors_retention_days: ' jours',
   indent_size: ' espaces',
   editor_save_ms: ' millisecondes',
-  editor_max_mebibytes: ' Mio',
+  editor_max_megabytes: ' Mo',
   concat_max_bytes: ' octets',
   pivot_refresh_ms: ' millisecondes',
   remote_connect_timeout_seconds: ' secondes',
@@ -81,18 +81,23 @@ const FIELD_UNITS: Partial<Record<Field, string>> = {
  *
  * @param value Number.
  */
+/**
+ * A megabyte, in bytes: the sizes shown are in units of the SI.
+ */
+export const MEGABYTE = 1_000_000
+
 function number(value: number): string {
   return value.toLocaleString('fr-FR')
 }
 
 /**
- * Size in mebibytes, to the tenth, in French notation (`12,4 Mio`).
+ * Size in megabytes (10^6 bytes), to the tenth, in French notation (`12,4 Mo`).
  *
  * @param bytes Size in bytes.
  */
-export function mebibytes(bytes: number): string {
-  const value = bytes / 2 ** 20
-  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mio`
+export function megabytes(bytes: number): string {
+  const value = bytes / MEGABYTE
+  return `${value.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} Mo`
 }
 
 /**
@@ -293,7 +298,7 @@ export function describe(detail: ErrorDetail): string {
       return `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`
     }
     case 'editor_text_too_large':
-      return `Texte de l’éditeur trop volumineux : ${mebibytes(detail.bytes)}, au-delà de la limite de ${number(detail.max_mebibytes)} Mio (Préférences, Éditeur SQL, Taille du texte).`
+      return `Texte de l’éditeur trop volumineux : ${megabytes(detail.bytes)}, au-delà de la limite de ${number(detail.max_megabytes)} Mo (Préférences, Éditeur SQL, Taille du texte).`
     case 'row_limit_not_allowed':
       return `Limite de ${number(detail.value)} lignes non proposée : choisir parmi ${detail.choices.map(number).join(', ')}.`
     case 'duplicate_connection_name':

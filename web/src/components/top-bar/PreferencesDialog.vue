@@ -20,7 +20,7 @@
     switch concerns.
   - Éditeur SQL: the indentation, in spaces, the delay between the last
     change of the text and its save, in seconds (saved in milliseconds), the
-    largest text saved, in mebibytes, and the days a closed editor stays
+    largest text saved, in megabytes, and the days a closed editor stays
     reopenable before its purge.
   - Pivoteur: the longest text of a `GROUP_CONCAT`, in bytes, and the
     shortest delay between two computations during the reception of the
@@ -182,7 +182,7 @@ const SAVE_STEP_SECONDS = 0.1
 
 /**
  * Default value and bounds of the largest text of an editor that is saved,
- * in mebibytes: the server checks the same bounds.
+ * in megabytes (10^6 bytes): the server checks the same bounds.
  */
 const EDITOR_SIZE = { default: 10, min: 1, max: 50 }
 
@@ -250,7 +250,7 @@ const form = reactive({
   allowed_writes: [] as WriteKind[],
   qualified_names: [] as QualifiedKind[],
   indent_size: DEFAULT_INDENT_SIZE,
-  editor_max_mebibytes: EDITOR_SIZE.default,
+  editor_max_megabytes: EDITOR_SIZE.default,
   concat_max_bytes: DEFAULT_CONCAT_MAX_BYTES,
   history_retention_days: DEFAULT_RETENTION,
   debug_retention_days: DEFAULT_RETENTION,
@@ -329,7 +329,7 @@ watch(open, async (isOpen) => {
   form.allowed_writes = [...(settings.settings?.allowed_writes ?? [])]
   form.qualified_names = [...(settings.settings?.qualified_names ?? [])]
   form.indent_size = settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE
-  form.editor_max_mebibytes = settings.settings?.editor_max_mebibytes ?? EDITOR_SIZE.default
+  form.editor_max_megabytes = settings.settings?.editor_max_megabytes ?? EDITOR_SIZE.default
   form.concat_max_bytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
   form.history_retention_days = settings.settings?.history_retention_days ?? DEFAULT_RETENTION
   form.debug_retention_days = settings.settings?.debug_retention_days ?? DEFAULT_RETENTION
@@ -537,19 +537,19 @@ async function save(): Promise<void> {
             </ui-setting-row>
             <ui-setting-row
               label="Taille du texte"
-              description="Un texte plus grand n’est pas enregistré. Un texte de plus de 64 Mio ne peut pas être exécuté. De 1 à 50 Mio."
+              description="Un texte plus grand n’est pas enregistré. Un texte de plus de 64 Mo ne peut pas être exécuté. De 1 à 50 Mo."
               for="preferences-editor-size"
             >
               <ui-input
                 id="preferences-editor-size"
-                v-model="form.editor_max_mebibytes"
+                v-model="form.editor_max_megabytes"
                 type="number"
                 :min="EDITOR_SIZE.min"
                 :max="EDITOR_SIZE.max"
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">Mio</span>
+              <span class="w-18 text-fg-secondary">Mo</span>
             </ui-setting-row>
             <ui-setting-row
               label="Purge des éditeurs fermés"

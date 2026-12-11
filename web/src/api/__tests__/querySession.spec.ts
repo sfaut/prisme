@@ -1504,7 +1504,7 @@ describe('useQuerySession', () => {
     expect(socket.sent).toEqual([])
     expect(session.state.status).toBe('ready')
     expect(session.state.error).toBe(
-      'Texte trop volumineux pour être exécuté : 64 Mio, 64 Mio au plus.',
+      'Texte trop volumineux pour être exécuté : 64 Mo, 64 Mo au plus.',
     )
 
     session.run('SELECT 1')

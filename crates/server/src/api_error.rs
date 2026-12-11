@@ -121,7 +121,7 @@ impl From<SettingsError> for ApiError {
             | SettingsError::RetentionOutOfRange { .. }
             | SettingsError::IndentSizeOutOfRange
             | SettingsError::EditorSaveMsOutOfRange
-            | SettingsError::EditorMaxMebibytesOutOfRange
+            | SettingsError::EditorMaxMegabytesOutOfRange
             | SettingsError::ConcatMaxBytesOutOfRange
             | SettingsError::PivotRefreshMsOutOfRange
             | SettingsError::RemoteOutOfRange { .. }

@@ -49,7 +49,7 @@
  */
 
 import { errorMessage } from './errorMessage'
-import { mebibytes } from './messages'
+import { MEGABYTE, megabytes } from './messages'
 import type { ClientMessage } from './generated/ClientMessage'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
@@ -82,10 +82,10 @@ const FLUSH_DELAY = 100
 
 /**
  * Largest message sent to a session, in bytes of UTF-8: the server closes
- * the session on a larger one (`query_session::MESSAGE_MAX_BYTES`, 64 MiB),
+ * the session on a larger one (`query_session::MESSAGE_MAX_BYTES`, 64 Mo),
  * so that a larger run request is refused before it leaves.
  */
-export const MESSAGE_MAX_BYTES = 64 * 2 ** 20
+export const MESSAGE_MAX_BYTES = 64 * MEGABYTE
 
 /**
  * Parses a message received from the server.
@@ -401,7 +401,7 @@ export function useQuerySession(
     } satisfies ClientMessage)
     const bytes = utf8Length(request)
     if (bytes > MESSAGE_MAX_BYTES) {
-      state.error = `Texte trop volumineux pour être exécuté : ${mebibytes(bytes)}, ${mebibytes(MESSAGE_MAX_BYTES)} au plus.`
+      state.error = `Texte trop volumineux pour être exécuté : ${megabytes(bytes)}, ${megabytes(MESSAGE_MAX_BYTES)} au plus.`
       return
     }
     startBatch(state)
