@@ -3,8 +3,8 @@
  * two keys, as in VS Code. Ctrl-K (Cmd-K under macOS) arms the chord, then
  * a single key, without modifier, chooses the action: a letter opens or
  * closes a panel, `0` resets the display of the editor, `=` shares the room
- * again, `O` opens the library of the editors and `S` saves the editor in
- * it. Any other key, Escape
+ * again, `O` opens the library of the editors, `S` saves the editor in
+ * it and `W` closes it. Any other key, Escape
  * included, or a delay without a key, disarms it. The second key of an
  * armed chord goes to the chord alone: it reaches neither the SQL editor nor
  * the browser.
@@ -23,6 +23,12 @@ export const LIBRARY_KEY = 'o'
  * Second key of the chord that saves the active editor in the library.
  */
 export const SAVE_KEY = 's'
+
+/**
+ * Second key of the chord that closes the active editor, as its tab's cross
+ * does (Ctrl-W itself closes the browser's tab).
+ */
+export const CLOSE_KEY = 'w'
 
 /**
  * Delay after Ctrl-K beyond which the chord is disarmed, in milliseconds.

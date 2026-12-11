@@ -545,7 +545,11 @@ function selectSource(editorId: number, connectionId: number): void {
         :value="editor.id"
         class="flex min-h-0 min-w-0 flex-1"
       >
-        <panel-activity-bar :editor-id="editor.id" :active="editor.id === editors.activeId" />
+        <panel-activity-bar
+          :editor-id="editor.id"
+          :active="editor.id === editors.activeId"
+          @close="closeEditor(editor.id)"
+        />
         <split-group direction="vertical" class="min-w-0 flex-1">
           <split-panel
             :id="`columns-panel-${editor.id}`"

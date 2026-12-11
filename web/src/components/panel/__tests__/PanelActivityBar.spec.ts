@@ -79,6 +79,29 @@ describe('PanelActivityBar', () => {
     wrapper.unmount()
   })
 
+  it('asks to close its editor with Ctrl-K then W, while it is active', async () => {
+    const wrapper = mountBar()
+    const closeChord = () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true }))
+      const second = new KeyboardEvent('keydown', { key: 'w', cancelable: true })
+      window.dispatchEvent(second)
+      return second
+    }
+    expect(closeChord().defaultPrevented).toBe(true)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    // A W without Ctrl-K before it is typed text.
+    const typed = new KeyboardEvent('keydown', { key: 'w', cancelable: true })
+    window.dispatchEvent(typed)
+    expect(typed.defaultPrevented).toBe(false)
+    expect(wrapper.emitted('close')).toHaveLength(1)
+
+    await wrapper.setProps({ active: false })
+    closeChord()
+    expect(wrapper.emitted('close')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('shares the room again: equal heights, default sizes on the sides', async () => {
     const wrapper = mountBar()
     panels().results.size = 300
