@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { Settings } from '@/api/generated/Settings'
-import { syncState } from '@/api/sync'
+import { syncFailure, syncState } from '@/api/sync'
+import { toasts } from '@/components/ui/toasts'
 import { DEFAULT_SAVE_DELAY_MS, useEditorsStore } from '../editors'
 import { useEditorDisplaysStore } from '../editorDisplays'
 import { useSettingsStore } from '../settings'
@@ -80,6 +81,39 @@ describe('synchronisation state of the editors', () => {
     saveStatus = 204
     editors.setSql(1, 'SELECT 2')
     await vi.waitFor(() => expect(syncState.value).toBe('synced'))
+  })
+
+  it('tells a refused save by a toast with its cause, once per series of failures', async () => {
+    toasts.value = []
+    const editors = useEditorsStore()
+    await editors.create(null)
+    editors.editors[0]!.name = 'Ventes'
+    const refusal = 'Le serveur Prisme a refusé la requête (statut 500) :\n\n{"error":"refused"}'
+    const titles = () => toasts.value.map((toast) => [toast.tone, toast.title])
+
+    saveStatus = 500
+    editors.setSql(1, 'SELECT 1')
+    await vi.waitFor(() => expect(syncState.value).toBe('failed'))
+    expect(syncFailure.value).toBe(refusal)
+    const toast = [
+      'error',
+      `Échec de l’enregistrement de l’éditeur « Ventes » dans la base locale.\n\n${refusal}`,
+    ]
+    expect(titles()).toEqual([toast])
+
+    // The same cause again: no new toast.
+    editors.setSql(1, 'SELECT 2')
+    await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(3))
+    await vi.waitFor(() => expect(syncState.value).toBe('failed'))
+    expect(titles()).toEqual([toast])
+
+    // A save that succeeds ends the series: the next failure shows again.
+    saveStatus = 204
+    editors.setSql(1, 'SELECT 3')
+    await vi.waitFor(() => expect(syncState.value).toBe('synced'))
+    saveStatus = 500
+    editors.setSql(1, 'SELECT 4')
+    await vi.waitFor(() => expect(titles()).toEqual([toast, toast]))
   })
 })
 

@@ -49,6 +49,17 @@ export type ErrorDetail =
     max: number;
   }
   | {
+    "code": "editor_text_too_large";
+    /**
+     * Bytes of the text received, in UTF-8.
+     */
+    bytes: number;
+    /**
+     * Largest text saved, in mebibytes.
+     */
+    max_mebibytes: number;
+  }
+  | {
     "code": "row_limit_not_allowed";
     /**
      * Limit received.

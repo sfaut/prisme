@@ -3,13 +3,16 @@
  *
  * Every request that reads or writes the internal database is counted while
  * it runs (`trackRead`, `trackWrite`, used by `request`). When the server
- * refuses a write, the state is `failed` until a later write is accepted; a
- * refused read leaves the state alone, its error shows where it was asked.
+ * refuses a write, the state is `failed` until a later write is accepted,
+ * its cause in `syncFailure`; a refused read leaves the state alone, its
+ * error shows where it was asked.
  * The text of the editors is saved with a delay: its changes are declared
  * here (`markPending`) until their save ends.
  */
 
 import { computed, reactive, ref } from 'vue'
+
+import { errorMessage } from './errorMessage'
 
 /**
  * `idle` before any exchange with the internal database, `reading` while a
@@ -34,9 +37,15 @@ const writing = ref(0)
 const exchanged = ref(false)
 
 /**
- * Whether the last write was refused by the server.
+ * Cause of the refusal of the last write, `null` if it was accepted.
  */
-const refused = ref(false)
+const refused = ref<string | null>(null)
+
+/**
+ * Cause of the refusal of the last write, as the interface writes it,
+ * `null` while the writes are accepted.
+ */
+export const syncFailure = computed(() => refused.value)
 
 /**
  * Changes waiting to be saved, by key (`markPending`).
@@ -48,7 +57,7 @@ const pending = reactive(new Set<string>())
  * then the saves, which matter more than the reads.
  */
 export const syncState = computed<SyncState>(() => {
-  if (refused.value) {
+  if (refused.value !== null) {
     return 'failed'
   }
   if (writing.value > 0 || pending.size > 0) {
@@ -82,17 +91,17 @@ export async function trackRead<T>(read: Promise<T>): Promise<T> {
  *
  * @param write The write, already sent.
  * @returns The answer of the write, unchanged.
- * @throws The failure of the write, after marking it as refused.
+ * @throws The failure of the write, after keeping its cause.
  */
 export async function trackWrite<T>(write: Promise<T>): Promise<T> {
   exchanged.value = true
   writing.value++
   try {
     const result = await write
-    refused.value = false
+    refused.value = null
     return result
   } catch (failure) {
-    refused.value = true
+    refused.value = errorMessage(failure)
     throw failure
   } finally {
     writing.value--

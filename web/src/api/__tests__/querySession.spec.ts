@@ -15,7 +15,13 @@ import {
   tabProgress,
   transferDuration,
 } from '../querySession/selectors'
-import { parseMessage, sessionUrl, useQuerySession, utf8Length } from '../querySession'
+import {
+  MESSAGE_MAX_BYTES,
+  parseMessage,
+  sessionUrl,
+  useQuerySession,
+  utf8Length,
+} from '../querySession'
 import {
   formatRowCount,
   droppedNotices,
@@ -1476,6 +1482,35 @@ describe('useQuerySession', () => {
     vi.unstubAllGlobals()
     vi.useRealTimers()
     FakeSocket.opened = []
+  })
+
+  it('refuses to send a text larger than a message of the session', async () => {
+    vi.stubGlobal('WebSocket', FakeSocket)
+    const scope = effectScope()
+    const session = scope.run(() =>
+      useQuerySession(
+        1,
+        () => Promise.resolve([]),
+        () => Promise.resolve([]),
+        () => undefined,
+      ),
+    )!
+    await vi.waitFor(() => expect(FakeSocket.opened).toHaveLength(1))
+    const socket = FakeSocket.opened[0]!
+    socket.emit('message', READY)
+    await vi.waitFor(() => expect(session.state.status).toBe('ready'))
+
+    session.run('-'.repeat(MESSAGE_MAX_BYTES))
+    expect(socket.sent).toEqual([])
+    expect(session.state.status).toBe('ready')
+    expect(session.state.error).toBe(
+      'Texte trop volumineux pour être exécuté : 64 Mio, 64 Mio au plus.',
+    )
+
+    session.run('SELECT 1')
+    expect(socket.sent).toEqual([{ type: 'run', sql: 'SELECT 1' }])
+    expect(session.state.error).toBeNull()
+    scope.stop()
   })
 
   it('opens the WebSocket at once, then reads the rows, the tab shown first', async () => {

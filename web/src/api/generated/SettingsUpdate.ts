@@ -46,6 +46,11 @@ export type SettingsUpdate = {
    */
   editor_save_ms: number;
   /**
+   * New largest text of an SQL editor that is saved, in mebibytes
+   * (`EDITOR_MAX_MEBIBYTES`).
+   */
+  editor_max_mebibytes: number;
+  /**
    * New longest text of a `GROUP_CONCAT`, in bytes (`CONCAT_MAX_BYTES`).
    */
   concat_max_bytes: number;

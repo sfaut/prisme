@@ -53,6 +53,11 @@ export type Settings = {
    */
   editor_save_ms: number;
   /**
+   * Largest text of an SQL editor that is saved, in mebibytes of UTF-8,
+   * 10 by default.
+   */
+  editor_max_mebibytes: number;
+  /**
    * Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes of UTF-8,
    * 1000 by default.
    */

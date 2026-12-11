@@ -2,15 +2,15 @@
   State of the synchronisation with the internal database, in the top bar:
   every change (editors, connections, settings, profile) is saved there, and
   read back from it. An icon per state, explained by its tooltip: nothing
-  exchanged yet, reading, writing (a save running or waiting), refused write,
-  everything synchronised.
+  exchanged yet, reading, writing (a save running or waiting), refused write
+  (its cause under the text), everything synchronised.
 -->
 <script setup lang="ts">
 import { Database, DatabaseArrowDown, DatabaseArrowUp, DatabaseCheck, DatabaseX } from '@lucide/vue'
 import { computed } from 'vue'
 
-import { syncState } from '@/api/sync'
-import { vTooltip } from '@/components/ui/tooltip'
+import { syncFailure, syncState } from '@/api/sync'
+import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
 /**
  * Text, icon and tone of each state.
@@ -43,11 +43,20 @@ const STATES = {
  * Text, icon and tone of the current state.
  */
 const current = computed(() => STATES[syncState.value])
+
+/**
+ * Tooltip of the state: its text, and the cause of a refused write.
+ */
+const tooltip = computed<Tooltip>(() =>
+  syncState.value === 'failed' && syncFailure.value !== null
+    ? { title: current.value.text, description: syncFailure.value }
+    : { title: current.value.text },
+)
 </script>
 
 <template>
   <span
-    v-tooltip="current.text"
+    v-tooltip="tooltip"
     role="status"
     :aria-label="current.text"
     class="inline-flex"

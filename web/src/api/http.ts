@@ -40,6 +40,14 @@ export class ApiError extends Error {
 export const UNREACHABLE = 'Serveur Prisme injoignable : vérifiez qu’il est lancé.'
 
 /**
+ * Largest body of a request kept alive (`keepalive`), in bytes: browsers
+ * refuse a larger one before sending it, with the same `TypeError` as a
+ * server out of reach (Fetch standard, 64 KiB for all the requests kept
+ * alive of a page).
+ */
+export const KEEPALIVE_MAX_BYTES = 65_536
+
+/**
  * Sends a request with `fetch`; a network failure (server stopped) becomes
  * an `ApiError` with a message for the user.
  *
@@ -69,7 +77,9 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 export interface RequestOptions {
   /**
    * Lets the request outlive the page, for a save made as the page closes.
-   * Such a request is limited in size by the browser.
+   * The browser refuses such a request beyond `KEEPALIVE_MAX_BYTES`: a
+   * larger body goes as an ordinary request, which ends if the page stays
+   * open (hidden), and may be cut if it closes.
    */
   keepalive?: boolean
   /**
@@ -125,11 +135,14 @@ async function send<T>(
   body: unknown,
   options: RequestOptions,
 ): Promise<T> {
+  const json = body === undefined ? undefined : JSON.stringify(body)
   const response = await fetchApi(path, {
     method,
-    keepalive: options.keepalive === true,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive:
+      options.keepalive === true &&
+      (json === undefined || new TextEncoder().encode(json).length <= KEEPALIVE_MAX_BYTES),
+    headers: json === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: json,
   })
   if (!response.ok) {
     throw await toApiError(response)
@@ -141,7 +154,7 @@ async function send<T>(
 /**
  * Turns an error response into an `ApiError`: the message written from the
  * server's detail, or, for an answer that is not Prisme's JSON, its status
- * and its text, quoted.
+ * and its text, quoted; a body too large for the route (413) says so.
  *
  * @param response Response whose status is an error.
  */
@@ -151,7 +164,10 @@ export async function toApiError(response: Response): Promise<ApiError> {
   if (detail !== null) {
     return new ApiError(response.status, describe(detail), detail)
   }
-  const refusal = `Le serveur Prisme a refusé la requête (statut ${response.status})`
+  const refusal =
+    response.status === 413
+      ? 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
+      : `Le serveur Prisme a refusé la requête (statut ${response.status})`
   const message = text.trim() === '' ? `${refusal}.` : quoted(refusal, text.trim())
   return new ApiError(response.status, message)
 }

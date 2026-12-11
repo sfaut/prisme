@@ -21,6 +21,7 @@ const SAVED: Settings = {
   qualified_names: ['drop_table', 'truncate_table'],
   indent_size: 4,
   editor_save_ms: 1000,
+  editor_max_mebibytes: 10,
   concat_max_bytes: 1000,
   pivot_refresh_ms: 1000,
   remote_connect_timeout_seconds: 10,
@@ -217,6 +218,24 @@ describe('delay before the save of the text of an editor', () => {
 
     expect(settingsApi.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ editor_save_ms: 400 }),
+    )
+  })
+})
+
+describe('largest text of an editor', () => {
+  it('shows the saved size, its bounds, then saves the one typed', async () => {
+    await openWindow({ ...SAVED, editor_max_mebibytes: 20 })
+    await showSection('Éditeur SQL')
+
+    const field = find<HTMLInputElement>('#preferences-editor-size')
+    expect(field.value).toBe('20')
+    expect([field.min, field.max]).toEqual(['1', '50'])
+
+    type(field, '50')
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ editor_max_mebibytes: 50 }),
     )
   })
 })
