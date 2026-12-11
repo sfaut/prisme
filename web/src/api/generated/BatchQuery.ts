@@ -16,6 +16,12 @@ export type BatchQuery = {
    */
   tab: number;
   /**
+   * Number of its new tab in its default label ("Résultat No 3"), from 1
+   * (`editors::start_batch`); 0 for a refresh, which keeps its tab, or if
+   * the session does not save its results.
+   */
+  ordinal: number;
+  /**
    * Text of the query, without a separator.
    */
   sql: string;

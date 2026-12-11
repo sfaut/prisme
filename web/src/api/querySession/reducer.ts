@@ -65,7 +65,8 @@ export function applyMessage(
             id: query.tab > 0 ? query.tab : state.nextTabId++,
             batch: state.batch,
             query: query.query,
-            number: query.query,
+            // A session that does not save its results numbers nothing.
+            number: query.ordinal > 0 ? query.ordinal : query.query + 1,
             sql: query.sql,
             result: null,
             error: null,
@@ -389,6 +390,7 @@ export function resumedTab(
     {
       id: query.tab,
       query: query.query,
+      ordinal: query.ordinal,
       sql: query.sql,
       name: existing?.name ?? '',
       pinned: existing?.pinned ?? false,
@@ -400,7 +402,7 @@ export function resumedTab(
     [],
   )
   tab.batch = batch
-  tab.number = existing?.number ?? query.query
+  tab.number = existing?.number ?? query.ordinal
   tab.filter = existing?.filter ?? NO_FILTER
   tab.filterOpen = existing?.filterOpen ?? false
   tab.grid = existing?.grid ?? null

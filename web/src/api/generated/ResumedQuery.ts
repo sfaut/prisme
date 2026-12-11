@@ -14,6 +14,10 @@ export type ResumedQuery = {
    */
   tab: number;
   /**
+   * Number of the tab in its default label, from 1.
+   */
+  ordinal: number;
+  /**
    * Text of the query, without a separator.
    */
   sql: string;

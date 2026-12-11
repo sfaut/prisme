@@ -86,6 +86,7 @@ import type { DialectOptions } from '@/api/generated/DialectOptions'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
+import { resultLabel } from '@/api/querySession/labels'
 import {
   type BatchProgress,
   batchProgress,
@@ -323,16 +324,6 @@ watch(
     )
   },
 )
-
-/**
- * Default label of a tab: number and start of the query.
- *
- * @param tab Tab of the query.
- */
-function tabLabel(tab: QueryTab): string {
-  const short = tab.sql.replace(/\s+/g, ' ')
-  return `${tab.number + 1} · ${short.length > 40 ? `${short.slice(0, 40)}…` : short}`
-}
 
 /**
  * Shows a failure to save on the server side, as an error toast. Changing the
@@ -1136,7 +1127,7 @@ defineExpose({
                 v-for="(tab, index) in state.tabs"
                 :key="tab.id"
                 :tab="tab"
-                :default-label="tabLabel(tab)"
+                :default-label="resultLabel(tab.number)"
                 :index="index"
                 :count="state.tabs.length"
                 :drag="tabDrag"

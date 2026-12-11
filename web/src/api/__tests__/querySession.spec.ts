@@ -22,6 +22,7 @@ import {
   formatWarnings,
   insertedIdLabel,
   outcomeSummary,
+  resultLabel,
 } from '../querySession/labels'
 import type { ResultTab } from '../generated/ResultTab'
 import type { ErrorDetail } from '../generated/ErrorDetail'
@@ -105,8 +106,8 @@ describe('applyMessage', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'select * from video', start: 0, end: 20 },
-        { query: 1, tab: 0, sql: 'select * from person', start: 21, end: 42 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'select * from video', start: 0, end: 20 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'select * from person', start: 21, end: 42 },
       ],
     })
     expect(state.tabs.map((tab) => tab.sql)).toEqual([
@@ -169,7 +170,7 @@ describe('applyMessage', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'USE shop', start: 0, end: 8 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'USE shop', start: 0, end: 8 }],
     })
     applyMessage(state, {
       type: 'done',
@@ -256,8 +257,8 @@ describe('applyMessage', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'a', start: 0, end: 1 },
-        { query: 1, tab: 0, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     state.tabs[1]!.pinned = true
@@ -274,7 +275,7 @@ describe('applyMessage', () => {
     // number in the old batch.
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 1, tab: 0, sql: 'c', start: 0, end: 1 }],
+      queries: [{ query: 1, tab: 0, ordinal: 2, sql: 'c', start: 0, end: 1 }],
     })
     applyMessage(state, { type: 'started', query: 1 }, 1000)
     expect(state.tabs.map((tab) => [tab.sql, tab.startedAt])).toEqual([
@@ -289,7 +290,7 @@ describe('applyMessage', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     const id = state.tabs[0]!.id
     expect(removeTab(state, id)?.sql).toBe('a')
@@ -305,8 +306,8 @@ describe('tabProgress', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'a', start: 0, end: 1 },
-        { query: 1, tab: 0, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     const [first, second] = state.tabs
@@ -391,7 +392,7 @@ describe('batchProgress', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     applyMessage(state, done(0))
     applyMessage(state, { type: 'batch_done' })
@@ -407,8 +408,8 @@ describe('batchProgress', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'a', start: 0, end: 1 },
-        { query: 1, tab: 0, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     // Both wait: a share of 0 each.
@@ -430,7 +431,7 @@ describe('batchProgress', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     applyMessage(state, { type: 'started', query: 0 }, 1000)
     expect(batchProgress(state)).toEqual({ progress: 'executing', fraction: null })
@@ -442,8 +443,8 @@ describe('batchProgress', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'a', start: 0, end: 1 },
-        { query: 1, tab: 0, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     applyMessage(state, done(0))
@@ -453,7 +454,7 @@ describe('batchProgress', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     applyMessage(state, done(0))
     // Only the last batch counts.
@@ -470,7 +471,7 @@ describe('stop of a query', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     applyMessage(state, { type: 'started', query: 0 }, 1000)
     applyMessage(state, {
@@ -524,6 +525,7 @@ describe('stop of a query', () => {
       {
         id: 3,
         query: 0,
+        ordinal: 1,
         sql: 'a',
         name: '',
         pinned: false,
@@ -558,8 +560,8 @@ describe('durations', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 0, sql: 'a', start: 0, end: 1 },
-        { query: 1, tab: 0, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     const tab = state.tabs[0]!
@@ -613,7 +615,7 @@ describe('durations', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     const tab = state.tabs[0]!
     expect(tabFraction(tab)).toBe(0)
@@ -644,7 +646,7 @@ describe('durations', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
     })
     const tab = state.tabs[0]!
     applyMessage(state, { type: 'started', query: 0 })
@@ -695,7 +697,7 @@ describe('durations', () => {
     startBatch(state)
     applyMessage(
       state,
-      { type: 'batch', queries: [{ query: 0, tab: 0, sql: 'a', start: 0, end: 1 }] },
+      { type: 'batch', queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }] },
       0,
       50,
     )
@@ -818,8 +820,8 @@ describe('a batch', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 5, sql: 'a', start: 0, end: 1, pivot: PIVOT },
-        { query: 1, tab: 6, sql: 'b', start: 2, end: 3 },
+        { query: 0, tab: 5, ordinal: 1, sql: 'a', start: 0, end: 1, pivot: PIVOT },
+        { query: 1, tab: 6, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     expect(state.tabs.map((tab) => tab.pivot)).toEqual([PIVOT, NO_PIVOT])
@@ -832,6 +834,7 @@ describe('savedTab', () => {
       {
         id: 42,
         query: 1,
+        ordinal: 2,
         sql: 'SELECT x FROM t',
         name: 'Gardé',
         pinned: true,
@@ -882,6 +885,7 @@ describe('resume', () => {
         {
           id: 7,
           query: 0,
+          ordinal: 1,
           sql: 'SELECT 1',
           name: 'Mon onglet',
           pinned: false,
@@ -938,6 +942,7 @@ describe('resume', () => {
           {
             query: 0,
             tab: 7,
+            ordinal: 1,
             sql: 'SELECT x FROM t',
             result: running,
             resumed_rows: 1,
@@ -948,6 +953,7 @@ describe('resume', () => {
           {
             query: 1,
             tab: 8,
+            ordinal: 2,
             sql: 'SELECT 2',
             result: { ...running, columns: null, started: false, row_count: 0 },
             resumed_rows: 0,
@@ -1010,6 +1016,7 @@ describe('resume', () => {
         {
           query: 0,
           tab: 7,
+          ordinal: 1,
           sql: 'SELECT x FROM t',
           result: ended,
           resumed_rows: 3,
@@ -1074,8 +1081,8 @@ function stateWithResult() {
   applyMessage(state, {
     type: 'batch',
     queries: [
-      { query: 0, tab: 7, sql: 'SELECT 1', start: 0, end: 8 },
-      { query: 1, tab: 8, sql: 'SELECT x FROM t', start: 9, end: 24 },
+      { query: 0, tab: 7, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 },
+      { query: 1, tab: 8, ordinal: 2, sql: 'SELECT x FROM t', start: 9, end: 24 },
     ],
   })
   for (const query of [0, 1]) {
@@ -1086,6 +1093,49 @@ function stateWithResult() {
   applyMessage(state, { type: 'batch_done' })
   return { state, tab: state.tabs[1]! }
 }
+
+describe('numbers of the tabs', () => {
+  it('takes the number of each new tab from the server, and keeps it on resuming', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [
+        { query: 0, tab: 7, ordinal: 4, sql: 'a', start: 0, end: 1 },
+        { query: 1, tab: 8, ordinal: 5, sql: 'b', start: 2, end: 3 },
+      ],
+    })
+    expect(state.tabs.map((tab) => resultLabel(tab.number))).toEqual([
+      'Résultat No 4',
+      'Résultat No 5',
+    ])
+
+    // A page reloaded during the batch: the tab gets its number from the server.
+    const resumed = initialState()
+    applyMessage(resumed, {
+      type: 'resume',
+      running: true,
+      queries: [
+        {
+          query: 1,
+          tab: 8,
+          ordinal: 5,
+          sql: 'b',
+          result: { ...saved(8, 0, 0).result, done: false },
+          resumed_rows: 0,
+          started_us_ago: null,
+          columns_us_ago: null,
+          refresh: false,
+        },
+      ],
+    })
+    expect(resumed.tabs.map((tab) => tab.number)).toEqual([5])
+  })
+
+  it('numbers a saved tab with its saved number', () => {
+    expect(savedTab({ ...saved(3, 0, 0), query: 0, ordinal: 12 }, []).number).toBe(12)
+  })
+})
 
 describe('refresh', () => {
   it('runs the query again in its tab, the other tabs and its number kept', () => {
@@ -1102,7 +1152,7 @@ describe('refresh', () => {
 
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 8, sql: 'SELECT x FROM t', start: 0, end: 15 }],
+      queries: [{ query: 0, tab: 8, ordinal: 0, sql: 'SELECT x FROM t', start: 0, end: 15 }],
     })
     expect(state.tabs.map((item) => item.id)).toEqual([7, 8])
     applyMessage(state, columns(0, 2000))
@@ -1112,7 +1162,7 @@ describe('refresh', () => {
 
     expect(tab.result?.rows).toEqual([['new']])
     expect(tab.result?.executedAt).toBe(2000)
-    expect([tab.previous, tab.number]).toEqual([null, 1])
+    expect([tab.previous, tab.number]).toEqual([null, 2])
     expect(refreshState(state, tab)).toBe('idle')
   })
 
@@ -1148,7 +1198,7 @@ describe('refresh', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 9, sql: 'SELECT 1', start: 0, end: 8 }],
+      queries: [{ query: 0, tab: 9, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 }],
     })
     const running = state.tabs[0]!
     expect(refreshState(state, running)).toBe('unavailable')
@@ -1183,6 +1233,7 @@ describe('refresh', () => {
         {
           query: 0,
           tab: 8,
+          ordinal: 1,
           sql: 'SELECT x FROM t',
           result: running,
           resumed_rows: 0,
@@ -1193,7 +1244,7 @@ describe('refresh', () => {
       ],
     })
     const resumed = state.tabs[1]!
-    expect([resumed.id, resumed.number, resumed.result]).toEqual([8, 1, null])
+    expect([resumed.id, resumed.number, resumed.result]).toEqual([8, 2, null])
     expect(resumed.previous?.result?.rows).toEqual(tab.result?.rows)
 
     applyMessage(state, failed(0, { code: 'query_interrupted' }))
@@ -1240,6 +1291,7 @@ function saved(id: number, rows: number, chunks: number): ResultTab {
   return {
     id,
     query: 0,
+    ordinal: 1,
     sql: `SELECT ${id}`,
     name: '',
     pinned: false,
@@ -1328,6 +1380,7 @@ describe('saved tabs read in the background', () => {
         {
           query: 0,
           tab: 4,
+          ordinal: 1,
           sql: 'SELECT 4',
           result: saved(4, 3, 2).result,
           resumed_rows: 3,
@@ -1552,7 +1605,7 @@ describe('schemaChangeSettled', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'q', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'q', start: 0, end: 1 }],
     })
     applyMessage(state, { ...done(0), verb } as ServerMessage)
   }
@@ -1590,7 +1643,7 @@ describe('schemaChangeSettled', () => {
     startBatch(state)
     applyMessage(state, {
       type: 'batch',
-      queries: [{ query: 0, tab: 0, sql: 'q', start: 0, end: 1 }],
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'q', start: 0, end: 1 }],
     })
     applyMessage(state, failed(0, { code: 'no_query' }))
     applyMessage(state, { type: 'batch_done' })

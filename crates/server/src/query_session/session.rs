@@ -519,6 +519,7 @@ impl Session<'_> {
             .map(|(query, statement)| BatchQuery {
                 query,
                 tab: request.tab.unwrap_or(0),
+                ordinal: 0,
                 sql: statement.sql.clone(),
                 start: statement.start,
                 end: statement.end,

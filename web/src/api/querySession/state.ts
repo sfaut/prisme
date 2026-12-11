@@ -213,8 +213,9 @@ export interface QueryTab {
    */
   query: number
   /**
-   * Number of the query in the batch that created the tab, shown in its
-   * label: a refresh keeps it.
+   * Number of the tab in its default label ("Résultat No 3"), from 1, given
+   * by the server when the batch creates the tab: the largest number among
+   * the tabs open before, plus 1. A refresh keeps it.
    */
   number: number
   /**

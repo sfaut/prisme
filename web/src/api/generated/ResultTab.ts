@@ -16,6 +16,10 @@ export type ResultTab = {
    */
   query: number;
   /**
+   * Number of the tab in its default label ("Résultat No 3"), from 1.
+   */
+  ordinal: number;
+  /**
    * Text of the query.
    */
   sql: string;
