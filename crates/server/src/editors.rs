@@ -55,7 +55,7 @@ use crate::editor_display::EditorDisplay;
 use crate::error_detail::{ErrorDetail, Field};
 use crate::grid_display::GridDisplay;
 use crate::query_session::LimitReport;
-use crate::settings::EDITOR_MAX_MEBIBYTES;
+use crate::settings::{EDITOR_MAX_MEGABYTES, MEGABYTE};
 use crate::tab_pivot::{ReplacedTab, TabPivot, carry_over};
 
 /// Maximum length of the name of an editor or a result tab, in characters.
@@ -65,11 +65,12 @@ const NAME_MAX_LENGTH: usize = 100;
 const DEFAULT_NAME: &str = "Nouvel éditeur";
 
 /// Largest body of `PUT /api/editors/{id}`, in bytes: the largest text of
-/// the settings (`EDITOR_MAX_MEBIBYTES`), twice for its escaping in JSON
-/// (`"`, the backslash and the line ends take two bytes), plus 1 MiB for the rest. The
-/// default limit of axum, 2 MiB, refused a text of about 1.9 MiB. The
-/// setting of the user is checked on the text itself (`check_text_size`).
-const UPDATE_BODY_MAX_BYTES: usize = (2 * (*EDITOR_MAX_MEBIBYTES.end() as usize) + 1) << 20;
+/// the settings (`EDITOR_MAX_MEGABYTES`), twice for its escaping in JSON
+/// (`"`, the backslash and the line ends take two bytes), plus 1 MB for the
+/// rest: 101 MB. The default limit of axum, 2,097,152 bytes, refused a text
+/// of about 1.9 MB. The setting of the user is checked on the text itself
+/// (`check_text_size`).
+const UPDATE_BODY_MAX_BYTES: usize = (2 * (*EDITOR_MAX_MEGABYTES.end() as usize) + 1) * MEGABYTE;
 
 /// Current instant, in the format of the internal database's date columns.
 pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
@@ -524,7 +525,7 @@ pub(crate) fn create(
 /// # Errors
 ///
 /// `EditorsError::Invalid` with `ErrorDetail::EditorTextTooLarge` for a text
-/// larger than the setting of the user (`editor_max_mebibytes`), with
+/// larger than the setting of the user (`editor_max_megabytes`), with
 /// `ErrorDetail::FieldLength` for a name too long.
 pub(crate) fn update(
     db: &Connection,
@@ -553,15 +554,15 @@ pub(crate) fn update(
 /// Checks that the text of an editor stays within the largest text of the
 /// settings of user `user_id`, in bytes of UTF-8.
 fn check_text_size(db: &Connection, user_id: i64, sql: &str) -> Result<(), EditorsError> {
-    let max_mebibytes: u32 = db.query_row(
-        "SELECT editor_max_mebibytes FROM users WHERE id = ?1",
+    let max_megabytes: u32 = db.query_row(
+        "SELECT editor_max_megabytes FROM users WHERE id = ?1",
         params![user_id],
         |row| row.get(0),
     )?;
-    if sql.len() > (max_mebibytes as usize) << 20 {
+    if sql.len() > max_megabytes as usize * MEGABYTE {
         return Err(EditorsError::Invalid(ErrorDetail::EditorTextTooLarge {
             bytes: u32::try_from(sql.len()).unwrap_or(u32::MAX),
-            max_mebibytes,
+            max_megabytes,
         }));
     }
     Ok(())

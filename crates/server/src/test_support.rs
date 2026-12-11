@@ -94,7 +94,7 @@ pub(crate) fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[Wr
         closed_editors_retention_days: current.closed_editors_retention_days,
         indent_size: current.indent_size,
         editor_save_ms: current.editor_save_ms,
-        editor_max_mebibytes: current.editor_max_mebibytes,
+        editor_max_megabytes: current.editor_max_megabytes,
         concat_max_bytes: current.concat_max_bytes,
         pivot_refresh_ms: current.pivot_refresh_ms,
         remote_connect_timeout_seconds: current.remote_connect_timeout_seconds,

@@ -42,8 +42,8 @@ export const UNREACHABLE = 'Serveur Prisme injoignable : vérifiez qu’il est l
 /**
  * Largest body of a request kept alive (`keepalive`), in bytes: browsers
  * refuse a larger one before sending it, with the same `TypeError` as a
- * server out of reach (Fetch standard, 64 KiB for all the requests kept
- * alive of a page).
+ * server out of reach (Fetch standard, 65,536 bytes for all the requests
+ * kept alive of a page).
  */
 export const KEEPALIVE_MAX_BYTES = 65_536
 

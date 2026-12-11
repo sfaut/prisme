@@ -53,8 +53,8 @@ pub(crate) enum Field {
     /// Delay between the last change of the text of an SQL editor and its
     /// save, in milliseconds.
     EditorSaveMs,
-    /// Largest text of an SQL editor that is saved, in mebibytes.
-    EditorMaxMebibytes,
+    /// Largest text of an SQL editor that is saved, in megabytes.
+    EditorMaxMegabytes,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes.
     ConcatMaxBytes,
     /// Shortest delay between two computations of the Pivoteur during the
@@ -129,13 +129,13 @@ pub(crate) enum ErrorDetail {
         max: u32,
     },
     /// Text of an SQL editor larger than the setting allows
-    /// (`editor_max_mebibytes`): it is not saved.
-    #[error("sql: {bytes} bytes, above the limit of {max_mebibytes} MiB set in the settings")]
+    /// (`editor_max_megabytes`): it is not saved.
+    #[error("sql: {bytes} bytes, above the limit of {max_megabytes} MB set in the settings")]
     EditorTextTooLarge {
         /// Bytes of the text received, in UTF-8.
         bytes: u32,
-        /// Largest text saved, in mebibytes.
-        max_mebibytes: u32,
+        /// Largest text saved, in megabytes.
+        max_megabytes: u32,
     },
     /// Row limit outside the list of choices.
     #[error("row_limit: {value} is not allowed, possible choices: {choices:?}")]

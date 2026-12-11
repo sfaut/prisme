@@ -62,10 +62,10 @@
 //! database of `SELECT DATABASE()`, `[]` if none): that of the saved
 //! connection at first, then the one chosen by `USE`.
 //!
-//! A message of the client holds 64 MiB at most, in a single frame
+//! A message of the client holds 64 MB at most, in a single frame
 //! (`MESSAGE_MAX_BYTES`): a browser sends a message in one frame, and the
-//! frames of `tungstenite` hold 16 MiB by default, which would close the
-//! session on the run of a larger text.
+//! frames of `tungstenite` hold 16,777,216 bytes by default, which would
+//! close the session on the run of a larger text.
 //!
 //! The row limit follows `docs/V1.md`, section 2.3: the request's
 //! `row_limit`, otherwise the user's setting. Until the write switches exist,
@@ -108,9 +108,9 @@ pub(crate) use shared::Shared;
 
 /// Largest message of a session, and largest frame, in bytes: the run
 /// request of an editor's whole text, whose largest saved text
-/// (`settings::EDITOR_MAX_MEBIBYTES`, 50 MiB) it holds with room for its
+/// (`settings::EDITOR_MAX_MEGABYTES`, 50 MB) it holds with room for its
 /// escaping in JSON.
-pub(crate) const MESSAGE_MAX_BYTES: usize = 64 << 20;
+pub(crate) const MESSAGE_MAX_BYTES: usize = 64 * crate::settings::MEGABYTE;
 
 /// WebSocket of a session, its messages and frames up to
 /// `MESSAGE_MAX_BYTES`.

@@ -19,7 +19,8 @@
 //! `migrations/0044_users_closed_editors_retention.sql`,
 //! `migrations/0054_users_time_zone.sql`,
 //! `migrations/0056_users_editor_save_ms.sql` and
-//! `migrations/0059_users_editor_max_mebibytes.sql`), the allowed writes in the
+//! `migrations/0059_users_editor_max_mebibytes.sql`, renamed by
+//! `migrations/0060_users_editor_max_megabytes.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -50,12 +51,15 @@ pub(crate) const INDENT_SIZE: std::ops::RangeInclusive<u8> = 1..=8;
 /// checks the same.
 pub(crate) const EDITOR_SAVE_MS: std::ops::RangeInclusive<u32> = 100..=10_000;
 
-/// Bounds of the largest text of an SQL editor that is saved, in mebibytes
-/// of UTF-8: up to 50 MiB, so that a text saved can still run, its run
-/// request staying under the largest message of a session
-/// (`query_session::MESSAGE_MAX_BYTES`, 64 MiB). The database checks the
+/// Bounds of the largest text of an SQL editor that is saved, in megabytes
+/// (10^6 bytes) of UTF-8: up to 50 MB, so that a text saved can still run,
+/// its run request staying under the largest message of a session
+/// (`query_session::MESSAGE_MAX_BYTES`, 64 MB). The database checks the
 /// same.
-pub(crate) const EDITOR_MAX_MEBIBYTES: std::ops::RangeInclusive<u32> = 1..=50;
+pub(crate) const EDITOR_MAX_MEGABYTES: std::ops::RangeInclusive<u32> = 1..=50;
+
+/// A megabyte, in bytes: the sizes shown to the user are in units of the SI.
+pub(crate) const MEGABYTE: usize = 1_000_000;
 
 /// Bounds of the longest text of a `GROUP_CONCAT`, in bytes: from room for a
 /// few values to the default `group_concat_max_len` of MariaDB (1 MiB). The
@@ -117,9 +121,9 @@ pub(crate) struct Settings {
     /// Delay between the last change of the text of an SQL editor and its
     /// save, in milliseconds, 1000 by default.
     pub editor_save_ms: u32,
-    /// Largest text of an SQL editor that is saved, in mebibytes of UTF-8,
+    /// Largest text of an SQL editor that is saved, in megabytes of UTF-8,
     /// 10 by default.
-    pub editor_max_mebibytes: u32,
+    pub editor_max_megabytes: u32,
     /// Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes of UTF-8,
     /// 1000 by default.
     pub concat_max_bytes: u32,
@@ -184,9 +188,9 @@ pub(crate) struct SettingsUpdate {
     /// New delay before the save of the text of an SQL editor, in
     /// milliseconds (`EDITOR_SAVE_MS`).
     pub editor_save_ms: u32,
-    /// New largest text of an SQL editor that is saved, in mebibytes
-    /// (`EDITOR_MAX_MEBIBYTES`).
-    pub editor_max_mebibytes: u32,
+    /// New largest text of an SQL editor that is saved, in megabytes
+    /// (`EDITOR_MAX_MEGABYTES`).
+    pub editor_max_megabytes: u32,
     /// New longest text of a `GROUP_CONCAT`, in bytes (`CONCAT_MAX_BYTES`).
     pub concat_max_bytes: u32,
     /// New shortest delay between two computations of the Pivoteur during the
@@ -231,8 +235,8 @@ pub(crate) enum SettingsError {
     EditorSaveMsOutOfRange,
 
     /// Largest text of an SQL editor out of its bounds.
-    #[error("editor_max_mebibytes: between {min} and {max} mebibytes", min = EDITOR_MAX_MEBIBYTES.start(), max = EDITOR_MAX_MEBIBYTES.end())]
-    EditorMaxMebibytesOutOfRange,
+    #[error("editor_max_megabytes: between {min} and {max} megabytes", min = EDITOR_MAX_MEGABYTES.start(), max = EDITOR_MAX_MEGABYTES.end())]
+    EditorMaxMegabytesOutOfRange,
 
     /// Longest text of a `GROUP_CONCAT` out of its bounds.
     #[error("concat_max_bytes: between {min} and {max} bytes", min = CONCAT_MAX_BYTES.start(), max = CONCAT_MAX_BYTES.end())]
@@ -286,10 +290,10 @@ impl SettingsError {
                 min: *EDITOR_SAVE_MS.start(),
                 max: *EDITOR_SAVE_MS.end(),
             },
-            Self::EditorMaxMebibytesOutOfRange => ErrorDetail::FieldRange {
-                field: Field::EditorMaxMebibytes,
-                min: *EDITOR_MAX_MEBIBYTES.start(),
-                max: *EDITOR_MAX_MEBIBYTES.end(),
+            Self::EditorMaxMegabytesOutOfRange => ErrorDetail::FieldRange {
+                field: Field::EditorMaxMegabytes,
+                min: *EDITOR_MAX_MEGABYTES.start(),
+                max: *EDITOR_MAX_MEGABYTES.end(),
             },
             Self::ConcatMaxBytesOutOfRange => ErrorDetail::FieldRange {
                 field: Field::ConcatMaxBytes,
@@ -334,8 +338,8 @@ pub(crate) fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
 /// is out of `RETENTION_DAYS`, `SettingsError::IndentSizeOutOfRange` if the
 /// indentation is out of `INDENT_SIZE`, `SettingsError::EditorSaveMsOutOfRange`
 /// if the delay before the save of the text is out of `EDITOR_SAVE_MS`,
-/// `SettingsError::EditorMaxMebibytesOutOfRange` if the largest text is out
-/// of `EDITOR_MAX_MEBIBYTES`,
+/// `SettingsError::EditorMaxMegabytesOutOfRange` if the largest text is out
+/// of `EDITOR_MAX_MEGABYTES`,
 /// `SettingsError::ConcatMaxBytesOutOfRange`
 /// if the longest text is out of `CONCAT_MAX_BYTES`,
 /// `SettingsError::PivotRefreshMsOutOfRange` if the delay is out of
@@ -361,8 +365,8 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
     if !EDITOR_SAVE_MS.contains(&update.editor_save_ms) {
         return Err(SettingsError::EditorSaveMsOutOfRange);
     }
-    if !EDITOR_MAX_MEBIBYTES.contains(&update.editor_max_mebibytes) {
-        return Err(SettingsError::EditorMaxMebibytesOutOfRange);
+    if !EDITOR_MAX_MEGABYTES.contains(&update.editor_max_megabytes) {
+        return Err(SettingsError::EditorMaxMegabytesOutOfRange);
     }
     if !is_time_zone_name(&update.time_zone) {
         return Err(SettingsError::InvalidTimeZone(update.time_zone.clone()));
@@ -427,7 +431,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
                 remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
-                editor_max_mebibytes
+                editor_max_megabytes
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -442,7 +446,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 closed_editors_retention_days: row.get(11)?,
                 indent_size: row.get(4)?,
                 editor_save_ms: row.get(14)?,
-                editor_max_mebibytes: row.get(15)?,
+                editor_max_megabytes: row.get(15)?,
                 concat_max_bytes: row.get(5)?,
                 pivot_refresh_ms: row.get(6)?,
                 remote_connect_timeout_seconds: row.get(7)?,
@@ -515,7 +519,7 @@ pub(crate) fn update(
                 remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
-                editor_max_mebibytes = ?16
+                editor_max_megabytes = ?16
          WHERE id = ?17",
         params![
             update.row_limit,
@@ -533,7 +537,7 @@ pub(crate) fn update(
             update.time_zone,
             update.zoned_text.key(),
             update.editor_save_ms,
-            update.editor_max_mebibytes,
+            update.editor_max_megabytes,
             user_id
         ],
     )?;
@@ -598,7 +602,7 @@ mod tests {
             closed_editors_retention_days: 1,
             indent_size: 4,
             editor_save_ms: 1000,
-            editor_max_mebibytes: 10,
+            editor_max_megabytes: 10,
             concat_max_bytes: 1000,
             pivot_refresh_ms: 1000,
             remote_connect_timeout_seconds: 10,
@@ -900,43 +904,43 @@ mod tests {
     }
 
     #[test]
-    fn editor_max_mebibytes_is_10_by_default_and_stays_in_its_bounds() {
+    fn editor_max_megabytes_is_10_by_default_and_stays_in_its_bounds() {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "a@example.com").unwrap();
-        assert_eq!(load(&db, user_id).unwrap().editor_max_mebibytes, 10);
+        assert_eq!(load(&db, user_id).unwrap().editor_max_megabytes, 10);
 
         let mut changed = update_of(1_000);
-        for mebibytes in [1, 25, 50] {
-            changed.editor_max_mebibytes = mebibytes;
+        for megabytes in [1, 25, 50] {
+            changed.editor_max_megabytes = megabytes;
             assert_eq!(
-                update(&db, user_id, &changed).unwrap().editor_max_mebibytes,
-                mebibytes
+                update(&db, user_id, &changed).unwrap().editor_max_megabytes,
+                megabytes
             );
         }
 
-        for mebibytes in [0, 51] {
-            changed.editor_max_mebibytes = mebibytes;
+        for megabytes in [0, 51] {
+            changed.editor_max_megabytes = megabytes;
             let refused = update(&db, user_id, &changed).unwrap_err();
             assert!(matches!(
                 refused,
-                SettingsError::EditorMaxMebibytesOutOfRange
+                SettingsError::EditorMaxMegabytesOutOfRange
             ));
             assert_eq!(
                 refused.detail(),
                 ErrorDetail::FieldRange {
-                    field: Field::EditorMaxMebibytes,
+                    field: Field::EditorMaxMegabytes,
                     min: 1,
                     max: 50
                 }
             );
         }
-        assert_eq!(load(&db, user_id).unwrap().editor_max_mebibytes, 50);
+        assert_eq!(load(&db, user_id).unwrap().editor_max_megabytes, 50);
 
         // The database refuses the same bounds.
-        for mebibytes in [0, 51] {
+        for megabytes in [0, 51] {
             let refused = db.execute(
-                "UPDATE users SET editor_max_mebibytes = ?1",
-                params![mebibytes],
+                "UPDATE users SET editor_max_megabytes = ?1",
+                params![megabytes],
             );
             assert!(refused.is_err());
         }

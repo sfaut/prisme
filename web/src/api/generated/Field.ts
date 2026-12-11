@@ -18,7 +18,7 @@ export type Field =
   | "closed_editors_retention_days"
   | "indent_size"
   | "editor_save_ms"
-  | "editor_max_mebibytes"
+  | "editor_max_megabytes"
   | "concat_max_bytes"
   | "pivot_refresh_ms"
   | "remote_connect_timeout_seconds"

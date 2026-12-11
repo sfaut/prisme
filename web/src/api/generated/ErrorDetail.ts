@@ -55,9 +55,9 @@ export type ErrorDetail =
      */
     bytes: number;
     /**
-     * Largest text saved, in mebibytes.
+     * Largest text saved, in megabytes.
      */
-    max_mebibytes: number;
+    max_megabytes: number;
   }
   | {
     "code": "row_limit_not_allowed";
