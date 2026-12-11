@@ -154,7 +154,7 @@ async function send<T>(
 /**
  * Turns an error response into an `ApiError`: the message written from the
  * server's detail, or, for an answer that is not Prisme's JSON, its status
- * and its text, quoted.
+ * and its text, quoted; a body too large for the route (413) says so.
  *
  * @param response Response whose status is an error.
  */
@@ -164,7 +164,10 @@ export async function toApiError(response: Response): Promise<ApiError> {
   if (detail !== null) {
     return new ApiError(response.status, describe(detail), detail)
   }
-  const refusal = `Le serveur Prisme a refusé la requête (statut ${response.status})`
+  const refusal =
+    response.status === 413
+      ? 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
+      : `Le serveur Prisme a refusé la requête (statut ${response.status})`
   const message = text.trim() === '' ? `${refusal}.` : quoted(refusal, text.trim())
   return new ApiError(response.status, message)
 }

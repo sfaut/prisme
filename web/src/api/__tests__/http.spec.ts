@@ -57,6 +57,13 @@ describe('request', () => {
     expect(fake.mock.calls[1]![1].keepalive).toBe(false)
   })
 
+  it('tells a body too large for the server, refused by its HTTP layer', async () => {
+    mockFetch(413, 'Failed to buffer the request body: length limit exceeded')
+    await expect(request('PUT', '/api/editors/1', {})).rejects.toThrow(
+      'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413) :\n\nFailed to buffer the request body: length limit exceeded',
+    )
+  })
+
   it('throws an ApiError with the message written from the detail of the server', async () => {
     mockFetch(
       409,
