@@ -92,6 +92,15 @@ Others:
 30. **Data explorer**: `jsonb`, `json`, arrays and composites open in the explorer, as the structures of DuckDB.
 31. **Contract suite and comparison**: PostgreSQL enters the contract suite (step 4); it is measured already by `bench/sql/cases.mjs` (18.6). The translation between dialects stays paused.
 
+Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 8), to validate with the maintainer:
+
+32. **`money`** is written in the currency of `lc_monetary` (`$12.34`): a text, not a decimal number. It goes to the family `Text`, written as PostgreSQL writes it; amends decision 16.
+33. **Read-only**: a read-only transaction refuses `CREATE TEMPORARY TABLE` too, and `nextval()`; decision 23 loses "temporary tables stay writable". `BEGIN READ WRITE`, `SET default_transaction_read_only = off` and `set_config(...)` lift the mode without an error, hence their refusal by the classification (decision 23).
+34. **Transaction state**: the fallback of decision 4 works on every version measured: `SELECT now() <> statement_timestamp()` answers `t` in a transaction, `f` outside, and fails with 25P02 in a failed transaction.
+35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box.
+36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor.
+37. **Booleans** are written `t` and `f` by PostgreSQL, `true` and `false` by DuckDB: whether Prisme shows them as each engine writes them, or the same for every engine, is an open point.
+
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
 ## Contracts
@@ -211,3 +220,4 @@ Each one proposed and validated on its own before it starts.
 - Simple or extended protocol (step 0, decision 3).
 - Transaction state: change upstream or query (step 0, decision 4).
 - Oldest supported version: 15, or older (step 0, decision 1).
+- Text of the booleans, `t` / `f` or the same for every engine (decision 37).
