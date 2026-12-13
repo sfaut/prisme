@@ -1,5 +1,5 @@
 {
-  "comment": "Reference of the CTE export, read by the tests of the TypeScript serialiser (web/src/components/__tests__/cte.spec.ts), which must write each expected-*.sql file byte for byte, and by the tests on real servers (crates/connectors/tests/cte.rs), which run each file and must read back the same names and cells, with the families of read_back. Cells are text, null for NULL, as the connector gives them; families are those of the source columns (TypeFamily). A date whose month or day is zero is a string for MySQL: its column reads back as text there. Bits and years read back as bytes and integers, MySQL JSON as JSON, MariaDB JSON as text.",
+  "comment": "Reference of the CTE export, read by the tests of the TypeScript serialiser (web/src/components/__tests__/cte.spec.ts), which must write each expected-*.sql file byte for byte, and by the tests on real servers (crates/connectors/tests/cte.rs), which run each file and must read back the same names and cells, with the families of read_back. Cells are text, null for NULL, as the connector gives them; families are those of the source columns (TypeFamily). A date whose month or day is zero is a string for MySQL: its column reads back as text there. Bits and years read back as bytes and integers, MySQL JSON as JSON, MariaDB JSON as text; read_back_cells gives the cells of a column that reads back in another form (bits as bytes, in hexadecimal).",
   "reserved": ["SELECT"],
   "columns": [
     "id",
@@ -71,6 +71,9 @@
       "integer"
     ]
   },
+  "read_back_cells": {
+    "drapeau": ["0x05", "0x00", "0x0100", null]
+  },
   "rows": [
     [
       "1",
@@ -85,7 +88,7 @@
       "",
       "{\"a\": \"x\\ny\"}",
       "0xFF001A",
-      "\u0005",
+      "000000101",
       "M",
       "2026"
     ],
@@ -101,8 +104,8 @@
       "a\\b \\n",
       null,
       "[1, 2]",
-      "abc",
-      "\u0000",
+      "0x616263",
+      "000000000",
       "F",
       "1901"
     ],
@@ -118,8 +121,8 @@
       "ligne 1\r\nligne 2\ttab",
       " espace ",
       "{\"b\": null}",
-      "",
-      "0xFF",
+      "0x",
+      "100000000",
       "M",
       null
     ],

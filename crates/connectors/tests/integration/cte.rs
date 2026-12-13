@@ -12,6 +12,7 @@
 //! `cargo test -p prisme-connectors --test integration cte:: --
 //! --include-ignored`.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use prisme_connectors::api::{
@@ -26,13 +27,33 @@ use prisme_connectors::sqlite::MAIN_SCHEMA;
 use prisme_connectors::test_servers;
 use serde::Deserialize;
 
-/// Input of the reference files: names and rows of a result, and the types
-/// each dialect reads back.
+/// Input of the reference files: names and rows of a result, the types
+/// each dialect reads back, and the cells of the columns that read back in
+/// another form, by name (bits as bytes).
 #[derive(Deserialize)]
 struct Reference {
     columns: Vec<String>,
     rows: Vec<Vec<Cell>>,
     read_back: ReadBack,
+    read_back_cells: BTreeMap<String, Vec<Cell>>,
+}
+
+impl Reference {
+    /// Rows a CTE of the reference gives back.
+    fn read_back_rows(&self) -> Vec<Vec<Cell>> {
+        let mut rows = self.rows.clone();
+        for (name, cells) in &self.read_back_cells {
+            let column = self
+                .columns
+                .iter()
+                .position(|column| column == name)
+                .unwrap();
+            for (row, cell) in rows.iter_mut().zip(cells) {
+                row[column] = cell.clone();
+            }
+        }
+        rows
+    }
 }
 
 /// Families of the columns read back from the CTE, per dialect.
@@ -81,7 +102,7 @@ async fn reads_back(
     let (names, read, rows) = result(session, &query(file)).await;
     assert_eq!(names, reference.columns, "{file}");
     assert_eq!(read, families, "{file}");
-    assert_eq!(rows, reference.rows, "{file}");
+    assert_eq!(rows, reference.read_back_rows(), "{file}");
 }
 
 /// Adds the `ANSI_QUOTES` and `NO_BACKSLASH_ESCAPES` modes to the session.
