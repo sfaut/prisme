@@ -3,6 +3,8 @@
 //! `server::CONNECT_TIMEOUT`, its initialisation queries, then the identity
 //! of the server, whose flavor comes from `SELECT VERSION()`.
 
+use std::path::Path;
+
 use futures_util::future::BoxFuture;
 use mysql_async::Conn;
 use mysql_async::OptsBuilder;
@@ -13,8 +15,8 @@ use secrecy::ExposeSecret;
 use super::failure;
 use super::session::{MysqlSession, first_row};
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Driver, Engine, Namespace, NamespaceLevel,
-    OpenOptions, Session, Settings, SourceInfo, Target,
+    Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
+    NamespaceLevel, OpenOptions, Session, Settings, SourceInfo, Target,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
@@ -73,6 +75,16 @@ impl Driver for MysqlDriver {
 
     fn capabilities(&self) -> Capabilities {
         capabilities()
+    }
+
+    fn file_reading(
+        &self,
+        _path: &Path,
+        _format: FileFormat,
+    ) -> Result<Vec<String>, ConnectorError> {
+        Err(ConnectorError::Unsupported(
+            "the reading of a file, on an engine that reads none,",
+        ))
     }
 
     fn probe<'a>(

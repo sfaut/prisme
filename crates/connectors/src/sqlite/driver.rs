@@ -12,6 +12,7 @@ use rusqlite::Connection;
 
 use super::MAIN_SCHEMA;
 use super::databases::{connect, file_name};
+use super::folder_files;
 use super::statistics;
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FileFormat, FilesAccess,
@@ -122,6 +123,10 @@ impl FileEngine for SqliteFiles {
 
     fn dialect_options() -> DialectOptions {
         DIALECT_OPTIONS
+    }
+
+    fn file_reading(path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError> {
+        folder_files::file_reading(path, format)
     }
 
     /// SQLite keeps no time zone: only the mode counts.

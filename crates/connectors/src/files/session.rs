@@ -66,6 +66,10 @@ impl<E: FileEngine> Driver for FilesDriver<E> {
         E::namespace(target)
     }
 
+    fn file_reading(&self, path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError> {
+        E::file_reading(path, format)
+    }
+
     /// Reserves the file (`create_new`), then lets the engine make it a
     /// database; a failure removes it.
     fn create<'a>(&'a self, location: &'a Location) -> BoxFuture<'a, Result<(), LocationError>> {

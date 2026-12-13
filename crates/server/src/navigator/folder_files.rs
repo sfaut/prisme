@@ -9,7 +9,8 @@
 //!   by a session: listing a folder opens none;
 //! - `GET /api/connections/{id}/files/folder?path=`: the subfolders of a
 //!   folder, then the files its engine reads (`FilesRules::format_of`),
-//!   each with its size and its format;
+//!   each with its size, its format and the statements that read it
+//!   (`Driver::file_reading`);
 //! - `GET /api/connections/{id}/files/columns?path=`: the columns of a file,
 //!   read by its engine (`FileReader`).
 //!
@@ -26,7 +27,7 @@ use axum::extract::{Path, Query, State};
 use axum::routing::get;
 use axum::{Json, Router};
 use prisme_connectors::api::Reach;
-use prisme_connectors::api::{FileFormat, FilesRules, Session, Settings, Target};
+use prisme_connectors::api::{Driver, FileFormat, FilesRules, Session, Settings, Target};
 use prisme_connectors::catalog::ColumnInfo;
 use prisme_connectors::drivers;
 use serde::{Deserialize, Serialize};
@@ -82,6 +83,10 @@ pub(super) enum FolderEntry {
         size: u64,
         /// Its format, by the extension of its name.
         format: FileFormat,
+        /// Statements that read it, appended by the navigator to its editor
+        /// (`Driver::file_reading`); none for a database, attached rather
+        /// than read.
+        reading: Vec<String>,
     },
 }
 
@@ -213,8 +218,9 @@ async fn folder(
     let Prepared { target, .. } = prepare(&state, user.id, id, query.editor).await?;
     check_reached(&target, &query.path)?;
     let rules = rules_of(&target).ok_or(ApiError::NotFound)?;
+    let driver = drivers::of(target.engine);
     let path = query.path;
-    let listed = tokio::task::spawn_blocking(move || list(&path, &rules))
+    let listed = tokio::task::spawn_blocking(move || list(&path, &rules, driver))
         .await
         .map_err(|_| ApiError::Internal)?;
     Ok(Json(listed?))
@@ -253,13 +259,19 @@ async fn columns(
 }
 
 /// Entries of the folder at `path`: its subfolders, then the files of a
-/// format `rules` read, each group by name, its case ignored. A link is
-/// left out, as an entry whose kind or size cannot be read.
+/// format `rules` read, each with its reading by `driver`, each group by
+/// name, its case ignored. A link is left out, as an entry whose kind or
+/// size cannot be read.
 ///
 /// # Errors
 ///
-/// `FolderUnreadable` if the folder cannot be read.
-fn list(path: &FilePath, rules: &FilesRules) -> Result<Vec<FolderEntry>, ApiError> {
+/// `FolderUnreadable` if the folder cannot be read, and the refusal of the
+/// driver to read a file of a format its rules list.
+fn list(
+    path: &FilePath,
+    rules: &FilesRules,
+    driver: &dyn Driver,
+) -> Result<Vec<FolderEntry>, ApiError> {
     let unreadable = |error: std::io::Error| {
         ApiError::BadRequest(ErrorDetail::FolderUnreadable {
             path: path.to_string_lossy().into_owned(),
@@ -286,11 +298,17 @@ fn list(path: &FilePath, rules: &FilesRules) -> Result<Vec<FolderEntry>, ApiErro
             let Ok(metadata) = entry.metadata() else {
                 continue;
             };
+            let reading = if format == FileFormat::Database {
+                Vec::new()
+            } else {
+                driver.file_reading(&path, format)?
+            };
             entries.push(FolderEntry::File {
                 name,
                 path: path.to_string_lossy().into_owned(),
                 size: metadata.len(),
                 format,
+                reading,
             });
         }
     }
@@ -409,6 +427,7 @@ mod tests {
                     "path": path("main.db"),
                     "size": std::fs::metadata(path("main.db")).unwrap().len(),
                     "format": "database",
+                    "reading": [],
                 },
                 {
                     "kind": "file",
@@ -416,6 +435,13 @@ mod tests {
                     "path": path("ventes.csv"),
                     "size": 19,
                     "format": "csv",
+                    "reading": [
+                        format!(
+                            "CREATE VIRTUAL TABLE IF NOT EXISTS temp.\"ventes\" USING csv(filename = '{}', header = yes)",
+                            path("ventes.csv")
+                        ),
+                        "SELECT ALL * FROM temp.\"ventes\"",
+                    ],
                 },
             ])
         );

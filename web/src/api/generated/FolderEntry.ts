@@ -32,4 +32,10 @@ export type FolderEntry = {
    * Its format, by the extension of its name.
    */
   format: FileFormat;
+  /**
+   * Statements that read it, appended by the navigator to its editor
+   * (`Driver::file_reading`); none for a database, attached rather
+   * than read.
+   */
+  reading: Array<string>;
 };

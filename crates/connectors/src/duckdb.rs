@@ -10,10 +10,13 @@
 //! sessions are those of the family held in files (`files`), each on a
 //! connection of the instance its key shares (`instances`).
 
+use std::path::Path;
+
 use prisme_dialects::classify::WriteKind;
 
-use crate::api::{Capabilities, FileFormat, FilesRules, NamespaceLevel};
+use crate::api::{Capabilities, ConnectorError, FileFormat, FilesRules, NamespaceLevel};
 use crate::catalog::ObjectKind;
+use crate::quoting::literal;
 
 #[cfg(feature = "duckdb")]
 mod catalog;
@@ -51,11 +54,13 @@ pub(crate) use unsupported::DRIVER;
 /// session.
 #[cfg(not(feature = "duckdb"))]
 mod unsupported {
+    use std::path::Path;
+
     use futures_util::future::BoxFuture;
 
     use crate::api::{
-        Capabilities, ConnectorError, Driver, Engine, Namespace, OpenOptions, Session, SourceInfo,
-        Target,
+        Capabilities, ConnectorError, Driver, Engine, FileFormat, Namespace, OpenOptions, Session,
+        SourceInfo, Target,
     };
 
     /// Driver of DuckDB.
@@ -79,6 +84,14 @@ mod unsupported {
 
         fn namespace(&self, _target: &Target) -> Option<Namespace> {
             None
+        }
+
+        fn file_reading(
+            &self,
+            path: &Path,
+            format: FileFormat,
+        ) -> Result<Vec<String>, ConnectorError> {
+            super::file_reading(path, format)
         }
 
         fn probe<'a>(
@@ -180,6 +193,26 @@ fn files_rules() -> FilesRules {
     }
 }
 
+/// Statements that read the file at `path`: DuckDB chooses its reader by
+/// the extension of its name (`SELECT ALL * FROM 'D:\data\ventes.parquet'`),
+/// an Excel file with the extension `excel`, which its instance loads when
+/// it opens (`docs/TODO-DUCKDB.md`, decisions 50 and 52).
+///
+/// # Errors
+///
+/// `Unsupported` for a database, attached rather than read.
+fn file_reading(path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError> {
+    if format == FileFormat::Database {
+        return Err(ConnectorError::Unsupported(
+            "the reading of a database, attached rather than read,",
+        ));
+    }
+    Ok(vec![format!(
+        "SELECT ALL * FROM {}",
+        literal(&path.to_string_lossy())
+    )])
+}
+
 /// Version of the library compiled in, without its `v` (`2.0.1`).
 #[cfg(feature = "duckdb")]
 pub(crate) fn version() -> &'static str {
@@ -191,6 +224,27 @@ pub(crate) fn version() -> &'static str {
 #[cfg(not(feature = "duckdb"))]
 pub(crate) fn version() -> &'static str {
     ""
+}
+
+#[cfg(test)]
+mod reading_tests {
+    use super::*;
+
+    #[test]
+    fn reads_a_file_by_its_path() {
+        let parquet = Path::new("data").join("ventes d'été.parquet");
+        let quoted = parquet.to_string_lossy().replace('\'', "''");
+        for format in [FileFormat::Parquet, FileFormat::Excel] {
+            assert_eq!(
+                file_reading(&parquet, format).unwrap(),
+                [format!("SELECT ALL * FROM '{quoted}'")]
+            );
+        }
+        assert!(matches!(
+            file_reading(&parquet, FileFormat::Database),
+            Err(ConnectorError::Unsupported(_))
+        ));
+    }
 }
 
 #[cfg(all(test, feature = "duckdb"))]
