@@ -1181,3 +1181,49 @@ Times (`docs/PERFORMANCES.md`, section 20).
 - An account that does not exist answers, under a rule `scram-sha-256` of `pg_hba.conf`, the same 28P01 as a wrong password ("password authentication failed for user "measures_ghost""); under a rule `trust`, 28000 "role "nobody" does not exist".
 - Setting an `md5` password on 18 and 19 gives a warning of deprecation, its hint "Refer to the PostgreSQL documentation for details about migrating to another password type."; the account still connects.
 - A cancel request, on a connection of its own, stops a statement of a session opened with TLS (57014, 306 to 331 ms after the start of a `pg_sleep(5)` cancelled at 300 ms), whether the request goes with TLS or without, and even for a session of an account that `pg_hba.conf` only accepts over TLS: a cancel request is not checked by `pg_hba.conf`.
+
+### Dialect: `sqlparser` and the keywords
+
+`bench/postgresql corpus` reads 168 statements of PostgreSQL, written from the syntax of its documentation, with the `PostgreSqlDialect` of `sqlparser` 0.64.0, and runs each on the six servers, in a transaction rolled back after it (outside one for `CREATE INDEX CONCURRENTLY`, `DROP INDEX CONCURRENTLY`, `DISCARD ALL` and `VACUUM`), on objects of a schema `corpus` made for it. `COPY ... STDIN` / `STDOUT`, `ALTER SYSTEM` and `CREATE DATABASE` are read, not run. A statement that `sqlparser` reads is printed again (`to_string`) and read a second time: all 135 give the same tree.
+
+Statements that every server, or the servers from a version, accept, and that `sqlparser` refuses (30); Prisme refuses today a statement it cannot read (`UnparsedQueryRefused`):
+
+| Group | Statements refused by `sqlparser` |
+|---|---|
+| Statements unknown to it | `TABLE t`, `DO $$ ... $$` (with or without `LANGUAGE`), `MOVE LAST IN c`, `CLUSTER t USING i`, `REINDEX TABLE t`, `CHECKPOINT`, `VACUUM (VERBOSE, ANALYZE) t` (the options in parentheses), `PREPARE TRANSACTION 'x'` |
+| `CREATE` of a kind unknown to it | `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `CREATE RECURSIVE VIEW`, `CREATE OPERATOR === (...)` |
+| Clauses of a definition | `CREATE VIEW ... WITH LOCAL CHECK OPTION`, `CREATE MATERIALIZED VIEW ... WITH NO DATA`, `CREATE SCHEMA s AUTHORIZATION r CREATE TABLE ...`, `CREATE DOMAIN d AS int NOT NULL CHECK (...)`, `CREATE TABLE i (LIKE t INCLUDING ALL)`, a column `GENERATED ALWAYS AS (...) VIRTUAL` (servers from 18), `DROP INDEX CONCURRENTLY`, `ALTER TABLE t SET SCHEMA s`, `BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE` |
+| Clauses of a query | `FOR NO KEY UPDATE`, a window frame with `EXCLUDE TIES`, `ROWS FROM (...)`, `SEARCH DEPTH FIRST BY` of a recursive `WITH` (servers from 14), `GROUP BY DISTINCT` (from 14), `AT LOCAL` (from 18), `xmlelement(name a, ...)` |
+
+- Accepted by `sqlparser` and refused by the older servers, the version from which the server accepts them: `FETCH FIRST ... WITH TIES` 13; `CREATE FUNCTION ... RETURN expr` and `CREATE PROCEDURE ... BEGIN ATOMIC` 14; `MERGE` and `CREATE UNIQUE INDEX ... NULLS NOT DISTINCT` 15; `JSON_OBJECT`, `JSON_ARRAY`, `IS JSON`, `JSON_TABLE`, `JSON_VALUE`, `JSON_EXISTS`, `any_value`, `MERGE ... WHEN NOT MATCHED BY SOURCE ... RETURNING merge_action()`, `EXPLAIN (GENERIC_PLAN)`: refused up to 15, accepted on 18 and 19 (16 and 17 are not measured).
+- `SELECT 1_000_000, 0x1F` answers `1` and `0` on 12 to 14, under the column names `_000_000` and `x1f`: the digits end the number, the rest is a label. 15 refuses it (42601 "trailing junk after numeric literal"), 18 and 19 answer `1000000` and `31`.
+- `\d t`, a command of psql: `sqlparser` `Expected: an SQL statement, found: \`; the server 42601 `syntax error at or near "\"`.
+- Statements of the corpus refused by the server for another reason than their syntax keep their code: `ROLLBACK TO SAVEPOINT a` and `RELEASE a` 3B001 without the savepoint, `FETCH` and `MOVE` 34000 without the cursor, `PREPARE TRANSACTION` 55000 "prepared transactions are disabled" (`max_prepared_transactions = 0`), `COPY t FROM 'file'` 58P01 without the file.
+
+`bench/postgresql keywords` reads `pg_get_keywords()` on the six servers:
+
+| Category | 12.22 | 13.23 | 14.25 | 15.20 | 18.7 | 19.0 |
+|---|---|---|---|---|---|---|
+| U (unreserved) | 292 | 299 | 306 | 309 | 330 | 335 |
+| C (column name) | 50 | 51 | 51 | 51 | 63 | 63 |
+| T (type or function name) | 23 | 23 | 23 | 23 | 23 | 23 |
+| R (reserved) | 77 | 77 | 77 | 77 | 78 | 78 |
+| all | 442 | 450 | 457 | 460 | 494 | 499 |
+
+- 13 adds `expression`, `nfc`, `nfd`, `nfkc`, `nfkd`, `normalized`, `uescape` (U), `normalize` (C).
+- 14 adds `asensitive`, `atomic`, `breadth`, `compression`, `depth`, `finalize`, `return` (U).
+- 15 adds `matched`, `merge`, `parameter` (U).
+- 18 adds 23 unreserved words (`absent`, `conditional`, `empty`, `enforced`, `error`, `format`, `indent`, `keep`, `keys`, `nested`, `objects`, `omit`, `path`, `period`, `plan`, `quotes`, `scalar`, `source`, `string`, `target`, `unconditional`, `virtual`), 12 column names (`json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action`), the reserved word `system_user`, and drops `recheck`.
+- 19 adds `ignore`, `lsn`, `repack`, `respect`, `wait` (U).
+
+Each keyword of 19.0 is put in five places of a query, run on the server (accepted, or refused for an unknown column, table or function only: 42703, 42P01, 42883) and read by `sqlparser`:
+
+| Place | Query | Accepted by the server, refused by `sqlparser` |
+|---|---|---|
+| column | `SELECT k FROM corpus.t` | 3: `exists`, `interval`, `trim` (C) |
+| table | `SELECT * FROM k` | none |
+| label after `AS` | `SELECT 1 AS k` | none |
+| label without `AS` | `SELECT 1 k` | 19: `analyze`, `and`, `collate`, `in`, `lateral`, `or`, `select` (R), `between`, `values` (C), `ilike`, `is`, `like`, `similar` (T), `cluster`, `exclude`, `explain`, `match`, `operator`, `view` (U) |
+| function | `SELECT k()` | none |
+
+The other way, `sqlparser` accepts keywords the server refuses (a reserved word as a column or a table name, `SELECT 1 day`): the server's error then reaches the user, as for any other mistake.

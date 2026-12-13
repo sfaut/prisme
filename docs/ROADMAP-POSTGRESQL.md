@@ -100,6 +100,7 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box.
 36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor.
 37. **Booleans** (validated on 2026-12-13): written as each engine writes them, `t` and `f` for PostgreSQL, `true` and `false` for DuckDB.
+38. **Statements `sqlparser` does not read** (decision 20; 30 of a corpus of 168, `docs/SQL-COMPARISON.md`, section 8): `postgresql/statements.rs` reads the whole statements it does not know (`TABLE`, `DO`, `MOVE`, `CLUSTER`, `REINDEX`, `CHECKPOINT`, `VACUUM (...)`, `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `CREATE RECURSIVE VIEW`, `CREATE OPERATOR`, `ALTER SYSTEM`, `DROP INDEX CONCURRENTLY`, `ALTER TABLE ... SET SCHEMA`, `CREATE DATABASE` with options, `BEGIN ... DEFERRABLE`), as `duckdb/statements.rs` does for DuckDB; `PREPARE TRANSACTION` is refused as an XA transaction is. A clause inside a statement it reads otherwise (`FOR NO KEY UPDATE`, `EXCLUDE` of a window, `ROWS FROM`, `SEARCH` / `CYCLE`, `GROUP BY DISTINCT`, `AT LOCAL`, `xmlelement(name ...)`, `VIRTUAL`, `LIKE ... INCLUDING`, `WITH CHECK OPTION`, `WITH NO DATA`, the elements of `CREATE SCHEMA`, `NOT NULL` of a domain) and the keywords it refuses as names (`exists`, `interval`, `trim` as columns, 19 labels without `AS`) go into drafts of tickets for `sqlparser` (`docs/upstream/`); until they are fixed, such a statement is refused as today, its message naming the clause that `sqlparser` stopped at.
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -127,7 +128,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 - ✅ Outcome of a write: command tags
 - ✅ Notices received asynchronously, `RAISE NOTICE`
 - ✅ Position, detail and hint of the errors
-- ⬜ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
+- ✅ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
 - ⬜ Catalog: differences from 12 to 18; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
 - ✅ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
 - ⬜ Encodings other than UTF-8; authentication methods

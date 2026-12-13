@@ -21,6 +21,7 @@ use tokio::sync::mpsc;
 use tokio_postgres::error::ErrorPosition;
 use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 
+mod dialect;
 mod protocol;
 mod tls;
 
@@ -1074,5 +1075,11 @@ async fn main() {
     }
     if wants("connections") {
         connections().await;
+    }
+    if wants("corpus") {
+        dialect::corpus().await;
+    }
+    if wants("keywords") {
+        dialect::keywords().await;
     }
 }
