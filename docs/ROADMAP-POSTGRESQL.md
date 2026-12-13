@@ -119,8 +119,8 @@ What PostgreSQL changes in the contracts shared by the engines:
 
 Validated on 2026-12-13. Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
 
-- ⬜ Text of every type: simple protocol (✅) against the extended protocol with results as text
-- ⬜ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgres` and compared on the time of a statement and on the values; decides decision 3
+- ✅ Text of every type: simple protocol against the extended protocol with results as text
+- ✅ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgres` and compared on the time of a statement and on the values; decides decision 3
 - ✅ Type and origin of each column of a result
 - ✅ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
 - ⬜ `CancelToken` over TLS (✅ without TLS); `pg_terminate_backend` ✅

@@ -669,7 +669,7 @@ node bench/sql/progress.mjs
 cargo run --release --manifest-path bench/postgres/Cargo.toml --target-dir target/postgres-measures
 ```
 
-An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`. The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
+An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
 
 ### SQLite embedded in Prisme
 

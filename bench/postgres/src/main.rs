@@ -20,6 +20,10 @@ use tokio::sync::mpsc;
 use tokio_postgres::error::ErrorPosition;
 use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 
+mod protocol;
+
+use protocol::Wire;
+
 /// Servers measured: their version, and the port of their container on
 /// `127.0.0.1`.
 const SERVERS: [(&str, u16); 6] = [
@@ -667,6 +671,135 @@ async fn identity() {
     .await;
 }
 
+/// Statements run by the prototype of the way (c), each with its count,
+/// error and transaction state.
+const EXTENDED: &[&str] = &[
+    "SHOW TimeZone",
+    "EXPLAIN SELECT 1",
+    "VACUUM measures_origin",
+    "CREATE DATABASE measures_db",
+    "DROP DATABASE measures_db",
+    "LISTEN measures_channel",
+    "DO $$ BEGIN RAISE NOTICE 'x'; END $$",
+    "BEGIN",
+    "SELECT 1 / 0",
+    "SELECT 1",
+    "ROLLBACK",
+    "SELECT 1; SELECT 2",
+    "COPY (SELECT 1) TO STDOUT",
+    "",
+];
+
+/// Times a statement takes, in microseconds per statement, over `RUNS`
+/// runs, by way: the simple protocol alone, (a) `prepare` then the simple
+/// protocol then the query of the transaction state, (c) one round trip of
+/// the prototype.
+const RUNS: u32 = 1000;
+
+/// Rows of the large result read by each way.
+const LARGE: &str =
+    "SELECT i, md5(i::text), now() + i * interval '1 second' FROM generate_series(1, 1000000) i";
+
+/// The prototype of the way (c) against the way (a): the same text of the
+/// values, the statements it runs, the time of a statement and of a large
+/// result, the text of `money`.
+async fn protocols() {
+    let mut cases: Vec<String> = VALUES
+        .iter()
+        .map(|expression| format!("same text: {expression}"))
+        .collect();
+    cases.extend(EXTENDED.iter().map(|sql| format!("(c) runs: {sql}")));
+    cases.extend([
+        format!("small statement, simple protocol alone, µs ({RUNS} runs)"),
+        "small statement, (a) prepare + simple + state, µs".to_string(),
+        "small statement, (c) one round trip with state, µs".to_string(),
+        "1,000,000 rows, (a) prepare + simple stream, ms".to_string(),
+        "1,000,000 rows, (c) extended as text, ms".to_string(),
+        "money: scale(1::money::numeric)".to_string(),
+        "money: texts, lc_monetary en_US.utf8".to_string(),
+        "money: plain decimals read from them".to_string(),
+        "money: texts, lc_monetary C".to_string(),
+        "money: plain decimals read from them (C)".to_string(),
+    ]);
+    let cases: Vec<&str> = cases.iter().map(String::as_str).collect();
+    on_every_server("Protocols: (a) prepare then simple, (c) prototype", "Measure", &cases, |port, _| async move {
+        let session = connect(port).await;
+        let mut wire = Wire::connect(port).await;
+        let mut values = Vec::new();
+        for expression in VALUES {
+            let sql = format!("SELECT {expression}");
+            let simple = first_row(&session.client, &sql).await;
+            let answer = wire.run(&sql).await;
+            let extended = match (&answer.error, answer.rows.first()) {
+                (Some(error), _) => error.clone(),
+                (None, Some(row)) => row.iter().map(|value| value.clone().unwrap_or_else(|| "NULL".to_string())).collect::<Vec<_>>().join(" | "),
+                (None, None) => "no row".to_string(),
+            };
+            values.push(if simple == extended { "same".to_string() } else { format!("simple {simple}; extended {extended}") });
+        }
+        let _ = session.client.batch_execute("CREATE TABLE IF NOT EXISTS measures_origin (a int4 NOT NULL, b text)").await;
+        for sql in EXTENDED {
+            let answer = wire.run(sql).await;
+            values.push(format!(
+                "{}; columns {}; rows {}; state {}",
+                answer.error.clone().or(answer.tag.clone()).unwrap_or_else(|| "no tag".to_string()),
+                answer.columns.iter().map(|column| format!("{} ({}, {}.{})", column.name, column.type_oid, column.table_oid, column.column_id)).collect::<Vec<_>>().join(", "),
+                answer.rows.len(),
+                answer.status
+            ));
+        }
+        let small = "SELECT a, b FROM measures_origin WHERE a = 1";
+        let start = Instant::now();
+        for _ in 0..RUNS {
+            session.client.simple_query(small).await.expect("simple");
+        }
+        values.push(format!("{:.0}", start.elapsed().as_micros() as f64 / f64::from(RUNS)));
+        let start = Instant::now();
+        for _ in 0..RUNS {
+            session.client.prepare(small).await.expect("prepare");
+            session.client.simple_query(small).await.expect("simple");
+            session.client.simple_query(IN_TRANSACTION).await.expect("state");
+        }
+        values.push(format!("{:.0}", start.elapsed().as_micros() as f64 / f64::from(RUNS)));
+        let start = Instant::now();
+        for _ in 0..RUNS {
+            wire.run(small).await;
+        }
+        values.push(format!("{:.0}", start.elapsed().as_micros() as f64 / f64::from(RUNS)));
+
+        let start = Instant::now();
+        session.client.prepare(LARGE).await.expect("prepare");
+        let stream = session.client.simple_query_raw(LARGE).await.expect("stream");
+        futures_util::pin_mut!(stream);
+        let (mut rows, mut bytes) = (0usize, 0usize);
+        while let Some(message) = stream.next().await {
+            if let SimpleQueryMessage::Row(row) = message.expect("row") {
+                rows += 1;
+                for index in 0..row.len() {
+                    bytes += row.get(index).map_or(0, str::len);
+                }
+            }
+        }
+        values.push(format!("{} ({rows} rows, {bytes} bytes)", start.elapsed().as_millis()));
+        let start = Instant::now();
+        let (rows, bytes) = wire.count(LARGE).await;
+        values.push(format!("{} ({rows} rows, {bytes} bytes)", start.elapsed().as_millis()));
+
+        let money = "SELECT 1234.5::money, (-5)::money, 0::money, 9::money, (-1000)::money, 0.01::money";
+        let scale: usize = first_row(&session.client, "SELECT scale(1::money::numeric)").await.parse().expect("scale");
+        values.push(scale.to_string());
+        for locale in ["en_US.utf8", "C"] {
+            let _ = session.client.batch_execute(&format!("SET lc_monetary = '{locale}'")).await;
+            let texts = first_row(&session.client, money).await;
+            let decimals: Vec<String> = texts.split(" | ").map(|text| protocol::money_decimal(text, scale)).collect();
+            values.push(texts);
+            values.push(decimals.join(" | "));
+        }
+        values
+    })
+    .await;
+}
+
 #[tokio::main]
 async fn main() {
     let measure = std::env::args().nth(1);
@@ -698,5 +831,8 @@ async fn main() {
     }
     if wants("read-only") {
         read_only().await;
+    }
+    if wants("protocols") {
+        protocols().await;
     }
 }

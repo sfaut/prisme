@@ -1146,3 +1146,14 @@ After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
 - `CREATE TABLE`, `CREATE TEMPORARY TABLE` and `nextval()` fail with 25006 ("cannot execute ... in a read-only transaction"): a temporary table cannot be created either;
 - `BEGIN READ WRITE` opens a transaction that writes;
 - `SELECT set_config('default_transaction_read_only', 'off', false)` and `SET default_transaction_read_only = off` lift the mode for the next statements, without an error.
+
+### Protocols
+
+`bench/postgres protocols` compares, on the six servers, the way (a) of `docs/ROADMAP-POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgres/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
+
+- **Text of the values**: the 50 expressions of "Text of the values, simple protocol" give the same text through both ways, on every version.
+- **Statements**: the way (c) runs `SHOW`, `EXPLAIN` (a column `QUERY PLAN`), `VACUUM`, `CREATE DATABASE` and `DROP DATABASE`, `LISTEN`, `DO`, and gives the tag of each (`SHOW`, `VACUUM`, `COPY 1`...); `RowDescription` gives the type OID, the table OID and the column number of each column. A text of two statements fails (42601 "cannot insert multiple commands into a prepared statement"); an empty text gives `EmptyQueryResponse`, without a tag. `COPY (SELECT 1) TO STDOUT` sends its data as `CopyData` (tag `COPY 1`), not as rows.
+- **Transaction state**: `ReadyForQuery` gives `I` after `SHOW`, `T` after `BEGIN`, `E` after `SELECT 1 / 0` and the next statement (25P02), `I` after `ROLLBACK`.
+- **`money`**: `scale(1::money::numeric)` gives `2`; the texts `$1,234.50`, `-$5.00`, `$0.00`, `$9.00`, `-$1,000.00`, `$0.01` (with `lc_monetary` `en_US.utf8` and `C` alike) read as `1234.50`, `-5.00`, `0.00`, `9.00`, `-1000.00`, `0.01` by keeping their digits, the last 2 after the point, negative with a `-` or parentheses (`protocol::money_decimal`).
+
+Times (`docs/PERFORMANCES.md`, section 20).
