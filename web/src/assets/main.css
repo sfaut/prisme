@@ -481,8 +481,14 @@
     height: --spacing(4);
   }
 
+  /* The radius of a corner is taken on the border box, and the border cuts
+     it on the visible part: the top corners take the height of the border
+     in addition, so that the visible thumb, 2 steps high, ends in half
+     circles of 1 step, as the other scrollbars (a single rounded radius
+     would leave the top corners square). */
   &::-webkit-scrollbar-thumb {
     border-block-start: --spacing(2) solid transparent;
+    border-radius: --spacing(1) / --spacing(3) --spacing(3) --spacing(1) --spacing(1);
     background-clip: padding-box;
   }
 }
