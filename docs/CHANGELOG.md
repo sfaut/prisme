@@ -2,6 +2,35 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.19.0 (2026-12-13)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.19.0. An editor now holds a text of up to 50 MB, its limit set in the preferences, and a refused save tells why. Result tabs are numbered **Résultat No N** (Result No N), an editor closes with **Ctrl-K then W**, and bytes and bits read the same on every engine: bytes in hexadecimal, bits in binary digits.
+
+### ✨ New features
+
+- Larger editors: **Taille du texte** (Size of the text), in the **Éditeur SQL** (SQL editor) section of the preferences, sets the largest text an editor saves, from 1 to 50 MB, 10 MB by default, where a text of about 2 MB was refused. A text of up to 64 MB can be run, where a run over 16 MiB closed the session ([#60](https://github.com/sfaut/prisme/issues/60)).
+- Refused saves: the tooltip of the synchronisation icon gives the cause of a refused save, and an error toast names it once per series of failures: a text over the limit tells its size and the limit, a request too large for the server says so. A text over 64 MB is refused before its run, with **Texte trop volumineux pour être exécuté** (Text too large to be run) ([#60](https://github.com/sfaut/prisme/issues/60)).
+- Result tabs: a tab without a name is labelled **Résultat No N** (Result No N), where it showed the number of its query and the start of its text. Successive runs count up from the largest number of the open tabs, pinned ones included, and the count starts again at 1 once every tab is closed. The number is kept by a refresh, and the downloaded and exported files take the same label ([#58](https://github.com/sfaut/prisme/issues/58)).
+- Editors: **Ctrl-K then W** closes the active editor, as the cross of its tab does, with the same confirmation while a transaction is open; the tooltip of the cross gives the shortcut ([#59](https://github.com/sfaut/prisme/issues/59)).
+- Bytes and bits: a byte string is always shown in hexadecimal and a `BIT(n)` in n binary digits, on MySQL, MariaDB and DuckDB as on the other engines, where MySQL showed bytes that read as text as invisible characters, and DuckDB its blobs as `\xFF\x00A`. The CTE of a result writes them back as the same bytes and bits.
+
+### 🐞 Bug fixes
+
+- Editors library: the button that saves a draft reads **Enregistrer** (Save), where a long folder path in its label widened the card until a horizontal scroll bar showed ([#57](https://github.com/sfaut/prisme/issues/57)).
+- Saves: the save of a text of more than 64 KiB, made as the page is hidden or closed, no longer fails as **Serveur Prisme injoignable** (Prisme server unreachable) ([#60](https://github.com/sfaut/prisme/issues/60)).
+- Tab bars: their scrollbar is set apart from the tabs, its thumb rounded at both ends.
+
+### ⚙️ Internal improvements
+
+- Engines: each connector writes the reading of a file of its allowed folders, and `cargo test` generates the matrix of the capabilities of the engines, `docs/CAPABILITIES.md`, kept up to date by the CI. The guards of the theme now read its stylesheet, and the badge of each kind of connection is checked.
+- Dependencies: `tokio` 1.54.1 → 1.54.2, `@codemirror/view` 6.44.2 → 6.44.3, `@lucide/vue` 1.89.0 → 1.91.0, `json-p3` 3.0.3 → 3.1.0, `eslint` 10.16.0 → 10.17.0, `jsdom` 31.0.1 → 31.3.0, `@types/node` 24.19.4 → 24.19.5.
+
+### 📝 Documentation
+
+- The plans of the work become `ROADMAP` files, and the guide to add an engine splits its connector step into items.
+
 ## v0.18.0 (2026-12-10)
 
 ### 🚀 Launch
