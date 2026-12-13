@@ -123,7 +123,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 - ✅ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgresql` and compared on the time of a statement and on the values; decides decision 3
 - ✅ Type and origin of each column of a result
 - ✅ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
-- ⬜ `CancelToken` over TLS (✅ without TLS); `pg_terminate_backend` ✅
+- ✅ Cancellation over TLS and without, through the prototype; `pg_terminate_backend`
 - ✅ Outcome of a write: command tags
 - ✅ Notices received asynchronously, `RAISE NOTICE`
 - ✅ Position, detail and hint of the errors

@@ -1157,3 +1157,27 @@ After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
 - **`money`**: `scale(1::money::numeric)` gives `2`; the texts `$1,234.50`, `-$5.00`, `$0.00`, `$9.00`, `-$1,000.00`, `$0.01` (with `lc_monetary` `en_US.utf8` and `C` alike) read as `1234.50`, `-5.00`, `0.00`, `9.00`, `-1000.00`, `0.01` by keeping their digits, the last 2 after the point, negative with a `-` or parentheses (`protocol::money_decimal`).
 
 Times (`docs/PERFORMANCES.md`, section 20).
+
+### Connections: TLS, authentication, cancellation
+
+`bench/postgresql connections`, through the prototype of the way (c) (`src/protocol.rs`, TLS by `rustls` 0.23 and its provider `aws-lc-rs`, `src/tls.rs`), on the six servers made ready by `bench/postgresql/servers.sh`: TLS on, a certificate of the server for `localhost` and `127.0.0.1` signed by an authority of the measure, and accounts that each authenticate their own way.
+
+| Connection | Answer, the same on the six versions unless written |
+|---|---|
+| `trust`, without TLS | open; `pg_stat_ssl.ssl` `f` |
+| `require` (nothing checked) | open, TLSv1.3, `TLS_AES_256_GCM_SHA384` |
+| `verify-ca`, the right name or a wrong one | open: the chain checked, not the name |
+| `verify-full`, `127.0.0.1` or `localhost` | open |
+| `verify-full`, a wrong name | refused by `rustls`: "certificate not valid for name "wrong.example"; certificate is only valid for DnsName("localhost") or IpAddress(127.0.0.1)" |
+| `verify-full` without the authority | refused by `rustls`: `UnknownIssuer` |
+| an account of `hostssl` only, without TLS | 28000 "pg_hba.conf rejects connection for host "172.17.0.1", user "measures_tls", database "postgres"", then "SSL off" on 12 and 13, "no encryption" from 14 |
+| an account of `hostssl`, with TLS | open, `SCRAM-SHA-256-PLUS` (offered: `SCRAM-SHA-256-PLUS`, `SCRAM-SHA-256`) |
+| `scram-sha-256`, without TLS | open, `SCRAM-SHA-256` (only one offered) |
+| `scram-sha-256`, with TLS | open, `SCRAM-SHA-256-PLUS`: the channel binding `tls-server-end-point` |
+| `md5` | open |
+| `password` (in clear) | open |
+| a wrong password, whatever the method | 28P01 "password authentication failed for user ..." |
+
+- An account that does not exist answers the same 28P01 as a wrong password.
+- Setting an `md5` password on 18 and 19 gives a warning of deprecation, its hint "Refer to the PostgreSQL documentation for details about migrating to another password type."; the account still connects.
+- A cancel request, on a connection of its own, stops a statement of a session opened with TLS (57014, 306 to 331 ms after the start of a `pg_sleep(5)` cancelled at 300 ms), whether the request goes with TLS or without, and even for a session of an account that `pg_hba.conf` only accepts over TLS: a cancel request is not checked by `pg_hba.conf`.

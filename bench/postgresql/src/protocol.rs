@@ -4,24 +4,124 @@
 //! every result as text, `Describe` of the portal, `Execute`, `Sync`) and
 //! reads its columns with their types and origins, its rows as the text of
 //! the server, its count, its error and the transaction state of
-//! `ReadyForQuery`. Without TLS, and with the authentication `trust` of the
-//! containers of the version research only: enough to compare it with the
-//! way (a), `prepare` then the simple protocol of `tokio-postgres`.
+//! `ReadyForQuery`. It opens its connections with or without TLS
+//! (`tls.rs`), authenticates by `trust`, a password in clear, md5 or SCRAM
+//! (with the channel binding of TLS when the server offers it), and cancels
+//! a running statement by a connection of its own, with or without TLS.
+
+use std::path::PathBuf;
+use std::pin::Pin;
+use std::task::{Context, Poll};
 
 use bytes::BytesMut;
 use fallible_iterator::FallibleIterator;
+use postgres_protocol::authentication::md5_hash;
+use postgres_protocol::authentication::sasl::{
+    ChannelBinding, SCRAM_SHA_256, SCRAM_SHA_256_PLUS, ScramSha256,
+};
 use postgres_protocol::message::{backend, frontend};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use rustls::pki_types::ServerName;
+use sha2::{Digest, Sha256};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
+use tokio_rustls::TlsConnector;
+use tokio_rustls::client::TlsStream;
+
+use crate::tls::{self, Mode};
+
+/// Socket of a connection, with or without TLS.
+enum Stream {
+    /// Without TLS.
+    Plain(TcpStream),
+    /// With TLS.
+    Tls(Box<TlsStream<TcpStream>>),
+}
+
+impl AsyncRead for Stream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Stream::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
+            Stream::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for Stream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        match self.get_mut() {
+            Stream::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
+            Stream::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Stream::Plain(stream) => Pin::new(stream).poll_flush(cx),
+            Stream::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Stream::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
+            Stream::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
+        }
+    }
+}
+
+/// How the prototype reaches a server.
+#[derive(Debug, Clone)]
+pub struct Options {
+    /// Port of the server on `127.0.0.1`.
+    pub port: u16,
+    /// Name of the server, checked against its certificate (`verify-full`).
+    pub host_name: String,
+    /// Account.
+    pub user: String,
+    /// Its password, empty for none.
+    pub password: String,
+    /// Use of TLS.
+    pub mode: Mode,
+    /// Certificates of authority, for `verify-ca` and `verify-full`.
+    pub authority: Option<PathBuf>,
+}
+
+impl Options {
+    /// The account `postgres` of the server of `port`, without TLS.
+    pub fn trust(port: u16) -> Options {
+        Options {
+            port,
+            host_name: "127.0.0.1".to_string(),
+            user: "postgres".to_string(),
+            password: String::new(),
+            mode: Mode::Disable,
+            authority: None,
+        }
+    }
+}
 
 /// A connection opened by the prototype.
 pub struct Wire {
     /// Socket to the server.
-    stream: TcpStream,
+    stream: Stream,
     /// Bytes received and not read yet.
     received: BytesMut,
     /// Bytes of the messages to send.
     sent: BytesMut,
+    /// Process of the server and its key, for a cancellation.
+    key: (i32, i32),
+    /// How the connection was opened, for a cancellation.
+    options: Options,
+    /// Mechanism of authentication the server asked.
+    pub authentication: String,
 }
 
 /// Column of a result, as `RowDescription` describes it.
@@ -53,22 +153,70 @@ pub struct Answer {
     pub status: char,
 }
 
+/// Opens the socket of `options`, and negotiates TLS on it when its mode
+/// asks for it (`SSLRequest`, then the handshake); fails when the server
+/// refuses TLS.
+async fn open(options: &Options) -> Result<Stream, String> {
+    let tcp = TcpStream::connect(("127.0.0.1", options.port))
+        .await
+        .map_err(|error| format!("connect: {error}"))?;
+    tcp.set_nodelay(true).expect("no delay");
+    let Some(config) = tls::config(options.mode, options.authority.as_deref()) else {
+        return Ok(Stream::Plain(tcp));
+    };
+    let mut tcp = tcp;
+    let mut request = BytesMut::new();
+    frontend::ssl_request(&mut request);
+    tcp.write_all(&request)
+        .await
+        .map_err(|error| error.to_string())?;
+    let answer = tcp.read_u8().await.map_err(|error| error.to_string())?;
+    if answer != b'S' {
+        return Err(format!("TLS refused by the server ({})", answer as char));
+    }
+    let name =
+        ServerName::try_from(options.host_name.clone()).map_err(|error| error.to_string())?;
+    let stream = TlsConnector::from(config)
+        .connect(name, tcp)
+        .await
+        .map_err(|error| format!("TLS: {error}"))?;
+    Ok(Stream::Tls(Box::new(stream)))
+}
+
+/// Hash of the certificate of the server, for the channel binding
+/// `tls-server-end-point` of SCRAM (SHA-256, the hash of its signature).
+fn end_point(stream: &Stream) -> Option<Vec<u8>> {
+    let Stream::Tls(stream) = stream else {
+        return None;
+    };
+    let certificate = stream.get_ref().1.peer_certificates()?.first()?;
+    Some(Sha256::digest(certificate.as_ref()).to_vec())
+}
+
 impl Wire {
     /// Opens a connection to the server of `port`, as the account
     /// `postgres` on the database `postgres`, with `trust`.
     pub async fn connect(port: u16) -> Wire {
-        let stream = TcpStream::connect(("127.0.0.1", port))
+        Wire::open(Options::trust(port))
             .await
-            .expect("server of the measure");
-        stream.set_nodelay(true).expect("no delay");
+            .unwrap_or_else(|error| panic!("{error}"))
+    }
+
+    /// Opens a connection as `options` says, through the authentication the
+    /// server asks; the error of the server or of TLS when it fails.
+    pub async fn open(options: Options) -> Result<Wire, String> {
+        let stream = open(&options).await?;
         let mut wire = Wire {
             stream,
             received: BytesMut::with_capacity(64 * 1024),
             sent: BytesMut::new(),
+            key: (0, 0),
+            options,
+            authentication: "trust".to_string(),
         };
         frontend::startup_message(
             [
-                ("user", "postgres"),
+                ("user", wire.options.user.as_str()),
                 ("database", "postgres"),
                 ("application_name", "Prisme"),
                 ("client_encoding", "UTF8"),
@@ -77,16 +225,94 @@ impl Wire {
         )
         .expect("startup message");
         wire.flush().await;
+        let mut scram: Option<ScramSha256> = None;
         loop {
             match wire.next().await {
-                backend::Message::ReadyForQuery(_) => return wire,
-                backend::Message::ErrorResponse(body) => panic!("{}", error_text(&body)),
+                backend::Message::ReadyForQuery(_) => return Ok(wire),
+                backend::Message::ErrorResponse(body) => return Err(error_text(&body)),
+                backend::Message::BackendKeyData(body) => {
+                    wire.key = (body.process_id(), body.secret_key())
+                }
+                backend::Message::AuthenticationCleartextPassword => {
+                    wire.authentication = "password".to_string();
+                    frontend::password_message(wire.options.password.as_bytes(), &mut wire.sent)
+                        .expect("password");
+                    wire.flush().await;
+                }
+                backend::Message::AuthenticationMd5Password(body) => {
+                    wire.authentication = "md5".to_string();
+                    let hash = md5_hash(
+                        wire.options.user.as_bytes(),
+                        wire.options.password.as_bytes(),
+                        body.salt(),
+                    );
+                    frontend::password_message(hash.as_bytes(), &mut wire.sent).expect("password");
+                    wire.flush().await;
+                }
+                backend::Message::AuthenticationSasl(body) => {
+                    let mechanisms: Vec<String> = body
+                        .mechanisms()
+                        .map(|name| Ok(name.to_string()))
+                        .collect()
+                        .expect("mechanisms");
+                    let (mechanism, binding) = match end_point(&wire.stream) {
+                        Some(hash) if mechanisms.iter().any(|name| name == SCRAM_SHA_256_PLUS) => (
+                            SCRAM_SHA_256_PLUS,
+                            ChannelBinding::tls_server_end_point(hash),
+                        ),
+                        Some(_) => (SCRAM_SHA_256, ChannelBinding::unrequested()),
+                        None => (SCRAM_SHA_256, ChannelBinding::unsupported()),
+                    };
+                    wire.authentication =
+                        format!("{mechanism} (offered: {})", mechanisms.join(", "));
+                    let client = ScramSha256::new(wire.options.password.as_bytes(), binding);
+                    frontend::sasl_initial_response(mechanism, client.message(), &mut wire.sent)
+                        .expect("SASL");
+                    wire.flush().await;
+                    scram = Some(client);
+                }
+                backend::Message::AuthenticationSaslContinue(body) => {
+                    let client = scram.as_mut().expect("SCRAM started");
+                    client
+                        .update(body.data())
+                        .map_err(|error| format!("SCRAM: {error}"))?;
+                    frontend::sasl_response(client.message(), &mut wire.sent).expect("SASL");
+                    wire.flush().await;
+                }
+                backend::Message::AuthenticationSaslFinal(body) => {
+                    let client = scram.as_mut().expect("SCRAM started");
+                    client
+                        .finish(body.data())
+                        .map_err(|error| format!("SCRAM: {error}"))?;
+                }
                 backend::Message::AuthenticationOk
                 | backend::Message::ParameterStatus(_)
-                | backend::Message::BackendKeyData(_)
                 | backend::Message::NoticeResponse(_) => {}
-                _ => panic!("authentication other than trust"),
+                _ => return Err("authentication not handled".to_string()),
             }
+        }
+    }
+
+    /// Asks the server to cancel the running statement of this connection,
+    /// through a connection of its own, with TLS when `mode` asks for it.
+    pub fn canceller(
+        &self,
+        mode: Mode,
+    ) -> impl std::future::Future<Output = Result<(), String>> + Send + 'static {
+        let mut options = self.options.clone();
+        options.mode = mode;
+        let (process, key) = self.key;
+        async move {
+            let mut stream = open(&options).await?;
+            let mut request = BytesMut::new();
+            frontend::cancel_request(process, key, &mut request);
+            stream
+                .write_all(&request)
+                .await
+                .map_err(|error| error.to_string())?;
+            stream.flush().await.map_err(|error| error.to_string())?;
+            let _ = stream.shutdown().await;
+            Ok(())
         }
     }
 

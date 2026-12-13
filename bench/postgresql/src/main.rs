@@ -13,6 +13,7 @@
 //! started first. From the root of the repository:
 //! `cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures [measure]`
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use futures_util::StreamExt;
@@ -21,8 +22,10 @@ use tokio_postgres::error::ErrorPosition;
 use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 
 mod protocol;
+mod tls;
 
-use protocol::Wire;
+use protocol::{Options, Wire};
+use tls::Mode;
 
 /// Servers measured: their version, and the port of their container on
 /// `127.0.0.1`.
@@ -800,6 +803,224 @@ async fn protocols() {
     .await;
 }
 
+/// Ways of opening a connection measured by `connections`: a label, then
+/// the account, its password, the use of TLS, the name checked against the
+/// certificate, and whether the certificate of authority is given.
+const CONNECTIONS: &[(&str, &str, &str, Mode, &str, bool)] = &[
+    (
+        "postgres, trust, without TLS",
+        "postgres",
+        "",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "postgres, require",
+        "postgres",
+        "",
+        Mode::Require,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "postgres, verify-ca",
+        "postgres",
+        "",
+        Mode::VerifyCa,
+        "127.0.0.1",
+        true,
+    ),
+    (
+        "postgres, verify-ca, wrong name",
+        "postgres",
+        "",
+        Mode::VerifyCa,
+        "wrong.example",
+        true,
+    ),
+    (
+        "postgres, verify-full",
+        "postgres",
+        "",
+        Mode::VerifyFull,
+        "127.0.0.1",
+        true,
+    ),
+    (
+        "postgres, verify-full, name localhost",
+        "postgres",
+        "",
+        Mode::VerifyFull,
+        "localhost",
+        true,
+    ),
+    (
+        "postgres, verify-full, wrong name",
+        "postgres",
+        "",
+        Mode::VerifyFull,
+        "wrong.example",
+        true,
+    ),
+    (
+        "postgres, verify-full, without the authority",
+        "postgres",
+        "",
+        Mode::VerifyFull,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_tls (hostssl), without TLS",
+        "measures_tls",
+        "tls",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_tls (hostssl), require",
+        "measures_tls",
+        "tls",
+        Mode::Require,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_scram, without TLS",
+        "measures_scram",
+        "scram",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_scram, wrong password",
+        "measures_scram",
+        "nope",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_scram, require",
+        "measures_scram",
+        "scram",
+        Mode::Require,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_md5",
+        "measures_md5",
+        "md5",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_md5, wrong password",
+        "measures_md5",
+        "nope",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_password (clear)",
+        "measures_password",
+        "password",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "measures_password, wrong password",
+        "measures_password",
+        "nope",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+];
+
+/// Certificate of authority written by `servers.sh`.
+const AUTHORITY: &str = "target/postgresql-measures/tls/ca.pem";
+
+/// Options of the prototype for a line of `CONNECTIONS` on `port`.
+fn options(port: u16, line: &(&str, &str, &str, Mode, &str, bool)) -> Options {
+    let (_, user, password, mode, host_name, authority) = *line;
+    Options {
+        port,
+        host_name: host_name.to_string(),
+        user: user.to_string(),
+        password: password.to_string(),
+        mode,
+        authority: authority.then(|| PathBuf::from(AUTHORITY)),
+    }
+}
+
+/// Cancels `SELECT pg_sleep(5)` on a connection opened as `options`, 300 ms
+/// after it started, by a cancel request sent with TLS or not (`mode`):
+/// the answer of the statement and its time.
+async fn cancel_through(options: Options, mode: Mode) -> String {
+    let mut wire = match Wire::open(options).await {
+        Ok(wire) => wire,
+        Err(error) => return error,
+    };
+    let cancel = wire.canceller(mode);
+    let canceller = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        cancel.await
+    });
+    let start = Instant::now();
+    let answer = wire.run("SELECT pg_sleep(5)").await;
+    let elapsed = start.elapsed().as_millis();
+    let sent = canceller.await.expect("canceller");
+    format!(
+        "{} after {elapsed} ms; request: {}",
+        answer.error.unwrap_or_else(|| "not cancelled".to_string()),
+        sent.err().unwrap_or_else(|| "sent".to_string())
+    )
+}
+
+/// The ways of opening a connection of `CONNECTIONS`, then the
+/// cancellations with and without TLS, through the prototype.
+async fn connections() {
+    let mut cases: Vec<&str> = CONNECTIONS.iter().map(|line| line.0).collect();
+    cases.extend([
+        "cancel a TLS session, request with TLS",
+        "cancel a TLS session, request without TLS",
+        "cancel a session of measures_tls (hostssl), request without TLS",
+    ]);
+    on_every_server("Connections: TLS, authentication, cancellation", "Connection", &cases, |port, _| async move {
+        let mut values = Vec::new();
+        for line in CONNECTIONS {
+            values.push(match Wire::open(options(port, line)).await {
+                Ok(mut wire) => {
+                    let answer = wire
+                        .run("SELECT ssl, version, cipher FROM pg_stat_ssl WHERE pid = pg_backend_pid()")
+                        .await;
+                    let ssl = answer
+                        .rows
+                        .first()
+                        .map(|row| row.iter().map(|value| value.clone().unwrap_or_else(|| "NULL".to_string())).collect::<Vec<_>>().join(" "))
+                        .unwrap_or_default();
+                    format!("ok, {}; ssl: {ssl}", wire.authentication)
+                }
+                Err(error) => error,
+            });
+        }
+        let tls = options(port, &CONNECTIONS[1]);
+        values.push(cancel_through(tls.clone(), Mode::Require).await);
+        values.push(cancel_through(tls, Mode::Disable).await);
+        values.push(cancel_through(options(port, &CONNECTIONS[9]), Mode::Disable).await);
+        values
+    })
+    .await;
+}
+
 #[tokio::main]
 async fn main() {
     let measure = std::env::args().nth(1);
@@ -834,5 +1055,8 @@ async fn main() {
     }
     if wants("protocols") {
         protocols().await;
+    }
+    if wants("connections") {
+        connections().await;
     }
 }
