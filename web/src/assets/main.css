@@ -462,6 +462,32 @@
 }
 
 /*
+  Bar of tabs that scrolls (editors, results): its tabs in a row, spaced by
+  `gap-2`. When they overflow, its horizontal scrollbar is 2 steps higher,
+  and its thumb leaves them transparent at its top: a gap of 2 steps, that
+  between two tabs, sets the bar apart from the tabs. Without overflow, no
+  bar and no gap: the row keeps its height. The gap is part of the zone the
+  pointer grabs. A browser without `::-webkit-scrollbar` keeps its thin
+  standard bar, without the gap.
+*/
+@utility tab-list {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: --spacing(2);
+  overflow-x: auto;
+
+  &::-webkit-scrollbar {
+    height: --spacing(4);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-block-start: --spacing(2) solid transparent;
+    background-clip: padding-box;
+  }
+}
+
+/*
   Look of every tab (editors, results, console): a pill, filled when active,
   and a line between two inactive tabs, as in VS Code. The bar spaces its
   tabs by `gap-2`: the line stands in that gap, against the next tab, and
