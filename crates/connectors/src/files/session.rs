@@ -389,9 +389,10 @@ impl<E: FileEngine> Session for FilesSession<E> {
         Box::new(FilesExtensions { session: self })
     }
 
+    /// Returns once the thread closed the connection: a session opened
+    /// next finds its files and its instance released.
     fn close(self: Box<Self>) -> BoxFuture<'static, ()> {
-        // The thread closes the connection once its last order ran.
-        Box::pin(async move { drop(self) })
+        Box::pin(self.worker.close())
     }
 }
 

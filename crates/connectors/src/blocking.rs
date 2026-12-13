@@ -59,10 +59,13 @@ impl From<Stopped> for ConnectorError {
 }
 
 /// Connection held by a thread of its own. Dropping the worker ends the
-/// thread once its last order ran, which closes the connection.
+/// thread once its last order ran, which closes the connection; `close`
+/// waits for it.
 pub(crate) struct Worker<T> {
     /// Orders to the thread.
     orders: mpsc::Sender<Order<T>>,
+    /// Told by the thread once it closed the connection.
+    closed: oneshot::Receiver<()>,
 }
 
 impl<T: 'static> Worker<T> {
@@ -80,6 +83,7 @@ impl<T: 'static> Worker<T> {
     ) -> Result<Result<Self, E>, Stopped> {
         let (orders, received) = mpsc::channel::<Order<T>>();
         let (opened, opening) = oneshot::channel();
+        let (closing, closed) = oneshot::channel();
         let span = tracing::Span::current();
         thread::Builder::new()
             .name(name.to_string())
@@ -98,12 +102,24 @@ impl<T: 'static> Worker<T> {
                 for order in received {
                     order(&mut connection);
                 }
+                drop(connection);
+                let _ = closing.send(());
             })
             .map_err(|_| Stopped)?;
         Ok(opening
             .await
             .map_err(|_| Stopped)?
-            .map(|()| Self { orders }))
+            .map(|()| Self { orders, closed }))
+    }
+
+    /// Ends the thread once its last order ran, and waits until it closed
+    /// the connection: what the connection held, a file or an instance of
+    /// its engine, is released when it returns.
+    pub(crate) async fn close(self) {
+        drop(self.orders);
+        // An error means the thread stopped on a panic, which dropped the
+        // connection too.
+        let _ = self.closed.await;
     }
 
     /// Runs `order` on the connection, after the orders sent before it, and
@@ -233,6 +249,11 @@ impl<T: 'static> Guarded<T> {
             worker,
             ended: Arc::new(AtomicBool::new(false)),
         }
+    }
+
+    /// Closes the connection, once its last order ran (`Worker::close`).
+    pub(crate) async fn close(self) {
+        self.worker.close().await;
     }
 
     /// Canceller of the session, which interrupts its statements by
@@ -430,5 +451,28 @@ mod tests {
             Err::<(), _>(Stopped)
         );
         assert_eq!(worker.run(|value| *value).await, Err(Stopped));
+    }
+
+    /// Connection that tells when it is dropped.
+    struct Tracked(Arc<AtomicBool>);
+
+    impl Drop for Tracked {
+        fn drop(&mut self) {
+            thread::sleep(std::time::Duration::from_millis(50));
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test]
+    async fn close_returns_once_the_connection_is_dropped() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let tracked = Arc::clone(&dropped);
+        let worker = Worker::spawn("test", move || Ok::<_, ()>(Tracked(tracked)))
+            .await
+            .unwrap()
+            .unwrap();
+        worker.send(|_| ()).unwrap();
+        worker.close().await;
+        assert!(dropped.load(Ordering::SeqCst));
     }
 }
