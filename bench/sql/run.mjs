@@ -160,7 +160,7 @@ function mysql(service) {
  * Several containers: the most recent version. The container is stopped again when the run
  * started it.
  */
-function postgres() {
+function postgresql() {
   const names = run('docker', [
     'ps',
     '--all',
@@ -194,7 +194,7 @@ function postgres() {
     }
   }
   try {
-    const cases = casesOf('postgres')
+    const cases = casesOf('postgresql')
     const script =
       "SELECT current_setting('server_version');\n" +
       cases
@@ -336,7 +336,7 @@ const results = {}
 for (const service of MYSQL_SERVICES) {
   results[service] = mysql(service)
 }
-results.postgres = postgres()
+results.postgresql = postgresql()
 results.duckdb = await duckdb()
 results.sqlite = sqlite()
 writeFileSync(join(workDir, 'results.json'), `${JSON.stringify(results, null, 1)}\n`)
