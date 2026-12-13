@@ -1,5 +1,5 @@
 //! Values of DuckDB as Prisme shows them, and the columns of a result
-//! (`docs/TODO-DUCKDB.md`, decision 16).
+//! (`docs/ROADMAP-DUCKDB.md`, decision 16).
 //!
 //! A result comes as the data chunks of DuckDB, read through its C
 //! interface v2 (`duckdb-neo`): every value in its native type, `VARIANT`,
@@ -9,7 +9,7 @@
 //! (`docs/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`"), which it
 //! writes in UTC; a value that holds a `TIMESTAMPTZ` is cast to `VARCHAR`
 //! by the connection instead, in the time zone of the session, unless the
-//! session asks for UTC (`ZonedText`, `docs/TODO-DUCKDB.md`, decision 41).
+//! session asks for UTC (`ZonedText`, `docs/ROADMAP-DUCKDB.md`, decision 41).
 //! A floating-point number is written in plain decimal (`number_text`), a
 //! `BLOB` in hexadecimal (`columns::hex`), as every engine writes them. A
 //! column is typed by its logical type, named as DuckDB names it

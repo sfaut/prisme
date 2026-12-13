@@ -67,7 +67,7 @@ impl BlockingSession for DuckdbConnection {
     }
 
     /// Two statements in a row see the same transaction only inside an
-    /// explicit one (`txid_current()`, `docs/TODO-DUCKDB.md`, decision 17); a
+    /// explicit one (`txid_current()`, `docs/ROADMAP-DUCKDB.md`, decision 17); a
     /// transaction aborted by an error refuses them until its `ROLLBACK`,
     /// and is still open.
     fn transaction_state(&mut self) -> Result<bool, ConnectorError> {

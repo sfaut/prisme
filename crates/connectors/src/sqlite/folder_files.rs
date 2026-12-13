@@ -1,5 +1,5 @@
 //! Files of the allowed folders, read on a SQLite connection: the columns of
-//! a file (`docs/TODO-DUCKDB.md`, decisions 49 to 51).
+//! a file (`docs/ROADMAP-DUCKDB.md`, decisions 49 to 51).
 //!
 //! SQLite reads a CSV file through the module `csv` (`csv_table`), as a
 //! virtual table whose columns are named by its header and all hold text

@@ -1,6 +1,6 @@
 # Comparison of the SQL engines
 
-Reference of the behaviours that vary from one SQL engine to another: the SQL standard, MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse. The dialect of the Pivoteur (ANSI SQL first, the rest borrowed from the other engines, `docs/TODO-PIVOTER.md`) decides its rules from it, and the translation between dialects finds its differences in it.
+Reference of the behaviours that vary from one SQL engine to another: the SQL standard, MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse. The dialect of the Pivoteur (ANSI SQL first, the rest borrowed from the other engines, `docs/ROADMAP-PIVOTER.md`) decides its rules from it, and the translation between dialects finds its differences in it.
 
 Each value is measured on the engine (`node bench/sql/run.mjs`, section 2) or quoted from a source given with its link (section 5): nothing is written from memory. The file is a reference kept up to date: a new case, a new version of an engine or a new source updates its entry, with the date of the measure.
 
@@ -279,7 +279,7 @@ The standard `LISTAGG` aggregates a text, takes a literal separator and `WITHIN 
 
 The standard rounds only in `CAST` and assignments, rounding or truncating as the implementation chooses (SQL-92 4.6, 6.10). In floating point, `ROUND(1.005, 2)` gives 1 to two decimals wherever it runs (PostgreSQL has no `ROUND` with digits for a `DOUBLE PRECISION`), as the double nearest 1.005 lies below it; the three versions of MySQL write the same value differently.
 
-Text of a `DOUBLE` as the server sends it (text protocol), measured on 2026-11-22 on MySQL 8.0.11 and 26.10.0 and MariaDB 10.6.3 and 13.0.2, the same on the four: `1e20` gives `1e20`, `1.5e300` gives `1.5e300`, `123456789012345678e0` gives `1.2345678901234568e17`, `1e-7` gives `0.0000001`, `100e0` gives `100`, `PI()` gives `3.141592653589793`. SQLite writes its real numbers otherwise (`1.0e+20`, `100.0`, section 6). Prisme shows every number in plain decimal, without scientific notation (`docs/TODO-SQLITE.md`, decision 14).
+Text of a `DOUBLE` as the server sends it (text protocol), measured on 2026-11-22 on MySQL 8.0.11 and 26.10.0 and MariaDB 10.6.3 and 13.0.2, the same on the four: `1e20` gives `1e20`, `1.5e300` gives `1.5e300`, `123456789012345678e0` gives `1.2345678901234568e17`, `1e-7` gives `0.0000001`, `100e0` gives `100`, `PI()` gives `3.141592653589793`. SQLite writes its real numbers otherwise (`1.0e+20`, `100.0`, section 6). Prisme shows every number in plain decimal, without scientific notation (`docs/ROADMAP-SQLITE.md`, decision 14).
 
 ### 3.11 Dates
 
@@ -522,7 +522,7 @@ Left out, found only on third-party sites: the value of `'12' + 1` in ClickHouse
 
 ## 6. SQLite embedded in Prisme
 
-Behaviours of the SQLite library that the SQLite connector relies on (`docs/TODO-SQLITE.md`): those of the engine Prisme ships, measured through `rusqlite` as the connector will call it, rather than SQL compared between engines. Measured on 2026-11-22 with SQLite 3.54.1 (`rusqlite` 0.41.1, `bundled`), on Windows 11, by `bench/sqlite/` (`docs/DEVELOPER.md`, section "SQLite embedded in Prisme"). Measured again on 2026-11-24 with `rusqlite` 0.43.0 (`libsqlite3-sys` 0.40.0, the same SQLite 3.54.1): the same results, but for the `prepare` of a comment alone (below).
+Behaviours of the SQLite library that the SQLite connector relies on (`docs/ROADMAP-SQLITE.md`): those of the engine Prisme ships, measured through `rusqlite` as the connector will call it, rather than SQL compared between engines. Measured on 2026-11-22 with SQLite 3.54.1 (`rusqlite` 0.41.1, `bundled`), on Windows 11, by `bench/sqlite/` (`docs/DEVELOPER.md`, section "SQLite embedded in Prisme"). Measured again on 2026-11-24 with `rusqlite` 0.43.0 (`libsqlite3-sys` 0.40.0, the same SQLite 3.54.1): the same results, but for the `prepare` of a comment alone (below).
 
 Read-only and attachments:
 
@@ -727,7 +727,7 @@ Operations on an index, which the navigator writes (`web/src/components/navigato
 `pragma_index_list` gives the index of a constraint under the name `sqlite_autoindex_<table>_<n>`, with its origin (`u` for `UNIQUE`, `pk` for a primary key that is not an `INTEGER PRIMARY KEY`), and the others with the origin `c` and `partial` 1 for a partial index. SQLite reserves the names that start with `sqlite_`: an index of that name is always one of a constraint. Its `ALTER TABLE` neither adds nor drops a key ([ALTER TABLE](https://sqlite.org/lang_altertable.html)), and an index is neither renamed nor hidden.
 Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 with SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by `bench/sqlite/`, over 1, 2, 4, 8 and NULL: `COUNT(DISTINCT k)` gives `4`, `COUNT(*) - COUNT(k)` `1`, `AVG(k)` `3.75`; `STDDEV_SAMP`, `STDDEV`, `median`, `percentile`, `percentile_cont` and `percentile_disc` fail with "no such function". The SQLite of Node has the percentile functions and `median` (section 3.20); the library built by `rusqlite` has none of them.
 
-CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/TODO-SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
+CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/ROADMAP-SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
 
 - the width of the table is `columns = N`, or the count of values of the first line, whatever `schema` declares;
 - a row with fewer values than the width is read, each missing value an empty text (`''`), not `NULL`;
@@ -737,7 +737,7 @@ CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://git
 
 ## 7. DuckDB embedded in Prisme
 
-Behaviours of the DuckDB library that the DuckDB connector will rely on (`docs/TODO-DUCKDB.md`, step 0): those of the engine Prisme will ship, measured through the crate `duckdb` as the connector will call it. Measured on 2026-12-02 with DuckDB 2.0.1 (`duckdb` 1.20001.0, features `bundled`, `json`, `parquet`, `bundled-icu`), on Windows 11, by `bench/duckdb/` (`docs/DEVELOPER.md`, section "DuckDB embedded in Prisme"), and `sqlparser` 0.64.0 for its DuckDB dialect.
+Behaviours of the DuckDB library that the DuckDB connector will rely on (`docs/ROADMAP-DUCKDB.md`, step 0): those of the engine Prisme will ship, measured through the crate `duckdb` as the connector will call it. Measured on 2026-12-02 with DuckDB 2.0.1 (`duckdb` 1.20001.0, features `bundled`, `json`, `parquet`, `bundled-icu`), on Windows 11, by `bench/duckdb/` (`docs/DEVELOPER.md`, section "DuckDB embedded in Prisme"), and `sqlparser` 0.64.0 for its DuckDB dialect.
 
 Build: the first build of the crate (`release`, 22 threads) takes 27 minutes, nearly all of it the C++ of DuckDB (`libduckdb-sys`); the next builds reuse it. A `--target-dir` of 33 characters (`target/duckdb-measures`, under `C:\dev\projects\app-prisme`) builds without the error of the long paths of MSVC.
 
@@ -985,7 +985,7 @@ The same probe gives `true` for lists of `DATE`, `TIME`, `TIMESTAMP WITH TIME ZO
 
 ### Through `duckdb-neo`
 
-The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/TODO-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
+The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/ROADMAP-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
 
 Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
 

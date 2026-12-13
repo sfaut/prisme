@@ -131,7 +131,7 @@ jobs:
       - name: Static analysis (cargo clippy)
         run: cargo clippy --all-targets -- --deny warnings
       # Prisme also builds without DuckDB (cargo build --no-default-features,
-      # docs/TODO-DUCKDB.md, decision 4): checked here, so that it stays so.
+      # docs/ROADMAP-DUCKDB.md, decision 4): checked here, so that it stays so.
       - name: Static analysis without DuckDB (cargo clippy)
         run: cargo clippy --all-targets --no-default-features -- --deny warnings
       - name: Database servers (ready)

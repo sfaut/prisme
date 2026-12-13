@@ -1,5 +1,5 @@
 //! Errors of DuckDB in the neutral forms of `crate::failure`
-//! (`docs/TODO-DUCKDB.md`, decisions 21 and 37).
+//! (`docs/ROADMAP-DUCKDB.md`, decisions 21 and 37).
 //!
 //! An error of the library carries a code of the C interface v2
 //! (`DuckDBError`, `DatabaseCatalog`), which types it, and a message that

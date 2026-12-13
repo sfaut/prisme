@@ -180,7 +180,7 @@ export const SQLITE: ReadySourceType = {
 
 /**
  * Kind of the DuckDB connections: a main database and those attached to it,
- * in files or in memory (`docs/TODO-DUCKDB.md`).
+ * in files or in memory (`docs/ROADMAP-DUCKDB.md`).
  */
 export const DUCKDB: ReadySourceType = {
   key: 'duckdb',

@@ -1,5 +1,5 @@
 //! Files of the allowed folders, read on a DuckDB connection: the columns of
-//! a file, and what DuckDB lacks to read it (`docs/TODO-DUCKDB.md`,
+//! a file, and what DuckDB lacks to read it (`docs/ROADMAP-DUCKDB.md`,
 //! decisions 49 to 51).
 //!
 //! A file is read as the navigator writes its reading, `FROM '<path>'`:

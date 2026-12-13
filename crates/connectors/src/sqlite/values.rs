@@ -1,7 +1,7 @@
 //! Values of SQLite as Prisme shows them, and the columns of a result. A
 //! value becomes the text Prisme shows: an integer in decimal, a real with
 //! the fewest digits that read back the same value, in plain decimal
-//! (`docs/TODO-SQLITE.md`, decision 14), a text as it is, a blob in
+//! (`docs/ROADMAP-SQLITE.md`, decision 14), a text as it is, a blob in
 //! hexadecimal (`0x...`), as MySQL shows its binary data. A column is typed
 //! by its declared type, else by the class of its first value.
 

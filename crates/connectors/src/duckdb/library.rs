@@ -1,7 +1,7 @@
 //! Tests of the lists of the DuckDB dialect (`crates/dialects`) against the
 //! library Prisme ships: its keywords, its pragma functions, its settings
 //! and its functions. A new version of DuckDB that changes one of them fails
-//! here, and its list is reviewed (`docs/TODO-DUCKDB.md`, decision 29).
+//! here, and its list is reviewed (`docs/ROADMAP-DUCKDB.md`, decision 29).
 
 use std::collections::{BTreeMap, BTreeSet};
 

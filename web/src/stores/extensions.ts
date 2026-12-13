@@ -1,6 +1,6 @@
 /**
  * Extensions of the engines of the connections, read and kept in memory,
- * common to all the editors as the catalogs (`docs/TODO-DUCKDB.md`,
+ * common to all the editors as the catalogs (`docs/ROADMAP-DUCKDB.md`,
  * decision 53). Nothing shows them yet: their place in the interface is
  * still open (`docs/IDEAS-EXTENSIONS.md`).
  */

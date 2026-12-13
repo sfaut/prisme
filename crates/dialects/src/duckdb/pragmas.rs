@@ -14,7 +14,7 @@
 //! Almost every setting of DuckDB is global, shared by the connections of
 //! the instance, hence by the editors of a connection: a `SET` changes it for
 //! all of them. The settings of security (decision 3 of
-//! `docs/TODO-DUCKDB.md`) are those that open the files, the extensions, the
+//! `docs/ROADMAP-DUCKDB.md`) are those that open the files, the extensions, the
 //! secrets or the network beyond what Prisme set when the instance opened:
 //! changing them needs the switch "Réglages de sécurité".
 

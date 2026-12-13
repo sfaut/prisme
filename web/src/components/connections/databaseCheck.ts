@@ -5,7 +5,7 @@
  * memory) and the state the server tested.
  *
  * The test tells the state of each database, the main one included, even
- * when the main one cannot be opened (`docs/TODO-SQLITE.md`, decision 7): a
+ * when the main one cannot be opened (`docs/ROADMAP-SQLITE.md`, decision 7): a
  * missing database does not prevent saving, a session opening without it,
  * except the main one, without which no session opens.
  */

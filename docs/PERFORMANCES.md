@@ -566,7 +566,7 @@ list, flat by nature, cannot give.
 ## 9. Engine of the Pivoteur: native, WebAssembly, JavaScript
 
 Benchmark of 2026-10-31, before the specification of the Pivoteur (the local
-pivot table under the result grid, `docs/TODO-PIVOTER.md`).
+pivot table under the result grid, `docs/ROADMAP-PIVOTER.md`).
 
 ### 9.1 Question
 
@@ -1225,7 +1225,7 @@ Performance panel of DevTools opens.
 
 ## 13. Parser of the Pivoteur: sqlparser compiled to WebAssembly
 
-Benchmark of 2026-11-01, step 3 of `docs/TODO-PIVOTER.md`.
+Benchmark of 2026-11-01, step 3 of `docs/ROADMAP-PIVOTER.md`.
 
 ### 13.1 Question
 
@@ -1406,7 +1406,7 @@ SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME
 ## 15. Default widths of the Pivoteur: the lengths of the texts of the columns
 
 Benchmark of 2026-11-03, step "Widths of the columns" of
-`docs/TODO-PIVOTER.md`.
+`docs/ROADMAP-PIVOTER.md`.
 
 ### 15.1 Question
 
@@ -1678,7 +1678,7 @@ compare two builds, name each one by `PRISME_EXECUTABLE` with its own
 ## 17. Streaming of the rows to the Pivoteur: incremental aggregates
 
 Benchmark of 2026-11-15, step "Measures" of section 5 of
-`docs/TODO-PIVOTER.md`, on the local branch `pivot-streaming`; the engine
+`docs/ROADMAP-PIVOTER.md`, on the local branch `pivot-streaming`; the engine
 streamed, 2026-11-16 (section 17.6).
 
 ### 17.1 Question
@@ -1834,7 +1834,7 @@ Other measures:
 
 ### 17.6 The engine streamed
 
-Benchmark of 2026-11-16, step "Engine" of section 5 of `docs/TODO-PIVOTER.md`.
+Benchmark of 2026-11-16, step "Engine" of section 5 of `docs/ROADMAP-PIVOTER.md`.
 
 **Measurement.** The engine of Prisme follows the reception itself
 (`bench/streaming/src/engine.rs`, `docs/DEVELOPER.md`, section "Streaming of
@@ -1943,7 +1943,7 @@ each, are within their noise: the narrow types do not change the speed.
 ### 17.7 A real reception, the Pivoteur open
 
 Measure of 2026-11-16, steps "Client and Worker" and "Panel" of section 5 of
-`docs/TODO-PIVOTER.md`: the effect of sending the rows to the Worker during
+`docs/ROADMAP-PIVOTER.md`: the effect of sending the rows to the Worker during
 the reception, announced in section 17.2.
 
 **Measurement.** Prisme in development (`cargo run`, Vite), Chrome, the latest

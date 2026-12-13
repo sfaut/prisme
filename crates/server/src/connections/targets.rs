@@ -59,7 +59,7 @@ pub(super) fn remote_of(
 /// Files and extensions the statements of user `user_id` reach: the
 /// extensions and secrets in the folders `folders`, the allowed folders
 /// `allowed` only if `allowed_only`, the extensions installed at the
-/// opening if the user allows them (`docs/TODO-DUCKDB.md`, decisions 1, 3,
+/// opening if the user allows them (`docs/ROADMAP-DUCKDB.md`, decisions 1, 3,
 /// 43, 44 and 52).
 fn access_of(
     db: &Connection,

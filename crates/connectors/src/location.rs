@@ -2,7 +2,7 @@
 //! them.
 //!
 //! A database is designated by a location whose protocol is explicit
-//! (`docs/TODO-SQLITE.md`, decision 1): a bare absolute path or a `file:///`
+//! (`docs/ROADMAP-SQLITE.md`, decision 1): a bare absolute path or a `file:///`
 //! URL (`file`), a public `http://` or `https://` URL, or `:memory:`
 //! (`memory`). `Location::parse` reads what the user typed; a protocol Prisme
 //! knows but does not serve yet (`s3`, `ftp`...) is refused by an error that
@@ -317,7 +317,7 @@ pub enum Local {
 }
 
 /// Limits of the reading of a remote location, set by the preferences of
-/// the user (`docs/TODO-SQLITE.md`, decision 15).
+/// the user (`docs/ROADMAP-SQLITE.md`, decision 15).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RemoteLimits {
     /// Longest wait for the connection to the server.
@@ -375,7 +375,7 @@ pub trait LocationProvider: Send + Sync {
 }
 
 /// Copies the database at `from` into the file at `to`, which must not
-/// exist yet (`docs/TODO-DUCKDB.md`, decision 35): a remote database is
+/// exist yet (`docs/ROADMAP-DUCKDB.md`, decision 35): a remote database is
 /// downloaded within the limits of `remote`, through the cache of its
 /// copies, then copied. A file that cannot be written whole is removed.
 ///

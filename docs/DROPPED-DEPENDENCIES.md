@@ -45,7 +45,7 @@ An entry gives, as far as they apply:
   the engine and the version of its library; dropped the same day, before any session of DuckDB
   went through it.
 - **Why it left**: the connector reads its results as the data chunks of DuckDB, every type as
-  DuckDB holds it (`docs/TODO-DUCKDB.md`, decision 16), runs a statement step by step, and tells
+  DuckDB holds it (`docs/ROADMAP-DUCKDB.md`, decision 16), runs a statement step by step, and tells
   an error by its type; the public interface of the crate reaches none of them:
     - the handles of the C interface (the connection, the prepared statement) are private fields:
       reading the data chunks meant opening the databases through the C interface beside the crate;

@@ -7,7 +7,7 @@
 //! Those of the extensions, which Prisme does not ship, come from their
 //! documentation (<https://duckdb.org/docs/2.0/core_extensions/overview>),
 //! and the list is reviewed with each version of DuckDB (decision 29 of
-//! `docs/TODO-DUCKDB.md`): a function of an extension that writes outside
+//! `docs/ROADMAP-DUCKDB.md`): a function of an extension that writes outside
 //! DuckDB, or runs a text on another engine, needs the switch "Extensions".
 //! A function missing from the list is read as a computation.
 
@@ -20,7 +20,7 @@ pub(crate) enum FunctionRole {
     /// write files (`enable_logging`): switch "Réglages de sécurité".
     SecuritySettings,
     /// Changes a state DuckDB keeps, yet needs no switch, by decision
-    /// (`docs/TODO-DUCKDB.md`, decisions 32 and 33): a sequence advanced or
+    /// (`docs/ROADMAP-DUCKDB.md`, decisions 32 and 33): a sequence advanced or
     /// set (`nextval`, `setval`), which DuckDB refuses in a read-only
     /// transaction; an external resource of 2.0 registered, created or
     /// destroyed (`create_external_resource`). Listed so that putting them

@@ -9,7 +9,7 @@
 //! it is downloaded again under a new name, so that a session still open on
 //! the former copy keeps reading it. A copy is always read-only. The copies
 //! no session opened for a while are deleted by `purge`
-//! (`docs/TODO-SQLITE.md`, decision 15).
+//! (`docs/ROADMAP-SQLITE.md`, decision 15).
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};

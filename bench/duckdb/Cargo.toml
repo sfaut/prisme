@@ -3,7 +3,7 @@
 # clones, files, read-only, interruption, transactions, outcomes, text of the
 # values, lexical rules, allowed folders, extensions). Workspace of its own,
 # outside the one of Prisme, with the version and the features of duckdb that
-# Prisme will use (docs/TODO-DUCKDB.md, decision 5), duckdb-neo, the crate of
+# Prisme will use (docs/ROADMAP-DUCKDB.md, decision 5), duckdb-neo, the crate of
 # the connector (decision 38, src/neo.rs), plus sqlparser at the version of
 # Prisme, to measure its DuckDB dialect.
 

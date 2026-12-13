@@ -1,5 +1,5 @@
 //! Measures of `duckdb-neo`, the crate of DuckDB's C interface v2, against
-//! what the DuckDB connector needs from it (`docs/TODO-DUCKDB.md`, decision
+//! what the DuckDB connector needs from it (`docs/ROADMAP-DUCKDB.md`, decision
 //! 38): the text of each value read from the data chunks
 //! (`duckdb_v2_value_to_string`) against `CAST (... AS VARCHAR)`, the types
 //! of a result, its statement and result types, the interruption of a
