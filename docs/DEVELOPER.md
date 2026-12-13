@@ -496,7 +496,7 @@ docker compose up --detach --wait mariadb-lts
 
 ### Containers of the version research
 
-Comparing versions (support of a function or of a syntax, the version a behaviour changed) uses other containers, one per exact version: `prisme-probe-<image>-<version>` (`prisme-probe-mariadb-10.11.19`), with a suffix for a server initialised with other settings (`prisme-probe-mysql-8.4.11-lctn1`: `lower_case_table_names = 1`, which only applies at the initialisation). Each one is created once, then kept stopped: a measurement starts the servers it needs, by groups of 5 at most, then stops them. A version that has its container never gets a second one, and development creates no other containers. The containers of PostgreSQL created for `bench/postgres` publish their port on `127.0.0.1` only, `54` followed by their major version (`prisme-probe-postgres-15.20` on 5415), the account `postgres` without a password (`POSTGRES_HOST_AUTH_METHOD=trust`), as a Rust client reaches no container through `docker exec`: `docker create --name prisme-probe-postgres-15.20 --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1:5415:5432 postgres:15.20`.
+Comparing versions (support of a function or of a syntax, the version a behaviour changed) uses other containers, one per exact version: `prisme-probe-<image>-<version>` (`prisme-probe-mariadb-10.11.19`), with a suffix for a server initialised with other settings (`prisme-probe-mysql-8.4.11-lctn1`: `lower_case_table_names = 1`, which only applies at the initialisation). Each one is created once, then kept stopped: a measurement starts the servers it needs, by groups of 5 at most, then stops them. A version that has its container never gets a second one, and development creates no other containers. The containers of PostgreSQL created for `bench/postgresql` publish their port on `127.0.0.1` only, `54` followed by their major version (`prisme-probe-postgres-15.20` on 5415), the account `postgres` without a password (`POSTGRES_HOST_AUTH_METHOD=trust`), as a Rust client reaches no container through `docker exec`: `docker create --name prisme-probe-postgres-15.20 --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1:5415:5432 postgres:15.20`.
 
 ## Tests
 
@@ -663,10 +663,10 @@ node bench/sql/progress.mjs
 
 ### PostgreSQL through Prisme
 
-`bench/postgres/` measures PostgreSQL through `tokio-postgres`, the crate its connector will use (`docs/ROADMAP-POSTGRESQL.md`, step 0), on the containers of the version research `prisme-probe-postgres-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
+`bench/postgresql/` measures PostgreSQL through `tokio-postgres`, the crate its connector will use (`docs/ROADMAP-POSTGRESQL.md`, step 0), on the containers of the version research `prisme-probe-postgres-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
 
 ```
-cargo run --release --manifest-path bench/postgres/Cargo.toml --target-dir target/postgres-measures
+cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures
 ```
 
 An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
@@ -1336,7 +1336,7 @@ bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
   duckdb/          behaviours of the DuckDB embedded in Prisme that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
-  postgres/        behaviours of PostgreSQL through tokio-postgres that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
+  postgresql/      behaviours of PostgreSQL through tokio-postgres that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
   parser/          sqlparser compiled to WebAssembly: size of the module, time of a parse (run.mjs)
   pivot/           engine of the Pivoteur: native, WebAssembly, JavaScript (run.mjs)
   reload/          saved results: their save, and their reading again by the page (run.mjs)

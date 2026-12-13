@@ -8,7 +8,7 @@
 resolver = "3"
 
 [package]
-name = "postgres-measures"
+name = "postgresql-measures"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"

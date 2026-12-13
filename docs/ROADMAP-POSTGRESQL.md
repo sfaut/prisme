@@ -117,10 +117,10 @@ What PostgreSQL changes in the contracts shared by the engines:
 
 ## 0. Measures
 
-Validated on 2026-12-13. Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
+Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
 
 - ✅ Text of every type: simple protocol against the extended protocol with results as text
-- ✅ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgres` and compared on the time of a statement and on the values; decides decision 3
+- ✅ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgresql` and compared on the time of a statement and on the values; decides decision 3
 - ✅ Type and origin of each column of a result
 - ✅ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
 - ⬜ `CancelToken` over TLS (✅ without TLS); `pg_terminate_backend` ✅
@@ -164,7 +164,7 @@ Nothing visible changes; the contract suite stays green.
 
 - ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry
 - ⬜ `src/postgresql/`: `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`, `extensions`
-- ⬜ `compose.yaml`: `postgres-oldest` (port 5431) and `postgres-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
+- ⬜ `compose.yaml`: `postgresql-oldest` (port 5431) and `postgresql-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
 - ⬜ `Fixture` PostgreSQL in the contract suite; `docs/CAPABILITIES.md` generated again
 
 ## 5. Server, PostgreSQL part

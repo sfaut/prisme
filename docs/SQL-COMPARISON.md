@@ -1047,7 +1047,7 @@ Progress of a running query (`QueryProgressTracker`, read from another thread ev
 
 ## 8. PostgreSQL through Prisme
 
-Measured on 2026-12-13 by `bench/postgres` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgres-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
+Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgres-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
 
 ### Settings of a new server
 
@@ -1149,7 +1149,7 @@ After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
 
 ### Protocols
 
-`bench/postgres protocols` compares, on the six servers, the way (a) of `docs/ROADMAP-POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgres/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
+`bench/postgresql protocols` compares, on the six servers, the way (a) of `docs/ROADMAP-POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgresql/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
 
 - **Text of the values**: the 50 expressions of "Text of the values, simple protocol" give the same text through both ways, on every version.
 - **Statements**: the way (c) runs `SHOW`, `EXPLAIN` (a column `QUERY PLAN`), `VACUUM`, `CREATE DATABASE` and `DROP DATABASE`, `LISTEN`, `DO`, and gives the tag of each (`SHOW`, `VACUUM`, `COPY 1`...); `RowDescription` gives the type OID, the table OID and the column number of each column. A text of two statements fails (42601 "cannot insert multiple commands into a prepared statement"); an empty text gives `EmptyQueryResponse`, without a tag. `COPY (SELECT 1) TO STDOUT` sends its data as `CopyData` (tag `COPY 1`), not as rows.

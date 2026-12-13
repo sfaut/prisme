@@ -2243,7 +2243,7 @@ connector (`docs/ROADMAP-POSTGRESQL.md`, decision 3), before it is written.
 
 ### 20.2 Measurement
 
-`cargo run --release --manifest-path bench/postgres/Cargo.toml --target-dir target/postgres-measures protocols`,
+`cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures protocols`,
 on the containers `prisme-probe-postgres-<version>` (Docker Desktop on
 Windows 11, the client on the same machine, `127.0.0.1`), the six versions
 one after the other. A small statement, `SELECT a, b FROM measures_origin WHERE a = 1`

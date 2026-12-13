@@ -11,7 +11,7 @@
 //! The servers are the containers of the version research
 //! (`docs/DEVELOPER.md`, section "Containers of the version research"),
 //! started first. From the root of the repository:
-//! `cargo run --release --manifest-path bench/postgres/Cargo.toml --target-dir target/postgres-measures [measure]`
+//! `cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures [measure]`
 
 use std::time::{Duration, Instant};
 
