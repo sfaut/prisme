@@ -285,6 +285,12 @@
   /* Scrollbars: thumb and hovered thumb. */
   --scrollbar-thumb: light-dark(var(--color-zinc-300), var(--color-zinc-600));
   --scrollbar-thumb-hover: light-dark(var(--color-zinc-400), var(--color-zinc-500));
+  /* Ends of the thumb of the tab bars' scrollbar (`tab-list`): half circles
+     of 1 step on its visible part, 2 steps high, as the other scrollbars.
+     The radius of a corner is taken on the border box, and the transparent
+     top border of 2 steps cuts it: the top corners take the height of that
+     border in addition (a single rounded radius would leave them square). */
+  --tab-scrollbar-thumb-radius: --spacing(1) / --spacing(3) --spacing(3) --spacing(1) --spacing(1);
 
   /* Lines: the only lengths in pixels, to stay sharp on screen (a fraction
      of a pixel would blur a line). Borders, focus outline and move marker of
@@ -481,14 +487,9 @@
     height: --spacing(4);
   }
 
-  /* The radius of a corner is taken on the border box, and the border cuts
-     it on the visible part: the top corners take the height of the border
-     in addition, so that the visible thumb, 2 steps high, ends in half
-     circles of 1 step, as the other scrollbars (a single rounded radius
-     would leave the top corners square). */
   &::-webkit-scrollbar-thumb {
     border-block-start: --spacing(2) solid transparent;
-    border-radius: --spacing(1) / --spacing(3) --spacing(3) --spacing(1) --spacing(1);
+    border-radius: var(--tab-scrollbar-thumb-radius);
     background-clip: padding-box;
   }
 }

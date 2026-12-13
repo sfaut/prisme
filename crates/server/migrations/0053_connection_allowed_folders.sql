@@ -1,4 +1,4 @@
--- Allowed folders of the connections held in files (docs/TODO-DUCKDB.md,
+-- Allowed folders of the connections held in files (docs/ROADMAP-DUCKDB.md,
 -- decisions 2 and 43): the folders the statements of DuckDB reach, besides
 -- the files of the databases of the connection, set when its instance opens.
 

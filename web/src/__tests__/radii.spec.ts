@@ -50,9 +50,9 @@ const ROLE_DECLARATION = /^--radius-(?:tab|control|overlay)\s*:/
 
 /**
  * Value of a `border-radius` written in a style: a role, or a round shape
- * (pill as `rounded-full`, circle, ends of a splitter's grip, half circles
- * at the ends of the thumb of the tab bars' scrollbar, whose top corners
- * also take the height of its transparent border, in `main.css`).
+ * (pill as `rounded-full`, circle, ends of a splitter's grip, ends of the
+ * thumb of the tab bars' scrollbar, `--tab-scrollbar-thumb-radius` in
+ * `main.css`).
  */
 const RADIUS_VALUE = /(?:border-radius\s*:|borderRadius\s*:)\s*['"]?([^;'",]+)/
 const ALLOWED_VALUES = [
@@ -60,7 +60,7 @@ const ALLOWED_VALUES = [
   /^calc\(infinity \* 1px\)$/,
   /^50%$/,
   /^var\(--grip-thickness\)$/,
-  /^--spacing\(1\) \/ --spacing\(3\) --spacing\(3\) --spacing\(1\) --spacing\(1\)$/,
+  /^var\(--tab-scrollbar-thumb-radius\)$/,
 ]
 
 /**

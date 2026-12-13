@@ -1,4 +1,4 @@
--- Connections split by family of settings (docs/TODO-SQLITE.md, step 2):
+-- Connections split by family of settings (docs/ROADMAP-SQLITE.md, step 2):
 -- `connections` keeps what every engine shares, and the settings of each
 -- family go into a table of their own, keyed by the connection. The engines,
 -- their flavors and the protocols of the locations become reference tables:
