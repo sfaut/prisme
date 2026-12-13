@@ -1044,3 +1044,105 @@ Progress of a running query (`QueryProgressTracker`, read from another thread ev
 - an aggregate (`SELECT count(*) FROM range(3000000000) WHERE ...`), a scan read slowly, `CREATE TABLE ... AS` and the aggregate of a table: a percentage growing along the query (`0.6 %`, `1.0 %`, `1.7 %`...);
 - a filter under a limit (`... WHERE range % 1000003 = 0 LIMIT 1001`), its chunks read every 100 ms: the share of the scan grows up to `33 %`, when the limit is reached, then `None` while the last chunks are read;
 - a recursive CTE: `0 %` all along (`0 / 1003`): DuckDB announces a total it never moves.
+
+## 8. PostgreSQL through Prisme
+
+Measured on 2026-12-13 by `bench/postgres` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgres-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
+
+### Settings of a new server
+
+`server_encoding` and `client_encoding` `UTF8`, `standard_conforming_strings` `on`, `TimeZone` `Etc/UTC`, `DateStyle` `ISO, MDY`, `IntervalStyle` `postgres`, `extra_float_digits` `1`, `ssl` `off`; `password_encryption` `md5` on 12 and 13, `scram-sha-256` from 14. `application_name` given at connection is read back by `current_setting('application_name')`. `server_version_num` gives `120022` to `190000`.
+
+### What `tokio-postgres` 0.7.19 gives
+
+Read in its source (`src/simple_query.rs`, `src/query.rs`, `src/statement.rs`):
+
+- the simple protocol (`simple_query`, `simple_query_raw`) gives each value as the text of the server, and columns that only have their name (`SimpleColumn::name`): neither type nor origin;
+- the extended protocol (`query_raw`, `query_typed_raw`) gives each column its type (`Column::type_`) and origin (`table_oid`, `column_id`), but asks every result in binary format (`src/query.rs`, line 324): each type, those of the extensions included, has to be decoded by the client;
+- the message `ReadyForQuery` ends each statement, its transaction state (`I`, `T`, `E`) read and dropped: the client does not expose it.
+
+### Text of the values, simple protocol
+
+| Expression | Text |
+|---|---|
+| `2147483647::int4`, `9223372036854775807::int8` | `2147483647`, `9223372036854775807` |
+| `12345678901234567890.123456789::numeric` | `12345678901234567890.123456789` |
+| `'NaN'::numeric` | `NaN` |
+| `'Infinity'::numeric` | `Infinity` from 14; error 22P02 on 12 and 13 |
+| `1e20::float8`, `1e-7::float8`, `1.5e300::float8` | `1e+20`, `1e-07`, `1.5e+300`: scientific notation |
+| `0.1::float8`, `0.1::float4` | `0.1` |
+| `'NaN'::float8`, `'-Infinity'::float8` | `NaN`, `-Infinity` |
+| `12.34::money` | `$12.34`: the currency of `lc_monetary` |
+| `true` | `t` |
+| `'texte é'::text` | `texte é` |
+| `'\xDEADBEEF'::bytea` | `\xdeadbeef` |
+| `'2026-12-13 BC'::date`, `'infinity'::date` | `2026-12-13 BC`, `infinity` |
+| `'14:45:30+01'::timetz` | `14:45:30+01` |
+| `'2026-12-13 14:45:30+01'::timestamptz` | `2026-12-13 13:45:30+00`, in the time zone of the session |
+| `'1 year 2 mons 3 days 04:05:06'::interval` | `1 year 2 mons 3 days 04:05:06` (`IntervalStyle` `postgres`) |
+| `'{"b": 1, "a": [1, 2]}'::json` | as written |
+| `'{"b": 1, "a": [1, 2]}'::jsonb` | `{"a": [1, 2], "b": 1}`: keys sorted, spaces of PostgreSQL |
+| `'192.168.0.1/24'::inet`, `cidr`, `macaddr`, `macaddr8` | as written |
+| `B'101'::bit(3)`, `B'10'::varbit` | `101`, `10` |
+| `ARRAY[1, 2, NULL]`, `ARRAY[[1, 2], [3, 4]]` | `{1,2,NULL}`, `{{1,2},{3,4}}` |
+| `'[0:1]={1,2}'::int[]` | `[0:1]={1,2}`: the bounds written when they do not start at 1 |
+| `ARRAY['a b', 'c"d', 'e,f', NULL, '']` | `{"a b","c\"d","e,f",NULL,""}` |
+| `ROW(1, 'a b', NULL)` | `(1,"a b",)`: a `NULL` field is empty |
+| `int4range(1, 10)`, a `daterange` | `[1,10)`, `[2026-01-01,2026-12-31)` |
+| `'{[1,3), [5,8)}'::int4multirange` | `{[1,3),[5,8)}` from 14; error 42704 on 12 and 13 |
+| `tsvector`, `tsquery`, `point`, `polygon`, `regclass`, `pg_lsn` | as PostgreSQL writes them (`'a' 'cat' 'fat'`, `(1,2)`, `pg_class`) |
+| `NULL::int4` | `NULL` (no text) |
+
+### Columns described by `prepare`
+
+`prepare` (the extended protocol, `Parse` and `Describe`, without running the statement) describes the columns of the statement that the simple protocol then runs:
+
+| Statement | Columns |
+|---|---|
+| `SELECT a, b, a + 1 AS c, now() FROM t` | `a int4 (t.1)`, `b text (t.2)`, `c int4` and `now timestamptz` without origin |
+| `SELECT o.a AS renamed FROM t o` | `renamed int4 (t.1)` |
+| `SELECT * FROM v` (a view) | the origin is the view (`v.1`, `v.2`) |
+| a column of a domain over `int4` | `int4`: the base type of the domain |
+| an enumeration | its own OID (`16400`, `16401`), to read in `pg_type` |
+| `SELECT NULL` | `text` |
+| `ROW(...)`, `ARRAY[1]`, `int4range` | `record`, `_int4`, `int4range` |
+| `TABLE t`, `VALUES`, `SHOW`, `EXPLAIN`, `INSERT ... RETURNING` | their columns |
+| `CREATE TABLE`, `VACUUM`, `BEGIN` | no column |
+| `SELECT 1; SELECT 2` | error 42601 "cannot insert multiple commands into a prepared statement" |
+
+### Transaction state
+
+`SELECT now() <> statement_timestamp()` answers `f` outside a transaction, `t` inside one (after `BEGIN`, `START TRANSACTION READ ONLY`), and fails with 25P02 ("current transaction is aborted, commands ignored until end of transaction block") in a failed transaction: after an error, after a cancelled statement, and after `BEGIN; SELECT 1 / 0` sent as one text. Every statement but `ROLLBACK` (or `COMMIT`, which rolls back) fails with 25P02 there.
+
+### Cancellation and end of a session
+
+- `CancelToken::cancel_query`, 300 ms after `SELECT pg_sleep(5)`: the statement fails with 57014 ("canceling statement due to user request") 304 to 311 ms after it started; the connection stays usable (`SELECT 1`). Inside a transaction, the cancelled statement leaves it failed (25P02).
+- `pg_terminate_backend(pid)` from a second connection: the running statement fails with 57P01 ("terminating connection due to administrator command"); `Client::is_closed` still answers `false` right after the error.
+
+### Counts of a statement
+
+The simple protocol gives the count of `CommandComplete` (`SimpleQueryMessage::CommandComplete`), without the verb of its tag: `INSERT` of 3 rows `3`, `UPDATE` `2` (or `0`), `MERGE` `2` (15 and later; a syntax error before), `INSERT ... RETURNING` `1`, `SELECT` the count of its rows, `DELETE` `1`, `CREATE TABLE`, `TRUNCATE`, `DROP TABLE` `0`; a text of two statements gives two counts.
+
+### Notices
+
+Received from the connection (`AsyncMessage::Notice`) before the end of their statement: `RAISE NOTICE` (`NOTICE 00000`), `RAISE WARNING` (`WARNING 01000`), `DROP TABLE IF EXISTS` of a missing table (`NOTICE 00000 ... does not exist, skipping`). After `SET client_min_messages = warning`, a `RAISE NOTICE` sends nothing.
+
+### Fields of the errors
+
+| Statement | Code | Detail, hint, position |
+|---|---|---|
+| `SELEC 1` | 42601 | position 1 |
+| `SELECT nope` | 42703 | position 8 |
+| `SELECT 'é', 'ü', nope` | 42703 | position 18: a count of characters, not of bytes (20) |
+| `SELECT 1` and `FROM nowhere` on the next line | 42P01 | position 15, the line break counted |
+| `INSERT` of a duplicate key | 23505 | detail "Key (a)=(1) already exists." |
+| `SELECT 1 / 0` | 22012 | none |
+| a PL/pgSQL function that fails | 42703 | an internal position in the query of the function (16 in `SELECT (SELECT nope ...)` on 12 and 13, 9 in `(SELECT nope ...)` from 14), and `where` "PL/pgSQL function measures_fail() line 1 at RETURN" |
+
+### Read-only session
+
+After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
+
+- `CREATE TABLE`, `CREATE TEMPORARY TABLE` and `nextval()` fail with 25006 ("cannot execute ... in a read-only transaction"): a temporary table cannot be created either;
+- `BEGIN READ WRITE` opens a transaction that writes;
+- `SELECT set_config('default_transaction_read_only', 'off', false)` and `SET default_transaction_read_only = off` lift the mode for the next statements, without an error.

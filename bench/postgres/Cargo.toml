@@ -1,0 +1,21 @@
+# Measures of PostgreSQL through the crates its connector will use (see
+# src/main.rs): the behaviours of the servers and of the driver that the
+# PostgreSQL connector will rely on (docs/ROADMAP-POSTGRESQL.md, step 0).
+# Workspace of its own, outside the one of Prisme, plus sqlparser at the
+# version of Prisme, to measure its PostgreSQL dialect.
+
+[workspace]
+resolver = "3"
+
+[package]
+name = "postgres-measures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+futures-util = "0.3.34"
+sqlparser = "=0.64.0"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+tokio-postgres = "=0.7.19"

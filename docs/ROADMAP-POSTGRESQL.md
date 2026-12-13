@@ -110,16 +110,16 @@ What PostgreSQL changes in the contracts shared by the engines:
 
 Validated on 2026-12-13. Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
 
-- ⬜ Text of every type: simple protocol against the extended protocol with results as text
-- ⬜ Type and origin of each column of a result
-- ⬜ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
-- ⬜ `CancelToken` over TLS; `pg_terminate_backend`
-- ⬜ Outcome of a write: command tags
-- ⬜ Notices received asynchronously, `RAISE NOTICE`
-- ⬜ Position, detail and hint of the errors
+- ⬜ Text of every type: simple protocol (✅) against the extended protocol with results as text
+- ✅ Type and origin of each column of a result
+- ✅ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
+- ⬜ `CancelToken` over TLS (✅ without TLS); `pg_terminate_backend` ✅
+- ✅ Outcome of a write: command tags
+- ✅ Notices received asynchronously, `RAISE NOTICE`
+- ✅ Position, detail and hint of the errors
 - ⬜ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
 - ⬜ Catalog: differences from 12 to 18; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
-- ⬜ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
+- ✅ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
 - ⬜ Encodings other than UTF-8; authentication methods
 - ⬜ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
 - ⬜ Oldest supported version decided (decision 1)
