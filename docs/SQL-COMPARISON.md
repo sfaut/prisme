@@ -1273,3 +1273,22 @@ The other way, `sqlparser` accepts keywords the server refuses (a reserved word 
 - Objects of the extension `postgis` (`pg_depend`, `deptype = 'e'`): 809 routines (779 functions, 21 aggregates, 9 window functions), 52 operators, 26 types, 26 casts, 14 operator classes, 14 operator families, 3 relations (the table `spatial_ref_sys`, the views `geometry_columns` and `geography_columns`).
 - Its types have OIDs given at its installation (`geometry` 17706, `geography` 18426 on this server): a client knows them by their name.
 - Text of the values through the simple protocol: `geometry` and `geography` in hexadecimal EWKB (`'SRID=4326;POINT(1 2)'::geometry` gives `0101000020E6100000000000000000F03F0000000000000040`, the SRID inside); `box2d` in its own text (`BOX(0 0,1 1)`); `ST_AsText` gives `POINT(1 2)`, `ST_AsEWKT` `SRID=4326;POINT(1 2)`.
+
+### Encodings
+
+`bench/postgresql encodings` creates on each server a database in `LATIN1` and one in `SQL_ASCII` (`TEMPLATE template0`, locale `C`), and reads each value three ways: the simple protocol of `tokio-postgres`, its extended protocol (a `String` read from the binary format), and the prototype, which decodes the text with `String::from_utf8_lossy`. Every session asks `client_encoding = UTF8`. The same answer on the six versions and the three ways, except where written:
+
+| Case | Answer |
+|---|---|
+| `LATIN1` database: encodings of the server and of the client | `LATIN1 / UTF8` |
+| `LATIN1`: `'é'`, `chr(233)` | `é` (C3 A9): the server converts both ways |
+| `LATIN1`: `'ω'`, outside `LATIN1` | 22P05 "character with byte sequence 0xcf 0x89 in encoding "UTF8" has no equivalent in encoding "LATIN1"" |
+| `SQL_ASCII` database: encodings | `SQL_ASCII / UTF8` |
+| `SQL_ASCII`: `'é'` | `é` (C3 A9): the bytes go through unchanged; `length('é')` is 2, the bytes |
+| `SQL_ASCII`: `E'\xe9'`, or the byte E9 stored by a session in `LATIN1` and read in `UTF8` | 22021 "invalid byte sequence for encoding "UTF8": 0xe9": the server checks what it sends to a client in `UTF8` |
+| `SQL_ASCII`, the session in `LATIN1`: `E'\xe9'` | the byte E9: `tokio-postgres` "error deserializing column 0" on both protocols; the prototype `�` (EF BF BD) |
+| `UTF8` database, the session set to `LATIN1` by `SET client_encoding`: `chr(233)` | the byte E9: `tokio-postgres` "error deserializing column 0"; the prototype `�` |
+| the same: `chr(969)`, `ω` | 22P05, as above |
+| `UTF8` database, the session set to `SQL_ASCII`: `chr(233)` | `é` (C3 A9), unchanged |
+
+- A multi-statement text is decoded under the `client_encoding` it arrives with: a `SET client_encoding` inside it applies to the statements sent after it, not to its own text. Written by hand with `psql` (`PGCLIENTENCODING`) on 19.0: a session in `LATIN1` or `SQL_ASCII` stores the byte E9 in a database in `SQL_ASCII` (`encode(convert_to(v, 'SQL_ASCII'), 'hex')` gives `e9`); a session in `UTF8` reading it gets 22021.

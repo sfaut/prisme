@@ -104,6 +104,7 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 39. **Catalog queries** (`docs/SQL-COMPARISON.md`, section 8, "Catalog"): one query per kind, valid from 12, a column `"char"` always cast to `text` (from 15, `name || "char"` is ambiguous). Version branches: `reltuples = -1` means unknown from 14; before 14, `0` is shown as unknown, as an empty table and a table of rows never analyzed both give `0` (and `relpages = 0`); the columns of 15 and 18 (`indnullsnotdistinct`, `conenforced`, `conperiod`, `datlocale`...) read only on the versions that have them.
 40. **`NOT NULL` constraints** (`contype = 'n'`, from 18): shown as the nullability of their column, as before 18, and not as constraints of their own.
 41. **Text of PostGIS** (decision 29 amended): `geometry` and `geography` keep the hexadecimal EWKB that PostGIS writes, as MySQL's geometry keeps its hexadecimal (section 2.11 of `docs/V1.md`: no function of Prisme reads them yet); a view in WKT is a function of the interface, common to the engines, for later. The types of an extension are known by their name and schema, their OIDs changing from one database to the next.
+42. **Encodings** (decision 26 completed, `docs/SQL-COMPARISON.md`, section 8, "Encodings"): with `client_encoding = UTF8`, the server converts a database in `LATIN1` and refuses what it cannot send in UTF-8 (22P05, 22021, the bytes of a database in `SQL_ASCII` that are not UTF-8): errors of the engine, shown as they are. Bytes that are not UTF-8 reach Prisme only after a `SET client_encoding` of the user; the connector reads each value as bytes and writes such a value in hexadecimal, as DuckDB's. `tokio-postgres` fails on them ("error deserializing column 0"), one more reason for the way (c) of decision 3.
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -134,7 +135,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 - ✅ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
 - ✅ Catalog: differences from 12 to 19; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
 - ✅ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
-- ⬜ Encodings other than UTF-8; authentication methods
+- ✅ Encodings other than UTF-8; authentication methods (with the connections)
 - ⬜ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
 - ⬜ Oldest supported version decided (decision 1)
 

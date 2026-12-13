@@ -23,6 +23,7 @@ use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 
 mod catalog;
 mod dialect;
+mod encodings;
 mod protocol;
 mod tls;
 
@@ -973,6 +974,7 @@ fn options(port: u16, line: &(&str, &str, &str, Mode, &str, bool)) -> Options {
         port,
         host_name: host_name.to_string(),
         user: user.to_string(),
+        database: "postgres".to_string(),
         password: password.to_string(),
         mode,
         authority: authority.then(|| PathBuf::from(AUTHORITY)),
@@ -1091,5 +1093,8 @@ async fn main() {
     }
     if wants("postgis") {
         catalog::postgis().await;
+    }
+    if wants("encodings") {
+        encodings::encodings().await;
     }
 }

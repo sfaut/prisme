@@ -86,6 +86,8 @@ pub struct Options {
     pub host_name: String,
     /// Account.
     pub user: String,
+    /// Database.
+    pub database: String,
     /// Its password, empty for none.
     pub password: String,
     /// Use of TLS.
@@ -95,12 +97,14 @@ pub struct Options {
 }
 
 impl Options {
-    /// The account `postgres` of the server of `port`, without TLS.
+    /// The account `postgres` on the database `postgres` of the server of
+    /// `port`, without TLS.
     pub fn trust(port: u16) -> Options {
         Options {
             port,
             host_name: "127.0.0.1".to_string(),
             user: "postgres".to_string(),
+            database: "postgres".to_string(),
             password: String::new(),
             mode: Mode::Disable,
             authority: None,
@@ -217,7 +221,7 @@ impl Wire {
         frontend::startup_message(
             [
                 ("user", wire.options.user.as_str()),
-                ("database", "postgres"),
+                ("database", wire.options.database.as_str()),
                 ("application_name", "Prisme"),
                 ("client_encoding", "UTF8"),
             ],
