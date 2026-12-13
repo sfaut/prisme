@@ -10,7 +10,7 @@
  */
 
 /**
- * @typedef {'mysql' | 'postgres' | 'duckdb' | 'sqlite'} Engine
+ * @typedef {'mysql' | 'postgresql' | 'duckdb' | 'sqlite'} Engine
  * Families of engines: `mysql` covers MySQL and MariaDB.
  */
 
@@ -34,7 +34,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: '@@collation_connection',
-      postgres: '(SELECT datcollate FROM pg_database WHERE datname = current_database())',
+      postgresql: '(SELECT datcollate FROM pg_database WHERE datname = current_database())',
       duckdb: "current_setting('default_collation')",
     },
   },
@@ -52,7 +52,7 @@ export const CASES = [
   { key: 'info.default_week_format', forms: { shared: null, mysql: '@@default_week_format' } },
   {
     key: 'info.lc_time_names',
-    forms: { shared: null, mysql: '@@lc_time_names', postgres: "current_setting('lc_time')" },
+    forms: { shared: null, mysql: '@@lc_time_names', postgresql: "current_setting('lc_time')" },
   },
   {
     key: 'info.div_precision_increment',
@@ -63,7 +63,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: '@@time_zone',
-      postgres: "current_setting('TimeZone')",
+      postgresql: "current_setting('TimeZone')",
       duckdb: "current_setting('TimeZone')",
     },
   },
@@ -647,7 +647,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DATE_FORMAT('2027-01-01', '%x-%v')",
-      postgres: "TO_CHAR(DATE '2027-01-01', 'IYYY-IW')",
+      postgresql: "TO_CHAR(DATE '2027-01-01', 'IYYY-IW')",
       duckdb: "STRFTIME(DATE '2027-01-01', '%G-%V')",
       sqlite: "STRFTIME('%G-%V', '2027-01-01')",
     },
@@ -657,7 +657,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DATE_FORMAT('2027-01-01', '%Y-%v')",
-      postgres: "TO_CHAR(DATE '2027-01-01', 'YYYY-IW')",
+      postgresql: "TO_CHAR(DATE '2027-01-01', 'YYYY-IW')",
       duckdb: "STRFTIME(DATE '2027-01-01', '%Y-%V')",
       sqlite: "STRFTIME('%Y-%V', '2027-01-01')",
     },
@@ -687,7 +687,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DAYOFWEEK('2026-01-05')",
-      postgres: "EXTRACT(DOW FROM DATE '2026-01-05')",
+      postgresql: "EXTRACT(DOW FROM DATE '2026-01-05')",
       duckdb: "DAYOFWEEK(DATE '2026-01-05')",
       sqlite: "STRFTIME('%w', '2026-01-05')",
     },
@@ -697,7 +697,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "WEEKDAY('2026-01-05')",
-      postgres: "EXTRACT(ISODOW FROM DATE '2026-01-05')",
+      postgresql: "EXTRACT(ISODOW FROM DATE '2026-01-05')",
       duckdb: "ISODOW(DATE '2026-01-05')",
       sqlite: "STRFTIME('%u', '2026-01-05')",
     },
@@ -707,7 +707,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DAYNAME('2026-01-05')",
-      postgres: "TO_CHAR(DATE '2026-01-05', 'FMDay')",
+      postgresql: "TO_CHAR(DATE '2026-01-05', 'FMDay')",
       duckdb: "DAYNAME(DATE '2026-01-05')",
     },
   },
@@ -820,7 +820,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DATE_FORMAT('2026-01-15', '%Y-%m')",
-      postgres: "TO_CHAR(DATE '2026-01-15', 'YYYY-MM')",
+      postgresql: "TO_CHAR(DATE '2026-01-15', 'YYYY-MM')",
       duckdb: "STRFTIME(DATE '2026-01-15', '%Y-%m')",
       sqlite: "STRFTIME('%Y-%m', '2026-01-15')",
     },
@@ -834,7 +834,7 @@ export const CASES = [
     forms: {
       shared: null,
       mysql: "DATE_FORMAT('2026-04-15', '%Y-T%Q')",
-      postgres: "TO_CHAR(DATE '2026-04-15', 'YYYY-\"T\"Q')",
+      postgresql: "TO_CHAR(DATE '2026-04-15', 'YYYY-\"T\"Q')",
       duckdb: "STRFTIME(DATE '2026-04-15', '%Y-T%Q')",
       sqlite: "STRFTIME('%Y-T%Q', '2026-04-15')",
     },

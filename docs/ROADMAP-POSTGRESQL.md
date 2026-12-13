@@ -1,6 +1,6 @@
 # PostgreSQL: progress
 
-Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. The work happens on the local branch `postgresql-roadmap`: a session that resumes it switches to that branch, reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
+Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
 
@@ -12,7 +12,7 @@ Proposed on 2026-12-13. Each one is validated with the maintainer at the step th
 
 Version and product:
 
-1. **Oldest supported version**: 15.0, the oldest major version its vendor still supports (rule of `docs/DEVELOPER.md`, section "Adding an engine"). Step 0 measures what 14, 13 and 12 would cost; expected differences, to measure: `pg_proc.prokind` (11), `pg_attribute.attgenerated` (12), `pg_attrdef.adsrc` removed (12), `reltuples = -1` for a table never analysed (14), multirange types (14). An older version is kept if it only costs branches on the version in a few queries of the catalog.
+1. **Oldest supported version** (validated on 2026-12-13): 12.0. At the start, 15.0, the oldest major version its vendor still supports (rule of `docs/DEVELOPER.md`, section "Adding an engine"). Step 0 measures what 14, 13 and 12 would cost; expected differences, to measure: `pg_proc.prokind` (11), `pg_attribute.attgenerated` (12), `pg_attrdef.adsrc` removed (12), `reltuples = -1` for a table never analysed (14), multirange types (14). An older version is kept if it only costs branches on the version in a few queries of the catalog. **12.0, validated on 2026-12-13 after the measures.** On 12.22, 13.23 and 14.25, the protocol, the text of the values, the transactions, the cancellation, the notices, the errors, the read-only session, TLS, the authentication methods and the encodings answer as on 15 to 19 (`docs/SQL-COMPARISON.md`, section 8). The catalog costs one branch of its own: `reltuples` before 14 (`0` read as unknown, decision 39); the columns added in 15 and 18 need their branches for 15 already, and the multirange types and the row types of the sequences change no query. The syntax a version refuses (`MERGE` before 15, `SEARCH` before 14...) is refused by its server, not by Prisme. The account `reader` of the development server `postgresql-oldest` gets `GRANT`s by schema, `pg_read_all_data` coming in 14 ([predefined roles](https://www.postgresql.org/docs/14/predefined-roles.html)). Below 12, not measured: `pg_attribute.attgenerated` and the generated columns come in 12.
 2. **One flavor, `postgresql`**, recognized by `server_version_num` and `version()`. The products derived from PostgreSQL (CockroachDB, YugabyteDB, Redshift...) are not supported; a hosted PostgreSQL (RDS, Aurora, Neon, Supabase, Azure, Cloud SQL) is a PostgreSQL. Engine `Engine::Postgresql`, family `server`.
 
 Driver and protocol:
@@ -92,6 +92,21 @@ Others:
 30. **Data explorer**: `jsonb`, `json`, arrays and composites open in the explorer, as the structures of DuckDB.
 31. **Contract suite and comparison**: PostgreSQL enters the contract suite (step 4); it is measured already by `bench/sql/cases.mjs` (18.6). The translation between dialects stays paused.
 
+Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 8), to validate with the maintainer:
+
+32. **`money`** (validated on 2026-12-13): written in plain decimal by the connector (`1234.50`, `-5.00`), family `Decimal`, as every number (`docs/V1.md`, section 2.11). PostgreSQL writes it in the currency of `lc_monetary` (`$1,234.50`, `-$5.00`, with `en_US.utf8` and with `C`), its symbol and separators coming from the session, not from the value; written so, the grid sorts it wrong (`$1,234.50` before `$9.00`), while PostgreSQL sorts it by value (measured on 18.7). The number of decimals of the currency is read when a session opens (`scale(1::money::numeric)`); how the connector reads the value depends on the protocol (decision 3). Amends decision 16.
+33. **Read-only**: a read-only transaction refuses `CREATE TEMPORARY TABLE` too, and `nextval()`; decision 23 loses "temporary tables stay writable". `BEGIN READ WRITE`, `SET default_transaction_read_only = off` and `set_config(...)` lift the mode without an error, hence their refusal by the classification (decision 23).
+34. **Transaction state**: the fallback of decision 4 works on every version measured: `SELECT now() <> statement_timestamp()` answers `t` in a transaction, `f` outside, and fails with 25P02 in a failed transaction.
+35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box.
+36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor.
+37. **Booleans** (validated on 2026-12-13): written as each engine writes them, `t` and `f` for PostgreSQL, `true` and `false` for DuckDB.
+38. **Statements `sqlparser` does not read** (decision 20; 30 of a corpus of 168, `docs/SQL-COMPARISON.md`, section 8): `postgresql/statements.rs` reads the whole statements it does not know (`TABLE`, `DO`, `MOVE`, `CLUSTER`, `REINDEX`, `CHECKPOINT`, `VACUUM (...)`, `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `CREATE RECURSIVE VIEW`, `CREATE OPERATOR`, `ALTER SYSTEM`, `DROP INDEX CONCURRENTLY`, `ALTER TABLE ... SET SCHEMA`, `CREATE DATABASE` with options, `BEGIN ... DEFERRABLE`), as `duckdb/statements.rs` does for DuckDB; `PREPARE TRANSACTION` is refused as an XA transaction is. A clause inside a statement it reads otherwise (`FOR NO KEY UPDATE`, `EXCLUDE` of a window, `ROWS FROM`, `SEARCH` / `CYCLE`, `GROUP BY DISTINCT`, `AT LOCAL`, `xmlelement(name ...)`, `VIRTUAL`, `LIKE ... INCLUDING`, `WITH CHECK OPTION`, `WITH NO DATA`, the elements of `CREATE SCHEMA`, `NOT NULL` of a domain) and the keywords it refuses as names (`exists`, `interval`, `trim` as columns, 19 labels without `AS`) go into drafts of tickets for `sqlparser` (`docs/upstream/`); until they are fixed, such a statement is refused as today, its message naming the clause that `sqlparser` stopped at.
+39. **Catalog queries** (`docs/SQL-COMPARISON.md`, section 8, "Catalog"): one query per kind, valid from 12, a column `"char"` always cast to `text` (from 15, `name || "char"` is ambiguous). Version branches: `reltuples = -1` means unknown from 14; before 14, `0` is shown as unknown, as an empty table and a table of rows never analyzed both give `0` (and `relpages = 0`); the columns of 15 and 18 (`indnullsnotdistinct`, `conenforced`, `conperiod`, `datlocale`...) read only on the versions that have them.
+40. **`NOT NULL` constraints** (`contype = 'n'`, from 18): shown as the nullability of their column, as before 18, and not as constraints of their own.
+41. **Text of PostGIS** (decision 29 amended): `geometry` and `geography` keep the hexadecimal EWKB that PostGIS writes, as MySQL's geometry keeps its hexadecimal (section 2.11 of `docs/V1.md`: no function of Prisme reads them yet); a view in WKT is a function of the interface, common to the engines, for later. The types of an extension are known by their name and schema, their OIDs changing from one database to the next.
+42. **Encodings** (decision 26 completed, `docs/SQL-COMPARISON.md`, section 8, "Encodings"): with `client_encoding = UTF8`, the server converts a database in `LATIN1` and refuses what it cannot send in UTF-8 (22P05, 22021, the bytes of a database in `SQL_ASCII` that are not UTF-8): errors of the engine, shown as they are. Bytes that are not UTF-8 reach Prisme only after a `SET client_encoding` of the user; the connector reads each value as bytes and writes such a value in hexadecimal, as DuckDB's. `tokio-postgres` fails on them ("error deserializing column 0"), one more reason for the way (c) of decision 3.
+43. **PgBouncer in transaction mode** (`docs/SQL-COMPARISON.md`, section 8, "PgBouncer in transaction mode"): the way (c), statements without a name, works whatever `max_prepared_statements`, where the way (a) fails on a change of server process when it is 0 (26000); the transaction state, the notices and the cancellation go through. A session there is not a session of the server: a `SET` outside a transaction and a temporary table stay on a process that other clients get, and the next statement may run on another process. Prisme supports it as it is and says so in its documentation; what the session sets itself (`search_path` of `switch_namespace`, `TimeZone`, read-only) is an open point of step 5.
+
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
 ## Contracts
@@ -108,21 +123,22 @@ What PostgreSQL changes in the contracts shared by the engines:
 
 ## 0. Measures
 
-Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
+Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgresql-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
 
-- ⬜ Text of every type: simple protocol against the extended protocol with results as text
-- ⬜ Type and origin of each column of a result
-- ⬜ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
-- ⬜ `CancelToken` over TLS; `pg_terminate_backend`
-- ⬜ Outcome of a write: command tags
-- ⬜ Notices received asynchronously, `RAISE NOTICE`
-- ⬜ Position, detail and hint of the errors
-- ⬜ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
-- ⬜ Catalog: differences from 12 to 18; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
-- ⬜ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
-- ⬜ Encodings other than UTF-8; authentication methods
-- ⬜ PgBouncer in transaction mode, if a container is at hand
-- ⬜ Oldest supported version decided (decision 1)
+- ✅ Text of every type: simple protocol against the extended protocol with results as text
+- ✅ Protocol of the connector (validated on 2026-12-13): `prepare` then the simple protocol, against a layer of Prisme over `postgres-protocol` (extended protocol, one round trip, results as text but `money` in binary, transaction state of `ReadyForQuery`), prototyped in `bench/postgresql` and compared on the time of a statement and on the values; decides decision 3
+- ✅ Type and origin of each column of a result
+- ✅ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
+- ✅ Cancellation over TLS and without, through the prototype; `pg_terminate_backend`
+- ✅ Outcome of a write: command tags
+- ✅ Notices received asynchronously, `RAISE NOTICE`
+- ✅ Position, detail and hint of the errors
+- ✅ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
+- ✅ Catalog: differences from 12 to 19; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
+- ✅ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
+- ✅ Encodings other than UTF-8; authentication methods (with the connections)
+- ✅ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
+- ✅ Oldest supported version decided (decision 1): 12.0
 
 ## 1. Common contracts, MySQL alone
 
@@ -154,7 +170,7 @@ Nothing visible changes; the contract suite stays green.
 
 - ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry
 - ⬜ `src/postgresql/`: `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`, `extensions`
-- ⬜ `compose.yaml`: `postgres-oldest` (port 5431) and `postgres-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
+- ⬜ `compose.yaml`: `postgresql-oldest` (port 5431) and `postgresql-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
 - ⬜ `Fixture` PostgreSQL in the contract suite; `docs/CAPABILITIES.md` generated again
 
 ## 5. Server, PostgreSQL part
@@ -208,6 +224,7 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-- Simple or extended protocol (step 0, decision 3).
-- Transaction state: change upstream or query (step 0, decision 4).
-- Oldest supported version: 15, or older (step 0, decision 1).
+- Simple or extended protocol: settled at step 0 (decision 3), a layer of Prisme over `postgres-protocol`, validated on 2026-12-13 (step 0, "Protocol of the connector").
+- Transaction state, change upstream or query: settled at step 0 with the protocol (decision 4), the state read from `ReadyForQuery`; the query of decision 34 is no longer needed.
+- Oldest supported version: settled at step 0 (decision 1), 12.0, validated on 2026-12-13.
+- Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43).

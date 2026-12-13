@@ -2222,3 +2222,58 @@ The settings of sections 19.4 to 19.6 hold in the CI too. Two changes of
 To measure on the next runs: the duration of the backend job after a
 change of `Cargo.lock`, and of a release from its publication to its
 executables, against those of v0.17.0.
+
+## 20. Protocol of the PostgreSQL connector: one round trip per statement
+
+Measure made on 2026-12-13 to choose the protocol of the PostgreSQL
+connector (`docs/ROADMAP-POSTGRESQL.md`, decision 3), before it is written.
+
+### 20.1 Options
+
+- **(a)** `tokio-postgres` 0.7.19: `prepare` (extended protocol, `Parse`
+  and `Describe`) for the types and origins of the columns, then the
+  simple protocol for the text of the values, then
+  `SELECT now() <> statement_timestamp()` for the transaction state, which
+  the crate does not expose: three round trips per statement, the
+  statement parsed twice by the server.
+- **(c)** a client of Prisme over `postgres-protocol` 0.6.13: `Parse`,
+  `Bind` (every result as text), `Describe` of the portal, `Execute` and
+  `Sync` sent at once, the transaction state read from `ReadyForQuery`:
+  one round trip.
+
+### 20.2 Measurement
+
+`cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures protocols`,
+on the containers `prisme-probe-postgresql-<version>` (Docker Desktop on
+Windows 11, the client on the same machine, `127.0.0.1`), the six versions
+one after the other. A small statement, `SELECT a, b FROM measures_origin WHERE a = 1`
+on an empty table, 1000 times; a large result,
+`SELECT i, md5(i::text), now() + i * interval '1 second' FROM generate_series(1, 1000000) i`
+(1,000,000 rows, 67 MB of text), read to its end, its bytes counted.
+
+| Version | Simple protocol alone (µs) | (a) (µs) | (c) (µs) | Large result (a) (ms) | Large result (c) (ms) |
+|---|---|---|---|---|---|
+| 12.22 | 1017 | 2938 | 972 | 1862 | 2039 |
+| 13.23 | 982 | 2412 | 967 | 1537 | 1977 |
+| 14.25 | 973 | 2241 | 743 | 2624 | 2371 |
+| 15.20 | 945 | 2544 | 759 | 2918 | 3142 |
+| 18.7 | 1055 | 2260 | 760 | 2473 | 2460 |
+| 19.0 | 978 | 2502 | 837 | 2922 | 3025 |
+
+### 20.3 Reading
+
+- A small statement costs about one round trip to the server: (c) takes
+  the time of the simple protocol alone (743 to 972 µs), (a) two and a
+  half to three times more (2241 to 2938 µs). On a server across a network,
+  each round trip adds its latency: at 20 ms, about 20 ms a statement for
+  (c), 60 ms for (a).
+- A large result reads at the same rate both ways, within the spread of
+  the runs (1.5 to 3.1 s for 1,000,000 rows): the rows dominate, not the
+  round trips.
+
+### 20.4 Decision
+
+Proposed: (c), which also gives the transaction state without a query
+(`docs/ROADMAP-POSTGRESQL.md`, decision 3). Its cost is the code of the
+connection that `tokio-postgres` would have given: authentication, TLS,
+cancellation, to measure at the next boxes of step 0.

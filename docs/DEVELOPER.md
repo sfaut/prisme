@@ -496,7 +496,7 @@ docker compose up --detach --wait mariadb-lts
 
 ### Containers of the version research
 
-Comparing versions (support of a function or of a syntax, the version a behaviour changed) uses other containers, one per exact version: `prisme-probe-<image>-<version>` (`prisme-probe-mariadb-10.11.19`), with a suffix for a server initialised with other settings (`prisme-probe-mysql-8.4.11-lctn1`: `lower_case_table_names = 1`, which only applies at the initialisation). Each one is created once, then kept stopped: a measurement starts the servers it needs, by groups of 5 at most, then stops them. A version that has its container never gets a second one, and development creates no other containers.
+Comparing versions (support of a function or of a syntax, the version a behaviour changed) uses other containers, one per exact version: `prisme-probe-<engine>-<version>`, named after the full name of the engine (`prisme-probe-mariadb-10.11.19`, `prisme-probe-postgresql-18.7`, though the image of PostgreSQL is `postgres`), with a suffix for a server initialised with other settings (`prisme-probe-mysql-8.4.11-lctn1`: `lower_case_table_names = 1`, which only applies at the initialisation). Each one is created once, then kept stopped: a measurement starts the servers it needs, by groups of 5 at most, then stops them. A version that has its container never gets a second one, and development creates no other containers. The containers of PostgreSQL created for `bench/postgresql` publish their port on `127.0.0.1` only, `54` followed by their major version (`prisme-probe-postgresql-15.20` on 5415), the account `postgres` without a password (`POSTGRES_HOST_AUTH_METHOD=trust`), as a Rust client reaches no container through `docker exec`: `docker create --name prisme-probe-postgresql-15.20 --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1:5415:5432 postgres:15.20`. The variant with PostGIS takes `55` followed by its major version: `docker create --name prisme-probe-postgresql-18.7-postgis --env POSTGRES_HOST_AUTH_METHOD=trust --publish 127.0.0.1:5518:5432 postgis/postgis:18-3.7`. PgBouncer has a container of its own on 127.0.0.1:6432, in transaction mode, in front of `prisme-probe-postgresql-18.7`: `docker create --name prisme-probe-pgbouncer-1.26.1 --env DB_HOST=host.docker.internal --env DB_PORT=5418 --env DB_USER=postgres --env AUTH_TYPE=trust --env POOL_MODE=transaction --env ADMIN_USERS=postgres --env MAX_PREPARED_STATEMENTS=0 --publish 127.0.0.1:6432:5432 edoburu/pgbouncer:v1.26.1-p0`; once started, its account and the IPv4 address of the server are written in it, as its resolver fails on `host.docker.internal` (Git Bash: `MSYS_NO_PATHCONV=1`): `docker exec --user root prisme-probe-pgbouncer-1.26.1 sh -c 'printf "\"postgres\" \"\"\\n" > /etc/pgbouncer/userlist.txt; sed -i "s/^\* = host=[^ ]* port=[0-9]*/* = host=<address> port=5432/" /etc/pgbouncer/pgbouncer.ini; kill -HUP 1'`, the address given by `docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' prisme-probe-postgresql-18.7`. Both survive a restart of the container; the address of the server may change when the containers start in another order, and is then written again.
 
 ## Tests
 
@@ -649,7 +649,7 @@ node bench/sql/run.mjs
 The command runs each case of `bench/sql/cases.mjs` alone, on every engine:
 
 - MySQL and MariaDB: the six servers of `compose.yaml`, through the client of each container;
-- PostgreSQL: the container of the version research `prisme-probe-postgres-<version>`, which the command starts when it is stopped, then stops again. It is created once, without a published port nor a password, and reached only by `docker exec`: `docker create --name prisme-probe-postgres-18.6 --env POSTGRES_HOST_AUTH_METHOD=trust postgres:latest` (the image `postgres:latest` of 2026-10-06 is PostgreSQL 18.6);
+- PostgreSQL: the container of the version research `prisme-probe-postgresql-<version>`, which the command starts when it is stopped, then stops again. It is created once, without a published port nor a password, and reached only by `docker exec`: `docker create --name prisme-probe-postgresql-18.6 --env POSTGRES_HOST_AUTH_METHOD=trust postgres:latest` (the image `postgres:latest` of 2026-10-06 is PostgreSQL 18.6);
 - DuckDB: `@duckdb/node-api`, at the version named in `run.mjs`, which the first run installs into `target/sql-comparison/`, outside the dependencies of Prisme;
 - SQLite: the one of the Node that runs the command (`node:sqlite`), in memory.
 
@@ -660,6 +660,16 @@ It prints the table of the values, one column per server, and writes the values,
 ```
 node bench/sql/progress.mjs
 ```
+
+### PostgreSQL through Prisme
+
+`bench/postgresql/` measures PostgreSQL through `tokio-postgres`, the crate its connector will use (`docs/ROADMAP-POSTGRESQL.md`, step 0), on the containers of the version research `prisme-probe-postgresql-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
+
+```
+cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures
+```
+
+An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`), `connections` (TLS, authentication and cancellation through the prototype, on servers made ready once by `bash bench/postgresql/servers.sh`: TLS on, a certificate of the measure in `target/postgresql-measures/tls/`, accounts `measures_scram`, `measures_md5`, `measures_password`, `measures_tls`, `measures_ghost`), `corpus` (168 statements read by the `PostgreSqlDialect` of `sqlparser` and run on every server, on the objects of a schema `corpus` it creates and drops), `keywords` (`pg_get_keywords()` on every server, and the places of a query where `sqlparser` and the most recent server disagree on a keyword), `catalogs` (the columns of the system catalogs the navigator reads, version by version), `inventory` (a database `measures_catalog` holding an object of every kind, created, read kind by kind and dropped on every server), `postgis` (the objects of PostGIS and the text of its types, on `prisme-probe-postgresql-18.7-postgis`), `encodings` (databases in `LATIN1` and `SQL_ASCII`, created and dropped on every server, and a session that changes its `client_encoding`, read three ways), `pgbouncer` (through `prisme-probe-pgbouncer-1.26.1` in transaction mode, in front of the server 18.7: session settings, temporary tables, prepared statements, transaction state, notices, cancellation). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
 
 ### SQLite embedded in Prisme
 
@@ -1002,7 +1012,7 @@ An engine fills the contracts that MySQL, SQLite and DuckDB fill: the server ask
 Measures, first:
 
 1. Each behaviour of the engine that a rule of Prisme will rely on is measured (`bench/sql/cases.mjs` for a behaviour compared between engines, a benchmark of its own for its library, as `bench/sqlite`) or quoted from a source, then recorded in `docs/SQL-COMPARISON.md` (rule 11 of `CLAUDE.md`).
-   - **Oldest supported version** of a server engine: the oldest major version its vendor still supports on the day the work on the connector starts, from its first general availability release (`x.0`). Older versions are supported too when their cost, measured on the containers `prisme-probe-<image>-<version>` (section "Containers of the version research"), is only branches on the version in a few queries of the catalog: no second path for the protocol, the values or the dialect, and no feature withdrawn. The oldest version kept runs the contract suite on its development server `<engine>-oldest`; an older server still works, with a warning (`Flavor::oldest_supported`). An engine built into Prisme has no minimum: its version is the one Prisme ships.
+   - **Oldest supported version** of a server engine: the oldest major version its vendor still supports on the day the work on the connector starts, from its first general availability release (`x.0`). Older versions are supported too when their cost, measured on the containers `prisme-probe-<engine>-<version>` (section "Containers of the version research"), is only branches on the version in a few queries of the catalog: no second path for the protocol, the values or the dialect, and no feature withdrawn. The oldest version kept runs the contract suite on its development server `<engine>-oldest`; an older server still works, with a warning (`Flavor::oldest_supported`). An engine built into Prisme has no minimum: its version is the one Prisme ships.
 
 Connector (`crates/connectors`):
 
@@ -1326,6 +1336,7 @@ bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
   duckdb/          behaviours of the DuckDB embedded in Prisme that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
+  postgresql/      behaviours of PostgreSQL through tokio-postgres that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
   parser/          sqlparser compiled to WebAssembly: size of the module, time of a parse (run.mjs)
   pivot/           engine of the Pivoteur: native, WebAssembly, JavaScript (run.mjs)
   reload/          saved results: their save, and their reading again by the page (run.mjs)

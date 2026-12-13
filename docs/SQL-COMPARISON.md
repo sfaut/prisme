@@ -12,7 +12,7 @@ Measured on 2026-11-02, on 2026-11-05 for the cases of `GROUP_CONCAT` added to s
 |---|---|---|
 | MySQL | 8.0.11, 9.7.4, 26.10.0 | servers `mysql-oldest`, `mysql-lts`, `mysql-latest` of `compose.yaml` |
 | MariaDB | 10.6.3, 12.3.3, 13.0.2 | servers `mariadb-oldest`, `mariadb-lts`, `mariadb-latest` of `compose.yaml` |
-| PostgreSQL | 18.6 | container `prisme-probe-postgres-18.6` (image `postgres:latest` of 2026-10-06) |
+| PostgreSQL | 18.6 | container `prisme-probe-postgresql-18.6` (image `postgres:latest` of 2026-10-06) |
 | SQLite | 3.53.4 | `node:sqlite` of Node 26.7.0, in memory; Prisme bundles SQLite 3.54.1 (`libsqlite3-sys` 0.40.0), measured in section 6 |
 | DuckDB | 2.0.0, 2.0.1 | `@duckdb/node-api` 2.0.0-r.1, in memory; 2.0.1-r.1 measured again on 2026-12-02: the same values; Prisme embeds 2.0.1, measured in section 7 |
 
@@ -1044,3 +1044,273 @@ Progress of a running query (`QueryProgressTracker`, read from another thread ev
 - an aggregate (`SELECT count(*) FROM range(3000000000) WHERE ...`), a scan read slowly, `CREATE TABLE ... AS` and the aggregate of a table: a percentage growing along the query (`0.6 %`, `1.0 %`, `1.7 %`...);
 - a filter under a limit (`... WHERE range % 1000003 = 0 LIMIT 1001`), its chunks read every 100 ms: the share of the scan grows up to `33 %`, when the limit is reached, then `None` while the last chunks are read;
 - a recursive CTE: `0 %` all along (`0 / 1003`): DuckDB announces a total it never moves.
+
+## 8. PostgreSQL through Prisme
+
+Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgresql-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
+
+### Settings of a new server
+
+`server_encoding` and `client_encoding` `UTF8`, `standard_conforming_strings` `on`, `TimeZone` `Etc/UTC`, `DateStyle` `ISO, MDY`, `IntervalStyle` `postgres`, `extra_float_digits` `1`, `ssl` `off`; `password_encryption` `md5` on 12 and 13, `scram-sha-256` from 14. `application_name` given at connection is read back by `current_setting('application_name')`. `server_version_num` gives `120022` to `190000`.
+
+### What `tokio-postgres` 0.7.19 gives
+
+Read in its source (`src/simple_query.rs`, `src/query.rs`, `src/statement.rs`):
+
+- the simple protocol (`simple_query`, `simple_query_raw`) gives each value as the text of the server, and columns that only have their name (`SimpleColumn::name`): neither type nor origin;
+- the extended protocol (`query_raw`, `query_typed_raw`) gives each column its type (`Column::type_`) and origin (`table_oid`, `column_id`), but asks every result in binary format (`src/query.rs`, line 324): each type, those of the extensions included, has to be decoded by the client;
+- the message `ReadyForQuery` ends each statement, its transaction state (`I`, `T`, `E`) read and dropped: the client does not expose it.
+
+### Text of the values, simple protocol
+
+| Expression | Text |
+|---|---|
+| `2147483647::int4`, `9223372036854775807::int8` | `2147483647`, `9223372036854775807` |
+| `12345678901234567890.123456789::numeric` | `12345678901234567890.123456789` |
+| `'NaN'::numeric` | `NaN` |
+| `'Infinity'::numeric` | `Infinity` from 14; error 22P02 on 12 and 13 |
+| `1e20::float8`, `1e-7::float8`, `1.5e300::float8` | `1e+20`, `1e-07`, `1.5e+300`: scientific notation |
+| `0.1::float8`, `0.1::float4` | `0.1` |
+| `'NaN'::float8`, `'-Infinity'::float8` | `NaN`, `-Infinity` |
+| `12.34::money` | `$12.34`: the currency of `lc_monetary` |
+| `true` | `t` |
+| `'texte é'::text` | `texte é` |
+| `'\xDEADBEEF'::bytea` | `\xdeadbeef` |
+| `'2026-12-13 BC'::date`, `'infinity'::date` | `2026-12-13 BC`, `infinity` |
+| `'14:45:30+01'::timetz` | `14:45:30+01` |
+| `'2026-12-13 14:45:30+01'::timestamptz` | `2026-12-13 13:45:30+00`, in the time zone of the session |
+| `'1 year 2 mons 3 days 04:05:06'::interval` | `1 year 2 mons 3 days 04:05:06` (`IntervalStyle` `postgres`) |
+| `'{"b": 1, "a": [1, 2]}'::json` | as written |
+| `'{"b": 1, "a": [1, 2]}'::jsonb` | `{"a": [1, 2], "b": 1}`: keys sorted, spaces of PostgreSQL |
+| `'192.168.0.1/24'::inet`, `cidr`, `macaddr`, `macaddr8` | as written |
+| `B'101'::bit(3)`, `B'10'::varbit` | `101`, `10` |
+| `ARRAY[1, 2, NULL]`, `ARRAY[[1, 2], [3, 4]]` | `{1,2,NULL}`, `{{1,2},{3,4}}` |
+| `'[0:1]={1,2}'::int[]` | `[0:1]={1,2}`: the bounds written when they do not start at 1 |
+| `ARRAY['a b', 'c"d', 'e,f', NULL, '']` | `{"a b","c\"d","e,f",NULL,""}` |
+| `ROW(1, 'a b', NULL)` | `(1,"a b",)`: a `NULL` field is empty |
+| `int4range(1, 10)`, a `daterange` | `[1,10)`, `[2026-01-01,2026-12-31)` |
+| `'{[1,3), [5,8)}'::int4multirange` | `{[1,3),[5,8)}` from 14; error 42704 on 12 and 13 |
+| `tsvector`, `tsquery`, `point`, `polygon`, `regclass`, `pg_lsn` | as PostgreSQL writes them (`'a' 'cat' 'fat'`, `(1,2)`, `pg_class`) |
+| `NULL::int4` | `NULL` (no text) |
+
+### Columns described by `prepare`
+
+`prepare` (the extended protocol, `Parse` and `Describe`, without running the statement) describes the columns of the statement that the simple protocol then runs:
+
+| Statement | Columns |
+|---|---|
+| `SELECT a, b, a + 1 AS c, now() FROM t` | `a int4 (t.1)`, `b text (t.2)`, `c int4` and `now timestamptz` without origin |
+| `SELECT o.a AS renamed FROM t o` | `renamed int4 (t.1)` |
+| `SELECT * FROM v` (a view) | the origin is the view (`v.1`, `v.2`) |
+| a column of a domain over `int4` | `int4`: the base type of the domain |
+| an enumeration | its own OID (`16400`, `16401`), to read in `pg_type` |
+| `SELECT NULL` | `text` |
+| `ROW(...)`, `ARRAY[1]`, `int4range` | `record`, `_int4`, `int4range` |
+| `TABLE t`, `VALUES`, `SHOW`, `EXPLAIN`, `INSERT ... RETURNING` | their columns |
+| `CREATE TABLE`, `VACUUM`, `BEGIN` | no column |
+| `SELECT 1; SELECT 2` | error 42601 "cannot insert multiple commands into a prepared statement" |
+
+### Transaction state
+
+`SELECT now() <> statement_timestamp()` answers `f` outside a transaction, `t` inside one (after `BEGIN`, `START TRANSACTION READ ONLY`), and fails with 25P02 ("current transaction is aborted, commands ignored until end of transaction block") in a failed transaction: after an error, after a cancelled statement, and after `BEGIN; SELECT 1 / 0` sent as one text. Every statement but `ROLLBACK` (or `COMMIT`, which rolls back) fails with 25P02 there.
+
+### Cancellation and end of a session
+
+- `CancelToken::cancel_query`, 300 ms after `SELECT pg_sleep(5)`: the statement fails with 57014 ("canceling statement due to user request") 304 to 311 ms after it started; the connection stays usable (`SELECT 1`). Inside a transaction, the cancelled statement leaves it failed (25P02).
+- `pg_terminate_backend(pid)` from a second connection: the running statement fails with 57P01 ("terminating connection due to administrator command"); `Client::is_closed` still answers `false` right after the error.
+
+### Counts of a statement
+
+The simple protocol gives the count of `CommandComplete` (`SimpleQueryMessage::CommandComplete`), without the verb of its tag: `INSERT` of 3 rows `3`, `UPDATE` `2` (or `0`), `MERGE` `2` (15 and later; a syntax error before), `INSERT ... RETURNING` `1`, `SELECT` the count of its rows, `DELETE` `1`, `CREATE TABLE`, `TRUNCATE`, `DROP TABLE` `0`; a text of two statements gives two counts.
+
+### Notices
+
+Received from the connection (`AsyncMessage::Notice`) before the end of their statement: `RAISE NOTICE` (`NOTICE 00000`), `RAISE WARNING` (`WARNING 01000`), `DROP TABLE IF EXISTS` of a missing table (`NOTICE 00000 ... does not exist, skipping`). After `SET client_min_messages = warning`, a `RAISE NOTICE` sends nothing.
+
+### Fields of the errors
+
+| Statement | Code | Detail, hint, position |
+|---|---|---|
+| `SELEC 1` | 42601 | position 1 |
+| `SELECT nope` | 42703 | position 8 |
+| `SELECT 'é', 'ü', nope` | 42703 | position 18: a count of characters, not of bytes (20) |
+| `SELECT 1` and `FROM nowhere` on the next line | 42P01 | position 15, the line break counted |
+| `INSERT` of a duplicate key | 23505 | detail "Key (a)=(1) already exists." |
+| `SELECT 1 / 0` | 22012 | none |
+| a PL/pgSQL function that fails | 42703 | an internal position in the query of the function (16 in `SELECT (SELECT nope ...)` on 12 and 13, 9 in `(SELECT nope ...)` from 14), and `where` "PL/pgSQL function measures_fail() line 1 at RETURN" |
+
+### Read-only session
+
+After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
+
+- `CREATE TABLE`, `CREATE TEMPORARY TABLE` and `nextval()` fail with 25006 ("cannot execute ... in a read-only transaction"): a temporary table cannot be created either;
+- `BEGIN READ WRITE` opens a transaction that writes;
+- `SELECT set_config('default_transaction_read_only', 'off', false)` and `SET default_transaction_read_only = off` lift the mode for the next statements, without an error.
+
+### Protocols
+
+`bench/postgresql protocols` compares, on the six servers, the way (a) of `docs/ROADMAP-POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgresql/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
+
+- **Text of the values**: the 50 expressions of "Text of the values, simple protocol" give the same text through both ways, on every version.
+- **Statements**: the way (c) runs `SHOW`, `EXPLAIN` (a column `QUERY PLAN`), `VACUUM`, `CREATE DATABASE` and `DROP DATABASE`, `LISTEN`, `DO`, and gives the tag of each (`SHOW`, `VACUUM`, `COPY 1`...); `RowDescription` gives the type OID, the table OID and the column number of each column. A text of two statements fails (42601 "cannot insert multiple commands into a prepared statement"); an empty text gives `EmptyQueryResponse`, without a tag. `COPY (SELECT 1) TO STDOUT` sends its data as `CopyData` (tag `COPY 1`), not as rows.
+- **Transaction state**: `ReadyForQuery` gives `I` after `SHOW`, `T` after `BEGIN`, `E` after `SELECT 1 / 0` and the next statement (25P02), `I` after `ROLLBACK`.
+- **`money`**: `scale(1::money::numeric)` gives `2`; the texts `$1,234.50`, `-$5.00`, `$0.00`, `$9.00`, `-$1,000.00`, `$0.01` (with `lc_monetary` `en_US.utf8` and `C` alike) read as `1234.50`, `-5.00`, `0.00`, `9.00`, `-1000.00`, `0.01` by keeping their digits, the last 2 after the point, negative with a `-` or parentheses (`protocol::money_decimal`).
+
+Times (`docs/PERFORMANCES.md`, section 20).
+
+### Connections: TLS, authentication, cancellation
+
+`bench/postgresql connections`, through the prototype of the way (c) (`src/protocol.rs`, TLS by `rustls` 0.23 and its provider `aws-lc-rs`, `src/tls.rs`), on the six servers made ready by `bench/postgresql/servers.sh`: TLS on, a certificate of the server for `localhost` and `127.0.0.1` signed by an authority of the measure, and accounts that each authenticate their own way.
+
+| Connection | Answer, the same on the six versions unless written |
+|---|---|
+| `trust`, without TLS | open; `pg_stat_ssl.ssl` `f` |
+| `require` (nothing checked) | open, TLSv1.3, `TLS_AES_256_GCM_SHA384` |
+| `verify-ca`, the right name or a wrong one | open: the chain checked, not the name |
+| `verify-full`, `127.0.0.1` or `localhost` | open |
+| `verify-full`, a wrong name | refused by `rustls`: "certificate not valid for name "wrong.example"; certificate is only valid for DnsName("localhost") or IpAddress(127.0.0.1)" |
+| `verify-full` without the authority | refused by `rustls`: `UnknownIssuer` |
+| an account of `hostssl` only, without TLS | 28000 "pg_hba.conf rejects connection for host "172.17.0.1", user "measures_tls", database "postgres"", then "SSL off" on 12 and 13, "no encryption" from 14 |
+| an account of `hostssl`, with TLS | open, `SCRAM-SHA-256-PLUS` (offered: `SCRAM-SHA-256-PLUS`, `SCRAM-SHA-256`) |
+| `scram-sha-256`, without TLS | open, `SCRAM-SHA-256` (only one offered) |
+| `scram-sha-256`, with TLS | open, `SCRAM-SHA-256-PLUS`: the channel binding `tls-server-end-point` |
+| `md5` | open |
+| `password` (in clear) | open |
+| a wrong password, whatever the method | 28P01 "password authentication failed for user ..." |
+
+- An account that does not exist answers, under a rule `scram-sha-256` of `pg_hba.conf`, the same 28P01 as a wrong password ("password authentication failed for user "measures_ghost""); under a rule `trust`, 28000 "role "nobody" does not exist".
+- Setting an `md5` password on 18 and 19 gives a warning of deprecation, its hint "Refer to the PostgreSQL documentation for details about migrating to another password type."; the account still connects.
+- A cancel request, on a connection of its own, stops a statement of a session opened with TLS (57014, 306 to 331 ms after the start of a `pg_sleep(5)` cancelled at 300 ms), whether the request goes with TLS or without, and even for a session of an account that `pg_hba.conf` only accepts over TLS: a cancel request is not checked by `pg_hba.conf`.
+
+### Dialect: `sqlparser` and the keywords
+
+`bench/postgresql corpus` reads 168 statements of PostgreSQL, written from the syntax of its documentation, with the `PostgreSqlDialect` of `sqlparser` 0.64.0, and runs each on the six servers, in a transaction rolled back after it (outside one for `CREATE INDEX CONCURRENTLY`, `DROP INDEX CONCURRENTLY`, `DISCARD ALL` and `VACUUM`), on objects of a schema `corpus` made for it. `COPY ... STDIN` / `STDOUT`, `ALTER SYSTEM` and `CREATE DATABASE` are read, not run. A statement that `sqlparser` reads is printed again (`to_string`) and read a second time: all 135 give the same tree.
+
+Statements that every server, or the servers from a version, accept, and that `sqlparser` refuses (30); Prisme refuses today a statement it cannot read (`UnparsedQueryRefused`):
+
+| Group | Statements refused by `sqlparser` |
+|---|---|
+| Statements unknown to it | `TABLE t`, `DO $$ ... $$` (with or without `LANGUAGE`), `MOVE LAST IN c`, `CLUSTER t USING i`, `REINDEX TABLE t`, `CHECKPOINT`, `VACUUM (VERBOSE, ANALYZE) t` (the options in parentheses), `PREPARE TRANSACTION 'x'` |
+| `CREATE` of a kind unknown to it | `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `CREATE RECURSIVE VIEW`, `CREATE OPERATOR === (...)` |
+| Clauses of a definition | `CREATE VIEW ... WITH LOCAL CHECK OPTION`, `CREATE MATERIALIZED VIEW ... WITH NO DATA`, `CREATE SCHEMA s AUTHORIZATION r CREATE TABLE ...`, `CREATE DOMAIN d AS int NOT NULL CHECK (...)`, `CREATE TABLE i (LIKE t INCLUDING ALL)`, a column `GENERATED ALWAYS AS (...) VIRTUAL` (servers from 18), `DROP INDEX CONCURRENTLY`, `ALTER TABLE t SET SCHEMA s`, `BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE` |
+| Clauses of a query | `FOR NO KEY UPDATE`, a window frame with `EXCLUDE TIES`, `ROWS FROM (...)`, `SEARCH DEPTH FIRST BY` of a recursive `WITH` (servers from 14), `GROUP BY DISTINCT` (from 14), `AT LOCAL` (from 18), `xmlelement(name a, ...)` |
+
+- Accepted by `sqlparser` and refused by the older servers, the version from which the server accepts them: `FETCH FIRST ... WITH TIES` 13; `CREATE FUNCTION ... RETURN expr` and `CREATE PROCEDURE ... BEGIN ATOMIC` 14; `MERGE` and `CREATE UNIQUE INDEX ... NULLS NOT DISTINCT` 15; `JSON_OBJECT`, `JSON_ARRAY`, `IS JSON`, `JSON_TABLE`, `JSON_VALUE`, `JSON_EXISTS`, `any_value`, `MERGE ... WHEN NOT MATCHED BY SOURCE ... RETURNING merge_action()`, `EXPLAIN (GENERIC_PLAN)`: refused up to 15, accepted on 18 and 19 (16 and 17 are not measured).
+- `SELECT 1_000_000, 0x1F` answers `1` and `0` on 12 to 14, under the column names `_000_000` and `x1f`: the digits end the number, the rest is a label. 15 refuses it (42601 "trailing junk after numeric literal"), 18 and 19 answer `1000000` and `31`.
+- `\d t`, a command of psql: `sqlparser` `Expected: an SQL statement, found: \`; the server 42601 `syntax error at or near "\"`.
+- Statements of the corpus refused by the server for another reason than their syntax keep their code: `ROLLBACK TO SAVEPOINT a` and `RELEASE a` 3B001 without the savepoint, `FETCH` and `MOVE` 34000 without the cursor, `PREPARE TRANSACTION` 55000 "prepared transactions are disabled" (`max_prepared_transactions = 0`), `COPY t FROM 'file'` 58P01 without the file.
+
+`bench/postgresql keywords` reads `pg_get_keywords()` on the six servers:
+
+| Category | 12.22 | 13.23 | 14.25 | 15.20 | 18.7 | 19.0 |
+|---|---|---|---|---|---|---|
+| U (unreserved) | 292 | 299 | 306 | 309 | 330 | 335 |
+| C (column name) | 50 | 51 | 51 | 51 | 63 | 63 |
+| T (type or function name) | 23 | 23 | 23 | 23 | 23 | 23 |
+| R (reserved) | 77 | 77 | 77 | 77 | 78 | 78 |
+| all | 442 | 450 | 457 | 460 | 494 | 499 |
+
+- 13 adds `expression`, `nfc`, `nfd`, `nfkc`, `nfkd`, `normalized`, `uescape` (U), `normalize` (C).
+- 14 adds `asensitive`, `atomic`, `breadth`, `compression`, `depth`, `finalize`, `return` (U).
+- 15 adds `matched`, `merge`, `parameter` (U).
+- 18 adds 23 unreserved words (`absent`, `conditional`, `empty`, `enforced`, `error`, `format`, `indent`, `keep`, `keys`, `nested`, `objects`, `omit`, `path`, `period`, `plan`, `quotes`, `scalar`, `source`, `string`, `target`, `unconditional`, `virtual`), 12 column names (`json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action`), the reserved word `system_user`, and drops `recheck`.
+- 19 adds `ignore`, `lsn`, `repack`, `respect`, `wait` (U).
+
+Each keyword of 19.0 is put in five places of a query, run on the server (accepted, or refused for an unknown column, table or function only: 42703, 42P01, 42883) and read by `sqlparser`:
+
+| Place | Query | Accepted by the server, refused by `sqlparser` |
+|---|---|---|
+| column | `SELECT k FROM corpus.t` | 3: `exists`, `interval`, `trim` (C) |
+| table | `SELECT * FROM k` | none |
+| label after `AS` | `SELECT 1 AS k` | none |
+| label without `AS` | `SELECT 1 k` | 19: `analyze`, `and`, `collate`, `in`, `lateral`, `or`, `select` (R), `between`, `values` (C), `ilike`, `is`, `like`, `similar` (T), `cluster`, `exclude`, `explain`, `match`, `operator`, `view` (U) |
+| function | `SELECT k()` | none |
+
+The other way, `sqlparser` accepts keywords the server refuses (a reserved word as a column or a table name, `SELECT 1 day`): the server's error then reaches the user, as for any other mistake.
+
+### Catalog
+
+`bench/postgresql catalogs` reads the columns of the 37 system catalogs the object navigator will read (`pg_class`, `pg_attribute`, `pg_proc`, `pg_type`, `pg_constraint`, `pg_index`, `pg_inherits`, `pg_policy`, `pg_statistic_ext`, `pg_publication`, `pg_subscription`, the catalogs of foreign data and of text search...): 405 columns on 12.22. What each version adds or drops:
+
+- 13: `pg_publication.pubviaroot`, `pg_statistic_ext.stxstattarget`, `pg_trigger.tgparentid`.
+- 14: `pg_attribute.attcompression`, `pg_inherits.inhdetachpending`, `pg_proc.prosqlbody`, `pg_statistic_ext.stxexprs`, `pg_type.typsubscript`, `pg_subscription.subbinary`, `pg_subscription.substream`.
+- 15: `pg_index.indnullsnotdistinct`, `pg_constraint.confdelsetcols`, `pg_database.datlocprovider`, `pg_database.daticulocale`, `pg_database.datcollversion`, `pg_collation.colliculocale`, `pg_publication_rel.prattrs`, `pg_publication_rel.prqual`, three columns of `pg_subscription`; drops `pg_database.datlastsysoid`.
+- 18: `pg_constraint.conenforced`, `pg_constraint.conperiod`, `pg_class.relallfrozen`, `pg_collation.colllocale`, `pg_collation.collicurules`, `pg_database.datlocale`, `pg_database.daticurules`, `pg_database.dathasloginevt`, `pg_publication.pubgencols`, four columns of `pg_subscription`; drops `pg_attribute.attcacheoff`, `pg_collation.colliculocale`, `pg_database.daticulocale` (renamed `colllocale` and `datlocale`).
+- 19: `pg_foreign_data_wrapper.fdwconnection`, `pg_publication.puballsequences`, `pg_publication_rel.prexcept`, five columns of `pg_subscription`.
+
+`bench/postgresql inventory` creates on each server a database `measures_catalog` holding an object of every kind (schema `demo`), reads each kind by its own query of the catalog, then drops the database. The same answer on the six versions, except where written:
+
+| Kind | Read in | Answer |
+|---|---|---|
+| databases, roles, tablespaces | `pg_database` (not templates, connections allowed), `pg_roles` (not `pg_*`), `pg_tablespace` | `measures_catalog`, `postgres`; the accounts; `pg_default`, `pg_global` |
+| schemas, with their comment | `pg_namespace`, `obj_description` | `demo`, `public` ("standard public schema") |
+| extensions | `pg_extension` | `plpgsql` 1.0 in `pg_catalog`; `pg_trgm` in `demo`: 1.4 on 12, 1.5 on 13, 1.6 from 14 |
+| event triggers, publications, subscriptions | `pg_event_trigger`, `pg_publication`, `pg_subscription` | one each (a subscription made `WITH (connect = false)`) |
+| foreign-data wrappers, servers, user mappings | `pg_foreign_data_wrapper`, `pg_foreign_server`, `pg_user_mappings` | the options in clear: `host=example`, and `password=secret` for the mapping read by the superuser |
+| procedural languages | `pg_language` (`lanispl`) | `plpgsql` |
+| casts of the user | `pg_cast`, OID from 16384 | `pair -> text`; from 14, also `fr -> fr_multirange`, made with the range |
+| tables, unlogged | `pg_class` `r`, `relpersistence` `u` | `child`, `inh`, `t`, `ul (unlogged)` |
+| partitioned tables, partitions on two levels | `relkind` `p`, `relispartition`, `pg_inherits`, `pg_get_partkeydef`, `pg_get_expr(relpartbound)` | `p RANGE (at)`, `p1 LIST (id)`; `p1 FOR VALUES FROM (...) TO (...)`, `p1a FOR VALUES IN (1)`, `p_default DEFAULT` |
+| inheritance children | `pg_inherits`, not `relispartition` | `inh of t` |
+| views, materialized views, foreign tables, sequences | `relkind` `v`, `m`, `f` (`pg_foreign_table`), `S` (`pg_sequence`) | one each; `child_y_seq integer` (identity), `s bigint` |
+| indexes | `relkind` `i`, `I` (of a partitioned table), `pg_am` | 9: `btree`, `brin`, `gist` (of the `EXCLUDE`), `I` for `p_at` and `p1_at_idx` |
+| estimated rows of a table never analyzed | `reltuples` | `0` on 12 and 13, `-1` from 14; on 12, an empty table analyzed, a table made by `CREATE TABLE ... AS` of 1,000 rows and a table given 1,000 rows by `INSERT`, none of them analyzed, all give `reltuples = 0` and `relpages = 0` |
+| routines | `pg_proc.prokind` | `f`, `p`, `a`, `w`; the constructors of the range `fr` are functions (2), from 14 with those of `fr_multirange` (3) |
+| routines of an extension | `pg_depend` `deptype = 'e'` | `pg_trgm`: 30 on 12, 31 from 13 |
+| types | `pg_type.typtype`, the `relkind` of `typrelid`, not `_*` (arrays) | `e` enum, `c` composite (standalone `c`, or the row type of every table, view, materialized view, foreign table), `d` domain, `r` range, from 14 `m` multirange; a sequence has a row type up to 13, none from 14 |
+| collations, operators, operator classes and families, extended statistics, text search configurations, dictionaries, parsers and templates, conversions | `pg_collation`, `pg_operator`, `pg_opclass`, `pg_opfamily`, `pg_statistic_ext`, `pg_ts_*`, `pg_conversion` | one each made by the demonstration; `pg_trgm` adds 10 operators and 2 classes and families in `demo` |
+| columns: identity, generated | `pg_attribute.attidentity`, `attgenerated` | `d` (by default), `s` (stored) |
+| constraints | `pg_constraint.contype` | `p`, `u`, `f`, `c`, `x`; from 18, also `n` for each `NOT NULL` (`t_id_not_null`, of the primary key too) |
+| constraints of a domain | `pg_constraint.contypid` | `c` |
+| triggers | `pg_trigger` | `t_trg`, and 2 internal triggers (`RI_ConstraintTrigger_*`) of the foreign key on each of its two tables |
+| rules, policies, row security | `pg_rewrite` (not `_RETURN`), `pg_policy`, `relrowsecurity` / `relforcerowsecurity` | `ul_rule`; `t_policy`, command `*`; `true`, not forced |
+| comments | `obj_description`, `col_description` | the table's and the column's |
+
+- From 15, a column `"char"` (`relkind`, `prokind`, `contype`, `typtype`...) no longer joins a text by `||`: 42725 "operator is not unique: name || "char"" (`SELECT relname || relkind FROM pg_class`); 14 answers `pg_classr`. Cast to `text` (`relkind::text`), the query works on every version.
+
+`bench/postgresql postgis` reads the server `prisme-probe-postgresql-18.7-postgis` (image `postgis/postgis:18-3.7`: PostgreSQL 18.7, PostGIS 3.7.0, GEOS 3.15.1, PROJ 9.9.0). The image creates the extensions `postgis` and `postgis_topology` in the database `postgres`, and a database `template_postgis`.
+
+- Objects of the extension `postgis` (`pg_depend`, `deptype = 'e'`): 809 routines (779 functions, 21 aggregates, 9 window functions), 52 operators, 26 types, 26 casts, 14 operator classes, 14 operator families, 3 relations (the table `spatial_ref_sys`, the views `geometry_columns` and `geography_columns`).
+- Its types have OIDs given at its installation (`geometry` 17706, `geography` 18426 on this server): a client knows them by their name.
+- Text of the values through the simple protocol: `geometry` and `geography` in hexadecimal EWKB (`'SRID=4326;POINT(1 2)'::geometry` gives `0101000020E6100000000000000000F03F0000000000000040`, the SRID inside); `box2d` in its own text (`BOX(0 0,1 1)`); `ST_AsText` gives `POINT(1 2)`, `ST_AsEWKT` `SRID=4326;POINT(1 2)`.
+
+### Encodings
+
+`bench/postgresql encodings` creates on each server a database in `LATIN1` and one in `SQL_ASCII` (`TEMPLATE template0`, locale `C`), and reads each value three ways: the simple protocol of `tokio-postgres`, its extended protocol (a `String` read from the binary format), and the prototype, which decodes the text with `String::from_utf8_lossy`. Every session asks `client_encoding = UTF8`. The same answer on the six versions and the three ways, except where written:
+
+| Case | Answer |
+|---|---|
+| `LATIN1` database: encodings of the server and of the client | `LATIN1 / UTF8` |
+| `LATIN1`: `'é'`, `chr(233)` | `é` (C3 A9): the server converts both ways |
+| `LATIN1`: `'ω'`, outside `LATIN1` | 22P05 "character with byte sequence 0xcf 0x89 in encoding "UTF8" has no equivalent in encoding "LATIN1"" |
+| `SQL_ASCII` database: encodings | `SQL_ASCII / UTF8` |
+| `SQL_ASCII`: `'é'` | `é` (C3 A9): the bytes go through unchanged; `length('é')` is 2, the bytes |
+| `SQL_ASCII`: `E'\xe9'`, or the byte E9 stored by a session in `LATIN1` and read in `UTF8` | 22021 "invalid byte sequence for encoding "UTF8": 0xe9": the server checks what it sends to a client in `UTF8` |
+| `SQL_ASCII`, the session in `LATIN1`: `E'\xe9'` | the byte E9: `tokio-postgres` "error deserializing column 0" on both protocols; the prototype `�` (EF BF BD) |
+| `UTF8` database, the session set to `LATIN1` by `SET client_encoding`: `chr(233)` | the byte E9: `tokio-postgres` "error deserializing column 0"; the prototype `�` |
+| the same: `chr(969)`, `ω` | 22P05, as above |
+| `UTF8` database, the session set to `SQL_ASCII`: `chr(233)` | `é` (C3 A9), unchanged |
+
+- A multi-statement text is decoded under the `client_encoding` it arrives with: a `SET client_encoding` inside it applies to the statements sent after it, not to its own text. Written by hand with `psql` (`PGCLIENTENCODING`) on 19.0: a session in `LATIN1` or `SQL_ASCII` stores the byte E9 in a database in `SQL_ASCII` (`encode(convert_to(v, 'SQL_ASCII'), 'hex')` gives `e9`); a session in `UTF8` reading it gets 22021.
+
+### PgBouncer in transaction mode
+
+`bench/postgresql pgbouncer` goes through `prisme-probe-pgbouncer-1.26.1` (image `edoburu/pgbouncer:v1.26.1-p0`: PgBouncer 1.26.1, `pool_mode = transaction`, `auth_type = trust`) in front of the server 18.7. Its console sets `max_prepared_statements` to 0, then to 200; `KILL postgres` then `RESUME postgres` close its connections to the server before each series, so that each one starts on new server processes. Two runs give the same answers, but for the process numbers and the times.
+
+| Case | Answer |
+|---|---|
+| `server_version`, `application_name` | `18.7 (...)`, `Prisme`: the startup parameter goes through |
+| process (`pg_backend_pid()`) of session A, of session B, of A again, one after the other | the same process for all three |
+| A: `SET work_mem = '77MB'`, then `SHOW work_mem` in A, then in B | `77MB` in A, and `77MB` in B: the setting of A stays on the process, which B gets next |
+| B, while a transaction of a third session holds that process | `4MB`, from another process |
+| A: `CREATE TEMPORARY TABLE measures_temp`, then B: `SELECT count(*) FROM measures_temp` | `0`: B reads the temporary table of A |
+| in a transaction of A: process of A, of B, of A | A keeps its process (241, 241), B gets another (242) |
+| `prepare` then `query` of `tokio-postgres`, the same process | works, with 0 as with 200 |
+| `prepare` on a process, then `query` while a transaction of another session holds it | with 0: 26000 "prepared statement "s5" does not exist"; with 200: works, on the other process (PgBouncer prepares it again) |
+| the prototype, statements without a name (`Parse` of `""`), and while that process is held | works, with 0 as with 200, on the other process |
+| transaction state of the prototype after `SELECT 1`, `BEGIN`, `SELECT 1/0`, `SELECT 1`, `ROLLBACK` | `I`, `T`, `E`, `E`, `I` |
+| `RAISE NOTICE` | the notice arrives (`NOTICE 00000: through PgBouncer`) |
+| cancel request sent to PgBouncer, 300 ms into `pg_sleep(5)`: the prototype's, the `CancelToken` of `tokio-postgres` | 57014 after 312 to 322 ms, both |
+
+- `tokio-postgres` names its statements from one counter of the program (`s0`, `s1`...; the third `prepare` of a session gave `s5`). Before the series started on new server processes, a second run of the program, its counter starting again, found the statement `s3` left on a server process by the first run and ran it: with `max_prepared_statements = 0`, a named statement of one client can meet the same name from another client on a shared process.
+- The image writes no `auth_file` when no password is given, and PgBouncer refuses then `trust` ("no such user"); the server is reached by the IPv4 address of its container, the resolver of PgBouncer failing on `host.docker.internal`, which Docker Desktop resolves in IPv6 only ("server DNS lookup failed").
