@@ -1002,6 +1002,7 @@ An engine fills the contracts that MySQL, SQLite and DuckDB fill: the server ask
 Measures, first:
 
 1. Each behaviour of the engine that a rule of Prisme will rely on is measured (`bench/sql/cases.mjs` for a behaviour compared between engines, a benchmark of its own for its library, as `bench/sqlite`) or quoted from a source, then recorded in `docs/SQL-COMPARISON.md` (rule 11 of `CLAUDE.md`).
+   - **Oldest supported version** of a server engine: the oldest major version its vendor still supports on the day the work on the connector starts, from its first general availability release (`x.0`). Older versions are supported too when their cost, measured on the containers `prisme-probe-<image>-<version>` (section "Containers of the version research"), is only branches on the version in a few queries of the catalog: no second path for the protocol, the values or the dialect, and no feature withdrawn. The oldest version kept runs the contract suite on its development server `<engine>-oldest`; an older server still works, with a warning (`Flavor::oldest_supported`). An engine built into Prisme has no minimum: its version is the one Prisme ships.
 
 Connector (`crates/connectors`):
 

@@ -1,0 +1,213 @@
+# PostgreSQL: progress
+
+Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. The work happens on the local branch `postgresql-roadmap`: a session that resumes it switches to that branch, reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
+
+PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
+
+PostgreSQL supports a major version for five years after its first release, then publishes a final minor release and ends its support (<https://www.postgresql.org/support/versioning>). PostgreSQL 14, released on 2021-09-30, reached its end on 2026-11-12 (`docs/V1.md`, section 2.10): on 2026-12-13, the oldest major version still supported is 15.
+
+## Decisions
+
+Proposed on 2026-12-13. Each one is validated with the maintainer at the step that needs it, and dated then; the measures of step 0 may amend them.
+
+Version and product:
+
+1. **Oldest supported version**: 15.0, the oldest major version its vendor still supports (rule of `docs/DEVELOPER.md`, section "Adding an engine"). Step 0 measures what 14, 13 and 12 would cost; expected differences, to measure: `pg_proc.prokind` (11), `pg_attribute.attgenerated` (12), `pg_attrdef.adsrc` removed (12), `reltuples = -1` for a table never analysed (14), multirange types (14). An older version is kept if it only costs branches on the version in a few queries of the catalog.
+2. **One flavor, `postgresql`**, recognized by `server_version_num` and `version()`. The products derived from PostgreSQL (CockroachDB, YugabyteDB, Redshift...) are not supported; a hosted PostgreSQL (RDS, Aurora, Neon, Supabase, Azure, Cloud SQL) is a PostgreSQL. Engine `Engine::Postgresql`, family `server`.
+
+Driver and protocol:
+
+3. **Crate `tokio-postgres`** (0.7, pinned), TLS by `tokio-postgres-rustls` with `ring`, as `reqwest`: nothing to install on the system. Step 0 chooses between the simple and the extended protocol by two measures:
+    - the **text of each value** as PostgreSQL writes it (the simple protocol sends every value as text, the types of the extensions included, and works through PgBouncer in transaction mode);
+    - the **type and origin of each column** (its type OID, `table_oid`, `column_id`), which `SimpleColumn` may lack (<https://docs.rs/tokio-postgres>).
+
+    If neither covers both, the fallback is `postgres-protocol`: the extended protocol, its results asked as text.
+4. **Transaction state** read from `ReadyForQuery` (`I` idle, `T` in a transaction, `E` in a failed transaction), without a query of its own. The state `E` shows as the invalidation of DuckDB 2.0 (`docs/ROADMAP-DUCKDB.md`, decision 17). `tokio-postgres` does not seem to expose it (to check at step 0 on its latest version): step 0 compares a change proposed upstream (draft in `docs/upstream/`) with a query as a fallback.
+5. **Cancellation**: `interrupt` through `CancelToken` (a connection of its own, TLS included); `terminate` through `pg_terminate_backend(pid)` from a second connection, closing the socket as a fallback.
+6. **Reading in a stream**: the rows come from the socket as they arrive, the default limit `LIMIT N+1` applying as for every engine. `discard` cancels the statement, then drains the stream. No server-side cursor.
+7. **`application_name = 'Prisme'`**, so that `pg_stat_activity` names Prisme. MySQL does the same (`program_name` of the connection attributes), for harmony.
+
+Common contracts (changes that reach MySQL too):
+
+8. **Namespaces of two levels, database then schema, the database bound to the connection**: `Capabilities` tells which levels a session changes without opening again (`switch_namespace` becomes the first level it switches). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
+9. **Navigator of several databases**: `CatalogReader::namespaces` lists the databases (`pg_database`, without the templates and the databases that refuse connections). Opening another database opens a connection of the catalog on it (`OpenOptions::namespace`), kept for the reading.
+10. **Current schema**: `current_schema()`; `switch_namespace` runs `SET search_path TO "s", public`. A `SET search_path` written in SQL changes the namespace of the editor (`changes_database`).
+11. **TLS in the family `server`**, for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls). Client keys come later, encrypted (`crates/server/src/secrets.rs`).
+12. **Pasting a connection URL** (`postgresql://...`, `mysql://...`) into the form fills its fields, for both engines; the password is never kept in clear (rule 7 of `CLAUDE.md`).
+13. **Errors**: `FailureCause::Engine` gains optional neutral fields: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
+14. **Notices**: `NOTICE` and `WARNING` received asynchronously (`AsyncMessage::Notice`, `RAISE NOTICE` included), tied to the running statement, read by `Session::notices`. `client_min_messages` stays the user's.
+15. **Outcome of a write**: the command tag (`INSERT 0 5`, `UPDATE 3`, `MERGE 2`, `COPY 10`) gives the count of rows. No identifier of the row inserted (`RETURNING` exists).
+
+Values and types:
+
+16. **Text of the values**: as PostgreSQL writes them; numbers in plain decimal (`number_text`), `NaN` and `±Infinity` as PostgreSQL writes them (read already by `crates/store/src/numbers.rs`), `bytea` in hexadecimal (`hex`). `TypeFamily` gains `Range` (ranges and multiranges) and `Network` (`inet`, `cidr`, `macaddr`). Arrays go to `List`, composites to `Struct`, `jsonb` to `Json`, `money` to `Decimal`, a domain to the family of its base type. A `TIMESTAMPTZ` follows decision 41 of `docs/ROADMAP-DUCKDB.md`: in the time zone of the session or in UTC (`OpenOptions::time_zone`, `zoned_text`, through `SET TimeZone`).
+17. **Origin of the columns of a result**: `table_oid` and `column_id` of `RowDescription`, resolved into schema, table and column (`docs/SQL-COMPARISON.md`, section 3.15).
+
+Catalog: the navigator shows every kind of object of PostgreSQL:
+
+18. **Kinds of objects**, read in `pg_catalog`, each at the level where PostgreSQL defines it, each with its folder, its icon and its comments (`obj_description`, `shobj_description`, `col_description`); only the folders that are not empty show.
+    - **Server**: databases, roles (read only: attributes, memberships), tablespaces.
+    - **Database**: schemas, extensions (with their version), event triggers, publications, subscriptions, foreign data wrappers and foreign servers (with their user mappings, without their secret options), procedural languages, casts (`pg_cast`, those of the system left out).
+    - **Schema**:
+        - tables, partitioned tables (their partitions under them, at every level), views, materialized views, foreign tables, sequences;
+        - functions, procedures, aggregates, window functions (`prokind`);
+        - types, by sort: enumeration, composite, domain, range (and multirange), base type;
+        - collations, operators, operator classes and families, extended statistics (`CREATE STATISTICS`), text search configurations, dictionaries, parsers and templates, conversions of encoding.
+    - **Table** (details): columns (identity, generated stored or virtual in 18, collation, default value), constraints, indexes, triggers, rules (`pg_rewrite`), row security policies (with whether row security is enabled or forced), the extended statistics on it, its partitions with their bounds.
+
+    Changes of the contracts that follow, for every engine:
+    - `CatalogReader::objects` also serves a namespace of the first level (the objects of a database) and a level of the server (roles, tablespaces), told by `Capabilities`;
+    - `ObjectKind` gains the variants needed; `ObjectInfo` gains `parent` (partitions) and `subkind` (sort of a type, `prokind`);
+    - the order of the folders and their labels come from `Capabilities::object_kinds`, as today;
+    - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
+
+    Rows estimated by `reltuples` (`-1`: unknown, from 14). Namespaces of the system: `pg_catalog`, `information_schema`, `pg_toast`, `pg_temp_*` (`show_system_schemas`). Step 0 lists every kind, version by version; the kinds shown first and those left for later are decided at step 6, on the mockups.
+19. **Details of the tables**: `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions, `NULLS NOT DISTINCT` (15). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints, the deferrable foreign keys and `WITHOUT OVERLAPS` (18), the rules and the policies. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
+
+Dialect and classification, without any new layer of protection, as the restrictions of every engine are to be simplified:
+
+20. **`Dialect::Postgresql`** over the `PostgreSqlDialect` of `sqlparser`, completed by Prisme for the statements it does not read (corpus of step 0). `LexicalRules`: nested block comments, strings `$tag$...$tag$`, `E''`, `U&''`, `B''` and `X''`, `::`. `standard_conforming_strings = off` reads as `DialectOptions::no_backslash_escapes = false`. A meta-command of psql (`\d`, `\c`) is refused by a message that names it.
+21. **Default limit**: `LIMIT ALL` and `FETCH FIRST` are written limits; `TABLE t` and `VALUES` get the limit; `SHOW`, `EXPLAIN` and `FETCH` are read with a capped reading.
+22. **Classification** on the existing switches:
+    - `TRUNCATE` under **DELETE**;
+    - `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`, `CHECKPOINT` under **Maintenance**;
+    - `DO` under **CALL**;
+    - `CREATE EXTENSION` and `DROP EXTENSION` under **Extensions**;
+    - `COPY ... FROM` under **INSERT**; `COPY ... TO 'file'` under **Écriture de fichiers**; `COPY ... TO STDOUT` refused;
+    - `CREATE`, `ALTER`, `DROP SCHEMA` under their verbs; `CREATE DATABASE` under the switches of the schemas, as for MySQL;
+    - `MERGE` by the actions of its clauses (`docs/ROADMAP-DUCKDB.md`, decision 30);
+    - `LISTEN`, `NOTIFY`, `LOCK`, `DISCARD`, `PREPARE`, `DECLARE CURSOR` free.
+
+    Roles, `GRANT` and `ALTER SYSTEM` refused, to review with the simplification of the restrictions.
+23. **Read-only**: `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`, run after the initialisation statements. A read-only session refuses `SET default_transaction_read_only`, `BEGIN` or `SET TRANSACTION` with `READ WRITE`, and `set_config('default_transaction_read_only', ...)`. Temporary tables stay writable, as PostgreSQL allows.
+24. **Progress**: `pg_stat_progress_*` (`CREATE INDEX`, `VACUUM`, `ANALYZE`, `CLUSTER`, `COPY`), read through a second connection as for MySQL (`docs/SQL-COMPARISON.md`, section 3.19): share and phase. A `SELECT` tells nothing.
+25. **Extensions**: `pg_extension` (created: `Loaded`) and `pg_available_extensions` (`Installed`), through `ExtensionReader`.
+
+Others:
+
+26. **Encoding**: `client_encoding = UTF8` set on connection. A database in another encoding (`LATIN1`, `SQL_ASCII`) is measured at step 0; bytes that are not UTF-8 show in hexadecimal, as for DuckDB.
+27. **Authentication**: SCRAM-SHA-256, md5 (deprecated in 18) and `trust`, measured at step 0; each refusal has its `ConnectFailure`, which says what to check (`pg_hba.conf`, password, TLS required).
+28. **Timeouts**: a session sets neither `statement_timeout` nor `idle_in_transaction_session_timeout`, those of the server apply; their error is an answer of the engine, shown as it is. The field of the SQL run at connection gives `SET search_path` and `SET statement_timeout` as examples.
+29. **PostGIS**: `geometry` and `geography` in the family `Geometry`, written as WKT rather than as hexadecimal EWKB if step 0 shows a way without rewriting the query of the user.
+30. **Data explorer**: `jsonb`, `json`, arrays and composites open in the explorer, as the structures of DuckDB.
+31. **Contract suite and comparison**: PostgreSQL enters the contract suite (step 4); it is measured already by `bench/sql/cases.mjs` (18.6). The translation between dialects stays paused.
+
+Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
+
+## Contracts
+
+What PostgreSQL changes in the contracts shared by the engines:
+
+- **Target of a server**: `ServerTarget` carries the whole namespace asked (decision 8); TLS settings in the family `server` (decision 11), MySQL included.
+- **Capabilities**: the levels of the namespaces a session switches without opening again (decision 8), the catalog levels of the server and of a database (decision 18).
+- **Errors**: `position`, `detail`, `hint` of `FailureCause::Engine` (decision 13), for every engine that gives them.
+- **Values**: `TypeFamily::Range`, `TypeFamily::Network` (decision 16).
+- **Catalog**: new `ObjectKind` variants, `ObjectInfo::parent` and `subkind`, objects of an extension marked, objects of a database and of the server (decision 18); new fields of `IndexInfo` and `TableDetails` (decision 19).
+- **Identity of the client**: `application_name` and `program_name` (decision 7).
+- **Internal database**: rows of `engines` and `flavors`; TLS columns of `connection_servers`.
+
+## 0. Measures
+
+Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
+
+- ⬜ Text of every type: simple protocol against the extended protocol with results as text
+- ⬜ Type and origin of each column of a result
+- ⬜ Transaction state: `ReadyForQuery`, failed transaction, what `tokio-postgres` exposes
+- ⬜ `CancelToken` over TLS; `pg_terminate_backend`
+- ⬜ Outcome of a write: command tags
+- ⬜ Notices received asynchronously, `RAISE NOTICE`
+- ⬜ Position, detail and hint of the errors
+- ⬜ `PostgreSqlDialect` of `sqlparser` 0.64 on a corpus of PostgreSQL statements; `pg_get_keywords()`
+- ⬜ Catalog: differences from 12 to 18; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
+- ⬜ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
+- ⬜ Encodings other than UTF-8; authentication methods
+- ⬜ PgBouncer in transaction mode, if a container is at hand
+- ⬜ Oldest supported version decided (decision 1)
+
+## 1. Common contracts, MySQL alone
+
+Nothing visible changes; the contract suite stays green.
+
+- ⬜ Namespace given to `ServerTarget`; levels switched without opening again
+- ⬜ Neutral fields of the errors: `position`, `detail`, `hint`
+- ⬜ `application_name` / `program_name`
+- ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
+- ⬜ New fields of `IndexInfo` and `TableDetails`
+- ⬜ Checks and MySQL / MariaDB walk-through on screen
+
+## 2. TLS of the family `server`
+
+- ⬜ Migration of `connection_servers`: mode and certificate of authority
+- ⬜ TLS of MySQL and MariaDB through rustls
+- ⬜ Validation, form of the server family
+- ⬜ Checked on the servers of `compose.yaml`, with and without TLS
+
+## 3. PostgreSQL dialect
+
+- ⬜ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
+- ⬜ `postgresql/statements.rs`: the statements `sqlparser` does not read
+- ⬜ Default limit
+- ⬜ Classification and verbs
+- ⬜ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
+
+## 4. PostgreSQL connector
+
+- ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry
+- ⬜ `src/postgresql/`: `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`, `extensions`
+- ⬜ `compose.yaml`: `postgres-oldest` (port 5431) and `postgres-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
+- ⬜ `Fixture` PostgreSQL in the contract suite; `docs/CAPABILITIES.md` generated again
+
+## 5. Server, PostgreSQL part
+
+- ⬜ Migration of `engines` and `flavors`
+- ⬜ `dialect_of`
+- ⬜ Validation: port 5432 by default, an empty database meaning that of the account
+- ⬜ Session opened again on a change of database
+- ⬜ Connections of the catalog per database
+- ⬜ Connection URL pasted
+
+## 6. PostgreSQL interface
+
+Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale. Mockups of the structure first, published as an artifact and validated before the code: form with TLS and URL, navigator of databases then schemas, partitions, error underlined.
+
+- ⬜ `FLAVORS`, badge of PostgreSQL
+- ⬜ Form of the server family with TLS
+- ⬜ Navigator of several databases
+- ⬜ Icons of the new `ObjectKind` and `TypeFamily` variants
+- ⬜ Position of an error in the editor
+- ⬜ State of a failed transaction
+- ⬜ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index
+- ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`
+
+## 7. Possibilities of PostgreSQL
+
+Each one proposed and validated on its own before it starts.
+
+- ⬜ Progress (`pg_stat_progress_*`, decision 24)
+- ⬜ Extensions: their display waits for a place common to the engines (`docs/IDEAS-EXTENSIONS.md`)
+- ⬜ `EXPLAIN (ANALYZE, FORMAT JSON)`, towards `docs/IDEAS-EXPLAIN.md`
+
+## 8. Documentation
+
+- ⬜ `docs/DEVELOPER.md`: "PostgreSQL engine", development servers
+- ⬜ `docs/V1.md` (sections 2.4, 2.5, 2.10, 3.2 with `tokio-postgres` and `tokio-postgres-rustls`), `README.md`, `docs/QUESTIONS.md` (out of scope)
+- ⬜ CI (`.github/workflows/ci.yaml`)
+
+## What PostgreSQL offers, by step
+
+| Possibility | Steps |
+|---|---|
+| Databases and schemas, `search_path` | 0, 1, 4, 5, 6 |
+| TLS, connection URL | 2, 5, 6 |
+| Arrays, ranges, network addresses, composites, domains, `jsonb`, PostGIS | 0, 4, 6 |
+| Materialized views, partitions, foreign tables, sequences, types, routines, and every other kind of object | 0, 1, 4, 6 |
+| Errors with SQLSTATE, position, detail and hint; notices | 0, 1, 4, 6 |
+| Transactions (failed transaction), cancellation, progress | 0, 4, 7 |
+| `VACUUM`, `ANALYZE`, `REFRESH MATERIALIZED VIEW`, `COPY`, `DO`, `MERGE` | 3 |
+| Extensions | 4, 7 |
+
+## Open points, settled at their step
+
+- Simple or extended protocol (step 0, decision 3).
+- Transaction state: change upstream or query (step 0, decision 4).
+- Oldest supported version: 15, or older (step 0, decision 1).
