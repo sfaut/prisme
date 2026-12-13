@@ -40,6 +40,15 @@ pub(super) trait Fixture {
     /// Statement that computes the statistics of the table `t`, from which
     /// the catalog estimates its rows (`Capabilities::rows_estimate`).
     fn analyze_statement(&self) -> &'static str;
+
+    /// Statement of one row: the byte strings `00`, `01`, `07`, `FF` and
+    /// `abc`, then the text `abc`, of a binary collation where the engine
+    /// has one.
+    fn bytes_statement(&self) -> &'static str;
+
+    /// Statements that create the table `b` whose column `v`, a bit field
+    /// of 8 bits, holds 7; none for an engine without bit fields.
+    fn bits_table(&self) -> &'static [&'static str];
 }
 
 /// Opens a session on `target` through the driver of its engine.
@@ -155,6 +164,36 @@ pub(super) async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {
                     [Some("2".to_string()), None],
                 ]
             );
+            session.close().await;
+        })
+        .await;
+}
+
+/// Bytes and bits come in the neutral forms of their column, whatever their
+/// value (`prisme_connectors::columns`): bytes always in hexadecimal, even
+/// those that read as UTF-8, bits as binary digits at the width of their
+/// type; a text of a binary collation stays a text.
+pub(super) async fn writes_bytes_and_bits_alike(fixture: &impl Fixture) {
+    fixture
+        .with_source("bytes", async |target, _| {
+            let mut session = open(&target, OpenOptions::default()).await;
+            let rows = rows_of(session.as_mut(), fixture.bytes_statement()).await;
+            assert_eq!(
+                rows,
+                [
+                    ["0x00", "0x01", "0x07", "0xFF", "0x616263", "abc"]
+                        .map(|text| Some(text.into()))
+                ],
+                "{}",
+                fixture.name()
+            );
+            if !fixture.bits_table().is_empty() {
+                for sql in fixture.bits_table() {
+                    rows_of(session.as_mut(), sql).await;
+                }
+                let rows = rows_of(session.as_mut(), "SELECT v FROM b").await;
+                assert_eq!(rows, [[Some("00000111".to_string())]], "{}", fixture.name());
+            }
             session.close().await;
         })
         .await;

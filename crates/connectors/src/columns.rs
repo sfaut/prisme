@@ -4,6 +4,19 @@
 //! (`mysql::values` for MySQL and MariaDB), aligns them by their family
 //! (`TypeFamily::is_right_aligned`), and writes binary data alike
 //! (`hex`, `bits`, `text_or_hex`).
+//!
+//! The text of a cell follows the family of its column, never its value
+//! alone, so that every engine writes the same value the same way, and a
+//! column keeps one form from row to row (contract suite,
+//! `writes_bytes_and_bits_alike`):
+//!
+//! - `Binary`: always in hexadecimal (`hex`, `0x616263`), even when the
+//!   bytes read as UTF-8;
+//! - `Bit`: binary digits, as many as the width of the type (`bits`,
+//!   `00000111` for a `BIT(8)`), or the digits the engine writes itself
+//!   (DuckDB);
+//! - `Text`: the text as it is; only one that is not UTF-8 goes into
+//!   hexadecimal (`text_or_hex`).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

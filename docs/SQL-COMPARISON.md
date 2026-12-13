@@ -479,7 +479,7 @@ What the metadata of a result tell of a byte string, a bit field and a text of a
 | The same, after `SET character_set_results = binary` | the same | 63, and so is `'x'` | `BINARY` (`'x'`: none) | the text, unconverted |
 | The same, after `SET character_set_results = NULL` | the same | that of the column (46 `utf8mb4_bin`, 47 `latin1_bin`) | `BINARY` | the text in the character set of the column |
 
-A byte string is told by its collation, 63, and not by the flag `BINARY`, which the server also sets on a text of a binary collation (`_bin`). A bit field has collation 63 too, and its own type code; its length is its number of bits. Under `character_set_results = binary`, every text comes as a byte string, and the client cannot tell them apart.
+A byte string is told by its collation, 63, and not by the flag `BINARY`, which the server also sets on a text of a binary collation (`_bin`). A bit field has collation 63 too, and its own type code; its length is its number of bits. Under `character_set_results = binary`, every text comes as a byte string, and the client cannot tell them apart. The connector writes a byte string in hexadecimal and a bit field in binary digits at its width, checked on the six servers by the test `writes_bytes_and_bits_alike` of the contract suite (`crates/connectors/tests/integration/contract/suite.rs`).
 
 ## 4. Differences between versions of one engine
 
@@ -989,7 +989,7 @@ The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `
 
 Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
 
-Bytes and bits, measured on 2026-12-13 by the test `writes_the_values_as_duckdb_writes_them` of `crates/connectors/src/duckdb/statement.rs`: the text of a `BLOB` writes a byte that is not printable as `\x..` and the others as they are (`'\x00'::BLOB` gives `\x00`, `'abc'::BLOB` gives `abc`), while `get::<BlobValue>` gives its bytes (`00`, `61 62 63`); a `BIT` is written in binary digits, as many as it holds (`'00000111'::BIT` gives `00000111`), and `CAST('00000111' AS BIT)` reads them back.
+Bytes and bits, measured on 2026-12-13 by the tests `writes_the_values_as_duckdb_writes_them` of `crates/connectors/src/duckdb/statement.rs` and `writes_bytes_and_bits_alike` of the contract suite: the text of a `BLOB` writes a byte that is not printable as `\x..` and the others as they are (`'\x00'::BLOB` gives `\x00`, `'abc'::BLOB` gives `abc`), while `get::<BlobValue>` gives its bytes (`00`, `61 62 63`); a `BIT` is written in binary digits, as many as it holds (`'00000111'::BIT` gives `00000111`), and `CAST('00000111' AS BIT)` reads them back.
 
 Types of statement and of result (`statement_type`, `result_type`), with the rows changed that `drain` gives:
 
