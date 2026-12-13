@@ -464,6 +464,23 @@ What the statistics of a summary of a table need on each engine (`docs/IDEAS-SUM
 
 `COUNT(DISTINCT)` and the count of NULL are common to every engine; `APPROX_COUNT_DISTINCT` is DuckDB's alone, whose `SUMMARIZE` gives an estimate (98 distinct values for 100, DuckDB 1.4.4). MySQL has neither percentile nor median; MariaDB has them as window functions, which give one value per row; PostgreSQL has the percentiles as ordered aggregates, without `MEDIAN`. `STDDEV_SAMP` of a single value is NULL wherever it exists; MariaDB gives it at 4 decimals, MySQL at the full precision of a `DOUBLE`.
 
+### 3.21 Bytes and bits in a result
+
+What the metadata of a result tell of a byte string, a bit field and a text of a binary collation, and the bytes the server sends for them in the text protocol, measured on 2026-12-13 by `mysql --column-type-info` (`mariadb` for MariaDB), on the six servers of `compose.yaml`, after `SET NAMES utf8mb4`, as Prisme connects. This is the protocol of MySQL and MariaDB, without a case in `bench/sql/cases.mjs`, which compares expressions. The six servers give the same answers, except where the table says otherwise; "63" is the collation `binary`, "conn." the collation of the connection (255 `utf8mb4_0900_ai_ci` on MySQL, 45 `utf8mb4_general_ci` on MariaDB 10.6.3, 224 on MariaDB 12.3.3 and 13.0.2, whose collation of the connection is `utf8mb4_uca1400_ai_ci`, section 1).
+
+| Result column | Type code | Collation | Flags | Bytes sent |
+|---|---|---|---|---|
+| `0b0`, `0b1`, `0b111`, `0b11111111` | `VAR_STRING`, length 1 | 63 | `BINARY` (MariaDB: also `UNSIGNED`) | `00`, `01`, `07`, `FF` |
+| `0x41` | `VAR_STRING` | 63 | `UNSIGNED BINARY` | `41` |
+| `CAST('a' AS BINARY)`, `CONCAT('a', 0x01)` | `VAR_STRING` | 63 | `BINARY` | `61`, `61 01` |
+| `VARBINARY(4)`, `BINARY(2)`, `BLOB` columns | `VAR_STRING`, `STRING`, `BLOB` | 63 | `BINARY` | their bytes |
+| `BIT(1)`, `BIT(8)`, `BIT(64)` columns | `BIT`, length 1, 8, 64 (the number of bits) | 63 | `UNSIGNED` | the value in big-endian bytes, as many as the bits need (`01`, `07`, `FF FF FF FF FF FF FF FF`) |
+| `VARCHAR … COLLATE utf8mb4_bin`, `latin1_bin`, `CHAR(5) BINARY`, `TEXT … COLLATE utf8mb4_bin` | `VAR_STRING`, `STRING`, `BLOB` | conn. | `BINARY` | the text, converted to utf8mb4 |
+| The same, after `SET character_set_results = binary` | the same | 63, and so is `'x'` | `BINARY` (`'x'`: none) | the text, unconverted |
+| The same, after `SET character_set_results = NULL` | the same | that of the column (46 `utf8mb4_bin`, 47 `latin1_bin`) | `BINARY` | the text in the character set of the column |
+
+A byte string is told by its collation, 63, and not by the flag `BINARY`, which the server also sets on a text of a binary collation (`_bin`). A bit field has collation 63 too, and its own type code; its length is its number of bits. Under `character_set_results = binary`, every text comes as a byte string, and the client cannot tell them apart.
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |
