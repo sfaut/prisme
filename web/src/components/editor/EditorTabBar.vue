@@ -90,7 +90,7 @@ function saveActive(): void {
 
 <template>
   <div class="flex items-center gap-3 border-b border-line px-4 py-2">
-    <tabs-list class="flex min-w-0 items-center gap-2 overflow-x-auto" aria-label="Éditeurs">
+    <tabs-list class="tab-list" aria-label="Éditeurs">
       <document-tab
         v-for="(editor, index) in editors.editors"
         :key="editor.id"

@@ -1119,10 +1119,7 @@ defineExpose({
         <div class="flex shrink-0 items-center gap-3">
           <h2 class="shrink-0 text-base font-semibold text-fg-strong">Résultat</h2>
           <div class="flex min-w-0 flex-1">
-            <tabs-list
-              v-if="state.tabs.length > 0"
-              class="flex min-w-0 items-center gap-2 overflow-x-auto"
-            >
+            <tabs-list v-if="state.tabs.length > 0" class="tab-list">
               <result-tab
                 v-for="(tab, index) in state.tabs"
                 :key="tab.id"
