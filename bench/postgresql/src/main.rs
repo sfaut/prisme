@@ -21,6 +21,7 @@ use tokio::sync::mpsc;
 use tokio_postgres::error::ErrorPosition;
 use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 
+mod catalog;
 mod dialect;
 mod protocol;
 mod tls;
@@ -1081,5 +1082,14 @@ async fn main() {
     }
     if wants("keywords") {
         dialect::keywords().await;
+    }
+    if wants("catalogs") {
+        catalog::columns().await;
+    }
+    if wants("inventory") {
+        catalog::inventory().await;
+    }
+    if wants("postgis") {
+        catalog::postgis().await;
     }
 }

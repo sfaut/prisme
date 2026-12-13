@@ -1227,3 +1227,49 @@ Each keyword of 19.0 is put in five places of a query, run on the server (accept
 | function | `SELECT k()` | none |
 
 The other way, `sqlparser` accepts keywords the server refuses (a reserved word as a column or a table name, `SELECT 1 day`): the server's error then reaches the user, as for any other mistake.
+
+### Catalog
+
+`bench/postgresql catalogs` reads the columns of the 37 system catalogs the object navigator will read (`pg_class`, `pg_attribute`, `pg_proc`, `pg_type`, `pg_constraint`, `pg_index`, `pg_inherits`, `pg_policy`, `pg_statistic_ext`, `pg_publication`, `pg_subscription`, the catalogs of foreign data and of text search...): 405 columns on 12.22. What each version adds or drops:
+
+- 13: `pg_publication.pubviaroot`, `pg_statistic_ext.stxstattarget`, `pg_trigger.tgparentid`.
+- 14: `pg_attribute.attcompression`, `pg_inherits.inhdetachpending`, `pg_proc.prosqlbody`, `pg_statistic_ext.stxexprs`, `pg_type.typsubscript`, `pg_subscription.subbinary`, `pg_subscription.substream`.
+- 15: `pg_index.indnullsnotdistinct`, `pg_constraint.confdelsetcols`, `pg_database.datlocprovider`, `pg_database.daticulocale`, `pg_database.datcollversion`, `pg_collation.colliculocale`, `pg_publication_rel.prattrs`, `pg_publication_rel.prqual`, three columns of `pg_subscription`; drops `pg_database.datlastsysoid`.
+- 18: `pg_constraint.conenforced`, `pg_constraint.conperiod`, `pg_class.relallfrozen`, `pg_collation.colllocale`, `pg_collation.collicurules`, `pg_database.datlocale`, `pg_database.daticurules`, `pg_database.dathasloginevt`, `pg_publication.pubgencols`, four columns of `pg_subscription`; drops `pg_attribute.attcacheoff`, `pg_collation.colliculocale`, `pg_database.daticulocale` (renamed `colllocale` and `datlocale`).
+- 19: `pg_foreign_data_wrapper.fdwconnection`, `pg_publication.puballsequences`, `pg_publication_rel.prexcept`, five columns of `pg_subscription`.
+
+`bench/postgresql inventory` creates on each server a database `measures_catalog` holding an object of every kind (schema `demo`), reads each kind by its own query of the catalog, then drops the database. The same answer on the six versions, except where written:
+
+| Kind | Read in | Answer |
+|---|---|---|
+| databases, roles, tablespaces | `pg_database` (not templates, connections allowed), `pg_roles` (not `pg_*`), `pg_tablespace` | `measures_catalog`, `postgres`; the accounts; `pg_default`, `pg_global` |
+| schemas, with their comment | `pg_namespace`, `obj_description` | `demo`, `public` ("standard public schema") |
+| extensions | `pg_extension` | `plpgsql` 1.0 in `pg_catalog`; `pg_trgm` in `demo`: 1.4 on 12, 1.5 on 13, 1.6 from 14 |
+| event triggers, publications, subscriptions | `pg_event_trigger`, `pg_publication`, `pg_subscription` | one each (a subscription made `WITH (connect = false)`) |
+| foreign-data wrappers, servers, user mappings | `pg_foreign_data_wrapper`, `pg_foreign_server`, `pg_user_mappings` | the options in clear: `host=example`, and `password=secret` for the mapping read by the superuser |
+| procedural languages | `pg_language` (`lanispl`) | `plpgsql` |
+| casts of the user | `pg_cast`, OID from 16384 | `pair -> text`; from 14, also `fr -> fr_multirange`, made with the range |
+| tables, unlogged | `pg_class` `r`, `relpersistence` `u` | `child`, `inh`, `t`, `ul (unlogged)` |
+| partitioned tables, partitions on two levels | `relkind` `p`, `relispartition`, `pg_inherits`, `pg_get_partkeydef`, `pg_get_expr(relpartbound)` | `p RANGE (at)`, `p1 LIST (id)`; `p1 FOR VALUES FROM (...) TO (...)`, `p1a FOR VALUES IN (1)`, `p_default DEFAULT` |
+| inheritance children | `pg_inherits`, not `relispartition` | `inh of t` |
+| views, materialized views, foreign tables, sequences | `relkind` `v`, `m`, `f` (`pg_foreign_table`), `S` (`pg_sequence`) | one each; `child_y_seq integer` (identity), `s bigint` |
+| indexes | `relkind` `i`, `I` (of a partitioned table), `pg_am` | 9: `btree`, `brin`, `gist` (of the `EXCLUDE`), `I` for `p_at` and `p1_at_idx` |
+| estimated rows of a table never analyzed | `reltuples` | `0` on 12 and 13, `-1` from 14; on 12, an empty table analyzed, a table made by `CREATE TABLE ... AS` of 1,000 rows and a table given 1,000 rows by `INSERT`, none of them analyzed, all give `reltuples = 0` and `relpages = 0` |
+| routines | `pg_proc.prokind` | `f`, `p`, `a`, `w`; the constructors of the range `fr` are functions (2), from 14 with those of `fr_multirange` (3) |
+| routines of an extension | `pg_depend` `deptype = 'e'` | `pg_trgm`: 30 on 12, 31 from 13 |
+| types | `pg_type.typtype`, the `relkind` of `typrelid`, not `_*` (arrays) | `e` enum, `c` composite (standalone `c`, or the row type of every table, view, materialized view, foreign table), `d` domain, `r` range, from 14 `m` multirange; a sequence has a row type up to 13, none from 14 |
+| collations, operators, operator classes and families, extended statistics, text search configurations, dictionaries, parsers and templates, conversions | `pg_collation`, `pg_operator`, `pg_opclass`, `pg_opfamily`, `pg_statistic_ext`, `pg_ts_*`, `pg_conversion` | one each made by the demonstration; `pg_trgm` adds 10 operators and 2 classes and families in `demo` |
+| columns: identity, generated | `pg_attribute.attidentity`, `attgenerated` | `d` (by default), `s` (stored) |
+| constraints | `pg_constraint.contype` | `p`, `u`, `f`, `c`, `x`; from 18, also `n` for each `NOT NULL` (`t_id_not_null`, of the primary key too) |
+| constraints of a domain | `pg_constraint.contypid` | `c` |
+| triggers | `pg_trigger` | `t_trg`, and 2 internal triggers (`RI_ConstraintTrigger_*`) of the foreign key on each of its two tables |
+| rules, policies, row security | `pg_rewrite` (not `_RETURN`), `pg_policy`, `relrowsecurity` / `relforcerowsecurity` | `ul_rule`; `t_policy`, command `*`; `true`, not forced |
+| comments | `obj_description`, `col_description` | the table's and the column's |
+
+- From 15, a column `"char"` (`relkind`, `prokind`, `contype`, `typtype`...) no longer joins a text by `||`: 42725 "operator is not unique: name || "char"" (`SELECT relname || relkind FROM pg_class`); 14 answers `pg_classr`. Cast to `text` (`relkind::text`), the query works on every version.
+
+`bench/postgresql postgis` reads the server `prisme-probe-postgresql-18.7-postgis` (image `postgis/postgis:18-3.7`: PostgreSQL 18.7, PostGIS 3.7.0, GEOS 3.15.1, PROJ 9.9.0). The image creates the extensions `postgis` and `postgis_topology` in the database `postgres`, and a database `template_postgis`.
+
+- Objects of the extension `postgis` (`pg_depend`, `deptype = 'e'`): 809 routines (779 functions, 21 aggregates, 9 window functions), 52 operators, 26 types, 26 casts, 14 operator classes, 14 operator families, 3 relations (the table `spatial_ref_sys`, the views `geometry_columns` and `geography_columns`).
+- Its types have OIDs given at its installation (`geometry` 17706, `geography` 18426 on this server): a client knows them by their name.
+- Text of the values through the simple protocol: `geometry` and `geography` in hexadecimal EWKB (`'SRID=4326;POINT(1 2)'::geometry` gives `0101000020E6100000000000000000F03F0000000000000040`, the SRID inside); `box2d` in its own text (`BOX(0 0,1 1)`); `ST_AsText` gives `POINT(1 2)`, `ST_AsEWKT` `SRID=4326;POINT(1 2)`.
