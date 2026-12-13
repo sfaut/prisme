@@ -359,7 +359,7 @@ We are proud to announce Prisme v0.11.0. The Pivoteur joins the values of each g
 - Developer guide: the settings of a `GROUP_CONCAT` in the request of the engine and in the settings API; the workaround of a splitter of Reka UI mounted hidden; the measured time of the build of a release.
 - `docs/SQL-COMPARISON.md`: the edge cases of `GROUP_CONCAT`: a window beyond the values, `LIMIT 0`, `NULL` values and keys, the cut of MySQL in bytes.
 - `docs/upstream/`: a ticket draft for Reka UI (a splitter mounted hidden).
-- `docs/TODO-PIVOTER.md`: `GROUP_CONCAT` brought forward from lot 3, as the text aggregate of the menu.
+- `docs/ROADMAP-PIVOTER.md`: `GROUP_CONCAT` brought forward from lot 3, as the text aggregate of the menu.
 
 ## v0.10.0 (2026-11-05)
 
@@ -412,7 +412,7 @@ We are proud to announce Prisme v0.10.0. The Pivoteur grows into a full pivot ta
 - `docs/SQL-COMPARISON.md`: `BETWEEN`, `NOT IN`, `HAVING` on a total and on `NULL`, the lengths of `CAST`, `DATE_ADD` and `STRING_AGG`.
 - `docs/QUESTIONS.md`: a splitter of Prisme's own in place of Reka UI's, postponed.
 - `docs/upstream/`: ticket drafts for Chromium (shifted lines of a sticky row) and Reka UI (size of a panel in pixels).
-- `docs/TODO-PIVOTER.md`: the decisions on the filters, and the review of the Pivoteur against ANSI SQL.
+- `docs/ROADMAP-PIVOTER.md`: the decisions on the filters, and the review of the Pivoteur against ANSI SQL.
 
 ## v0.9.0 (2026-11-02)
 
@@ -459,7 +459,7 @@ We are proud to announce Prisme v0.9.0. This version brings the **Pivoteur**, a 
 - `docs/SQL-COMPARISON.md`: the behaviours of the SQL engines compared, each measured or sourced.
 - `docs/PERFORMANCES.md`: the engine of the Pivoteur, the saved results, the reception of a result and its updates of the interface, `sqlparser` compiled to WebAssembly.
 - `docs/DROPPED-DEPENDENCIES.md`: the dependencies dropped, what each one served and why it left.
-- `docs/TODO-PIVOTER.md`: the steps of the Pivoteur.
+- `docs/ROADMAP-PIVOTER.md`: the steps of the Pivoteur.
 
 ## v0.8.0 (2026-10-29)
 

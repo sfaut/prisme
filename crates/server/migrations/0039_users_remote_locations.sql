@@ -1,5 +1,5 @@
 -- Preferences of the remote locations (http, https) of the databases held
--- in files (docs/TODO-SQLITE.md, decision 15), set in the settings. The
+-- in files (docs/ROADMAP-SQLITE.md, decision 15), set in the settings. The
 -- bounds are repeated in the validation of src/settings.rs.
 
 -- Longest wait for the connection to a web server, in seconds.

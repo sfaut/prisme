@@ -1,4 +1,4 @@
--- Kinds of writes become a reference table (docs/TODO-SQLITE.md, step 2): a
+-- Kinds of writes become a reference table (docs/ROADMAP-SQLITE.md, step 2): a
 -- new switch (`attach`, `maintenance` for SQLite) joins by an INSERT of its
 -- migration, without rebuilding `user_allowed_writes` as migration 0019
 -- had to. The migration runs with the foreign keys off (src/store.rs) and

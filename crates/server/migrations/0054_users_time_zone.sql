@@ -1,5 +1,5 @@
 -- Time zone of the sessions and text of a timestamp with time zone, set in
--- the preferences of the user (src/settings.rs; docs/TODO-DUCKDB.md,
+-- the preferences of the user (src/settings.rs; docs/ROADMAP-DUCKDB.md,
 -- decision 41).
 
 -- Time zone of the sessions of the engines that keep one per session
