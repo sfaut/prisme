@@ -34,6 +34,7 @@ macro_rules! contract_tests {
                 terminates_the_session,
                 tells_the_progress_of_a_statement,
                 refuses_writes_when_read_only,
+                releases_the_source_when_closed,
                 opens_on_a_namespace,
                 switches_the_namespace,
                 lists_the_attached_databases,

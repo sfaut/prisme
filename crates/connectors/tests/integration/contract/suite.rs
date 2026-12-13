@@ -421,6 +421,39 @@ pub(super) async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
         .await;
 }
 
+/// A closed session has released its source: a session of the other mode
+/// opens on it at once. DuckDB opens one instance per file and mode, and
+/// refuses a file another instance of the process holds: a close that
+/// returned before its thread dropped the instance failed the next opening
+/// now and then. Repeated, so that the race would show.
+pub(super) async fn releases_the_source_when_closed(fixture: &impl Fixture) {
+    fixture
+        .with_source("released", async |target, _| {
+            let mut writer = open(&target, OpenOptions::default()).await;
+            fill(writer.as_mut()).await;
+            writer.close().await;
+            let read_only = OpenOptions {
+                read_only: true,
+                ..OpenOptions::default()
+            };
+            for _ in 0..20 {
+                let mut reader = open(&target, read_only.clone()).await;
+                assert_eq!(
+                    rows_of(reader.as_mut(), "SELECT COUNT(*) FROM t").await,
+                    [[Some("2".to_string())]]
+                );
+                reader.close().await;
+                let mut writer = open(&target, OpenOptions::default()).await;
+                assert_eq!(
+                    rows_of(writer.as_mut(), "SELECT COUNT(*) FROM t").await,
+                    [[Some("2".to_string())]]
+                );
+                writer.close().await;
+            }
+        })
+        .await;
+}
+
 /// A session opens on the namespace of its options, else on that of its
 /// settings; an engine that does not change namespaces refuses another one
 /// with `Unsupported`.
