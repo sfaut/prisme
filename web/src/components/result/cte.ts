@@ -204,16 +204,21 @@ function hexLiteral(bytes: Uint8Array): string {
 }
 
 /**
- * Literal of a `BIT` cell in a flavor: a bit value (`b'101'`), or the bytes
- * in hexadecimal (`X'05'`, SQLite, which has no bit fields).
+ * Literal of a `BIT` cell in a flavor: a bit value (`b'101'`), a string
+ * cast to `BIT`, which keeps the width of the type
+ * (`CAST('00000101' AS BIT)`, DuckDB), or the bytes in hexadecimal
+ * (`X'05'`, SQLite, which has no bit fields).
  *
  * @param cell Value of the cell.
  * @param options How the literal is written.
  */
 function bitsLiteral(cell: string, options: LiteralOptions): string {
-  return FLAVORS[options.flavor].cte.binaryStrings
-    ? bitLiteral(cell)
-    : hexLiteral(bitsBytes(cellBits(cell)))
+  const syntax = FLAVORS[options.flavor].cte
+  if (syntax.binaryStrings) {
+    return bitLiteral(cell)
+  }
+  const bits = cellBits(cell)
+  return syntax.castsBits ? `CAST('${bits}' AS BIT)` : hexLiteral(bitsBytes(bits))
 }
 
 /**

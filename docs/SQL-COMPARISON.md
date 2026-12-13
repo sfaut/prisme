@@ -989,6 +989,8 @@ The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `
 
 Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
 
+Bytes and bits, measured on 2026-12-13 by the test `writes_the_values_as_duckdb_writes_them` of `crates/connectors/src/duckdb/statement.rs`: the text of a `BLOB` writes a byte that is not printable as `\x..` and the others as they are (`'\x00'::BLOB` gives `\x00`, `'abc'::BLOB` gives `abc`), while `get::<BlobValue>` gives its bytes (`00`, `61 62 63`); a `BIT` is written in binary digits, as many as it holds (`'00000111'::BIT` gives `00000111`), and `CAST('00000111' AS BIT)` reads them back.
+
 Types of statement and of result (`statement_type`, `result_type`), with the rows changed that `drain` gives:
 
 | Statement | Type of statement | Type of result | `drain` |

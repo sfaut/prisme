@@ -224,6 +224,12 @@ describe('CTE', () => {
     expect(cteLiteral('[1]', 'list', options(), 'INTEGER[]')).toBe("'[1]'")
   })
 
+  it('writes the bits of DuckDB as their digits cast to BIT, and its bytes in hexadecimal', () => {
+    const duckdb = options({ flavor: 'duckdb', backslashEscapes: false })
+    expect(cteLiteral('00000101', 'bit', duckdb, 'BIT')).toBe("CAST('00000101' AS BIT)")
+    expect(cteLiteral('0xFF0041', 'binary', duckdb, 'BLOB')).toBe("X'FF0041'")
+  })
+
   it('writes NULL, and every other value as a string', () => {
     expect(cteLiteral(null, 'integer', options())).toBe('NULL')
     expect(cteLiteral('M', 'enum', options())).toBe("'M'")

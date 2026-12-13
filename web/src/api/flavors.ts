@@ -68,6 +68,12 @@ export interface CteSyntax {
    */
   binaryStrings: boolean
   /**
+   * Are bits, without bit values, written as a string of binary digits cast
+   * to `BIT` (`CAST('101' AS BIT)`, DuckDB), rather than in hexadecimal
+   * (`X'05'`, SQLite, which has no bit fields)?
+   */
+  castsBits: boolean
+  /**
    * Are lists, structures and maps cast from their text to the type of
    * their column (`CAST('[1, 2]' AS INTEGER[])`), rather than written as
    * strings? Only for a flavor that reads back the text it gives them.
@@ -126,6 +132,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: true,
       typedTemporals: true,
       binaryStrings: true,
+      castsBits: false,
       castsNested: false,
       readSince: [8, 0, 19],
     },
@@ -140,6 +147,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: false,
       typedTemporals: true,
       binaryStrings: true,
+      castsBits: false,
       castsNested: false,
       readSince: null,
     },
@@ -159,6 +167,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: false,
       typedTemporals: false,
       binaryStrings: false,
+      castsBits: false,
       castsNested: false,
       readSince: null,
     },
@@ -173,7 +182,8 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '$?',
     },
     // Measured (`docs/SQL-COMPARISON.md`, section 7): rows in `VALUES (…)`,
-    // typed temporal literals, a type `JSON`, bytes in `X'…'` only; the
+    // typed temporal literals, a type `JSON`, bytes in `X'…'` only, bits
+    // read back from their digits (section 7, "Through `duckdb-neo`"); the
     // text of a list, a structure or a map cast back to its type gives the
     // same value.
     cte: {
@@ -182,6 +192,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsJson: true,
       typedTemporals: true,
       binaryStrings: false,
+      castsBits: true,
       castsNested: true,
       readSince: null,
     },

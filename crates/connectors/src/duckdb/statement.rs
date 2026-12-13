@@ -256,7 +256,7 @@ mod tests {
             &connection,
             "SELECT 1, 1e20::DOUBLE, 0.1::DOUBLE + 0.2, 123.4500::DECIMAL(10, 4), 'clé €', '\\xFF'::BLOB, \
              NULL, true, [1, 2], {'a': 1}, 340282366920938463463374607431768211455::UHUGEINT, \
-             '13:45:30+02:00'::TIMETZ, 42::VARIANT",
+             '13:45:30+02:00'::TIMETZ, 42::VARIANT, CAST('00000111' AS BIT)",
         )
         .unwrap();
         assert_eq!(
@@ -267,7 +267,7 @@ mod tests {
                 text("0.30000000000000004"),
                 text("123.4500"),
                 text("clé €"),
-                text("\\xFF"),
+                text("0xFF"),
                 None,
                 text("true"),
                 text("[1, 2]"),
@@ -275,6 +275,7 @@ mod tests {
                 text("340282366920938463463374607431768211455"),
                 text("13:45:30+02"),
                 text("42"),
+                text("00000111"),
             ]]
         );
         let types: Vec<(TypeFamily, &str, bool)> = head
@@ -304,6 +305,7 @@ mod tests {
                 (TypeFamily::Integer, "UHUGEINT", true),
                 (TypeFamily::Time, "TIME WITH TIME ZONE", true),
                 (TypeFamily::Variant, "VARIANT", false),
+                (TypeFamily::Bit, "BIT", false),
             ]
         );
     }
