@@ -1178,6 +1178,6 @@ Times (`docs/PERFORMANCES.md`, section 20).
 | `password` (in clear) | open |
 | a wrong password, whatever the method | 28P01 "password authentication failed for user ..." |
 
-- An account that does not exist answers the same 28P01 as a wrong password.
+- An account that does not exist answers, under a rule `scram-sha-256` of `pg_hba.conf`, the same 28P01 as a wrong password ("password authentication failed for user "measures_ghost""); under a rule `trust`, 28000 "role "nobody" does not exist".
 - Setting an `md5` password on 18 and 19 gives a warning of deprecation, its hint "Refer to the PostgreSQL documentation for details about migrating to another password type."; the account still connects.
 - A cancel request, on a connection of its own, stops a statement of a session opened with TLS (57014, 306 to 331 ms after the start of a `pg_sleep(5)` cancelled at 300 ms), whether the request goes with TLS or without, and even for a session of an account that `pg_hba.conf` only accepts over TLS: a cancel request is not checked by `pg_hba.conf`.

@@ -669,7 +669,7 @@ node bench/sql/progress.mjs
 cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures
 ```
 
-An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`), `connections` (TLS, authentication and cancellation through the prototype, on servers made ready once by `bash bench/postgresql/servers.sh`: TLS on, a certificate of the measure in `target/postgresql-measures/tls/`, accounts `measures_scram`, `measures_md5`, `measures_password`, `measures_tls`). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
+An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`), `connections` (TLS, authentication and cancellation through the prototype, on servers made ready once by `bash bench/postgresql/servers.sh`: TLS on, a certificate of the measure in `target/postgresql-measures/tls/`, accounts `measures_scram`, `measures_md5`, `measures_password`, `measures_tls`, `measures_ghost`). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
 
 ### SQLite embedded in Prisme
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Gives the containers of the version research of PostgreSQL what the measure
-# `connections` of bench/postgresql needs, once: a certificate of authority and
+# `connections` of bench/postgresql needs: a certificate of authority and
 # a certificate of the server for localhost and 127.0.0.1 (written into
 # target/postgresql-measures/tls/, the authority read by the measure), TLS on,
 # and accounts that authenticate each their own way, the account postgres
@@ -10,6 +10,9 @@
 #   measures_md5       md5, password `md5`
 #   measures_password  password in clear, password `password`
 #   measures_tls       scram-sha-256 over TLS only, password `tls`
+#   measures_ghost     scram-sha-256, an account that does not exist
+#
+# Run again, it writes the same rules again in place of its own.
 #
 # The containers are started first. From the root of the repository:
 #   bash bench/postgresql/servers.sh
@@ -58,15 +61,14 @@ CREATE ROLE measures_md5 LOGIN PASSWORD 'md5';
 SQL
     hba=$(docker exec "$container" psql -U postgres -At -c "SHOW hba_file")
     docker exec "$container" sh -c "
-        grep -q measures_ '$hba' || {
-            printf '%s\n' \
-                'hostssl all measures_tls all scram-sha-256' \
-                'host all measures_tls all reject' \
-                'host all measures_scram all scram-sha-256' \
-                'host all measures_md5 all md5' \
-                'host all measures_password all password' > /tmp/hba
-            cat '$hba' >> /tmp/hba && cat /tmp/hba > '$hba'
-        }"
+        printf '%s\n' \
+            'hostssl all measures_tls all scram-sha-256' \
+            'host all measures_tls all reject' \
+            'host all measures_scram all scram-sha-256' \
+            'host all measures_md5 all md5' \
+            'host all measures_password all password' \
+            'host all measures_ghost all scram-sha-256' > /tmp/hba
+        grep -v measures_ '$hba' >> /tmp/hba && cat /tmp/hba > '$hba'"
     docker exec "$container" psql -U postgres -q -At -c "SELECT pg_reload_conf()" > /dev/null
     echo "$container: $(docker exec "$container" psql -U postgres -At -c "SHOW ssl")"
 done

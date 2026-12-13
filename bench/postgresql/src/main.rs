@@ -943,6 +943,22 @@ const CONNECTIONS: &[(&str, &str, &str, Mode, &str, bool)] = &[
         "127.0.0.1",
         false,
     ),
+    (
+        "measures_ghost (scram-sha-256, no such account)",
+        "measures_ghost",
+        "ghost",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
+    (
+        "nobody (trust, no such account)",
+        "nobody",
+        "",
+        Mode::Disable,
+        "127.0.0.1",
+        false,
+    ),
 ];
 
 /// Certificate of authority written by `servers.sh`.
