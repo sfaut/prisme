@@ -224,7 +224,7 @@ Each one proposed and validated on its own before it starts.
 
 ## Open points, settled at their step
 
-- Simple or extended protocol (step 0, decision 3).
-- Transaction state: change upstream or query (step 0, decision 4).
+- Simple or extended protocol: settled at step 0 (decision 3), a layer of Prisme over `postgres-protocol`, validated on 2026-12-13 (step 0, "Protocol of the connector").
+- Transaction state, change upstream or query: settled at step 0 with the protocol (decision 4), the state read from `ReadyForQuery`; the query of decision 34 is no longer needed.
 - Oldest supported version: 15, or older (step 0, decision 1).
 - Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43).
