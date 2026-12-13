@@ -1292,3 +1292,25 @@ The other way, `sqlparser` accepts keywords the server refuses (a reserved word 
 | `UTF8` database, the session set to `SQL_ASCII`: `chr(233)` | `é` (C3 A9), unchanged |
 
 - A multi-statement text is decoded under the `client_encoding` it arrives with: a `SET client_encoding` inside it applies to the statements sent after it, not to its own text. Written by hand with `psql` (`PGCLIENTENCODING`) on 19.0: a session in `LATIN1` or `SQL_ASCII` stores the byte E9 in a database in `SQL_ASCII` (`encode(convert_to(v, 'SQL_ASCII'), 'hex')` gives `e9`); a session in `UTF8` reading it gets 22021.
+
+### PgBouncer in transaction mode
+
+`bench/postgresql pgbouncer` goes through `prisme-probe-pgbouncer-1.26.1` (image `edoburu/pgbouncer:v1.26.1-p0`: PgBouncer 1.26.1, `pool_mode = transaction`, `auth_type = trust`) in front of the server 18.7. Its console sets `max_prepared_statements` to 0, then to 200; `KILL postgres` then `RESUME postgres` close its connections to the server before each series, so that each one starts on new server processes. Two runs give the same answers, but for the process numbers and the times.
+
+| Case | Answer |
+|---|---|
+| `server_version`, `application_name` | `18.7 (...)`, `Prisme`: the startup parameter goes through |
+| process (`pg_backend_pid()`) of session A, of session B, of A again, one after the other | the same process for all three |
+| A: `SET work_mem = '77MB'`, then `SHOW work_mem` in A, then in B | `77MB` in A, and `77MB` in B: the setting of A stays on the process, which B gets next |
+| B, while a transaction of a third session holds that process | `4MB`, from another process |
+| A: `CREATE TEMPORARY TABLE measures_temp`, then B: `SELECT count(*) FROM measures_temp` | `0`: B reads the temporary table of A |
+| in a transaction of A: process of A, of B, of A | A keeps its process (241, 241), B gets another (242) |
+| `prepare` then `query` of `tokio-postgres`, the same process | works, with 0 as with 200 |
+| `prepare` on a process, then `query` while a transaction of another session holds it | with 0: 26000 "prepared statement "s5" does not exist"; with 200: works, on the other process (PgBouncer prepares it again) |
+| the prototype, statements without a name (`Parse` of `""`), and while that process is held | works, with 0 as with 200, on the other process |
+| transaction state of the prototype after `SELECT 1`, `BEGIN`, `SELECT 1/0`, `SELECT 1`, `ROLLBACK` | `I`, `T`, `E`, `E`, `I` |
+| `RAISE NOTICE` | the notice arrives (`NOTICE 00000: through PgBouncer`) |
+| cancel request sent to PgBouncer, 300 ms into `pg_sleep(5)`: the prototype's, the `CancelToken` of `tokio-postgres` | 57014 after 312 to 322 ms, both |
+
+- `tokio-postgres` names its statements from one counter of the program (`s0`, `s1`...; the third `prepare` of a session gave `s5`). Before the series started on new server processes, a second run of the program, its counter starting again, found the statement `s3` left on a server process by the first run and ran it: with `max_prepared_statements = 0`, a named statement of one client can meet the same name from another client on a shared process.
+- The image writes no `auth_file` when no password is given, and PgBouncer refuses then `trust` ("no such user"); the server is reached by the IPv4 address of its container, the resolver of PgBouncer failing on `host.docker.internal`, which Docker Desktop resolves in IPv6 only ("server DNS lookup failed").

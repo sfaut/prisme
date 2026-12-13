@@ -105,6 +105,7 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 40. **`NOT NULL` constraints** (`contype = 'n'`, from 18): shown as the nullability of their column, as before 18, and not as constraints of their own.
 41. **Text of PostGIS** (decision 29 amended): `geometry` and `geography` keep the hexadecimal EWKB that PostGIS writes, as MySQL's geometry keeps its hexadecimal (section 2.11 of `docs/V1.md`: no function of Prisme reads them yet); a view in WKT is a function of the interface, common to the engines, for later. The types of an extension are known by their name and schema, their OIDs changing from one database to the next.
 42. **Encodings** (decision 26 completed, `docs/SQL-COMPARISON.md`, section 8, "Encodings"): with `client_encoding = UTF8`, the server converts a database in `LATIN1` and refuses what it cannot send in UTF-8 (22P05, 22021, the bytes of a database in `SQL_ASCII` that are not UTF-8): errors of the engine, shown as they are. Bytes that are not UTF-8 reach Prisme only after a `SET client_encoding` of the user; the connector reads each value as bytes and writes such a value in hexadecimal, as DuckDB's. `tokio-postgres` fails on them ("error deserializing column 0"), one more reason for the way (c) of decision 3.
+43. **PgBouncer in transaction mode** (`docs/SQL-COMPARISON.md`, section 8, "PgBouncer in transaction mode"): the way (c), statements without a name, works whatever `max_prepared_statements`, where the way (a) fails on a change of server process when it is 0 (26000); the transaction state, the notices and the cancellation go through. A session there is not a session of the server: a `SET` outside a transaction and a temporary table stay on a process that other clients get, and the next statement may run on another process. Prisme supports it as it is and says so in its documentation; what the session sets itself (`search_path` of `switch_namespace`, `TimeZone`, read-only) is an open point of step 5.
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -136,7 +137,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 - ✅ Catalog: differences from 12 to 19; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
 - ✅ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
 - ✅ Encodings other than UTF-8; authentication methods (with the connections)
-- ⬜ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
+- ✅ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
 - ⬜ Oldest supported version decided (decision 1)
 
 ## 1. Common contracts, MySQL alone
@@ -226,3 +227,4 @@ Each one proposed and validated on its own before it starts.
 - Simple or extended protocol (step 0, decision 3).
 - Transaction state: change upstream or query (step 0, decision 4).
 - Oldest supported version: 15, or older (step 0, decision 1).
+- Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43).

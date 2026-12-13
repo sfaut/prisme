@@ -24,6 +24,7 @@ use tokio_postgres::{AsyncMessage, Client, NoTls, SimpleQueryMessage};
 mod catalog;
 mod dialect;
 mod encodings;
+mod pgbouncer;
 mod protocol;
 mod tls;
 
@@ -1096,5 +1097,8 @@ async fn main() {
     }
     if wants("encodings") {
         encodings::encodings().await;
+    }
+    if wants("pgbouncer") {
+        pgbouncer::pgbouncer().await;
     }
 }
