@@ -16,6 +16,7 @@ use crate::api::{ConnectorError, FileFormat};
 use crate::catalog::ColumnInfo;
 use crate::failure::FailureCause;
 use crate::files::BlockingFiles;
+use crate::quoting::{literal, quoted_name};
 
 /// Separator of the values of the file at `path`: a tab for a `.tsv` file,
 /// a comma otherwise.
@@ -25,6 +26,38 @@ fn delimiter_of(path: &Path) -> u8 {
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("tsv"));
     if tsv { b'\t' } else { b',' }
+}
+
+/// Statements that read the CSV file at `path`: a virtual table of the
+/// module `csv` in `temp`, named after the file (its name without its folder
+/// nor its extension) and kept for the next readings of the session, then
+/// its rows (`CREATE VIRTUAL TABLE IF NOT EXISTS temp."ventes" USING
+/// csv(filename = '…', header = yes)`, under the switch of `CREATE
+/// TEMPORARY TABLE`); its delimiter `'\t'` for a `.tsv` file.
+///
+/// # Errors
+///
+/// `Unsupported` for a file other than CSV.
+pub(super) fn file_reading(path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError> {
+    if format != FileFormat::Csv {
+        return Err(ConnectorError::Unsupported(
+            "the reading of a file other than CSV, on a SQLite session,",
+        ));
+    }
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+    let table = format!("temp.{}", quoted_name(&stem));
+    let filename = literal(&path.to_string_lossy());
+    let delimiter = if delimiter_of(path) == b'\t' {
+        ", delimiter = '\\t'"
+    } else {
+        ""
+    };
+    Ok(vec![
+        format!(
+            "CREATE VIRTUAL TABLE IF NOT EXISTS {table} USING csv(filename = {filename}, header = yes{delimiter})"
+        ),
+        format!("SELECT ALL * FROM {table}"),
+    ])
 }
 
 /// Failure to read a file: the message of the system (a file absent, out
@@ -74,6 +107,27 @@ impl BlockingFiles for Connection {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_a_csv_file_through_a_temporary_table() {
+        let csv = Path::new("data").join("ventes d'été.2026.csv");
+        let filename = csv.to_string_lossy().replace('\'', "''");
+        assert_eq!(
+            file_reading(&csv, FileFormat::Csv).unwrap(),
+            [
+                format!(
+                    "CREATE VIRTUAL TABLE IF NOT EXISTS temp.\"ventes d'été.2026\" USING csv(filename = '{filename}', header = yes)"
+                ),
+                "SELECT ALL * FROM temp.\"ventes d'été.2026\"".to_string(),
+            ]
+        );
+        let tsv = Path::new("data").join("prix.TSV");
+        assert!(file_reading(&tsv, FileFormat::Csv).unwrap()[0].ends_with(", delimiter = '\\t')"));
+        assert!(matches!(
+            file_reading(&tsv, FileFormat::Parquet),
+            Err(ConnectorError::Unsupported(_))
+        ));
+    }
 
     #[test]
     fn reads_the_header_of_a_csv_file() {

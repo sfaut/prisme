@@ -73,6 +73,13 @@ pub(crate) trait FileEngine: Send + Sync + 'static {
     /// Lexical settings of every session.
     fn dialect_options() -> DialectOptions;
 
+    /// Statements that read the file at `path` (`Driver::file_reading`).
+    ///
+    /// # Errors
+    ///
+    /// `Unsupported` for a format it does not read.
+    fn file_reading(path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError>;
+
     /// Opens a connection on the main database `main`, in its local form
     /// `local`, as `options` ask (read-only or not, time zone...), the
     /// extensions as `access` sets them, its databases in memory named by

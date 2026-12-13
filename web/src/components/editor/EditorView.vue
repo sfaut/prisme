@@ -124,7 +124,6 @@ import SplitHandle from '@/components/split/SplitHandle.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
-import { fileReading } from '@/components/navigator/fileReading'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
@@ -638,14 +637,14 @@ function showTable(namespace: Namespace, table: string): Promise<void> {
 }
 
 /**
- * Shows the content of a file: its reading (`fileReading.ts`) is appended
- * after the last query of the editor and runs, the `CREATE VIRTUAL TABLE`
- * of SQLite before its `SELECT`.
+ * Shows the content of a file: its reading, written by its engine
+ * (`Driver::file_reading`), is appended after the last query of the editor
+ * and runs, the `CREATE VIRTUAL TABLE` of SQLite before its `SELECT`.
  *
  * @param file File to read.
  */
 function showFile(file: NavigatorFile): Promise<void> {
-  return appendAndRun(fileReading(state.server?.flavor ?? 'duckdb', file))
+  return appendAndRun(file.reading)
 }
 
 /**

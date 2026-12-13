@@ -583,6 +583,17 @@ pub trait Driver: Send + Sync {
     /// the main database.
     fn namespace(&self, target: &Target) -> Option<Namespace>;
 
+    /// Statements that read the file at `path`, of the format `format`, in
+    /// their order, as the navigator appends them to an editor
+    /// (`docs/TODO-DUCKDB.md`, decision 50): DuckDB reads a file by its
+    /// path, SQLite through a virtual table of its module `csv`.
+    ///
+    /// # Errors
+    ///
+    /// `Unsupported` for a format the engine does not read, for a database
+    /// (attached rather than read), and on an engine that reads no file.
+    fn file_reading(&self, path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError>;
+
     /// Connects to the source, reads its identity, then disconnects. For a
     /// source held in files, the identity tells the state of each database,
     /// the main one included, even when a session could not open.

@@ -23,6 +23,7 @@ const FILES: ConnectionFiles = {
         path: 'D:\\data\\budget.xlsx',
         size: 2048,
         format: 'excel',
+        reading: ["SELECT ALL * FROM 'D:\\data\\budget.xlsx'"],
       },
       {
         kind: 'file',
@@ -30,6 +31,7 @@ const FILES: ConnectionFiles = {
         path: 'D:\\data\\shop.duckdb',
         size: 12,
         format: 'database',
+        reading: [],
       },
       {
         kind: 'file',
@@ -37,6 +39,7 @@ const FILES: ConnectionFiles = {
         path: 'D:\\data\\ventes.csv',
         size: 1500000,
         format: 'csv',
+        reading: ["SELECT ALL * FROM 'D:\\data\\ventes.csv'"],
       },
     ],
   },
@@ -103,6 +106,7 @@ describe('fileNodes', () => {
       path: 'D:\\data\\ventes.csv',
       format: 'csv',
       missingExtension: null,
+      reading: ["SELECT ALL * FROM 'D:\\data\\ventes.csv'"],
     })
     expect(csv.children?.map((node) => node.column?.details)).toEqual(['BIGINT NULL'])
     // Excel waits for its extension; a database is attached, a leaf.

@@ -14,8 +14,8 @@ use super::instances;
 use super::session::DuckdbConnection;
 use super::values::texts;
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FilesAccess, FilesRules,
-    Namespace, OpenOptions, Settings, Target,
+    Capabilities, ConnectorError, DialectOptions, Engine, FileDatabase, FileFormat, FilesAccess,
+    FilesRules, Namespace, OpenOptions, Settings, Target,
 };
 use crate::failure::ConnectFailure;
 use crate::files::{FileEngine, FilesDriver};
@@ -79,6 +79,10 @@ impl FileEngine for DuckdbFiles {
 
     fn dialect_options() -> DialectOptions {
         DIALECT_OPTIONS
+    }
+
+    fn file_reading(path: &Path, format: FileFormat) -> Result<Vec<String>, ConnectorError> {
+        super::file_reading(path, format)
     }
 
     /// A connection of the instance of the main database in its mode,

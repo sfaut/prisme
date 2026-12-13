@@ -369,6 +369,10 @@ export interface NavigatorFile {
    * `null` if none.
    */
   missingExtension: string | null
+  /**
+   * Statements that read it, written by its engine; none for a database.
+   */
+  reading: string[]
 }
 
 /**

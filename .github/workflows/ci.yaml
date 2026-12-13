@@ -138,14 +138,16 @@ jobs:
         run: docker compose up --detach --wait
       - name: Tests (including those on the database servers)
         run: cargo test -- --include-ignored
-      # cargo test regenerates the TypeScript types (ts-rs): they must be
-      # identical to those of the repository, otherwise a commit forgot them.
-      - name: Generated TypeScript types up to date
+      # cargo test regenerates the TypeScript types (ts-rs) and the matrix of
+      # the capabilities of the engines: they must be identical to those of
+      # the repository, otherwise a commit forgot them.
+      - name: Generated files up to date
         run: |
-          if [ -n "$(git status --porcelain -- web/src/api/generated)" ]; then
-            git status --short -- web/src/api/generated
-            git diff -- web/src/api/generated
-            echo "::error::Uncommitted ts-rs types: run cargo test and commit web/src/api/generated."
+          generated="web/src/api/generated docs/CAPABILITIES.md"
+          if [ -n "$(git status --porcelain -- $generated)" ]; then
+            git status --short -- $generated
+            git diff -- $generated
+            echo "::error::Uncommitted generated files: run cargo test and commit $generated."
             exit 1
           fi
 

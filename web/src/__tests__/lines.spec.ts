@@ -6,16 +6,32 @@
  * one or two pixels thick according to its position (`docs/DEVELOPER.md`,
  * section "Lines").
  */
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
+
+/**
+ * Source of each stylesheet, by path, read from the disk: a stylesheet
+ * imported with `?raw` reaches Vitest empty.
+ */
+const STYLESHEETS = Object.fromEntries(
+  Object.keys(import.meta.glob('../assets/*.css')).map((path) => [
+    path,
+    readFileSync(new URL(path, import.meta.url), 'utf8'),
+  ]),
+)
 
 /**
  * Source of every component and of the stylesheet, by path.
  */
-const SOURCES = import.meta.glob(['../**/*.vue', '../assets/*.css'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+const SOURCES: Record<string, string> = {
+  ...(import.meta.glob('../**/*.vue', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>),
+  ...STYLESHEETS,
+}
 
 /**
  * Ways of sizing a box to the thickness of a line: a width or a height of

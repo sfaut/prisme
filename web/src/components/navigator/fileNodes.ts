@@ -160,7 +160,7 @@ function entryNode(
     entry: 'file',
     ...place,
     note: formatBytes(entry.size),
-    file: { path: entry.path, format: entry.format, missingExtension },
+    file: { path: entry.path, format: entry.format, missingExtension, reading: entry.reading },
     isLeaf: entry.format === 'database',
   }
   if (missingExtension !== null) {

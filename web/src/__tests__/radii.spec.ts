@@ -6,15 +6,32 @@
  * Tailwind's scale written in a component would escape the theme: changing
  * a role would leave it behind.
  */
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
+
+/**
+ * Source of each stylesheet, by path, read from the disk: a stylesheet
+ * imported with `?raw` reaches Vitest empty.
+ */
+const STYLESHEETS = Object.fromEntries(
+  Object.keys(import.meta.glob('../assets/*.css')).map((path) => [
+    path,
+    readFileSync(new URL(path, import.meta.url), 'utf8'),
+  ]),
+)
 
 /**
  * Source of every component, script and stylesheet, by path, tests left out.
  */
-const SOURCES = import.meta.glob(
-  ['../**/*.vue', '../**/*.ts', '../assets/*.css', '!../**/__tests__/**'],
-  { query: '?raw', import: 'default', eager: true },
-) as Record<string, string>
+const SOURCES: Record<string, string> = {
+  ...(import.meta.glob(['../**/*.vue', '../**/*.ts', '!../**/__tests__/**'], {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>),
+  ...STYLESHEETS,
+}
 
 /**
  * Radii taken from Tailwind's scale instead of a role: a class with a step
@@ -33,7 +50,9 @@ const ROLE_DECLARATION = /^--radius-(?:tab|control|overlay)\s*:/
 
 /**
  * Value of a `border-radius` written in a style: a role, or a round shape
- * (pill as `rounded-full`, circle, ends of a splitter's grip).
+ * (pill as `rounded-full`, circle, ends of a splitter's grip, half circles
+ * at the ends of the thumb of the tab bars' scrollbar, whose top corners
+ * also take the height of its transparent border, in `main.css`).
  */
 const RADIUS_VALUE = /(?:border-radius\s*:|borderRadius\s*:)\s*['"]?([^;'",]+)/
 const ALLOWED_VALUES = [
@@ -41,6 +60,7 @@ const ALLOWED_VALUES = [
   /^calc\(infinity \* 1px\)$/,
   /^50%$/,
   /^var\(--grip-thickness\)$/,
+  /^--spacing\(1\) \/ --spacing\(3\) --spacing\(3\) --spacing\(1\) --spacing\(1\)$/,
 ]
 
 /**
