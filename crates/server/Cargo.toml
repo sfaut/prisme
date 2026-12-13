@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [features]
 default = ["duckdb"]
-# DuckDB compiled in (docs/TODO-DUCKDB.md, decision 4): `cargo build
+# DuckDB compiled in (docs/ROADMAP-DUCKDB.md, decision 4): `cargo build
 # --no-default-features` builds Prisme without it.
 duckdb = ["prisme-connectors/duckdb"]
 

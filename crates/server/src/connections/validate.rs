@@ -123,7 +123,7 @@ pub(super) fn files_rules(engine: Engine) -> Result<FilesRules, ConnectionsError
 
 /// Name the engine `engine` gives its main database at `location`: the first
 /// level of the namespace its driver opens a session on (`main` for
-/// SQLite, the name of the file for DuckDB; `docs/TODO-DUCKDB.md`,
+/// SQLite, the name of the file for DuckDB; `docs/ROADMAP-DUCKDB.md`,
 /// decision 39).
 fn main_name_of(engine: Engine, location: &Location) -> String {
     let target = Target {
@@ -204,7 +204,7 @@ impl NewFilesSettings {
             let location = Location::parse(&database.location)
                 .map_err(|error| location_error(typed, error))?;
             // The first database is the main one, named by its engine
-            // whatever the input says (`docs/TODO-DUCKDB.md`, decision 39).
+            // whatever the input says (`docs/ROADMAP-DUCKDB.md`, decision 39).
             let main = position == 0;
             let alias = if main {
                 main_name_of(engine, &location)

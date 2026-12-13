@@ -1,5 +1,5 @@
 //! What a DuckDB statement wrote, read once it ran, and the outcome a
-//! session tells of it (`docs/TODO-DUCKDB.md`, decision 18). A statement
+//! session tells of it (`docs/ROADMAP-DUCKDB.md`, decision 18). A statement
 //! that writes rows without returning them (`INSERT`, `UPDATE`, `DELETE`,
 //! `COPY ... TO`) gives the count of its rows changed as its result
 //! (`ResultType::ChangedRows`), which `drain` reads; a write with

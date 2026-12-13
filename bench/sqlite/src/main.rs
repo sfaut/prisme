@@ -1,5 +1,5 @@
 //! Measures of the SQLite embedded in Prisme, before its connector is written
-//! (`docs/TODO-SQLITE.md`, step 0). Each measure runs the library as the
+//! (`docs/ROADMAP-SQLITE.md`, step 0). Each measure runs the library as the
 //! connector will, and prints what it does: read-only inherited by an
 //! attachment, files created by an attachment, databases in memory shared
 //! between connections (`memdb`), text of the real numbers, interruption,

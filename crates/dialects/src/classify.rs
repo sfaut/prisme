@@ -16,7 +16,7 @@
 //! The structure of the temporary tables has its own switches, their data
 //! stays under the switches of the data. `CREATE OR REPLACE TABLE` drops
 //! the table it replaces, with its data: it needs the switch of the `DROP`
-//! too (`docs/TODO-DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
+//! too (`docs/ROADMAP-DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
 //! `DROP TEMPORARY TABLE` need them by their syntax; `ALTER`, `RENAME` and
 //! `DROP TABLE` need them when all the tables they name are temporary tables
 //! known to the session (`classify_with`, `temporary.rs`). `TRUNCATE TABLE`
@@ -25,7 +25,7 @@
 //! A setting of the session (`SET @v = 1`, `SET SESSION sql_mode = ...`,
 //! `SET NAMES`) writes nothing in the database: it is always allowed.
 //!
-//! SQLite follows the same switches (`docs/TODO-SQLITE.md`, decisions 2,
+//! SQLite follows the same switches (`docs/ROADMAP-SQLITE.md`, decisions 2,
 //! 3, 10 and 11), with its own forms: `INSERT OR REPLACE` and `REPLACE`
 //! need `INSERT` and `DELETE`, `UPDATE OR REPLACE` needs `UPDATE` and
 //! `DELETE`, `ON CONFLICT DO UPDATE` needs `INSERT` and `UPDATE`; a table of
@@ -38,7 +38,7 @@
 //! new file, and triggers are refused.
 //!
 //! DuckDB follows the same switches, with its own forms and switches
-//! (`duckdb/classify.rs`, `docs/TODO-DUCKDB.md`, decisions 3, 13, 14 and 23
+//! (`duckdb/classify.rs`, `docs/ROADMAP-DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
 //! schemas. A `CALL` needs its switch, for every engine. The functions a
 //! statement calls add the switches of their roles, per dialect
@@ -1196,7 +1196,7 @@ mod tests {
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
         }
-        // A procedure called needs the switch CALL (`docs/TODO-DUCKDB.md`,
+        // A procedure called needs the switch CALL (`docs/ROADMAP-DUCKDB.md`,
         // decision 28).
         assert_eq!(
             kind("CALL p()"),

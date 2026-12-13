@@ -7,7 +7,7 @@
 //! is saved, the longest text of a `GROUP_CONCAT` of the Pivoteur,
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows, and the time zone of the sessions with the text of
-//! a timestamp with time zone (`docs/TODO-DUCKDB.md`, decision 41).
+//! a timestamp with time zone (`docs/ROADMAP-DUCKDB.md`, decision 41).
 //!
 //! The settings are stored in the `users` table (see `migrations/0003_users_row_limit.sql`,
 //! `migrations/0011_users_read_only_session.sql`,
@@ -654,7 +654,7 @@ mod tests {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "a@example.com").unwrap();
         let saved = load(&db, user_id).unwrap();
-        // The defaults of decision 15 (docs/TODO-SQLITE.md).
+        // The defaults of decision 15 (docs/ROADMAP-SQLITE.md).
         assert_eq!(
             (
                 saved.remote_connect_timeout_seconds,

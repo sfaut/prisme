@@ -175,7 +175,7 @@ async fn open<E: FileEngine>(
         .collect();
     let key = options.session_key.clone().unwrap_or_else(private_key);
     // The main database takes the name its engine gives it, whatever the
-    // settings say (`docs/TODO-DUCKDB.md`, decision 39).
+    // settings say (`docs/ROADMAP-DUCKDB.md`, decision 39).
     let mut database = main.database;
     if let Some(name) = main_namespace
         .as_ref()

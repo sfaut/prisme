@@ -20,7 +20,7 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/IDEAS-SECRETS.md`: ideas for a management of the secrets common to the engines.
 - `docs/IDEAS-ICONS.md`: ideas for illustrating the connectors with the logos of their engines.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
-- `docs/TODO-PIVOTER.md`, `docs/TODO-SQLITE.md`, `docs/TODO-DUCKDB.md`: steps of the work on the Pivoteur, SQLite and DuckDB, ticked as they are done.
+- `docs/ROADMAP-PIVOTER.md`, `docs/ROADMAP-SQLITE.md`, `docs/ROADMAP-DUCKDB.md`: plans of the work on the Pivoteur, SQLite and DuckDB, their decisions and their steps, ticked as they are done. Every new plan of implementation goes into a file `docs/ROADMAP-<SUBJECT>.md` of the same form.
 - `docs/upstream/`: drafts of tickets for the dependencies, posted by the maintainer.
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.

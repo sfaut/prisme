@@ -1,6 +1,6 @@
 //! The databases of a DuckDB connection (`files::FileDatabases`): its main
 //! database, opened with its instance, and those attached to it, each a
-//! catalog of the instance (`docs/TODO-DUCKDB.md`, decisions 7 to 12).
+//! catalog of the instance (`docs/ROADMAP-DUCKDB.md`, decisions 7 to 12).
 //!
 //! The main database takes the name DuckDB gives a file, its name without
 //! extension, `memory` in memory (decision 10), given as its alias when the
@@ -58,7 +58,7 @@ fn unreserved(name: &str) -> String {
 }
 
 /// Name of the catalog of the main database at `location`
-/// (`docs/TODO-DUCKDB.md`, decisions 10, 34 and 45): the name DuckDB gives
+/// (`docs/ROADMAP-DUCKDB.md`, decisions 10, 34 and 45): the name DuckDB gives
 /// its file, that of the file of its URL for a remote database, whatever
 /// the name of its copy in the cache; a URL whose path ends without a file
 /// name takes its last segment that is not empty, else the name of its
@@ -116,7 +116,7 @@ fn storage(local: &Local) -> StorageLocation {
     }
 }
 
-/// Settings of the extensions of every instance (`docs/TODO-DUCKDB.md`,
+/// Settings of the extensions of every instance (`docs/ROADMAP-DUCKDB.md`,
 /// decision 1): none installed by itself, those installed loaded on their
 /// first use, neither the repository `community` nor an unsigned one.
 const EXTENSION_SETTINGS: [(&str, &str); 4] = [
@@ -184,7 +184,7 @@ impl DuckdbConnection {
                 .and_then(|bytes| bytes.parse().ok())
                 .unwrap_or(0),
             // DuckDB keeps a write-ahead log for every file: an open point of
-            // `docs/TODO-DUCKDB.md` settles what the state shows instead.
+            // `docs/ROADMAP-DUCKDB.md` settles what the state shows instead.
             journal_mode: String::new(),
             read_only: row[0].as_deref() == Some("true"),
         }))
@@ -318,7 +318,7 @@ impl FileDatabases for DuckdbConnection {
     /// allows it, then allows the folders of `access` and `files` and turns
     /// the external access off, for the life of the instance: DuckDB changes
     /// neither once it is off, and installs or loads no extension then
-    /// (`docs/TODO-DUCKDB.md`, decisions 43 and 52). An instance another
+    /// (`docs/ROADMAP-DUCKDB.md`, decisions 43 and 52). An instance another
     /// session restricted is left as it is.
     fn restrict(&mut self, access: &FilesAccess, files: &[PathBuf]) -> Result<(), ConnectorError> {
         let Some(folders) = &access.allowed_folders else {

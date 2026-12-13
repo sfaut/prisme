@@ -116,7 +116,7 @@ pub(super) async fn probes_the_source(fixture: &impl Fixture) {
 
 /// The main database of a source held in files takes the name its engine
 /// gives it, the first level of the namespace of its sessions, whatever its
-/// settings say (`docs/TODO-DUCKDB.md`, decision 39).
+/// settings say (`docs/ROADMAP-DUCKDB.md`, decision 39).
 pub(super) async fn names_the_main_database_by_its_engine(fixture: &impl Fixture) {
     fixture
         .with_source("main_name", async |mut target, _| {

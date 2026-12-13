@@ -1,4 +1,4 @@
-//! Extensions of the engine of a connection (`docs/TODO-DUCKDB.md`,
+//! Extensions of the engine of a connection (`docs/ROADMAP-DUCKDB.md`,
 //! decision 53), read as the catalog of the navigator is; their place in
 //! the interface is still open (`docs/IDEAS-EXTENSIONS.md`).
 //!

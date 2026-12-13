@@ -30,7 +30,7 @@ export type FilesRules = {
   /**
    * Formats of the files its statements read, besides its databases:
    * those the navigator lists in the allowed folders
-   * (`docs/TODO-DUCKDB.md`, decision 49).
+   * (`docs/ROADMAP-DUCKDB.md`, decision 49).
    */
   file_formats: Array<FileFormat>;
   /**

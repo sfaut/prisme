@@ -1,10 +1,10 @@
 # Secrets of the engines
 
-This document gathers the ideas for a management of the secrets (keys of a cloud storage, tokens of an HTTP service...) common to the engines, and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, step 7, "Secrets saved, encrypted"), then moved here: DuckDB keeps managing its secrets itself for now, and a management of the secrets is designed later for every engine.
+This document gathers the ideas for a management of the secrets (keys of a cloud storage, tokens of an HTTP service...) common to the engines, and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for DuckDB (`docs/ROADMAP-DUCKDB.md`, step 7, "Secrets saved, encrypted"), then moved here: DuckDB keeps managing its secrets itself for now, and a management of the secrets is designed later for every engine.
 
 ## 1. Secrets of DuckDB today
 
-What Prisme does (`docs/TODO-DUCKDB.md`, decision 14; README, DuckDB section), read in the code and the documentation of DuckDB, not measured yet:
+What Prisme does (`docs/ROADMAP-DUCKDB.md`, decision 14; README, DuckDB section), read in the code and the documentation of DuckDB, not measured yet:
 
 - A temporary secret (`CREATE SECRET`) lives in the instance of DuckDB: common to every editor of one connection, which share its instance (decision 8), gone when the instance closes; the other connections do not see it. It is free.
 - A persistent secret (`CREATE PERSISTENT SECRET`, `DROP PERSISTENT SECRET`) needs the switch **Secrets enregistrés**. DuckDB writes it in clear in its folder of secrets (`secret_directory`), which Prisme sets to `duckdb/secrets/<user>` in its data folder (`FilesAccess::secrets_dir`). Every instance of DuckDB of a user reads that folder: a persistent secret serves every DuckDB connection of its user, never another user.

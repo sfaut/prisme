@@ -10,7 +10,7 @@ workspace = true
 [dependencies]
 # Driver of DuckDB, through its C interface v2: the engine compiled in
 # (`bundled-*`) with the extensions json, parquet and icu, results read as
-# data chunks (docs/TODO-DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
+# data chunks (docs/ROADMAP-DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
 # feature `duckdb`, as its first build is long. In beta: pinned, reviewed with
 # each version of DuckDB.
 duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"], optional = true }
@@ -46,7 +46,7 @@ url = "2.5.9"
 [features]
 default = ["duckdb"]
 # DuckDB compiled in: without it, its sessions are not supported
-# (docs/TODO-DUCKDB.md, decision 4).
+# (docs/ROADMAP-DUCKDB.md, decision 4).
 duckdb = ["dep:duckdb-neo"]
 # The development servers of compose.yaml (src/test_servers.rs), for the
 # tests on real servers only.

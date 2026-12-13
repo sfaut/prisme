@@ -1,5 +1,5 @@
 //! Import of a remote database of a connection into a local file
-//! (`docs/TODO-DUCKDB.md`, decision 35).
+//! (`docs/ROADMAP-DUCKDB.md`, decision 35).
 
 use prisme_connectors::location::{Location, LocationError, Remote, Scheme};
 use rusqlite::{Connection, params};
@@ -12,7 +12,7 @@ use super::targets::{SourceFolders, remote_of};
 use crate::error_detail::ErrorDetail;
 
 /// Import of a remote database of a connection into a local file, as
-/// asked (`docs/TODO-DUCKDB.md`, decision 35).
+/// asked (`docs/ROADMAP-DUCKDB.md`, decision 35).
 #[derive(Deserialize, TS)]
 #[ts(export)]
 pub(crate) struct ImportRequest {

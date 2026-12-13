@@ -19,7 +19,7 @@
   (`ConnectionTexts.filesAccess`).
   A remote database of the saved connection, its location unchanged, has
   "Importer…" (`importable`), which emits `import`: the manager asks for a
-  local file, which becomes its location (`docs/TODO-DUCKDB.md`, decision
+  local file, which becomes its location (`docs/ROADMAP-DUCKDB.md`, decision
   35).
   An attached database of the saved connection that is removed stays struck
   through, its file left on the disk, and "Rétablir" brings it back until

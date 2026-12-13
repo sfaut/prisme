@@ -1,5 +1,5 @@
 //! Catalog of a DuckDB session, read on the thread of its connection by the
-//! functions of the library (`docs/TODO-DUCKDB.md`, decision 19): the
+//! functions of the library (`docs/ROADMAP-DUCKDB.md`, decision 19): the
 //! catalogs of its instance and their schemas (`duckdb_schemas()`), the
 //! tables and views of a schema (`duckdb_tables()`, `duckdb_views()`), then
 //! their columns (`duckdb_columns()`), keys (`duckdb_constraints()`),
@@ -80,7 +80,7 @@ pub(super) fn namespaces(
 /// Objects of the schema `schema` of the catalog `catalog`, by name:
 /// tables and views, those DuckDB keeps for itself being of the system;
 /// sequences, macros (one per name, whatever its overloads) and types of
-/// the user (`docs/TODO-DUCKDB.md`, decision 19), those of DuckDB left out
+/// the user (`docs/ROADMAP-DUCKDB.md`, decision 19), those of DuckDB left out
 /// (`internal`).
 pub(super) fn objects(
     connection: &Connection,

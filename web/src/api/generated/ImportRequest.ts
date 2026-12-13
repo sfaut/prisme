@@ -2,7 +2,7 @@
 
 /**
  * Import of a remote database of a connection into a local file, as
- * asked (`docs/TODO-DUCKDB.md`, decision 35).
+ * asked (`docs/ROADMAP-DUCKDB.md`, decision 35).
  */
 export type ImportRequest = {
   /**

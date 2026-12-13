@@ -1,6 +1,6 @@
 /**
  * Nodes of the files of the allowed folders, in the object navigator
- * (`docs/TODO-DUCKDB.md`, decisions 49 to 51): a folder **Fichiers** after
+ * (`docs/ROADMAP-DUCKDB.md`, decisions 49 to 51): a folder **Fichiers** after
  * the databases of a source whose engine reads files (DuckDB, SQLite), one
  * row per allowed folder, its subfolders, then the files its engine reads,
  * each with its size; a file opens on its columns, as a table.

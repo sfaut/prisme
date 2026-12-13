@@ -1,6 +1,6 @@
 # Settings of the engines
 
-This document gathers the ideas for showing and changing the settings of the engines (memory, threads, time zone, default order...), and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for DuckDB (`duckdb_settings()`, `docs/TODO-DUCKDB.md`, step 7), then moved here: every engine has settings, so their display is a feature common to the connectors, designed once for all of them.
+This document gathers the ideas for showing and changing the settings of the engines (memory, threads, time zone, default order...), and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for DuckDB (`duckdb_settings()`, `docs/ROADMAP-DUCKDB.md`, step 7), then moved here: every engine has settings, so their display is a feature common to the connectors, designed once for all of them.
 
 ## 1. What each engine offers
 
@@ -16,7 +16,7 @@ DuckDB 1.4.4 lists 133 settings, 111 `GLOBAL` and 22 `LOCAL` (measured on 2026-1
 ## 2. What Prisme already does
 
 - The settings of a session are free, as `SET SESSION` for MySQL; `SET GLOBAL` is refused.
-- The settings that would lift a protection (external access, allowed folders, extensions, secrets, temporary files of DuckDB) are refused under **Réglages de sécurité** (`docs/TODO-DUCKDB.md`, decision 3).
+- The settings that would lift a protection (external access, allowed folders, extensions, secrets, temporary files of DuckDB) are refused under **Réglages de sécurité** (`docs/ROADMAP-DUCKDB.md`, decision 3).
 - The pragmas of SQLite and DuckDB are classified by a closed list (`crates/dialects/src/sqlite/pragmas.rs`, `duckdb/pragmas.rs`).
 - In DuckDB, a `GLOBAL` setting changed in one editor changes it for every editor of the connection, which share one instance (README, DuckDB section).
 

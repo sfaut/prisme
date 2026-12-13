@@ -117,7 +117,7 @@ export function versionWarning(info: SourceInfo): string | null {
 
 /**
  * Warning on the databases of a source held in files that could not be
- * opened, each with why: the sessions open without them (`docs/TODO-SQLITE.md`,
+ * opened, each with why: the sessions open without them (`docs/ROADMAP-SQLITE.md`,
  * decision 7); `null` when every one opened.
  *
  * @param info Identity of the source, with the state of its databases.

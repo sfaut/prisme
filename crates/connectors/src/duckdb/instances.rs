@@ -1,5 +1,5 @@
 //! Registry of the DuckDB instances: one per key and mode, shared by the
-//! connections opened under that key (`docs/TODO-DUCKDB.md`, decision 8).
+//! connections opened under that key (`docs/ROADMAP-DUCKDB.md`, decision 8).
 //! The key of an instance whose main database is a file is that file, as
 //! one instance of the process holds a file; that of a database in memory
 //! is the key of its source, shared by its editors

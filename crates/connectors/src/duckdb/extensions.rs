@@ -1,4 +1,4 @@
-//! Extensions of DuckDB, for the navigator (`docs/TODO-DUCKDB.md`,
+//! Extensions of DuckDB, for the navigator (`docs/ROADMAP-DUCKDB.md`,
 //! decision 53): every extension it knows, read in `duckdb_extensions()`,
 //! those installed first, built in or from the repository `core`.
 //!

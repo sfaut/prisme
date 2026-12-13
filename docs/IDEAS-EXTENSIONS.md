@@ -1,6 +1,6 @@
 # Extensions of the engines
 
-This document gathers the ideas for showing the extensions of the engines (DuckDB extensions, MySQL and MariaDB plugins, PostgreSQL extensions, SQLite loadable extensions) and for installing and loading them, and the questions still open. The subject was raised on 2026-12-05 for DuckDB (`docs/TODO-DUCKDB.md`, decisions 53 and 54). A first display, a folder **Extensions** in the object navigator, was withdrawn the same day: the navigator shows the objects of the databases, and every engine has extensions, so their display is designed once for all of them, probably at the same place as the settings (`docs/IDEAS-SETTINGS.md`). Settled points are marked **[decided]**, the others stay open (section 4).
+This document gathers the ideas for showing the extensions of the engines (DuckDB extensions, MySQL and MariaDB plugins, PostgreSQL extensions, SQLite loadable extensions) and for installing and loading them, and the questions still open. The subject was raised on 2026-12-05 for DuckDB (`docs/ROADMAP-DUCKDB.md`, decisions 53 and 54). A first display, a folder **Extensions** in the object navigator, was withdrawn the same day: the navigator shows the objects of the databases, and every engine has extensions, so their display is designed once for all of them, probably at the same place as the settings (`docs/IDEAS-SETTINGS.md`). Settled points are marked **[decided]**, the others stay open (section 4).
 
 ## 1. What each engine offers
 
@@ -24,7 +24,7 @@ Only the row of DuckDB is measured (`docs/SQL-COMPARISON.md`, section 7); the ot
 ## 3. Rules kept
 
 - `INSTALL` needs the switch **Extensions**; `LOAD` needs none (README, DuckDB section).
-- With **Dossiers autorisés**, DuckDB installs and loads nothing once the session is open; `excel` is prepared at the opening (`docs/TODO-DUCKDB.md`, decision 52).
+- With **Dossiers autorisés**, DuckDB installs and loads nothing once the session is open; `excel` is prepared at the opening (`docs/ROADMAP-DUCKDB.md`, decision 52).
 
 ## 4. Open questions
 

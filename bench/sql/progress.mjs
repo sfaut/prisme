@@ -1,7 +1,7 @@
 /**
  * Progress of a running statement on MySQL and MariaDB, as a second connection of the same account
  * reads it: what the progress bar of a query can show while the server runs it, before its first
- * row (`docs/TODO-DUCKDB.md`, section 7). Its results go to `docs/SQL-COMPARISON.md`.
+ * row (`docs/ROADMAP-DUCKDB.md`, section 7). Its results go to `docs/SQL-COMPARISON.md`.
  *
  * On each of the six servers of `compose.yaml`, an account with rights on its own database only,
  * as Prisme connects, runs long statements on a table of 2,000,000 rows: a rebuild

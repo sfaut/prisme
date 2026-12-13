@@ -12,7 +12,7 @@
     engines that keep one per session (DuckDB), a name of the IANA database
     offered from those the browser knows, empty for that of the system, and
     the text of a timestamp with time zone, in that zone or in UTC
-    (`docs/TODO-DUCKDB.md`, decision 41).
+    (`docs/ROADMAP-DUCKDB.md`, decision 41).
   - Protections: the read-only sessions, the statements (`DROP`, `TRUNCATE`)
     that must name the database of their object, and the writes allowed by
     kind (greyed out while the sessions are read-only: the database would

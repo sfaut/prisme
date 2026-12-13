@@ -25,7 +25,7 @@
 //!
 //! The alternative, a check of the text of `CREATE VIRTUAL TABLE` by Prisme
 //! with the module of rusqlite as it is, left the tables kept in a file
-//! unchecked (`docs/TODO-SQLITE.md`, decision 22).
+//! unchecked (`docs/ROADMAP-SQLITE.md`, decision 22).
 //!
 //! Parameters, each `name = value`, the value quoted or not:
 //!

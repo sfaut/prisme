@@ -10,7 +10,7 @@
 //! editor closed), a read is dropped, which aborts nothing; any other
 //! statement is drained to its end, never dropped: DuckDB 2.0 aborts a
 //! write given up before its end, and the transaction around it
-//! (`docs/TODO-DUCKDB.md`, decision 36).
+//! (`docs/ROADMAP-DUCKDB.md`, decision 36).
 
 use duckdb_neo::connection::Connection;
 use duckdb_neo::data_chunk::DataChunk;
