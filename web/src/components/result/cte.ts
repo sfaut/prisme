@@ -89,10 +89,16 @@ const EXPONENT = /[eE]/
 const ZERO_IN_DATE = /^\d{4}-(00-\d{2}|\d{2}-00)/
 
 /**
- * Bytes that are not UTF-8, as the server sends them: `0x` and their
- * uppercase hexadecimal (`crates/connectors/src/mysql.rs`, `cell()`).
+ * Bytes as the connectors write them: `0x` and their uppercase
+ * hexadecimal (`crates/connectors/src/columns.rs`, `hex`).
  */
 const HEX_BYTES = /^0x((?:[0-9A-F]{2})*)$/
+
+/**
+ * Bits as the connectors write them: binary digits, as many as the width
+ * of the type (`crates/connectors/src/columns.rs`, `bits`).
+ */
+const BITS = /^[01]+$/
 
 /**
  * How a literal is written (`cteLiteral`): dialect and mode of the session.
@@ -143,7 +149,8 @@ export function cteString(text: string, backslashEscapes: boolean): string {
 
 /**
  * Bytes of a binary cell: those of its hexadecimal (`0x…`), or those of its
- * text in UTF-8.
+ * text in UTF-8 (a result saved before the connectors wrote every byte in
+ * hexadecimal).
  *
  * @param cell Value of the cell.
  */
@@ -155,23 +162,63 @@ function cellBytes(cell: string): Uint8Array {
 }
 
 /**
+ * Binary digits of a `BIT` cell: the cell itself, or the bits of its bytes
+ * (a result saved before the connectors wrote bits as digits).
+ *
+ * @param cell Value of the cell.
+ */
+function cellBits(cell: string): string {
+  return BITS.test(cell)
+    ? cell
+    : [...cellBytes(cell)].map((byte) => byte.toString(2).padStart(8, '0')).join('')
+}
+
+/**
+ * Bytes of binary digits, the first byte completed with zeros in front
+ * (`100000000` gives `01 00`).
+ *
+ * @param bits Binary digits.
+ */
+function bitsBytes(bits: string): Uint8Array {
+  const whole = bits.padStart(Math.ceil(bits.length / 8) * 8, '0')
+  return Uint8Array.from(whole.match(/.{8}/g) ?? [], (byte) => parseInt(byte, 2))
+}
+
+/**
  * Bit-value literal of a `BIT` cell (`b'101'`), without its leading zeros.
  *
  * @param cell Value of the cell.
  */
 function bitLiteral(cell: string): string {
-  const bits = [...cellBytes(cell)].map((byte) => byte.toString(2).padStart(8, '0')).join('')
-  return `b'${bits.replace(/^0+(?=.)/, '')}'`
+  return `b'${cellBits(cell).replace(/^0+(?=.)/, '')}'`
 }
 
 /**
- * Hexadecimal literal of the bytes of a cell (`X'616263'`).
+ * Hexadecimal literal of bytes (`X'616263'`).
+ *
+ * @param bytes Bytes to write.
+ */
+function hexLiteral(bytes: Uint8Array): string {
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `X'${hex.toUpperCase()}'`
+}
+
+/**
+ * Literal of a `BIT` cell in a flavor: a bit value (`b'101'`), a string
+ * cast to `BIT`, which keeps the width of the type
+ * (`CAST('00000101' AS BIT)`, DuckDB), or the bytes in hexadecimal
+ * (`X'05'`, SQLite, which has no bit fields).
  *
  * @param cell Value of the cell.
+ * @param options How the literal is written.
  */
-function hexLiteral(cell: string): string {
-  const hex = [...cellBytes(cell)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
-  return `X'${hex.toUpperCase()}'`
+function bitsLiteral(cell: string, options: LiteralOptions): string {
+  const syntax = FLAVORS[options.flavor].cte
+  if (syntax.binaryStrings) {
+    return bitLiteral(cell)
+  }
+  const bits = cellBits(cell)
+  return syntax.castsBits ? `CAST('${bits}' AS BIT)` : hexLiteral(bitsBytes(bits))
 }
 
 /**
@@ -234,10 +281,10 @@ export function cteLiteral(
     case 'binary':
     case 'geometry':
       return HEX_BYTES.test(cell) || !FLAVORS[options.flavor].cte.binaryStrings
-        ? hexLiteral(cell)
+        ? hexLiteral(cellBytes(cell))
         : `_binary${string}`
     case 'bit':
-      return FLAVORS[options.flavor].cte.binaryStrings ? bitLiteral(cell) : hexLiteral(cell)
+      return bitsLiteral(cell, options)
     case 'list':
     case 'struct':
     case 'map':

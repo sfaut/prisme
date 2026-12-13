@@ -3,7 +3,20 @@
 //! text of its cells. Each connector describes its columns in these terms
 //! (`mysql::values` for MySQL and MariaDB), aligns them by their family
 //! (`TypeFamily::is_right_aligned`), and writes binary data alike
-//! (`hex`, `text_or_hex`).
+//! (`hex`, `bits`, `text_or_hex`).
+//!
+//! The text of a cell follows the family of its column, never its value
+//! alone, so that every engine writes the same value the same way, and a
+//! column keeps one form from row to row (contract suite,
+//! `writes_bytes_and_bits_alike`):
+//!
+//! - `Binary`: always in hexadecimal (`hex`, `0x616263`), even when the
+//!   bytes read as UTF-8;
+//! - `Bit`: binary digits, as many as the width of the type (`bits`,
+//!   `00000111` for a `BIT(8)`), or the digits the engine writes itself
+//!   (DuckDB);
+//! - `Text`: the text as it is; only one that is not UTF-8 goes into
+//!   hexadecimal (`text_or_hex`).
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -97,6 +110,15 @@ pub fn hex(bytes: &[u8]) -> String {
     text
 }
 
+/// Bits of a bit field as Prisme shows them: binary digits, `width` of them,
+/// from the bytes of the value in big-endian order (`0x07` of a `BIT(8)` gives
+/// `00000111`). Digits beyond the width are left out, missing ones are zeros.
+pub fn bits(bytes: &[u8], width: usize) -> String {
+    let digits: String = bytes.iter().map(|byte| format!("{byte:08b}")).collect();
+    let start = digits.len().saturating_sub(width);
+    format!("{:0>width$}", &digits[start..])
+}
+
 /// Text of bytes an engine gives as text: as it is when it is UTF-8, else
 /// in hexadecimal (`hex`), as binary data.
 pub fn text_or_hex(bytes: Vec<u8>) -> String {
@@ -170,5 +192,17 @@ mod tests {
         assert_eq!(hex(&[]), "0x");
         assert_eq!(text_or_hex("clé €".as_bytes().to_vec()), "clé €");
         assert_eq!(text_or_hex(vec![0xFF, 0x00]), "0xFF00");
+    }
+
+    #[test]
+    fn writes_bits_at_the_width_of_their_type() {
+        assert_eq!(bits(&[0x00], 1), "0");
+        assert_eq!(bits(&[0x01], 1), "1");
+        assert_eq!(bits(&[0x07], 8), "00000111");
+        assert_eq!(bits(&[0x01, 0x00], 9), "100000000");
+        assert_eq!(bits(&[0xFF; 8], 64), "1".repeat(64));
+        // Fewer bytes than the width: zeros in front.
+        assert_eq!(bits(&[0x05], 12), "000000000101");
+        assert_eq!(bits(&[], 3), "000");
     }
 }

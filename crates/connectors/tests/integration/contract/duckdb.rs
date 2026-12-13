@@ -89,4 +89,16 @@ impl Fixture for Duckdb {
     fn analyze_statement(&self) -> &'static str {
         "ANALYZE"
     }
+
+    /// DuckDB has no binary collation: the text is a plain one.
+    fn bytes_statement(&self) -> &'static str {
+        r"SELECT '\x00'::BLOB, '\x01'::BLOB, '\x07'::BLOB, '\xFF'::BLOB, 'abc'::BLOB, 'abc'"
+    }
+
+    fn bits_table(&self) -> &'static [&'static str] {
+        &[
+            "CREATE TABLE b (v BIT)",
+            "INSERT INTO b VALUES ('00000111'::BIT)",
+        ]
+    }
 }

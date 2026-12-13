@@ -179,8 +179,11 @@ describe('CTE', () => {
     expect(cteLiteral('0xFF001A', 'binary', options())).toBe("X'FF001A'")
     expect(cteLiteral('abc', 'binary', options())).toBe("_binary'abc'")
     expect(cteLiteral('0x', 'geometry', options())).toBe("X''")
+    expect(cteLiteral('00000101', 'bit', options())).toBe("b'101'")
+    expect(cteLiteral('0', 'bit', options())).toBe("b'0'")
+    expect(cteLiteral('100000000', 'bit', options())).toBe("b'100000000'")
+    // A result saved before the bits were written as digits.
     expect(cteLiteral('\u0005', 'bit', options())).toBe("b'101'")
-    expect(cteLiteral('\u0000', 'bit', options())).toBe("b'0'")
     expect(cteLiteral('0x0100', 'bit', options())).toBe("b'100000000'")
   })
 
@@ -191,6 +194,8 @@ describe('CTE', () => {
     expect(cteLiteral('12:00:00', 'time', sqlite)).toBe("'12:00:00'")
     expect(cteLiteral('0xFF001A', 'binary', sqlite)).toBe("X'FF001A'")
     expect(cteLiteral('abc', 'binary', sqlite)).toBe("X'616263'")
+    expect(cteLiteral('00000101', 'bit', sqlite)).toBe("X'05'")
+    expect(cteLiteral('100000000', 'bit', sqlite)).toBe("X'0100'")
     expect(cteLiteral('\u0005', 'bit', sqlite)).toBe("X'05'")
     expect(cteLiteral('a\\b', 'text', sqlite)).toBe("'a\\b'")
     expect(cteLiteral('12.50', 'decimal', sqlite)).toBe('12.50')
@@ -217,6 +222,12 @@ describe('CTE', () => {
     expect(cteLiteral('2', 'union', duckdb, 'UNION(i INTEGER, s VARCHAR)')).toBe("'2'")
     // Another flavor has no such type: a string.
     expect(cteLiteral('[1]', 'list', options(), 'INTEGER[]')).toBe("'[1]'")
+  })
+
+  it('writes the bits of DuckDB as their digits cast to BIT, and its bytes in hexadecimal', () => {
+    const duckdb = options({ flavor: 'duckdb', backslashEscapes: false })
+    expect(cteLiteral('00000101', 'bit', duckdb, 'BIT')).toBe("CAST('00000101' AS BIT)")
+    expect(cteLiteral('0xFF0041', 'binary', duckdb, 'BLOB')).toBe("X'FF0041'")
   })
 
   it('writes NULL, and every other value as a string', () => {

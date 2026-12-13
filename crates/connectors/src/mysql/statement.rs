@@ -9,16 +9,17 @@ use mysql_async::{Conn, QueryResult, TextProtocol};
 use prisme_dialects::verb::StatementVerb;
 
 use super::outcome;
-use super::values::{self, cell, is_floating};
+use super::values::{self, CellForm, cell};
 use crate::api::{ColumnMeta, ConnectorError, Rows};
 use crate::columns::{Cell, ColumnTypeInfo};
-use crate::number_text;
 use crate::outcome::StatementOutcome;
 
 /// Result of a query being read, row by row.
 pub(crate) struct ResultStream<'a> {
     /// Driver result, which keeps the connection borrowed until the end of the reading.
     result: QueryResult<'a, 'static, TextProtocol>,
+    /// How the values of each column are written, read once from its metadata.
+    forms: Vec<CellForm>,
 }
 
 /// Runs the query `sql` and returns its result, to read row by row. The
@@ -29,7 +30,8 @@ pub(crate) async fn execute<'a>(
     sql: &'a str,
 ) -> Result<ResultStream<'a>, ConnectorError> {
     let result = connection.query_iter(sql).await?;
-    Ok(ResultStream { result })
+    let forms = result.columns_ref().iter().map(values::form).collect();
+    Ok(ResultStream { result, forms })
 }
 
 impl ResultStream<'_> {
@@ -71,19 +73,11 @@ impl ResultStream<'_> {
         let Some(row) = self.result.next().await? else {
             return Ok(None);
         };
-        let columns = row.columns();
         let cells = row
             .unwrap_raw()
             .into_iter()
-            .zip(columns.iter())
-            .map(|(value, column)| {
-                let text = value.and_then(cell);
-                if is_floating(column.column_type()) {
-                    text.map(|text| number_text::plain_decimal(&text).into_owned())
-                } else {
-                    text
-                }
-            })
+            .zip(&self.forms)
+            .map(|(value, &form)| value.and_then(|value| cell(value, form)))
             .collect();
         Ok(Some(cells))
     }

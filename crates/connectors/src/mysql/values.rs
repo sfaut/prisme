@@ -25,7 +25,7 @@
 use mysql_async::Value;
 use mysql_async::consts::{ColumnFlags, ColumnType};
 
-use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, text_or_hex};
+use crate::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily, bits, hex, text_or_hex};
 use crate::number_text;
 
 /// Origin of a result column, from its metadata: none without a table.
@@ -204,21 +204,55 @@ fn charset_max_bytes(collation: u16) -> Option<u32> {
     }
 }
 
-/// A floating-point type, whose values the server may write in scientific
-/// notation (`1e20`): Prisme shows them in plain decimal (`number_text`).
-pub(super) fn is_floating(column_type: ColumnType) -> bool {
-    matches!(
-        column_type,
-        ColumnType::MYSQL_TYPE_FLOAT | ColumnType::MYSQL_TYPE_DOUBLE
-    )
+/// How the values of a column are written, from the family of its type
+/// (`crate::columns`): the text protocol sends every value as bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum CellForm {
+    /// Text, as it is (hexadecimal if it is not UTF-8).
+    Text,
+    /// Floating-point number, which the server may write in scientific
+    /// notation (`1e20`): shown in plain decimal (`number_text`).
+    Float,
+    /// Byte string (`BINARY`, `VARBINARY`, `BLOB`, `0x…` and `0b…`
+    /// literals) or geometry: always in hexadecimal, even when the bytes
+    /// read as UTF-8.
+    Bytes,
+    /// Bit field of so many bits, sent in big-endian bytes.
+    Bits(usize),
 }
 
-/// Converts a driver value to text, or `None` for NULL.
-pub(super) fn cell(value: Value) -> Cell {
+/// Form of the values of a result column, from its metadata: a byte string
+/// is told by its character set `binary`, as `describe` does, never by the
+/// flag `BINARY`, which a text of a binary collation also carries
+/// (`docs/SQL-COMPARISON.md`, section 3.21).
+pub(super) fn form(column: &mysql_async::Column) -> CellForm {
+    let length = column.column_length();
+    let info = describe(
+        column.column_type(),
+        column.flags(),
+        length,
+        column.decimals(),
+        column.character_set(),
+    );
+    match info.family {
+        TypeFamily::Binary | TypeFamily::Geometry => CellForm::Bytes,
+        TypeFamily::Bit => CellForm::Bits(length as usize),
+        TypeFamily::Float => CellForm::Float,
+        _ => CellForm::Text,
+    }
+}
+
+/// Converts a driver value of a column of form `form` to text, or `None` for
+/// NULL.
+pub(super) fn cell(value: Value, form: CellForm) -> Cell {
     match value {
         Value::NULL => None,
-        // Binary data (BLOB, BINARY...): shown in hexadecimal, as MySQL does.
-        Value::Bytes(bytes) => Some(text_or_hex(bytes)),
+        Value::Bytes(bytes) => Some(match form {
+            CellForm::Text => text_or_hex(bytes),
+            CellForm::Float => number_text::plain_decimal(&text_or_hex(bytes)).into_owned(),
+            CellForm::Bytes => hex(&bytes),
+            CellForm::Bits(width) => bits(&bytes, width),
+        }),
         Value::Int(number) => Some(number.to_string()),
         Value::UInt(number) => Some(number.to_string()),
         Value::Float(number) => Some(number_text::float(f64::from(number))),
@@ -354,28 +388,131 @@ mod tests {
         );
     }
 
+    /// Text of `bytes` in a column of form `form`.
+    fn text(bytes: &[u8], form: CellForm) -> Option<String> {
+        cell(Value::Bytes(bytes.to_vec()), form)
+    }
+
     #[test]
     fn converts_cells_to_text() {
-        assert_eq!(cell(Value::NULL), None);
+        assert_eq!(cell(Value::NULL, CellForm::Text), None);
+        assert_eq!(cell(Value::NULL, CellForm::Bits(1)), None);
+        assert_eq!(text("clé €".as_bytes(), CellForm::Text).unwrap(), "clé €");
+        // A text that is not UTF-8.
         assert_eq!(
-            cell(Value::Bytes("clé €".into())),
-            Some("clé €".to_string())
+            text(&[0xFF, 0x00, 0x1A], CellForm::Text).unwrap(),
+            "0xFF001A"
         );
         assert_eq!(
-            cell(Value::Bytes(vec![0xFF, 0x00, 0x1A])),
-            Some("0xFF001A".to_string())
+            text(b"1e20", CellForm::Float).unwrap(),
+            "100000000000000000000"
         );
         assert_eq!(
-            cell(Value::UInt(u64::MAX)),
+            cell(Value::UInt(u64::MAX), CellForm::Text),
             Some("18446744073709551615".to_string())
         );
         assert_eq!(
-            cell(Value::Date(2026, 10, 12, 9, 5, 0, 120)),
+            cell(Value::Date(2026, 10, 12, 9, 5, 0, 120), CellForm::Text),
             Some("2026-10-12 09:05:00.000120".to_string())
         );
         assert_eq!(
-            cell(Value::Time(true, 1, 2, 3, 4, 0)),
+            cell(Value::Time(true, 1, 2, 3, 4, 0), CellForm::Text),
             Some("-26:03:04.000000".to_string())
+        );
+    }
+
+    /// Form of a column of these metadata.
+    fn form_of(column_type: ColumnType, flags: ColumnFlags, length: u32, charset: u16) -> CellForm {
+        form(
+            &mysql_async::Column::new(column_type)
+                .with_flags(flags)
+                .with_column_length(length)
+                .with_character_set(charset),
+        )
+    }
+
+    #[test]
+    fn tells_the_form_of_a_column_by_its_character_set() {
+        let binary = ColumnFlags::BINARY_FLAG;
+        // Metadata measured on the six servers (`docs/SQL-COMPARISON.md`,
+        // section 3.21).
+        assert_eq!(
+            form_of(
+                ColumnType::MYSQL_TYPE_VAR_STRING,
+                binary,
+                1,
+                BINARY_COLLATION
+            ),
+            CellForm::Bytes
+        );
+        assert_eq!(
+            form_of(
+                ColumnType::MYSQL_TYPE_BLOB,
+                binary,
+                65_535,
+                BINARY_COLLATION
+            ),
+            CellForm::Bytes
+        );
+        assert_eq!(
+            form_of(
+                ColumnType::MYSQL_TYPE_BIT,
+                ColumnFlags::UNSIGNED_FLAG,
+                8,
+                BINARY_COLLATION
+            ),
+            CellForm::Bits(8)
+        );
+        // A text of a binary collation (`utf8mb4_bin`) carries the flag
+        // `BINARY` and the collation of the connection, or its own (46).
+        for charset in [255, UTF8MB4, 46] {
+            assert_eq!(
+                form_of(ColumnType::MYSQL_TYPE_VAR_STRING, binary, 20, charset),
+                CellForm::Text
+            );
+        }
+        assert_eq!(
+            form_of(
+                ColumnType::MYSQL_TYPE_DOUBLE,
+                ColumnFlags::empty(),
+                22,
+                BINARY_COLLATION
+            ),
+            CellForm::Float
+        );
+        assert_eq!(
+            form_of(
+                ColumnType::MYSQL_TYPE_LONG,
+                ColumnFlags::empty(),
+                11,
+                BINARY_COLLATION
+            ),
+            CellForm::Text
+        );
+    }
+
+    #[test]
+    fn writes_bytes_in_hexadecimal_whatever_they_read_as() {
+        for (bytes, expected) in [
+            (&[0x00][..], "0x00"),
+            (&[0x01], "0x01"),
+            (&[0x07], "0x07"),
+            (&[0xFF], "0xFF"),
+            (b"abc", "0x616263"),
+            (&[], "0x"),
+        ] {
+            assert_eq!(text(bytes, CellForm::Bytes).unwrap(), expected);
+        }
+    }
+
+    #[test]
+    fn writes_bits_at_the_width_of_the_field() {
+        assert_eq!(text(&[0x00], CellForm::Bits(1)).unwrap(), "0");
+        assert_eq!(text(&[0x01], CellForm::Bits(1)).unwrap(), "1");
+        assert_eq!(text(&[0x07], CellForm::Bits(8)).unwrap(), "00000111");
+        assert_eq!(
+            text(&[0xFF; 8], CellForm::Bits(64)).unwrap(),
+            "1".repeat(64)
         );
     }
 }

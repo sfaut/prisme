@@ -27,6 +27,7 @@ macro_rules! contract_tests {
             contract_tests!(@tests $fixtures, [$(#[$attr])*],
                 probes_the_source,
                 streams_rows_and_reports_writes,
+                writes_bytes_and_bits_alike,
                 fails_a_statement_and_stays_usable,
                 follows_the_transaction,
                 interrupts_a_statement_and_stays_usable,
