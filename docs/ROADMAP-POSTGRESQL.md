@@ -12,7 +12,7 @@ Proposed on 2026-12-13. Each one is validated with the maintainer at the step th
 
 Version and product:
 
-1. **Oldest supported version**: 15.0, the oldest major version its vendor still supports (rule of `docs/DEVELOPER.md`, section "Adding an engine"). Step 0 measures what 14, 13 and 12 would cost; expected differences, to measure: `pg_proc.prokind` (11), `pg_attribute.attgenerated` (12), `pg_attrdef.adsrc` removed (12), `reltuples = -1` for a table never analysed (14), multirange types (14). An older version is kept if it only costs branches on the version in a few queries of the catalog.
+1. **Oldest supported version**: 15.0, the oldest major version its vendor still supports (rule of `docs/DEVELOPER.md`, section "Adding an engine"). Step 0 measures what 14, 13 and 12 would cost; expected differences, to measure: `pg_proc.prokind` (11), `pg_attribute.attgenerated` (12), `pg_attrdef.adsrc` removed (12), `reltuples = -1` for a table never analysed (14), multirange types (14). An older version is kept if it only costs branches on the version in a few queries of the catalog. **Proposed after the measures: 12.0.** On 12.22, 13.23 and 14.25, the protocol, the text of the values, the transactions, the cancellation, the notices, the errors, the read-only session, TLS, the authentication methods and the encodings answer as on 15 to 19 (`docs/SQL-COMPARISON.md`, section 8). The catalog costs one branch of its own: `reltuples` before 14 (`0` read as unknown, decision 39); the columns added in 15 and 18 need their branches for 15 already, and the multirange types and the row types of the sequences change no query. The syntax a version refuses (`MERGE` before 15, `SEARCH` before 14...) is refused by its server, not by Prisme. The account `reader` of the development server `postgresql-oldest` gets `GRANT`s by schema, `pg_read_all_data` coming in 14 ([predefined roles](https://www.postgresql.org/docs/14/predefined-roles.html)). Below 12, not measured: `pg_attribute.attgenerated` and the generated columns come in 12.
 2. **One flavor, `postgresql`**, recognized by `server_version_num` and `version()`. The products derived from PostgreSQL (CockroachDB, YugabyteDB, Redshift...) are not supported; a hosted PostgreSQL (RDS, Aurora, Neon, Supabase, Azure, Cloud SQL) is a PostgreSQL. Engine `Engine::Postgresql`, family `server`.
 
 Driver and protocol:
@@ -226,5 +226,5 @@ Each one proposed and validated on its own before it starts.
 
 - Simple or extended protocol: settled at step 0 (decision 3), a layer of Prisme over `postgres-protocol`, validated on 2026-12-13 (step 0, "Protocol of the connector").
 - Transaction state, change upstream or query: settled at step 0 with the protocol (decision 4), the state read from `ReadyForQuery`; the query of decision 34 is no longer needed.
-- Oldest supported version: 15, or older (step 0, decision 1).
+- Oldest supported version: 12.0 proposed at step 0 (decision 1), to validate.
 - Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43).
