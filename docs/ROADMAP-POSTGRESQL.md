@@ -1,6 +1,6 @@
 # PostgreSQL: progress
 
-Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. The work happens on the local branch `postgresql-roadmap`: a session that resumes it switches to that branch, reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
+Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
 
@@ -108,7 +108,7 @@ What PostgreSQL changes in the contracts shared by the engines:
 
 ## 0. Measures
 
-Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
+Validated on 2026-12-13. Through `bench/postgres/` (the crates of the connector at their versions, as `bench/duckdb`) and `bench/sql/cases.mjs`, on the containers `prisme-probe-postgres-<version>` of 12, 13, 14, 15 and 18 (and 19 once released), recorded in `docs/SQL-COMPARISON.md`, new section "PostgreSQL through Prisme", with their date.
 
 - ⬜ Text of every type: simple protocol against the extended protocol with results as text
 - ⬜ Type and origin of each column of a result
@@ -121,7 +121,7 @@ Through `bench/postgres/` (the crates of the connector at their versions, as `be
 - ⬜ Catalog: differences from 12 to 18; every kind of object, one query per kind, on a demo database that holds them all, PostGIS included
 - ⬜ Read-only: `SET SESSION CHARACTERISTICS`, `set_config`, temporary tables
 - ⬜ Encodings other than UTF-8; authentication methods
-- ⬜ PgBouncer in transaction mode, if a container is at hand
+- ⬜ PgBouncer in transaction mode (a container of its own): what works through it, prepared statements and session settings
 - ⬜ Oldest supported version decided (decision 1)
 
 ## 1. Common contracts, MySQL alone
