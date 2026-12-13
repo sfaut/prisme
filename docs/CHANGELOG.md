@@ -21,6 +21,7 @@ We are proud to announce Prisme v0.19.0. An editor now holds a text of up to 50 
 - Editors library: the button that saves a draft reads **Enregistrer** (Save), where a long folder path in its label widened the card until a horizontal scroll bar showed ([#57](https://github.com/sfaut/prisme/issues/57)).
 - Saves: the save of a text of more than 64 KiB, made as the page is hidden or closed, no longer fails as **Serveur Prisme injoignable** (Prisme server unreachable) ([#60](https://github.com/sfaut/prisme/issues/60)).
 - Tab bars: their scrollbar is set apart from the tabs, its thumb rounded at both ends.
+- DuckDB: closing an editor now releases its database file before it returns, so that an editor opened at once on the same file in the other mode (read-only or not) no longer fails with "Unique file handle conflict".
 
 ### ⚙️ Internal improvements
 
