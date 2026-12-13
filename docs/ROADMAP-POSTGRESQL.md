@@ -99,7 +99,7 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 34. **Transaction state**: the fallback of decision 4 works on every version measured: `SELECT now() <> statement_timestamp()` answers `t` in a transaction, `f` outside, and fails with 25P02 in a failed transaction.
 35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box.
 36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor.
-37. **Booleans** are written `t` and `f` by PostgreSQL, `true` and `false` by DuckDB: whether Prisme shows them as each engine writes them, or the same for every engine, is an open point.
+37. **Booleans** (validated on 2026-12-13): written as each engine writes them, `t` and `f` for PostgreSQL, `true` and `false` for DuckDB.
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -220,4 +220,3 @@ Each one proposed and validated on its own before it starts.
 - Simple or extended protocol (step 0, decision 3).
 - Transaction state: change upstream or query (step 0, decision 4).
 - Oldest supported version: 15, or older (step 0, decision 1).
-- Text of the booleans, `t` / `f` or the same for every engine (decision 37).
