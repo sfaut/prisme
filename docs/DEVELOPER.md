@@ -1026,7 +1026,7 @@ Interface (`web/`), where the compiler names each missing entry (`Record<Flavor,
 
 12. `FLAVORS` (`src/api/flavors.ts`): name, driver, tokens of the editor, syntax of the CTE; `FALLBACK_DIALECTS` (`src/components/editor/SqlEditor.vue`), `CTE_HINTS` (`src/components/result/ResultView.vue`), the operations on an index (`src/components/navigator/indexOperations.ts`).
 13. `ENGINE_FAMILIES` (`src/components/connections/connectionForm.ts`) and `ENGINE_TYPES` (`src/components/connections/sourceTypes.ts`): its family of settings and its kind of source, ready to create; a new family gets its form (`ConnectionForm<Family>.vue`) and its check.
-14. Its badge: two colors of the theme (`--badge-<flavor>`, `--badge-<flavor>-bg`, `src/assets/main.css`) and its rule in `ConnectionFlavorBadge.vue`, checked in both modes.
+14. Its badge: two colors of the theme (`--badge-<flavor>`, `--badge-<flavor>-bg`, `src/assets/main.css`) and its rule in `ConnectionFlavorBadge.vue`, which `ConnectionFlavorBadge.spec.ts` checks for each flavor of `FLAVORS`; seen on screen in both modes.
 15. Its kinds of write in `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS` and, when needed, `WRITE_KIND_NOTES` (`src/api/writeKinds.ts`).
 16. A component tests a capability, never a flavor: a behaviour of the engine missing from `Capabilities` becomes a field of it.
 
