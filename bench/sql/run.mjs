@@ -4,7 +4,7 @@
  *
  * - MySQL and MariaDB: the six servers of `compose.yaml`, through the client of each container,
  *   as `root`: values, warnings and errors in batch mode, types by `--column-type-info`;
- * - PostgreSQL: the container of the version research `prisme-probe-postgres-<version>`, started
+ * - PostgreSQL: the container of the version research `prisme-probe-postgresql-<version>`, started
  *   for the run when it is stopped, then stopped again;
  * - DuckDB: `@duckdb/node-api`, installed on the first run into `target/sql-comparison/`, outside
  *   the dependencies of Prisme;
@@ -165,7 +165,7 @@ function postgres() {
     'ps',
     '--all',
     '--filter',
-    'name=^prisme-probe-postgres-',
+    'name=^prisme-probe-postgresql-',
     '--format',
     '{{.Names}}',
   ])
@@ -175,7 +175,7 @@ function postgres() {
   const container = names.at(-1)
   if (!container) {
     throw new Error(
-      'no container prisme-probe-postgres-<version> (docs/DEVELOPER.md, "Containers of the version research")',
+      'no container prisme-probe-postgresql-<version> (docs/DEVELOPER.md, "Containers of the version research")',
     )
   }
   const running =

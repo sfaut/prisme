@@ -20,7 +20,7 @@ set -euo pipefail
 # into paths of Windows.
 export MSYS_NO_PATHCONV=1
 
-containers="prisme-probe-postgres-12.22 prisme-probe-postgres-13.23 prisme-probe-postgres-14.25 prisme-probe-postgres-15.20 prisme-probe-postgres-18.7 prisme-probe-postgres-19.0"
+containers="prisme-probe-postgresql-12.22 prisme-probe-postgresql-13.23 prisme-probe-postgresql-14.25 prisme-probe-postgresql-15.20 prisme-probe-postgresql-18.7 prisme-probe-postgresql-19.0"
 folder=target/postgresql-measures/tls
 first=${containers%% *}
 

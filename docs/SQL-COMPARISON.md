@@ -12,7 +12,7 @@ Measured on 2026-11-02, on 2026-11-05 for the cases of `GROUP_CONCAT` added to s
 |---|---|---|
 | MySQL | 8.0.11, 9.7.4, 26.10.0 | servers `mysql-oldest`, `mysql-lts`, `mysql-latest` of `compose.yaml` |
 | MariaDB | 10.6.3, 12.3.3, 13.0.2 | servers `mariadb-oldest`, `mariadb-lts`, `mariadb-latest` of `compose.yaml` |
-| PostgreSQL | 18.6 | container `prisme-probe-postgres-18.6` (image `postgres:latest` of 2026-10-06) |
+| PostgreSQL | 18.6 | container `prisme-probe-postgresql-18.6` (image `postgres:latest` of 2026-10-06) |
 | SQLite | 3.53.4 | `node:sqlite` of Node 26.7.0, in memory; Prisme bundles SQLite 3.54.1 (`libsqlite3-sys` 0.40.0), measured in section 6 |
 | DuckDB | 2.0.0, 2.0.1 | `@duckdb/node-api` 2.0.0-r.1, in memory; 2.0.1-r.1 measured again on 2026-12-02: the same values; Prisme embeds 2.0.1, measured in section 7 |
 
@@ -1047,7 +1047,7 @@ Progress of a running query (`QueryProgressTracker`, read from another thread ev
 
 ## 8. PostgreSQL through Prisme
 
-Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgres-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
+Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgresql-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
 
 ### Settings of a new server
 
