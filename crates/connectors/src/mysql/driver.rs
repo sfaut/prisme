@@ -141,6 +141,7 @@ pub(super) fn capabilities() -> Capabilities {
             ObjectKind::Function,
             ObjectKind::Event,
         ],
+        object_depths: vec![1],
         // The kinds of the files, of the extensions and of DuckDB's settings
         // belong to the engines in files; the schemas are the databases.
         write_kinds: WriteKind::ALL

@@ -26,7 +26,9 @@ pub struct NamespaceInfo {
     pub comment: String,
 }
 
-/// Object of a namespace: table, view, routine, event...
+/// Object of a namespace: table, view, routine, event... Or an object of
+/// the server, or of a database, for an engine that has some
+/// (`Capabilities::object_depths`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct ObjectInfo {
@@ -34,6 +36,22 @@ pub struct ObjectInfo {
     pub name: String,
     /// Kind of the object.
     pub kind: ObjectKind,
+    /// Sort of the object within its kind, when its engine tells it (the
+    /// sort of a type).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub subkind: Option<ObjectSubkind>,
+    /// Object of the same namespace it belongs to, shown under it: the
+    /// partitioned table of a partition. `None` for an object at the top.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent: Option<String>,
+    /// Extension that created the object, so that the navigator can set
+    /// the objects of the extensions apart from those of the user. `None`
+    /// for an object of the user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub extension: Option<String>,
     /// Row count estimated by the source, for a table; `None` for another
     /// object, or a table without statistics.
     pub rows: Option<u64>,
@@ -72,6 +90,26 @@ pub enum ObjectKind {
     TableMacro,
     /// Type of the user (`CREATE TYPE`).
     Type,
+}
+
+/// Sort of an object within its kind. Sorts are only added, as the engines
+/// come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ObjectSubkind {
+    /// Type of a closed list of labels (`CREATE TYPE ... AS ENUM`).
+    Enumeration,
+    /// Type of a row of named fields (`CREATE TYPE ... AS (...)`).
+    Composite,
+    /// Type of another type with constraints (`CREATE DOMAIN`).
+    Domain,
+    /// Type of ranges of another type, and of their sets (`CREATE TYPE ...
+    /// AS RANGE`, and its multirange).
+    Range,
+    /// Type written in a language of the server (`CREATE TYPE ...
+    /// (INPUT = ...)`).
+    Base,
 }
 
 /// Column of a table.

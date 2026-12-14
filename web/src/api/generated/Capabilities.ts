@@ -49,6 +49,13 @@ export type Capabilities = {
    */
   object_kinds: Array<ObjectKind>;
   /**
+   * Depths of the namespaces whose objects the catalog lists
+   * (`CatalogReader::objects`), the server itself being 0: the innermost
+   * level for every engine; the server (roles) and the databases
+   * (extensions) too for an engine that defines objects there.
+   */
+  object_depths: Array<number>;
+  /**
    * Kinds of write the engine knows: the settings name the engines of each
    * switch.
    */

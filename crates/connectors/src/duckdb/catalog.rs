@@ -122,6 +122,9 @@ pub(super) fn objects(
             ObjectInfo {
                 name: text(row, 0),
                 kind,
+                subkind: None,
+                parent: None,
+                extension: None,
                 rows: match kind {
                     ObjectKind::Table => text(row, 2).parse().ok(),
                     _ => None,

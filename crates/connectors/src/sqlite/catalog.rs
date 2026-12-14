@@ -85,6 +85,9 @@ pub(super) fn objects(connection: &Connection, schema: &str) -> rusqlite::Result
             Ok(ObjectInfo {
                 name,
                 kind,
+                subkind: None,
+                parent: None,
+                extension: None,
                 rows,
                 enabled: None,
                 comment,

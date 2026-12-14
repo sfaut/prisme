@@ -45,7 +45,7 @@ Values and types:
 
 Catalog: the navigator shows every kind of object of PostgreSQL:
 
-18. **Kinds of objects**, read in `pg_catalog`, each at the level where PostgreSQL defines it, each with its folder, its icon and its comments (`obj_description`, `shobj_description`, `col_description`); only the folders that are not empty show.
+18. **Kinds of objects** (validated on 2026-12-14), read in `pg_catalog`, each at the level where PostgreSQL defines it, each with its folder, its icon and its comments (`obj_description`, `shobj_description`, `col_description`); only the folders that are not empty show.
     - **Server**: databases, roles (read only: attributes, memberships), tablespaces.
     - **Database**: schemas, extensions (with their version), event triggers, publications, subscriptions, foreign data wrappers and foreign servers (with their user mappings, without their secret options), procedural languages, casts (`pg_cast`, those of the system left out).
     - **Schema**:
@@ -56,10 +56,10 @@ Catalog: the navigator shows every kind of object of PostgreSQL:
     - **Table** (details): columns (identity, generated stored or virtual in 18, collation, default value), constraints, indexes, triggers, rules (`pg_rewrite`), row security policies (with whether row security is enabled or forced), the extended statistics on it, its partitions with their bounds.
 
     Changes of the contracts that follow, for every engine:
-    - `CatalogReader::objects` also serves a namespace of the first level (the objects of a database) and a level of the server (roles, tablespaces), told by `Capabilities`;
-    - `ObjectKind` gains the variants needed; `ObjectInfo` gains `parent` (partitions) and `subkind` (sort of a type, `prokind`);
+    - `CatalogReader::objects` also serves a namespace of the first level (the objects of a database) and a level of the server (roles, tablespaces, the empty namespace), told by `Capabilities::object_depths`;
+    - `ObjectKind` gains the variants needed, with the connector (step 4); `ObjectInfo` gains `parent` (partitions), `subkind` (sort of a type, `ObjectSubkind`) and `extension`; the functions, procedures, aggregates and window functions (`prokind`) are kinds of their own;
     - the order of the folders and their labels come from `Capabilities::object_kinds`, as today;
-    - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
+    - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked by its name (`ObjectInfo::extension`) and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
 
     Rows estimated by `reltuples` (`-1`: unknown, from 14). Namespaces of the system: `pg_catalog`, `information_schema`, `pg_toast`, `pg_temp_*` (`show_system_schemas`). Step 0 lists every kind, version by version; the kinds shown first and those left for later are decided at step 6, on the mockups.
 19. **Details of the tables**: `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions, `NULLS NOT DISTINCT` (15). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints, the deferrable foreign keys and `WITHOUT OVERLAPS` (18), the rules and the policies. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
@@ -147,7 +147,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ Namespace given to `ServerTarget`; levels switched without opening again
 - ✅ Neutral fields of the errors: `position`, `detail`, `hint`
 - ✅ `application_name` / `program_name`
-- ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
+- ✅ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
 - ⬜ New fields of `IndexInfo` and `TableDetails`
 - ⬜ Checks and MySQL / MariaDB walk-through on screen
 
@@ -168,7 +168,7 @@ Nothing visible changes; the contract suite stays green.
 
 ## 4. PostgreSQL connector
 
-- ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry
+- ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry; the `ObjectKind` variants of PostgreSQL (decision 18)
 - ⬜ `src/postgresql/`: `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`, `extensions`
 - ⬜ `compose.yaml`: `postgresql-oldest` (port 5431) and `postgresql-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
 - ⬜ `Fixture` PostgreSQL in the contract suite; `docs/CAPABILITIES.md` generated again

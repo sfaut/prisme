@@ -346,6 +346,11 @@ pub struct Capabilities {
     pub namespace_levels: Vec<NamespaceLevel>,
     /// Kinds of objects the catalog lists, in the order of the interface.
     pub object_kinds: Vec<ObjectKind>,
+    /// Depths of the namespaces whose objects the catalog lists
+    /// (`CatalogReader::objects`), the server itself being 0: the innermost
+    /// level for every engine; the server (roles) and the databases
+    /// (extensions) too for an engine that defines objects there.
+    pub object_depths: Vec<u8>,
     /// Kinds of write the engine knows: the settings name the engines of each
     /// switch.
     pub write_kinds: Vec<WriteKind>,
@@ -703,7 +708,9 @@ pub trait CatalogReader: Send {
     /// Namespaces of the source, by path.
     fn namespaces(&mut self) -> BoxFuture<'_, Result<Vec<NamespaceInfo>, ConnectorError>>;
 
-    /// Objects of the namespace `namespace`: tables, views, routines...
+    /// Objects of the namespace `namespace`: tables, views, routines...;
+    /// of the server for the empty namespace. Only at the depths of
+    /// `Capabilities::object_depths`.
     fn objects<'a>(
         &'a mut self,
         namespace: &'a Namespace,

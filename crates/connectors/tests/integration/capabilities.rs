@@ -72,6 +72,7 @@ fn shown_capabilities(capabilities: &Capabilities) {
         attachments: _,
         namespace_levels: _,
         object_kinds: _,
+        object_depths: _,
         write_kinds: _,
         session_settings: _,
         notices: _,
@@ -126,6 +127,10 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`extensions`", &|c| mark(c.extensions).into());
     text += &field("`files`", &|c| mark(c.files.is_some()).into());
     text += &field("`namespace_levels`", &|c| names(&c.namespace_levels));
+    text += &field("`object_depths`", &|c| {
+        let depths: Vec<String> = c.object_depths.iter().map(u8::to_string).collect();
+        depths.join(", ")
+    });
     text += &field("`session_settings`", &|c| {
         if c.session_settings.is_empty() {
             "any".to_string()

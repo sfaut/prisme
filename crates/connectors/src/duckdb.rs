@@ -132,6 +132,7 @@ pub(crate) fn capabilities() -> Capabilities {
             ObjectKind::TableMacro,
             ObjectKind::Type,
         ],
+        object_depths: vec![2],
         // Those the classification of DuckDB gives (`duckdb/classify.rs`):
         // neither `RENAME TABLE`, nor procedures, nor events.
         write_kinds: vec![

@@ -65,9 +65,9 @@ const BUFFER: usize = 16;
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum CatalogEvent {
     /// All the namespaces, in alphabetical order, and the identity of the
-    /// source.
+    /// source, boxed: the other messages are much smaller.
     Namespaces {
-        source: SourceInfo,
+        source: Box<SourceInfo>,
         namespaces: Vec<NamespaceInfo>,
     },
     /// Objects of a namespace: tables, views, routines, events...
@@ -304,7 +304,10 @@ async fn read_catalog(
     };
     let order = reading_order(&namespaces, preferred);
     if sender
-        .send(CatalogEvent::Namespaces { source, namespaces })
+        .send(CatalogEvent::Namespaces {
+            source: Box::new(source),
+            namespaces,
+        })
         .await
         .is_err()
     {
