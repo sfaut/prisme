@@ -549,7 +549,7 @@ pub(super) async fn reads_the_catalog(fixture: &impl Fixture) {
             let namespace = drivers::of(target.engine)
                 .namespace(&target)
                 .expect("the source opens on a namespace");
-            let kinds = session.info().capabilities.object_kinds.clone();
+            let capabilities = session.info().capabilities.clone();
             let mut catalog = session.catalog();
             let namespaces = catalog.namespaces().await.unwrap();
             let listed = namespaces.iter().find(|info| info.namespace == namespace);
@@ -565,7 +565,28 @@ pub(super) async fn reads_the_catalog(fixture: &impl Fixture) {
                 .find(|object| object.name == "t")
                 .unwrap_or_else(|| panic!("{}: no table t", fixture.name()));
             assert_eq!(table.kind, ObjectKind::Table);
-            assert!(kinds.contains(&ObjectKind::Table), "{}", fixture.name());
+            assert!(
+                capabilities.object_kinds.contains(&ObjectKind::Table),
+                "{}",
+                fixture.name()
+            );
+            let depth = u8::try_from(namespace.0.len()).unwrap();
+            assert!(
+                capabilities.object_depths.contains(&depth),
+                "{}",
+                fixture.name()
+            );
+            // An object shown under another one finds it in the same list.
+            for object in &objects {
+                if let Some(parent) = &object.parent {
+                    assert!(
+                        objects.iter().any(|other| other.name == *parent),
+                        "{}: {} under {parent}",
+                        fixture.name(),
+                        object.name
+                    );
+                }
+            }
 
             let details = catalog.details(&namespace).await.unwrap();
             let columns: Vec<&str> = details

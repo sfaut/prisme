@@ -3,6 +3,7 @@
 //! `server::CONNECT_TIMEOUT`, its initialisation queries, then the identity
 //! of the server, whose flavor comes from `SELECT VERSION()`.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use futures_util::future::BoxFuture;
@@ -21,7 +22,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::server::{self, CONNECT_TIMEOUT, ServerTarget};
+use crate::server::{self, CLIENT_NAME, CONNECT_TIMEOUT, ServerTarget};
 use crate::sql_log;
 
 /// Identity of a server, obtained on connection; the server and the
@@ -129,6 +130,7 @@ pub(super) fn capabilities() -> Capabilities {
         cancellation: true,
         parallel_sessions: true,
         switch_namespace: true,
+        reopened_levels: 0,
         attachments: false,
         namespace_levels: vec![NamespaceLevel::Database],
         object_kinds: vec![
@@ -139,6 +141,7 @@ pub(super) fn capabilities() -> Capabilities {
             ObjectKind::Function,
             ObjectKind::Event,
         ],
+        object_depths: vec![1],
         // The kinds of the files, of the extensions and of DuckDB's settings
         // belong to the engines in files; the schemas are the databases.
         write_kinds: WriteKind::ALL
@@ -200,8 +203,9 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
     }
 }
 
-/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, then
-/// runs the target's initialisation queries on it, in order, and the
+/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, named
+/// by its attribute `program_name` (`server::CLIENT_NAME`), then runs the
+/// target's initialisation queries on it, in order, and the
 /// statement of the read-only mode last (`connection_statements`).
 ///
 /// On failure, the message says what is wrong (server unreachable, access
@@ -209,16 +213,19 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
 /// check.
 pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
     let settings = &target.settings;
-    let database_name = Some(settings.database_name.as_str()).filter(|name| !name.is_empty());
     let options = OptsBuilder::default()
         .ip_or_hostname(settings.host.as_str())
         .tcp_port(settings.port)
         .user(Some(settings.username.as_str()))
         .pass(Some(settings.password.expose_secret()))
-        .db_name(database_name);
+        .db_name(target.database())
+        .connect_attributes(HashMap::from([(
+            "program_name".to_string(),
+            CLIENT_NAME.to_string(),
+        )]));
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
         Ok(Ok(connection)) => connection,
-        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(settings, &error))),
+        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),
         Err(_) => {
             return Err(ConnectorError::Connect(server::timeout(
                 settings,

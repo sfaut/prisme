@@ -26,7 +26,9 @@ pub struct NamespaceInfo {
     pub comment: String,
 }
 
-/// Object of a namespace: table, view, routine, event...
+/// Object of a namespace: table, view, routine, event... Or an object of
+/// the server, or of a database, for an engine that has some
+/// (`Capabilities::object_depths`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct ObjectInfo {
@@ -34,6 +36,22 @@ pub struct ObjectInfo {
     pub name: String,
     /// Kind of the object.
     pub kind: ObjectKind,
+    /// Sort of the object within its kind, when its engine tells it (the
+    /// sort of a type).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub subkind: Option<ObjectSubkind>,
+    /// Object of the same namespace it belongs to, shown under it: the
+    /// partitioned table of a partition. `None` for an object at the top.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub parent: Option<String>,
+    /// Extension that created the object, so that the navigator can set
+    /// the objects of the extensions apart from those of the user. `None`
+    /// for an object of the user.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub extension: Option<String>,
     /// Row count estimated by the source, for a table; `None` for another
     /// object, or a table without statistics.
     pub rows: Option<u64>,
@@ -74,6 +92,26 @@ pub enum ObjectKind {
     Type,
 }
 
+/// Sort of an object within its kind. Sorts are only added, as the engines
+/// come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ObjectSubkind {
+    /// Type of a closed list of labels (`CREATE TYPE ... AS ENUM`).
+    Enumeration,
+    /// Type of a row of named fields (`CREATE TYPE ... AS (...)`).
+    Composite,
+    /// Type of another type with constraints (`CREATE DOMAIN`).
+    Domain,
+    /// Type of ranges of another type, and of their sets (`CREATE TYPE ...
+    /// AS RANGE`, and its multirange).
+    Range,
+    /// Type written in a language of the server (`CREATE TYPE ...
+    /// (INPUT = ...)`).
+    Base,
+}
+
 /// Column of a table.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
@@ -93,24 +131,53 @@ pub struct ColumnInfo {
     pub comment: String,
 }
 
-/// Index of a table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+/// Index of a table. The fields an engine does not tell keep their
+/// default value, and are not sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct IndexInfo {
     /// Name of the index (`PRIMARY` for the primary key).
     pub name: String,
-    /// Indexed columns, in the order of the index. A computed part (MySQL
-    /// functional index) appears as `(expression)`.
+    /// Indexed columns, in the order of the index. A computed part appears
+    /// as its expression in parentheses when the engine gives it
+    /// (`(lower(name))`), as `(expression)` otherwise (MySQL functional
+    /// index).
     pub columns: Vec<String>,
     /// Unique index?
     pub unique: bool,
     /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
     /// section "Comments of the objects").
     pub comment: String,
+    /// Access method, as the engine names it (`btree`, `gin`, `brin`),
+    /// for an engine that has several; `None` otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub method: Option<String>,
+    /// Columns the index carries without searching them (`INCLUDE`), in
+    /// their order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub included: Vec<String>,
+    /// Condition of the rows the index holds, for a partial index, as the
+    /// engine writes it (`(a > 0)`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub predicate: Option<String>,
+    /// Is NULL a value like the others for this unique index, two NULLs
+    /// being then a duplicate (`NULLS NOT DISTINCT`)?
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub nulls_not_distinct: bool,
+    /// Does the last column of this key hold periods that must not overlap
+    /// (`WITHOUT OVERLAPS`), the other columns being equal?
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub without_overlaps: bool,
 }
 
-/// Foreign key of a table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+/// Foreign key of a table. The fields an engine does not tell keep their
+/// default value, and are not sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct ForeignKeyInfo {
     /// Name of the constraint.
@@ -123,6 +190,113 @@ pub struct ForeignKeyInfo {
     pub referenced_table: String,
     /// Referenced columns, in the same order as `columns`.
     pub referenced_columns: Vec<String>,
+    /// When the key is checked, for an engine that can defer it to the end
+    /// of the transaction (`DEFERRABLE`); `None`, after each statement.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub deferral: Option<Deferral>,
+    /// Does the last column of the key hold a period, contained in the
+    /// periods of the referenced rows (`PERIOD`)?
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub period: bool,
+}
+
+/// When a deferrable constraint is checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum Deferral {
+    /// After each statement, unless a transaction defers it
+    /// (`DEFERRABLE INITIALLY IMMEDIATE`).
+    Immediate,
+    /// At the end of the transaction (`DEFERRABLE INITIALLY DEFERRED`).
+    Deferred,
+}
+
+/// Constraint of a table that is neither a key nor a foreign key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ConstraintInfo {
+    /// Name of the constraint.
+    pub name: String,
+    /// Kind of the constraint.
+    pub kind: ConstraintKind,
+    /// Constraint as the engine writes it (`CHECK (a > 0)`, `EXCLUDE USING
+    /// gist (r WITH &&)`).
+    pub definition: String,
+    /// When it is checked, as `ForeignKeyInfo::deferral`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub deferral: Option<Deferral>,
+    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
+    /// section "Comments of the objects").
+    pub comment: String,
+}
+
+/// Kind of a constraint of `ConstraintInfo`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ConstraintKind {
+    /// Condition each row meets (`CHECK`).
+    Check,
+    /// No two rows whose values match by the operators given (`EXCLUDE`).
+    Exclusion,
+}
+
+/// Rule of a table, which rewrites the statements on it (`CREATE RULE`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct RuleInfo {
+    /// Name of the rule.
+    pub name: String,
+    /// Event it rewrites: `SELECT`, `INSERT`, `UPDATE` or `DELETE`.
+    pub event: String,
+    /// Rule as the engine writes it.
+    pub definition: String,
+    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
+    /// section "Comments of the objects").
+    pub comment: String,
+}
+
+/// Policy of the row security of a table (`CREATE POLICY`): which rows a
+/// statement sees or writes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct PolicyInfo {
+    /// Name of the policy.
+    pub name: String,
+    /// Statements it applies to: `ALL`, `SELECT`, `INSERT`, `UPDATE` or
+    /// `DELETE`.
+    pub command: String,
+    /// Does it let rows through (`PERMISSIVE`, the policies of a statement
+    /// joined by `OR`), rather than hold them back (`RESTRICTIVE`, joined
+    /// by `AND`)?
+    pub permissive: bool,
+    /// Roles it applies to, `PUBLIC` for every role.
+    pub roles: Vec<String>,
+    /// Condition of the rows a statement sees (`USING`), as the engine
+    /// writes it.
+    pub using: Option<String>,
+    /// Condition of the rows a statement writes (`WITH CHECK`), as the
+    /// engine writes it.
+    pub check: Option<String>,
+    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
+    /// section "Comments of the objects").
+    pub comment: String,
+}
+
+/// Row security of a table, when it is on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum RowSecurity {
+    /// The policies apply to every role but the owner of the table
+    /// (`ENABLE ROW LEVEL SECURITY`).
+    Enabled,
+    /// The policies apply to the owner too (`FORCE ROW LEVEL SECURITY`).
+    Forced,
 }
 
 /// Trigger of a table.
@@ -140,7 +314,10 @@ pub struct TriggerInfo {
     pub comment: String,
 }
 
-/// Details of a table: columns, indexes, foreign keys and triggers.
+/// Details of a table: columns, indexes, foreign keys and triggers, and for
+/// an engine that has them, its other constraints, its rules, its row
+/// security and its partitioning. What an engine does not have stays empty,
+/// and is not sent.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct TableDetails {
@@ -154,6 +331,34 @@ pub struct TableDetails {
     pub foreign_keys: Vec<ForeignKeyInfo>,
     /// Triggers, by timing, event and execution order.
     pub triggers: Vec<TriggerInfo>,
+    /// Constraints that are neither keys nor foreign keys (`CHECK`,
+    /// `EXCLUDE`), by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ConstraintInfo>>", optional)]
+    pub constraints: Vec<ConstraintInfo>,
+    /// Rules, by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<RuleInfo>>", optional)]
+    pub rules: Vec<RuleInfo>,
+    /// Row security, `None` when it is off.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub row_security: Option<RowSecurity>,
+    /// Policies of the row security, by name; they may exist while it is
+    /// off.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<PolicyInfo>>", optional)]
+    pub policies: Vec<PolicyInfo>,
+    /// How a partitioned table spreads its rows into its partitions, as the
+    /// engine writes it (`RANGE (sold_on)`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub partition_key: Option<String>,
+    /// Rows a partition holds, as the engine writes its bound (`FOR VALUES
+    /// FROM ('2026-01-01') TO ('2027-01-01')`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub partition_bound: Option<String>,
 }
 
 /// Name of the index `PRIMARY`, that of the primary key.
@@ -274,6 +479,7 @@ mod tests {
             columns: vec![column.to_string()],
             unique,
             comment: String::new(),
+            ..IndexInfo::default()
         }
     }
 
@@ -305,6 +511,7 @@ mod tests {
                     referenced_schema: "s".to_string(),
                     referenced_table: "u".to_string(),
                     referenced_columns: vec![referenced.to_string()],
+                    ..ForeignKeyInfo::default()
                 },
             );
         }
@@ -323,6 +530,41 @@ mod tests {
         assert_eq!(indexes, [(PRIMARY, vec!["a"]), ("by_ab", vec!["a", "b"])]);
         assert_eq!(t.foreign_keys[0].columns, ["a", "b"]);
         assert_eq!(t.foreign_keys[0].referenced_columns, ["x", "y"]);
+    }
+
+    #[test]
+    fn sends_only_the_details_an_engine_tells() {
+        let details = TableDetails {
+            table: "t".to_string(),
+            indexes: vec![index(PRIMARY, "a", true)],
+            foreign_keys: vec![ForeignKeyInfo {
+                name: "fk".to_string(),
+                ..ForeignKeyInfo::default()
+            }],
+            ..TableDetails::default()
+        };
+        let sent = serde_json::to_value(&details).unwrap();
+        let fields = |value: &serde_json::Value| -> Vec<String> {
+            value.as_object().unwrap().keys().cloned().collect()
+        };
+        assert_eq!(
+            fields(&sent),
+            ["columns", "foreign_keys", "indexes", "table", "triggers"]
+        );
+        assert_eq!(
+            fields(&sent["indexes"][0]),
+            ["columns", "comment", "name", "unique"]
+        );
+        assert_eq!(
+            fields(&sent["foreign_keys"][0]),
+            [
+                "columns",
+                "name",
+                "referenced_columns",
+                "referenced_schema",
+                "referenced_table"
+            ]
+        );
     }
 
     #[test]

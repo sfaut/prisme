@@ -120,6 +120,7 @@ pub(crate) fn capabilities() -> Capabilities {
         cancellation: true,
         parallel_sessions: true,
         switch_namespace: true,
+        reopened_levels: 0,
         attachments: true,
         namespace_levels: vec![NamespaceLevel::Catalog, NamespaceLevel::Schema],
         object_kinds: vec![
@@ -131,6 +132,7 @@ pub(crate) fn capabilities() -> Capabilities {
             ObjectKind::TableMacro,
             ObjectKind::Type,
         ],
+        object_depths: vec![2],
         // Those the classification of DuckDB gives (`duckdb/classify.rs`):
         // neither `RENAME TABLE`, nor procedures, nor events.
         write_kinds: vec![

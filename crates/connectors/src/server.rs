@@ -11,19 +11,30 @@
 use std::io;
 use std::time::Duration;
 
-use crate::api::{ConnectorError, OpenOptions, ServerSettings, Settings, Target};
+use crate::api::{ConnectorError, Namespace, OpenOptions, ServerSettings, Settings, Target};
 use crate::failure::{ConnectFailure, FailureCause};
 
 /// Maximum delay to open a connection to a server.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Name of Prisme on the servers it connects to, so that their lists of
+/// sessions name it: the `program_name` of MySQL and MariaDB, the
+/// `application_name` of PostgreSQL.
+pub const CLIENT_NAME: &str = "Prisme";
 
 /// Settings of the connections of a session to a server: those of its
 /// source, with the namespace asked, its initialisation statements, and its
 /// read-only mode.
 #[derive(Clone)]
 pub struct ServerTarget {
-    /// Server, account, and database selected on connection.
+    /// Server and account, as the source keeps them.
     pub settings: ServerSettings,
+    /// Namespace each connection opens on, whole, from its outermost level:
+    /// the one asked (`OpenOptions::namespace`), else the database of the
+    /// settings; empty, none. The database of a server is its first level
+    /// (`ServerTarget::database`), the schema its second one for an engine
+    /// that has schemas.
+    pub namespace: Namespace,
     /// Statements run when each connection opens, in order
     /// (`SET NAMES utf8mb4`, `SET SESSION sql_mode = ...`).
     pub init_statements: Vec<String>,
@@ -44,23 +55,52 @@ impl ServerTarget {
         let Settings::Server(server) = &target.settings else {
             return Err(ConnectorError::Unsupported("a source held in files"));
         };
-        let mut settings = server.clone();
-        if let Some(namespace) = &options.namespace {
-            settings.database_name = namespace.name().to_string();
-        }
         Ok(Self {
-            settings,
+            namespace: options
+                .namespace
+                .clone()
+                .unwrap_or_else(|| settings_namespace(server)),
+            settings: server.clone(),
             init_statements: target.init_statements.clone(),
             read_only: options.read_only,
         })
     }
+
+    /// Database each connection opens on, the first level of its
+    /// namespace; `None`, none.
+    pub fn database(&self) -> Option<&str> {
+        self.namespace.0.first().map(String::as_str)
+    }
+
+    /// Connections to the same server, on the same namespace, without the
+    /// initialisation statements nor the read-only mode: those that a
+    /// connector opens beside a session, to stop its statement or to read
+    /// its progress.
+    pub fn bare(&self) -> Self {
+        Self {
+            settings: self.settings.clone(),
+            namespace: self.namespace.clone(),
+            init_statements: Vec::new(),
+            read_only: false,
+        }
+    }
+}
+
+/// Namespace of the database of `settings`, empty when they name none.
+fn settings_namespace(settings: &ServerSettings) -> Namespace {
+    if settings.database_name.is_empty() {
+        Namespace::default()
+    } else {
+        Namespace::single(&settings.database_name)
+    }
 }
 
 impl From<ServerSettings> for ServerTarget {
-    /// Connections to the server of `settings`, without initialisation
-    /// statements, open to the writes.
+    /// Connections to the server of `settings`, on their database, without
+    /// initialisation statements, open to the writes.
     fn from(settings: ServerSettings) -> Self {
         Self {
+            namespace: settings_namespace(&settings),
             settings,
             init_statements: Vec::new(),
             read_only: false,
@@ -106,7 +146,6 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
-    use crate::api::Namespace;
 
     fn settings() -> ServerSettings {
         ServerSettings {
@@ -154,17 +193,32 @@ mod tests {
             init_statements: vec!["SET NAMES utf8mb4".to_string()],
         };
         let opened = ServerTarget::of(&target, &OpenOptions::default()).unwrap();
-        assert_eq!(opened.settings.database_name, "shop");
+        assert_eq!(opened.database(), Some("shop"));
         assert_eq!(opened.init_statements, ["SET NAMES utf8mb4"]);
         assert!(!opened.read_only);
 
+        let path = Namespace(vec!["sales".to_string(), "public".to_string()]);
         let options = OpenOptions {
-            namespace: Some(Namespace::single("sales")),
+            namespace: Some(path.clone()),
             read_only: true,
             ..OpenOptions::default()
         };
         let opened = ServerTarget::of(&target, &options).unwrap();
-        assert_eq!(opened.settings.database_name, "sales");
+        assert_eq!(opened.namespace, path);
+        assert_eq!(opened.database(), Some("sales"));
+        assert_eq!(opened.settings.database_name, "shop");
         assert!(opened.read_only);
+
+        let bare = opened.bare();
+        assert_eq!(bare.namespace, path);
+        assert!(bare.init_statements.is_empty());
+        assert!(!bare.read_only);
+    }
+
+    #[test]
+    fn opens_on_no_database_when_the_settings_name_none() {
+        let mut settings = settings();
+        settings.database_name.clear();
+        assert_eq!(ServerTarget::from(settings).database(), None);
     }
 }

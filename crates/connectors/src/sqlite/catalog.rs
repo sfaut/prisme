@@ -85,6 +85,9 @@ pub(super) fn objects(connection: &Connection, schema: &str) -> rusqlite::Result
             Ok(ObjectInfo {
                 name,
                 kind,
+                subkind: None,
+                parent: None,
+                extension: None,
                 rows,
                 enabled: None,
                 comment,
@@ -342,6 +345,7 @@ fn assemble(
                 columns: keys.iter().map(|(_, column)| column.clone()).collect(),
                 unique: true,
                 comment: String::new(),
+                ..IndexInfo::default()
             },
         );
     }
@@ -359,6 +363,7 @@ fn assemble(
                 name: row.index,
                 columns: vec![indexed_column(row.column)],
                 unique: row.unique,
+                ..IndexInfo::default()
             },
         );
     }
@@ -373,6 +378,7 @@ fn assemble(
                 // table referenced, completed below.
                 referenced_columns: row.referenced_column.into_iter().collect(),
                 referenced_table: row.referenced_table,
+                ..ForeignKeyInfo::default()
             },
         );
     }

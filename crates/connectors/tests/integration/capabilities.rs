@@ -68,9 +68,11 @@ fn shown_capabilities(capabilities: &Capabilities) {
         cancellation: _,
         parallel_sessions: _,
         switch_namespace: _,
+        reopened_levels: _,
         attachments: _,
         namespace_levels: _,
         object_kinds: _,
+        object_depths: _,
         write_kinds: _,
         session_settings: _,
         notices: _,
@@ -115,6 +117,7 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`cancellation`", &|c| mark(c.cancellation).into());
     text += &field("`parallel_sessions`", &|c| mark(c.parallel_sessions).into());
     text += &field("`switch_namespace`", &|c| mark(c.switch_namespace).into());
+    text += &field("`reopened_levels`", &|c| c.reopened_levels.to_string());
     text += &field("`attachments`", &|c| mark(c.attachments).into());
     text += &field("`notices`", &|c| mark(c.notices).into());
     text += &field("`rows_estimate`", &|c| mark(c.rows_estimate).into());
@@ -124,6 +127,10 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`extensions`", &|c| mark(c.extensions).into());
     text += &field("`files`", &|c| mark(c.files.is_some()).into());
     text += &field("`namespace_levels`", &|c| names(&c.namespace_levels));
+    text += &field("`object_depths`", &|c| {
+        let depths: Vec<String> = c.object_depths.iter().map(u8::to_string).collect();
+        depths.join(", ")
+    });
     text += &field("`session_settings`", &|c| {
         if c.session_settings.is_empty() {
             "any".to_string()

@@ -25,16 +25,16 @@ Driver and protocol:
 4. **Transaction state** read from `ReadyForQuery` (`I` idle, `T` in a transaction, `E` in a failed transaction), without a query of its own. The state `E` shows as the invalidation of DuckDB 2.0 (`docs/ROADMAP-DUCKDB.md`, decision 17). `tokio-postgres` does not seem to expose it (to check at step 0 on its latest version): step 0 compares a change proposed upstream (draft in `docs/upstream/`) with a query as a fallback.
 5. **Cancellation**: `interrupt` through `CancelToken` (a connection of its own, TLS included); `terminate` through `pg_terminate_backend(pid)` from a second connection, closing the socket as a fallback.
 6. **Reading in a stream**: the rows come from the socket as they arrive, the default limit `LIMIT N+1` applying as for every engine. `discard` cancels the statement, then drains the stream. No server-side cursor.
-7. **`application_name = 'Prisme'`**, so that `pg_stat_activity` names Prisme. MySQL does the same (`program_name` of the connection attributes), for harmony.
+7. **`application_name = 'Prisme'`** (validated on 2026-12-14), so that `pg_stat_activity` names Prisme. MySQL does the same (`program_name` of the connection attributes), for harmony.
 
 Common contracts (changes that reach MySQL too):
 
-8. **Namespaces of two levels, database then schema, the database bound to the connection**: `Capabilities` tells which levels a session changes without opening again (`switch_namespace` becomes the first level it switches). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
+8. **Namespaces of two levels, database then schema, the database bound to the connection** (validated on 2026-12-14): `Capabilities` tells which levels a session changes without opening again (`reopened_levels`, the outer levels it does not change in place, beside `switch_namespace`). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
 9. **Navigator of several databases**: `CatalogReader::namespaces` lists the databases (`pg_database`, without the templates and the databases that refuse connections). Opening another database opens a connection of the catalog on it (`OpenOptions::namespace`), kept for the reading.
 10. **Current schema**: `current_schema()`; `switch_namespace` runs `SET search_path TO "s", public`. A `SET search_path` written in SQL changes the namespace of the editor (`changes_database`).
 11. **TLS in the family `server`**, for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls). Client keys come later, encrypted (`crates/server/src/secrets.rs`).
 12. **Pasting a connection URL** (`postgresql://...`, `mysql://...`) into the form fills its fields, for both engines; the password is never kept in clear (rule 7 of `CLAUDE.md`).
-13. **Errors**: `FailureCause::Engine` gains optional neutral fields: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
+13. **Errors** (validated on 2026-12-14): `FailureCause::Engine` gains optional neutral fields, in a boxed `EngineAnswer`: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
 14. **Notices**: `NOTICE` and `WARNING` received asynchronously (`AsyncMessage::Notice`, `RAISE NOTICE` included), tied to the running statement, read by `Session::notices`. `client_min_messages` stays the user's.
 15. **Outcome of a write**: the command tag (`INSERT 0 5`, `UPDATE 3`, `MERGE 2`, `COPY 10`) gives the count of rows. No identifier of the row inserted (`RETURNING` exists).
 
@@ -45,7 +45,7 @@ Values and types:
 
 Catalog: the navigator shows every kind of object of PostgreSQL:
 
-18. **Kinds of objects**, read in `pg_catalog`, each at the level where PostgreSQL defines it, each with its folder, its icon and its comments (`obj_description`, `shobj_description`, `col_description`); only the folders that are not empty show.
+18. **Kinds of objects** (validated on 2026-12-14), read in `pg_catalog`, each at the level where PostgreSQL defines it, each with its folder, its icon and its comments (`obj_description`, `shobj_description`, `col_description`); only the folders that are not empty show.
     - **Server**: databases, roles (read only: attributes, memberships), tablespaces.
     - **Database**: schemas, extensions (with their version), event triggers, publications, subscriptions, foreign data wrappers and foreign servers (with their user mappings, without their secret options), procedural languages, casts (`pg_cast`, those of the system left out).
     - **Schema**:
@@ -56,13 +56,13 @@ Catalog: the navigator shows every kind of object of PostgreSQL:
     - **Table** (details): columns (identity, generated stored or virtual in 18, collation, default value), constraints, indexes, triggers, rules (`pg_rewrite`), row security policies (with whether row security is enabled or forced), the extended statistics on it, its partitions with their bounds.
 
     Changes of the contracts that follow, for every engine:
-    - `CatalogReader::objects` also serves a namespace of the first level (the objects of a database) and a level of the server (roles, tablespaces), told by `Capabilities`;
-    - `ObjectKind` gains the variants needed; `ObjectInfo` gains `parent` (partitions) and `subkind` (sort of a type, `prokind`);
+    - `CatalogReader::objects` also serves a namespace of the first level (the objects of a database) and a level of the server (roles, tablespaces, the empty namespace), told by `Capabilities::object_depths`;
+    - `ObjectKind` gains the variants needed, with the connector (step 4); `ObjectInfo` gains `parent` (partitions), `subkind` (sort of a type, `ObjectSubkind`) and `extension`; the functions, procedures, aggregates and window functions (`prokind`) are kinds of their own;
     - the order of the folders and their labels come from `Capabilities::object_kinds`, as today;
-    - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
+    - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked by its name (`ObjectInfo::extension`) and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
 
     Rows estimated by `reltuples` (`-1`: unknown, from 14). Namespaces of the system: `pg_catalog`, `information_schema`, `pg_toast`, `pg_temp_*` (`show_system_schemas`). Step 0 lists every kind, version by version; the kinds shown first and those left for later are decided at step 6, on the mockups.
-19. **Details of the tables**: `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions, `NULLS NOT DISTINCT` (15). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints, the deferrable foreign keys and `WITHOUT OVERLAPS` (18), the rules and the policies. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
+19. **Details of the tables** (validated on 2026-12-14): `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions (written in its columns), `NULLS NOT DISTINCT` (15) and `WITHOUT OVERLAPS` (18). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints (`ConstraintInfo`), the rules (`RuleInfo`), the row security and its policies (`RowSecurity`, `PolicyInfo`), the key of a partitioned table and the bound of a partition; `ForeignKeyInfo` its deferral (`Deferral`) and `PERIOD` (18). Each field an engine does not tell keeps its default value and is not sent. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
 
 Dialect and classification, without any new layer of protection, as the restrictions of every engine are to be simplified:
 
@@ -144,12 +144,12 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 
 Nothing visible changes; the contract suite stays green.
 
-- ⬜ Namespace given to `ServerTarget`; levels switched without opening again
-- ⬜ Neutral fields of the errors: `position`, `detail`, `hint`
-- ⬜ `application_name` / `program_name`
-- ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
-- ⬜ New fields of `IndexInfo` and `TableDetails`
-- ⬜ Checks and MySQL / MariaDB walk-through on screen
+- ✅ Namespace given to `ServerTarget`; levels switched without opening again
+- ✅ Neutral fields of the errors: `position`, `detail`, `hint`
+- ✅ `application_name` / `program_name`
+- ✅ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
+- ✅ New fields of `IndexInfo` and `TableDetails`
+- ✅ Checks and MySQL / MariaDB walk-through on screen
 
 ## 2. TLS of the family `server`
 
@@ -168,7 +168,7 @@ Nothing visible changes; the contract suite stays green.
 
 ## 4. PostgreSQL connector
 
-- ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry
+- ⬜ `Engine::Postgresql`, `Flavor::Postgresql`, registry; the `ObjectKind` variants of PostgreSQL (decision 18)
 - ⬜ `src/postgresql/`: `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`, `extensions`
 - ⬜ `compose.yaml`: `postgresql-oldest` (port 5431) and `postgresql-latest` (5433), demo database `servers/postgresql.sql`, account `reader`; `src/test_servers.rs`
 - ⬜ `Fixture` PostgreSQL in the contract suite; `docs/CAPABILITIES.md` generated again

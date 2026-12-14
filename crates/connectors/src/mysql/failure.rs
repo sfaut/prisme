@@ -8,9 +8,9 @@
 //! `FailureCause::from` sorts them by the author of their text
 //! (`crate::failure`).
 
-use crate::api::{ConnectorError, ServerSettings};
+use crate::api::ConnectorError;
 use crate::failure::{ConnectFailure, FailureCause};
-use crate::server;
+use crate::server::{self, ServerTarget};
 use mysql_async::{DriverError, IoError};
 
 /// MySQL error code: access denied (password, or account unknown for this host).
@@ -64,9 +64,11 @@ impl From<&mysql_async::Error> for FailureCause {
     }
 }
 
-/// Failure of a connection to the server of `settings`, reported by the
+/// Failure of a connection to the server of `target`, reported by the
 /// driver.
-pub(super) fn describe(settings: &ServerSettings, error: &mysql_async::Error) -> ConnectFailure {
+pub(super) fn describe(target: &ServerTarget, error: &mysql_async::Error) -> ConnectFailure {
+    let settings = &target.settings;
+    let database = || target.database().unwrap_or_default().to_string();
     let address = settings.address();
     let cause = FailureCause::from(error);
     match error {
@@ -81,12 +83,12 @@ pub(super) fn describe(settings: &ServerSettings, error: &mysql_async::Error) ->
                 cause,
             },
             ER_BAD_DB => ConnectFailure::UnknownDatabase {
-                database: settings.database_name.clone(),
+                database: database(),
                 address,
             },
             ER_DB_ACCESS_DENIED => ConnectFailure::DatabaseAccessDenied {
                 username: settings.username.clone(),
-                database: settings.database_name.clone(),
+                database: database(),
             },
             _ => ConnectFailure::ServerRefused { address, cause },
         },
@@ -116,15 +118,16 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
+    use crate::api::ServerSettings;
 
-    fn target() -> ServerSettings {
-        ServerSettings {
+    fn target() -> ServerTarget {
+        ServerTarget::from(ServerSettings {
             host: "192.168.0.4".to_string(),
             port: 3307,
             username: "root".to_string(),
             password: SecretString::from("x"),
             database_name: "shop".to_string(),
-        }
+        })
     }
 
     fn io_error(kind: ErrorKind) -> mysql_async::Error {
@@ -154,7 +157,7 @@ mod tests {
                 address: address.clone()
             }
         );
-        let failure = server::timeout(&target(), std::time::Duration::from_secs(10));
+        let failure = server::timeout(&target().settings, std::time::Duration::from_secs(10));
         assert_eq!(
             failure,
             ConnectFailure::Timeout {

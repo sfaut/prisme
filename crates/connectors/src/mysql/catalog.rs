@@ -166,6 +166,9 @@ pub(super) async fn objects(
         ObjectInfo {
             name,
             kind,
+            subkind: None,
+            parent: None,
+            extension: None,
             // A view has no estimate: NULL, but 0 up to MySQL 8.0.16.
             rows: rows.filter(|_| !view),
             enabled: None,
@@ -182,6 +185,9 @@ pub(super) async fn objects(
             } else {
                 ObjectKind::Procedure
             },
+            subkind: None,
+            parent: None,
+            extension: None,
             rows: None,
             enabled: None,
             comment,
@@ -191,6 +197,9 @@ pub(super) async fn objects(
         .map(|(name, status, comment)| ObjectInfo {
             name,
             kind: ObjectKind::Event,
+            subkind: None,
+            parent: None,
+            extension: None,
             rows: None,
             enabled: Some(status == "ENABLED"),
             comment,
@@ -276,6 +285,7 @@ fn assemble_details(
                 columns: vec![indexed_column(column)],
                 unique: non_unique == 0,
                 comment,
+                ..IndexInfo::default()
             },
         );
     }
@@ -290,6 +300,7 @@ fn assemble_details(
                 referenced_schema,
                 referenced_table,
                 referenced_columns: vec![referenced_column],
+                ..ForeignKeyInfo::default()
             },
         );
     }
