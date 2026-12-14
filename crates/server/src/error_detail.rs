@@ -34,6 +34,8 @@ pub(crate) enum Field {
     DatabaseName,
     /// Port of a connection.
     Port,
+    /// Certificate of authority of a connection to a server.
+    TlsAuthority,
     /// Queries run when a connection opens.
     InitSql,
     /// Minutes a session stays open after its page closes.
@@ -201,6 +203,12 @@ pub(crate) enum ErrorDetail {
     InvalidTimeZone {
         /// Time zone refused.
         value: String,
+    },
+    /// A certificate of authority that cannot be read.
+    #[error("tls_authority: {reason}")]
+    InvalidTlsAuthority {
+        /// Why it cannot be read, in English.
+        reason: String,
     },
     /// An allowed folder given by a relative path.
     #[error("allowed folder {folder}: an absolute path is expected")]

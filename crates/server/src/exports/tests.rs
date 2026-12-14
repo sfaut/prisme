@@ -56,6 +56,8 @@ impl TestApp {
                 username: target.settings.username.clone(),
                 password: target.settings.password.clone(),
                 database_name: target.settings.database_name.clone(),
+                tls_mode: target.settings.tls.mode,
+                tls_authority: target.settings.tls.authority.clone(),
             }),
             init_sql: String::new(),
             session_timeout_minutes: 5,

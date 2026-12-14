@@ -34,6 +34,8 @@ function saved(connected_at: string | null = null): ConnectionSummary {
       port: 3306,
       username: 'lecteur',
       database_name: 'ventes',
+      tls_mode: 'verify_full',
+      tls_authority: '',
     },
     init_sql: '',
     session_timeout_minutes: 5,
@@ -79,6 +81,7 @@ describe('connectionForm', () => {
     expect(form.password).toBe('')
     expect(isChanged(form, saved())).toBe(false)
     expect(isChanged({ ...form, port: 3307 }, saved())).toBe(true)
+    expect(isChanged({ ...form, tls_mode: 'require' }, saved())).toBe(true)
     // A typed password is a change, though the saved one is unknown.
     expect(isChanged({ ...form, password: 'secret' }, saved())).toBe(true)
   })
@@ -94,6 +97,8 @@ describe('connectionForm', () => {
         username: 'lecteur',
         password: 'typed',
         database_name: 'ventes',
+        tls_mode: 'verify_full',
+        tls_authority: '',
       },
       init_sql: '',
       session_timeout_minutes: 5,

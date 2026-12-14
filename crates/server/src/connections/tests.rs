@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use prisme_connectors::api::{DialectOptions, Engine, Settings, SourceInfo, Target};
+use prisme_connectors::api::{DialectOptions, Engine, Settings, SourceInfo, Target, TlsMode};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{LocationError, Scheme};
@@ -40,6 +40,8 @@ fn new_connection(name: &str) -> NewConnection {
             username: "root".to_string(),
             password: SecretString::from("secret"),
             database_name: String::new(),
+            tls_mode: TlsMode::default(),
+            tls_authority: String::new(),
         }),
         init_sql: String::new(),
         session_timeout_minutes: 5,
@@ -397,6 +399,58 @@ fn keeps_the_session_timeout_within_a_day() {
     assert!(list(&db, user_id).unwrap()[0].show_system_schemas);
     assert_eq!(session_timeout(&db, user_id, id).unwrap(), Some(30));
     assert_eq!(session_timeout(&db, user_id + 1, id).unwrap(), None);
+}
+
+#[test]
+fn saves_and_loads_the_tls_of_a_server() {
+    let db = store::open_in_memory();
+    let key = MasterKey::generate();
+    let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+    let id = insert(&db, &key, user_id, &new_connection("prod")).unwrap();
+    let folders = SourceFolders::of(Path::new(UNUSED));
+    let tls_of = |db: &Connection| {
+        let target = load_target(db, &key, user_id, id, &folders)
+            .unwrap()
+            .unwrap();
+        let Settings::Server(settings) = target.settings else {
+            panic!("settings of a server expected");
+        };
+        settings.tls
+    };
+    assert_eq!(tls_of(&db).mode, TlsMode::Prefer);
+
+    let authority = include_str!("../../../../tests/fixtures/tls/authority.pem");
+    let mut changed = new_connection("prod");
+    server(&mut changed).tls_mode = TlsMode::VerifyFull;
+    server(&mut changed).tls_authority = authority.to_string();
+    assert!(update(&db, &key, user_id, id, &changed).unwrap());
+    let tls = tls_of(&db);
+    assert_eq!(
+        (tls.mode, tls.authority.as_str()),
+        (TlsMode::VerifyFull, authority)
+    );
+    let SavedSettings::Server(saved) = &list(&db, user_id).unwrap()[0].settings else {
+        panic!("settings of a server expected");
+    };
+    assert_eq!(
+        (saved.tls_mode, saved.tls_authority.as_str()),
+        (TlsMode::VerifyFull, authority)
+    );
+}
+
+#[test]
+fn refuses_a_certificate_of_authority_it_cannot_read() {
+    let mut connection = new_connection("prod");
+    server(&mut connection).tls_authority = "not a certificate".to_string();
+    assert!(matches!(
+        refusal(&connection),
+        ErrorDetail::InvalidTlsAuthority { .. }
+    ));
+    server(&mut connection).tls_authority = "x".repeat(65_537);
+    assert!(matches!(
+        refusal(&connection),
+        ErrorDetail::FieldLength { .. }
+    ));
 }
 
 /// Connection of the databases `databases`, each a schema and a location.

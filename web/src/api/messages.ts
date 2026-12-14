@@ -34,6 +34,7 @@ const FIELD_LABELS: Record<Field, string> = {
   username: 'Compte',
   database_name: 'Base',
   port: 'Port',
+  tls_authority: 'Certificat d’autorité',
   init_sql: 'À la connexion',
   session_timeout_minutes: 'Session gardée',
   first_name: 'Prénom',
@@ -335,6 +336,8 @@ export function describe(detail: ErrorDetail): string {
       return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
     case 'not_remote':
       return `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`
+    case 'invalid_tls_authority':
+      return `Le certificat d’autorité est illisible : un ou plusieurs certificats PEM sont attendus (-----BEGIN CERTIFICATE-----).\n\n${detail.reason}`
     case 'invalid_time_zone':
       return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
     case 'relative_folder':

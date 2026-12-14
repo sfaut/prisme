@@ -106,6 +106,7 @@ export const LENGTHS = {
   host: 253,
   username: 80,
   databaseName: 64,
+  tlsAuthority: 65536,
   initSql: 4000,
   alias: 64,
   location: 2048,
@@ -132,6 +133,8 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     username: '',
     password: '',
     database_name: '',
+    tls_mode: 'prefer',
+    tls_authority: '',
     init_sql: '',
     session_timeout_minutes: 5,
     show_system_schemas: true,
@@ -151,7 +154,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
   const { name, engine, settings, init_sql, session_timeout_minutes, show_system_schemas } =
     connection
   const empty = emptyForm(engine)
-  const { host, port, username, database_name } = settings.family === 'server' ? settings : empty
+  const { host, port, username, database_name, tls_mode, tls_authority } =
+    settings.family === 'server' ? settings : empty
   const databases: DatabaseInput[] =
     settings.family === 'files'
       ? settings.databases.map(({ alias, location }) =>
@@ -174,6 +178,8 @@ export function formOf(connection: ConnectionSummary): ConnectionForm {
     username,
     password: '',
     database_name,
+    tls_mode,
+    tls_authority,
     init_sql,
     session_timeout_minutes,
     show_system_schemas,
@@ -203,7 +209,7 @@ function databaseOf(input: DatabaseInput): NewFileDatabase {
  */
 export function connectionOf(form: ConnectionForm): NewConnection {
   const { name, engine, init_sql, session_timeout_minutes, show_system_schemas } = form
-  const { host, port, username, password, database_name } = form
+  const { host, port, username, password, database_name, tls_mode, tls_authority } = form
   const settings: NewSettings =
     ENGINE_FAMILIES[engine] === 'files'
       ? {
@@ -213,7 +219,16 @@ export function connectionOf(form: ConnectionForm): NewConnection {
           allowed_folders_only: form.allowed_folders_only,
           allowed_folders: form.allowed_folders,
         }
-      : { family: 'server', host, port, username, password, database_name }
+      : {
+          family: 'server',
+          host,
+          port,
+          username,
+          password,
+          database_name,
+          tls_mode,
+          tls_authority,
+        }
   return {
     name,
     engine,

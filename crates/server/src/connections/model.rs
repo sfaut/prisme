@@ -1,7 +1,7 @@
 //! What the API receives and sends of the connections: the settings
 //! typed, the connections saved, their last probe, and the errors.
 
-use prisme_connectors::api::{Capabilities, Engine, Family, FileDatabase};
+use prisme_connectors::api::{Capabilities, Engine, Family, FileDatabase, TlsMode};
 use prisme_connectors::flavor::Flavor;
 use secrecy::SecretString;
 use serde::{Deserialize, Serialize};
@@ -122,6 +122,15 @@ pub(crate) struct NewServerSettings {
     #[serde(default)]
     #[ts(optional, as = "Option<String>")]
     pub database_name: String,
+    /// How the connections use TLS. Absent: `prefer`.
+    #[serde(default)]
+    #[ts(optional, as = "Option<TlsMode>")]
+    pub tls_mode: TlsMode,
+    /// Certificates of the authorities that check the server, as PEM text.
+    /// Absent or empty: the authorities known to Prisme.
+    #[serde(default)]
+    #[ts(optional, as = "Option<String>")]
+    pub tls_authority: String,
 }
 
 /// Default display of the system namespaces, for deserialising `NewConnection`.
@@ -215,6 +224,11 @@ pub(crate) struct SavedServerSettings {
     pub username: String,
     /// Database selected on connection, empty string if none.
     pub database_name: String,
+    /// How the connections use TLS.
+    pub tls_mode: TlsMode,
+    /// Certificates of the authorities that check the server, as PEM text,
+    /// empty string for the authorities known to Prisme.
+    pub tls_authority: String,
 }
 
 /// What the last successful connection to a source detected.

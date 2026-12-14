@@ -153,10 +153,10 @@ Nothing visible changes; the contract suite stays green.
 
 ## 2. TLS of the family `server`
 
-- ⬜ Migration of `connection_servers`: mode and certificate of authority
+- ✅ Migration of `connection_servers`: mode and certificate of authority
 - ✅ TLS of MySQL and MariaDB through rustls
-- ⬜ Validation, form of the server family
-- ⬜ Checked on the servers of `compose.yaml`, with and without TLS
+- ✅ Validation, form of the server family
+- ✅ Checked on the servers of `compose.yaml`, with and without TLS
 
 ## 3. PostgreSQL dialect
 

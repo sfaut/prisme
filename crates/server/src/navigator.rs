@@ -384,7 +384,7 @@ fn reading_order(namespaces: &[NamespaceInfo], preferred: Option<&Namespace>) ->
 mod tests {
     use axum::body::Body;
     use axum::http::{Request, StatusCode};
-    use prisme_connectors::api::Engine;
+    use prisme_connectors::api::{Engine, TlsMode};
     use prisme_dialects::classify::WriteKind;
     use secrecy::SecretString;
     use serde_json::json;
@@ -414,6 +414,8 @@ mod tests {
                 username: "root".to_string(),
                 password: SecretString::from(""),
                 database_name: String::new(),
+                tls_mode: TlsMode::default(),
+                tls_authority: String::new(),
             }),
             init_sql: String::new(),
             session_timeout_minutes: 5,
