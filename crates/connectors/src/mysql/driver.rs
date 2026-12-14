@@ -3,6 +3,7 @@
 //! `server::CONNECT_TIMEOUT`, its initialisation queries, then the identity
 //! of the server, whose flavor comes from `SELECT VERSION()`.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use futures_util::future::BoxFuture;
@@ -21,7 +22,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::server::{self, CONNECT_TIMEOUT, ServerTarget};
+use crate::server::{self, CLIENT_NAME, CONNECT_TIMEOUT, ServerTarget};
 use crate::sql_log;
 
 /// Identity of a server, obtained on connection; the server and the
@@ -201,8 +202,9 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
     }
 }
 
-/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, then
-/// runs the target's initialisation queries on it, in order, and the
+/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, named
+/// by its attribute `program_name` (`server::CLIENT_NAME`), then runs the
+/// target's initialisation queries on it, in order, and the
 /// statement of the read-only mode last (`connection_statements`).
 ///
 /// On failure, the message says what is wrong (server unreachable, access
@@ -215,7 +217,11 @@ pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorErro
         .tcp_port(settings.port)
         .user(Some(settings.username.as_str()))
         .pass(Some(settings.password.expose_secret()))
-        .db_name(target.database());
+        .db_name(target.database())
+        .connect_attributes(HashMap::from([(
+            "program_name".to_string(),
+            CLIENT_NAME.to_string(),
+        )]));
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
         Ok(Ok(connection)) => connection,
         Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),

@@ -106,6 +106,31 @@ async fn outcome_of(connection: &mut Connection, sql: &str) -> StatementOutcome 
 
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn names_prisme_in_the_attributes_of_its_connections() {
+    // MariaDB keeps the attributes only with its performance_schema, off by
+    // default.
+    for server in crate::test_servers::of(Flavor::MySql) {
+        let mut connection = connect(&server.target("")).await.unwrap();
+        let mut stream = execute(
+            &mut connection,
+            "SELECT ATTR_VALUE FROM performance_schema.session_connect_attrs \
+             WHERE PROCESSLIST_ID = CONNECTION_ID() AND ATTR_NAME = 'program_name'",
+        )
+        .await
+        .unwrap();
+        let row = stream.next_row().await.unwrap();
+        assert_eq!(
+            row,
+            Some(vec![Some(crate::server::CLIENT_NAME.to_string())]),
+            "{}",
+            server.name
+        );
+        stream.discard().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn writes_floating_point_numbers_in_plain_decimal() {
     for server in SERVERS {
         let mut connection = connect(&server.target("")).await.unwrap();

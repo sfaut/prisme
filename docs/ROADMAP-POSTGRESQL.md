@@ -25,7 +25,7 @@ Driver and protocol:
 4. **Transaction state** read from `ReadyForQuery` (`I` idle, `T` in a transaction, `E` in a failed transaction), without a query of its own. The state `E` shows as the invalidation of DuckDB 2.0 (`docs/ROADMAP-DUCKDB.md`, decision 17). `tokio-postgres` does not seem to expose it (to check at step 0 on its latest version): step 0 compares a change proposed upstream (draft in `docs/upstream/`) with a query as a fallback.
 5. **Cancellation**: `interrupt` through `CancelToken` (a connection of its own, TLS included); `terminate` through `pg_terminate_backend(pid)` from a second connection, closing the socket as a fallback.
 6. **Reading in a stream**: the rows come from the socket as they arrive, the default limit `LIMIT N+1` applying as for every engine. `discard` cancels the statement, then drains the stream. No server-side cursor.
-7. **`application_name = 'Prisme'`**, so that `pg_stat_activity` names Prisme. MySQL does the same (`program_name` of the connection attributes), for harmony.
+7. **`application_name = 'Prisme'`** (validated on 2026-12-14), so that `pg_stat_activity` names Prisme. MySQL does the same (`program_name` of the connection attributes), for harmony.
 
 Common contracts (changes that reach MySQL too):
 
@@ -146,7 +146,7 @@ Nothing visible changes; the contract suite stays green.
 
 - ✅ Namespace given to `ServerTarget`; levels switched without opening again
 - ✅ Neutral fields of the errors: `position`, `detail`, `hint`
-- ⬜ `application_name` / `program_name`
+- ✅ `application_name` / `program_name`
 - ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
 - ⬜ New fields of `IndexInfo` and `TableDetails`
 - ⬜ Checks and MySQL / MariaDB walk-through on screen

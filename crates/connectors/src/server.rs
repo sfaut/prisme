@@ -17,6 +17,11 @@ use crate::failure::{ConnectFailure, FailureCause};
 /// Maximum delay to open a connection to a server.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 
+/// Name of Prisme on the servers it connects to, so that their lists of
+/// sessions name it: the `program_name` of MySQL and MariaDB, the
+/// `application_name` of PostgreSQL.
+pub const CLIENT_NAME: &str = "Prisme";
+
 /// Settings of the connections of a session to a server: those of its
 /// source, with the namespace asked, its initialisation statements, and its
 /// read-only mode.
