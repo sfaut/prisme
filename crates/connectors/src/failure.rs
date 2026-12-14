@@ -211,6 +211,37 @@ pub enum ConnectFailure {
         /// Answer of the server.
         cause: FailureCause,
     },
+    /// The server does not offer TLS, which the mode of the connection
+    /// requires (`TlsMode::Require` and stronger).
+    #[error("{address} does not offer TLS, which the settings of the connection require")]
+    TlsUnavailable {
+        /// Address of the server.
+        address: String,
+    },
+    /// The server only accepts connections over TLS, which the mode of the
+    /// connection turns off (`TlsMode::Disable`).
+    #[error(
+        "{address} only accepts connections over TLS, which the settings of the connection \
+         turn off (the server answers: {cause})"
+    )]
+    TlsRequired {
+        /// Address of the server.
+        address: String,
+        /// Answer of the server.
+        cause: FailureCause,
+    },
+    /// The certificate of the server does not pass the checks of the mode of
+    /// the connection: an authority it does not know, another name...
+    #[error(
+        "the certificate of {address} is refused: {cause}; check the certificate of \
+         authority of the connection, or the name of the host"
+    )]
+    TlsCertificate {
+        /// Address of the server.
+        address: String,
+        /// Why the TLS library refuses it.
+        cause: FailureCause,
+    },
     /// The account uses an authentication method the driver does not know.
     #[error("the account \"{username}\" uses an unsupported authentication method ({plugin})")]
     UnsupportedAuthentication {

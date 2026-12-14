@@ -32,7 +32,7 @@ Common contracts (changes that reach MySQL too):
 8. **Namespaces of two levels, database then schema, the database bound to the connection** (validated on 2026-12-14): `Capabilities` tells which levels a session changes without opening again (`reopened_levels`, the outer levels it does not change in place, beside `switch_namespace`). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
 9. **Navigator of several databases**: `CatalogReader::namespaces` lists the databases (`pg_database`, without the templates and the databases that refuse connections). Opening another database opens a connection of the catalog on it (`OpenOptions::namespace`), kept for the reading.
 10. **Current schema**: `current_schema()`; `switch_namespace` runs `SET search_path TO "s", public`. A `SET search_path` written in SQL changes the namespace of the editor (`changes_database`).
-11. **TLS in the family `server`**, for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls). Client keys come later, encrypted (`crates/server/src/secrets.rs`).
+11. **TLS in the family `server`** (validated on 2026-12-14), for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls, with the provider `aws-lc-rs` that `reqwest` builds already). Measured on the servers of `compose.yaml` (2026-12-14): every one offers TLS but MariaDB 10.6, none requires it, a connection in clear refused by `require_secure_transport` answers 3159 on both engines; over TLS, `mysql_async` 0.37.1 sends no attribute of the connection, and its `verify-ca` checks the name too (drafts in `docs/upstream/`), which refuses the certificates MySQL makes for itself. Client keys come later, encrypted (`crates/server/src/secrets.rs`).
 12. **Pasting a connection URL** (`postgresql://...`, `mysql://...`) into the form fills its fields, for both engines; the password is never kept in clear (rule 7 of `CLAUDE.md`).
 13. **Errors** (validated on 2026-12-14): `FailureCause::Engine` gains optional neutral fields, in a boxed `EngineAnswer`: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
 14. **Notices**: `NOTICE` and `WARNING` received asynchronously (`AsyncMessage::Notice`, `RAISE NOTICE` included), tied to the running statement, read by `Session::notices`. `client_min_messages` stays the user's.
@@ -154,7 +154,7 @@ Nothing visible changes; the contract suite stays green.
 ## 2. TLS of the family `server`
 
 - ⬜ Migration of `connection_servers`: mode and certificate of authority
-- ⬜ TLS of MySQL and MariaDB through rustls
+- ✅ TLS of MySQL and MariaDB through rustls
 - ⬜ Validation, form of the server family
 - ⬜ Checked on the servers of `compose.yaml`, with and without TLS
 

@@ -146,6 +146,7 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
+    use crate::api::TlsSettings;
 
     fn settings() -> ServerSettings {
         ServerSettings {
@@ -154,6 +155,7 @@ mod tests {
             username: "root".to_string(),
             password: SecretString::from("x"),
             database_name: "shop".to_string(),
+            tls: TlsSettings::default(),
         }
     }
 

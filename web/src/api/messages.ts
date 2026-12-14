@@ -225,6 +225,18 @@ export function connectMessage(failure: ConnectFailure): string {
       return `Le compte « ${failure.username} » n’a pas accès à la base « ${failure.database} ».`
     case 'server_refused':
       return withCause(`${failure.address} refuse la connexion.`, failure.cause)
+    case 'tls_unavailable':
+      return `${failure.address} n’offre pas TLS, que le chiffrement choisi pour la connexion exige.`
+    case 'tls_required':
+      return withCause(
+        `${failure.address} n’accepte que les connexions chiffrées (TLS), que la connexion désactive.`,
+        failure.cause,
+      )
+    case 'tls_certificate':
+      return withCause(
+        `Le certificat de ${failure.address} est refusé : vérifiez le certificat d’autorité de la connexion, ou le nom de l’hôte.`,
+        failure.cause,
+      )
     case 'unsupported_authentication':
       return `Le compte « ${failure.username} » utilise une méthode d’authentification que Prisme ne prend pas en charge (${failure.plugin}).`
     case 'file_not_found':

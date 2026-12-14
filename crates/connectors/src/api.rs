@@ -41,6 +41,7 @@ use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
 use crate::outcome::{Notice, StatementOutcome};
+pub use crate::tls::{TlsMode, TlsSettings};
 
 /// Family of connector: one per native driver. An engine may serve several
 /// flavors (MySQL and MariaDB through `mysql_async`).
@@ -157,6 +158,8 @@ pub struct ServerSettings {
     pub password: SecretString,
     /// Database selected on connection. Empty string: none.
     pub database_name: String,
+    /// How the connections use TLS.
+    pub tls: TlsSettings,
 }
 
 /// Settings of databases held in files: a main database, and the databases

@@ -20,7 +20,9 @@ csv = "1.4.0"
 futures-util = "0.3.34"
 # Dates of the web servers (`Last-Modified`), read by the provider of the web files (location/http.rs).
 httpdate = "1.0.3"
-mysql_async = "0.37.1"
+# Driver of MySQL and MariaDB, TLS by rustls with the provider of reqwest (aws-lc-rs):
+# nothing to install on the system.
+mysql_async = { version = "0.37.1", default-features = false, features = ["default-rustls"] }
 # The verb of a statement, which tells what the counts of its OK packet mean.
 prisme-dialects = { path = "../dialects" }
 # Driver of SQLite, the library compiled in (`bundled`), at the version of the
@@ -30,6 +32,9 @@ prisme-dialects = { path = "../dialects" }
 rusqlite = { version = "0.43.0", features = ["backup", "bundled", "column_decltype", "column_metadata", "hooks", "vtab"] }
 # Client of the web files (location/http.rs), TLS by rustls: nothing to install on the system.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+# Certificates of authority of the servers, read from their PEM text (tls.rs), and the
+# failures of a TLS handshake, told apart from those of the network.
+rustls = { version = "0.23.49", default-features = false, features = ["std"] }
 secrecy = "0.10.3"
 serde = { version = "1.0.230", features = ["derive"] }
 # Records of the copies of the web files in the cache (location/http.rs).

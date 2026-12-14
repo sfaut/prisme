@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use prisme_connectors::api::{
-    Family, FilesAccess, FilesSettings, ServerSettings, Settings, SourceInfo, Target,
+    Family, FilesAccess, FilesSettings, ServerSettings, Settings, SourceInfo, Target, TlsSettings,
 };
 use prisme_connectors::location::Remote;
 use prisme_dialects::classify::WriteKind;
@@ -120,6 +120,7 @@ pub(crate) fn load_target(
                 username,
                 password: secrets::decrypt(key, &password_secret)?,
                 database_name,
+                tls: TlsSettings::default(),
             })
         }
         Family::Files => {
@@ -237,6 +238,7 @@ pub(crate) fn probe_target(
                 username: server.username,
                 password,
                 database_name: server.database_name,
+                tls: TlsSettings::default(),
             })
         }
         NewSettings::Files(files) => Settings::Files(FilesSettings {

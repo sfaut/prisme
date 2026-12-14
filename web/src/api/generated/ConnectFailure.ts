@@ -79,6 +79,32 @@ export type ConnectFailure = {
    */
   cause: FailureCause;
 } | {
+  "reason": "tls_unavailable";
+  /**
+   * Address of the server.
+   */
+  address: string;
+} | {
+  "reason": "tls_required";
+  /**
+   * Address of the server.
+   */
+  address: string;
+  /**
+   * Answer of the server.
+   */
+  cause: FailureCause;
+} | {
+  "reason": "tls_certificate";
+  /**
+   * Address of the server.
+   */
+  address: string;
+  /**
+   * Why the TLS library refuses it.
+   */
+  cause: FailureCause;
+} | {
   "reason": "unsupported_authentication";
   /**
    * Connection account.
