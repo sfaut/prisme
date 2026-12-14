@@ -149,7 +149,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ `application_name` / `program_name`
 - ✅ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
 - ✅ New fields of `IndexInfo` and `TableDetails`
-- ⬜ Checks and MySQL / MariaDB walk-through on screen
+- ✅ Checks and MySQL / MariaDB walk-through on screen
 
 ## 2. TLS of the family `server`
 
