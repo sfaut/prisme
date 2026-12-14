@@ -62,7 +62,7 @@ Catalog: the navigator shows every kind of object of PostgreSQL:
     - the objects of an extension (`pg_depend`, `deptype = 'e'`) are marked by its name (`ObjectInfo::extension`) and can be grouped, so that they do not hide those of the user (PostGIS adds hundreds of them).
 
     Rows estimated by `reltuples` (`-1`: unknown, from 14). Namespaces of the system: `pg_catalog`, `information_schema`, `pg_toast`, `pg_temp_*` (`show_system_schemas`). Step 0 lists every kind, version by version; the kinds shown first and those left for later are decided at step 6, on the mockups.
-19. **Details of the tables**: `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions, `NULLS NOT DISTINCT` (15). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints, the deferrable foreign keys and `WITHOUT OVERLAPS` (18), the rules and the policies. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
+19. **Details of the tables** (validated on 2026-12-14): `IndexInfo` gains its method (`btree`, `gin`, `gist`, `brin`, `hash`, `spgist`), the predicate of a partial index, the columns of `INCLUDE`, its expressions (written in its columns), `NULLS NOT DISTINCT` (15) and `WITHOUT OVERLAPS` (18). `TableDetails` gains the `CHECK` and `EXCLUDE` constraints (`ConstraintInfo`), the rules (`RuleInfo`), the row security and its policies (`RowSecurity`, `PolicyInfo`), the key of a partitioned table and the bound of a partition; `ForeignKeyInfo` its deferral (`Deferral`) and `PERIOD` (18). Each field an engine does not tell keeps its default value and is not sent. Triggers from `pg_trigger`. All through `TableDetailsBuilder`. The DDL of an object (`pg_get_*def`) is an idea for later, common to the engines.
 
 Dialect and classification, without any new layer of protection, as the restrictions of every engine are to be simplified:
 
@@ -148,7 +148,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ Neutral fields of the errors: `position`, `detail`, `hint`
 - ✅ `application_name` / `program_name`
 - ✅ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
-- ⬜ New fields of `IndexInfo` and `TableDetails`
+- ✅ New fields of `IndexInfo` and `TableDetails`
 - ⬜ Checks and MySQL / MariaDB walk-through on screen
 
 ## 2. TLS of the family `server`

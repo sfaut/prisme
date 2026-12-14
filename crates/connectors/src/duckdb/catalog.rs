@@ -190,6 +190,7 @@ pub(super) fn details(
                     referenced_schema: schema.to_string(),
                     referenced_table: text(row, 5),
                     referenced_columns: vec![text(row, 4)],
+                    ..ForeignKeyInfo::default()
                 },
             ),
             primary_or_unique => builder.index_part(
@@ -203,6 +204,7 @@ pub(super) fn details(
                     columns: vec![column],
                     unique: true,
                     comment: String::new(),
+                    ..IndexInfo::default()
                 },
             ),
         }
@@ -222,6 +224,7 @@ pub(super) fn details(
                 columns: vec![text(row, 3)],
                 unique: flag(row, 2),
                 comment: text(row, 4),
+                ..IndexInfo::default()
             },
         );
     }

@@ -285,6 +285,7 @@ fn assemble_details(
                 columns: vec![indexed_column(column)],
                 unique: non_unique == 0,
                 comment,
+                ..IndexInfo::default()
             },
         );
     }
@@ -299,6 +300,7 @@ fn assemble_details(
                 referenced_schema,
                 referenced_table,
                 referenced_columns: vec![referenced_column],
+                ..ForeignKeyInfo::default()
             },
         );
     }
