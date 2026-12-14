@@ -129,6 +129,7 @@ pub(super) fn capabilities() -> Capabilities {
         cancellation: true,
         parallel_sessions: true,
         switch_namespace: true,
+        reopened_levels: 0,
         attachments: false,
         namespace_levels: vec![NamespaceLevel::Database],
         object_kinds: vec![

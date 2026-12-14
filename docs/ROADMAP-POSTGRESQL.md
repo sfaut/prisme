@@ -29,7 +29,7 @@ Driver and protocol:
 
 Common contracts (changes that reach MySQL too):
 
-8. **Namespaces of two levels, database then schema, the database bound to the connection**: `Capabilities` tells which levels a session changes without opening again (`switch_namespace` becomes the first level it switches). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
+8. **Namespaces of two levels, database then schema, the database bound to the connection** (validated on 2026-12-14): `Capabilities` tells which levels a session changes without opening again (`reopened_levels`, the outer levels it does not change in place, beside `switch_namespace`). Changing the database opens the session again, on the server's side, refused while a transaction is open. `ServerTarget::of` receives the whole `Namespace`, instead of `database_name = namespace.name()` (MySQL: one level, unchanged in use).
 9. **Navigator of several databases**: `CatalogReader::namespaces` lists the databases (`pg_database`, without the templates and the databases that refuse connections). Opening another database opens a connection of the catalog on it (`OpenOptions::namespace`), kept for the reading.
 10. **Current schema**: `current_schema()`; `switch_namespace` runs `SET search_path TO "s", public`. A `SET search_path` written in SQL changes the namespace of the editor (`changes_database`).
 11. **TLS in the family `server`**, for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls). Client keys come later, encrypted (`crates/server/src/secrets.rs`).
@@ -144,7 +144,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 
 Nothing visible changes; the contract suite stays green.
 
-- ⬜ Namespace given to `ServerTarget`; levels switched without opening again
+- ✅ Namespace given to `ServerTarget`; levels switched without opening again
 - ⬜ Neutral fields of the errors: `position`, `detail`, `hint`
 - ⬜ `application_name` / `program_name`
 - ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked

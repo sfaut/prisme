@@ -331,8 +331,15 @@ pub struct Capabilities {
     /// batch that only read run in parallel, each on its own connection.
     pub parallel_sessions: bool,
     /// The current namespace of a session can change (`USE`,
-    /// `Session::switch_namespace`).
+    /// `Session::switch_namespace`), and a session can open on another
+    /// namespace than that of its settings (`OpenOptions::namespace`).
     pub switch_namespace: bool,
+    /// Outer levels of the namespaces that a session does not change in
+    /// place: changing one opens its connection again, the server's work
+    /// (the database of PostgreSQL, bound to its connection), and
+    /// `Session::switch_namespace` refuses it. 0 for an engine that changes
+    /// every level in place.
+    pub reopened_levels: u8,
     /// Databases can be attached to a session and detached from it.
     pub attachments: bool,
     /// Levels of the namespaces, from the outermost one.

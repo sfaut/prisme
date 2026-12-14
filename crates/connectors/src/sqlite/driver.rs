@@ -49,6 +49,7 @@ pub fn capabilities() -> Capabilities {
         cancellation: true,
         parallel_sessions: true,
         switch_namespace: false,
+        reopened_levels: 0,
         attachments: true,
         namespace_levels: vec![NamespaceLevel::Schema],
         object_kinds: vec![ObjectKind::Table, ObjectKind::View, ObjectKind::SystemTable],

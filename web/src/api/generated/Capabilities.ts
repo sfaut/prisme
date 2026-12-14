@@ -24,9 +24,18 @@ export type Capabilities = {
   parallel_sessions: boolean;
   /**
    * The current namespace of a session can change (`USE`,
-   * `Session::switch_namespace`).
+   * `Session::switch_namespace`), and a session can open on another
+   * namespace than that of its settings (`OpenOptions::namespace`).
    */
   switch_namespace: boolean;
+  /**
+   * Outer levels of the namespaces that a session does not change in
+   * place: changing one opens its connection again, the server's work
+   * (the database of PostgreSQL, bound to its connection), and
+   * `Session::switch_namespace` refuses it. 0 for an engine that changes
+   * every level in place.
+   */
+  reopened_levels: number;
   /**
    * Databases can be attached to a session and detached from it.
    */

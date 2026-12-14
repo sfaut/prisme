@@ -15,6 +15,7 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   cancellation: true,
   parallel_sessions: true,
   switch_namespace: true,
+  reopened_levels: 0,
   attachments: false,
   namespace_levels: ['database'],
   object_kinds: ['table', 'view', 'system_table', 'procedure', 'function', 'event'],
