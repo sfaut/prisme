@@ -209,16 +209,15 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
 /// check.
 pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
     let settings = &target.settings;
-    let database_name = Some(settings.database_name.as_str()).filter(|name| !name.is_empty());
     let options = OptsBuilder::default()
         .ip_or_hostname(settings.host.as_str())
         .tcp_port(settings.port)
         .user(Some(settings.username.as_str()))
         .pass(Some(settings.password.expose_secret()))
-        .db_name(database_name);
+        .db_name(target.database());
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
         Ok(Ok(connection)) => connection,
-        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(settings, &error))),
+        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),
         Err(_) => {
             return Err(ConnectorError::Connect(server::timeout(
                 settings,

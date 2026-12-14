@@ -40,7 +40,7 @@ impl MysqlProgress {
     /// session opened with `target`.
     pub(super) fn new(target: &ServerTarget, connection_id: u32, mariadb: bool) -> Self {
         Self {
-            target: ServerTarget::from(target.settings.clone()),
+            target: target.bare(),
             connection_id,
             mariadb,
             reader: Mutex::new(None),
