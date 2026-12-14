@@ -40,11 +40,7 @@ pub(super) fn cause(error: &Error) -> FailureCause {
         Some((kind, rest)) if is_type(kind) => (format!("{kind} Error"), rest.to_string()),
         _ => (code.clone(), error.message.clone()),
     };
-    FailureCause::Engine {
-        code,
-        name,
-        message,
-    }
+    FailureCause::engine(code, name, message)
 }
 
 /// Is `kind` the name of a type of error of the engine: words of letters,
@@ -77,6 +73,7 @@ mod tests {
     use duckdb_neo::environment::{Environment, StorageLocation};
 
     use super::*;
+    use crate::failure::EngineAnswer;
 
     /// Error of `sql` on a database in memory.
     fn error_of(sql: &str) -> Error {
@@ -92,14 +89,15 @@ mod tests {
 
     #[test]
     fn types_an_answer_of_the_engine_by_its_code() {
-        let FailureCause::Engine {
+        let FailureCause::Engine(answer) = cause(&error_of("SELECT * FROM missing")) else {
+            panic!("an answer of the engine");
+        };
+        let EngineAnswer {
             code,
             name,
             message,
-        } = cause(&error_of("SELECT * FROM missing"))
-        else {
-            panic!("an answer of the engine");
-        };
+            ..
+        } = *answer;
         assert_eq!(
             (code.as_str(), name.as_str()),
             ("DatabaseCatalog", "Catalog Error")
@@ -108,11 +106,10 @@ mod tests {
             message.starts_with("Table with name missing does not exist"),
             "{message}"
         );
-        let FailureCause::Engine { code, name, .. } =
-            cause(&error_of("SELECT CAST('x' AS INTEGER)"))
-        else {
+        let FailureCause::Engine(answer) = cause(&error_of("SELECT CAST('x' AS INTEGER)")) else {
             panic!("an answer of the engine");
         };
+        let EngineAnswer { code, name, .. } = *answer;
         assert_eq!(
             (code.as_str(), name.as_str()),
             ("TypeConversion", "Conversion Error")

@@ -34,7 +34,7 @@ Common contracts (changes that reach MySQL too):
 10. **Current schema**: `current_schema()`; `switch_namespace` runs `SET search_path TO "s", public`. A `SET search_path` written in SQL changes the namespace of the editor (`changes_database`).
 11. **TLS in the family `server`**, for MySQL too: a mode (`disable`, `prefer` by default, `require`, `verify-ca`, `verify-full`) and an optional certificate of authority; a migration of `connection_servers` (columns with their comments, `CHECK`s), the same options given to `mysql_async` (its TLS by rustls). Client keys come later, encrypted (`crates/server/src/secrets.rs`).
 12. **Pasting a connection URL** (`postgresql://...`, `mysql://...`) into the form fills its fields, for both engines; the password is never kept in clear (rule 7 of `CLAUDE.md`).
-13. **Errors**: `FailureCause::Engine` gains optional neutral fields: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
+13. **Errors** (validated on 2026-12-14): `FailureCause::Engine` gains optional neutral fields, in a boxed `EngineAnswer`: `position`, the character of the error in the query, underlined by the editor (DuckDB fills it too when it gives it), `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)".
 14. **Notices**: `NOTICE` and `WARNING` received asynchronously (`AsyncMessage::Notice`, `RAISE NOTICE` included), tied to the running statement, read by `Session::notices`. `client_min_messages` stays the user's.
 15. **Outcome of a write**: the command tag (`INSERT 0 5`, `UPDATE 3`, `MERGE 2`, `COPY 10`) gives the count of rows. No identifier of the row inserted (`RETURNING` exists).
 
@@ -145,7 +145,7 @@ Validated on 2026-12-13. Through `bench/postgresql/` (the crates of the connecto
 Nothing visible changes; the contract suite stays green.
 
 - ✅ Namespace given to `ServerTarget`; levels switched without opening again
-- ⬜ Neutral fields of the errors: `position`, `detail`, `hint`
+- ✅ Neutral fields of the errors: `position`, `detail`, `hint`
 - ⬜ `application_name` / `program_name`
 - ⬜ Objects of the server and of a database; `ObjectInfo::parent` and `subkind`; objects of an extension marked
 - ⬜ New fields of `IndexInfo` and `TableDetails`

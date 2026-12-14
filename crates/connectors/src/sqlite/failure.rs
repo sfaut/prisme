@@ -19,11 +19,11 @@ impl From<rusqlite::Error> for ConnectorError {
 /// the message of the driver.
 pub(super) fn cause(error: &rusqlite::Error) -> FailureCause {
     match error {
-        rusqlite::Error::SqliteFailure(failure, message) => FailureCause::Engine {
-            code: failure.extended_code.to_string(),
-            name: code_name(failure.extended_code).to_string(),
-            message: message.clone().unwrap_or_else(|| failure.to_string()),
-        },
+        rusqlite::Error::SqliteFailure(failure, message) => FailureCause::engine(
+            failure.extended_code.to_string(),
+            code_name(failure.extended_code).to_string(),
+            message.clone().unwrap_or_else(|| failure.to_string()),
+        ),
         other => FailureCause::Driver {
             message: other.to_string(),
         },
@@ -198,11 +198,11 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             cause(&error),
-            FailureCause::Engine {
-                code: "2067".to_string(),
-                name: "SQLITE_CONSTRAINT_UNIQUE".to_string(),
-                message: "UNIQUE constraint failed: t.k".to_string(),
-            }
+            FailureCause::engine(
+                "2067".to_string(),
+                "SQLITE_CONSTRAINT_UNIQUE".to_string(),
+                "UNIQUE constraint failed: t.k".to_string(),
+            )
         );
         let missing = connection.prepare("SELECT * FROM missing").unwrap_err();
         assert_eq!(
