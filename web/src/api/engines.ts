@@ -5,8 +5,10 @@
  */
 
 import { request } from './http'
+import type { Engine } from './generated/Engine'
 import type { EngineInfo } from './generated/EngineInfo'
 import type { Flavor } from './generated/Flavor'
+import type { ServerRules } from './generated/ServerRules'
 import type { WriteKind } from './generated/WriteKind'
 
 /**
@@ -27,6 +29,17 @@ export async function fetchEngines(): Promise<EngineInfo[]> {
     },
   )
   return read
+}
+
+/**
+ * Rules of the settings of a server engine (default port, connection URLs),
+ * `null` for an engine of files.
+ *
+ * @param engine Engine of the connection.
+ */
+export async function serverRules(engine: Engine): Promise<ServerRules | null> {
+  const engines = await fetchEngines()
+  return engines.find((info) => info.engine === engine)?.capabilities.server ?? null
 }
 
 /**

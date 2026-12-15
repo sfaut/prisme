@@ -48,6 +48,7 @@ import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { probeConnection, probeMessage, probeSettings } from '@/api/connections'
+import { serverRules } from '@/api/engines'
 import { errorMessage } from '@/api/errorMessage'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { DatabaseState } from '@/api/generated/DatabaseState'
@@ -615,7 +616,16 @@ async function next(): Promise<void> {
   }
   clearMessages()
   if (current.step === 1) {
-    current.form.engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
+    const engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
+    // The port of the engine, unless one was typed for the same engine.
+    if (engine !== current.form.engine || current.form.port === 0) {
+      try {
+        current.form.port = (await serverRules(engine))?.default_port ?? 0
+      } catch (failure) {
+        error.value = errorMessage(failure)
+      }
+    }
+    current.form.engine = engine
     current.step = 2
     return
   }

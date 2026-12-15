@@ -2,12 +2,10 @@
  * Kinds of data sources that a connection can reach, as the connections
  * manager offers them, grouped in families (database servers, files).
  *
- * The list states where Prisme is going: MySQL / MariaDB, SQLite and DuckDB
- * are supported today (`ready`), each served by its engine. The other kinds
- * show greyed out, marked "à venir", in the choice of the type of a new
- * connection; PostgreSQL among them, its engine ready, its connections
- * offered once the interface knows it (`docs/ROADMAP-POSTGRESQL.md`, step
- * 6).
+ * The list states where Prisme is going: MySQL / MariaDB, PostgreSQL,
+ * SQLite and DuckDB are supported today (`ready`), each served by its
+ * engine. The other kinds show greyed out, marked "à venir", in the choice
+ * of the type of a new connection.
  */
 
 import {
@@ -165,7 +163,7 @@ export const POSTGRESQL: ReadySourceType = {
   label: 'PostgreSQL',
   description: 'Serveur PostgreSQL.',
   icon: Server,
-  ready: false,
+  ready: true,
   engine: 'postgresql',
   connection: {
     initDescription:
