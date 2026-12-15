@@ -465,7 +465,7 @@ The C++ of DuckDB weighs on every build: what keeps it compiled once, measured i
 
 ## Development servers
 
-`compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [V1.md](V1.md)), the latest LTS and the latest version. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
+`compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [V1.md](V1.md)), the latest LTS and the latest version; for PostgreSQL, which has no LTS, the oldest version and the latest one. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
 
 | Service | Port | Version |
 |---|---|---|
@@ -475,6 +475,8 @@ The C++ of DuckDB weighs on every build: what keeps it compiled once, measured i
 | `mariadb-oldest` | 3321 | 10.6.3, the oldest version Prisme supports |
 | `mariadb-lts` | 3322 | the latest LTS |
 | `mariadb-latest` | 3323 | the latest version |
+| `postgresql-oldest` | 5431 | 12.0, the oldest version Prisme supports |
+| `postgresql-latest` | 5433 | the latest version |
 
 Each container bears the name of its service, prefixed with `prisme-` (`prisme-mariadb-lts`). The exact versions are those of the images, in `compose.yaml`.
 
@@ -485,7 +487,7 @@ docker compose stop                              # stops them, their data kept
 docker compose ps                                # their state
 ```
 
-The servers only listen on `127.0.0.1`. Accounts: `root` and `reader`, both without a password; `reader` reads every database and writes nothing. On the first start of a server, the scripts of `servers/` load its data: the databases `shop` and `crm` on MariaDB (`mariadb.sql`), `billing` on MySQL (`mysql.sql`), and the `reader` account (`reader.sql`). The tests create their own databases (`test_*`), then drop them.
+The servers only listen on `127.0.0.1`. Accounts: `root` (`postgres` for PostgreSQL) and `reader`, both without a password; `reader` reads every database and writes nothing. On the first start of a server, the scripts of `servers/` load its data: the databases `shop` and `crm` on MariaDB (`mariadb.sql`), `billing` on MySQL (`mysql.sql`), `warehouse` on PostgreSQL (`postgresql.sql`, its schemas `inventory` and `sales`, with the kinds of objects and the types the navigator and the grid show), and the `reader` account (`reader.sql`, `postgresql-reader.sql`). The PostgreSQL servers offer TLS with the certificate of their image, signed by no authority: `verify-ca` and `verify-full` refuse it. The tests create their own databases (`test_*`), then drop them.
 
 A container is named after its role: when a new LTS or a new version comes out, only its image changes in `compose.yaml`. The container keeps its name and its port, so the connections saved in Prisme keep working. It is created again, on an empty data folder, so that the scripts of `servers/` run on the new version. The same two commands reload a server after a change of these scripts:
 
@@ -663,7 +665,7 @@ node bench/sql/progress.mjs
 
 ### PostgreSQL through Prisme
 
-`bench/postgresql/` measures PostgreSQL through `tokio-postgres`, the crate its connector will use (`docs/ROADMAP-POSTGRESQL.md`, step 0), on the containers of the version research `prisme-probe-postgresql-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
+`bench/postgresql/` measures PostgreSQL through `tokio-postgres`, and through a first client over `postgres-protocol` (`src/protocol.rs`), the way its connector took (`docs/ROADMAP-POSTGRESQL.md`, step 0, decision 3), on the containers of the version research `prisme-probe-postgresql-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
 
 ```
 cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures
@@ -1340,7 +1342,7 @@ bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
   duckdb/          behaviours of the DuckDB embedded in Prisme that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
-  postgresql/      behaviours of PostgreSQL through tokio-postgres that its connector will rely on, for docs/SQL-COMPARISON.md (cargo run)
+  postgresql/      behaviours of PostgreSQL that its connector relies on, for docs/SQL-COMPARISON.md (cargo run)
   parser/          sqlparser compiled to WebAssembly: size of the module, time of a parse (run.mjs)
   pivot/           engine of the Pivoteur: native, WebAssembly, JavaScript (run.mjs)
   reload/          saved results: their save, and their reading again by the page (run.mjs)

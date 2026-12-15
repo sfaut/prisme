@@ -639,7 +639,9 @@ async fn tells_the_origin_of_the_columns_of_a_result() {
                 let derived = match server.flavor {
                     Flavor::MySql => "f",
                     Flavor::MariaDb => "d",
-                    Flavor::Sqlite | Flavor::Duckdb => unreachable!("a server of compose.yaml"),
+                    Flavor::Postgresql | Flavor::Sqlite | Flavor::Duckdb => {
+                        unreachable!("a server of MySQL or MariaDB")
+                    }
                 };
                 assert_eq!(
                     origins(&mut connection, "SELECT id FROM (SELECT id FROM f) AS d").await,

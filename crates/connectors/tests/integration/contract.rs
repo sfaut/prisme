@@ -6,8 +6,8 @@
 //! is checked against what its sessions do, both ways: what it claims works,
 //! what it denies is refused.
 //!
-//! The MySQL and MariaDB tests need the development servers, so they are
-//! ignored by default: `cargo test -p prisme-connectors --test integration
+//! The MySQL, MariaDB and PostgreSQL tests need the development servers, so
+//! they are ignored by default: `cargo test -p prisme-connectors --test integration
 //! contract:: -- --include-ignored` after `docker compose up --detach
 //! --wait`. The SQLite tests run on files of a temporary folder, the DuckDB
 //! tests too, in a build with the feature `duckdb`.
@@ -15,6 +15,7 @@
 #[cfg(feature = "duckdb")]
 mod duckdb;
 mod mysql;
+mod postgresql;
 mod sqlite;
 mod suite;
 
@@ -68,6 +69,12 @@ macro_rules! contract_tests {
 contract_tests!(
     on_mysql,
     super::mysql::fixtures(),
+    [#[ignore = "requires the development servers (docker compose up --detach --wait)"]]
+);
+
+contract_tests!(
+    on_postgresql,
+    super::postgresql::fixtures(),
     [#[ignore = "requires the development servers (docker compose up --detach --wait)"]]
 );
 

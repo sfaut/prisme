@@ -26,4 +26,6 @@ export type TypeFamily =
   | "map"
   | "union"
   | "variant"
+  | "range"
+  | "network"
   | "other";

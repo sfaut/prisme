@@ -2,10 +2,12 @@
  * Kinds of data sources that a connection can reach, as the connections
  * manager offers them, grouped in families (database servers, files).
  *
- * The list states where Prisme is going: MySQL / MariaDB and SQLite are
- * supported today (`ready`), each served by its engine. The other kinds
+ * The list states where Prisme is going: MySQL / MariaDB, SQLite and DuckDB
+ * are supported today (`ready`), each served by its engine. The other kinds
  * show greyed out, marked "à venir", in the choice of the type of a new
- * connection.
+ * connection; PostgreSQL among them, its engine ready, its connections
+ * offered once the interface knows it (`docs/ROADMAP-POSTGRESQL.md`, step
+ * 6).
  */
 
 import {
@@ -155,6 +157,28 @@ export const MYSQL: ReadySourceType = {
 }
 
 /**
+ * Kind of the PostgreSQL connections: a server, its database chosen in the
+ * connection.
+ */
+export const POSTGRESQL: ReadySourceType = {
+  key: 'postgresql',
+  label: 'PostgreSQL',
+  description: 'Serveur PostgreSQL.',
+  icon: Server,
+  ready: false,
+  engine: 'postgresql',
+  connection: {
+    initDescription:
+      'Réglages de la session exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    initPlaceholder: "SET statement_timeout = '5min';",
+    systemNamespaces: 'information_schema, pg_catalog, pg_toast.',
+    statistics: null,
+    locationPlaceholder: null,
+    filesAccess: null,
+  },
+}
+
+/**
  * Kind of the SQLite connections: a main database and those attached to it,
  * in files or in memory.
  */
@@ -207,6 +231,7 @@ export const DUCKDB: ReadySourceType = {
  */
 export const ENGINE_TYPES: Record<Engine, ReadySourceType> = {
   mysql: MYSQL,
+  postgresql: POSTGRESQL,
   sqlite: SQLITE,
   duckdb: DUCKDB,
 }
@@ -222,13 +247,7 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
     ready: true,
     types: [
       MYSQL,
-      {
-        key: 'postgresql',
-        label: 'PostgreSQL',
-        description: 'Serveur PostgreSQL.',
-        icon: Server,
-        ready: false,
-      },
+      POSTGRESQL,
       {
         key: 'clickhouse',
         label: 'ClickHouse',

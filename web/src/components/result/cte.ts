@@ -52,7 +52,7 @@
  * when needed (`quoteIfNeeded`).
  */
 
-import { FLAVORS } from '@/api/flavors'
+import { type CteSyntax, FLAVORS } from '@/api/flavors'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Flavor } from '@/api/generated/Flavor'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
@@ -204,6 +204,21 @@ function hexLiteral(bytes: Uint8Array): string {
 }
 
 /**
+ * Syntax of the CTE of a flavor.
+ *
+ * @param flavor Flavor written.
+ * @throws Error for a flavor whose CTE the interface does not write
+ *     (`CTE_FLAVORS`): never asked, as the menus offer only the others.
+ */
+function cteSyntax(flavor: Flavor): CteSyntax {
+  const syntax = FLAVORS[flavor].cte
+  if (syntax === null) {
+    throw new Error(`No CTE for the flavor ${flavor}`)
+  }
+  return syntax
+}
+
+/**
  * Literal of a `BIT` cell in a flavor: a bit value (`b'101'`), a string
  * cast to `BIT`, which keeps the width of the type
  * (`CAST('00000101' AS BIT)`, DuckDB), or the bytes in hexadecimal
@@ -213,7 +228,7 @@ function hexLiteral(bytes: Uint8Array): string {
  * @param options How the literal is written.
  */
 function bitsLiteral(cell: string, options: LiteralOptions): string {
-  const syntax = FLAVORS[options.flavor].cte
+  const syntax = cteSyntax(options.flavor)
   if (syntax.binaryStrings) {
     return bitLiteral(cell)
   }
@@ -232,7 +247,7 @@ function bitsLiteral(cell: string, options: LiteralOptions): string {
  */
 function temporalLiteral(keyword: string, cell: string, options: LiteralOptions): string {
   const string = cteString(cell, options.backslashEscapes)
-  const syntax = FLAVORS[options.flavor].cte
+  const syntax = cteSyntax(options.flavor)
   if (!syntax.typedTemporals || (syntax.zeroDatesAsStrings && ZERO_IN_DATE.test(cell))) {
     return string
   }
@@ -277,10 +292,10 @@ export function cteLiteral(
     case 'time':
       return temporalLiteral('TIME', cell, options)
     case 'json':
-      return FLAVORS[options.flavor].cte.castsJson ? `CAST(${string} AS JSON)` : string
+      return cteSyntax(options.flavor).castsJson ? `CAST(${string} AS JSON)` : string
     case 'binary':
     case 'geometry':
-      return HEX_BYTES.test(cell) || !FLAVORS[options.flavor].cte.binaryStrings
+      return HEX_BYTES.test(cell) || !cteSyntax(options.flavor).binaryStrings
         ? hexLiteral(cellBytes(cell))
         : `_binary${string}`
     case 'bit':
@@ -288,7 +303,7 @@ export function cteLiteral(
     case 'list':
     case 'struct':
     case 'map':
-      return FLAVORS[options.flavor].cte.castsNested && typeName
+      return cteSyntax(options.flavor).castsNested && typeName
         ? `CAST(${string} AS ${typeName})`
         : string
     default:
@@ -322,7 +337,7 @@ export async function cteText(
     .join(', ')
   const families = frame.fields.map((field) => types[field]?.family)
   const typeNames = frame.fields.map((field) => types[field]?.name)
-  const row = FLAVORS[options.flavor].cte.rowConstructor ? 'ROW ' : ''
+  const row = cteSyntax(options.flavor).rowConstructor ? 'ROW ' : ''
   const last = frame.rows.length - 1
   const lines = await writeByChunks(frame.rows.length, (index) => {
     const values = families.map((family, column) =>

@@ -20,6 +20,7 @@ function connection(
 ): ConnectionSummary {
   const capabilities = {
     mysql: MYSQL_CAPABILITIES,
+    postgresql: { ...MYSQL_CAPABILITIES, namespace_levels: ['database', 'schema'] },
     sqlite: { ...MYSQL_CAPABILITIES, switch_namespace: false, namespace_levels: ['schema'] },
     duckdb: { ...MYSQL_CAPABILITIES, namespace_levels: ['catalog', 'schema'] },
   }[engine] as ConnectionSummary['capabilities']

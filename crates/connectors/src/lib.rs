@@ -2,8 +2,8 @@
 //!
 //! One module per family of engines, each with its native driver (see
 //! `docs/V1.md`, section 3.2). For now: MySQL and MariaDB (`mysql`),
-//! SQLite (`sqlite`) and DuckDB (`duckdb`, its library compiled in with the
-//! feature of the same name). What every
+//! PostgreSQL (`postgresql`), SQLite (`sqlite`) and DuckDB (`duckdb`, its
+//! library compiled in with the feature of the same name). What every
 //! engine gives takes a neutral form, that each connector fills: the
 //! flavor of its source (`flavor`), the columns and cells of a result
 //! (`columns`), the outcome of a statement (`outcome`), its failures
@@ -29,6 +29,7 @@ pub mod location;
 pub mod mysql;
 mod number_text;
 pub mod outcome;
+pub mod postgresql;
 mod quoting;
 mod secret_mask;
 pub mod server;

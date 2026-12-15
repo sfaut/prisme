@@ -625,9 +625,15 @@ type Folder =
 
 /**
  * Folder of a namespace that receives each kind of object: a new kind of an
- * engine gets its folder here, which the compiler asks for.
+ * engine gets its folder here, which the compiler asks for; `null` for a
+ * kind the navigator does not show yet. The kinds of PostgreSQL go to the
+ * nearest folder until its own folders (`docs/ROADMAP-POSTGRESQL.md`, step
+ * 6): partitioned and foreign tables with the tables, materialized views
+ * with the views, aggregate and window functions with the functions; the
+ * objects of the server, of a database, and the others of a schema are not
+ * shown.
  */
-const FOLDER_OF: Record<ObjectKind, Folder> = {
+const FOLDER_OF: Record<ObjectKind, Folder | null> = {
   table: 'tables',
   view: 'views',
   system_table: 'views',
@@ -638,6 +644,33 @@ const FOLDER_OF: Record<ObjectKind, Folder> = {
   macro: 'macros',
   table_macro: 'macros',
   type: 'types',
+  database: null,
+  role: null,
+  tablespace: null,
+  extension: null,
+  event_trigger: null,
+  publication: null,
+  subscription: null,
+  foreign_data_wrapper: null,
+  foreign_server: null,
+  user_mapping: null,
+  language: null,
+  cast: null,
+  partitioned_table: 'tables',
+  materialized_view: 'views',
+  foreign_table: 'tables',
+  aggregate: 'functions',
+  window_function: 'functions',
+  collation: null,
+  operator: null,
+  operator_class: null,
+  operator_family: null,
+  statistics: null,
+  text_search_configuration: null,
+  text_search_dictionary: null,
+  text_search_parser: null,
+  text_search_template: null,
+  conversion: null,
 }
 
 /**

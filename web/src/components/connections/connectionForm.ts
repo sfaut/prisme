@@ -29,6 +29,7 @@ import type { Scheme } from '@/api/generated/Scheme'
  */
 export const ENGINE_FAMILIES: Record<Engine, NewSettings['family']> = {
   mysql: 'server',
+  postgresql: 'server',
   sqlite: 'files',
   duckdb: 'files',
 }
