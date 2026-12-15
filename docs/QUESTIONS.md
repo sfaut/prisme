@@ -6,7 +6,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 1. **Starting idea**: a client that connects to several sources (SQL servers, CSV files), formats the data like a MySQL client, with a source-agnostic dialect.
 2. **Problem to solve**: performance. DuckDB joins several sources poorly. An engine is needed that analyses the query, fetches the data optimally from each source, then assembles.
-3. **First technical direction**: zero dependencies, everything in PHP (PHP 8.5, Vue 3, MySQL 8, DuckDB, Git).
+3. **First technical direction**: zero dependencies, with Vue 3, MySQL 8, DuckDB and Git.
 4. **Extensions**: neutral dialect on an ANSI base, other input languages (pipe syntax, PRQL), materialisation of results in a workspace, writes, roles, nested values, Date's theory and Tutorial D, NULL, CSV.
 5. **Name**: Prisme (see section 4).
 6. **Refocusing of the v1**: a multi-database client as a notebook, each query to a single database, with translation between dialects. The federated engine comes after.
@@ -47,7 +47,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 | Idea | Status | Reason |
 |---|---|---|
-| Pure PHP, zero dependencies for the whole engine | Dropped | Parsing is fast in PHP, but PHP arrays are memory-hungry, local joins are slow, and there is no native DuckDB driver. Rust is the target. Note: the parser, the optimiser and the orchestration were deemed feasible in PHP, and I/O parallelism possible (`MYSQLI_ASYNC`, `proc_open`). |
+| Zero dependencies for the whole engine, in the language first considered | Dropped | The parser, the optimiser and the orchestration were feasible in it, and I/O parallelism possible, but its arrays are memory-hungry, its local joins slow, and it has no native DuckDB driver. Rust is the target. |
 | Python + FastAPI + SQLGlot for the v1 | Dropped | Faster to deliver (SQLGlot translates between dialects), but a single language, Rust, was preferred. SQLGlot remains the design reference of the transpiler. |
 | Go | Dropped | Good for long sessions, but a fragmented parser ecosystem and nothing equivalent to DataFusion for the federated engine. |
 | Frontend without a build (JavaScript + JSDoc + `@ts-check`, Vue as a copied file) | Dropped | Types and "the industry way" matter. Browsers: no native TypeScript (TC39 type annotations at stage 1). Without a build, templates are not typed and almost no interface library fits. |
