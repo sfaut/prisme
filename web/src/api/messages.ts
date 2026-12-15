@@ -309,7 +309,7 @@ export function describe(detail: ErrorDetail): string {
     case 'unreadable_connection_url':
       return `Ce texte n’est pas une URL de connexion (${detail.reason}).`
     case 'unknown_url_scheme':
-      return `Aucun moteur ne lit les URL « ${detail.scheme}:// » : PostgreSQL lit postgresql:// et postgres://, MySQL et MariaDB mysql:// et mariadb://.`
+      return `Aucun moteur ne lit les URL « ${detail.scheme}:// » : PostgreSQL lit postgresql://, MySQL et MariaDB mysql:// et mariadb://.`
     case 'database_change_in_transaction':
       return 'Changement de base refusé : une transaction est ouverte. La valider ou l’annuler d’abord.'
     case 'name_bytes':

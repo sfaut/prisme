@@ -153,7 +153,7 @@ mod tests {
 
     #[test]
     fn takes_the_default_port_and_mode_of_the_engine() {
-        let url = read("postgres://[::1]").unwrap();
+        let url = read("postgresql://[::1]").unwrap();
         assert_eq!(
             (url.host.as_str(), url.port, url.tls_mode),
             ("::1", 5432, TlsMode::Prefer)
@@ -169,6 +169,11 @@ mod tests {
             (Engine::Mysql, 3306, TlsMode::Require, "shop")
         );
         assert_eq!(read("mariadb://h").unwrap().engine, Engine::Mysql);
+        // The short scheme of libpq is not read: the full name of the engine only.
+        assert_eq!(
+            read("postgres://h").unwrap_err(),
+            UrlError::UnknownScheme("postgres".to_string())
+        );
     }
 
     #[test]
