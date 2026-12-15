@@ -1,7 +1,7 @@
 //! Prisme's connectors: access to each target database engine.
 //!
 //! One module per family of engines, each with its native driver (see
-//! `docs/V1.md`, section 3.2). For now: MySQL and MariaDB (`mysql`),
+//! `docs/DEPENDENCIES.md`). For now: MySQL and MariaDB (`mysql`),
 //! PostgreSQL (`postgresql`), SQLite (`sqlite`) and DuckDB (`duckdb`, its
 //! library compiled in with the feature of the same name). What every
 //! engine gives takes a neutral form, that each connector fills: the

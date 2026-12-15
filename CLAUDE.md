@@ -22,6 +22,7 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
 - `docs/ROADMAP-PIVOTER.md`, `docs/ROADMAP-SQLITE.md`, `docs/ROADMAP-DUCKDB.md`, `docs/ROADMAP-POSTGRESQL.md`: plans of the work on the Pivoteur, SQLite, DuckDB and PostgreSQL, their decisions and their steps, ticked as they are done. Every new plan of implementation goes into a file `docs/ROADMAP-<SUBJECT>.md` of the same form.
 - `docs/upstream/`: drafts of tickets for the dependencies, posted by the maintainer.
+- `docs/DEPENDENCIES.md`: dependencies of the crates and of the interface: role of each one, features, options set aside, pinned versions.
 - `docs/DROPPED-DEPENDENCIES.md`: dependencies dropped, as a record of experience: what each one served, why it left, what replaced it, what was lost and what it taught.
 - `docs/DEVELOPER.md`: developer guide (build, tests, API, CI, releases). `README.md` is for the end user.
 
@@ -51,7 +52,7 @@ This file is short. Detailed decisions are in `docs/`:
 - **Delivery**: a single executable, with `web/dist` embedded by `rust-embed`. No external service at runtime. npm and Cargo dependencies are accepted for development.
 - **Tests**: the development servers of `compose.yaml` (Docker) for MySQL, MariaDB and PostgreSQL, SQLite and DuckDB in memory.
 
-Each Rust crate is presented in section 3.2 of `docs/V1.md` (role, PHP equivalent, stage). Any dependency added to a `Cargo.toml` is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
+Each Rust crate is presented in `docs/DEPENDENCIES.md` (role, PHP equivalent, stage, features, constraint of version). Any dependency added to a `Cargo.toml` is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
 
 ## Repository layout
 
