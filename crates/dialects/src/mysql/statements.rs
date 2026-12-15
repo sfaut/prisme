@@ -4,7 +4,10 @@
 //! (`CREATE TRIGGER`), the statements on accounts and privileges
 //! (`CREATE USER`, `ALTER USER`, `RENAME USER`, `SET PASSWORD`, `GRANT`...)
 //! and on servers (`CREATE SERVER`...), only recognised by their first
-//! words, the options of a database
+//! words, `LOAD DATA` and `LOAD XML`, the settings kept by the server
+//! (`SET PERSIST`, `SET PERSIST_ONLY`, `RESET PERSIST`), a query whose
+//! `INTO` names a file (`INTO OUTFILE`, `INTO DUMPFILE`) or follows its
+//! `FROM` (`SELECT a FROM t INTO @v`), the options of a database
 //! (`ALTER {DATABASE | SCHEMA}`), the operations of
 //! `ALTER TABLE` on an existing index (`ALTER INDEX i VISIBLE`, MariaDB's
 //! `IGNORED`, `RENAME KEY i TO j`, `DROP KEY i`) and its table options
@@ -36,15 +39,16 @@
 //!
 //! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
 
-use sqlparser::ast::{ObjectName, TransactionAccessMode, TransactionMode};
+use sqlparser::ast::{ObjectName, Query, TransactionAccessMode, TransactionMode};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 
-use crate::Dialect;
+use crate::mysql::parser::MySqlParserDialect;
 use crate::mysql::table_options::parse_table_options;
 use crate::words::{
     expect_end, expect_word, expect_words, expected, parse_word, parse_words, skip_to_end, word_is,
 };
+use crate::{Dialect, DialectOptions};
 
 /// Time units of an event's `EVERY` (simple and compound, as in `INTERVAL`).
 const TIME_UNITS: [&str; 20] = [
@@ -117,6 +121,29 @@ pub(crate) enum MySqlStatement {
     AlterServer,
     /// `DROP SERVER`.
     DropServer,
+    /// `LOAD {DATA | XML} [LOCAL] INFILE 'file' [REPLACE | IGNORE] INTO
+    /// TABLE name ...`: rows read from a file, of the server or, with
+    /// `LOCAL`, of the client.
+    LoadData {
+        /// Table the rows go into.
+        table: ObjectName,
+        /// `REPLACE`: the rows of the same key are deleted first.
+        replace: bool,
+        /// `LOCAL`: the client sends the file.
+        local: bool,
+    },
+    /// `SET PERSIST`, `SET PERSIST_ONLY`, `RESET PERSIST`: settings of the
+    /// server kept in its file, for every session and after a restart.
+    PersistSetting,
+    /// A query with `INTO`, which returns no rows: `INTO OUTFILE 'file'`
+    /// and `INTO DUMPFILE 'file'` write a file on the server, `INTO @v, ...`
+    /// sets variables.
+    SelectInto {
+        /// The query, without its `INTO`.
+        query: Box<Query>,
+        /// A file is written (`OUTFILE`, `DUMPFILE`).
+        file: bool,
+    },
     /// `ALTER {DATABASE | SCHEMA} [name] option ...`: the character set, the
     /// collation, the encryption, the read-only state or the comment of a
     /// database, the current one when it names none.
@@ -345,6 +372,179 @@ pub(crate) fn parse_administration(
             .clone()
     };
     Some(skip_to_end(parser).map(|_| statement))
+}
+
+/// Recognises `SET PERSIST`, `SET PERSIST_ONLY` or `RESET PERSIST` at the
+/// position of the parser, up to its end. Called after `sqlparser` failed:
+/// `None` (nothing consumed) if the statement is none of them.
+pub(crate) fn parse_persist(parser: &mut Parser) -> Option<Result<MySqlStatement, ParserError>> {
+    let persist = word_is(parser, 1, "PERSIST") || word_is(parser, 1, "PERSIST_ONLY");
+    if !(persist && (word_is(parser, 0, "SET") || word_is(parser, 0, "RESET"))) {
+        return None;
+    }
+    Some(skip_to_end(parser).map(|_| MySqlStatement::PersistSetting))
+}
+
+/// Parses a `LOAD DATA` or a `LOAD XML` at the position of the parser: its
+/// header up to the table, the rest (options, columns, `SET`) skipped, the
+/// server checking it. `None` (nothing consumed) for another statement.
+pub(crate) fn parse_load_data(parser: &mut Parser) -> Option<Result<MySqlStatement, ParserError>> {
+    if !(word_is(parser, 0, "LOAD") && (word_is(parser, 1, "DATA") || word_is(parser, 1, "XML"))) {
+        return None;
+    }
+    Some(load_data(parser))
+}
+
+/// `LOAD {DATA | XML} [LOW_PRIORITY | CONCURRENT] [LOCAL] INFILE 'file'
+/// [REPLACE | IGNORE] INTO TABLE name ...`.
+fn load_data(parser: &mut Parser) -> Result<MySqlStatement, ParserError> {
+    parser.advance_token();
+    parser.advance_token();
+    let _ = parse_word(parser, "LOW_PRIORITY") || parse_word(parser, "CONCURRENT");
+    let local = parse_word(parser, "LOCAL");
+    expect_word(parser, "INFILE")?;
+    parser.parse_literal_string()?;
+    let replace = parse_word(parser, "REPLACE");
+    if !replace {
+        parse_word(parser, "IGNORE");
+    }
+    expect_words(parser, &["INTO", "TABLE"])?;
+    let table = parser.parse_object_name(false)?;
+    skip_to_end(parser)?;
+    Ok(MySqlStatement::LoadData {
+        table,
+        replace,
+        local,
+    })
+}
+
+/// Words of the options of `INTO OUTFILE`: `CHARACTER SET`, `FIELDS` (or
+/// `COLUMNS`) `TERMINATED BY`, `[OPTIONALLY] ENCLOSED BY`, `ESCAPED BY`,
+/// `LINES STARTING BY`, `TERMINATED BY`.
+const OUTFILE_WORDS: [&str; 12] = [
+    "CHARACTER",
+    "CHARSET",
+    "SET",
+    "FIELDS",
+    "COLUMNS",
+    "TERMINATED",
+    "OPTIONALLY",
+    "ENCLOSED",
+    "ESCAPED",
+    "BY",
+    "LINES",
+    "STARTING",
+];
+
+/// Parses a query with an `INTO` that `sqlparser` does not read: one that
+/// names a file, or that follows the `FROM`. The `INTO` is taken out of its
+/// tokens, and the rest parsed as a query. Called after `sqlparser` failed:
+/// `None` (nothing consumed) if the statement is no query with an `INTO`
+/// outside parentheses.
+pub(crate) fn parse_select_into(
+    parser: &mut Parser,
+) -> Option<Result<MySqlStatement, ParserError>> {
+    let starts_query = ["SELECT", "WITH", "VALUES", "TABLE"]
+        .iter()
+        .any(|word| word_is(parser, 0, word))
+        || parser.peek_token_ref().token == Token::LParen;
+    if !starts_query {
+        return None;
+    }
+    let (tokens, file) = parser
+        .try_parse(|parser| {
+            let tokens = statement_tokens(parser);
+            without_into(tokens).ok_or_else(|| ParserError::ParserError("no INTO".to_string()))
+        })
+        .ok()?;
+    let dialect = MySqlParserDialect::new(DialectOptions::default());
+    let mut query = Parser::new(&dialect).with_tokens_with_locations(tokens);
+    Some(query.parse_query().and_then(|query_tree| {
+        expect_end(&query)?;
+        Ok(MySqlStatement::SelectInto {
+            query: query_tree,
+            file,
+        })
+    }))
+}
+
+/// Takes the tokens of the statement, up to its `;` outside parentheses.
+fn statement_tokens(parser: &mut Parser) -> Vec<TokenWithSpan> {
+    let mut depth = 0usize;
+    let mut tokens = Vec::new();
+    loop {
+        match &parser.peek_token_ref().token {
+            Token::EOF => break,
+            Token::SemiColon if depth == 0 => break,
+            Token::LParen => depth += 1,
+            Token::RParen => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        tokens.push(parser.next_token());
+    }
+    tokens
+}
+
+/// The tokens without their `INTO` outside parentheses, and whether it
+/// names a file; `None` without such an `INTO`, or with an `INTO` of no
+/// known form.
+fn without_into(tokens: Vec<TokenWithSpan>) -> Option<(Vec<TokenWithSpan>, bool)> {
+    let is = |n: usize, word: &str| {
+        matches!(tokens.get(n).map(|token| &token.token),
+            Some(Token::Word(w)) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case(word))
+    };
+    let mut depth = 0usize;
+    let start = tokens.iter().enumerate().position(|(n, token)| {
+        match token.token {
+            Token::LParen => depth += 1,
+            Token::RParen => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && is(n, "INTO")
+    })?;
+    let is_string = |n: usize| {
+        matches!(
+            tokens.get(n).map(|token| &token.token),
+            Some(Token::SingleQuotedString(_) | Token::DoubleQuotedString(_))
+        )
+    };
+    let (end, file) = if is(start + 1, "OUTFILE") && is_string(start + 2) {
+        let mut end = start + 3;
+        while let Some(token) = tokens.get(end) {
+            let value = matches!(&token.token, Token::Word(_)) || is_string(end);
+            let after_by =
+                end > 0 && (is(end - 1, "BY") || is(end - 1, "SET") || is(end - 1, "CHARSET"));
+            if OUTFILE_WORDS.iter().any(|word| is(end, word)) || (after_by && value) {
+                end += 1;
+            } else {
+                break;
+            }
+        }
+        (end, true)
+    } else if is(start + 1, "DUMPFILE") && is_string(start + 2) {
+        (start + 3, true)
+    } else {
+        // Variables: `@v`, or a local variable of a routine.
+        let mut end = start + 1;
+        loop {
+            let variable = matches!(
+                tokens.get(end).map(|token| &token.token),
+                Some(Token::Word(_))
+            );
+            if !variable || is(end, "OUTFILE") || is(end, "DUMPFILE") {
+                return None;
+            }
+            end += 1;
+            if tokens.get(end).map(|token| &token.token) != Some(&Token::Comma) {
+                break;
+            }
+            end += 1;
+        }
+        (end, false)
+    };
+    let mut tokens = tokens;
+    tokens.drain(start..end);
+    Some((tokens, file))
 }
 
 /// Verbs of the XA statements, after `XA`.
@@ -864,6 +1064,7 @@ mod tests {
             | MySqlStatement::AlterEvent { name }
             | MySqlStatement::DropEvent { name }
             | MySqlStatement::CreateTrigger { name }
+            | MySqlStatement::LoadData { table: name, .. }
             | MySqlStatement::AlterTable { name }
             | MySqlStatement::AlterDatabase { name: Some(name) } => name.to_string(),
             MySqlStatement::AlterDatabase { name: None } => String::new(),
@@ -877,6 +1078,8 @@ mod tests {
             | MySqlStatement::CreateServer
             | MySqlStatement::AlterServer
             | MySqlStatement::DropServer
+            | MySqlStatement::PersistSetting
+            | MySqlStatement::SelectInto { .. }
             | MySqlStatement::Xa => panic!("a statement without a name: {statement:?}"),
         }
     }

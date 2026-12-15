@@ -454,7 +454,11 @@ pub(crate) fn shared_need(
                 write_kinds(statement, dialect, temporary).map_or(Need::Forbidden, Need::Write)
             }
         }
-        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => Need::Forbidden,
+        // The default of the sessions that open later, on the whole server.
+        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
+            Need::Write(vec![WriteKind::ServerSettings])
+        }
+        Parsed::MySql(MySqlStatement::SelectInto { file: false, .. }) => Need::Setting,
         Parsed::MySql(
             MySqlStatement::SetTransaction { read_write, .. }
             | MySqlStatement::StartTransaction { read_write },
@@ -465,8 +469,9 @@ pub(crate) fn shared_need(
             Need::Transaction { read_write: false }
         }
         Parsed::MySql(MySqlStatement::Xa) => Need::Xa,
-        Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
-            .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
+        Parsed::MySql(statement) => {
+            mysql_write_kinds(statement, temporary).map_or(Need::Forbidden, Need::Write)
+        }
         Parsed::Sqlite(statement) => sqlite_need(statement),
         // Classified by `duckdb/classify.rs` and `postgresql/classify.rs`,
         // through `DialectRules::need`.
@@ -803,19 +808,33 @@ fn write_kinds(
         | Statement::GrantRole(_)
         | Statement::RevokeRole(_) => vec![Grant],
         Statement::CreateServer(_) => vec![CreateServer],
+        // `SET GLOBAL`, `SET @@global.x`, `SET @@persist.x`: the settings of
+        // the server, for every session.
+        Statement::Set(set) if is_global(set) => vec![ServerSettings],
         _ => return None,
     };
     Some(kinds)
 }
 
-/// Kind of a write that `sqlparser` does not parse, `None` for a statement
+/// Kinds of a write that `sqlparser` does not parse, `None` for a statement
 /// that writes nothing (a control of the transaction); `temporary` tells the
 /// temporary tables of the connection.
-fn mysql_write_kind(
+fn mysql_write_kinds(
     statement: &MySqlStatement,
     temporary: &dyn Fn(&TableName) -> bool,
-) -> Option<WriteKind> {
-    Some(match statement {
+) -> Option<Vec<WriteKind>> {
+    match statement {
+        // The driver reads no file of the client: asked for one, it closes
+        // the session (measured on MariaDB 12.3.3, whose `local_infile` is
+        // on by default; `docs/SQL-COMPARISON.md`, section 3.22).
+        MySqlStatement::LoadData { local: true, .. } => return None,
+        // The rows of the same key are deleted first.
+        MySqlStatement::LoadData { replace: true, .. } => {
+            return Some(vec![WriteKind::Insert, WriteKind::Delete]);
+        }
+        _ => {}
+    }
+    Some(vec![match statement {
         MySqlStatement::CreateProcedure { .. } => WriteKind::CreateProcedure,
         MySqlStatement::CreateFunction { .. } => WriteKind::CreateFunction,
         MySqlStatement::CreateEvent { .. } => WriteKind::CreateEvent,
@@ -830,6 +849,9 @@ fn mysql_write_kind(
         MySqlStatement::CreateServer => WriteKind::CreateServer,
         MySqlStatement::AlterServer => WriteKind::AlterServer,
         MySqlStatement::DropServer => WriteKind::DropServer,
+        MySqlStatement::LoadData { .. } => WriteKind::Insert,
+        MySqlStatement::PersistSetting => WriteKind::ServerSettings,
+        MySqlStatement::SelectInto { file: true, .. } => WriteKind::FileWrite,
         MySqlStatement::AlterTable { name } => on(
             all_temporary([name], temporary),
             WriteKind::AlterTable,
@@ -838,8 +860,9 @@ fn mysql_write_kind(
         MySqlStatement::SetTransaction { .. }
         | MySqlStatement::StartTransaction { .. }
         | MySqlStatement::EndTransaction { .. }
+        | MySqlStatement::SelectInto { file: false, .. }
         | MySqlStatement::Xa => return None,
-    })
+    }])
 }
 
 /// Does the text `sql` end a transaction with `COMMIT` or `ROLLBACK` (not
@@ -1294,18 +1317,87 @@ mod tests {
     }
 
     #[test]
-    fn forbids_the_writes_without_a_switch() {
+    fn asks_the_switches_of_the_files_and_settings_of_the_server() {
+        use WriteKind::*;
+        for (sql, kinds) in [
+            ("SET GLOBAL max_connections = 10", &[ServerSettings][..]),
+            ("SET @@global.sql_mode = ''", &[ServerSettings]),
+            ("SET @@GLOBAL.max_connections = 10", &[ServerSettings]),
+            ("SET @@persist.max_connections = 10", &[ServerSettings]),
+            (
+                "SET GLOBAL max_connections = 10, SESSION sql_mode = ''",
+                &[ServerSettings],
+            ),
+            ("SET GLOBAL TRANSACTION READ WRITE", &[ServerSettings]),
+            (
+                "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
+                &[ServerSettings],
+            ),
+            ("SET GLOBAL autocommit = 0", &[ServerSettings]),
+            ("SET PERSIST max_connections = 10", &[ServerSettings]),
+            ("SET PERSIST_ONLY max_connections = 10", &[ServerSettings]),
+            ("RESET PERSIST max_connections", &[ServerSettings]),
+            (
+                "DELETE FROM t; SET GLOBAL max_connections = 10",
+                &[Delete, ServerSettings],
+            ),
+            ("LOAD DATA INFILE 'f.csv' INTO TABLE t", &[Insert]),
+            (
+                "LOAD DATA LOW_PRIORITY INFILE 'f.csv' IGNORE INTO TABLE db.t FIELDS TERMINATED BY ',' IGNORE 1 LINES (a, @b) SET c = @b * 2",
+                &[Insert],
+            ),
+            (
+                "LOAD DATA INFILE 'f.csv' REPLACE INTO TABLE t",
+                &[Insert, Delete],
+            ),
+            (
+                "LOAD XML INFILE 'f.xml' INTO TABLE t ROWS IDENTIFIED BY '<row>'",
+                &[Insert],
+            ),
+            ("SELECT * INTO OUTFILE '/tmp/t.csv' FROM t", &[FileWrite]),
+            (
+                "SELECT a, b FROM t WHERE a > 0 INTO OUTFILE '/tmp/t.csv' CHARACTER SET utf8mb4 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"' LINES TERMINATED BY '\\n'",
+                &[FileWrite],
+            ),
+            (
+                "SELECT * FROM t INTO OUTFILE '/tmp/t.csv' FOR UPDATE",
+                &[FileWrite],
+            ),
+            (
+                "SELECT a INTO DUMPFILE '/tmp/a.bin' FROM t LIMIT 1",
+                &[FileWrite],
+            ),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.iter().copied().collect()),
+                "query: {sql}"
+            );
+        }
+        // The file of the client, which the driver does not send.
         for sql in [
-            "SET GLOBAL max_connections = 10",
-            "SET @@global.sql_mode = ''",
-            "SET GLOBAL TRANSACTION READ WRITE",
-            "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
-            "SET GLOBAL autocommit = 0",
-            "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; SET GLOBAL max_connections = 10",
-            "COMMIT; SET GLOBAL max_connections = 10",
+            "LOAD DATA LOCAL INFILE 'f.csv' INTO TABLE t",
+            "LOAD XML LOCAL INFILE 'f.xml' REPLACE INTO TABLE t",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
+        }
+        // INTO variables: a setting of the session, where it is written.
+        for sql in [
+            "SELECT a INTO @v FROM t",
+            "SELECT a, b INTO @v, @w FROM t WHERE a = 1",
+            "SELECT a FROM t WHERE a = 1 INTO @v",
+            "SELECT COUNT(*) FROM t INTO @n FOR UPDATE",
+            "SELECT COUNT(*) FROM t FOR UPDATE INTO @n",
+            "SELECT * INTO t2 FROM t",
+        ] {
+            assert_eq!(kind(sql), StatementKind::Setting, "query: {sql}");
+        }
+        // A query with an INTO of no known form is not understood.
+        for sql in [
+            "SELECT a FROM t INTO OUTFILE",
+            "SELECT a FROM t INTO OUTFILE '/tmp/t' WHERE a = 1 junk",
+        ] {
+            assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
         }
         // A procedure called needs the switch CALL (`docs/ROADMAP-DUCKDB.md`,
         // decision 28).
@@ -1317,14 +1409,6 @@ mod tests {
             kind("DELETE FROM t; CALL p()"),
             StatementKind::Write([WriteKind::Delete, WriteKind::Call].into())
         );
-        // Refused too, as `sqlparser` does not parse their MySQL syntax.
-        for sql in [
-            "LOAD DATA INFILE 'f.csv' INTO TABLE t",
-            "SET PERSIST max_connections = 10",
-            "SELECT * INTO OUTFILE '/tmp/t.csv' FROM t",
-        ] {
-            assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
-        }
     }
 
     #[test]

@@ -55,11 +55,11 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   drop_tablespace: 'DROP TABLESPACE',
   attach: 'ATTACH / DETACH',
   maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
-  file_write: 'COPY … TO, EXPORT DATABASE',
+  file_write: 'COPY … TO, EXPORT DATABASE, SELECT … INTO OUTFILE',
   extensions: 'INSTALL, UPDATE EXTENSIONS',
   persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
   security_settings: 'SET / RESET des réglages de sécurité',
-  server_settings: 'ALTER SYSTEM',
+  server_settings: 'SET GLOBAL, ALTER SYSTEM',
 }
 
 /**
@@ -74,7 +74,7 @@ export const READ_ONLY_KINDS: readonly WriteKind[] = ['attach']
  */
 export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   insert:
-    'Tables temporaires comprises. Avec DELETE : REPLACE, INSERT OR REPLACE. Avec UPDATE : INSERT … ON DUPLICATE KEY UPDATE, INSERT … ON CONFLICT DO UPDATE.',
+    'Tables temporaires comprises. Aussi COPY … FROM (DuckDB, PostgreSQL), LOAD DATA et LOAD XML (MySQL, MariaDB). Avec DELETE : REPLACE, INSERT OR REPLACE. Avec UPDATE : INSERT … ON DUPLICATE KEY UPDATE, INSERT … ON CONFLICT DO UPDATE.',
   update:
     'Sur une table ou plusieurs (jointure), tables temporaires comprises. Avec DELETE : UPDATE OR REPLACE.',
   delete:
@@ -107,12 +107,14 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
     "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
   drop_server:
     "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
-  server_settings: 'Réglages du serveur pour toutes les sessions, gardés à son redémarrage',
+  server_settings:
+    "Réglages du serveur, pour toutes ses sessions : SET GLOBAL, SET PERSIST, RESET PERSIST (MySQL, MariaDB), SET GLOBAL et RESET GLOBAL de l'instance (DuckDB), ALTER SYSTEM (PostgreSQL)",
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
     'Aussi les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
-  file_write: 'Dans les dossiers autorisés de la connexion',
+  file_write:
+    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE)',
   extensions:
     "Depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
   persistent_secrets:
@@ -266,7 +268,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     label: 'Réglages',
     kinds: [
       { kind: 'security_settings', verb: 'SET' },
-      { kind: 'server_settings', verb: 'ALTER SYSTEM' },
+      { kind: 'server_settings', verb: 'GLOBAL' },
     ],
   },
 ]

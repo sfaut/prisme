@@ -160,6 +160,7 @@ pub(crate) fn capabilities() -> Capabilities {
             Extensions,
             PersistentSecrets,
             SecuritySettings,
+            ServerSettings,
         ],
         notices: false,
         rows_estimate: true,

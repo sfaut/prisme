@@ -481,6 +481,19 @@ What the metadata of a result tell of a byte string, a bit field and a text of a
 
 A byte string is told by its collation, 63, and not by the flag `BINARY`, which the server also sets on a text of a binary collation (`_bin`). A bit field has collation 63 too, and its own type code; its length is its number of bits. Under `character_set_results = binary`, every text comes as a byte string, and the client cannot tell them apart. The connector writes a byte string in hexadecimal and a bit field in binary digits at its width, checked on the six servers by the test `writes_bytes_and_bits_alike` of the contract suite (`crates/connectors/tests/integration/contract/suite.rs`).
 
+### 3.22 Files of `LOAD DATA` and `SELECT ... INTO`
+
+Measured on 2026-12-15 through `mysql_async` 0.37.1, without a handler of local files (`OptsBuilder::local_infile_handler`), on MariaDB 12.3.3 and MySQL 9.7.4 (`mariadb-lts` and `mysql-lts` of `compose.yaml`), root account:
+
+| | MariaDB 12.3.3 | MySQL 9.7.4 |
+|---|---|---|
+| `local_infile` | `ON` | `OFF` |
+| `secure_file_priv` | empty (every folder the server reaches) | `/var/lib/mysql-files/` |
+| `LOAD DATA LOCAL INFILE 'C:/nope.csv' INTO TABLE t` | the server asks the client for the file; the driver fails (`LocalInfile(NoHandler)`) and the connection is closed: the next query gets `ConnectionClosed` | 3948 "Loading local data is disabled; this must be enabled on both the client and server sides"; the session goes on |
+| `LOAD DATA INFILE '/nope.csv' INTO TABLE t` (a file of the server) | 13 "Can't get stat of '/nope.csv' (Errcode: 2 "No such file or directory")" | 1290 "The MySQL server is running with the --secure-file-priv option so it cannot execute this statement" |
+
+`SELECT ... INTO OUTFILE 'file'` and `INTO DUMPFILE 'file'` write a new file of the server, with the privilege `FILE`, in the folder `secure_file_priv` names when it is not empty; `INTO @v` sets variables of the session. One `INTO` per query, before the `FROM`, before a locking clause (deprecated) or at the end of the query, after it ([SELECT ... INTO](https://dev.mysql.com/doc/refman/8.4/en/select-into.html), read on 2026-12-15).
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |

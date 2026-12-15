@@ -472,6 +472,22 @@ mod tests {
     }
 
     #[test]
+    fn leaves_the_queries_into_a_file_or_variables_whole() {
+        // A limit would cut the file written, or change the row read.
+        for sql in [
+            "SELECT * INTO OUTFILE '/tmp/t.csv' FROM t",
+            "SELECT * FROM t INTO OUTFILE '/tmp/t.csv' FIELDS TERMINATED BY ','",
+            "SELECT a INTO DUMPFILE '/tmp/a.bin' FROM t",
+            "SELECT a INTO @v FROM t",
+            "SELECT a FROM t INTO @v",
+        ] {
+            let limited = apply_default_limit(sql, Dialect::MySql, 2).unwrap();
+            assert_eq!(limited.outcome, LimitOutcome::NotApplicable, "query: {sql}");
+            assert_eq!(limited.sql, sql);
+        }
+    }
+
+    #[test]
     fn limits_the_queries_of_duckdb() {
         let limit = |sql| apply_default_limit(sql, Dialect::Duckdb, 2).unwrap();
         for (sql, limited) in [
