@@ -16,7 +16,7 @@ use crate::error_detail::ErrorDetail;
 use crate::master_key::MasterKey;
 use crate::store;
 use crate::test_support::{ClientSocket, allow_writes, attachable_database, memory_connection};
-use prisme_connectors::api::Engine;
+use prisme_connectors::api::{Engine, TlsMode};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::server::ServerTarget;
 use prisme_connectors::test_servers;
@@ -43,6 +43,8 @@ async fn start_writing(target: &ServerTarget, writes: Option<&[WriteKind]>) -> (
             username: target.settings.username.clone(),
             password: target.settings.password.clone(),
             database_name: target.settings.database_name.clone(),
+            tls_mode: TlsMode::default(),
+            tls_authority: String::new(),
         }),
         // On-connect queries: the variable exists on each open connection,
         // and double quotes delimit identifiers there.

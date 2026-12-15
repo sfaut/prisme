@@ -1696,6 +1696,8 @@ mod tests {
                     username: "root".to_string(),
                     password: secrecy::SecretString::from(String::new()),
                     database_name: String::new(),
+                    tls_mode: prisme_connectors::api::TlsMode::default(),
+                    tls_authority: String::new(),
                 },
             ),
             init_sql: String::new(),

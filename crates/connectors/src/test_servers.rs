@@ -11,7 +11,7 @@
 
 use secrecy::SecretString;
 
-use crate::api::{Engine, ServerSettings, Settings, Target};
+use crate::api::{Engine, ServerSettings, Settings, Target, TlsSettings};
 use crate::flavor::Flavor;
 use crate::mysql::{Connection, connect, execute};
 use crate::server::ServerTarget;
@@ -25,6 +25,10 @@ pub struct Server {
     pub flavor: Flavor,
     /// Port published on 127.0.0.1.
     pub port: u16,
+    /// Does the server offer TLS, with the certificates it made when it
+    /// first started? Every server but MariaDB 10.6 (`have_ssl` is
+    /// `DISABLED` there).
+    pub tls: bool,
 }
 
 /// The servers of `compose.yaml`, each engine from its oldest version.
@@ -33,31 +37,37 @@ pub const SERVERS: [Server; 6] = [
         name: "mysql-oldest",
         flavor: Flavor::MySql,
         port: 3311,
+        tls: true,
     },
     Server {
         name: "mysql-lts",
         flavor: Flavor::MySql,
         port: 3312,
+        tls: true,
     },
     Server {
         name: "mysql-latest",
         flavor: Flavor::MySql,
         port: 3313,
+        tls: true,
     },
     Server {
         name: "mariadb-oldest",
         flavor: Flavor::MariaDb,
         port: 3321,
+        tls: false,
     },
     Server {
         name: "mariadb-lts",
         flavor: Flavor::MariaDb,
         port: 3322,
+        tls: true,
     },
     Server {
         name: "mariadb-latest",
         flavor: Flavor::MariaDb,
         port: 3323,
+        tls: true,
     },
 ];
 
@@ -86,6 +96,7 @@ impl Server {
             username: "root".to_string(),
             password: SecretString::from(""),
             database_name: database.to_string(),
+            tls: TlsSettings::default(),
         })
     }
 

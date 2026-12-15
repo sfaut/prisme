@@ -1,7 +1,9 @@
 <!--
   Settings of a MySQL / MariaDB connection, on a single page, in lists of
   settings by subject: Général (name), Accès (host, port, account, password,
-  database), Session (queries run on connection, keep-alive delay),
+  database), Chiffrement (TLS mode, and the certificates of the authorities
+  when the mode checks the server), Session (queries run on connection,
+  keep-alive delay),
   Navigateur (system databases). Each setting says what it changes under its
   name. Shown by the connections manager for a saved connection and for the
   settings step of a creation.
@@ -22,15 +24,53 @@
 import { Eye, EyeOff } from '@lucide/vue'
 import { computed, ref, useId } from 'vue'
 
+import type { TlsMode } from '@/api/generated/TlsMode'
+
 import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX } from './connectionForm'
 import { ENGINE_TYPES } from './sourceTypes'
 
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
+
+/**
+ * TLS modes, from the weakest to the strictest, each with its label and what
+ * it does.
+ */
+const TLS_MODES: { value: TlsMode; label: string; description: string }[] = [
+  {
+    value: 'disable',
+    label: 'Désactivé',
+    description: 'Les échanges passent en clair sur le réseau.',
+  },
+  {
+    value: 'prefer',
+    label: 'Si le serveur l’offre',
+    description:
+      'Chiffré quand le serveur offre TLS, en clair sinon ; son certificat n’est pas vérifié.',
+  },
+  {
+    value: 'require',
+    label: 'Exigé',
+    description: 'Toujours chiffré ; le certificat du serveur n’est pas vérifié.',
+  },
+  {
+    value: 'verify_ca',
+    label: 'Autorité vérifiée',
+    description:
+      'Toujours chiffré ; le certificat du serveur doit être signé par une autorité de confiance.',
+  },
+  {
+    value: 'verify_full',
+    label: 'Autorité et nom vérifiés',
+    description:
+      'Toujours chiffré ; le certificat du serveur doit être signé par une autorité de confiance et établi pour le nom de l’hôte.',
+  },
+]
 
 const props = defineProps<{
   /**
@@ -59,6 +99,19 @@ const showPassword = ref(false)
  * Texts of the form that name the statements of the engine.
  */
 const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
+
+/**
+ * The TLS mode chosen, with what it does.
+ */
+const tlsMode = computed(() => TLS_MODES.find((mode) => mode.value === form.value.tls_mode))
+
+/**
+ * Does the mode check the certificate of the server, against the
+ * authorities of the connection?
+ */
+const verifies = computed(
+  () => form.value.tls_mode === 'verify_ca' || form.value.tls_mode === 'verify_full',
+)
 
 /**
  * Description of the password, by the meaning of an empty field.
@@ -144,6 +197,35 @@ const passwordDescription = computed(
         :maxlength="LENGTHS.databaseName"
         placeholder="facultatif"
         class="w-60"
+      />
+    </ui-setting-row>
+  </ui-setting-list>
+
+  <ui-setting-list title="Chiffrement">
+    <ui-setting-row label="TLS" :description="tlsMode?.description" :for="`${id}-tls`">
+      <ui-select
+        :id="`${id}-tls`"
+        v-model="form.tls_mode"
+        :items="TLS_MODES"
+        label="TLS"
+        class="w-60"
+      />
+    </ui-setting-row>
+    <ui-setting-row
+      v-if="verifies"
+      label="Certificat d’autorité"
+      description="Certificats PEM des autorités de confiance, celle d’un serveur interne par exemple ; laissé vide, les autorités publiques connues de Prisme."
+      :for="`${id}-authority`"
+      stacked
+    >
+      <ui-textarea
+        :id="`${id}-authority`"
+        v-model="form.tls_authority"
+        :maxlength="LENGTHS.tlsAuthority"
+        rows="4"
+        spellcheck="false"
+        placeholder="-----BEGIN CERTIFICATE-----"
+        class="w-full font-mono"
       />
     </ui-setting-row>
   </ui-setting-list>

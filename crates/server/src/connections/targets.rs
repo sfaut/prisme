@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use prisme_connectors::api::{
-    Family, FilesAccess, FilesSettings, ServerSettings, Settings, SourceInfo, Target,
+    Family, FilesAccess, FilesSettings, ServerSettings, Settings, SourceInfo, Target, TlsSettings,
 };
 use prisme_connectors::location::Remote;
 use prisme_dialects::classify::WriteKind;
@@ -13,7 +13,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use secrecy::ExposeSecret;
 
 use super::model::{ConnectionsError, NewSettings, ProbeRequest};
-use super::storage::{engine_at, file_options_of, files_of};
+use super::storage::{engine_at, file_options_of, files_of, tls_mode_at};
 use super::validate::{VERSION_MAX_LENGTH, init_statements};
 use crate::master_key::MasterKey;
 use crate::secrets;
@@ -100,8 +100,9 @@ pub(crate) fn load_target(
     };
     let settings = match engine.family() {
         Family::Server => {
-            let (host, port, username, password_secret, database_name) = db.query_row(
-                "SELECT host, port, username, password_secret, database_name
+            let (host, port, username, password_secret, database_name, tls) = db.query_row(
+                "SELECT host, port, username, password_secret, database_name, tls_mode,
+                        tls_authority
                  FROM connection_servers WHERE connection_id = ?1",
                 params![id],
                 |row| {
@@ -111,6 +112,10 @@ pub(crate) fn load_target(
                         row.get::<_, String>(2)?,
                         row.get::<_, Vec<u8>>(3)?,
                         row.get::<_, String>(4)?,
+                        TlsSettings {
+                            mode: tls_mode_at(row, 5)?,
+                            authority: row.get(6)?,
+                        },
                     ))
                 },
             )?;
@@ -120,6 +125,7 @@ pub(crate) fn load_target(
                 username,
                 password: secrets::decrypt(key, &password_secret)?,
                 database_name,
+                tls,
             })
         }
         Family::Files => {
@@ -237,6 +243,10 @@ pub(crate) fn probe_target(
                 username: server.username,
                 password,
                 database_name: server.database_name,
+                tls: TlsSettings {
+                    mode: server.tls_mode,
+                    authority: server.tls_authority,
+                },
             })
         }
         NewSettings::Files(files) => Settings::Files(FilesSettings {

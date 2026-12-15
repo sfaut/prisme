@@ -8,8 +8,8 @@ use std::path::Path;
 
 use futures_util::future::BoxFuture;
 use mysql_async::Conn;
-use mysql_async::OptsBuilder;
 use mysql_async::prelude::Queryable;
+use mysql_async::{DriverError, OptsBuilder, SslOpts};
 use prisme_dialects::classify::WriteKind;
 use secrecy::ExposeSecret;
 
@@ -17,7 +17,7 @@ use super::failure;
 use super::session::{MysqlSession, first_row};
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
-    NamespaceLevel, OpenOptions, Session, Settings, SourceInfo, Target,
+    NamespaceLevel, OpenOptions, Session, Settings, SourceInfo, Target, TlsMode, TlsSettings,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
@@ -203,6 +203,27 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
     }
 }
 
+/// TLS options of the driver for the settings `tls`: none to go in clear;
+/// for the modes that do not check the server, any certificate; for the
+/// others, the certificates of authority of the settings in place of those
+/// known to the driver (webpki-roots), and with `verify-ca` any name.
+fn ssl_opts(tls: &TlsSettings) -> Option<SslOpts> {
+    let opts = SslOpts::default();
+    let opts = match tls.mode {
+        TlsMode::Disable => return None,
+        TlsMode::Prefer | TlsMode::Require => opts.with_danger_accept_invalid_certs(true),
+        TlsMode::VerifyCa => opts.with_danger_skip_domain_validation(true),
+        TlsMode::VerifyFull => opts,
+    };
+    if tls.authority.is_empty() {
+        return Some(opts);
+    }
+    Some(
+        opts.with_root_certs(vec![tls.authority.as_bytes().to_vec().into()])
+            .with_disable_built_in_roots(true),
+    )
+}
+
 /// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, named
 /// by its attribute `program_name` (`server::CLIENT_NAME`), then runs the
 /// target's initialisation queries on it, in order, and the
@@ -213,26 +234,36 @@ pub(super) fn detect_flavor(version: &str) -> Flavor {
 /// check.
 pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorError> {
     let settings = &target.settings;
-    let options = OptsBuilder::default()
-        .ip_or_hostname(settings.host.as_str())
-        .tcp_port(settings.port)
-        .user(Some(settings.username.as_str()))
-        .pass(Some(settings.password.expose_secret()))
-        .db_name(target.database())
-        .connect_attributes(HashMap::from([(
-            "program_name".to_string(),
-            CLIENT_NAME.to_string(),
-        )]));
-    let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options)).await {
-        Ok(Ok(connection)) => connection,
-        Ok(Err(error)) => return Err(ConnectorError::Connect(failure::describe(target, &error))),
-        Err(_) => {
-            return Err(ConnectorError::Connect(server::timeout(
-                settings,
-                CONNECT_TIMEOUT,
-            )));
-        }
+    let options = |tls: Option<SslOpts>| {
+        OptsBuilder::default()
+            .ip_or_hostname(settings.host.as_str())
+            .tcp_port(settings.port)
+            .user(Some(settings.username.as_str()))
+            .pass(Some(settings.password.expose_secret()))
+            .db_name(target.database())
+            .connect_attributes(HashMap::from([(
+                "program_name".to_string(),
+                CLIENT_NAME.to_string(),
+            )]))
+            .ssl_opts(tls)
     };
+    let timeout = || ConnectorError::Connect(server::timeout(settings, CONNECT_TIMEOUT));
+    let opened = tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options(ssl_opts(&settings.tls))))
+        .await
+        .map_err(|_| timeout())?;
+    // `prefer` goes in clear when the server does not offer TLS.
+    let opened = match opened {
+        Err(mysql_async::Error::Driver(DriverError::NoClientSslFlagFromServer))
+            if settings.tls.mode == TlsMode::Prefer =>
+        {
+            tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options(None)))
+                .await
+                .map_err(|_| timeout())?
+        }
+        opened => opened,
+    };
+    let mut connection =
+        opened.map_err(|error| ConnectorError::Connect(failure::describe(target, &error)))?;
     for statement in connection_statements(target) {
         let sent = connection.query_drop(statement);
         if let Err(error) = sql_log::traced(statement, sent, |_| None).await {
@@ -373,6 +404,7 @@ mod tests {
                 username: "app".to_string(),
                 password: SecretString::from(""),
                 database_name: "shop".to_string(),
+                tls: TlsSettings::default(),
             }),
             init_statements: vec!["SET NAMES utf8mb4".to_string()],
         }

@@ -14,7 +14,7 @@
 //! The engines whose driver blocks run each connection on a thread of its
 //! own (`blocking`); the sources held in files share the handling of their
 //! databases (`files`), the servers the settings of their connections and
-//! the failures of the network (`server`).
+//! the failures of the network (`server`), and their TLS (`tls`).
 
 pub mod api;
 mod blocking;
@@ -36,3 +36,4 @@ pub mod sql_log;
 pub mod sqlite;
 #[cfg(feature = "test-servers")]
 pub mod test_servers;
+pub mod tls;

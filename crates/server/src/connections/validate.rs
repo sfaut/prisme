@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use prisme_connectors::api::{
     Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Settings, Target,
 };
-use prisme_connectors::drivers;
 use prisme_connectors::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
+use prisme_connectors::{drivers, tls};
 use prisme_dialects::Dialect;
 use prisme_dialects::classify::{SettingRefusal, session_setting_refusal};
 
@@ -28,6 +28,11 @@ const USERNAME_MAX_LENGTH: usize = 80;
 
 /// Maximum length of a database name (MySQL and MariaDB limit), in characters.
 const DATABASE_NAME_MAX_LENGTH: usize = 64;
+
+/// Maximum length of the certificates of authority of a server, in
+/// characters, as `connection_servers.tls_authority` allows (a bundle of a
+/// few dozen certificates).
+const TLS_AUTHORITY_MAX_LENGTH: usize = 65_536;
 
 /// Maximum length of the name of a schema of a source held in files, in
 /// characters (`connection_files`).
@@ -103,6 +108,19 @@ impl NewServerSettings {
                 min: 1,
                 max: u16::MAX.into(),
             }));
+        }
+        check_length(
+            Field::TlsAuthority,
+            &self.tls_authority,
+            0,
+            TLS_AUTHORITY_MAX_LENGTH,
+        )?;
+        if !self.tls_authority.is_empty() {
+            tls::authority_certificates(&self.tls_authority).map_err(|error| {
+                ConnectionsError::Invalid(ErrorDetail::InvalidTlsAuthority {
+                    reason: error.to_string(),
+                })
+            })?;
         }
         Ok(())
     }

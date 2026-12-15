@@ -34,6 +34,7 @@ const FIELD_LABELS: Record<Field, string> = {
   username: 'Compte',
   database_name: 'Base',
   port: 'Port',
+  tls_authority: 'Certificat d’autorité',
   init_sql: 'À la connexion',
   session_timeout_minutes: 'Session gardée',
   first_name: 'Prénom',
@@ -225,6 +226,18 @@ export function connectMessage(failure: ConnectFailure): string {
       return `Le compte « ${failure.username} » n’a pas accès à la base « ${failure.database} ».`
     case 'server_refused':
       return withCause(`${failure.address} refuse la connexion.`, failure.cause)
+    case 'tls_unavailable':
+      return `${failure.address} n’offre pas TLS, que le chiffrement choisi pour la connexion exige.`
+    case 'tls_required':
+      return withCause(
+        `${failure.address} n’accepte que les connexions chiffrées (TLS), que la connexion désactive.`,
+        failure.cause,
+      )
+    case 'tls_certificate':
+      return withCause(
+        `Le certificat de ${failure.address} est refusé : vérifiez le certificat d’autorité de la connexion, ou le nom de l’hôte.`,
+        failure.cause,
+      )
     case 'unsupported_authentication':
       return `Le compte « ${failure.username} » utilise une méthode d’authentification que Prisme ne prend pas en charge (${failure.plugin}).`
     case 'file_not_found':
@@ -323,6 +336,8 @@ export function describe(detail: ErrorDetail): string {
       return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
     case 'not_remote':
       return `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`
+    case 'invalid_tls_authority':
+      return `Le certificat d’autorité est illisible : un ou plusieurs certificats PEM sont attendus (-----BEGIN CERTIFICATE-----).\n\n${detail.reason}`
     case 'invalid_time_zone':
       return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
     case 'relative_folder':

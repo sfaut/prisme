@@ -11,6 +11,7 @@
 use crate::api::ConnectorError;
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::server::{self, ServerTarget};
+use crate::tls;
 use mysql_async::{DriverError, IoError};
 
 /// MySQL error code: access denied (password, or account unknown for this host).
@@ -28,6 +29,10 @@ const ER_HOST_NOT_PRIVILEGED: u16 = 1130;
 /// MySQL error code: statement stopped by `KILL QUERY`, the same in
 /// MariaDB.
 const ER_QUERY_INTERRUPTED: u16 = 1317;
+
+/// MySQL error code: a connection in clear refused by a server that requires
+/// TLS (`require_secure_transport`), the same in MariaDB.
+const ER_SECURE_TRANSPORT_REQUIRED: u16 = 3159;
 
 impl crate::failure::DriverError for mysql_async::Error {
     fn cause(&self) -> FailureCause {
@@ -72,7 +77,15 @@ pub(super) fn describe(target: &ServerTarget, error: &mysql_async::Error) -> Con
     let address = settings.address();
     let cause = FailureCause::from(error);
     match error {
-        mysql_async::Error::Io(IoError::Io(io)) => server::network_failure(settings, io, cause),
+        mysql_async::Error::Io(IoError::Io(io)) => match tls::refused_certificate(io) {
+            Some(refusal) => ConnectFailure::TlsCertificate {
+                address,
+                cause: FailureCause::Driver {
+                    message: refusal.to_string(),
+                },
+            },
+            None => server::network_failure(settings, io, cause),
+        },
         mysql_async::Error::Server(server) => match server.code {
             ER_ACCESS_DENIED => ConnectFailure::AccessDenied {
                 username: settings.username.clone(),
@@ -90,8 +103,12 @@ pub(super) fn describe(target: &ServerTarget, error: &mysql_async::Error) -> Con
                 username: settings.username.clone(),
                 database: database(),
             },
+            ER_SECURE_TRANSPORT_REQUIRED => ConnectFailure::TlsRequired { address, cause },
             _ => ConnectFailure::ServerRefused { address, cause },
         },
+        mysql_async::Error::Driver(DriverError::NoClientSslFlagFromServer) => {
+            ConnectFailure::TlsUnavailable { address }
+        }
         mysql_async::Error::Driver(DriverError::UnknownAuthPlugin { name }) => {
             ConnectFailure::UnsupportedAuthentication {
                 username: settings.username.clone(),
@@ -118,7 +135,7 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
-    use crate::api::ServerSettings;
+    use crate::api::{ServerSettings, TlsSettings};
 
     fn target() -> ServerTarget {
         ServerTarget::from(ServerSettings {
@@ -127,6 +144,7 @@ mod tests {
             username: "root".to_string(),
             password: SecretString::from("x"),
             database_name: "shop".to_string(),
+            tls: TlsSettings::default(),
         })
     }
 

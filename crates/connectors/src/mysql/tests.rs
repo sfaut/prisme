@@ -17,8 +17,9 @@ use super::catalog;
 use super::driver::{DRIVER, connect, probe};
 use super::session::{in_transaction, kill_query, read_warnings};
 use super::statement::execute;
-use crate::api::{Driver, OpenOptions};
+use crate::api::{ConnectorError, Driver, OpenOptions, TlsMode};
 use crate::catalog::ObjectKind;
+use crate::failure::ConnectFailure;
 use crate::flavor::Flavor;
 use crate::outcome::{NoticeLevel, OutcomeCounts, StatementOutcome};
 use crate::test_servers::SERVERS;
@@ -108,9 +109,10 @@ async fn outcome_of(connection: &mut Connection, sql: &str) -> StatementOutcome 
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn names_prisme_in_the_attributes_of_its_connections() {
     // MariaDB keeps the attributes only with its performance_schema, off by
-    // default.
+    // default. Over TLS, mysql_async does not send them
+    // (docs/upstream/mysql-async-connect-attributes-over-tls.md).
     for server in crate::test_servers::of(Flavor::MySql) {
-        let mut connection = connect(&server.target("")).await.unwrap();
+        let mut connection = connect(&with_tls(&server, TlsMode::Disable)).await.unwrap();
         let mut stream = execute(
             &mut connection,
             "SELECT ATTR_VALUE FROM performance_schema.session_connect_attrs \
@@ -126,6 +128,79 @@ async fn names_prisme_in_the_attributes_of_its_connections() {
             server.name
         );
         stream.discard().await;
+    }
+}
+
+/// Cipher of the TLS of `connection`, empty in clear.
+async fn cipher(connection: &mut Connection) -> String {
+    let mut stream = execute(connection, "SHOW SESSION STATUS LIKE 'Ssl_cipher'")
+        .await
+        .unwrap();
+    let row = stream.next_row().await.unwrap().unwrap();
+    stream.discard().await;
+    row[1].clone().unwrap_or_default()
+}
+
+/// Settings of a connection to `server` with the TLS mode `mode`.
+fn with_tls(server: &crate::test_servers::Server, mode: TlsMode) -> crate::server::ServerTarget {
+    let mut target = server.target("");
+    target.settings.tls.mode = mode;
+    target
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn goes_over_tls_when_the_mode_asks_and_the_server_offers_it() {
+    for server in SERVERS {
+        for mode in [TlsMode::Disable, TlsMode::Prefer, TlsMode::Require] {
+            let opened = connect(&with_tls(&server, mode)).await;
+            if mode == TlsMode::Require && !server.tls {
+                assert!(
+                    matches!(
+                        opened,
+                        Err(ConnectorError::Connect(
+                            ConnectFailure::TlsUnavailable { .. }
+                        ))
+                    ),
+                    "{} {mode:?}",
+                    server.name
+                );
+                continue;
+            }
+            let mut connection = opened.unwrap();
+            let secured = !cipher(&mut connection).await.is_empty();
+            let expected = mode != TlsMode::Disable && server.tls;
+            assert_eq!(secured, expected, "{} {mode:?}", server.name);
+        }
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn refuses_a_certificate_signed_by_an_unknown_authority() {
+    // The certificates of the servers are signed by an authority of their
+    // own, known neither to the driver nor through the test authority.
+    let authority = include_str!("../../../../tests/fixtures/tls/authority.pem");
+    for server in SERVERS.into_iter().filter(|server| server.tls) {
+        for (mode, authority) in [
+            (TlsMode::VerifyFull, ""),
+            (TlsMode::VerifyCa, ""),
+            (TlsMode::VerifyCa, authority),
+        ] {
+            let mut target = with_tls(&server, mode);
+            target.settings.tls.authority = authority.to_string();
+            let refused = connect(&target).await;
+            assert!(
+                matches!(
+                    refused,
+                    Err(ConnectorError::Connect(
+                        ConnectFailure::TlsCertificate { .. }
+                    ))
+                ),
+                "{} {mode:?}",
+                server.name
+            );
+        }
     }
 }
 

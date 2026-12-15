@@ -111,6 +111,8 @@ function connection(id: number, name: string): ConnectionSummary {
       port: 3306,
       username: 'root',
       database_name: '',
+      tls_mode: 'prefer',
+      tls_authority: '',
     },
     init_sql: '',
     session_timeout_minutes: 5,

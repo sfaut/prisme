@@ -7,6 +7,7 @@ import {
   messageParts,
   quoted,
 } from '../messages'
+import type { ConnectFailure } from '../generated/ConnectFailure'
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -114,6 +115,23 @@ describe('messages of the errors', () => {
     ).toBe(
       'Accès refusé au compte « root » : mot de passe erroné, ou compte non autorisé depuis cette machine.\n\n' +
         "Le serveur a répondu (erreur 1045, SQLSTATE 28000) :\n\nAccess denied for user 'root'@'172.17.0.1'",
+    )
+  })
+
+  it('tells what to check when the TLS of a connection fails', () => {
+    const connect = (failure: ConnectFailure) => describeError({ code: 'connect', failure })
+    expect(connect({ reason: 'tls_unavailable', address: '127.0.0.1:3321' })).toBe(
+      '127.0.0.1:3321 n’offre pas TLS, que le chiffrement choisi pour la connexion exige.',
+    )
+    expect(
+      connect({
+        reason: 'tls_certificate',
+        address: 'db.example:3306',
+        cause: { source: 'driver', message: 'invalid peer certificate: UnknownIssuer' },
+      }),
+    ).toBe(
+      'Le certificat de db.example:3306 est refusé : vérifiez le certificat d’autorité de la connexion, ou le nom de l’hôte.\n\n' +
+        'Le pilote de connexion a signalé :\n\ninvalid peer certificate: UnknownIssuer',
     )
   })
 

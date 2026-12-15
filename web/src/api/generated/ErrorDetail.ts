@@ -132,6 +132,13 @@ export type ErrorDetail =
     value: string;
   }
   | {
+    "code": "invalid_tls_authority";
+    /**
+     * Why it cannot be read, in English.
+     */
+    reason: string;
+  }
+  | {
     "code": "relative_folder";
     /**
      * Folder refused.

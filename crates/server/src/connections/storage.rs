@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use prisme_connectors::api::{Engine, Family, FileDatabase, FilesRules};
+use prisme_connectors::api::{Engine, Family, FileDatabase, FilesRules, TlsMode};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Scheme};
@@ -110,8 +110,9 @@ fn insert_rows(
     match &new.settings {
         NewSettings::Server(server) => {
             transaction.execute(
-                "INSERT INTO connection_servers (connection_id, host, port, username, password_secret, database_name)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                "INSERT INTO connection_servers (connection_id, host, port, username, password_secret,
+                                                 database_name, tls_mode, tls_authority)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![
                     id,
                     server.host,
@@ -119,6 +120,8 @@ fn insert_rows(
                     server.username,
                     password_secret,
                     server.database_name,
+                    server.tls_mode.key(),
+                    server.tls_authority,
                 ],
             )?;
         }
@@ -291,7 +294,8 @@ pub(crate) fn update(
             transaction.execute(
                 "UPDATE connection_servers
                  SET host = ?2, port = ?3, username = ?4,
-                     password_secret = COALESCE(?5, password_secret), database_name = ?6
+                     password_secret = COALESCE(?5, password_secret), database_name = ?6,
+                     tls_mode = ?7, tls_authority = ?8
                  WHERE connection_id = ?1",
                 params![
                     id,
@@ -300,6 +304,8 @@ pub(crate) fn update(
                     server.username,
                     password_secret,
                     server.database_name,
+                    server.tls_mode.key(),
+                    server.tls_authority,
                 ],
             )?;
         }
@@ -337,6 +343,19 @@ pub(super) fn engine_at(row: &Row<'_>, index: usize) -> rusqlite::Result<Engine>
             index,
             Type::Text,
             format!("unknown engine {key}").into(),
+        )
+    })
+}
+
+/// TLS mode of the key read in column `index`, kept by the `CHECK` of
+/// `connection_servers.tls_mode`.
+pub(super) fn tls_mode_at(row: &Row<'_>, index: usize) -> rusqlite::Result<TlsMode> {
+    let key: String = row.get(index)?;
+    TlsMode::from_key(&key).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            Type::Text,
+            format!("unknown TLS mode {key}").into(),
         )
     })
 }
@@ -395,7 +414,7 @@ pub(crate) fn list(
     let mut statement = db.prepare(
         "SELECT c.id, c.name, c.engine, s.host, s.port, s.username, s.database_name, c.init_sql,
                 c.session_timeout_minutes, c.show_system_schemas, p.flavor, p.version,
-                p.connected_at, c.created_at
+                p.connected_at, c.created_at, s.tls_mode, s.tls_authority
          FROM connections c
          LEFT JOIN connection_servers s ON s.connection_id = c.id
          LEFT JOIN connection_probes p ON p.connection_id = c.id
@@ -422,6 +441,8 @@ pub(crate) fn list(
                 port: row.get(4)?,
                 username: row.get(5)?,
                 database_name: row.get(6)?,
+                tls_mode: tls_mode_at(row, 14)?,
+                tls_authority: row.get(15)?,
             }),
             Family::Files => {
                 let options = file_options_of(db, id)?;

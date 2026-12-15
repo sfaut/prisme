@@ -9,6 +9,7 @@ export type Field =
   | "username"
   | "database_name"
   | "port"
+  | "tls_authority"
   | "init_sql"
   | "session_timeout_minutes"
   | "first_name"
