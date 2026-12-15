@@ -6,6 +6,9 @@
 //! In a query:
 //!
 //! - `TABLE t` where a query starts: `SELECT * FROM t`;
+//! - `LIMIT ALL`: `LIMIT NULL`, the same for PostgreSQL, which `sqlparser`
+//!   keeps in its tree as a limit written
+//!   (<https://www.postgresql.org/docs/current/queries-limit.html>);
 //! - `GROUP BY DISTINCT`, `GROUP BY ALL`: the `DISTINCT` or `ALL` is dropped;
 //! - `FOR NO KEY UPDATE`: `FOR UPDATE`;
 //! - `EXCLUDE {CURRENT ROW | GROUP | TIES | NO OTHERS}` of a window frame:
@@ -74,6 +77,9 @@ fn step(rewriting: &mut Rewriting, start: usize, k: usize) -> usize {
     if rewriting.word(k, "TABLE") && starts_query(rewriting, start, k) {
         rewriting.replace(k, Token::make_keyword("SELECT"));
         rewriting.insert(k + 1, [Token::Mul, Token::make_keyword("FROM")]);
+    } else if rewriting.word(k, "LIMIT") && rewriting.word(k + 1, "ALL") {
+        rewriting.replace(k + 1, Token::make_keyword("NULL"));
+        return k + 2;
     } else if rewriting.word(k, "GROUP")
         && rewriting.word(k + 1, "BY")
         && (rewriting.word(k + 2, "DISTINCT") || rewriting.word(k + 2, "ALL"))
@@ -317,6 +323,7 @@ mod tests {
     fn rewrites_the_syntax_of_postgresql() {
         for (sql, expected) in [
             ("TABLE t", "SELECT * FROM t"),
+            ("SELECT * FROM t LIMIT ALL", "SELECT * FROM t LIMIT NULL"),
             (
                 "TABLE a UNION ALL TABLE b",
                 "SELECT * FROM a UNION ALL SELECT * FROM b",

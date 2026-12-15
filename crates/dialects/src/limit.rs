@@ -12,9 +12,11 @@
 //!
 //! SQLite refuses a `LIMIT` after a `VALUES` (`docs/SQL-COMPARISON.md`,
 //! section 6), DuckDB after a `DESCRIBE`, a `SHOW`, a `SUMMARIZE`, a `CALL`
-//! or a `PRAGMA` (section 7): such a statement goes as is, and reading stops
-//! by itself after the extra row. A `PIVOT` of DuckDB, a statement of its
-//! own, takes a `LIMIT` at its end, as a query.
+//! or a `PRAGMA` (section 7), PostgreSQL after a `SHOW`, an `EXPLAIN` or a
+//! `FETCH`: such a statement goes as is, and reading stops by itself after
+//! the extra row. A `PIVOT` of DuckDB, a statement of its own, takes a
+//! `LIMIT` at its end, as a query; so does a `TABLE t` of PostgreSQL, whose
+//! `LIMIT ALL` is a limit written.
 
 use sqlparser::ast::{Expr, LimitClause, SetExpr, Statement, Value};
 use sqlparser::keywords::Keyword;
@@ -209,7 +211,8 @@ fn insertion_position(
 }
 
 /// Returns the index of the `FOR` token that opens the locking clause
-/// (`FOR UPDATE`, `FOR SHARE`), outside parentheses.
+/// (`FOR UPDATE`, `FOR SHARE`, and `FOR NO KEY UPDATE`, `FOR KEY SHARE` of
+/// PostgreSQL), outside parentheses.
 fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
     let mut depth = 0usize;
     for (index, token) in tokens.iter().enumerate() {
@@ -224,7 +227,10 @@ fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
                     token: Token::Word(next),
                     ..
                 }) = next
-                    && matches!(next.keyword, Keyword::UPDATE | Keyword::SHARE)
+                    && matches!(
+                        next.keyword,
+                        Keyword::UPDATE | Keyword::SHARE | Keyword::NO | Keyword::KEY
+                    )
                 {
                     return Some(index);
                 }
@@ -529,6 +535,57 @@ mod tests {
                 .outcome,
             LimitOutcome::NotApplicable
         );
+    }
+
+    #[test]
+    fn limits_the_queries_of_postgresql() {
+        let limit = |sql| apply_default_limit(sql, Dialect::Postgresql, 2).unwrap();
+        for (sql, limited) in [
+            ("SELECT * FROM t", "SELECT * FROM t LIMIT 3"),
+            ("TABLE t", "TABLE t LIMIT 3"),
+            ("TABLE t ORDER BY a", "TABLE t ORDER BY a LIMIT 3"),
+            ("VALUES (1), (2)", "VALUES (1), (2) LIMIT 3"),
+            (
+                "SELECT * FROM t FOR NO KEY UPDATE",
+                "SELECT * FROM t LIMIT 3 FOR NO KEY UPDATE",
+            ),
+            (
+                "SELECT a FROM t GROUP BY DISTINCT a",
+                "SELECT a FROM t GROUP BY DISTINCT a LIMIT 3",
+            ),
+        ] {
+            let query = limit(sql);
+            assert_eq!(query.outcome, LimitOutcome::Added, "{sql}");
+            assert_eq!(query.sql, limited, "{sql}");
+        }
+        for sql in [
+            "SELECT * FROM t LIMIT ALL",
+            "SELECT * FROM t LIMIT 5",
+            "SELECT * FROM t OFFSET 1 ROWS FETCH FIRST 2 ROWS ONLY",
+            "SELECT * FROM t ORDER BY a FETCH FIRST 2 ROWS WITH TIES",
+            "TABLE t LIMIT 1",
+        ] {
+            assert_eq!(limit(sql).outcome, LimitOutcome::UserLimit, "{sql}");
+        }
+        for sql in [
+            "SHOW work_mem",
+            "SHOW ALL",
+            "EXPLAIN SELECT 1",
+            "EXPLAIN (ANALYZE, FORMAT JSON) SELECT 1",
+            "FETCH 10 FROM c",
+            "FETCH ALL IN c",
+        ] {
+            let query = limit(sql);
+            assert_eq!(query.outcome, LimitOutcome::Capped, "{sql}");
+            assert_eq!(query.sql, sql);
+        }
+        for sql in [
+            "INSERT INTO t VALUES (1)",
+            "CHECKPOINT",
+            "SET work_mem = '8MB'",
+        ] {
+            assert_eq!(limit(sql).outcome, LimitOutcome::NotApplicable, "{sql}");
+        }
     }
 
     #[test]

@@ -7,6 +7,7 @@ pub(crate) mod statements;
 mod tokens;
 
 use prisme_splitter::LexicalRules;
+use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::TokenWithSpan;
 
@@ -75,6 +76,20 @@ impl DialectRules for PostgresqlRules {
 
     fn rewrite_tokens(&self, tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
         tokens::rewrite(tokens)
+    }
+
+    /// `SHOW`, `EXPLAIN` and `FETCH` return rows that no `LIMIT` can follow
+    /// (`docs/ROADMAP-POSTGRESQL.md`, decision 21): their reading stops by
+    /// itself after the extra row.
+    fn rows_without_limit(&self, statement: &Parsed) -> bool {
+        matches!(
+            statement,
+            Parsed::Sql(
+                Statement::ShowVariable { .. }
+                    | Statement::Explain { .. }
+                    | Statement::Fetch { .. }
+            )
+        )
     }
 }
 

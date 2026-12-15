@@ -162,7 +162,7 @@ Nothing visible changes; the contract suite stays green.
 
 - ✅ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
 - ✅ `postgresql/statements.rs`: the statements `sqlparser` does not read, and `postgresql/tokens.rs` for the syntax it misses inside a statement; the corpus of step 0 parsed whole (`tests/fixtures/postgresql/corpus.sql`)
-- ⬜ Default limit
+- ✅ Default limit
 - ⬜ Classification and verbs
 - ⬜ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
 
