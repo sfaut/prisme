@@ -6,7 +6,8 @@
   Every banner can be closed: the cross on the right hides it and emits
   `close`, for the parent that holds the message to forget it. A new message
   shows the banner again. The default slot holds actions on the right of the
-  message ("Reconnecter" button...).
+  message ("Reconnecter" button...). A small banner (`small`) takes the text
+  of the descriptions.
 -->
 <script setup lang="ts">
 import { CircleAlert, CircleCheckBig, CircleX, Info, X } from '@lucide/vue'
@@ -24,6 +25,11 @@ const props = defineProps<{
    * Message.
    */
   title: string
+  /**
+   * Small size: the text of the descriptions, for a banner inside a list of
+   * settings.
+   */
+  small?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -66,8 +72,8 @@ function close(): void {
   <div
     v-if="!closed"
     role="alert"
-    class="flex items-start gap-3 rounded-control px-3 py-3 text-base"
-    :class="TONES[tone].classes"
+    class="flex items-start gap-3 rounded-control px-3 py-3"
+    :class="[TONES[tone].classes, small ? 'text-sm' : 'text-base']"
   >
     <component :is="TONES[tone].icon" class="size-5 shrink-0" aria-hidden="true" />
     <ui-message :text="title" class="flex-1" />

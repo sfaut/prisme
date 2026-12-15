@@ -6,6 +6,7 @@ import { serverName } from './flavors'
 import { connectMessage } from './messages'
 import { request } from './http'
 import type { ConnectionSummary } from './generated/ConnectionSummary'
+import type { ConnectionUrlFields } from './generated/ConnectionUrlFields'
 import type { Created } from './generated/Created'
 import type { ImportRequest } from './generated/ImportRequest'
 import type { NewConnection } from './generated/NewConnection'
@@ -91,6 +92,16 @@ export function probeConnection(id: number): Promise<SourceInfo> {
  */
 export function probeSettings(probe: ProbeRequest): Promise<SourceInfo> {
   return request('POST', '/api/connections/probe', probe, { sync: false })
+}
+
+/**
+ * Fields of a connection URL pasted into the form (`postgresql://…`), read
+ * by the server with the rules of each engine; nothing is saved.
+ *
+ * @param url URL, as pasted.
+ */
+export function readConnectionUrl(url: string): Promise<ConnectionUrlFields> {
+  return request('POST', '/api/connections/url', { url }, { sync: false })
 }
 
 /**

@@ -1,7 +1,7 @@
 <!--
-  Settings of a MySQL / MariaDB connection, on a single page, in lists of
-  settings by subject: Général (name), Accès (host, port, account, password,
-  database), Chiffrement (TLS mode, and the certificates of the authorities
+  Settings of a server connection (MySQL / MariaDB, PostgreSQL), on a single
+  page, in lists of settings by subject: Général (name), Accès (connection
+  URL, host, port, account, password, database), Chiffrement (TLS mode, and the certificates of the authorities
   when the mode checks the server), Session (queries run on connection,
   keep-alive delay),
   Navigateur (system databases). Each setting says what it changes under its
@@ -17,18 +17,28 @@
   `SET SESSION sql_mode`...) are allowed, the server refuses the rest on
   saving.
 
+  A connection URL pasted, or typed then confirmed by Enter, fills the fields
+  of access and the TLS mode with its parts, as the server reads them
+  (`POST /api/connections/url`): a banner under it names the parameters that
+  the settings cannot hold, or why it was not read. The URL itself is kept
+  by the page only, until the form closes; a URL of another engine than the
+  one of the form fills nothing.
+
   The maximum lengths repeat the server's (`connectionForm.ts`); the other
   checks are made by the server, whose message the manager shows.
 -->
 <script setup lang="ts">
 import { Eye, EyeOff } from '@lucide/vue'
-import { computed, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 
+import { readConnectionUrl } from '@/api/connections'
+import { errorMessage } from '@/api/errorMessage'
 import type { TlsMode } from '@/api/generated/TlsMode'
 
 import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX } from './connectionForm'
 import { ENGINE_TYPES } from './sourceTypes'
 
+import UiAlert from '@/components/ui/UiAlert.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -114,6 +124,65 @@ const verifies = computed(
 )
 
 /**
+ * Connection URL typed or pasted, kept by the page alone.
+ */
+const url = ref('')
+
+/**
+ * Outcome of the last reading of the URL, shown under it; `null` before
+ * any, or once closed.
+ */
+const urlNotice = ref<{ tone: 'info' | 'error'; title: string } | null>(null)
+
+/**
+ * Reads the connection URL, then fills the fields of access and the TLS
+ * mode with its parts. A URL without a host names the server of the
+ * machine, as libpq and the MySQL clients read it.
+ */
+async function readUrl(): Promise<void> {
+  const text = url.value.trim()
+  if (text === '') {
+    urlNotice.value = null
+    return
+  }
+  try {
+    const fields = await readConnectionUrl(text)
+    if (fields.engine !== form.value.engine) {
+      urlNotice.value = {
+        tone: 'error',
+        title: `URL d’un serveur ${ENGINE_TYPES[fields.engine].label} : cette connexion est de type ${ENGINE_TYPES[form.value.engine].label}.`,
+      }
+      return
+    }
+    Object.assign(form.value, {
+      host: fields.host === '' ? 'localhost' : fields.host,
+      port: fields.port,
+      username: fields.username,
+      password: fields.password,
+      database_name: fields.database_name,
+      tls_mode: fields.tls_mode,
+    })
+    urlNotice.value = {
+      tone: 'info',
+      title:
+        fields.ignored.length === 0
+          ? 'Champs remplis depuis l’URL.'
+          : `Champs remplis depuis l’URL. Non repris : ${fields.ignored.join(', ')} ; le SQL à la connexion peut les poser.`,
+    }
+  } catch (failure) {
+    urlNotice.value = { tone: 'error', title: errorMessage(failure) }
+  }
+}
+
+/**
+ * Reads the URL pasted, once the field holds it.
+ */
+async function readPasted(): Promise<void> {
+  await nextTick()
+  await readUrl()
+}
+
+/**
  * Description of the password, by the meaning of an empty field.
  */
 const passwordDescription = computed(
@@ -144,6 +213,32 @@ const passwordDescription = computed(
   </ui-setting-list>
 
   <ui-setting-list title="Accès">
+    <ui-setting-row
+      label="URL de connexion"
+      description="Collée ici, elle remplit les champs ci-dessous ; elle-même n’est pas gardée."
+      :for="`${id}-url`"
+      stacked
+    >
+      <div class="flex flex-col gap-3">
+        <ui-input
+          :id="`${id}-url`"
+          v-model="url"
+          :placeholder="texts.urlPlaceholder ?? ''"
+          spellcheck="false"
+          autocomplete="off"
+          class="w-full font-mono"
+          @paste="readPasted"
+          @keydown.enter.prevent="readUrl"
+        />
+        <ui-alert
+          v-if="urlNotice"
+          :tone="urlNotice.tone"
+          :title="urlNotice.title"
+          small
+          @close="urlNotice = null"
+        />
+      </div>
+    </ui-setting-row>
     <ui-setting-row label="Hôte" description="Nom ou adresse du serveur." :for="`${id}-host`">
       <ui-input :id="`${id}-host`" v-model="form.host" :maxlength="LENGTHS.host" class="w-60" />
     </ui-setting-row>

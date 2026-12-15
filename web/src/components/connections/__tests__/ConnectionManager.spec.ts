@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
+import type { ConnectionUrlFields } from '@/api/generated/ConnectionUrlFields'
 import type { Engine } from '@/api/generated/Engine'
 import type { NewConnection } from '@/api/generated/NewConnection'
 import type { ProbeRequest } from '@/api/generated/ProbeRequest'
@@ -38,6 +39,7 @@ const api = vi.hoisted(() => ({
   deleteConnection: vi.fn<(id: number) => Promise<void>>(),
   probeConnection: vi.fn<(id: number) => Promise<SourceInfo>>(),
   probeSettings: vi.fn<(probe: ProbeRequest) => Promise<SourceInfo>>(),
+  readConnectionUrl: vi.fn<(url: string) => Promise<ConnectionUrlFields>>(),
 }))
 vi.mock('@/api/connections', async (original) => ({
   ...(await original<typeof import('@/api/connections')>()),
@@ -291,6 +293,52 @@ describe('ConnectionManager', () => {
     await click('Suivant')
     expect(document.body.textContent).toContain('Réglages · PostgreSQL')
     expect(field('Port').value).toBe('5432')
+  })
+
+  it('fills the fields of access with the parts of a connection URL pasted', async () => {
+    api.readConnectionUrl.mockResolvedValue({
+      engine: 'mysql',
+      host: 'db.example.com',
+      port: 3307,
+      username: 'app',
+      password: 's3cret',
+      database_name: 'shop',
+      tls_mode: 'require',
+      ignored: ['connect_timeout'],
+    })
+    await openManager('new')
+    await click('Suivant')
+    const url = field('URL de connexion')
+    url.value = 'mysql://app:s3cret@db.example.com:3307/shop?ssl-mode=REQUIRED&connect_timeout=5'
+    url.dispatchEvent(new Event('input'))
+    url.dispatchEvent(new Event('paste'))
+    await flushPromises()
+
+    expect(api.readConnectionUrl).toHaveBeenCalledWith(url.value)
+    expect(
+      ['Hôte', 'Port', 'Compte', 'Mot de passe', 'Base'].map((label) => field(label).value),
+    ).toEqual(['db.example.com', '3307', 'app', 's3cret', 'shop'])
+    expect(document.body.textContent).toContain('Non repris : connect_timeout')
+
+    // A URL of another engine fills nothing.
+    api.readConnectionUrl.mockResolvedValue({
+      engine: 'postgresql',
+      host: 'other',
+      port: 5432,
+      username: '',
+      password: '',
+      database_name: '',
+      tls_mode: 'prefer',
+      ignored: [],
+    })
+    url.value = 'postgresql://other'
+    url.dispatchEvent(new Event('input'))
+    url.dispatchEvent(new Event('paste'))
+    await flushPromises()
+    expect(field('Hôte').value).toBe('db.example.com')
+    expect(document.body.textContent).toContain(
+      'URL d’un serveur PostgreSQL : cette connexion est de type MySQL / MariaDB.',
+    )
   })
 
   it('copies a connection with the password of the copied one', async () => {

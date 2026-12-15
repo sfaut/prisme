@@ -199,7 +199,7 @@ Nothing visible changes; the contract suite stays green.
 Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale. Mockups of the structure first, published as an artifact and validated before the code: form with TLS and URL, navigator of databases then schemas, partitions, error underlined.
 
 - ⬜ `FLAVORS`, badge of PostgreSQL
-- ⬜ Form of the server family with TLS
+- ✅ Form of the server family with TLS (step 2), the connection URL pasted at the head of "Accès", read by `POST /api/connections/url`, its parameters not held named in a small banner
 - ⬜ Navigator of several databases
 - ⬜ Icons of the new `ObjectKind` and `TypeFamily` variants
 - ⬜ Position of an error in the editor (decision 49)
