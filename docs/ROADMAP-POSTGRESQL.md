@@ -166,7 +166,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ `postgresql/statements.rs`: the statements `sqlparser` does not read, and `postgresql/tokens.rs` for the syntax it misses inside a statement; the corpus of step 0 and a form or more of every command that psql lists parsed whole (`tests/fixtures/postgresql/corpus.sql`, `commands.sql`)
 - ✅ Default limit
 - ✅ Classification and verbs (`postgresql/classify.rs`)
-- ⬜ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
+- ✅ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
 
 ## 4. PostgreSQL connector
 
