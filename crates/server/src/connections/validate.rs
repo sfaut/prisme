@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use prisme_connectors::api::{
-    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, Settings, Target,
+    Engine, FileDatabase, FilesAccess, FilesRules, FilesSettings, ServerRules, Settings, Target,
 };
 use prisme_connectors::location::{Location, LocationError, Remote, RemoteLimits, Scheme};
 use prisme_connectors::{drivers, tls};
@@ -65,7 +65,7 @@ impl NewConnection {
             }));
         }
         match &self.settings {
-            NewSettings::Server(server) => server.validate()?,
+            NewSettings::Server(server) => server.validate(&server_rules(self.engine)?)?,
             NewSettings::Files(files) => {
                 files.databases(self.engine)?;
                 files.folders()?;
@@ -92,8 +92,9 @@ impl NewConnection {
 }
 
 impl NewServerSettings {
-    /// Checks the settings, with the same limits as `connection_servers`.
-    fn validate(&self) -> Result<(), ConnectionsError> {
+    /// Checks the settings, with the same limits as `connection_servers`,
+    /// and the names with those of the server (`rules`).
+    fn validate(&self, rules: &ServerRules) -> Result<(), ConnectionsError> {
         check_length(Field::Host, &self.host, 1, HOST_MAX_LENGTH)?;
         check_length(Field::Username, &self.username, 1, USERNAME_MAX_LENGTH)?;
         check_length(
@@ -102,6 +103,10 @@ impl NewServerSettings {
             0,
             DATABASE_NAME_MAX_LENGTH,
         )?;
+        if let Some(max) = rules.name_max_bytes {
+            check_bytes(Field::Username, &self.username, max)?;
+            check_bytes(Field::DatabaseName, &self.database_name, max)?;
+        }
         if self.port == 0 {
             return Err(ConnectionsError::Invalid(ErrorDetail::FieldRange {
                 field: Field::Port,
@@ -124,6 +129,19 @@ impl NewServerSettings {
         }
         Ok(())
     }
+}
+
+/// Rules of the settings of the server of the engine `engine`.
+///
+/// # Errors
+///
+/// Fails if the engine is of another family.
+fn server_rules(engine: Engine) -> Result<ServerRules, ConnectionsError> {
+    drivers::of(engine).capabilities().server.ok_or_else(|| {
+        ConnectionsError::Invalid(ErrorDetail::SettingsFamily {
+            engine: engine.key().to_string(),
+        })
+    })
 }
 
 /// Rules of the databases of the engine `engine`, held in files.
@@ -311,6 +329,19 @@ fn check_length(field: Field, value: &str, min: usize, max: usize) -> Result<(),
             min: count(min),
             max: count(max),
             length: count(length),
+        }));
+    }
+    Ok(())
+}
+
+/// Checks that `value` holds `max` bytes at most in UTF-8, as its server
+/// reads it (`ServerRules::name_max_bytes`).
+fn check_bytes(field: Field, value: &str, max: u16) -> Result<(), ConnectionsError> {
+    if value.len() > usize::from(max) {
+        return Err(ConnectionsError::Invalid(ErrorDetail::NameBytes {
+            field,
+            max: max.into(),
+            length: count(value.len()),
         }));
     }
     Ok(())

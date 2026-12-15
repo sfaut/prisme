@@ -4,7 +4,11 @@
 //!
 //! The session remembers its current database: it reads it from the server
 //! (`SELECT DATABASE()`) when it opens, and again only after a query that can
-//! change it (`USE`...).
+//! change it (`USE`...). A change of an outer level that the engine binds to
+//! its connection (the database of PostgreSQL, `Capabilities::reopened_levels`)
+//! opens the connection again on the new namespace, refused while a
+//! transaction is open: the old connection, its temporary tables with it, is
+//! closed once the new one is open.
 //!
 //! It also follows the transaction open on its connection: at the end of each
 //! request, it tells the client when one opened or ended
@@ -70,7 +74,7 @@ pub(super) async fn serve(
         batch: 0,
     };
     let opening = console::action_span(Action::Session);
-    let Some(mut connection) = session.open().instrument(opening.clone()).await else {
+    let Some(mut connection) = session.open(None).instrument(opening.clone()).await else {
         return;
     };
     let ready = session.ready(connection.as_mut()).instrument(opening).await;
@@ -100,6 +104,12 @@ pub(super) async fn serve(
                     session
                         .handle(connection.as_mut(), language, request)
                         .instrument(span)
+                        .await
+                }
+                SessionRequest::Use(namespace) if session.reopens_for(&namespace) => {
+                    session
+                        .reopen(&mut connection, language, &namespace)
+                        .instrument(console::action_span(Action::Use))
                         .await
                 }
                 SessionRequest::Use(namespace) => {
@@ -239,14 +249,17 @@ impl Session<'_> {
         }
     }
 
-    /// Opens the session's connection; on failure, the error goes to the
-    /// client. Its source refreshes the statistics of its query planner if
-    /// its settings ask for it (`OpenOptions::refresh_statistics`).
-    async fn open(&self) -> Option<Box<dyn api::Session>> {
+    /// Opens the session's connection, on `namespace` when given, else on
+    /// that of the source; on failure, the error goes to the client. Its
+    /// source refreshes the statistics of its query planner if its settings
+    /// ask for it (`OpenOptions::refresh_statistics`).
+    async fn open(&self, namespace: Option<&Namespace>) -> Option<Box<dyn api::Session>> {
         let target = &self.source.target;
+        let defaults = self.source.options.clone();
         let options = api::OpenOptions {
             refresh_statistics: true,
-            ..self.source.options.clone()
+            namespace: namespace.cloned().or(defaults.namespace.clone()),
+            ..defaults
         };
         let opening = drivers::of(target.engine).open(target, options);
         match opening.await {
@@ -321,6 +334,61 @@ impl Session<'_> {
             Err(error) => Err(error),
         };
         match changed {
+            Ok(namespace) => {
+                let namespace = namespace.unwrap_or_default();
+                self.remember_namespace(&namespace);
+                self.outbox
+                    .send(ServerMessage::Namespace { namespace })
+                    .await
+            }
+            Err(error) => {
+                let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
+                self.outbox.error(None, detail).await
+            }
+        }
+    }
+
+    /// Does changing to `namespace` change a level that the engine binds to
+    /// the connection (`Capabilities::reopened_levels`), so that the session
+    /// opens it again?
+    fn reopens_for(&self, namespace: &Namespace) -> bool {
+        let levels = usize::from(
+            drivers::of(self.source.target.engine)
+                .capabilities()
+                .reopened_levels,
+        );
+        let outer = |namespace: &Namespace| -> Vec<String> {
+            namespace.0.iter().take(levels).cloned().collect()
+        };
+        levels > 0 && outer(namespace) != outer(&self.current_namespace())
+    }
+
+    /// Opens the session's connection again on `namespace`, then announces
+    /// it to the client, as `use_namespace` does. Refused while a
+    /// transaction is open, which the new connection would leave behind. A
+    /// failure (unknown database, privileges) keeps the old connection, and
+    /// goes as a session error.
+    async fn reopen(
+        &self,
+        connection: &mut Box<dyn api::Session>,
+        language: Language,
+        namespace: &Namespace,
+    ) -> Result<(), SessionStopped> {
+        if self.transaction.load(Ordering::Relaxed) {
+            return self
+                .outbox
+                .error(None, ErrorDetail::DatabaseChangeInTransaction)
+                .await;
+        }
+        let Some(opened) = self.open(Some(namespace)).await else {
+            return Ok(());
+        };
+        let previous = std::mem::replace(connection, opened);
+        previous.close().await;
+        if let Ok(mut tables) = self.temporary.lock() {
+            *tables = TemporaryTables::default();
+        }
+        match connection.current_namespace().await {
             Ok(namespace) => {
                 let namespace = namespace.unwrap_or_default();
                 self.remember_namespace(&namespace);

@@ -1,5 +1,5 @@
-//! Tests of the query session, on the MariaDB development servers
-//! (`compose.yaml`).
+//! Tests of the query session, on the MariaDB and PostgreSQL development
+//! servers (`compose.yaml`).
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -975,6 +975,78 @@ async fn editor_session_opens_on_the_requested_database() {
                 assert_eq!(
                     (ready["type"].as_str(), ready["namespace"][0].as_str()),
                     (Some("ready"), Some("mysql"))
+                );
+            })
+            .await;
+    }
+}
+
+/// Sends a `use` request for `namespace` and returns its answer.
+async fn use_namespace(socket: &mut ClientSocket, namespace: &[&str]) -> Value {
+    exchange(socket, &json!({ "type": "use", "namespace": namespace })).await
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn a_postgresql_session_opens_again_on_another_database() {
+    for server in test_servers::of(Flavor::Postgresql) {
+        server
+            .with_database("session_reopened", async |target| {
+                let database = target.settings.database_name.clone();
+                let new = NewConnection {
+                    name: "test".to_string(),
+                    engine: Engine::Postgresql,
+                    settings: NewSettings::Server(NewServerSettings {
+                        host: target.settings.host.clone(),
+                        port: target.settings.port,
+                        username: target.settings.username.clone(),
+                        password: target.settings.password.clone(),
+                        database_name: database.clone(),
+                        tls_mode: TlsMode::Disable,
+                        tls_authority: String::new(),
+                    }),
+                    init_sql: String::new(),
+                    session_timeout_minutes: 5,
+                    show_system_schemas: true,
+                };
+                let (address, _, editor_id) = start_connection(&new, None).await;
+                let url = format!("ws://{address}/api/editors/{editor_id}/session");
+                let (mut socket, _) = connect_async(&url).await.unwrap();
+                let ready = next_json(&mut socket).await;
+                assert_eq!(ready["namespace"], json!([database, "public"]));
+
+                // Another schema of the same database: in place.
+                assert_eq!(
+                    use_namespace(&mut socket, &[&database, "pg_catalog"]).await,
+                    json!({ "type": "namespace", "namespace": [database, "pg_catalog"] })
+                );
+                // Another database: the connection opens again on it.
+                assert_eq!(
+                    use_namespace(&mut socket, &["postgres", "public"]).await,
+                    json!({ "type": "namespace", "namespace": ["postgres", "public"] })
+                );
+                let result = run_one(&mut socket, "SELECT current_database()", None).await;
+                assert_eq!(result.end["namespace"], json!(["postgres", "public"]));
+                // Refused while a transaction is open, which stays open.
+                assert_eq!(
+                    run_transaction(&mut socket, "BEGIN").await,
+                    (vec![json!(true)], Value::Null)
+                );
+                let refusal = use_namespace(&mut socket, &[&database, "public"]).await;
+                assert_eq!(
+                    refusal["detail"]["code"], "database_change_in_transaction",
+                    "{refusal}"
+                );
+                assert_eq!(
+                    run_transaction(&mut socket, "ROLLBACK").await,
+                    (vec![json!(false)], Value::Null)
+                );
+                // An unknown database keeps the connection open.
+                let refusal = use_namespace(&mut socket, &["missing", "public"]).await;
+                assert_eq!(refusal["type"], "error", "{refusal}");
+                assert_eq!(
+                    use_namespace(&mut socket, &[&database, "public"]).await,
+                    json!({ "type": "namespace", "namespace": [database, "public"] })
                 );
             })
             .await;

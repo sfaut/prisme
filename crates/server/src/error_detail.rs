@@ -120,6 +120,34 @@ pub(crate) enum ErrorDetail {
         /// Characters received.
         length: u32,
     },
+    /// Name longer than its server reads it, in bytes of UTF-8: the server
+    /// would cut it without an error (`ServerRules::name_max_bytes`).
+    #[error("{field}: {max} bytes at most in UTF-8, {length} received")]
+    NameBytes {
+        /// Field checked.
+        field: Field,
+        /// Bytes at most.
+        max: u32,
+        /// Bytes received.
+        length: u32,
+    },
+    /// Text that is not a connection URL (several hosts, a port that is
+    /// not a number...).
+    #[error("not a connection URL: {reason}")]
+    UnreadableConnectionUrl {
+        /// What the reading of the URL met, in English.
+        reason: String,
+    },
+    /// Connection URL whose scheme no engine of servers takes.
+    #[error("no engine of servers takes the scheme `{scheme}`")]
+    UnknownUrlScheme {
+        /// Scheme of the URL, in lower case.
+        scheme: String,
+    },
+    /// Change of the database of a session that opens its connection again
+    /// (PostgreSQL), while a transaction is open on it.
+    #[error("the database of the session changes once its transaction has ended")]
+    DatabaseChangeInTransaction,
     /// Number out of its bounds.
     #[error("{field}: must be between {min} and {max}")]
     FieldRange {

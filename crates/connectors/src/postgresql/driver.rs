@@ -17,7 +17,8 @@ use super::values::{TYPES_QUERY, Types};
 use super::wire::Wire;
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
-    NamespaceLevel, OpenOptions, Session, Settings, SourceInfo, Target, ZonedText,
+    NamespaceLevel, OpenOptions, ServerRules, Session, Settings, SourceInfo, Target, UrlTlsValue,
+    ZonedText,
 };
 use crate::catalog::ObjectKind;
 use crate::flavor::Flavor;
@@ -164,6 +165,22 @@ pub(super) fn capabilities() -> Capabilities {
         // `pg_stat_progress_*`: step 7 of docs/ROADMAP-POSTGRESQL.md.
         execution_progress: false,
         files: None,
+        // The server cuts a longer name of a database or of an account
+        // without an error (`ProcessStartupPacket`, `backend_startup.c`).
+        // `allow` of libpq, in clear first, has no mode of Prisme.
+        server: Some(ServerRules {
+            default_port: 5432,
+            name_max_bytes: Some(63),
+            url_schemes: vec!["postgresql".to_string(), "postgres".to_string()],
+            url_tls_parameter: "sslmode".to_string(),
+            url_tls_values: UrlTlsValue::of_modes([
+                "disable",
+                "prefer",
+                "require",
+                "verify-ca",
+                "verify-full",
+            ]),
+        }),
         extensions: true,
         session_settings: Vec::new(),
     }

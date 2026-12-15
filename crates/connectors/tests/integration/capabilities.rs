@@ -78,6 +78,7 @@ fn shown_capabilities(capabilities: &Capabilities) {
         notices: _,
         rows_estimate: _,
         execution_progress: _,
+        server: _,
         files: _,
         extensions: _,
     } = capabilities;
@@ -126,6 +127,28 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     });
     text += &field("`extensions`", &|c| mark(c.extensions).into());
     text += &field("`files`", &|c| mark(c.files.is_some()).into());
+    text += &field("`server`", &|c| {
+        c.server.as_ref().map_or_else(
+            || "—".to_string(),
+            |rules| {
+                let schemes: Vec<String> = rules
+                    .url_schemes
+                    .iter()
+                    .map(|scheme| format!("`{scheme}://`"))
+                    .collect();
+                let names = rules
+                    .name_max_bytes
+                    .map(|bytes| format!(", names of {bytes} bytes"))
+                    .unwrap_or_default();
+                format!(
+                    "port {}{names}, {}, TLS by `{}`",
+                    rules.default_port,
+                    schemes.join(" "),
+                    rules.url_tls_parameter
+                )
+            },
+        )
+    });
     text += &field("`namespace_levels`", &|c| names(&c.namespace_levels));
     text += &field("`object_depths`", &|c| {
         let depths: Vec<String> = c.object_depths.iter().map(u8::to_string).collect();

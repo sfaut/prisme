@@ -306,6 +306,14 @@ export function describe(detail: ErrorDetail): string {
           : `entre ${number(detail.min)} et ${number(detail.max)} caractères`
       return `${label} : ${bounds}, ${number(detail.length)} reçus.`
     }
+    case 'unreadable_connection_url':
+      return `Ce texte n’est pas une URL de connexion (${detail.reason}).`
+    case 'unknown_url_scheme':
+      return `Aucun moteur ne lit les URL « ${detail.scheme}:// » : PostgreSQL lit postgresql:// et postgres://, MySQL et MariaDB mysql:// et mariadb://.`
+    case 'database_change_in_transaction':
+      return 'Changement de base refusé : une transaction est ouverte. La valider ou l’annuler d’abord.'
+    case 'name_bytes':
+      return `${FIELD_LABELS[detail.field]} : ${number(detail.max)} octets au plus en UTF-8, ${number(detail.length)} reçus ; le serveur couperait un nom plus long.`
     case 'field_range': {
       const unit = FIELD_UNITS[detail.field] ?? ''
       return `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`

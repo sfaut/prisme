@@ -14,12 +14,14 @@
 //! The engines whose driver blocks run each connection on a thread of its
 //! own (`blocking`); the sources held in files share the handling of their
 //! databases (`files`), the servers the settings of their connections and
-//! the failures of the network (`server`), and their TLS (`tls`).
+//! the failures of the network (`server`), their TLS (`tls`) and their
+//! connection URLs (`connection_url`).
 
 pub mod api;
 mod blocking;
 pub mod catalog;
 pub mod columns;
+pub mod connection_url;
 pub mod drivers;
 mod duckdb;
 pub mod failure;

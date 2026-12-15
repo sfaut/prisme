@@ -2,6 +2,7 @@
 import type { FilesRules } from "./FilesRules";
 import type { NamespaceLevel } from "./NamespaceLevel";
 import type { ObjectKind } from "./ObjectKind";
+import type { ServerRules } from "./ServerRules";
 import type { WriteKind } from "./WriteKind";
 
 /**
@@ -86,6 +87,11 @@ export type Capabilities = {
    * engine of another family.
    */
   files: FilesRules | null;
+  /**
+   * Rules of the settings of a server, `None` for an engine of another
+   * family.
+   */
+  server: ServerRules | null;
   /**
    * The engine has extensions, read by `Session::extensions`
    * (`docs/IDEAS-EXTENSIONS.md`).

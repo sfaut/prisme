@@ -16,6 +16,7 @@ mod api_error;
 mod api_log;
 mod auth;
 mod config;
+mod connection_urls;
 mod connections;
 mod console;
 mod editor_display;

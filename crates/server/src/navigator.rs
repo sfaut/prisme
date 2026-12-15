@@ -9,7 +9,10 @@
 //!    for the navigator's badge), whose capabilities tell the levels of the
 //!    namespaces and the kinds of objects;
 //! 2. `objects`: objects of each namespace (tables, views, routines,
-//!    events...), namespace by namespace;
+//!    events...), namespace by namespace, after those of the outer levels
+//!    the engine defines objects at (`Capabilities::object_depths`): the
+//!    server itself (the empty namespace: databases, roles, tablespaces of
+//!    PostgreSQL) and its database (extensions...);
 //! 3. `details`: columns, indexes, foreign keys and triggers of the tables,
 //!    namespace by namespace;
 //! 4. `done`, or `error` if a read fails.
@@ -22,9 +25,15 @@
 //! (`query_session::Shared`). The namespace chosen in the connection is read first, those the
 //! source provides itself (`information_schema`, `mysql`...) last.
 //!
+//! `?database=` opens the connection on another database of the server than
+//! that of its settings: an engine that binds the database to its
+//! connection (PostgreSQL) only reads the catalog of that one, and the
+//! navigator reads each database it opens this way.
+//!
 //! Route: `GET /api/connections/{id}/namespaces`. Only the namespaces of the
 //! source and its identity, in one JSON answer (`NamespaceList`), without
-//! their objects: what a menu that opens an editor on one of them needs.
+//! their objects: what a menu that opens an editor on one of them needs;
+//! `?database=` as for the catalog.
 
 use std::convert::Infallible;
 
@@ -36,7 +45,8 @@ use axum::routing::get;
 use axum::{Json, Router};
 use futures_util::stream;
 use prisme_connectors::api::{
-    CatalogReader, ConnectorError, Namespace, OpenOptions, Session, SourceInfo, Target,
+    Capabilities, CatalogReader, ConnectorError, Namespace, OpenOptions, Session, Settings,
+    SourceInfo, Target,
 };
 use prisme_connectors::catalog::{NamespaceInfo, ObjectInfo, TableDetails};
 use prisme_connectors::drivers;
@@ -91,12 +101,22 @@ pub(crate) enum CatalogEvent {
     Done,
 }
 
-/// Editor whose navigator reads a catalog, read from the query string
-/// (`editor=3`).
+/// Editor whose navigator reads a catalog, and the database it reads, from
+/// the query string (`editor=3&database=sales`).
 #[derive(Debug, Default, Deserialize)]
 struct CatalogQuery {
     /// Id of the editor; absent, the queries go outside the editors.
     editor: Option<i64>,
+    /// Database of the server to read; absent, that of the settings.
+    database: Option<String>,
+}
+
+/// Database of the server that the namespaces of a source are read from,
+/// from the query string (`database=sales`).
+#[derive(Debug, Default, Deserialize)]
+struct NamespacesQuery {
+    /// Database of the server to read; absent, that of the settings.
+    database: Option<String>,
 }
 
 /// Routes of the navigator, to merge into the API router.
@@ -125,6 +145,7 @@ async fn stream_catalog(
         span,
     } = prepare(&state, user_id, id, query.editor)
         .await?
+        .on_database(query.database)
         .open()
         .await?;
     let driver = drivers::of(target.engine);
@@ -183,13 +204,18 @@ async fn list_namespaces(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
+    Query(query): Query<NamespacesQuery>,
 ) -> Result<Json<NamespaceList>, ApiError> {
     let user_id = user.id;
     let Opened {
         mut connection,
         span,
         ..
-    } = prepare(&state, user_id, id, None).await?.open().await?;
+    } = prepare(&state, user_id, id, None)
+        .await?
+        .on_database(query.database)
+        .open()
+        .await?;
     let source = connection.info().clone();
     let remembered = source.clone();
     state
@@ -266,6 +292,15 @@ pub(crate) async fn prepare(
 }
 
 impl Prepared {
+    /// The same target, on the database `database` of its server when
+    /// given; a source held in files keeps its databases.
+    fn on_database(mut self, database: Option<String>) -> Self {
+        if let (Some(database), Settings::Server(server)) = (database, &mut self.target.settings) {
+            server.database_name = database;
+        }
+        self
+    }
+
     /// Opens a connection on its target.
     ///
     /// # Errors
@@ -303,6 +338,7 @@ async fn read_catalog(
         }
     };
     let order = reading_order(&namespaces, preferred);
+    let outer = outer_namespaces(&namespaces, &source.capabilities);
     if sender
         .send(CatalogEvent::Namespaces {
             source: Box::new(source),
@@ -314,7 +350,7 @@ async fn read_catalog(
         return;
     }
 
-    for namespace in &order {
+    for namespace in outer.iter().chain(&order) {
         let event = match catalog.objects(namespace).await {
             Ok(objects) => CatalogEvent::Objects {
                 namespace: namespace.clone(),
@@ -357,6 +393,31 @@ fn error_event(
         message: detail.to_string(),
         detail,
     }
+}
+
+/// Namespaces of the outer levels whose objects the engine lists
+/// (`Capabilities::object_depths`), from the outermost: the server itself
+/// (the empty namespace) at depth 0, then each prefix of the namespaces
+/// read, once.
+fn outer_namespaces(namespaces: &[NamespaceInfo], capabilities: &Capabilities) -> Vec<Namespace> {
+    let innermost = capabilities.namespace_levels.len();
+    let mut outer: Vec<Namespace> = Vec::new();
+    for depth in capabilities
+        .object_depths
+        .iter()
+        .map(|depth| usize::from(*depth))
+    {
+        if depth >= innermost {
+            continue;
+        }
+        for info in namespaces {
+            let prefix = Namespace(info.namespace.0.iter().take(depth).cloned().collect());
+            if !outer.contains(&prefix) {
+                outer.push(prefix);
+            }
+        }
+    }
+    outer
 }
 
 /// Reading order of the namespaces: the preferred one, then the user's, then
@@ -455,6 +516,118 @@ mod tests {
             names,
             ["xlist", "shop", "information_schema", "mysql", "sys"]
         );
+    }
+
+    #[test]
+    fn reads_the_objects_of_the_server_and_of_its_database_first() {
+        use prisme_connectors::api::Namespace;
+        use prisme_connectors::catalog::NamespaceInfo;
+        use prisme_connectors::drivers;
+
+        let namespaces: Vec<NamespaceInfo> = ["inventory", "public", "sales"]
+            .map(|schema| NamespaceInfo {
+                namespace: Namespace(vec!["warehouse".to_string(), schema.to_string()]),
+                system: false,
+                comment: String::new(),
+            })
+            .to_vec();
+        let outer =
+            |engine| super::outer_namespaces(&namespaces, &drivers::of(engine).capabilities());
+        assert_eq!(
+            outer(Engine::Postgresql),
+            [Namespace(Vec::new()), Namespace::single("warehouse")]
+        );
+        // MySQL defines its objects in its databases alone.
+        assert_eq!(outer(Engine::Mysql), []);
+    }
+
+    /// Events of the catalog of the connection `id`, read through `uri`.
+    async fn catalog_events(app: axum::Router, uri: &str) -> Vec<serde_json::Value> {
+        let request = Request::get(uri)
+            .header("host", "localhost:8484")
+            .body(Body::empty())
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        String::from_utf8(bytes.to_vec())
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires the development servers (docker compose up --detach --wait)"]
+    async fn reads_the_catalog_of_another_database_of_a_postgresql_server() {
+        use prisme_connectors::flavor::Flavor;
+        use prisme_connectors::test_servers;
+
+        for server in test_servers::of(Flavor::Postgresql) {
+            let target = server.target("warehouse");
+            let db = store::open_in_memory();
+            let key = MasterKey::generate();
+            let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+            let new = NewConnection {
+                name: "warehouse".to_string(),
+                engine: Engine::Postgresql,
+                settings: NewSettings::Server(NewServerSettings {
+                    host: target.settings.host.clone(),
+                    port: target.settings.port,
+                    username: target.settings.username.clone(),
+                    password: target.settings.password.clone(),
+                    database_name: "warehouse".to_string(),
+                    tls_mode: TlsMode::Disable,
+                    tls_authority: String::new(),
+                }),
+                init_sql: String::new(),
+                session_timeout_minutes: 5,
+                show_system_schemas: true,
+            };
+            let id = connections::insert(&db, &key, user_id, &new).unwrap();
+            let app = router(AppState::new(db, key, user_id, Folders::unused()));
+            let objects = |events: &[serde_json::Value], namespace: serde_json::Value| {
+                events
+                    .iter()
+                    .filter(|event| event["type"] == "objects" && event["namespace"] == namespace)
+                    .flat_map(|event| event["objects"].as_array().unwrap().clone())
+                    .map(|object| (object["kind"].clone(), object["name"].clone()))
+                    .collect::<Vec<_>>()
+            };
+
+            // The database of the settings, with the objects of the server and of the database.
+            let events =
+                catalog_events(app.clone(), &format!("/api/connections/{id}/catalog")).await;
+            assert_eq!(events[0]["namespaces"][0]["namespace"][0], "warehouse");
+            assert!(
+                objects(&events, json!([])).contains(&(json!("database"), json!("postgres"))),
+                "{events:?}"
+            );
+            assert!(
+                objects(&events, json!(["warehouse"]))
+                    .contains(&(json!("extension"), json!("plpgsql"))),
+                "{events:?}"
+            );
+            assert!(
+                objects(&events, json!(["warehouse", "sales"]))
+                    .contains(&(json!("partitioned_table"), json!("order"))),
+                "{events:?}"
+            );
+
+            // Another database, asked by the navigator.
+            let uri = format!("/api/connections/{id}/catalog?database=postgres");
+            let events = catalog_events(app.clone(), &uri).await;
+            let namespaces = events[0]["namespaces"].as_array().unwrap();
+            assert!(
+                namespaces
+                    .iter()
+                    .all(|info| info["namespace"][0] == "postgres"),
+                "{events:?}"
+            );
+            assert_eq!(events.last().unwrap()["type"], "done", "{events:?}");
+        }
     }
 
     #[tokio::test]

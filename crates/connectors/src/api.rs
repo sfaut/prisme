@@ -378,9 +378,61 @@ pub struct Capabilities {
     /// Rules of the databases of a source held in files, `None` for an
     /// engine of another family.
     pub files: Option<FilesRules>,
+    /// Rules of the settings of a server, `None` for an engine of another
+    /// family.
+    pub server: Option<ServerRules>,
     /// The engine has extensions, read by `Session::extensions`
     /// (`docs/IDEAS-EXTENSIONS.md`).
     pub extensions: bool,
+}
+
+/// Rules of the settings of a server, by engine: the connection form and
+/// the server fill and check them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ServerRules {
+    /// Port the engine listens on by default (3306, 5432), that of a new
+    /// connection and of a connection URL without one.
+    pub default_port: u16,
+    /// Bytes at most of the name of a database and of an account, in UTF-8,
+    /// when the server cuts a longer one without an error (PostgreSQL: 63,
+    /// `NAMEDATALEN` - 1), so that a connection would reach another database
+    /// than the one typed; `None` when the limits of the internal database
+    /// apply alone.
+    pub name_max_bytes: Option<u16>,
+    /// Schemes of its connection URLs, in lower case
+    /// (`crate::connection_url`).
+    pub url_schemes: Vec<String>,
+    /// Parameter of its connection URLs that gives the TLS mode (`sslmode`
+    /// of libpq, `ssl-mode` of MySQL), its case ignored.
+    pub url_tls_parameter: String,
+    /// Values of that parameter, its case ignored, with their mode; another
+    /// one is reported as a parameter not held.
+    pub url_tls_values: Vec<UrlTlsValue>,
+}
+
+/// Value of the TLS parameter of a connection URL, with its mode.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct UrlTlsValue {
+    /// Value, as the documentation of the engine writes it.
+    pub value: String,
+    /// Its mode.
+    pub mode: TlsMode,
+}
+
+impl UrlTlsValue {
+    /// Values of the TLS modes, in the order of `TlsMode::ALL`.
+    pub(crate) fn of_modes(values: [&str; 5]) -> Vec<Self> {
+        values
+            .into_iter()
+            .zip(TlsMode::ALL)
+            .map(|(value, mode)| Self {
+                value: value.to_string(),
+                mode,
+            })
+            .collect()
+    }
 }
 
 /// Rules of the databases of a source held in files, by engine: the

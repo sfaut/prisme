@@ -48,6 +48,19 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   execution_progress: false,
   session_settings: [],
   files: null,
+  server: {
+    default_port: 3306,
+    name_max_bytes: null,
+    url_schemes: ['mysql', 'mariadb'],
+    url_tls_parameter: 'ssl-mode',
+    url_tls_values: [
+      { value: 'DISABLED', mode: 'disable' },
+      { value: 'PREFERRED', mode: 'prefer' },
+      { value: 'REQUIRED', mode: 'require' },
+      { value: 'VERIFY_CA', mode: 'verify_ca' },
+      { value: 'VERIFY_IDENTITY', mode: 'verify_full' },
+    ],
+  },
   extensions: false,
 }
 

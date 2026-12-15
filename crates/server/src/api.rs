@@ -9,6 +9,7 @@
 //! | `GET /api/connections`              | Lists the user's connections, without passwords.              |
 //! | `POST /api/connections`             | Saves a connection, password encrypted.                       |
 //! | `POST /api/connections/probe`       | Tests typed settings, before saving them.                     |
+//! | `POST /api/connections/url`         | Fields of a connection URL pasted (see `connection_urls.rs`). |
 //! | `PUT /api/connections/{id}`         | Changes a connection; empty password: unchanged (204).        |
 //! | `DELETE /api/connections/{id}`      | Deletes a connection (204).                                   |
 //! | `POST /api/connections/{id}/probe`  | Connects and returns the server's flavor and version.         |
@@ -58,6 +59,7 @@ use crate::analyze::{self, Analysis, AnalyzeRequest};
 use crate::api_error::ApiError;
 use crate::api_log;
 use crate::auth::CurrentUser;
+use crate::connection_urls;
 use crate::connections::{
     self, ConnectionSummary, ConnectionsError, ImportRequest, NewConnection, ProbeRequest,
     SourceFolders,
@@ -235,6 +237,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .route("/api/beautify", post(beautify_sql))
         .route("/api/analyze", post(analyze_sql))
         .route("/api/dialects/{flavor}/syntax", get(dialect_syntax))
+        .merge(connection_urls::routes())
         .merge(navigator::routes())
         .merge(console::routes())
         .merge(editors::routes())
