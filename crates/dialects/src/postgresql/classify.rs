@@ -28,12 +28,19 @@
 //!   `DEALLOCATE`: settings of the session; `FETCH`, `MOVE`, `EXECUTE`:
 //!   reads; a `PREPARE` needs the switches of the statement it prepares,
 //!   which its `EXECUTE` runs later;
-//! - triggers, event triggers and rules; roles, users, groups, `GRANT`,
-//!   `REVOKE`, `ALTER DEFAULT PRIVILEGES`, `REASSIGN` / `DROP OWNED`, large
-//!   objects; foreign data wrappers, servers and user mappings; publications
-//!   and subscriptions; tablespaces; `ALTER SYSTEM`; `PREPARE TRANSACTION`,
-//!   `COMMIT` / `ROLLBACK PREPARED` (a prepared transaction outlives its
-//!   session, with its locks): refused until their switches are decided.
+//! - triggers, event triggers and rules under the switches of the
+//!   triggers; roles, users and groups under those of the roles, `GRANT`,
+//!   `REVOKE`, `ALTER DEFAULT PRIVILEGES`, `REASSIGN OWNED` and the owner of
+//!   a large object under "GRANT", `DROP OWNED` under "GRANT" and the
+//!   `DROP` of every object; foreign data wrappers, servers and user
+//!   mappings under the switches of the servers; publications and
+//!   subscriptions under those of the replication; tablespaces under
+//!   theirs; `ALTER SYSTEM` under "ALTER SYSTEM";
+//! - `SET ROLE`, `SET` / `RESET SESSION AUTHORIZATION`: settings of the
+//!   session, which change its privileges, not its data;
+//! - `PREPARE TRANSACTION`, `COMMIT` / `ROLLBACK PREPARED`: refused as the
+//!   XA transactions of MySQL, a prepared transaction outliving its session
+//!   with its locks.
 //!
 //! A read-only session runs `SET SESSION CHARACTERISTICS AS TRANSACTION
 //! READ ONLY`: what sets the variable `default_transaction_read_only` back
@@ -96,10 +103,22 @@ fn statement_need(statement: &PostgresqlStatement, temporary: &dyn Fn(&TableName
         }
         PostgresqlStatement::ImportForeignSchema => Need::Write(vec![CreateTable]),
         PostgresqlStatement::SetConstraints | PostgresqlStatement::Setting => Need::Setting,
-        PostgresqlStatement::PrepareTransaction
-        | PostgresqlStatement::FinishPrepared
-        | PostgresqlStatement::Privileges
-        | PostgresqlStatement::Owned => Need::Forbidden,
+        PostgresqlStatement::Privileges | PostgresqlStatement::ReassignOwned => {
+            Need::Write(vec![Grant])
+        }
+        // The objects of the roles, of every kind, dropped.
+        PostgresqlStatement::DropOwned => Need::Write(vec![
+            Grant,
+            DropTable,
+            DropView,
+            DropFunction,
+            DropProcedure,
+            DropTrigger,
+            DropSchema,
+        ]),
+        // A prepared transaction outlives its session, with its locks, as an
+        // XA transaction of MySQL.
+        PostgresqlStatement::PrepareTransaction | PostgresqlStatement::FinishPrepared => Need::Xa,
     }
 }
 
@@ -109,10 +128,7 @@ fn object_need(statement: &ObjectStatement, temporary: &dyn Fn(&TableName) -> bo
     let on_temporary = statement.temporary
         || statement.names.iter().any(in_temporary_schema)
         || all_temporary(&statement.names, temporary);
-    let mut kinds = match kinds_of(statement.action, statement.object, on_temporary) {
-        Some(kinds) => kinds,
-        None => return Need::Forbidden,
-    };
+    let mut kinds = kinds_of(statement.action, statement.object, on_temporary);
     if let Some(query) = &statement.query {
         let query = Parsed::Sql(Statement::Query(query.clone()));
         match nested_write_kinds(&query, Dialect::Postgresql, temporary) {
@@ -123,23 +139,20 @@ fn object_need(statement: &ObjectStatement, temporary: &dyn Fn(&TableName) -> bo
     Need::Write(kinds)
 }
 
-/// Kinds of the switches of an action on a kind of object, `None` if no
-/// switch allows it; `temporary` when the object is temporary.
-fn kinds_of(action: Action, object: PgObject, temporary: bool) -> Option<Vec<WriteKind>> {
+/// Kinds of the switches of an action on a kind of object; `temporary` when
+/// the object is temporary.
+fn kinds_of(action: Action, object: PgObject, temporary: bool) -> Vec<WriteKind> {
     use PgObject::*;
     use WriteKind::*;
     // A comment or a label changes its object as an `ALTER` does.
-    let action = if action == Action::Comment {
-        Action::Alter
-    } else {
-        action
-    };
+    let comment = action == Action::Comment;
+    let action = if comment { Action::Alter } else { action };
     let by_action = |create: WriteKind, alter: WriteKind, drop: WriteKind| match action {
         Action::Create => vec![create],
         Action::Alter | Action::Comment => vec![alter],
         Action::Drop => vec![drop],
     };
-    Some(match object {
+    match object {
         Table | ForeignTable | Sequence => by_action(
             on(temporary, CreateTable, CreateTemporaryTable),
             on(temporary, AlterTable, AlterTemporaryTable),
@@ -166,10 +179,22 @@ fn kinds_of(action: Action, object: PgObject, temporary: bool) -> Option<Vec<Wri
         },
         Schema | Database => by_action(CreateSchema, AlterSchema, DropSchema),
         Extension | Language | AccessMethod => vec![Extensions],
-        Trigger | EventTrigger | Rule | Role | User | Group | DefaultPrivileges | LargeObject
-        | ForeignDataWrapper | Server | UserMapping | Publication | Subscription | Tablespace
-        | System => return None,
-    })
+        // What runs on the writes of a table, or of the database.
+        Trigger | EventTrigger | Rule => by_action(CreateTrigger, AlterTrigger, DropTrigger),
+        Role | User | Group => by_action(CreateRole, AlterRole, DropRole),
+        DefaultPrivileges => vec![Grant],
+        // Its only change is its owner; a comment on it is data.
+        LargeObject if comment => vec![Update],
+        LargeObject => vec![Grant],
+        ForeignDataWrapper | Server | UserMapping => {
+            by_action(CreateServer, AlterServer, DropServer)
+        }
+        Publication | Subscription => {
+            by_action(CreateReplication, AlterReplication, DropReplication)
+        }
+        Tablespace => by_action(CreateTablespace, AlterTablespace, DropTablespace),
+        System => vec![ServerSettings],
+    }
 }
 
 /// Is the object in the temporary schema `pg_temp`?
@@ -218,7 +243,8 @@ fn sql_need(statement: &Statement, temporary: &dyn Fn(&TableName) -> bool) -> Op
                 Need::Transaction { read_write: true }
             }
             Reset::ConfigurationParameter(_) => Need::Setting,
-            Reset::SessionAuthorization => Need::Forbidden,
+            // Who the session acts as: its privileges, not its data.
+            Reset::SessionAuthorization => Need::Setting,
         }),
         Statement::Set(set)
             if assigned_variables(set)
@@ -527,22 +553,119 @@ mod tests {
             "COPY t FROM STDIN",
             "COPY t TO PROGRAM 'gzip > /tmp/t.gz'",
             "COPY t FROM PROGRAM 'cat /etc/passwd'",
-            "CREATE ROLE r",
-            "GRANT SELECT ON t TO r",
-            "REVOKE ALL ON t FROM r",
-            "SET ROLE r",
-            "RESET SESSION AUTHORIZATION",
-            "ALTER SYSTEM SET work_mem = '8MB'",
-            "PREPARE TRANSACTION 'x'",
-            "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION f()",
-            "CREATE EVENT TRIGGER e ON ddl_command_start EXECUTE FUNCTION f()",
-            "CREATE PUBLICATION p FOR ALL TABLES",
-            "CREATE RULE r AS ON INSERT TO t DO NOTHING",
-            "CREATE SCHEMA s CREATE TABLE t (a int) GRANT SELECT ON t TO r",
-            "COMMENT ON ROLE r IS 'x'",
             "SELECT set_config(name, 'x', false) FROM t",
         ] {
             assert_eq!(class(sql), StatementKind::Forbidden, "{sql}");
+        }
+        // A prepared transaction outlives its session, as an XA transaction.
+        for sql in [
+            "PREPARE TRANSACTION 'x'",
+            "COMMIT PREPARED 'x'",
+            "ROLLBACK PREPARED 'x'",
+        ] {
+            assert_eq!(class(sql), StatementKind::XaTransaction, "{sql}");
+        }
+    }
+
+    #[test]
+    fn asks_the_switches_of_the_objects_of_the_server() {
+        use WriteKind::*;
+        for (sql, kinds) in [
+            (
+                "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION f()",
+                &[CreateTrigger][..],
+            ),
+            (
+                "CREATE CONSTRAINT TRIGGER tr AFTER INSERT ON t FOR EACH ROW EXECUTE FUNCTION f()",
+                &[CreateTrigger],
+            ),
+            ("ALTER TRIGGER tr ON t RENAME TO tu", &[AlterTrigger]),
+            ("DROP TRIGGER tr ON t", &[DropTrigger]),
+            (
+                "CREATE EVENT TRIGGER e ON ddl_command_start EXECUTE FUNCTION f()",
+                &[CreateTrigger],
+            ),
+            ("ALTER EVENT TRIGGER e DISABLE", &[AlterTrigger]),
+            (
+                "CREATE RULE r AS ON INSERT TO t DO NOTHING",
+                &[CreateTrigger],
+            ),
+            ("COMMENT ON RULE r ON t IS 'x'", &[AlterTrigger]),
+            ("DROP RULE r ON t", &[DropTrigger]),
+            ("CREATE ROLE r", &[CreateRole]),
+            ("CREATE USER u", &[CreateRole]),
+            ("CREATE GROUP g", &[CreateRole]),
+            ("ALTER ROLE r WITH LOGIN", &[AlterRole]),
+            ("ALTER GROUP g ADD USER u", &[AlterRole]),
+            ("COMMENT ON ROLE r IS 'x'", &[AlterRole]),
+            ("DROP ROLE IF EXISTS a, b", &[DropRole]),
+            ("DROP USER u", &[DropRole]),
+            ("GRANT SELECT ON t TO r", &[Grant]),
+            ("REVOKE ALL ON t FROM r", &[Grant]),
+            ("GRANT r TO u", &[Grant]),
+            (
+                "ALTER DEFAULT PRIVILEGES IN SCHEMA s GRANT SELECT ON TABLES TO r",
+                &[Grant],
+            ),
+            ("REASSIGN OWNED BY a TO b", &[Grant]),
+            (
+                "DROP OWNED BY r",
+                &[
+                    Grant,
+                    DropTable,
+                    DropView,
+                    DropFunction,
+                    DropProcedure,
+                    DropTrigger,
+                    DropSchema,
+                ],
+            ),
+            ("ALTER LARGE OBJECT 1234 OWNER TO r", &[Grant]),
+            ("COMMENT ON LARGE OBJECT 1234 IS 'x'", &[Update]),
+            (
+                "CREATE SCHEMA s CREATE TABLE t (a int) GRANT SELECT ON t TO r",
+                &[CreateSchema, CreateTable, Grant],
+            ),
+            (
+                "CREATE FOREIGN DATA WRAPPER w HANDLER h VALIDATOR v",
+                &[CreateServer],
+            ),
+            (
+                "CREATE SERVER sv FOREIGN DATA WRAPPER postgres_fdw OPTIONS (host 'h')",
+                &[CreateServer],
+            ),
+            (
+                "CREATE USER MAPPING FOR u SERVER sv OPTIONS (user 'x')",
+                &[CreateServer],
+            ),
+            ("ALTER SERVER sv VERSION '2'", &[AlterServer]),
+            ("DROP USER MAPPING FOR u SERVER sv", &[DropServer]),
+            ("DROP FOREIGN DATA WRAPPER w", &[DropServer]),
+            ("CREATE PUBLICATION p FOR ALL TABLES", &[CreateReplication]),
+            (
+                "CREATE SUBSCRIPTION sub CONNECTION 'host=h' PUBLICATION p",
+                &[CreateReplication],
+            ),
+            ("ALTER SUBSCRIPTION sub DISABLE", &[AlterReplication]),
+            ("DROP PUBLICATION p", &[DropReplication]),
+            ("CREATE TABLESPACE ts LOCATION '/x'", &[CreateTablespace]),
+            ("ALTER TABLESPACE ts RENAME TO tt", &[AlterTablespace]),
+            ("DROP TABLESPACE IF EXISTS ts", &[DropTablespace]),
+            ("ALTER SYSTEM SET work_mem = '8MB'", &[ServerSettings]),
+            ("ALTER SYSTEM RESET ALL", &[ServerSettings]),
+        ] {
+            assert_eq!(class(sql), write(kinds), "{sql}");
+        }
+        // Who the session acts as: its privileges, not its data.
+        for sql in [
+            "SET ROLE r",
+            "SET ROLE NONE",
+            "RESET ROLE",
+            "SET SESSION AUTHORIZATION r",
+            "SET SESSION AUTHORIZATION DEFAULT",
+            "RESET SESSION AUTHORIZATION",
+        ] {
+            assert_eq!(class(sql), StatementKind::Setting, "{sql}");
         }
     }
 }

@@ -1,6 +1,10 @@
 //! MySQL and MariaDB statements that `sqlparser` (0.64) does not parse:
 //! stored routines (`CREATE PROCEDURE`, `CREATE FUNCTION`), scheduled events
-//! (`CREATE EVENT`, `ALTER EVENT`, `DROP EVENT`), the options of a database
+//! (`CREATE EVENT`, `ALTER EVENT`, `DROP EVENT`), triggers
+//! (`CREATE TRIGGER`), the statements on accounts and privileges
+//! (`CREATE USER`, `ALTER USER`, `RENAME USER`, `SET PASSWORD`, `GRANT`...)
+//! and on servers (`CREATE SERVER`...), only recognised by their first
+//! words, the options of a database
 //! (`ALTER {DATABASE | SCHEMA}`), the operations of
 //! `ALTER TABLE` on an existing index (`ALTER INDEX i VISIBLE`, MariaDB's
 //! `IGNORED`, `RENAME KEY i TO j`, `DROP KEY i`) and its table options
@@ -39,7 +43,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan};
 use crate::Dialect;
 use crate::mysql::table_options::parse_table_options;
 use crate::words::{
-    expect_end, expect_word, expect_words, expected, parse_word, parse_words, word_is,
+    expect_end, expect_word, expect_words, expected, parse_word, parse_words, skip_to_end, word_is,
 };
 
 /// Time units of an event's `EVERY` (simple and compound, as in `INTERVAL`).
@@ -94,6 +98,25 @@ pub(crate) enum MySqlStatement {
         /// Name of the event.
         name: ObjectName,
     },
+    /// `CREATE [OR REPLACE] [DEFINER = ...] TRIGGER`.
+    CreateTrigger {
+        /// Name of the trigger.
+        name: ObjectName,
+    },
+    /// `CREATE USER`, `CREATE ROLE`.
+    CreateAccount,
+    /// `ALTER USER`, `RENAME USER`, `SET PASSWORD`, `SET DEFAULT ROLE`.
+    AlterAccount,
+    /// `DROP USER`, `DROP ROLE`.
+    DropAccount,
+    /// `GRANT`, `REVOKE`.
+    Privileges,
+    /// `CREATE [OR REPLACE] SERVER`.
+    CreateServer,
+    /// `ALTER SERVER`.
+    AlterServer,
+    /// `DROP SERVER`.
+    DropServer,
     /// `ALTER {DATABASE | SCHEMA} [name] option ...`: the character set, the
     /// collation, the encryption, the read-only state or the comment of a
     /// database, the current one when it names none.
@@ -277,6 +300,53 @@ fn end_transaction(parser: &mut Parser) -> Result<MySqlStatement, ParserError> {
     Ok(MySqlStatement::EndTransaction { release })
 }
 
+/// First words of the statements on accounts, privileges and servers that
+/// `sqlparser` does not parse whole (`CREATE USER u IDENTIFIED BY ...`,
+/// `GRANT ... TO 'u'@'%'`), with their statement: the rest is skipped, the
+/// server checking it.
+const ADMINISTRATION: [(&[&str], MySqlStatement); 14] = [
+    (&["CREATE", "USER"], MySqlStatement::CreateAccount),
+    (&["CREATE", "ROLE"], MySqlStatement::CreateAccount),
+    (
+        &["CREATE", "OR", "REPLACE", "USER"],
+        MySqlStatement::CreateAccount,
+    ),
+    (
+        &["CREATE", "OR", "REPLACE", "ROLE"],
+        MySqlStatement::CreateAccount,
+    ),
+    (&["ALTER", "USER"], MySqlStatement::AlterAccount),
+    (&["RENAME", "USER"], MySqlStatement::AlterAccount),
+    (&["SET", "PASSWORD"], MySqlStatement::AlterAccount),
+    (&["SET", "DEFAULT", "ROLE"], MySqlStatement::AlterAccount),
+    (&["DROP", "USER"], MySqlStatement::DropAccount),
+    (&["DROP", "ROLE"], MySqlStatement::DropAccount),
+    (&["GRANT"], MySqlStatement::Privileges),
+    (&["REVOKE"], MySqlStatement::Privileges),
+    (&["ALTER", "SERVER"], MySqlStatement::AlterServer),
+    (&["DROP", "SERVER"], MySqlStatement::DropServer),
+];
+
+/// Recognises a statement on accounts, privileges or servers at the position
+/// of the parser, up to its end. Called after `sqlparser` failed: `None`
+/// (nothing consumed) if the statement is none of them.
+pub(crate) fn parse_administration(
+    parser: &mut Parser,
+) -> Option<Result<MySqlStatement, ParserError>> {
+    let words = |words: &[&str]| words.iter().enumerate().all(|(n, w)| word_is(parser, n, w));
+    let statement = if words(&["CREATE", "SERVER"]) || words(&["CREATE", "OR", "REPLACE", "SERVER"])
+    {
+        MySqlStatement::CreateServer
+    } else {
+        ADMINISTRATION
+            .iter()
+            .find(|(first, _)| words(first))?
+            .1
+            .clone()
+    };
+    Some(skip_to_end(parser).map(|_| statement))
+}
+
 /// Verbs of the XA statements, after `XA`.
 const XA_VERBS: [&str; 7] = [
     "START", "BEGIN", "END", "PREPARE", "COMMIT", "ROLLBACK", "RECOVER",
@@ -366,9 +436,9 @@ fn index_operation(parser: &mut Parser) -> Result<bool, ParserError> {
 
 /// Beginning of a routine or an event, up to its object.
 enum Header {
-    /// `CREATE [OR REPLACE] [DEFINER = ...] [AGGREGATE] {PROCEDURE | FUNCTION | EVENT}`.
+    /// `CREATE [OR REPLACE] [DEFINER = ...] [AGGREGATE] {PROCEDURE | FUNCTION | EVENT | TRIGGER}`.
     Create {
-        /// `PROCEDURE`, `FUNCTION` or `EVENT`.
+        /// `PROCEDURE`, `FUNCTION`, `EVENT` or `TRIGGER`.
         kind: &'static str,
         /// `AGGREGATE` written (MariaDB, functions only).
         aggregate: bool,
@@ -381,18 +451,18 @@ enum Header {
     AlterDatabase,
 }
 
-/// Header of a routine or an event; fails on another statement (`DEFINER`
-/// also precedes `VIEW` and `TRIGGER`), left to `sqlparser`.
+/// Header of a routine, an event or a trigger; fails on another statement
+/// (`DEFINER` also precedes `VIEW`), left to `sqlparser`.
 fn header(parser: &mut Parser) -> Result<Header, ParserError> {
     if parse_word(parser, "CREATE") {
         parse_words(parser, &["OR", "REPLACE"]);
         optional_definer(parser)?;
         let aggregate = parse_word(parser, "AGGREGATE");
-        let Some(kind) = ["PROCEDURE", "FUNCTION", "EVENT"]
+        let Some(kind) = ["PROCEDURE", "FUNCTION", "EVENT", "TRIGGER"]
             .into_iter()
             .find(|kind| parse_word(parser, kind))
         else {
-            return expected(parser, "PROCEDURE, FUNCTION or EVENT");
+            return expected(parser, "PROCEDURE, FUNCTION, EVENT or TRIGGER");
         };
         Ok(Header::Create { kind, aggregate })
     } else if parse_word(parser, "ALTER") {
@@ -444,6 +514,11 @@ fn created(
             body(parser)?;
             Ok(MySqlStatement::CreateFunction { name })
         }
+        "TRIGGER" => {
+            trigger_event(parser)?;
+            body(parser)?;
+            Ok(MySqlStatement::CreateTrigger { name })
+        }
         _ => {
             expect_words(parser, &["ON", "SCHEDULE"])?;
             schedule(parser)?;
@@ -453,6 +528,28 @@ fn created(
             Ok(MySqlStatement::CreateEvent { name })
         }
     }
+}
+
+/// Event of a trigger, after its name: `{BEFORE | AFTER}
+/// {INSERT | UPDATE | DELETE} ON table FOR EACH ROW
+/// [{FOLLOWS | PRECEDES} trigger]`.
+fn trigger_event(parser: &mut Parser) -> Result<(), ParserError> {
+    if !(parse_word(parser, "BEFORE") || parse_word(parser, "AFTER")) {
+        return expected(parser, "BEFORE or AFTER");
+    }
+    if !["INSERT", "UPDATE", "DELETE"]
+        .into_iter()
+        .any(|event| parse_word(parser, event))
+    {
+        return expected(parser, "INSERT, UPDATE or DELETE");
+    }
+    expect_word(parser, "ON")?;
+    parser.parse_object_name(false)?;
+    expect_words(parser, &["FOR", "EACH", "ROW"])?;
+    if parse_word(parser, "FOLLOWS") || parse_word(parser, "PRECEDES") {
+        parser.parse_identifier()?;
+    }
+    Ok(())
 }
 
 /// Changes of an event, after `ALTER [DEFINER = ...] EVENT`: at least one.
@@ -766,12 +863,20 @@ mod tests {
             | MySqlStatement::CreateEvent { name }
             | MySqlStatement::AlterEvent { name }
             | MySqlStatement::DropEvent { name }
+            | MySqlStatement::CreateTrigger { name }
             | MySqlStatement::AlterTable { name }
             | MySqlStatement::AlterDatabase { name: Some(name) } => name.to_string(),
             MySqlStatement::AlterDatabase { name: None } => String::new(),
             MySqlStatement::SetTransaction { .. }
             | MySqlStatement::StartTransaction { .. }
             | MySqlStatement::EndTransaction { .. }
+            | MySqlStatement::CreateAccount
+            | MySqlStatement::AlterAccount
+            | MySqlStatement::DropAccount
+            | MySqlStatement::Privileges
+            | MySqlStatement::CreateServer
+            | MySqlStatement::AlterServer
+            | MySqlStatement::DropServer
             | MySqlStatement::Xa => panic!("a statement without a name: {statement:?}"),
         }
     }

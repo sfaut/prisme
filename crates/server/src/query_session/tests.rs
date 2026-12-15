@@ -473,7 +473,7 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
         })
     );
     assert_eq!(
-        refusal("DROP TRIGGER g", Some(&WriteKind::ALL)),
+        refusal("SELECT * INTO t2 FROM t", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(
@@ -691,7 +691,7 @@ async fn runs_the_writes_the_settings_allow() {
             result.end["detail"],
             json!({ "code": "write_not_allowed", "kinds": ["delete"] })
         );
-        let result = run_one(&mut socket, "DROP TRIGGER g", None).await;
+        let result = run_one(&mut socket, "SELECT * INTO t2 FROM t", None).await;
         assert_eq!(result.end["detail"]["code"], "write_forbidden");
         }).await;
     }

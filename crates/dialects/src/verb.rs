@@ -45,7 +45,9 @@ impl StatementKind {
         };
         let has = |kind| kinds.contains(&kind);
         // Kinds that change no schema: the data, a call, whose effect is
-        // unknown, and what DuckDB writes outside its tables.
+        // unknown, what DuckDB writes outside its tables, and what belongs
+        // to the server (accounts, servers, replication, tablespaces,
+        // settings).
         let other = [
             WriteKind::Insert,
             WriteKind::Update,
@@ -56,6 +58,20 @@ impl StatementKind {
             WriteKind::Extensions,
             WriteKind::PersistentSecrets,
             WriteKind::SecuritySettings,
+            WriteKind::CreateRole,
+            WriteKind::AlterRole,
+            WriteKind::Grant,
+            WriteKind::DropRole,
+            WriteKind::CreateServer,
+            WriteKind::AlterServer,
+            WriteKind::DropServer,
+            WriteKind::CreateReplication,
+            WriteKind::AlterReplication,
+            WriteKind::DropReplication,
+            WriteKind::CreateTablespace,
+            WriteKind::AlterTablespace,
+            WriteKind::DropTablespace,
+            WriteKind::ServerSettings,
         ];
         match kinds.len() {
             1 if has(WriteKind::Insert) => StatementVerb::Insert,

@@ -34,15 +34,32 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   create_event: 'CREATE EVENT',
   alter_event: 'ALTER EVENT',
   drop_event: 'DROP EVENT',
+  create_trigger: 'CREATE TRIGGER',
+  alter_trigger: 'ALTER TRIGGER',
+  drop_trigger: 'DROP TRIGGER',
   create_schema: 'CREATE SCHEMA',
   alter_schema: 'ALTER SCHEMA',
   drop_schema: 'DROP SCHEMA',
+  create_role: 'CREATE ROLE, CREATE USER',
+  alter_role: 'ALTER ROLE, ALTER USER',
+  grant: 'GRANT, REVOKE',
+  drop_role: 'DROP ROLE, DROP USER',
+  create_server: 'CREATE SERVER',
+  alter_server: 'ALTER SERVER',
+  drop_server: 'DROP SERVER',
+  create_replication: 'CREATE PUBLICATION, CREATE SUBSCRIPTION',
+  alter_replication: 'ALTER PUBLICATION, ALTER SUBSCRIPTION',
+  drop_replication: 'DROP PUBLICATION, DROP SUBSCRIPTION',
+  create_tablespace: 'CREATE TABLESPACE',
+  alter_tablespace: 'ALTER TABLESPACE',
+  drop_tablespace: 'DROP TABLESPACE',
   attach: 'ATTACH / DETACH',
   maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
   file_write: 'COPY … TO, EXPORT DATABASE',
   extensions: 'INSTALL, UPDATE EXTENSIONS',
   persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
   security_settings: 'SET / RESET des réglages de sécurité',
+  server_settings: 'ALTER SYSTEM',
 }
 
 /**
@@ -71,10 +88,26 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
   create_view: 'Aussi ALTER VIEW',
   call: 'Une procédure (MySQL, MariaDB) ou une fonction de table (DuckDB), qui peut tout faire',
+  create_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
+  alter_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
+  drop_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
   create_schema: 'Aussi CREATE DATABASE (MySQL, MariaDB), dont les bases sont les schémas',
   alter_schema: 'Aussi ALTER DATABASE (MySQL, MariaDB) et COMMENT ON SCHEMA (DuckDB)',
   drop_schema:
     'Aussi DROP DATABASE (MySQL, MariaDB). Supprime aussi tout ce que le schéma contient.',
+  create_role: 'Aussi CREATE GROUP (PostgreSQL)',
+  alter_role:
+    'Aussi RENAME USER, SET PASSWORD, SET DEFAULT ROLE (MySQL, MariaDB) et ALTER GROUP (PostgreSQL)',
+  grant:
+    "Aussi ALTER DEFAULT PRIVILEGES, REASSIGN OWNED et le propriétaire d'un grand objet (PostgreSQL). Avec les DROP de chaque objet : DROP OWNED.",
+  drop_role: 'Aussi DROP GROUP (PostgreSQL)',
+  create_server:
+    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
+  alter_server:
+    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
+  drop_server:
+    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
+  server_settings: 'Réglages du serveur pour toutes les sessions, gardés à son redémarrage',
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
@@ -166,11 +199,52 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
+    label: 'Déclencheurs',
+    kinds: [
+      { kind: 'create_trigger', verb: 'CREATE' },
+      { kind: 'alter_trigger', verb: 'ALTER' },
+      { kind: 'drop_trigger', verb: 'DROP' },
+    ],
+  },
+  {
     label: 'Schémas',
     kinds: [
       { kind: 'create_schema', verb: 'CREATE' },
       { kind: 'alter_schema', verb: 'ALTER' },
       { kind: 'drop_schema', verb: 'DROP' },
+    ],
+  },
+  {
+    label: 'Rôles et droits',
+    kinds: [
+      { kind: 'create_role', verb: 'CREATE' },
+      { kind: 'alter_role', verb: 'ALTER' },
+      { kind: 'grant', verb: 'GRANT' },
+      { kind: 'drop_role', verb: 'DROP' },
+    ],
+  },
+  {
+    label: 'Serveurs distants',
+    kinds: [
+      { kind: 'create_server', verb: 'CREATE' },
+      { kind: 'alter_server', verb: 'ALTER' },
+      { kind: 'drop_server', verb: 'DROP' },
+    ],
+  },
+  {
+    label: 'Réplication',
+    kinds: [
+      { kind: 'create_replication', verb: 'CREATE' },
+      { kind: 'alter_replication', verb: 'ALTER' },
+      { kind: 'drop_replication', verb: 'DROP' },
+    ],
+  },
+  {
+    label: 'Tablespaces',
+    kinds: [
+      { kind: 'create_tablespace', verb: 'CREATE' },
+      { kind: 'alter_tablespace', verb: 'ALTER' },
+      { kind: 'drop_tablespace', verb: 'DROP' },
     ],
   },
   {
@@ -189,8 +263,11 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Réglages de sécurité',
-    kinds: [{ kind: 'security_settings', verb: 'SET' }],
+    label: 'Réglages',
+    kinds: [
+      { kind: 'security_settings', verb: 'SET' },
+      { kind: 'server_settings', verb: 'ALTER SYSTEM' },
+    ],
   },
 ]
 

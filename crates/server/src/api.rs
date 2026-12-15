@@ -1336,7 +1336,7 @@ mod tests {
         let (status, _) = send(&app, "PUT", "/api/settings", Some(patient)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let mut unknown = update(1000, 90);
-        unknown["allowed_writes"] = json!(["grant"]);
+        unknown["allowed_writes"] = json!(["schemas"]);
         let (status, _) = send(&app, "PUT", "/api/settings", Some(unknown)).await;
         assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     }

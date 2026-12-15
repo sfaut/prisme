@@ -143,7 +143,9 @@ pub(super) fn capabilities() -> Capabilities {
         ],
         object_depths: vec![1],
         // The kinds of the files, of the extensions and of DuckDB's settings
-        // belong to the engines in files; the schemas are the databases.
+        // belong to the engines in files; the schemas are the databases. A
+        // trigger is not changed in place; the replication, the tablespaces
+        // and the settings of the server are refused.
         write_kinds: WriteKind::ALL
             .into_iter()
             .filter(|kind| {
@@ -155,6 +157,14 @@ pub(super) fn capabilities() -> Capabilities {
                         | WriteKind::Extensions
                         | WriteKind::PersistentSecrets
                         | WriteKind::SecuritySettings
+                        | WriteKind::AlterTrigger
+                        | WriteKind::CreateReplication
+                        | WriteKind::AlterReplication
+                        | WriteKind::DropReplication
+                        | WriteKind::CreateTablespace
+                        | WriteKind::AlterTablespace
+                        | WriteKind::DropTablespace
+                        | WriteKind::ServerSettings
                 )
             })
             .collect(),

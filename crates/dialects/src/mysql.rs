@@ -95,6 +95,7 @@ impl DialectRules for MySqlRules {
                     .or_else(|| statements::parse_start_transaction(parser))
                     .or_else(|| statements::parse_end_transaction(parser))
                     .or_else(|| statements::parse_xa(parser))
+                    .or_else(|| statements::parse_administration(parser))
                     .map_or(Err(error), |statement| statement.map(Parsed::MySql))
             })
     }

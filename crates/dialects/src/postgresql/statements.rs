@@ -71,8 +71,11 @@ pub(crate) enum PostgresqlStatement {
     },
     /// `GRANT`, `REVOKE`: privileges, or roles to roles.
     Privileges,
-    /// `REASSIGN OWNED BY`, `DROP OWNED BY`: the objects of roles.
-    Owned,
+    /// `REASSIGN OWNED BY ... TO`: the objects of roles given to another.
+    ReassignOwned,
+    /// `DROP OWNED BY`: the objects of roles dropped, their privileges
+    /// revoked.
+    DropOwned,
     /// `IMPORT FOREIGN SCHEMA ...`: foreign tables, created from a server.
     ImportForeignSchema,
     /// `SET CONSTRAINTS ... {DEFERRED | IMMEDIATE}`, in the transaction.
@@ -269,8 +272,8 @@ const SKIPPED: &[(&[&str], PostgresqlStatement)] = &[
     ),
     (&["GRANT"], PostgresqlStatement::Privileges),
     (&["REVOKE"], PostgresqlStatement::Privileges),
-    (&["REASSIGN", "OWNED"], PostgresqlStatement::Owned),
-    (&["DROP", "OWNED"], PostgresqlStatement::Owned),
+    (&["REASSIGN", "OWNED"], PostgresqlStatement::ReassignOwned),
+    (&["DROP", "OWNED"], PostgresqlStatement::DropOwned),
     (
         &["IMPORT", "FOREIGN", "SCHEMA"],
         PostgresqlStatement::ImportForeignSchema,

@@ -164,6 +164,43 @@ pub enum WriteKind {
     AlterEvent,
     /// `DROP EVENT`.
     DropEvent,
+    /// `CREATE TRIGGER`, and the event triggers and rules of PostgreSQL.
+    CreateTrigger,
+    /// `ALTER TRIGGER`, of a trigger, an event trigger or a rule
+    /// (PostgreSQL).
+    AlterTrigger,
+    /// `DROP TRIGGER`, and the event triggers and rules of PostgreSQL.
+    DropTrigger,
+    /// `CREATE ROLE`, `CREATE USER`, `CREATE GROUP` (PostgreSQL).
+    CreateRole,
+    /// `ALTER ROLE`, `ALTER USER`, `RENAME USER`, `SET PASSWORD`,
+    /// `SET DEFAULT ROLE` (MySQL, MariaDB), `ALTER GROUP` (PostgreSQL).
+    AlterRole,
+    /// `GRANT`, `REVOKE`, and `ALTER DEFAULT PRIVILEGES`,
+    /// `REASSIGN OWNED` of PostgreSQL.
+    Grant,
+    /// `DROP ROLE`, `DROP USER`, `DROP GROUP` (PostgreSQL).
+    DropRole,
+    /// `CREATE SERVER`, and the foreign data wrappers and user mappings of
+    /// PostgreSQL.
+    CreateServer,
+    /// `ALTER SERVER`, of a server, a foreign data wrapper or a user mapping.
+    AlterServer,
+    /// `DROP SERVER`, and the foreign data wrappers and user mappings of
+    /// PostgreSQL.
+    DropServer,
+    /// `CREATE PUBLICATION`, `CREATE SUBSCRIPTION` (PostgreSQL).
+    CreateReplication,
+    /// `ALTER PUBLICATION`, `ALTER SUBSCRIPTION` (PostgreSQL).
+    AlterReplication,
+    /// `DROP PUBLICATION`, `DROP SUBSCRIPTION` (PostgreSQL).
+    DropReplication,
+    /// `CREATE TABLESPACE` (PostgreSQL).
+    CreateTablespace,
+    /// `ALTER TABLESPACE` (PostgreSQL).
+    AlterTablespace,
+    /// `DROP TABLESPACE` (PostgreSQL).
+    DropTablespace,
     /// `ATTACH` and `DETACH` of SQLite, for the session.
     Attach,
     /// `VACUUM`, `REINDEX`, `ANALYZE` of SQLite, and its pragmas that write
@@ -191,11 +228,14 @@ pub enum WriteKind {
     /// Changing a setting of security of DuckDB: external access, allowed
     /// folders, extensions, secrets (`duckdb/pragmas.rs`).
     SecuritySettings,
+    /// Changing the settings of the server for every session: `ALTER SYSTEM`
+    /// of PostgreSQL.
+    ServerSettings,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 48] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -218,15 +258,32 @@ impl WriteKind {
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
+        Self::CreateTrigger,
+        Self::AlterTrigger,
+        Self::DropTrigger,
         Self::CreateSchema,
         Self::AlterSchema,
         Self::DropSchema,
+        Self::CreateRole,
+        Self::AlterRole,
+        Self::Grant,
+        Self::DropRole,
+        Self::CreateServer,
+        Self::AlterServer,
+        Self::DropServer,
+        Self::CreateReplication,
+        Self::AlterReplication,
+        Self::DropReplication,
+        Self::CreateTablespace,
+        Self::AlterTablespace,
+        Self::DropTablespace,
         Self::Attach,
         Self::Maintenance,
         Self::FileWrite,
         Self::Extensions,
         Self::PersistentSecrets,
         Self::SecuritySettings,
+        Self::ServerSettings,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -253,6 +310,22 @@ impl WriteKind {
             Self::CreateEvent => "create_event",
             Self::AlterEvent => "alter_event",
             Self::DropEvent => "drop_event",
+            Self::CreateTrigger => "create_trigger",
+            Self::AlterTrigger => "alter_trigger",
+            Self::DropTrigger => "drop_trigger",
+            Self::CreateRole => "create_role",
+            Self::AlterRole => "alter_role",
+            Self::Grant => "grant",
+            Self::DropRole => "drop_role",
+            Self::CreateServer => "create_server",
+            Self::AlterServer => "alter_server",
+            Self::DropServer => "drop_server",
+            Self::CreateReplication => "create_replication",
+            Self::AlterReplication => "alter_replication",
+            Self::DropReplication => "drop_replication",
+            Self::CreateTablespace => "create_tablespace",
+            Self::AlterTablespace => "alter_tablespace",
+            Self::DropTablespace => "drop_tablespace",
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
             Self::Call => "call",
@@ -263,6 +336,7 @@ impl WriteKind {
             Self::Extensions => "extensions",
             Self::PersistentSecrets => "persistent_secrets",
             Self::SecuritySettings => "security_settings",
+            Self::ServerSettings => "server_settings",
         }
     }
 
@@ -434,8 +508,12 @@ pub(crate) fn nested_write_kinds(
     let Parsed::Sql(outer) = statement else {
         return Some(Vec::new());
     };
-    // EXPLAIN without ANALYZE runs nothing.
-    if matches!(outer, Statement::Explain { analyze: false, .. }) {
+    // EXPLAIN without ANALYZE runs nothing; the body of a trigger runs on
+    // the writes it waits for, not when it is created.
+    if matches!(
+        outer,
+        Statement::Explain { analyze: false, .. } | Statement::CreateTrigger(_)
+    ) {
         return Some(Vec::new());
     }
     let mut kinds = Vec::new();
@@ -558,6 +636,9 @@ fn is_session_setting(set: &Set) -> bool {
     match set {
         Set::SingleAssignment { .. } | Set::MultipleAssignments { .. } => !is_global(set),
         Set::SetNames { .. } | Set::SetNamesDefault {} | Set::SetTimeZone { .. } => true,
+        // Who the session acts as (`SET ROLE`, `SET SESSION AUTHORIZATION`):
+        // its privileges, not its data.
+        Set::SetRole { .. } | Set::SetSessionAuthorization(_) => true,
         _ => false,
     }
 }
@@ -695,6 +776,7 @@ fn write_kinds(
                 DropTemporaryTable,
             )],
             ObjectType::View => vec![DropView],
+            ObjectType::Role | ObjectType::User => vec![DropRole],
             ObjectType::Schema if spec.schemas => vec![DropSchema],
             ObjectType::Database if spec.databases_are_schemas => vec![DropSchema],
             // SQLite drops an index without its table: `DROP INDEX temp.i`.
@@ -712,6 +794,15 @@ fn write_kinds(
         Statement::DropFunction(_) => vec![DropFunction],
         Statement::DropProcedure { .. } => vec![DropProcedure],
         Statement::Call(_) => vec![Call],
+        Statement::CreateTrigger(_) => vec![CreateTrigger],
+        Statement::DropTrigger(_) => vec![DropTrigger],
+        Statement::CreateRole(_) | Statement::CreateUser(_) => vec![CreateRole],
+        Statement::AlterRole { .. } | Statement::AlterUser(_) => vec![AlterRole],
+        Statement::Grant(_)
+        | Statement::Revoke(_)
+        | Statement::GrantRole(_)
+        | Statement::RevokeRole(_) => vec![Grant],
+        Statement::CreateServer(_) => vec![CreateServer],
         _ => return None,
     };
     Some(kinds)
@@ -731,6 +822,14 @@ fn mysql_write_kind(
         MySqlStatement::AlterEvent { .. } => WriteKind::AlterEvent,
         MySqlStatement::DropEvent { .. } => WriteKind::DropEvent,
         MySqlStatement::AlterDatabase { .. } => WriteKind::AlterSchema,
+        MySqlStatement::CreateTrigger { .. } => WriteKind::CreateTrigger,
+        MySqlStatement::CreateAccount => WriteKind::CreateRole,
+        MySqlStatement::AlterAccount => WriteKind::AlterRole,
+        MySqlStatement::DropAccount => WriteKind::DropRole,
+        MySqlStatement::Privileges => WriteKind::Grant,
+        MySqlStatement::CreateServer => WriteKind::CreateServer,
+        MySqlStatement::AlterServer => WriteKind::AlterServer,
+        MySqlStatement::DropServer => WriteKind::DropServer,
         MySqlStatement::AlterTable { name } => on(
             all_temporary([name], temporary),
             WriteKind::AlterTable,
@@ -1197,16 +1296,14 @@ mod tests {
     #[test]
     fn forbids_the_writes_without_a_switch() {
         for sql in [
-            "DROP TRIGGER g",
-            "GRANT SELECT ON t TO u",
             "SET GLOBAL max_connections = 10",
             "SET @@global.sql_mode = ''",
             "SET GLOBAL TRANSACTION READ WRITE",
             "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
             "SET GLOBAL autocommit = 0",
             "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; DROP TRIGGER g",
-            "COMMIT; DROP TRIGGER g",
+            "DELETE FROM t; SET GLOBAL max_connections = 10",
+            "COMMIT; SET GLOBAL max_connections = 10",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
         }
@@ -1225,7 +1322,6 @@ mod tests {
             "LOAD DATA INFILE 'f.csv' INTO TABLE t",
             "SET PERSIST max_connections = 10",
             "SELECT * INTO OUTFILE '/tmp/t.csv' FROM t",
-            "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
         ] {
             assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
         }
@@ -1292,13 +1388,71 @@ mod tests {
     }
 
     #[test]
+    fn asks_the_switches_of_the_triggers_accounts_and_servers_of_mysql() {
+        use WriteKind::*;
+        for (sql, kinds) in [
+            (
+                "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+                &[CreateTrigger][..],
+            ),
+            (
+                "CREATE DEFINER = CURRENT_USER TRIGGER IF NOT EXISTS g AFTER DELETE ON t FOR EACH ROW FOLLOWS h BEGIN DELETE FROM u; END",
+                &[CreateTrigger],
+            ),
+            (
+                "CREATE OR REPLACE TRIGGER g BEFORE UPDATE ON t FOR EACH ROW SET NEW.a = 1",
+                &[CreateTrigger],
+            ),
+            ("DROP TRIGGER IF EXISTS g", &[DropTrigger]),
+            ("CREATE USER u IDENTIFIED BY 'x'", &[CreateRole]),
+            ("CREATE USER 'u'@'%' IDENTIFIED BY 'x'", &[CreateRole]),
+            ("CREATE ROLE r", &[CreateRole]),
+            ("ALTER USER u IDENTIFIED BY 'y'", &[AlterRole]),
+            ("RENAME USER u TO v", &[AlterRole]),
+            ("SET PASSWORD FOR u = 'x'", &[AlterRole]),
+            ("SET DEFAULT ROLE r TO u", &[AlterRole]),
+            ("DROP USER u", &[DropRole]),
+            ("DROP USER IF EXISTS 'u'@'%'", &[DropRole]),
+            ("DROP ROLE r", &[DropRole]),
+            ("GRANT SELECT ON t TO u", &[Grant]),
+            (
+                "GRANT ALL PRIVILEGES ON *.* TO 'u'@'%' WITH GRANT OPTION",
+                &[Grant],
+            ),
+            ("GRANT r TO u", &[Grant]),
+            ("REVOKE SELECT ON t FROM u", &[Grant]),
+            (
+                "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')",
+                &[CreateServer],
+            ),
+            ("ALTER SERVER s OPTIONS (USER 'u')", &[AlterServer]),
+            ("DROP SERVER IF EXISTS s", &[DropServer]),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.iter().copied().collect()),
+                "query: {sql}"
+            );
+        }
+        assert_eq!(
+            classify(
+                "CREATE OR REPLACE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')",
+                Dialect::MariaDb
+            ),
+            StatementKind::Write([WriteKind::CreateServer].into_iter().collect())
+        );
+        // Who the session acts as: a setting.
+        assert_eq!(kind("SET ROLE r"), StatementKind::Setting);
+    }
+
+    #[test]
     fn names_the_kinds_as_serialized() {
         for kind in WriteKind::ALL {
             let name = yaml_serde::to_string(&kind).unwrap();
             assert_eq!(name.trim(), kind.as_str());
             assert_eq!(WriteKind::from_name(kind.as_str()), Some(kind));
         }
-        assert_eq!(WriteKind::from_name("grant"), None);
+        assert_eq!(WriteKind::from_name("schemas"), None);
     }
 
     #[test]
@@ -1501,11 +1655,27 @@ mod tests {
         for sql in [
             "VACUUM INTO 'D:/copy.db'",
             "VACUUM main INTO '/tmp/copy.db'",
-            "CREATE TRIGGER tr AFTER INSERT ON t BEGIN DELETE FROM u; END",
-            "CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END",
-            "DROP TRIGGER tr",
         ] {
             assert_eq!(sqlite(sql), StatementKind::Forbidden, "query: {sql}");
+        }
+    }
+
+    #[test]
+    fn asks_the_switches_of_the_triggers_of_sqlite() {
+        use WriteKind::*;
+        // The body runs on the writes of the table, not at creation.
+        for (sql, kinds) in [
+            (
+                "CREATE TRIGGER tr AFTER INSERT ON t BEGIN DELETE FROM u; END",
+                &[CreateTrigger][..],
+            ),
+            (
+                "CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END",
+                &[CreateTrigger],
+            ),
+            ("DROP TRIGGER tr", &[DropTrigger]),
+        ] {
+            assert_eq!(sqlite(sql), writes(kinds), "query: {sql}");
         }
     }
 
