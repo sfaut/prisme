@@ -14,6 +14,8 @@ An entry is a heading of the third level that names the dependency, or the depen
 - **Chosen over**: the options set aside, with the decision or the measure that set them aside;
 - **Version**: why its version is constrained (see "Pinned versions"), and what an upgrade checks.
 
+`crates/server/tests/integration/dependencies.rs` checks this inventory against the manifests: a dependency without its entry, an entry without its dependency, or a constraint fixed on purpose that differs from the table "Pinned versions" fails `cargo test`.
+
 The versions themselves are those of the manifests and of the lock files (`Cargo.lock`, `web/package-lock.json`): an entry only names a version when it is constrained.
 
 ## Pinned versions
@@ -320,6 +322,14 @@ Sends HTTP requests to the in-memory `axum` application in the tests (`oneshot`)
 [Repository](https://github.com/snapview/tokio-tungstenite) · stage 1 · PHP: Ratchet / Pawl WebSocket client
 
 WebSocket client for the query session tests: connection, sending and reading messages.
+
+### `toml`
+
+[Repository](https://github.com/toml-rs/toml) · tests · PHP: `parse_ini_file()`
+
+Reads the manifests (`Cargo.toml`, `rust-toolchain.toml`) in the test that checks this inventory against them (`crates/server/tests/integration/dependencies.rs`).
+
+- **Features**: no default feature but `parse`, `serde` (its `Table`) and `std`: the test only reads.
 
 ## npm: interface
 

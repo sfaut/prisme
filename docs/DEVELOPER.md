@@ -523,6 +523,8 @@ cargo fmt                            # formatting
 
 `cargo test` also writes the matrix of the capabilities of the engines, [CAPABILITIES.md](CAPABILITIES.md) (`crates/connectors/tests/integration/capabilities.rs`), from the `Capabilities` each driver declares: commit it with the change of a capability. A new field of `Capabilities` or of `FilesRules` does not build until the matrix shows it. The CI fails on generated types or a matrix left out of date.
 
+`cargo test` also checks the inventory of the dependencies, [DEPENDENCIES.md](DEPENDENCIES.md), against the manifests (`crates/server/tests/integration/dependencies.rs`): a dependency added, removed or pinned fails it until its entry follows.
+
 ### Interface
 
 In `web/`:
