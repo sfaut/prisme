@@ -26,7 +26,6 @@ Most dependencies accept any compatible version (`^` in `web/package.json`, the 
 |---|---|---|
 | Rust (`rust-toolchain.toml`) | `1.99.1` | Every machine and the CI build with the same compiler, `clippy` and `rustfmt`: each Rust version brings new `clippy` lints, which would otherwise break the "no warning" rule on one machine and not on another. |
 | `sqlparser` | `=0.64.0` | `crates/dialects/src/mysql/parser.rs` takes over methods of `MySqlDialect` written for this version, to parse the compound time units of MySQL and MariaDB (`YEAR_MONTH`...). An upgrade compares them first (see its module comment and the entry of `sqlparser`). |
-| `postgres-protocol` | `=0.6.13` | Pinned with the plan of the connector (`docs/ROADMAP-POSTGRESQL.md`, decision 3), reviewed with each version: the client of Prisme writes and reads every message of the protocol through it, and computes the authentications with it. An upgrade runs the tests of the connector and the contract suite on `postgresql-oldest` and `postgresql-latest`. |
 | `duckdb-neo` | `=0.20001.0` | In beta: its interface can change with any version. Its version follows that of DuckDB (0.20001.0 ships DuckDB 2.0.1), which Prisme reviews as a whole, its behaviours measured again (`docs/SQL-COMPARISON.md`, section 7). |
 | `prettier` | `3.10.2` | Exact version, as Prettier recommends: a new version, even a patch, can format differently, and the CI checks the formatting. |
 | `typescript` | `~6.0.0` | TypeScript does not follow semantic versioning: a minor version can add type errors. `typescript-eslint` also requires a version below 6.1. |
@@ -143,7 +142,6 @@ MySQL and MariaDB driver, asynchronous, row-by-row reads. TLS by rustls, with th
 Messages of the protocol of PostgreSQL, written and read, and its authentications (md5, SCRAM-SHA-256 with its channel binding), under the client of Prisme (`crates/connectors/src/postgresql/wire.rs`): each statement in one round trip of the extended protocol, its values as the text of the server, the types and origins of its columns, the transaction state of each `ReadyForQuery` (`docs/ROADMAP-POSTGRESQL.md`, decision 3).
 
 - **Chosen over**: `tokio-postgres`, which fails on the bytes that are not UTF-8 and does not tell the transaction state (measured at step 0 of `docs/ROADMAP-POSTGRESQL.md`, `docs/SQL-COMPARISON.md`, section 8).
-- **Version**: pinned (see "Pinned versions").
 
 ### `fallible-iterator`
 

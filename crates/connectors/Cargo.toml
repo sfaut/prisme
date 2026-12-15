@@ -28,9 +28,8 @@ httpdate = "1.0.3"
 # nothing to install on the system.
 mysql_async = { version = "0.37.1", default-features = false, features = ["default-rustls"] }
 # Messages and authentication of the protocol of PostgreSQL, under the client of Prisme
-# (postgresql/wire.rs, docs/ROADMAP-POSTGRESQL.md, decision 3). Pinned: reviewed with
-# each version.
-postgres-protocol = "=0.6.13"
+# (postgresql/wire.rs, docs/ROADMAP-POSTGRESQL.md, decision 3).
+postgres-protocol = "0.6.13"
 # The verb of a statement, which tells what the counts of its OK packet mean.
 prisme-dialects = { path = "../dialects" }
 # Driver of SQLite, the library compiled in (`bundled`), at the version of the
