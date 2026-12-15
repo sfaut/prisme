@@ -3,12 +3,12 @@
 //! a session), and the statements and table options `sqlparser` misses
 //! (`statements`, `table_options`).
 
+pub(crate) mod classify;
 pub(crate) mod parser;
 pub(crate) mod statements;
 pub(crate) mod table_options;
 
 use prisme_splitter::LexicalRules;
-use sqlparser::ast::{SetExpr, Statement};
 use sqlparser::parser::{Parser, ParserError};
 
 use crate::classify::Need;
@@ -106,15 +106,7 @@ impl DialectRules for MySqlRules {
             })
     }
 
-    /// A `SELECT ... INTO @v` read by `sqlparser` sets variables: a
-    /// setting of the session, as the `INTO @v` that follows the `FROM`
-    /// (`classify.rs`). The rules shared by the dialects otherwise.
-    fn need(&self, statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
-        match statement {
-            Parsed::Sql(Statement::Query(query)) if matches!(query.body.as_ref(), SetExpr::Select(select) if select.into.is_some()) => {
-                Some(Need::Setting)
-            }
-            _ => None,
-        }
+    fn need(&self, statement: &Parsed, temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+        classify::need(statement, temporary)
     }
 }

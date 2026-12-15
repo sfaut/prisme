@@ -454,28 +454,10 @@ pub(crate) fn shared_need(
                 write_kinds(statement, dialect, temporary).map_or(Need::Forbidden, Need::Write)
             }
         }
-        // The default of the sessions that open later, on the whole server.
-        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
-            Need::Write(vec![WriteKind::ServerSettings])
-        }
-        Parsed::MySql(MySqlStatement::SelectInto { file: false, .. }) => Need::Setting,
-        Parsed::MySql(
-            MySqlStatement::SetTransaction { read_write, .. }
-            | MySqlStatement::StartTransaction { read_write },
-        ) => Need::Transaction {
-            read_write: *read_write,
-        },
-        Parsed::MySql(MySqlStatement::EndTransaction { .. }) => {
-            Need::Transaction { read_write: false }
-        }
-        Parsed::MySql(MySqlStatement::Xa) => Need::Xa,
-        Parsed::MySql(statement) => {
-            mysql_write_kinds(statement, temporary).map_or(Need::Forbidden, Need::Write)
-        }
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb/classify.rs` and `postgresql/classify.rs`,
-        // through `DialectRules::need`.
-        Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
+        // Classified by `mysql/classify.rs`, `duckdb/classify.rs` and
+        // `postgresql/classify.rs`, through `DialectRules::need`.
+        Parsed::MySql(_) | Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
     }
 }
 
@@ -816,55 +798,6 @@ fn write_kinds(
     Some(kinds)
 }
 
-/// Kinds of a write that `sqlparser` does not parse, `None` for a statement
-/// that writes nothing (a control of the transaction); `temporary` tells the
-/// temporary tables of the connection.
-fn mysql_write_kinds(
-    statement: &MySqlStatement,
-    temporary: &dyn Fn(&TableName) -> bool,
-) -> Option<Vec<WriteKind>> {
-    match statement {
-        // The driver reads no file of the client: asked for one, it closes
-        // the session (measured on MariaDB 12.3.3, whose `local_infile` is
-        // on by default; `docs/SQL-COMPARISON.md`, section 3.22).
-        MySqlStatement::LoadData { local: true, .. } => return None,
-        // The rows of the same key are deleted first.
-        MySqlStatement::LoadData { replace: true, .. } => {
-            return Some(vec![WriteKind::Insert, WriteKind::Delete]);
-        }
-        _ => {}
-    }
-    Some(vec![match statement {
-        MySqlStatement::CreateProcedure { .. } => WriteKind::CreateProcedure,
-        MySqlStatement::CreateFunction { .. } => WriteKind::CreateFunction,
-        MySqlStatement::CreateEvent { .. } => WriteKind::CreateEvent,
-        MySqlStatement::AlterEvent { .. } => WriteKind::AlterEvent,
-        MySqlStatement::DropEvent { .. } => WriteKind::DropEvent,
-        MySqlStatement::AlterDatabase { .. } => WriteKind::AlterSchema,
-        MySqlStatement::CreateTrigger { .. } => WriteKind::CreateTrigger,
-        MySqlStatement::CreateAccount => WriteKind::CreateRole,
-        MySqlStatement::AlterAccount => WriteKind::AlterRole,
-        MySqlStatement::DropAccount => WriteKind::DropRole,
-        MySqlStatement::Privileges => WriteKind::Grant,
-        MySqlStatement::CreateServer => WriteKind::CreateServer,
-        MySqlStatement::AlterServer => WriteKind::AlterServer,
-        MySqlStatement::DropServer => WriteKind::DropServer,
-        MySqlStatement::LoadData { .. } => WriteKind::Insert,
-        MySqlStatement::PersistSetting => WriteKind::ServerSettings,
-        MySqlStatement::SelectInto { file: true, .. } => WriteKind::FileWrite,
-        MySqlStatement::AlterTable { name } => on(
-            all_temporary([name], temporary),
-            WriteKind::AlterTable,
-            WriteKind::AlterTemporaryTable,
-        ),
-        MySqlStatement::SetTransaction { .. }
-        | MySqlStatement::StartTransaction { .. }
-        | MySqlStatement::EndTransaction { .. }
-        | MySqlStatement::SelectInto { file: false, .. }
-        | MySqlStatement::Xa => return None,
-    }])
-}
-
 /// Does the text `sql` end a transaction with `COMMIT` or `ROLLBACK` (not
 /// to a savepoint)? The server may close the connection then (`RELEASE`,
 /// `completion_type = 2`).
@@ -925,6 +858,8 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             | Parsed::Duckdb(DuckdbStatement::Reset { global: true, .. }) => {
                 return Some(SettingRefusal::Global);
             }
+            // The characteristics of the transactions of the session.
+            Parsed::MySql(MySqlStatement::SetTransaction { .. }) => continue,
             _ => {}
         }
         if let Some(need) = dialect.spec().rules.need(statement, &|_| false) {
@@ -934,8 +869,7 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             }
         }
         match statement {
-            Parsed::Sql(Statement::Set(_))
-            | Parsed::MySql(MySqlStatement::SetTransaction { .. }) => {}
+            Parsed::Sql(Statement::Set(_)) => {}
             Parsed::Sqlite(statement @ SqliteStatement::Pragma { .. })
                 if matches!(sqlite_need(statement), Need::Setting) => {}
             _ => return Some(SettingRefusal::NotASetting),
