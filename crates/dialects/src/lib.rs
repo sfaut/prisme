@@ -1,6 +1,6 @@
 //! Prisme's SQL dialects: analysis and rewriting of queries per dialect.
 //!
-//! Relies on `sqlparser` (see `docs/V1.md`, section 3.2), with a MySQL
+//! Relies on `sqlparser` (see `docs/DEPENDENCIES.md`), with a MySQL
 //! dialect of its own for the compound time units (`mysql::parser` module).
 //! For now: the default row limit (`limit` module), the read / write
 //! classification (`classify` module) and the verb it gives a statement

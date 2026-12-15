@@ -6,7 +6,7 @@ dependency, or per group dropped together, the most recent first. A dependency t
 manifests (`web/package.json`, a `Cargo.toml` of the workspace) gets its entry in the same change;
 a dependency only removed from one crate while another one keeps it does not.
 
-Related records: the options set aside before any installation are in `docs/QUESTIONS.md`, section 3
+Related records: the dependencies still used are in `docs/DEPENDENCIES.md`; the options set aside before any installation are in `docs/QUESTIONS.md`, section 3
 "Ideas dropped or postponed"; the dependencies kept at an older version, in `docs/DEVELOPER.md`,
 section "Held-back dependencies"; the workarounds of the dependencies still used, in the section
 "Workarounds" of the same guide.
