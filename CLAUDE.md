@@ -39,6 +39,7 @@ This file is short. Detailed decisions are in `docs/`:
 - **The repository is in English**: code, comments, documents, commit messages, GitHub tickets and comments, logs, command-line messages and messages sent by the server.
 - **The interface stays in French for now**: labels and messages written by the interface itself. It will become multilingual later (see `docs/QUESTIONS.md`).
 - **Conversations with the maintainer are in French.**
+- **No comparison with PHP**: documents and comments describe Prisme and its stack in their own terms, without PHP equivalents.
 - **Files are impersonal**: documents and comments state the decisions directly, without saying who took or requested them.
 
 ## Stack (decided)
@@ -52,7 +53,7 @@ This file is short. Detailed decisions are in `docs/`:
 - **Delivery**: a single executable, with `web/dist` embedded by `rust-embed`. No external service at runtime. npm and Cargo dependencies are accepted for development.
 - **Tests**: the development servers of `compose.yaml` (Docker) for MySQL, MariaDB and PostgreSQL, SQLite and DuckDB in memory.
 
-Each Rust crate and each package of `web/package.json` is presented in `docs/DEPENDENCIES.md` (role, PHP equivalent and stage for a crate, features, constraint of version). Any dependency added to a manifest is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
+Each Rust crate and each package of `web/package.json` is presented in `docs/DEPENDENCIES.md` (role, stage for a crate, features, constraint of version). Any dependency added to a manifest is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
 
 ## Repository layout
 

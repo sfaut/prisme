@@ -8,7 +8,7 @@ Related records, in `docs/DEVELOPER.md`: the dependencies kept at an older versi
 
 ## Form of an entry
 
-An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/V1.md` where it entered (section 4) and its closest equivalent in the PHP world. Its text says what Prisme does with it, then, in a list, as far as they apply:
+An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/V1.md` where it entered (section 4). Its text says what Prisme does with it, then, in a list, as far as they apply:
 
 - **Features**: the features turned on or off, and why;
 - **Chosen over**: the options set aside, with the decision or the measure that set them aside;
@@ -39,7 +39,7 @@ The constraints with `~` and the exact Prettier version come from the Vue projec
 
 ### `tokio`
 
-[Repository](https://github.com/tokio-rs/tokio) · stage 1 · PHP: ReactPHP or Swoole event loop
+[Repository](https://github.com/tokio-rs/tokio) · stage 1
 
 Asynchronous runtime: runs thousands of tasks (HTTP requests, notebook sessions, streaming reads) on a few threads. Everything else relies on it.
 
@@ -47,7 +47,7 @@ Asynchronous runtime: runs thousands of tasks (HTTP requests, notebook sessions,
 
 ### `axum`
 
-[Repository](https://github.com/tokio-rs/axum) · stage 1 · PHP: Laravel router and controllers
+[Repository](https://github.com/tokio-rs/axum) · stage 1
 
 Web framework: routes, parameter extraction, JSON responses, WebSocket. Maintained by the `tokio` team. In the tests of `prisme-connectors`, the local web server of the web files (`ETag`, redirects, missing file).
 
@@ -55,7 +55,7 @@ Web framework: routes, parameter extraction, JSON responses, WebSocket. Maintain
 
 ### `axum-extra`
 
-[Repository](https://github.com/tokio-rs/axum/tree/main/axum-extra) · stage 2 · PHP: `$request->query('action')` on `?action[]=run&action[]=run_all`
+[Repository](https://github.com/tokio-rs/axum/tree/main/axum-extra) · stage 2
 
 Extractors that `axum` leaves out. Its `Query` reads a repeated key into a list (`?action=run&action=run_all`), which the `Query` of `axum` refuses. Every route that reads a query string uses it. Maintained by the `axum` team.
 
@@ -63,19 +63,19 @@ Extractors that `axum` leaves out. Its `Query` reads a repeated key into a list 
 
 ### `serde`
 
-[Repository](https://github.com/serde-rs/serde) · stage 1 · PHP: `json_encode()`, Laravel API Resources
+[Repository](https://github.com/serde-rs/serde) · stage 1
 
 Serialisation: automatic conversion between Rust structures and JSON, through `#[derive(Serialize, Deserialize)]`.
 
 ### `serde_json`
 
-[Repository](https://github.com/serde-rs/json) · stage 1 · PHP: `json_encode()`, `json_decode()`
+[Repository](https://github.com/serde-rs/json) · stage 1
 
 JSON format of `serde`: messages of the API and of the WebSocket, results of the editors and details of the errors kept as JSON in the internal database, and, in the tests of `prisme-connectors`, the reference files of the exports (`tests/fixtures/export/`). In the connectors, the records of the copies of the web files in the cache (`crates/connectors/src/location/http.rs`).
 
 ### `yaml_serde`
 
-[Repository](https://github.com/yaml/yaml-serde) · stage 3 · PHP: `Symfony\Component\Yaml`
+[Repository](https://github.com/yaml/yaml-serde) · stage 3
 
 Reading YAML files with `serde`: the keywords of each dialect (`crates/dialects/keywords/*.yaml`), embedded in the executable.
 
@@ -83,13 +83,13 @@ Reading YAML files with `serde`: the keywords of each dialect (`crates/dialects/
 
 ### `futures-util`
 
-[Repository](https://github.com/rust-lang/futures-rs) · stage 2 · PHP: generators (`yield`) and streamed responses (Symfony `StreamedResponse`)
+[Repository](https://github.com/rust-lang/futures-rs) · stage 2
 
 Tools for asynchronous streams: builds the streamed response of the navigator's catalog (one JSON line sent as soon as it is ready), and reads WebSockets in the tests. In the connectors, the boxed futures of the contracts (`crates/connectors/src/api.rs`), behind `dyn`.
 
 ### `tokio-util`
 
-[Repository](https://github.com/tokio-rs/tokio/tree/master/tokio-util) · stage 4 · PHP: `fpassthru()`, `readfile()`
+[Repository](https://github.com/tokio-rs/tokio/tree/master/tokio-util) · stage 4
 
 Tools of the `tokio` team. `ReaderStream` sends a file in the body of a response as it is read, without loading it in memory (download of an export, `exports.rs`). Also provides `CancellationToken`, a shared signal that cleanly stops a task.
 
@@ -97,7 +97,7 @@ Tools of the `tokio` team. `ReaderStream` sends a file in the body of a response
 
 ### `rust-embed`
 
-[Repository](https://pyrossh.dev/repos/rust-embed) · stage 2 · PHP: `public/` folder served by Apache or nginx, but inside the program
+[Repository](https://pyrossh.dev/repos/rust-embed) · stage 2
 
 Embeds `web/dist` (HTML, JS, CSS compiled by Vite) in the executable, to deliver a single file (`web_assets.rs`). In development, it reads the files from disk, without recompiling.
 
@@ -105,7 +105,7 @@ Embeds `web/dist` (HTML, JS, CSS compiled by Vite) in the executable, to deliver
 
 ### `ts-rs`
 
-[Repository](https://github.com/Aleph-Alpha/ts-rs) · stage 2 · PHP: shared DTOs, checked at compile time
+[Repository](https://github.com/Aleph-Alpha/ts-rs) · stage 2
 
 Generates the TypeScript types from the Rust structures exchanged with the interface, through `#[derive(TS)]`. A field renamed on the Rust side becomes a `vue-tsc` error on the Vue side.
 
@@ -113,7 +113,7 @@ Generates the TypeScript types from the Rust structures exchanged with the inter
 
 ### `clap`
 
-[Repository](https://github.com/clap-rs/clap) · stage 1 · PHP: Symfony Console
+[Repository](https://github.com/clap-rs/clap) · stage 1
 
 Command-line arguments (`prisme --listen 127.0.0.1:10000 --data-dir ...`), with generated help.
 
@@ -121,7 +121,7 @@ Command-line arguments (`prisme --listen 127.0.0.1:10000 --data-dir ...`), with 
 
 ### `dirs`
 
-[Repository](https://codeberg.org/dirs/dirs-rs) · stage 1 · PHP: `getenv('APPDATA')`
+[Repository](https://codeberg.org/dirs/dirs-rs) · stage 1
 
 Gives the user's data folder depending on the system (`%APPDATA%` on Windows, `~/.local/share` on Linux).
 
@@ -129,7 +129,7 @@ Gives the user's data folder depending on the system (`%APPDATA%` on Windows, `~
 
 ### `mysql_async`
 
-[Repository](https://github.com/blackbeam/mysql_async) · stage 1 · PHP: `mysqli` in unbuffered mode
+[Repository](https://github.com/blackbeam/mysql_async) · stage 1
 
 MySQL and MariaDB driver, asynchronous, row-by-row reads. TLS by rustls, with the authorities of `webpki-roots` or those of the connection: nothing to install on the system. Two defects measured over TLS: the attributes of the connection do not reach the server, and `verify-ca` checks the name too (`docs/upstream/`).
 
@@ -137,7 +137,7 @@ MySQL and MariaDB driver, asynchronous, row-by-row reads. TLS by rustls, with th
 
 ### `postgres-protocol`
 
-[Repository](https://github.com/rust-postgres/rust-postgres/tree/master/postgres-protocol) · stage 5 · PHP: `pgsql`
+[Repository](https://github.com/rust-postgres/rust-postgres/tree/master/postgres-protocol) · stage 5
 
 Messages of the protocol of PostgreSQL, written and read, and its authentications (md5, SCRAM-SHA-256 with its channel binding), under the client of Prisme (`crates/connectors/src/postgresql/wire.rs`): each statement in one round trip of the extended protocol, its values as the text of the server, the types and origins of its columns, the transaction state of each `ReadyForQuery` (`docs/ROADMAP-POSTGRESQL.md`, decision 3).
 
@@ -145,7 +145,7 @@ Messages of the protocol of PostgreSQL, written and read, and its authentication
 
 ### `fallible-iterator`
 
-[Repository](https://github.com/sfackler/rust-fallible-iterator) · stage 5 · PHP: iterators
+[Repository](https://github.com/sfackler/rust-fallible-iterator) · stage 5
 
 Iterators of the fields of the messages of `postgres-protocol`.
 
@@ -153,13 +153,13 @@ Iterators of the fields of the messages of `postgres-protocol`.
 
 ### `bytes`
 
-[Repository](https://github.com/tokio-rs/bytes) · stage 5 · PHP: strings of bytes
+[Repository](https://github.com/tokio-rs/bytes) · stage 5
 
 Buffers of the messages of the protocol of PostgreSQL, the type `postgres-protocol` writes and reads.
 
 ### `tokio-rustls`
 
-[Repository](https://github.com/rustls/tokio-rustls) · stage 5 · PHP: `stream_socket_enable_crypto()`
+[Repository](https://github.com/rustls/tokio-rustls) · stage 5
 
 TLS of rustls over the sockets of `tokio`, for the connections to PostgreSQL (`postgresql/tls.rs`).
 
@@ -167,13 +167,13 @@ TLS of rustls over the sockets of `tokio`, for the connections to PostgreSQL (`p
 
 ### `webpki-roots`
 
-[Repository](https://github.com/rustls/webpki-roots) · stage 5 · PHP: `openssl.cafile`
+[Repository](https://github.com/rustls/webpki-roots) · stage 5
 
 Certificates of authority known to Prisme (those of Mozilla), for a PostgreSQL connection that gives none, the same as `mysql_async`.
 
 ### `rusqlite`
 
-[Repository](https://github.com/rusqlite/rusqlite) · stage 1 · PHP: `SQLite3`, `pdo_sqlite`
+[Repository](https://github.com/rusqlite/rusqlite) · stage 1
 
 SQLite driver, synchronous, run in dedicated blocking tasks. Serves Prisme's internal database and SQLite as a source (`crates/connectors`, each connection on a thread of its own). In the beautifier's tests, checks that a beautified query returns the same rows as the original.
 
@@ -182,19 +182,19 @@ SQLite driver, synchronous, run in dedicated blocking tasks. Serves Prisme's int
 
 ### `csv`
 
-[Repository](https://github.com/BurntSushi/rust-csv) · stage 1 · PHP: `fgetcsv()`
+[Repository](https://github.com/BurntSushi/rust-csv) · stage 1
 
 Reader of the CSV files of the module `csv` of SQLite (`crates/connectors/src/sqlite/csv_table.rs`, adapted from the module `csvtab` of `rusqlite`): quotes, delimiters, a UTF-8 BOM skipped.
 
 ### `rusqlite_migration`
 
-[Repository](https://github.com/cljoly/rusqlite_migration) · stage 1 · PHP: Laravel migrations
+[Repository](https://github.com/cljoly/rusqlite_migration) · stage 1
 
 Versioned migrations of the internal database.
 
 ### `duckdb-neo`
 
-[Repository](https://github.com/duckdb/duckdb-rs/tree/main/crates/duckdb-neo) · stage 6 · PHP: DuckDB extension
+[Repository](https://github.com/duckdb/duckdb-rs/tree/main/crates/duckdb-neo) · stage 6
 
 DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckDB 2.0: results read as data chunks, statements run step by step, errors typed by their code (`crates/connectors`). Behind the Cargo feature `duckdb`, on by default, as it compiles the whole of DuckDB (about half an hour the first time): `--no-default-features` builds without it.
 
@@ -204,7 +204,7 @@ DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckD
 
 ### `reqwest`
 
-[Repository](https://github.com/seanmonstar/reqwest) · stage 5 · PHP: Guzzle, `file_get_contents()` on a URL
+[Repository](https://github.com/seanmonstar/reqwest) · stage 5
 
 HTTP client of the web locations (`http`, `https`) of the databases held in files: the state of a remote file (`HEAD`), its download into the cache, revalidated by `If-None-Match` / `If-Modified-Since`, with the timeouts, the largest size and the redirects of the preferences (`crates/connectors/src/location/http.rs`).
 
@@ -212,25 +212,25 @@ HTTP client of the web locations (`http`, `https`) of the databases held in file
 
 ### `url`
 
-[Repository](https://github.com/servo/rust-url) · stage 5 · PHP: `parse_url()`
+[Repository](https://github.com/servo/rust-url) · stage 5
 
 Reads the URLs of the locations typed (`file:///D:/data/v.db`, `https://...`): their protocol, their host, an account to refuse, the path of a `file:` URL on the system (`crates/connectors/src/location.rs`).
 
 ### `sha2`
 
-[Repository](https://github.com/RustCrypto/hashes) · stage 5 · PHP: `hash('sha256', $url)`
+[Repository](https://github.com/RustCrypto/hashes) · stage 5
 
 SHA-256 digest of the URL of a web location, which names its copy in the cache, the same from one version of Prisme to the next; and the hash of the certificate of a PostgreSQL server for the channel binding of SCRAM (SHA-256, 384 or 512, after its signature).
 
 ### `httpdate`
 
-[Repository](https://github.com/pyfisch/httpdate) · stage 5 · PHP: `strtotime()` on an HTTP date
+[Repository](https://github.com/pyfisch/httpdate) · stage 5
 
 Reads the dates of the web servers (`Last-Modified`, RFC 9110 format), shown in ISO 8601 by the check of a location.
 
 ### `sqlparser`
 
-[Repository](https://github.com/apache/datafusion-sqlparser-rs) (`sqlparser-rs`) · stage 1 · PHP: no common equivalent (`phpmyadmin/sql-parser` partly)
+[Repository](https://github.com/apache/datafusion-sqlparser-rs) (`sqlparser-rs`) · stage 1
 
 Multi-dialect SQL parser: text to AST, visitor, AST to text. Basis of the default limit, the write switches, the beautifier and the translation. The MySQL and MariaDB statements that `sqlparser` does not parse at all (stored routines, events, operations of `ALTER TABLE` on an existing index) are parsed by Prisme with the primitives of `sqlparser` (`crates/dialects/src/mysql/statements.rs`), so that the write switches can tell them apart; every gap of `sqlparser` is listed in `docs/DEVELOPER.md`, section "Workarounds".
 
@@ -241,13 +241,13 @@ Multi-dialect SQL parser: text to AST, visitor, AST to text. Basis of the defaul
 
 ### `aes-gcm`
 
-[Repository](https://github.com/RustCrypto/AEADs) · stage 1 · PHP: `openssl_encrypt()`, Laravel `Crypt`
+[Repository](https://github.com/RustCrypto/AEADs) · stage 1
 
 Reversible, authenticated encryption of connection secrets (AES-256-GCM).
 
 ### `rustls`
 
-[Repository](https://github.com/rustls/rustls) · stage 5 · PHP: `openssl_x509_read()`
+[Repository](https://github.com/rustls/rustls) · stage 5
 
 TLS in Rust, already built for `reqwest` and `mysql_async`. The connectors read with it the certificates of authority of a server connection (PEM text) and tell a certificate refused from another failure of the network (`crates/connectors/src/tls.rs`); the PostgreSQL connector makes its TLS with it (`postgresql/tls.rs`).
 
@@ -255,7 +255,7 @@ TLS in Rust, already built for `reqwest` and `mysql_async`. The connectors read 
 
 ### `secrecy`
 
-[Repository](https://github.com/iqlusioninc/crates/tree/main/secrecy) · stage 1 · PHP: `#[\SensitiveParameter]`
+[Repository](https://github.com/iqlusioninc/crates/tree/main/secrecy) · stage 1
 
 Wraps secrets in memory: they never appear in a `Debug` nor in a log, and are wiped from memory at the end of their use (through `zeroize`). Applies the "no credentials in clear" rule.
 
@@ -263,7 +263,7 @@ Wraps secrets in memory: they never appear in a `Debug` nor in a log, and are wi
 
 ### `base64`
 
-[Repository](https://github.com/marshallpierce/rust-base64) · stage 1 · PHP: `base64_encode()`
+[Repository](https://github.com/marshallpierce/rust-base64) · stage 1
 
 Text encoding of the master key in its file.
 
@@ -271,7 +271,7 @@ Text encoding of the master key in its file.
 
 ### `tracing`, `tracing-subscriber`
 
-[Repository](https://github.com/tokio-rs/tracing) · stage 1 · PHP: Monolog
+[Repository](https://github.com/tokio-rs/tracing) · stage 1
 
 Structured logs, with context (session, query). The connectors trace each statement they send (`sql_log`); the server gathers these events for the history of the queries of the console (`console.rs`).
 
@@ -279,13 +279,13 @@ Structured logs, with context (session, query). The connectors trace each statem
 
 ### `thiserror`
 
-[Repository](https://github.com/dtolnay/thiserror) · stage 1 · PHP: exception classes
+[Repository](https://github.com/dtolnay/thiserror) · stage 1
 
 Typed, named errors in the workspace crates (`ConnectionError::AuthFailed`, etc.).
 
 ### `anyhow`
 
-[Repository](https://github.com/dtolnay/anyhow) · stage 1 · PHP: generic `\Exception`
+[Repository](https://github.com/dtolnay/anyhow) · stage 1
 
 Generic errors in the executable (`server`), where errors are only passed up and displayed.
 
@@ -293,7 +293,7 @@ Generic errors in the executable (`server`), where errors are only passed up and
 
 ### `hashbrown`
 
-[Repository](https://github.com/rust-lang/hashbrown) · stage Pivoteur · PHP: no equivalent, a PHP array keeps its keys
+[Repository](https://github.com/rust-lang/hashbrown) · stage Pivoteur
 
 Hash table under the one of the standard library, used for its `HashTable`: a table of codes whose keys stay elsewhere, compared through the codes. The dictionaries of the store keep the index of their texts from one block of rows to the next without copying a text (`crates/store/src/dictionary.rs`).
 
@@ -303,13 +303,13 @@ Hash table under the one of the standard library, used for its `HashTable`: a ta
 
 ### `tempfile`
 
-[Repository](https://github.com/Stebalien/tempfile) · stage 1 · PHP: `sys_get_temp_dir()`, `tempnam()`
+[Repository](https://github.com/Stebalien/tempfile) · stage 1
 
 Temporary folders and files for the tests, deleted automatically at the end.
 
 ### `tower`
 
-[Repository](https://github.com/tower-rs/tower) · stage 1 · PHP: Laravel HTTP tests (`$this->postJson()`)
+[Repository](https://github.com/tower-rs/tower) · stage 1
 
 Sends HTTP requests to the in-memory `axum` application in the tests (`oneshot`), without opening a port.
 
@@ -317,13 +317,13 @@ Sends HTTP requests to the in-memory `axum` application in the tests (`oneshot`)
 
 ### `tokio-tungstenite`
 
-[Repository](https://github.com/snapview/tokio-tungstenite) · stage 1 · PHP: Ratchet / Pawl WebSocket client
+[Repository](https://github.com/snapview/tokio-tungstenite) · stage 1
 
 WebSocket client for the query session tests: connection, sending and reading messages.
 
 ### `toml`
 
-[Repository](https://github.com/toml-rs/toml) · tests · PHP: `parse_ini_file()`
+[Repository](https://github.com/toml-rs/toml) · tests
 
 Reads the manifests (`Cargo.toml`, `rust-toolchain.toml`) in the test that checks this inventory against them (`crates/server/tests/integration/dependencies.rs`).
 
@@ -543,15 +543,15 @@ Formatting of `web/src`, `bench` and `design/capture` (`npm run format`, `.prett
 
 The crates decided for a later stage, listed until they enter a `Cargo.toml`, where they get their entry.
 
-| Crate | Role | PHP equivalent | Stage |
-|---|---|---|---|
-| [`argon2`](https://github.com/RustCrypto/password-hashes) | Irreversible hashing of users' passwords (server mode). | `password_hash()` with `PASSWORD_ARGON2ID` | server |
+| Crate | Role | Stage |
+|---|---|---|
+| [`argon2`](https://github.com/RustCrypto/password-hashes) | Irreversible hashing of users' passwords (server mode). | server |
 
 ## Tools shipped with Rust
 
-| Tool | Role | PHP equivalent |
-|---|---|---|
-| [`cargo`](https://github.com/rust-lang/cargo) | Dependency management, build, run, tests. | Composer + `php artisan` |
-| `cargo test` | Unit tests (in each file) and integration tests (`tests/` folder). | PHPUnit / Pest |
-| [`cargo clippy`](https://github.com/rust-lang/rust-clippy) | Static analysis, detects errors and dubious constructs. | PHPStan |
-| [`cargo fmt`](https://github.com/rust-lang/rustfmt) | Automatic code formatting. | PHP-CS-Fixer / Pint |
+| Tool | Role |
+|---|---|
+| [`cargo`](https://github.com/rust-lang/cargo) | Dependency management, build, run, tests. |
+| `cargo test` | Unit tests (in each file) and integration tests (`tests/` folder). |
+| [`cargo clippy`](https://github.com/rust-lang/rust-clippy) | Static analysis, detects errors and dubious constructs. |
+| [`cargo fmt`](https://github.com/rust-lang/rustfmt) | Automatic code formatting. |
