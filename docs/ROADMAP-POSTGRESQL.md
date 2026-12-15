@@ -17,7 +17,7 @@ Version and product:
 
 Driver and protocol:
 
-3. **Crate `tokio-postgres`** (0.7, pinned), TLS by `tokio-postgres-rustls` with `ring`, as `reqwest`: nothing to install on the system. Step 0 chooses between the simple and the extended protocol by two measures:
+3. **Crate `tokio-postgres`** (0.7, pinned), TLS by `tokio-postgres-rustls` with `aws-lc-rs`, the provider `reqwest` and `mysql_async` build already (decision 11): nothing to install on the system. Step 0 chooses between the simple and the extended protocol by two measures:
     - the **text of each value** as PostgreSQL writes it (the simple protocol sends every value as text, the types of the extensions included, and works through PgBouncer in transaction mode);
     - the **type and origin of each column** (its type OID, `table_oid`, `column_id`), which `SimpleColumn` may lack (<https://docs.rs/tokio-postgres>).
 
