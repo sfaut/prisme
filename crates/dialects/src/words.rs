@@ -1,6 +1,6 @@
 //! Reading a statement word by word, on the tokens of `sqlparser`: the
 //! primitives of the statements Prisme parses itself (`mysql::statements`,
-//! `sqlite::statements`, `duckdb::statements`).
+//! `sqlite::statements`, `duckdb::statements`, `postgresql::statements`).
 
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;

@@ -1,8 +1,14 @@
 //! The dialect of PostgreSQL, read by the `PostgreSqlDialect` of
-//! `sqlparser` (`docs/ROADMAP-POSTGRESQL.md`, decision 20).
+//! `sqlparser` (`docs/ROADMAP-POSTGRESQL.md`, decision 20): the statements
+//! `sqlparser` misses (`statements`), and the syntax it misses inside a
+//! statement, rewritten on the tokens into a form it parses (`tokens`).
+
+pub(crate) mod statements;
+mod tokens;
 
 use prisme_splitter::LexicalRules;
 use sqlparser::parser::{Parser, ParserError};
+use sqlparser::tokenizer::TokenWithSpan;
 
 use crate::parse::Parsed;
 use crate::rules::DialectRules;
@@ -50,14 +56,25 @@ impl DialectRules for PostgresqlRules {
         Box::new(sqlparser::dialect::PostgreSqlDialect {})
     }
 
+    /// A statement of `statements`, else a statement of `sqlparser`.
+    ///
+    /// Workaround: the statements `sqlparser` does not parse
+    /// (`docs/DEVELOPER.md`, section "Workarounds").
     fn parse_statement(
         &self,
         parser: &mut Parser,
         _dialect: Dialect,
     ) -> Result<Parsed, ParserError> {
+        if let Some(statement) = statements::parse_postgresql_statement(parser) {
+            return statement.map(Parsed::Postgresql);
+        }
         let statement = parser.parse_statement()?;
         expect_end(parser)?;
         Ok(Parsed::Sql(statement))
+    }
+
+    fn rewrite_tokens(&self, tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
+        tokens::rewrite(tokens)
     }
 }
 
@@ -123,5 +140,23 @@ mod tests {
         ] {
             assert!(parse_statements(sql, Dialect::Postgresql).is_ok(), "{sql}");
         }
+    }
+
+    #[test]
+    fn parses_the_corpus_measured_on_the_servers() {
+        let corpus = include_str!("../../../tests/fixtures/postgresql/corpus.sql");
+        for sql in corpus.lines().filter(|line| !line.starts_with("--")) {
+            let parsed = parse_statements(sql, Dialect::Postgresql);
+            assert!(matches!(parsed.as_deref(), Ok([_])), "{sql}: {parsed:?}");
+        }
+    }
+
+    #[test]
+    fn names_a_command_of_psql() {
+        let error = parse_statements("\\d t", Dialect::Postgresql).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "sql parser error: \\d is a command of psql, not a statement of PostgreSQL"
+        );
     }
 }

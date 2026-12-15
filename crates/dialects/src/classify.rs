@@ -382,7 +382,7 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
         // Classified by `duckdb/classify.rs`, through `DialectRules::need`.
-        Parsed::Duckdb(_) => Need::Forbidden,
+        Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
     }
 }
 

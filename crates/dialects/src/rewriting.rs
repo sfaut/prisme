@@ -1,11 +1,11 @@
 //! Rewriting of the tokens of a text into a form `sqlparser` parses, before
 //! they are parsed (`DialectRules::rewrite_tokens`): the primitives the
-//! dialects rewrite with (`duckdb::tokens`). A token is read by its rank among
-//! the tokens that are not whitespace; it is replaced or dropped, the tokens
-//! keeping their place in the text: an error of the parser still names its
-//! line and column.
+//! dialects rewrite with (`duckdb::tokens`, `postgresql::tokens`). A token is
+//! read by its rank among the tokens that are not whitespace; it is replaced,
+//! dropped, or preceded by inserted tokens, which take its place in the text:
+//! an error of the parser still names its line and column.
 
-use sqlparser::tokenizer::{Token, TokenWithSpan};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Whitespace};
 
 /// Rewriting of a text, token after token.
 pub(crate) struct Rewriting {
@@ -15,6 +15,8 @@ pub(crate) struct Rewriting {
     significant: Vec<usize>,
     /// Tokens dropped.
     dropped: Vec<bool>,
+    /// Tokens inserted before each token.
+    inserted: Vec<Vec<Token>>,
 }
 
 impl Rewriting {
@@ -27,21 +29,34 @@ impl Rewriting {
             .map(|(index, _)| index)
             .collect();
         let dropped = vec![false; tokens.len()];
+        let inserted = vec![Vec::new(); tokens.len()];
         Self {
             tokens,
             significant,
             dropped,
+            inserted,
         }
     }
 
-    /// The tokens left, rewritten.
+    /// The tokens left, rewritten, each inserted one at the place of the
+    /// token it precedes, followed by a space.
     pub(crate) fn finish(self) -> Vec<TokenWithSpan> {
-        self.tokens
-            .into_iter()
-            .zip(self.dropped)
-            .filter(|(_, dropped)| !dropped)
-            .map(|(token, _)| token)
-            .collect()
+        let mut tokens = Vec::with_capacity(self.tokens.len());
+        for ((token, dropped), inserted) in
+            self.tokens.into_iter().zip(self.dropped).zip(self.inserted)
+        {
+            for new in inserted {
+                tokens.push(TokenWithSpan::new(new, token.span));
+                tokens.push(TokenWithSpan::new(
+                    Token::Whitespace(Whitespace::Space),
+                    token.span,
+                ));
+            }
+            if !dropped {
+                tokens.push(token);
+            }
+        }
+        tokens
     }
 
     /// Number of significant tokens.
@@ -81,6 +96,12 @@ impl Rewriting {
     pub(crate) fn replace(&mut self, k: usize, token: Token) {
         let index = self.significant[k];
         self.tokens[index].token = token;
+    }
+
+    /// Inserts `tokens` before the `k`th significant token, at its place.
+    pub(crate) fn insert(&mut self, k: usize, tokens: impl IntoIterator<Item = Token>) {
+        let index = self.significant[k];
+        self.inserted[index].extend(tokens);
     }
 
     /// Significant position after the parentheses opened at `k`, balanced;
