@@ -14,6 +14,7 @@ use sqlparser::tokenizer::TokenWithSpan;
 
 use crate::classify::Need;
 use crate::parse::Parsed;
+use crate::postgresql::statements::PostgresqlStatement;
 use crate::rules::DialectRules;
 use crate::temporary::TableName;
 use crate::words::expect_end;
@@ -70,12 +71,12 @@ impl DialectRules for PostgresqlRules {
         parser: &mut Parser,
         _dialect: Dialect,
     ) -> Result<Parsed, ParserError> {
-        if let Some(statement) = statements::parse_postgresql_statement(parser) {
-            return statement.map(Parsed::Postgresql);
-        }
-        let statement = parser.parse_statement()?;
+        let statement = match statements::parse_postgresql_statement(parser) {
+            Some(statement) => Parsed::Postgresql(statement?),
+            None => Parsed::Sql(parser.parse_statement()?),
+        };
         expect_end(parser)?;
-        Ok(Parsed::Sql(statement))
+        Ok(statement)
     }
 
     fn rewrite_tokens(&self, tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
@@ -92,11 +93,8 @@ impl DialectRules for PostgresqlRules {
     fn rows_without_limit(&self, statement: &Parsed) -> bool {
         matches!(
             statement,
-            Parsed::Sql(
-                Statement::ShowVariable { .. }
-                    | Statement::Explain { .. }
-                    | Statement::Fetch { .. }
-            )
+            Parsed::Sql(Statement::ShowVariable { .. } | Statement::Explain { .. })
+                | Parsed::Postgresql(PostgresqlStatement::Fetch)
         )
     }
 }
@@ -166,12 +164,19 @@ mod tests {
     }
 
     #[test]
-    fn parses_the_corpus_measured_on_the_servers() {
+    fn parses_the_statements_measured_on_the_servers() {
         let corpus = include_str!("../../../tests/fixtures/postgresql/corpus.sql");
-        for sql in corpus.lines().filter(|line| !line.starts_with("--")) {
-            let parsed = parse_statements(sql, Dialect::Postgresql);
-            assert!(matches!(parsed.as_deref(), Ok([_])), "{sql}: {parsed:?}");
-        }
+        let commands = include_str!("../../../tests/fixtures/postgresql/commands.sql");
+        let refused: Vec<String> = corpus
+            .lines()
+            .chain(commands.lines())
+            .filter(|line| !line.starts_with("--"))
+            .filter_map(|sql| match parse_statements(sql, Dialect::Postgresql) {
+                Ok(statements) if statements.len() == 1 => None,
+                parsed => Some(format!("{sql}: {parsed:?}")),
+            })
+            .collect();
+        assert!(refused.is_empty(), "{}", refused.join("\n"));
     }
 
     #[test]

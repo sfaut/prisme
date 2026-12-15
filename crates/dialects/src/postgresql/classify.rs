@@ -4,9 +4,10 @@
 //!
 //! - `TRUNCATE`: "TRUNCATE TABLE", beside "DELETE", as for every engine;
 //! - `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`,
-//!   `CHECKPOINT`: "Maintenance";
+//!   `REPACK`, `CHECKPOINT`: "Maintenance";
 //! - `DO`: "CALL", as a procedure whose code Prisme does not read;
-//! - `CREATE EXTENSION`, `DROP EXTENSION`, `LOAD`: "Extensions";
+//! - extensions, procedural languages, access methods, `LOAD`:
+//!   "Extensions";
 //! - `COPY ... FROM 'file'`: "INSERT"; `COPY ... TO 'file'`: "Écriture de
 //!   fichiers"; a `COPY` through `STDIN`, `STDOUT` or a program is refused:
 //!   the first two wait for the client to send or read the rows, the last
@@ -14,18 +15,25 @@
 //! - `CREATE`, `ALTER`, `DROP SCHEMA`: the switches of the schemas, and
 //!   `CREATE DATABASE`, `DROP DATABASE` as for MySQL; a `CREATE SCHEMA` adds
 //!   the switches of the objects it creates;
-//! - sequences, types and domains under the switches of the tables (as for
-//!   DuckDB), extended statistics under "ALTER TABLE" (as an index),
-//!   aggregates and operators under those of the functions;
-//!   `SELECT ... INTO t` creates its table;
-//! - `COMMENT ON`: the switch that changes its object;
+//! - foreign tables and sequences as tables, `IMPORT FOREIGN SCHEMA` creates
+//!   tables; types, domains, collations, conversions and the objects of the
+//!   text search under the switches of the tables (as for DuckDB); indexes,
+//!   extended statistics, policies, columns and constraints under
+//!   "ALTER TABLE"; aggregates, operators, casts and transforms under those
+//!   of the functions, a routine under those of the functions and the
+//!   procedures; `SELECT ... INTO t` and `CREATE TABLE ... AS` create their
+//!   table, with the writes of their query;
+//! - `COMMENT ON`, `SECURITY LABEL`: the switch that changes its object;
 //! - `LISTEN`, `UNLISTEN`, `NOTIFY`, `LOCK`, `DISCARD`, `DECLARE`, `CLOSE`,
 //!   `DEALLOCATE`: settings of the session; `FETCH`, `MOVE`, `EXECUTE`:
 //!   reads; a `PREPARE` needs the switches of the statement it prepares,
 //!   which its `EXECUTE` runs later;
-//! - roles, `GRANT`, `REVOKE`, `ALTER SYSTEM`, `PREPARE TRANSACTION` (a
-//!   prepared transaction outlives its session, with its locks), triggers,
-//!   event triggers, rules, policies and publications: refused.
+//! - triggers, event triggers and rules; roles, users, groups, `GRANT`,
+//!   `REVOKE`, `ALTER DEFAULT PRIVILEGES`, `REASSIGN` / `DROP OWNED`, large
+//!   objects; foreign data wrappers, servers and user mappings; publications
+//!   and subscriptions; tablespaces; `ALTER SYSTEM`; `PREPARE TRANSACTION`,
+//!   `COMMIT` / `ROLLBACK PREPARED` (a prepared transaction outlives its
+//!   session, with its locks): refused until their switches are decided.
 //!
 //! A read-only session runs `SET SESSION CHARACTERISTICS AS TRANSACTION
 //! READ ONLY`: what sets the variable `default_transaction_read_only` back
@@ -37,15 +45,17 @@
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
-    CommentObject, CopyTarget, DiscardObject, Expr, FunctionArg, FunctionArgExpr,
-    FunctionArguments, ObjectName, ObjectType, Reset, SetExpr, Statement, Value, Visit, Visitor,
+    CopyTarget, DiscardObject, Expr, FunctionArg, FunctionArgExpr, FunctionArguments, ObjectName,
+    ObjectType, Reset, SetExpr, Statement, Value, Visit, Visitor,
 };
 
 use crate::Dialect;
-use crate::classify::{Need, WriteKind, all_temporary, assigned_variables, on, shared_need};
+use crate::classify::{
+    Need, WriteKind, all_temporary, assigned_variables, nested_write_kinds, on, shared_need,
+};
 use crate::parse::Parsed;
-use crate::postgresql::statements::PostgresqlStatement;
-use crate::temporary::TableName;
+use crate::postgresql::statements::{Action, ObjectStatement, PgObject, PostgresqlStatement};
+use crate::temporary::{TableName, table_name};
 
 /// Variables whose change can lift the read-only mode of the session.
 const READ_ONLY_VARIABLES: [&str; 2] = ["default_transaction_read_only", "transaction_read_only"];
@@ -69,37 +79,104 @@ fn statement_need(statement: &PostgresqlStatement, temporary: &dyn Fn(&TableName
     use WriteKind::*;
     match statement {
         PostgresqlStatement::Do => Need::Write(vec![Call]),
-        PostgresqlStatement::Move => Need::Read,
-        PostgresqlStatement::Cluster
-        | PostgresqlStatement::Reindex
-        | PostgresqlStatement::Checkpoint
-        | PostgresqlStatement::Vacuum => Need::Write(vec![Maintenance]),
-        PostgresqlStatement::AlterTableSetSchema { name } => Need::Write(vec![on(
-            all_temporary([name], temporary),
-            AlterTable,
-            AlterTemporaryTable,
-        )]),
+        PostgresqlStatement::Move | PostgresqlStatement::Fetch | PostgresqlStatement::Wait => {
+            Need::Read
+        }
+        PostgresqlStatement::Maintenance => Need::Write(vec![Maintenance]),
+        PostgresqlStatement::Object(object) => object_need(object, temporary),
         PostgresqlStatement::CreateSchema { elements } => {
             let mut kinds = vec![CreateSchema];
             for element in elements {
-                match shared_need(
-                    &Parsed::Sql(element.clone()),
-                    Dialect::Postgresql,
-                    temporary,
-                ) {
+                match statement_need(element, temporary) {
                     Need::Write(element) => kinds.extend(element),
                     _ => return Need::Forbidden,
                 }
             }
             Need::Write(kinds)
         }
-        PostgresqlStatement::CreateStatistics => Need::Write(vec![AlterTable]),
-        PostgresqlStatement::CreateOperator => Need::Write(vec![CreateFunction]),
+        PostgresqlStatement::ImportForeignSchema => Need::Write(vec![CreateTable]),
+        PostgresqlStatement::SetConstraints | PostgresqlStatement::Setting => Need::Setting,
         PostgresqlStatement::PrepareTransaction
-        | PostgresqlStatement::AlterSystem
-        | PostgresqlStatement::CreateEventTrigger
-        | PostgresqlStatement::CreatePublication => Need::Forbidden,
+        | PostgresqlStatement::FinishPrepared
+        | PostgresqlStatement::Privileges
+        | PostgresqlStatement::Owned => Need::Forbidden,
     }
+}
+
+/// What a statement on an object needs: the switch of its action on its
+/// kind, those of the writes in the query of a `CREATE TABLE ... AS`.
+fn object_need(statement: &ObjectStatement, temporary: &dyn Fn(&TableName) -> bool) -> Need {
+    let on_temporary = statement.temporary
+        || statement.names.iter().any(in_temporary_schema)
+        || all_temporary(&statement.names, temporary);
+    let mut kinds = match kinds_of(statement.action, statement.object, on_temporary) {
+        Some(kinds) => kinds,
+        None => return Need::Forbidden,
+    };
+    if let Some(query) = &statement.query {
+        let query = Parsed::Sql(Statement::Query(query.clone()));
+        match nested_write_kinds(&query, Dialect::Postgresql, temporary) {
+            Some(nested) => kinds.extend(nested),
+            None => return Need::Forbidden,
+        }
+    }
+    Need::Write(kinds)
+}
+
+/// Kinds of the switches of an action on a kind of object, `None` if no
+/// switch allows it; `temporary` when the object is temporary.
+fn kinds_of(action: Action, object: PgObject, temporary: bool) -> Option<Vec<WriteKind>> {
+    use PgObject::*;
+    use WriteKind::*;
+    // A comment or a label changes its object as an `ALTER` does.
+    let action = if action == Action::Comment {
+        Action::Alter
+    } else {
+        action
+    };
+    let by_action = |create: WriteKind, alter: WriteKind, drop: WriteKind| match action {
+        Action::Create => vec![create],
+        Action::Alter | Action::Comment => vec![alter],
+        Action::Drop => vec![drop],
+    };
+    Some(match object {
+        Table | ForeignTable | Sequence => by_action(
+            on(temporary, CreateTable, CreateTemporaryTable),
+            on(temporary, AlterTable, AlterTemporaryTable),
+            on(temporary, DropTable, DropTemporaryTable),
+        ),
+        // A column, a constraint, an index, extended statistics, a policy:
+        // parts of their table.
+        Column | Constraint | Index | Statistics | Policy => {
+            vec![on(temporary, AlterTable, AlterTemporaryTable)]
+        }
+        View | MaterializedView => by_action(CreateView, CreateView, DropView),
+        // Types, and what types and text are read with: as tables.
+        Type | Domain | Collation | Conversion | TextSearch => {
+            by_action(CreateTable, AlterTable, DropTable)
+        }
+        // What runs as functions: as functions.
+        Function | Aggregate | Operator | Cast | Transform => {
+            by_action(CreateFunction, CreateFunction, DropFunction)
+        }
+        Procedure => by_action(CreateProcedure, CreateProcedure, DropProcedure),
+        Routine => match action {
+            Action::Drop => vec![DropFunction, DropProcedure],
+            _ => vec![CreateFunction, CreateProcedure],
+        },
+        Schema | Database => by_action(CreateSchema, AlterSchema, DropSchema),
+        Extension | Language | AccessMethod => vec![Extensions],
+        Trigger | EventTrigger | Rule | Role | User | Group | DefaultPrivileges | LargeObject
+        | ForeignDataWrapper | Server | UserMapping | Publication | Subscription | Tablespace
+        | System => return None,
+    })
+}
+
+/// Is the object in the temporary schema `pg_temp`?
+fn in_temporary_schema(name: &ObjectName) -> bool {
+    table_name(name)
+        .and_then(|table| table.schema)
+        .is_some_and(|schema| schema.eq_ignore_ascii_case("pg_temp"))
 }
 
 /// What a statement of `sqlparser` needs in PostgreSQL, `None` for the rules
@@ -109,59 +186,21 @@ fn sql_need(statement: &Statement, temporary: &dyn Fn(&TableName) -> bool) -> Op
     let write = |kinds: Vec<WriteKind>| Some(Need::Write(kinds));
     match statement {
         Statement::RefreshMaterializedView(_) => write(vec![Maintenance]),
-        Statement::CreateExtension(_) | Statement::DropExtension(_) | Statement::Load { .. } => {
-            write(vec![Extensions])
-        }
+        Statement::Load { .. } => write(vec![Extensions]),
         Statement::Copy { to, target, .. } => match (to, target) {
             (true, CopyTarget::File { .. }) => write(vec![FileWrite]),
             (false, CopyTarget::File { .. }) => write(vec![Insert]),
             _ => Some(Need::Forbidden),
         },
-        Statement::CreateDatabase { .. } => write(vec![CreateSchema]),
         Statement::Drop {
             object_type: ObjectType::Database,
             ..
         } => write(vec![DropSchema]),
-        Statement::Drop {
-            object_type: ObjectType::MaterializedView,
-            ..
-        } => write(vec![DropView]),
-        Statement::Drop {
-            object_type: ObjectType::Sequence | ObjectType::Type,
-            names,
-            ..
-        } => write(vec![on(
-            all_temporary(names, temporary),
-            DropTable,
-            DropTemporaryTable,
-        )]),
-        Statement::CreateSequence {
-            temporary: create_temporary,
-            name,
-            ..
-        } => write(vec![on(
-            *create_temporary || all_temporary([name], temporary),
-            CreateTable,
-            CreateTemporaryTable,
-        )]),
-        Statement::CreateType { .. } | Statement::CreateDomain(_) => write(vec![CreateTable]),
-        Statement::AlterType(_) => write(vec![AlterTable]),
-        Statement::DropDomain(_) => write(vec![DropTable]),
-        Statement::AlterIndex { name, .. } => write(vec![on(
-            all_temporary([name], temporary),
-            AlterTable,
-            AlterTemporaryTable,
-        )]),
-        Statement::CreateFunction(_)
-        | Statement::AlterFunction(_)
-        | Statement::CreateAggregate(_) => write(vec![CreateFunction]),
-        Statement::CreateProcedure { .. } => write(vec![CreateProcedure]),
-        Statement::Comment { object_type, .. } => Some(comment_need(*object_type)),
         Statement::Query(query) if let Some(need) = select_into(&query.body, temporary) => {
             Some(need)
         }
         Statement::Prepare { statement, .. } => Some(prepared_need(statement, temporary)),
-        Statement::Execute { .. } | Statement::Fetch { .. } => Some(Need::Read),
+        Statement::Execute { .. } => Some(Need::Read),
         Statement::LISTEN { .. }
         | Statement::UNLISTEN { .. }
         | Statement::NOTIFY { .. }
@@ -202,26 +241,6 @@ fn lifts_read_only(name: &ObjectName) -> bool {
     READ_ONLY_VARIABLES.contains(&name.as_str())
 }
 
-/// What a `COMMENT ON` needs: the switch that changes its object.
-fn comment_need(object: CommentObject) -> Need {
-    use WriteKind::*;
-    Need::Write(vec![match object {
-        CommentObject::Table
-        | CommentObject::Column
-        | CommentObject::Index
-        | CommentObject::Sequence
-        | CommentObject::Type
-        | CommentObject::Domain
-        | CommentObject::ForeignTable => AlterTable,
-        CommentObject::View | CommentObject::MaterializedView => CreateView,
-        CommentObject::Function => CreateFunction,
-        CommentObject::Procedure => CreateProcedure,
-        CommentObject::Schema | CommentObject::Database => AlterSchema,
-        CommentObject::Extension => Extensions,
-        _ => return Need::Forbidden,
-    }])
-}
-
 /// What a query needs when it is a `SELECT ... INTO t`, which creates the
 /// table `t`; `None` for any other query.
 fn select_into(body: &SetExpr, temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
@@ -238,13 +257,8 @@ fn select_into(body: &SetExpr, temporary: &dyn Fn(&TableName) -> bool) -> Option
             _ => None,
         })
         .collect();
-    let temporary = into.temporary
-        || names.iter().any(|name| {
-            crate::temporary::table_name(name)
-                .and_then(|table| table.schema)
-                .is_some_and(|schema| schema.eq_ignore_ascii_case("pg_temp"))
-        })
-        || all_temporary(&names, temporary);
+    let temporary =
+        into.temporary || names.iter().any(in_temporary_schema) || all_temporary(&names, temporary);
     Some(Need::Write(vec![on(
         temporary,
         WriteKind::CreateTable,
@@ -380,6 +394,27 @@ mod tests {
                 &[Delete],
             ),
             ("SELECT * INTO n FROM t", &[CreateTable]),
+            // The query of a CREATE TABLE ... AS writes too (measured).
+            (
+                "CREATE TABLE y AS WITH d AS (DELETE FROM x RETURNING *) SELECT * FROM d",
+                &[CreateTable, Delete],
+            ),
+            ("CREATE TEMP TABLE y AS TABLE x", &[CreateTemporaryTable]),
+            (
+                "CREATE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC DELETE FROM t; END",
+                &[CreateProcedure],
+            ),
+            ("ALTER SEQUENCE s RESTART", &[AlterTable]),
+            ("ALTER DATABASE d SET work_mem = '8MB'", &[AlterSchema]),
+            ("ALTER EXTENSION x UPDATE", &[Extensions]),
+            ("COMMENT ON FUNCTION f(int) IS 'x'", &[CreateFunction]),
+            ("COMMENT ON PROCEDURE p() IS 'x'", &[CreateProcedure]),
+            ("CREATE FOREIGN TABLE ft (a int) SERVER sv", &[CreateTable]),
+            ("CREATE COLLATION c (locale = 'C')", &[CreateTable]),
+            (
+                "IMPORT FOREIGN SCHEMA s FROM SERVER sv INTO public",
+                &[CreateTable],
+            ),
             ("SELECT * INTO TEMP n FROM t", &[CreateTemporaryTable]),
             ("CREATE TEMP TABLE x (a int)", &[CreateTemporaryTable]),
             ("CREATE TABLE pg_temp.x (a int)", &[CreateTemporaryTable]),
@@ -411,6 +446,7 @@ mod tests {
                 "CREATE OPERATOR === (LEFTARG = int, RIGHTARG = int, FUNCTION = int4eq)",
                 &[CreateFunction],
             ),
+            ("CREATE POLICY p ON t USING (true)", &[AlterTable]),
             ("COMMENT ON TABLE t IS 'x'", &[AlterTable]),
             ("COMMENT ON COLUMN t.a IS 'x'", &[AlterTable]),
             ("COMMENT ON SCHEMA s IS 'x'", &[AlterSchema]),
@@ -501,7 +537,6 @@ mod tests {
             "CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW EXECUTE FUNCTION f()",
             "CREATE EVENT TRIGGER e ON ddl_command_start EXECUTE FUNCTION f()",
             "CREATE PUBLICATION p FOR ALL TABLES",
-            "CREATE POLICY p ON t USING (true)",
             "CREATE RULE r AS ON INSERT TO t DO NOTHING",
             "CREATE SCHEMA s CREATE TABLE t (a int) GRANT SELECT ON t TO r",
             "COMMENT ON ROLE r IS 'x'",

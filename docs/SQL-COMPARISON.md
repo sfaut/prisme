@@ -1201,6 +1201,18 @@ Statements that every server, or the servers from a version, accept, and that `s
 - `\d t`, a command of psql: `sqlparser` `Expected: an SQL statement, found: \`; the server 42601 `syntax error at or near "\"`.
 - Statements of the corpus refused by the server for another reason than their syntax keep their code: `ROLLBACK TO SAVEPOINT a` and `RELEASE a` 3B001 without the savepoint, `FETCH` and `MOVE` 34000 without the cursor, `PREPARE TRANSACTION` 55000 "prepared transactions are disabled" (`max_prepared_transactions = 0`), `COPY t FROM 'file'` 58P01 without the file.
 
+Every command of PostgreSQL, measured on 2026-12-15 on 19.0 and 12.22: the 186 commands that psql lists (`\h`; 183 on 12, `MERGE`, `REPACK` and `WAIT` being newer), in 576 forms with their clauses and options (`tests/fixtures/postgresql/commands.sql`), each run inside `BEGIN ... ROLLBACK`. 19 raised no syntax error (42601 "syntax error"); 12 raised one on the forms of later versions only (`CREATE OR REPLACE TRIGGER`, `DROP DATABASE ... WITH (FORCE)`, `ALTER TABLE ... DETACH PARTITION ... CONCURRENTLY`, `ALTER STATISTICS ... SET STATISTICS`, `COMPRESSION`, `NULLS NOT DISTINCT`, `BEGIN ATOMIC`, `GRANT SET ON PARAMETER`...). The `PostgreSqlDialect` of `sqlparser` 0.64.0 refused 196 of these forms: most `ALTER` (of a database, a domain, an extension, a sequence, a server, a type, a column of a table...), the `CREATE` and `DROP` of the kinds it does not know (access methods, casts, conversions, languages, operators, publications, subscriptions, tablespaces, transforms, text search, user mappings, foreign data wrappers), `COMMENT ON` a function or an object of a table, `SECURITY LABEL`, `GRANT` on a type, a domain or a server, and clauses of `CREATE TABLE`, `CREATE INDEX` and `CREATE FUNCTION` (`TABLESPACE`, `USING`, `COMPRESSION`, `COST`). Prisme reads them itself (`crates/dialects/src/postgresql/statements.rs`).
+
+Writes in the query of a definition, measured on 19.0 and 12.22:
+
+- `CREATE TABLE y AS WITH d AS (DELETE FROM x RETURNING *) SELECT * FROM d` deletes the rows of `x`;
+- a view and a materialized view refuse it: 0A000 "views must not contain data-modifying statements in WITH", "materialized views must not use data-modifying statements in WITH";
+- `COPY (DELETE FROM x RETURNING *) TO STDOUT` deletes;
+- `EXPLAIN ANALYZE CREATE TABLE w AS SELECT 1` creates the table;
+- `PREPARE p AS CREATE TABLE q (a int)` is a syntax error: a prepared statement is a query, an `INSERT`, an `UPDATE`, a `DELETE`, a `MERGE` or a `VALUES`.
+
+psql keeps a body `BEGIN ATOMIC ... END` in one statement by counting its blocks in a `CREATE [OR REPLACE] FUNCTION` or `PROCEDURE`: a `BEGIN` outside parentheses opens one, a `CASE` inside a block too, an `END` closes one ([`src/fe_utils/psqlscan.l`](https://github.com/postgres/postgres/blob/master/src/fe_utils/psqlscan.l), read on 2026-12-15).
+
 `bench/postgresql keywords` reads `pg_get_keywords()` on the six servers:
 
 | Category | 12.22 | 13.23 | 14.25 | 15.20 | 18.7 | 19.0 |

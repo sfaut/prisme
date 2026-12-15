@@ -426,7 +426,7 @@ fn sqlite_need(statement: &SqliteStatement) -> Need {
 /// Kinds of the writes nested in a statement of `sqlparser`, at any depth
 /// (`WITH x AS (DELETE ... RETURNING *) SELECT ...`), the statement itself
 /// apart; `None` if no switch allows one of them.
-fn nested_write_kinds(
+pub(crate) fn nested_write_kinds(
     statement: &Parsed,
     dialect: Dialect,
     temporary: &dyn Fn(&TableName) -> bool,

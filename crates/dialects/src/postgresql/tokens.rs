@@ -10,7 +10,10 @@
 //!   keeps in its tree as a limit written
 //!   (<https://www.postgresql.org/docs/current/queries-limit.html>);
 //! - `GROUP BY DISTINCT`, `GROUP BY ALL`: the `DISTINCT` or `ALL` is dropped;
-//! - `FOR NO KEY UPDATE`: `FOR UPDATE`;
+//! - `FOR NO KEY UPDATE`: `FOR UPDATE`; `FOR KEY SHARE`: `FOR SHARE`;
+//! - `BETWEEN SYMMETRIC`, `BETWEEN ASYMMETRIC`: `BETWEEN`;
+//! - `COLLATION FOR (x)`: `pg_collation_for(x)`, the function it calls;
+//! - `WHERE CURRENT OF cursor` of an `UPDATE` or a `DELETE`: `WHERE TRUE`;
 //! - `EXCLUDE {CURRENT ROW | GROUP | TIES | NO OTHERS}` of a window frame:
 //!   dropped;
 //! - `ROWS FROM (f(), g())`: the functions, `f(), g()`;
@@ -19,16 +22,13 @@
 //! - `AT LOCAL` after a time: dropped;
 //! - `xmlelement(NAME a, ...)`, `xmlpi(NAME a, ...)`: the name is dropped.
 //!
-//! In a definition:
+//! In the other statements, the definitions apart (`postgresql/statements.rs`
+//! parses them):
 //!
-//! - `CREATE RECURSIVE VIEW`: the `RECURSIVE` is dropped;
-//! - `WITH [CASCADED | LOCAL] CHECK OPTION` of a view, `WITH [NO] DATA` at
-//!   the end of a `CREATE ... AS`: dropped;
-//! - `GENERATED ALWAYS AS (expression) VIRTUAL`: `STORED`;
-//! - `LIKE t INCLUDING ALL` in a `CREATE TABLE`: the options are dropped;
-//! - `[NOT] NULL` of a `CREATE DOMAIN`: dropped;
+//! - `WITH [NO] DATA` at the end of a `REFRESH MATERIALIZED VIEW`: dropped;
 //! - `DROP INDEX CONCURRENTLY`: the `CONCURRENTLY` is dropped;
-//! - `CREATE DATABASE name` and its options: the options are dropped;
+//! - `DROP DATABASE name [WITH] (FORCE)`: the options are dropped;
+//! - the `WHERE` of a `COPY ... FROM`: dropped;
 //! - `[NOT] DEFERRABLE` among the modes of a transaction: dropped.
 //!
 //! Only the classification, the default limit and the syntax errors read
@@ -56,21 +56,6 @@ pub(crate) fn rewrite(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
     rewriting.finish()
 }
 
-/// Words of the options of `LIKE` in a `CREATE TABLE`
-/// (<https://www.postgresql.org/docs/current/sql-createtable.html>).
-const LIKE_OPTIONS: [&str; 10] = [
-    "ALL",
-    "COMMENTS",
-    "COMPRESSION",
-    "CONSTRAINTS",
-    "DEFAULTS",
-    "GENERATED",
-    "IDENTITY",
-    "INDEXES",
-    "STATISTICS",
-    "STORAGE",
-];
-
 /// Rewrites what starts at the `k`th significant token, in the statement
 /// that starts at `start`, and gives the position of the next one to read.
 fn step(rewriting: &mut Rewriting, start: usize, k: usize) -> usize {
@@ -92,6 +77,31 @@ fn step(rewriting: &mut Rewriting, start: usize, k: usize) -> usize {
         && rewriting.word(k + 3, "UPDATE")
     {
         rewriting.drop(k + 1, k + 3);
+        return k + 4;
+    } else if rewriting.word(k, "FOR")
+        && rewriting.word(k + 1, "KEY")
+        && rewriting.word(k + 2, "SHARE")
+    {
+        rewriting.drop(k + 1, k + 2);
+        return k + 3;
+    } else if rewriting.word(k, "BETWEEN")
+        && (rewriting.word(k + 1, "SYMMETRIC") || rewriting.word(k + 1, "ASYMMETRIC"))
+    {
+        rewriting.drop(k + 1, k + 2);
+        return k + 2;
+    } else if rewriting.word(k, "COLLATION")
+        && rewriting.word(k + 1, "FOR")
+        && *rewriting.token(k + 2) == Token::LParen
+    {
+        rewriting.replace(k, Token::make_word("pg_collation_for", None));
+        rewriting.drop(k + 1, k + 2);
+        return k + 2;
+    } else if rewriting.word(k, "WHERE")
+        && rewriting.word(k + 1, "CURRENT")
+        && rewriting.word(k + 2, "OF")
+    {
+        rewriting.replace(k + 1, Token::make_keyword("TRUE"));
+        rewriting.drop(k + 2, k + 4);
         return k + 4;
     } else if rewriting.word(k, "EXCLUDE") {
         let end = if rewriting.word(k + 1, "CURRENT") && rewriting.word(k + 2, "ROW")
@@ -140,22 +150,6 @@ fn step(rewriting: &mut Rewriting, start: usize, k: usize) -> usize {
         statement_step(rewriting, k);
     } else if rewriting.word(k, "WITH") {
         with_step(rewriting, start, k);
-    } else if rewriting.word(k, "GENERATED")
-        && rewriting.word(k + 1, "ALWAYS")
-        && rewriting.word(k + 2, "AS")
-    {
-        let end = rewriting.after_parentheses(k + 3);
-        if rewriting.word(end, "VIRTUAL") {
-            rewriting.replace(end, Token::make_keyword("STORED"));
-        }
-        return end;
-    } else if (rewriting.word(k, "INCLUDING") || rewriting.word(k, "EXCLUDING"))
-        && LIKE_OPTIONS
-            .iter()
-            .any(|option| rewriting.word(k + 1, option))
-    {
-        rewriting.drop(k, k + 2);
-        return k + 2;
     } else if rewriting.word(k, "DEFERRABLE") && in_transaction_modes(rewriting, start) {
         let from = if rewriting.word(k - 1, "NOT") {
             k - 1
@@ -170,17 +164,6 @@ fn step(rewriting: &mut Rewriting, start: usize, k: usize) -> usize {
         } else {
             rewriting.drop(from, k + 1);
         }
-    } else if rewriting.word(k, "NULL")
-        && !rewriting.word(k - 1, "DEFAULT")
-        && is_create_domain(rewriting, start)
-        && depth(rewriting, start, k) == 0
-    {
-        let from = if rewriting.word(k - 1, "NOT") {
-            k - 1
-        } else {
-            k
-        };
-        rewriting.drop(from, k + 1);
     }
     k + 1
 }
@@ -192,34 +175,42 @@ fn statement_step(rewriting: &mut Rewriting, k: usize) {
         && rewriting.word(k + 2, "CONCURRENTLY")
     {
         rewriting.drop(k + 2, k + 3);
-    } else if rewriting.word(k, "CREATE") {
-        let mut n = k + 1;
-        if rewriting.word(n, "OR") && rewriting.word(n + 1, "REPLACE") {
-            n += 2;
+    } else if rewriting.word(k, "DROP") && rewriting.word(k + 1, "DATABASE") {
+        let end = statement_end(rewriting, k);
+        if let Some(options) = (k + 3..end)
+            .find(|&n| rewriting.word(n, "WITH") || *rewriting.token(n) == Token::LParen)
+        {
+            rewriting.drop(options, end);
         }
-        if rewriting.word(n, "TEMP") || rewriting.word(n, "TEMPORARY") {
-            n += 1;
-        }
-        if rewriting.word(n, "RECURSIVE") && rewriting.word(n + 1, "VIEW") {
-            rewriting.drop(n, n + 1);
-        } else if rewriting.word(k + 1, "DATABASE") {
-            let end = statement_end(rewriting, k);
-            rewriting.drop(k + 3, end);
+    } else if rewriting.word(k, "COPY") {
+        let end = statement_end(rewriting, k);
+        // Outside parentheses: a `COPY (query) TO` keeps its query whole.
+        let outside: Vec<usize> = (k + 1..end)
+            .scan(0usize, |depth, n| {
+                let at = *depth;
+                match rewriting.token(n) {
+                    Token::LParen => *depth += 1,
+                    Token::RParen => *depth = depth.saturating_sub(1),
+                    _ => {}
+                }
+                Some((n, at))
+            })
+            .filter(|&(n, depth)| depth == 0 && *rewriting.token(n) != Token::LParen)
+            .map(|(n, _)| n)
+            .collect();
+        if let Some(from) = outside.iter().position(|&n| rewriting.word(n, "FROM"))
+            && let Some(&condition) = outside[from..]
+                .iter()
+                .find(|&&n| rewriting.word(n, "WHERE"))
+        {
+            rewriting.drop(condition, end);
         }
     }
 }
 
-/// Rewrites what starts at the `WITH` at `k`: the check option of a view,
-/// `WITH [NO] DATA` at the end of a statement.
+/// Rewrites what starts at the `WITH` at `k`: `WITH [NO] DATA` at the end of
+/// a statement.
 fn with_step(rewriting: &mut Rewriting, start: usize, k: usize) {
-    let mut n = k + 1;
-    if rewriting.word(n, "CASCADED") || rewriting.word(n, "LOCAL") {
-        n += 1;
-    }
-    if rewriting.word(n, "CHECK") && rewriting.word(n + 1, "OPTION") {
-        rewriting.drop(k, n + 2);
-        return;
-    }
     let data = if rewriting.word(k + 1, "NO") {
         k + 2
     } else {
@@ -270,21 +261,6 @@ fn in_transaction_modes(rewriting: &Rewriting, start: usize) -> bool {
         || word(0, "START") && word(1, "TRANSACTION")
         || word(0, "SET")
             && (word(1, "TRANSACTION") || word(1, "SESSION") && word(2, "CHARACTERISTICS"))
-}
-
-/// Parentheses open at the `k`th significant token, from the statement at
-/// `start`.
-fn depth(rewriting: &Rewriting, start: usize, k: usize) -> usize {
-    (start..k).fold(0, |depth, n| match rewriting.token(n) {
-        Token::LParen => depth + 1,
-        Token::RParen => depth.saturating_sub(1),
-        _ => depth,
-    })
-}
-
-/// Is the statement at `start` a `CREATE DOMAIN`?
-fn is_create_domain(rewriting: &Rewriting, start: usize) -> bool {
-    rewriting.word(start, "CREATE") && rewriting.word(start + 1, "DOMAIN")
 }
 
 /// Significant position of the end of the statement at `start`: its `;`, or
@@ -360,33 +336,35 @@ mod tests {
             ("SELECT now() AT LOCAL", "SELECT now()"),
             ("SELECT xmlelement(name a, 'x')", "SELECT xmlelement('x')"),
             (
-                "CREATE RECURSIVE VIEW v (n) AS VALUES (1)",
-                "CREATE VIEW v (n) AS VALUES (1)",
+                "REFRESH MATERIALIZED VIEW m WITH NO DATA",
+                "REFRESH MATERIALIZED VIEW m",
+            ),
+            ("SELECT * FROM t FOR KEY SHARE", "SELECT * FROM t FOR SHARE"),
+            (
+                "SELECT a BETWEEN SYMMETRIC 2 AND 1 FROM t",
+                "SELECT a BETWEEN 2 AND 1 FROM t",
             ),
             (
-                "CREATE VIEW v AS SELECT * FROM t WITH LOCAL CHECK OPTION",
-                "CREATE VIEW v AS SELECT * FROM t",
+                "SELECT COLLATION FOR ('a')",
+                "SELECT pg_collation_for ('a')",
             ),
             (
-                "CREATE MATERIALIZED VIEW m AS SELECT * FROM t WITH NO DATA",
-                "CREATE MATERIALIZED VIEW m AS SELECT * FROM t",
+                "DELETE FROM t WHERE CURRENT OF c",
+                "DELETE FROM t WHERE TRUE",
             ),
             (
-                "CREATE TABLE x (a int, b int GENERATED ALWAYS AS (a * 2) VIRTUAL)",
-                "CREATE TABLE x (a int, b int GENERATED ALWAYS AS (a * 2) STORED)",
+                "COPY t FROM '/tmp/t.csv' (FORMAT csv) WHERE a > 0",
+                "COPY t FROM '/tmp/t.csv' (FORMAT csv)",
             ),
             (
-                "CREATE TABLE i (LIKE t INCLUDING ALL)",
-                "CREATE TABLE i (LIKE t)",
+                "COPY (SELECT 1 WHERE true) TO '/tmp/o'",
+                "COPY (SELECT 1 WHERE true) TO '/tmp/o'",
             ),
             (
-                "CREATE DOMAIN d AS int NOT NULL CHECK (VALUE > 0)",
-                "CREATE DOMAIN d AS int CHECK (VALUE > 0)",
+                "DROP DATABASE IF EXISTS d WITH (FORCE)",
+                "DROP DATABASE IF EXISTS d",
             ),
-            (
-                "CREATE DOMAIN d AS int DEFAULT NULL CHECK (VALUE IS NOT NULL)",
-                "CREATE DOMAIN d AS int DEFAULT NULL CHECK (VALUE IS NOT NULL)",
-            ),
+            ("DROP DATABASE d (FORCE)", "DROP DATABASE d"),
             (
                 "GRANT SELECT ON TABLE t TO r",
                 "GRANT SELECT ON TABLE t TO r",
@@ -395,15 +373,7 @@ mod tests {
                 "INSERT INTO t (a) TABLE s",
                 "INSERT INTO t (a) SELECT * FROM s",
             ),
-            (
-                "CREATE TABLE x (a int, EXCLUDE USING gist (a WITH =))",
-                "CREATE TABLE x (a int, EXCLUDE USING gist (a WITH =))",
-            ),
             ("DROP INDEX CONCURRENTLY i", "DROP INDEX i"),
-            (
-                "CREATE DATABASE d TEMPLATE template0 ENCODING 'UTF8'",
-                "CREATE DATABASE d",
-            ),
             (
                 "BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY, DEFERRABLE",
                 "BEGIN ISOLATION LEVEL SERIALIZABLE, READ ONLY",
