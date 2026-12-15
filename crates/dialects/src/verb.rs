@@ -45,7 +45,9 @@ impl StatementKind {
         };
         let has = |kind| kinds.contains(&kind);
         // Kinds that change no schema: the data, a call, whose effect is
-        // unknown, and what DuckDB writes outside its tables.
+        // unknown, what DuckDB writes outside its tables, and what belongs
+        // to the server (accounts, servers, replication, tablespaces,
+        // settings).
         let other = [
             WriteKind::Insert,
             WriteKind::Update,
@@ -56,6 +58,20 @@ impl StatementKind {
             WriteKind::Extensions,
             WriteKind::PersistentSecrets,
             WriteKind::SecuritySettings,
+            WriteKind::CreateRole,
+            WriteKind::AlterRole,
+            WriteKind::Grant,
+            WriteKind::DropRole,
+            WriteKind::CreateServer,
+            WriteKind::AlterServer,
+            WriteKind::DropServer,
+            WriteKind::CreateReplication,
+            WriteKind::AlterReplication,
+            WriteKind::DropReplication,
+            WriteKind::CreateTablespace,
+            WriteKind::AlterTablespace,
+            WriteKind::DropTablespace,
+            WriteKind::ServerSettings,
         ];
         match kinds.len() {
             1 if has(WriteKind::Insert) => StatementVerb::Insert,
@@ -105,6 +121,25 @@ mod tests {
             verb("CREATE TEMPORARY TABLE t (a INT)"),
             StatementVerb::Schema
         );
+    }
+
+    #[test]
+    fn names_the_writes_of_postgresql() {
+        let verb = |sql| classify(sql, Dialect::Postgresql).verb();
+        assert_eq!(verb("COPY t FROM '/tmp/t.csv'"), StatementVerb::Insert);
+        assert_eq!(
+            verb("INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET a = 2"),
+            StatementVerb::Upsert
+        );
+        assert_eq!(
+            verb("MERGE INTO t USING u ON t.id = u.id WHEN MATCHED THEN DELETE"),
+            StatementVerb::Delete
+        );
+        assert_eq!(verb("TRUNCATE t"), StatementVerb::Truncate);
+        assert_eq!(verb("CREATE SEQUENCE s"), StatementVerb::Schema);
+        assert_eq!(verb("SELECT * INTO n FROM t"), StatementVerb::Schema);
+        assert_eq!(verb("DO $$BEGIN END$$"), StatementVerb::Other);
+        assert_eq!(verb("COPY t TO '/tmp/t.csv'"), StatementVerb::Other);
     }
 
     #[test]

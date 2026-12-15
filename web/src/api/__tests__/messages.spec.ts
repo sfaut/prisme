@@ -74,9 +74,9 @@ describe('messages of the errors', () => {
     )
   })
 
-  it('refuses the XA statements with their own message', () => {
+  it('refuses the distributed transactions with their own message', () => {
     expect(describeError({ code: 'xa_transaction_unsupported' })).toContain(
-      'Requêtes XA non prises en charge par Prisme',
+      'Transactions distribuées non prises en charge par Prisme',
     )
   })
 

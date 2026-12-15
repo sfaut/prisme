@@ -430,9 +430,16 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
         Some(ErrorDetail::ReadWriteTransactionReadOnly)
     );
     assert_eq!(refusal("START TRANSACTION READ WRITE", Some(&[])), None);
+    // The default of every session of the server: its switch.
+    assert_eq!(
+        refusal("SET GLOBAL TRANSACTION READ WRITE", Some(&[])),
+        Some(ErrorDetail::WriteNotAllowed {
+            kinds: vec![WriteKind::ServerSettings]
+        })
+    );
     assert_eq!(
         refusal("SET GLOBAL TRANSACTION READ WRITE", Some(&WriteKind::ALL)),
-        Some(ErrorDetail::WriteForbidden)
+        None
     );
     assert_eq!(
         refusal("XA START 'x1'", Some(&WriteKind::ALL)),
@@ -473,7 +480,7 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
         })
     );
     assert_eq!(
-        refusal("DROP TRIGGER g", Some(&WriteKind::ALL)),
+        refusal("KILL 12", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(
@@ -691,7 +698,7 @@ async fn runs_the_writes_the_settings_allow() {
             result.end["detail"],
             json!({ "code": "write_not_allowed", "kinds": ["delete"] })
         );
-        let result = run_one(&mut socket, "DROP TRIGGER g", None).await;
+        let result = run_one(&mut socket, "KILL 12", None).await;
         assert_eq!(result.end["detail"]["code"], "write_forbidden");
         }).await;
     }

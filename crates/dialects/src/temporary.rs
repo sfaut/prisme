@@ -18,6 +18,7 @@ use sqlparser::ast::{
 use crate::SessionDialect;
 use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
+use crate::postgresql::statements::{Action, ObjectStatement, PgObject, PostgresqlStatement};
 
 /// Name of a table in a query, unquoted.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -86,6 +87,26 @@ fn changes_of(statement: &Parsed) -> Vec<TemporaryChange> {
                 _ => None,
             })
             .collect(),
+        // `CREATE TEMP TABLE` and `ALTER TABLE ... RENAME TO` of PostgreSQL,
+        // which Prisme parses itself (`postgresql/statements.rs`).
+        Parsed::Postgresql(PostgresqlStatement::Object(ObjectStatement {
+            action: Action::Create,
+            object: PgObject::Table,
+            temporary: true,
+            names,
+            ..
+        })) => names
+            .iter()
+            .filter_map(table_name)
+            .map(TemporaryChange::Created)
+            .collect(),
+        Parsed::Postgresql(PostgresqlStatement::Object(ObjectStatement {
+            action: Action::Alter,
+            object: PgObject::Table,
+            names,
+            renamed: Some(to),
+            ..
+        })) => names.iter().filter_map(|from| renamed(from, to)).collect(),
         // `ALTER TABLE` that `sqlparser` does not parse: it may rename the
         // table, so the table is no longer taken for a temporary table.
         Parsed::MySql(MySqlStatement::AlterTable { name }) => table_name(name)
@@ -189,5 +210,29 @@ mod tests {
         );
         assert!(changes("DROP VIEW v").is_empty());
         assert!(changes("SELECT * FROM").is_empty());
+    }
+
+    #[test]
+    fn follows_the_temporary_tables_of_postgresql() {
+        use TemporaryChange::*;
+        let changes = |sql| temporary_changes(sql, Dialect::Postgresql);
+        assert_eq!(
+            changes("CREATE TEMP TABLE tmp (a int) ON COMMIT DROP"),
+            [Created(table(None, "tmp"))]
+        );
+        assert_eq!(
+            changes("CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS tmp AS SELECT 1"),
+            [Created(table(None, "tmp"))]
+        );
+        assert!(changes("CREATE TABLE t (a int)").is_empty());
+        assert_eq!(
+            changes("ALTER TABLE IF EXISTS ONLY tmp RENAME TO tmp2"),
+            [Renamed {
+                from: table(None, "tmp"),
+                to: table(None, "tmp2")
+            }]
+        );
+        assert!(changes("ALTER TABLE tmp RENAME COLUMN a TO b").is_empty());
+        assert_eq!(changes("DROP TABLE tmp"), [Dropped(table(None, "tmp"))]);
     }
 }

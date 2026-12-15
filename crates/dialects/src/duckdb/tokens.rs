@@ -23,10 +23,12 @@
 
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 
+use crate::rewriting::Rewriting;
+
 /// Tokens of a DuckDB text, rewritten into a form `sqlparser` parses.
 pub(crate) fn rewrite(tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
     let mut rewriting = Rewriting::new(tokens);
-    rewriting.run();
+    run(&mut rewriting);
     rewriting.finish()
 }
 
@@ -44,206 +46,116 @@ enum Open {
     },
 }
 
-/// Rewriting of a text, token after token.
-struct Rewriting {
-    /// The tokens of the text, rewritten in place.
-    tokens: Vec<TokenWithSpan>,
-    /// Indexes of the tokens that are not whitespace, in order.
-    significant: Vec<usize>,
-    /// Tokens dropped.
-    dropped: Vec<bool>,
+/// Significant position after the sample that starts at `k`:
+/// `10%`, `10 PERCENT`, `2 ROWS`, `reservoir(2 ROWS)`, then its method in
+/// parentheses `(bernoulli, 3)`, then `REPEATABLE (3)`.
+fn after_sample(rewriting: &Rewriting, k: usize) -> usize {
+    let mut k = k;
+    match rewriting.token(k) {
+        Token::Number(..) => {
+            k += 1;
+            if *rewriting.token(k) == Token::Mod
+                || rewriting.word(k, "PERCENT")
+                || rewriting.word(k, "ROWS")
+            {
+                k += 1;
+            }
+        }
+        Token::Word(_) if *rewriting.token(k + 1) == Token::LParen => {
+            k = rewriting.after_parentheses(k + 1);
+        }
+        _ => return k,
+    }
+    k = rewriting.after_parentheses(k);
+    if rewriting.word(k, "REPEATABLE") {
+        k = rewriting.after_parentheses(k + 1);
+    }
+    k
 }
 
-impl Rewriting {
-    /// Rewriting of `tokens`, nothing changed yet.
-    fn new(tokens: Vec<TokenWithSpan>) -> Self {
-        let significant = tokens
-            .iter()
-            .enumerate()
-            .filter(|(_, token)| !matches!(token.token, Token::Whitespace(_)))
-            .map(|(index, _)| index)
-            .collect();
-        let dropped = vec![false; tokens.len()];
-        Self {
-            tokens,
-            significant,
-            dropped,
+/// Rewrites the whole text.
+fn run(rewriting: &mut Rewriting) {
+    let mut open: Vec<Open> = Vec::new();
+    let mut k = 0;
+    while k < rewriting.len() {
+        k = step(rewriting, k, &mut open);
+    }
+}
+
+/// Rewrites what starts at the `k`th significant token, and gives the
+/// position of the next one to read.
+fn step(rewriting: &mut Rewriting, k: usize, open: &mut Vec<Open>) -> usize {
+    match rewriting.token(k).clone() {
+        Token::LParen => open.push(Open::Paren),
+        Token::LBracket => open.push(Open::Bracket {
+            comprehension: false,
+            source: false,
+        }),
+        Token::RParen | Token::RBracket => {
+            open.pop();
         }
-    }
-
-    /// The tokens left, rewritten.
-    fn finish(self) -> Vec<TokenWithSpan> {
-        self.tokens
-            .into_iter()
-            .zip(self.dropped)
-            .filter(|(_, dropped)| !dropped)
-            .map(|(token, _)| token)
-            .collect()
-    }
-
-    /// The `k`th significant token, `Token::EOF` past the end.
-    fn token(&self, k: usize) -> &Token {
-        self.significant
-            .get(k)
-            .map_or(&Token::EOF, |&index| &self.tokens[index].token)
-    }
-
-    /// Is the `k`th significant token the unquoted word `word` (in any case)?
-    fn word(&self, k: usize, word: &str) -> bool {
-        matches!(self.token(k), Token::Word(w) if w.quote_style.is_none() && w.value.eq_ignore_ascii_case(word))
-    }
-
-    /// Do the `k`th and the next significant tokens touch, without
-    /// whitespace between them?
-    fn touching(&self, k: usize) -> bool {
-        matches!(
-            (self.significant.get(k), self.significant.get(k + 1)),
-            (Some(&a), Some(&b)) if b == a + 1
-        )
-    }
-
-    /// Drops the significant tokens `from..to`.
-    fn drop(&mut self, from: usize, to: usize) {
-        for k in from..to.min(self.significant.len()) {
-            self.dropped[self.significant[k]] = true;
-        }
-    }
-
-    /// Replaces the `k`th significant token by `token`, at its place.
-    fn replace(&mut self, k: usize, token: Token) {
-        let index = self.significant[k];
-        self.tokens[index].token = token;
-    }
-
-    /// Significant position after the parentheses opened at `k`, balanced;
-    /// `k` itself if no parenthesis opens there.
-    fn after_parentheses(&self, k: usize) -> usize {
-        if *self.token(k) != Token::LParen {
-            return k;
-        }
-        let mut depth = 0usize;
-        let mut k = k;
-        while k < self.significant.len() {
-            match self.token(k) {
-                Token::LParen => depth += 1,
-                Token::RParen => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return k + 1;
-                    }
-                }
-                _ => {}
-            }
-            k += 1;
-        }
-        k
-    }
-
-    /// Significant position after the sample that starts at `k`:
-    /// `10%`, `10 PERCENT`, `2 ROWS`, `reservoir(2 ROWS)`, then its method in
-    /// parentheses `(bernoulli, 3)`, then `REPEATABLE (3)`.
-    fn after_sample(&self, k: usize) -> usize {
-        let mut k = k;
-        match self.token(k) {
-            Token::Number(..) => {
-                k += 1;
-                if *self.token(k) == Token::Mod || self.word(k, "PERCENT") || self.word(k, "ROWS") {
-                    k += 1;
-                }
-            }
-            Token::Word(_) if *self.token(k + 1) == Token::LParen => {
-                k = self.after_parentheses(k + 1);
-            }
-            _ => return k,
-        }
-        k = self.after_parentheses(k);
-        if self.word(k, "REPEATABLE") {
-            k = self.after_parentheses(k + 1);
-        }
-        k
-    }
-
-    /// Rewrites the whole text.
-    fn run(&mut self) {
-        let mut open: Vec<Open> = Vec::new();
-        let mut k = 0;
-        while k < self.significant.len() {
-            k = self.step(k, &mut open);
-        }
-    }
-
-    /// Rewrites what starts at the `k`th significant token, and gives the
-    /// position of the next one to read.
-    fn step(&mut self, k: usize, open: &mut Vec<Open>) -> usize {
-        match self.token(k).clone() {
-            Token::LParen => open.push(Open::Paren),
-            Token::LBracket => open.push(Open::Bracket {
-                comprehension: false,
-                source: false,
-            }),
-            Token::RParen | Token::RBracket => {
-                open.pop();
-            }
-            Token::Mul if self.touching(k) && *self.token(k + 1) == Token::Mul => {
-                self.replace(k, Token::Caret);
-                self.drop(k + 1, k + 2);
-                return k + 2;
-            }
-            Token::Sharp if self.touching(k) && matches!(self.token(k + 1), Token::Number(..)) => {
-                self.drop(k, k + 1);
-            }
-            Token::Word(_) => return self.word_step(k, open),
-            _ => {}
-        }
-        k + 1
-    }
-
-    /// Rewrites what starts at the word at the `k`th significant token.
-    fn word_step(&mut self, k: usize, open: &mut [Open]) -> usize {
-        if self.word(k, "ASOF") && (self.word(k + 1, "JOIN") || self.word(k + 1, "LEFT")) {
-            self.drop(k, k + 1);
-        } else if self.word(k, "POSITIONAL") && self.word(k + 1, "JOIN") {
-            self.replace(k, Token::make_keyword("CROSS"));
-        } else if self.word(k, "USING") && self.word(k + 1, "SAMPLE") {
-            let end = self.after_sample(k + 2);
-            self.drop(k, end);
-            return end;
-        } else if self.word(k, "TABLESAMPLE") {
-            let end = self.after_sample(k + 1);
-            self.drop(k, end);
-            return end;
-        } else if self.word(k, "LIMIT") && matches!(self.token(k + 1), Token::Number(..)) {
-            if *self.token(k + 2) == Token::Mod || self.word(k + 2, "PERCENT") {
-                self.drop(k + 2, k + 3);
-            }
+        Token::Mul if rewriting.touching(k) && *rewriting.token(k + 1) == Token::Mul => {
+            rewriting.replace(k, Token::Caret);
+            rewriting.drop(k + 1, k + 2);
             return k + 2;
-        } else if self.word(k, "GLOB") && *self.token(k + 1) != Token::LParen {
-            self.replace(k, Token::make_keyword("LIKE"));
-        } else if self.word(k, "AT")
-            && *self.token(k + 1) == Token::LParen
-            && (self.word(k + 2, "VERSION") || self.word(k + 2, "TIMESTAMP"))
-            && *self.token(k + 3) == Token::RArrow
-        {
-            let end = self.after_parentheses(k + 1);
-            self.drop(k, end);
-            return end;
-        } else if let Some(Open::Bracket {
-            comprehension,
-            source,
-        }) = open.last_mut()
-        {
-            if self.word(k, "FOR") && !*comprehension {
-                *comprehension = true;
-                self.replace(k, Token::Comma);
-            } else if *comprehension && !*source && self.word(k, "IN") {
-                *source = true;
-                self.replace(k, Token::Comma);
-            } else if *comprehension && *source && self.word(k, "IF") {
-                self.replace(k, Token::Comma);
-            }
         }
-        k + 1
+        Token::Sharp
+            if rewriting.touching(k) && matches!(rewriting.token(k + 1), Token::Number(..)) =>
+        {
+            rewriting.drop(k, k + 1);
+        }
+        Token::Word(_) => return word_step(rewriting, k, open),
+        _ => {}
     }
+    k + 1
+}
+
+/// Rewrites what starts at the word at the `k`th significant token.
+fn word_step(rewriting: &mut Rewriting, k: usize, open: &mut [Open]) -> usize {
+    if rewriting.word(k, "ASOF") && (rewriting.word(k + 1, "JOIN") || rewriting.word(k + 1, "LEFT"))
+    {
+        rewriting.drop(k, k + 1);
+    } else if rewriting.word(k, "POSITIONAL") && rewriting.word(k + 1, "JOIN") {
+        rewriting.replace(k, Token::make_keyword("CROSS"));
+    } else if rewriting.word(k, "USING") && rewriting.word(k + 1, "SAMPLE") {
+        let end = after_sample(rewriting, k + 2);
+        rewriting.drop(k, end);
+        return end;
+    } else if rewriting.word(k, "TABLESAMPLE") {
+        let end = after_sample(rewriting, k + 1);
+        rewriting.drop(k, end);
+        return end;
+    } else if rewriting.word(k, "LIMIT") && matches!(rewriting.token(k + 1), Token::Number(..)) {
+        if *rewriting.token(k + 2) == Token::Mod || rewriting.word(k + 2, "PERCENT") {
+            rewriting.drop(k + 2, k + 3);
+        }
+        return k + 2;
+    } else if rewriting.word(k, "GLOB") && *rewriting.token(k + 1) != Token::LParen {
+        rewriting.replace(k, Token::make_keyword("LIKE"));
+    } else if rewriting.word(k, "AT")
+        && *rewriting.token(k + 1) == Token::LParen
+        && (rewriting.word(k + 2, "VERSION") || rewriting.word(k + 2, "TIMESTAMP"))
+        && *rewriting.token(k + 3) == Token::RArrow
+    {
+        let end = rewriting.after_parentheses(k + 1);
+        rewriting.drop(k, end);
+        return end;
+    } else if let Some(Open::Bracket {
+        comprehension,
+        source,
+    }) = open.last_mut()
+    {
+        if rewriting.word(k, "FOR") && !*comprehension {
+            *comprehension = true;
+            rewriting.replace(k, Token::Comma);
+        } else if *comprehension && !*source && rewriting.word(k, "IN") {
+            *source = true;
+            rewriting.replace(k, Token::Comma);
+        } else if *comprehension && *source && rewriting.word(k, "IF") {
+            rewriting.replace(k, Token::Comma);
+        }
+    }
+    k + 1
 }
 
 #[cfg(test)]

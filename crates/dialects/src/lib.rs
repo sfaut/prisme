@@ -9,8 +9,8 @@
 //! and the position of syntax errors (`syntax` module). The function catalog and the emitters
 //! per dialect will come with the translation.
 //!
-//! Each dialect is described once, in a folder of its own (`mysql`,
-//! `sqlite`, `duckdb`): its data (`DialectSpec`), such as the lexical rules
+//! Each dialect is described once, in a module of its own (`mysql`,
+//! `sqlite`, `duckdb`, `postgresql`): its data (`DialectSpec`), such as the lexical rules
 //! of its texts, read by the splitter and by the editor, and its keyword
 //! file, and what it does its own way (`DialectRules`, `rules` module), such
 //! as its `sqlparser` dialect and the statements `sqlparser` misses.
@@ -27,7 +27,9 @@ pub mod limit;
 mod mysql;
 mod offsets;
 mod parse;
+mod postgresql;
 pub mod qualified;
+mod rewriting;
 mod rules;
 pub mod sqlite;
 pub mod syntax;
@@ -55,11 +57,13 @@ pub enum Dialect {
     Sqlite,
     /// DuckDB.
     Duckdb,
+    /// PostgreSQL.
+    Postgresql,
 }
 
 /// What defines a dialect: how its texts are read, as data, and what it
 /// does its own way (`DialectRules`). Each dialect describes itself in its
-/// folder (`mysql`, `sqlite`, `duckdb`).
+/// module (`mysql`, `sqlite`, `duckdb`, `postgresql`).
 pub struct DialectSpec {
     /// Lexical rules of its texts, read by the splitter and by the editor.
     pub lexical: LexicalRules,
@@ -98,7 +102,13 @@ pub struct DialectSpec {
 
 impl Dialect {
     /// Every dialect.
-    pub const ALL: [Self; 4] = [Self::MySql, Self::MariaDb, Self::Sqlite, Self::Duckdb];
+    pub const ALL: [Self; 5] = [
+        Self::MySql,
+        Self::MariaDb,
+        Self::Sqlite,
+        Self::Duckdb,
+        Self::Postgresql,
+    ];
 
     /// Description of the dialect.
     pub fn spec(self) -> &'static DialectSpec {
@@ -107,6 +117,7 @@ impl Dialect {
             Self::MariaDb => &mysql::MARIADB,
             Self::Sqlite => &sqlite::SQLITE,
             Self::Duckdb => &duckdb::DUCKDB,
+            Self::Postgresql => &postgresql::POSTGRESQL,
         }
     }
 
@@ -128,7 +139,7 @@ impl Dialect {
 
     /// Lexical settings of a session that changed none of them: those of
     /// MySQL and MariaDB without their modes, those of SQLite and DuckDB,
-    /// which have no others.
+    /// which have no others, those of PostgreSQL with its standard strings.
     pub fn default_options(self) -> DialectOptions {
         let fixed = self.spec().fixed_options;
         DialectOptions {
@@ -139,8 +150,9 @@ impl Dialect {
 }
 
 /// Lexical settings of a session that change how its text reads, read on the
-/// source when the session opens (MySQL's modes), or fixed by its engine
-/// (SQLite, DuckDB: double quotes for the names, no backslash escapes).
+/// source when the session opens (MySQL's modes, `standard_conforming_strings`
+/// of PostgreSQL), or fixed by its engine (SQLite, DuckDB: double quotes for
+/// the names, no backslash escapes).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DialectOptions {
@@ -148,7 +160,8 @@ pub struct DialectOptions {
     /// `ANSI_QUOTES` mode, directly or through `ANSI`; always for SQLite)?
     pub ansi_quotes: bool,
     /// Is the backslash an ordinary character in strings, no longer an
-    /// escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; always for SQLite)?
+    /// escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; PostgreSQL's
+    /// `standard_conforming_strings = on`, its default; always for SQLite)?
     pub no_backslash_escapes: bool,
 }
 
@@ -165,17 +178,17 @@ pub struct SessionDialect {
 
 impl SessionDialect {
     /// Lexical rules of the texts of the session: those of its dialect, with
-    /// double quotes for the names under `ANSI_QUOTES`, and no backslash
-    /// escape under `NO_BACKSLASH_ESCAPES`.
+    /// double quotes for the names under `ANSI_QUOTES`, and backslash escapes
+    /// as the session reads them: none under `NO_BACKSLASH_ESCAPES`, in
+    /// every string without it, even in a dialect whose default has none
+    /// (PostgreSQL's `standard_conforming_strings = off`).
     pub fn lexical_rules(self) -> LexicalRules {
         let mut rules = *self.dialect.lexical_rules();
         if self.options.ansi_quotes && rules.double_quoted_strings {
             rules.double_quoted_strings = false;
             rules.identifier_quotes = ANSI_IDENTIFIER_QUOTES;
         }
-        if self.options.no_backslash_escapes {
-            rules.backslash_escapes = false;
-        }
+        rules.backslash_escapes = !self.options.no_backslash_escapes;
         rules
     }
 

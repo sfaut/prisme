@@ -15,7 +15,8 @@
 //!   secret is a setting of the session;
 //! - a `SET`, `RESET` or `PRAGMA name = value` of a setting of security
 //!   (`duckdb/pragmas.rs`), and `RESET ALL`: "Réglages de sécurité"; any
-//!   other setting is free; `SET GLOBAL` and `RESET GLOBAL` are refused;
+//!   other setting is free; `SET GLOBAL` and `RESET GLOBAL` add "Réglages
+//!   du serveur", the setting being that of the whole instance;
 //! - `CREATE SCHEMA`, `ALTER SCHEMA`, `DROP SCHEMA`: "Schémas";
 //! - sequences and types under the switches of the tables, macros under
 //!   those of the functions;
@@ -64,8 +65,7 @@ fn statement_need(statement: &DuckdbStatement) -> Need {
     use WriteKind::*;
     match statement {
         DuckdbStatement::Variable => Need::Setting,
-        DuckdbStatement::Reset { global: true, .. } => Need::Forbidden,
-        DuckdbStatement::Reset { name, .. } => setting_need(name),
+        DuckdbStatement::Reset { global, name } => scoped(*global, setting_need(name)),
         DuckdbStatement::Pivot { .. } | DuckdbStatement::Summarize { .. } => Need::Read,
         DuckdbStatement::Comment { object } => Need::Write(vec![match object {
             CommentObject::Table
@@ -178,35 +178,42 @@ fn sql_need(statement: &Statement, temporary: &dyn Fn(&TableName) -> bool) -> Op
 
 /// What a `SET` needs in DuckDB, `None` for a control of the transaction.
 fn set_need(set: &Set) -> Option<Need> {
-    let names = match set {
+    let global = |scope: &Option<ContextModifier>| *scope == Some(ContextModifier::Global);
+    let (names, global) = match set {
         Set::SingleAssignment {
             scope, variable, ..
-        } => {
-            if *scope == Some(ContextModifier::Global) {
-                return Some(Need::Forbidden);
-            }
-            vec![last_part(variable)]
-        }
-        Set::MultipleAssignments { assignments } => {
-            if assignments
-                .iter()
-                .any(|assignment| assignment.scope == Some(ContextModifier::Global))
-            {
-                return Some(Need::Forbidden);
-            }
+        } => (vec![last_part(variable)], global(scope)),
+        Set::MultipleAssignments { assignments } => (
             assignments
                 .iter()
                 .map(|assignment| last_part(&assignment.name))
-                .collect()
-        }
-        Set::SetTimeZone { .. } => vec!["timezone".to_string()],
+                .collect(),
+            assignments
+                .iter()
+                .any(|assignment| global(&assignment.scope)),
+        ),
+        Set::SetTimeZone { .. } => (vec!["timezone".to_string()], false),
         _ => return None,
     };
-    Some(if names.iter().any(|name| is_security_setting(name)) {
+    let need = if names.iter().any(|name| is_security_setting(name)) {
         Need::Write(vec![WriteKind::SecuritySettings])
     } else {
         Need::Setting
-    })
+    };
+    Some(scoped(global, need))
+}
+
+/// The need of a setting, with "Réglages du serveur" when it is `GLOBAL`:
+/// the setting of the whole instance, for every session of the connection.
+fn scoped(global: bool, need: Need) -> Need {
+    match (global, need) {
+        (false, need) => need,
+        (true, Need::Write(mut kinds)) => {
+            kinds.push(WriteKind::ServerSettings);
+            Need::Write(kinds)
+        }
+        (true, _) => Need::Write(vec![WriteKind::ServerSettings]),
+    }
 }
 
 /// What a `PRAGMA` needs: `PRAGMA name = value` sets the setting `name`;
@@ -521,8 +528,6 @@ mod tests {
     #[test]
     fn refuses_what_no_switch_allows() {
         for sql in [
-            "SET GLOBAL threads = 4",
-            "RESET GLOBAL threads",
             "CREATE TRIGGER g AFTER INSERT ON t FOR EACH ROW INSERT INTO log VALUES (NEW.a)",
             "PRAGMA no_such_pragma",
             "PRAGMA json_execute_serialized_sql('x')",
@@ -533,6 +538,26 @@ mod tests {
             "DROP DATABASE d",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "{sql}");
+        }
+    }
+
+    #[test]
+    fn asks_the_settings_of_the_server_for_a_global_setting() {
+        use WriteKind::*;
+        // The setting of the whole instance, for every session.
+        for (sql, kinds) in [
+            ("SET GLOBAL threads = 4", &[ServerSettings][..]),
+            ("RESET GLOBAL threads", &[ServerSettings]),
+            (
+                "SET GLOBAL enable_external_access = true",
+                &[SecuritySettings, ServerSettings],
+            ),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.iter().copied().collect()),
+                "{sql}"
+            );
         }
     }
 

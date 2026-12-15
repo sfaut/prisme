@@ -17,7 +17,7 @@ Version and product:
 
 Driver and protocol:
 
-3. **Crate `tokio-postgres`** (0.7, pinned), TLS by `tokio-postgres-rustls` with `ring`, as `reqwest`: nothing to install on the system. Step 0 chooses between the simple and the extended protocol by two measures:
+3. **Crate `tokio-postgres`** (0.7, pinned), TLS by `tokio-postgres-rustls` with `aws-lc-rs`, the provider `reqwest` and `mysql_async` build already (decision 11): nothing to install on the system. Step 0 chooses between the simple and the extended protocol by two measures:
     - the **text of each value** as PostgreSQL writes it (the simple protocol sends every value as text, the types of the extensions included, and works through PgBouncer in transaction mode);
     - the **type and origin of each column** (its type OID, `table_oid`, `column_id`), which `SimpleColumn` may lack (<https://docs.rs/tokio-postgres>).
 
@@ -69,7 +69,7 @@ Dialect and classification, without any new layer of protection, as the restrict
 20. **`Dialect::Postgresql`** over the `PostgreSqlDialect` of `sqlparser`, completed by Prisme for the statements it does not read (corpus of step 0). `LexicalRules`: nested block comments, strings `$tag$...$tag$`, `E''`, `U&''`, `B''` and `X''`, `::`. `standard_conforming_strings = off` reads as `DialectOptions::no_backslash_escapes = false`. A meta-command of psql (`\d`, `\c`) is refused by a message that names it.
 21. **Default limit**: `LIMIT ALL` and `FETCH FIRST` are written limits; `TABLE t` and `VALUES` get the limit; `SHOW`, `EXPLAIN` and `FETCH` are read with a capped reading.
 22. **Classification** on the existing switches:
-    - `TRUNCATE` under **DELETE**;
+    - `TRUNCATE` under **TRUNCATE TABLE**, the switch beside **DELETE** of every engine;
     - `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`, `CHECKPOINT` under **Maintenance**;
     - `DO` under **CALL**;
     - `CREATE EXTENSION` and `DROP EXTENSION` under **Extensions**;
@@ -79,6 +79,8 @@ Dialect and classification, without any new layer of protection, as the restrict
     - `LISTEN`, `NOTIFY`, `LOCK`, `DISCARD`, `PREPARE`, `DECLARE CURSOR` free.
 
     Roles, `GRANT` and `ALTER SYSTEM` refused, to review with the simplification of the restrictions.
+
+    Amended on 2026-12-15, every command of PostgreSQL being parsed (`tests/fixtures/postgresql/commands.sql`): each kind of object under the switches of its nearest kind, as DuckDB does for its sequences and types (`docs/ROADMAP-DUCKDB.md`, decisions 27 and 31): foreign tables, sequences, types, domains, collations, conversions and text search as tables; indexes, extended statistics and policies under `ALTER TABLE`; aggregates, operators, casts and transforms as functions; procedural languages and access methods under **Extensions**; `IMPORT FOREIGN SCHEMA` under `CREATE TABLE`; `COMMENT ON` and `SECURITY LABEL` under the switch of their object. Amended again on 2026-12-15, the switches being left to the needs: new switches for every engine, one per verb as for the other objects (migration `0062_write_kinds_administration.sql`): **Déclencheurs** (`CREATE`, `ALTER`, `DROP`; event triggers and rules too, and the triggers of MySQL, MariaDB and SQLite, refused before), **Rôles et droits** (`CREATE`, `ALTER`, `GRANT`, `DROP`; `GRANT`, `REVOKE`, `ALTER DEFAULT PRIVILEGES`, `REASSIGN OWNED` and the owner of a large object under **GRANT**, `DROP OWNED` under **GRANT** and the `DROP` of every object; the accounts of MySQL and MariaDB too), **Serveurs distants** (`CREATE`, `ALTER`, `DROP`; foreign data wrappers and user mappings too, and `CREATE SERVER` of MySQL and MariaDB), **Réplication** (publications and subscriptions), **Tablespaces**, and **GLOBAL** beside the settings of security, the group becoming **Réglages**: `ALTER SYSTEM`, and the global settings of MySQL, MariaDB (`SET GLOBAL`, `SET PERSIST`) and DuckDB (`SET GLOBAL`, `RESET GLOBAL`), refused before; with them, `LOAD DATA` of a file of the server under `INSERT` and `SELECT ... INTO OUTFILE` under the writing of files. `SET ROLE` and `SET` / `RESET SESSION AUTHORIZATION` are settings of the session: they change the privileges of the session, not its data. Prepared transactions are refused as the XA transactions of MySQL, with the same message.
 23. **Read-only**: `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`, run after the initialisation statements. A read-only session refuses `SET default_transaction_read_only`, `BEGIN` or `SET TRANSACTION` with `READ WRITE`, and `set_config('default_transaction_read_only', ...)`. Temporary tables stay writable, as PostgreSQL allows.
 24. **Progress**: `pg_stat_progress_*` (`CREATE INDEX`, `VACUUM`, `ANALYZE`, `CLUSTER`, `COPY`), read through a second connection as for MySQL (`docs/SQL-COMPARISON.md`, section 3.19): share and phase. A `SELECT` tells nothing.
 25. **Extensions**: `pg_extension` (created: `Loaded`) and `pg_available_extensions` (`Installed`), through `ExtensionReader`.
@@ -160,10 +162,10 @@ Nothing visible changes; the contract suite stays green.
 
 ## 3. PostgreSQL dialect
 
-- ⬜ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
-- ⬜ `postgresql/statements.rs`: the statements `sqlparser` does not read
-- ⬜ Default limit
-- ⬜ Classification and verbs
+- ✅ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
+- ✅ `postgresql/statements.rs`: the statements `sqlparser` does not read, and `postgresql/tokens.rs` for the syntax it misses inside a statement; the corpus of step 0 and a form or more of every command that psql lists parsed whole (`tests/fixtures/postgresql/corpus.sql`, `commands.sql`)
+- ✅ Default limit
+- ✅ Classification and verbs (`postgresql/classify.rs`)
 - ⬜ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
 
 ## 4. PostgreSQL connector

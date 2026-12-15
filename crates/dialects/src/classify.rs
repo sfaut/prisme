@@ -37,6 +37,9 @@
 //! by a literal absolute path, or `':memory:'`. `VACUUM INTO`, which writes a
 //! new file, and triggers are refused.
 //!
+//! PostgreSQL follows the same switches too (`postgresql/classify.rs`,
+//! `docs/ROADMAP-POSTGRESQL.md`, decisions 22 and 23).
+//!
 //! DuckDB follows the same switches, with its own forms and switches
 //! (`duckdb/classify.rs`, `docs/ROADMAP-DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
@@ -161,6 +164,43 @@ pub enum WriteKind {
     AlterEvent,
     /// `DROP EVENT`.
     DropEvent,
+    /// `CREATE TRIGGER`, and the event triggers and rules of PostgreSQL.
+    CreateTrigger,
+    /// `ALTER TRIGGER`, of a trigger, an event trigger or a rule
+    /// (PostgreSQL).
+    AlterTrigger,
+    /// `DROP TRIGGER`, and the event triggers and rules of PostgreSQL.
+    DropTrigger,
+    /// `CREATE ROLE`, `CREATE USER`, `CREATE GROUP` (PostgreSQL).
+    CreateRole,
+    /// `ALTER ROLE`, `ALTER USER`, `RENAME USER`, `SET PASSWORD`,
+    /// `SET DEFAULT ROLE` (MySQL, MariaDB), `ALTER GROUP` (PostgreSQL).
+    AlterRole,
+    /// `GRANT`, `REVOKE`, and `ALTER DEFAULT PRIVILEGES`,
+    /// `REASSIGN OWNED` of PostgreSQL.
+    Grant,
+    /// `DROP ROLE`, `DROP USER`, `DROP GROUP` (PostgreSQL).
+    DropRole,
+    /// `CREATE SERVER`, and the foreign data wrappers and user mappings of
+    /// PostgreSQL.
+    CreateServer,
+    /// `ALTER SERVER`, of a server, a foreign data wrapper or a user mapping.
+    AlterServer,
+    /// `DROP SERVER`, and the foreign data wrappers and user mappings of
+    /// PostgreSQL.
+    DropServer,
+    /// `CREATE PUBLICATION`, `CREATE SUBSCRIPTION` (PostgreSQL).
+    CreateReplication,
+    /// `ALTER PUBLICATION`, `ALTER SUBSCRIPTION` (PostgreSQL).
+    AlterReplication,
+    /// `DROP PUBLICATION`, `DROP SUBSCRIPTION` (PostgreSQL).
+    DropReplication,
+    /// `CREATE TABLESPACE` (PostgreSQL).
+    CreateTablespace,
+    /// `ALTER TABLESPACE` (PostgreSQL).
+    AlterTablespace,
+    /// `DROP TABLESPACE` (PostgreSQL).
+    DropTablespace,
     /// `ATTACH` and `DETACH` of SQLite, for the session.
     Attach,
     /// `VACUUM`, `REINDEX`, `ANALYZE` of SQLite, and its pragmas that write
@@ -188,11 +228,14 @@ pub enum WriteKind {
     /// Changing a setting of security of DuckDB: external access, allowed
     /// folders, extensions, secrets (`duckdb/pragmas.rs`).
     SecuritySettings,
+    /// Changing the settings of the server for every session: `ALTER SYSTEM`
+    /// of PostgreSQL.
+    ServerSettings,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 31] = [
+    pub const ALL: [Self; 48] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -215,15 +258,32 @@ impl WriteKind {
         Self::CreateEvent,
         Self::AlterEvent,
         Self::DropEvent,
+        Self::CreateTrigger,
+        Self::AlterTrigger,
+        Self::DropTrigger,
         Self::CreateSchema,
         Self::AlterSchema,
         Self::DropSchema,
+        Self::CreateRole,
+        Self::AlterRole,
+        Self::Grant,
+        Self::DropRole,
+        Self::CreateServer,
+        Self::AlterServer,
+        Self::DropServer,
+        Self::CreateReplication,
+        Self::AlterReplication,
+        Self::DropReplication,
+        Self::CreateTablespace,
+        Self::AlterTablespace,
+        Self::DropTablespace,
         Self::Attach,
         Self::Maintenance,
         Self::FileWrite,
         Self::Extensions,
         Self::PersistentSecrets,
         Self::SecuritySettings,
+        Self::ServerSettings,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -250,6 +310,22 @@ impl WriteKind {
             Self::CreateEvent => "create_event",
             Self::AlterEvent => "alter_event",
             Self::DropEvent => "drop_event",
+            Self::CreateTrigger => "create_trigger",
+            Self::AlterTrigger => "alter_trigger",
+            Self::DropTrigger => "drop_trigger",
+            Self::CreateRole => "create_role",
+            Self::AlterRole => "alter_role",
+            Self::Grant => "grant",
+            Self::DropRole => "drop_role",
+            Self::CreateServer => "create_server",
+            Self::AlterServer => "alter_server",
+            Self::DropServer => "drop_server",
+            Self::CreateReplication => "create_replication",
+            Self::AlterReplication => "alter_replication",
+            Self::DropReplication => "drop_replication",
+            Self::CreateTablespace => "create_tablespace",
+            Self::AlterTablespace => "alter_tablespace",
+            Self::DropTablespace => "drop_tablespace",
             Self::Attach => "attach",
             Self::Maintenance => "maintenance",
             Self::Call => "call",
@@ -260,6 +336,7 @@ impl WriteKind {
             Self::Extensions => "extensions",
             Self::PersistentSecrets => "persistent_secrets",
             Self::SecuritySettings => "security_settings",
+            Self::ServerSettings => "server_settings",
         }
     }
 
@@ -356,6 +433,16 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
     if let Some(need) = dialect.spec().rules.need(statement, temporary) {
         return need;
     }
+    shared_need(statement, dialect, temporary)
+}
+
+/// What a statement needs by the rules shared by the dialects, those of a
+/// dialect apart (`DialectRules::need`).
+pub(crate) fn shared_need(
+    statement: &Parsed,
+    dialect: Dialect,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Need {
     match statement {
         Parsed::Sql(statement) if is_read(statement) => Need::Read,
         Parsed::Sql(statement) => {
@@ -367,7 +454,11 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
                 write_kinds(statement, dialect, temporary).map_or(Need::Forbidden, Need::Write)
             }
         }
-        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => Need::Forbidden,
+        // The default of the sessions that open later, on the whole server.
+        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
+            Need::Write(vec![WriteKind::ServerSettings])
+        }
+        Parsed::MySql(MySqlStatement::SelectInto { file: false, .. }) => Need::Setting,
         Parsed::MySql(
             MySqlStatement::SetTransaction { read_write, .. }
             | MySqlStatement::StartTransaction { read_write },
@@ -378,11 +469,13 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
             Need::Transaction { read_write: false }
         }
         Parsed::MySql(MySqlStatement::Xa) => Need::Xa,
-        Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
-            .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
+        Parsed::MySql(statement) => {
+            mysql_write_kinds(statement, temporary).map_or(Need::Forbidden, Need::Write)
+        }
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb/classify.rs`, through `DialectRules::need`.
-        Parsed::Duckdb(_) => Need::Forbidden,
+        // Classified by `duckdb/classify.rs` and `postgresql/classify.rs`,
+        // through `DialectRules::need`.
+        Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
     }
 }
 
@@ -412,7 +505,7 @@ fn sqlite_need(statement: &SqliteStatement) -> Need {
 /// Kinds of the writes nested in a statement of `sqlparser`, at any depth
 /// (`WITH x AS (DELETE ... RETURNING *) SELECT ...`), the statement itself
 /// apart; `None` if no switch allows one of them.
-fn nested_write_kinds(
+pub(crate) fn nested_write_kinds(
     statement: &Parsed,
     dialect: Dialect,
     temporary: &dyn Fn(&TableName) -> bool,
@@ -420,8 +513,12 @@ fn nested_write_kinds(
     let Parsed::Sql(outer) = statement else {
         return Some(Vec::new());
     };
-    // EXPLAIN without ANALYZE runs nothing.
-    if matches!(outer, Statement::Explain { analyze: false, .. }) {
+    // EXPLAIN without ANALYZE runs nothing; the body of a trigger runs on
+    // the writes it waits for, not when it is created.
+    if matches!(
+        outer,
+        Statement::Explain { analyze: false, .. } | Statement::CreateTrigger(_)
+    ) {
         return Some(Vec::new());
     }
     let mut kinds = Vec::new();
@@ -517,7 +614,7 @@ fn gives_read_write(modes: &[TransactionMode]) -> bool {
 /// Names of the variables a `SET` assigns, in lowercase, without their
 /// session scope (`@@session.autocommit` gives `autocommit`); none for the
 /// other forms of `SET`.
-fn assigned_variables(set: &Set) -> Vec<String> {
+pub(crate) fn assigned_variables(set: &Set) -> Vec<String> {
     let bare = |name: String| {
         let name = name.to_ascii_lowercase();
         let name = name.strip_prefix("@@").unwrap_or(&name);
@@ -544,6 +641,9 @@ fn is_session_setting(set: &Set) -> bool {
     match set {
         Set::SingleAssignment { .. } | Set::MultipleAssignments { .. } => !is_global(set),
         Set::SetNames { .. } | Set::SetNamesDefault {} | Set::SetTimeZone { .. } => true,
+        // Who the session acts as (`SET ROLE`, `SET SESSION AUTHORIZATION`):
+        // its privileges, not its data.
+        Set::SetRole { .. } | Set::SetSessionAuthorization(_) => true,
         _ => false,
     }
 }
@@ -681,6 +781,7 @@ fn write_kinds(
                 DropTemporaryTable,
             )],
             ObjectType::View => vec![DropView],
+            ObjectType::Role | ObjectType::User => vec![DropRole],
             ObjectType::Schema if spec.schemas => vec![DropSchema],
             ObjectType::Database if spec.databases_are_schemas => vec![DropSchema],
             // SQLite drops an index without its table: `DROP INDEX temp.i`.
@@ -698,25 +799,59 @@ fn write_kinds(
         Statement::DropFunction(_) => vec![DropFunction],
         Statement::DropProcedure { .. } => vec![DropProcedure],
         Statement::Call(_) => vec![Call],
+        Statement::CreateTrigger(_) => vec![CreateTrigger],
+        Statement::DropTrigger(_) => vec![DropTrigger],
+        Statement::CreateRole(_) | Statement::CreateUser(_) => vec![CreateRole],
+        Statement::AlterRole { .. } | Statement::AlterUser(_) => vec![AlterRole],
+        Statement::Grant(_)
+        | Statement::Revoke(_)
+        | Statement::GrantRole(_)
+        | Statement::RevokeRole(_) => vec![Grant],
+        Statement::CreateServer(_) => vec![CreateServer],
+        // `SET GLOBAL`, `SET @@global.x`, `SET @@persist.x`: the settings of
+        // the server, for every session.
+        Statement::Set(set) if is_global(set) => vec![ServerSettings],
         _ => return None,
     };
     Some(kinds)
 }
 
-/// Kind of a write that `sqlparser` does not parse, `None` for a statement
+/// Kinds of a write that `sqlparser` does not parse, `None` for a statement
 /// that writes nothing (a control of the transaction); `temporary` tells the
 /// temporary tables of the connection.
-fn mysql_write_kind(
+fn mysql_write_kinds(
     statement: &MySqlStatement,
     temporary: &dyn Fn(&TableName) -> bool,
-) -> Option<WriteKind> {
-    Some(match statement {
+) -> Option<Vec<WriteKind>> {
+    match statement {
+        // The driver reads no file of the client: asked for one, it closes
+        // the session (measured on MariaDB 12.3.3, whose `local_infile` is
+        // on by default; `docs/SQL-COMPARISON.md`, section 3.22).
+        MySqlStatement::LoadData { local: true, .. } => return None,
+        // The rows of the same key are deleted first.
+        MySqlStatement::LoadData { replace: true, .. } => {
+            return Some(vec![WriteKind::Insert, WriteKind::Delete]);
+        }
+        _ => {}
+    }
+    Some(vec![match statement {
         MySqlStatement::CreateProcedure { .. } => WriteKind::CreateProcedure,
         MySqlStatement::CreateFunction { .. } => WriteKind::CreateFunction,
         MySqlStatement::CreateEvent { .. } => WriteKind::CreateEvent,
         MySqlStatement::AlterEvent { .. } => WriteKind::AlterEvent,
         MySqlStatement::DropEvent { .. } => WriteKind::DropEvent,
         MySqlStatement::AlterDatabase { .. } => WriteKind::AlterSchema,
+        MySqlStatement::CreateTrigger { .. } => WriteKind::CreateTrigger,
+        MySqlStatement::CreateAccount => WriteKind::CreateRole,
+        MySqlStatement::AlterAccount => WriteKind::AlterRole,
+        MySqlStatement::DropAccount => WriteKind::DropRole,
+        MySqlStatement::Privileges => WriteKind::Grant,
+        MySqlStatement::CreateServer => WriteKind::CreateServer,
+        MySqlStatement::AlterServer => WriteKind::AlterServer,
+        MySqlStatement::DropServer => WriteKind::DropServer,
+        MySqlStatement::LoadData { .. } => WriteKind::Insert,
+        MySqlStatement::PersistSetting => WriteKind::ServerSettings,
+        MySqlStatement::SelectInto { file: true, .. } => WriteKind::FileWrite,
         MySqlStatement::AlterTable { name } => on(
             all_temporary([name], temporary),
             WriteKind::AlterTable,
@@ -725,8 +860,9 @@ fn mysql_write_kind(
         MySqlStatement::SetTransaction { .. }
         | MySqlStatement::StartTransaction { .. }
         | MySqlStatement::EndTransaction { .. }
+        | MySqlStatement::SelectInto { file: false, .. }
         | MySqlStatement::Xa => return None,
-    })
+    }])
 }
 
 /// Does the text `sql` end a transaction with `COMMIT` or `ROLLBACK` (not
@@ -1181,20 +1317,87 @@ mod tests {
     }
 
     #[test]
-    fn forbids_the_writes_without_a_switch() {
+    fn asks_the_switches_of_the_files_and_settings_of_the_server() {
+        use WriteKind::*;
+        for (sql, kinds) in [
+            ("SET GLOBAL max_connections = 10", &[ServerSettings][..]),
+            ("SET @@global.sql_mode = ''", &[ServerSettings]),
+            ("SET @@GLOBAL.max_connections = 10", &[ServerSettings]),
+            ("SET @@persist.max_connections = 10", &[ServerSettings]),
+            (
+                "SET GLOBAL max_connections = 10, SESSION sql_mode = ''",
+                &[ServerSettings],
+            ),
+            ("SET GLOBAL TRANSACTION READ WRITE", &[ServerSettings]),
+            (
+                "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
+                &[ServerSettings],
+            ),
+            ("SET GLOBAL autocommit = 0", &[ServerSettings]),
+            ("SET PERSIST max_connections = 10", &[ServerSettings]),
+            ("SET PERSIST_ONLY max_connections = 10", &[ServerSettings]),
+            ("RESET PERSIST max_connections", &[ServerSettings]),
+            (
+                "DELETE FROM t; SET GLOBAL max_connections = 10",
+                &[Delete, ServerSettings],
+            ),
+            ("LOAD DATA INFILE 'f.csv' INTO TABLE t", &[Insert]),
+            (
+                "LOAD DATA LOW_PRIORITY INFILE 'f.csv' IGNORE INTO TABLE db.t FIELDS TERMINATED BY ',' IGNORE 1 LINES (a, @b) SET c = @b * 2",
+                &[Insert],
+            ),
+            (
+                "LOAD DATA INFILE 'f.csv' REPLACE INTO TABLE t",
+                &[Insert, Delete],
+            ),
+            (
+                "LOAD XML INFILE 'f.xml' INTO TABLE t ROWS IDENTIFIED BY '<row>'",
+                &[Insert],
+            ),
+            ("SELECT * INTO OUTFILE '/tmp/t.csv' FROM t", &[FileWrite]),
+            (
+                "SELECT a, b FROM t WHERE a > 0 INTO OUTFILE '/tmp/t.csv' CHARACTER SET utf8mb4 FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '\"' LINES TERMINATED BY '\\n'",
+                &[FileWrite],
+            ),
+            (
+                "SELECT * FROM t INTO OUTFILE '/tmp/t.csv' FOR UPDATE",
+                &[FileWrite],
+            ),
+            (
+                "SELECT a INTO DUMPFILE '/tmp/a.bin' FROM t LIMIT 1",
+                &[FileWrite],
+            ),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.iter().copied().collect()),
+                "query: {sql}"
+            );
+        }
+        // The file of the client, which the driver does not send.
         for sql in [
-            "DROP TRIGGER g",
-            "GRANT SELECT ON t TO u",
-            "SET GLOBAL max_connections = 10",
-            "SET @@global.sql_mode = ''",
-            "SET GLOBAL TRANSACTION READ WRITE",
-            "SET GLOBAL TRANSACTION ISOLATION LEVEL READ COMMITTED",
-            "SET GLOBAL autocommit = 0",
-            "SELECT * INTO t2 FROM t",
-            "DELETE FROM t; DROP TRIGGER g",
-            "COMMIT; DROP TRIGGER g",
+            "LOAD DATA LOCAL INFILE 'f.csv' INTO TABLE t",
+            "LOAD XML LOCAL INFILE 'f.xml' REPLACE INTO TABLE t",
         ] {
             assert_eq!(kind(sql), StatementKind::Forbidden, "query: {sql}");
+        }
+        // INTO variables: a setting of the session, where it is written.
+        for sql in [
+            "SELECT a INTO @v FROM t",
+            "SELECT a, b INTO @v, @w FROM t WHERE a = 1",
+            "SELECT a FROM t WHERE a = 1 INTO @v",
+            "SELECT COUNT(*) FROM t INTO @n FOR UPDATE",
+            "SELECT COUNT(*) FROM t FOR UPDATE INTO @n",
+            "SELECT * INTO t2 FROM t",
+        ] {
+            assert_eq!(kind(sql), StatementKind::Setting, "query: {sql}");
+        }
+        // A query with an INTO of no known form is not understood.
+        for sql in [
+            "SELECT a FROM t INTO OUTFILE",
+            "SELECT a FROM t INTO OUTFILE '/tmp/t' WHERE a = 1 junk",
+        ] {
+            assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
         }
         // A procedure called needs the switch CALL (`docs/ROADMAP-DUCKDB.md`,
         // decision 28).
@@ -1206,15 +1409,6 @@ mod tests {
             kind("DELETE FROM t; CALL p()"),
             StatementKind::Write([WriteKind::Delete, WriteKind::Call].into())
         );
-        // Refused too, as `sqlparser` does not parse their MySQL syntax.
-        for sql in [
-            "LOAD DATA INFILE 'f.csv' INTO TABLE t",
-            "SET PERSIST max_connections = 10",
-            "SELECT * INTO OUTFILE '/tmp/t.csv' FROM t",
-            "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
-        ] {
-            assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
-        }
     }
 
     #[test]
@@ -1278,13 +1472,71 @@ mod tests {
     }
 
     #[test]
+    fn asks_the_switches_of_the_triggers_accounts_and_servers_of_mysql() {
+        use WriteKind::*;
+        for (sql, kinds) in [
+            (
+                "CREATE TRIGGER g BEFORE INSERT ON t FOR EACH ROW SET NEW.a = 1",
+                &[CreateTrigger][..],
+            ),
+            (
+                "CREATE DEFINER = CURRENT_USER TRIGGER IF NOT EXISTS g AFTER DELETE ON t FOR EACH ROW FOLLOWS h BEGIN DELETE FROM u; END",
+                &[CreateTrigger],
+            ),
+            (
+                "CREATE OR REPLACE TRIGGER g BEFORE UPDATE ON t FOR EACH ROW SET NEW.a = 1",
+                &[CreateTrigger],
+            ),
+            ("DROP TRIGGER IF EXISTS g", &[DropTrigger]),
+            ("CREATE USER u IDENTIFIED BY 'x'", &[CreateRole]),
+            ("CREATE USER 'u'@'%' IDENTIFIED BY 'x'", &[CreateRole]),
+            ("CREATE ROLE r", &[CreateRole]),
+            ("ALTER USER u IDENTIFIED BY 'y'", &[AlterRole]),
+            ("RENAME USER u TO v", &[AlterRole]),
+            ("SET PASSWORD FOR u = 'x'", &[AlterRole]),
+            ("SET DEFAULT ROLE r TO u", &[AlterRole]),
+            ("DROP USER u", &[DropRole]),
+            ("DROP USER IF EXISTS 'u'@'%'", &[DropRole]),
+            ("DROP ROLE r", &[DropRole]),
+            ("GRANT SELECT ON t TO u", &[Grant]),
+            (
+                "GRANT ALL PRIVILEGES ON *.* TO 'u'@'%' WITH GRANT OPTION",
+                &[Grant],
+            ),
+            ("GRANT r TO u", &[Grant]),
+            ("REVOKE SELECT ON t FROM u", &[Grant]),
+            (
+                "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')",
+                &[CreateServer],
+            ),
+            ("ALTER SERVER s OPTIONS (USER 'u')", &[AlterServer]),
+            ("DROP SERVER IF EXISTS s", &[DropServer]),
+        ] {
+            assert_eq!(
+                kind(sql),
+                StatementKind::Write(kinds.iter().copied().collect()),
+                "query: {sql}"
+            );
+        }
+        assert_eq!(
+            classify(
+                "CREATE OR REPLACE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')",
+                Dialect::MariaDb
+            ),
+            StatementKind::Write([WriteKind::CreateServer].into_iter().collect())
+        );
+        // Who the session acts as: a setting.
+        assert_eq!(kind("SET ROLE r"), StatementKind::Setting);
+    }
+
+    #[test]
     fn names_the_kinds_as_serialized() {
         for kind in WriteKind::ALL {
             let name = yaml_serde::to_string(&kind).unwrap();
             assert_eq!(name.trim(), kind.as_str());
             assert_eq!(WriteKind::from_name(kind.as_str()), Some(kind));
         }
-        assert_eq!(WriteKind::from_name("grant"), None);
+        assert_eq!(WriteKind::from_name("schemas"), None);
     }
 
     #[test]
@@ -1487,11 +1739,27 @@ mod tests {
         for sql in [
             "VACUUM INTO 'D:/copy.db'",
             "VACUUM main INTO '/tmp/copy.db'",
-            "CREATE TRIGGER tr AFTER INSERT ON t BEGIN DELETE FROM u; END",
-            "CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END",
-            "DROP TRIGGER tr",
         ] {
             assert_eq!(sqlite(sql), StatementKind::Forbidden, "query: {sql}");
+        }
+    }
+
+    #[test]
+    fn asks_the_switches_of_the_triggers_of_sqlite() {
+        use WriteKind::*;
+        // The body runs on the writes of the table, not at creation.
+        for (sql, kinds) in [
+            (
+                "CREATE TRIGGER tr AFTER INSERT ON t BEGIN DELETE FROM u; END",
+                &[CreateTrigger][..],
+            ),
+            (
+                "CREATE TEMP TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END",
+                &[CreateTrigger],
+            ),
+            ("DROP TRIGGER tr", &[DropTrigger]),
+        ] {
+            assert_eq!(sqlite(sql), writes(kinds), "query: {sql}");
         }
     }
 

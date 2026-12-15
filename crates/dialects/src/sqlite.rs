@@ -30,6 +30,7 @@ pub(crate) static SQLITE: DialectSpec = DialectSpec {
         bracket_identifiers: true,
         delimiter_command: false,
         trigger_bodies: true,
+        routine_bodies: false,
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,

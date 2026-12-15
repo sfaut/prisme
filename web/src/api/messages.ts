@@ -393,7 +393,7 @@ export function describe(detail: ErrorDetail): string {
     case 'read_write_transaction_read_only':
       return 'Transaction refusée : elle lèverait la lecture seule des sessions (Préférences, Protections, « Sessions en lecture seule »). START TRANSACTION et BEGIN restent possibles.'
     case 'xa_transaction_unsupported':
-      return 'Requêtes XA non prises en charge par Prisme (transactions distribuées : XA START, XA PREPARE, XA COMMIT…).'
+      return 'Transactions distribuées non prises en charge par Prisme (XA START, XA PREPARE, XA COMMIT… ; PREPARE TRANSACTION, COMMIT PREPARED…).'
     case 'unparsed_query_refused':
       return 'Requête refusée : Prisme ne sait pas l’analyser, il ne peut donc pas vérifier qu’elle est une lecture.'
     case 'settings_unreadable':

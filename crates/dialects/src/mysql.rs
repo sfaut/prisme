@@ -8,10 +8,13 @@ pub(crate) mod statements;
 pub(crate) mod table_options;
 
 use prisme_splitter::LexicalRules;
+use sqlparser::ast::{SetExpr, Statement};
 use sqlparser::parser::{Parser, ParserError};
 
+use crate::classify::Need;
 use crate::parse::Parsed;
 use crate::rules::DialectRules;
+use crate::temporary::TableName;
 use crate::words::expect_end;
 use crate::{Dialect, DialectOptions, DialectSpec};
 
@@ -28,6 +31,7 @@ const LEXICAL: LexicalRules = LexicalRules {
     bracket_identifiers: false,
     delimiter_command: true,
     trigger_bodies: false,
+    routine_bodies: false,
     nested_comments: false,
     dollar_quoted_strings: false,
     escape_strings: false,
@@ -94,7 +98,23 @@ impl DialectRules for MySqlRules {
                     .or_else(|| statements::parse_start_transaction(parser))
                     .or_else(|| statements::parse_end_transaction(parser))
                     .or_else(|| statements::parse_xa(parser))
+                    .or_else(|| statements::parse_administration(parser))
+                    .or_else(|| statements::parse_load_data(parser))
+                    .or_else(|| statements::parse_persist(parser))
+                    .or_else(|| statements::parse_select_into(parser))
                     .map_or(Err(error), |statement| statement.map(Parsed::MySql))
             })
+    }
+
+    /// A `SELECT ... INTO @v` read by `sqlparser` sets variables: a
+    /// setting of the session, as the `INTO @v` that follows the `FROM`
+    /// (`classify.rs`). The rules shared by the dialects otherwise.
+    fn need(&self, statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+        match statement {
+            Parsed::Sql(Statement::Query(query)) if matches!(query.body.as_ref(), SetExpr::Select(select) if select.into.is_some()) => {
+                Some(Need::Setting)
+            }
+            _ => None,
+        }
     }
 }

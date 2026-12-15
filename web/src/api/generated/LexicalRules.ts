@@ -42,6 +42,12 @@ export type LexicalRules = {
    */
   trigger_bodies: boolean;
   /**
+   * Does a `BEGIN ... END` block of a `CREATE [OR REPLACE] FUNCTION` or
+   * `PROCEDURE` hold statements ended by `;` (the body in standard SQL
+   * of PostgreSQL 14 and later, `BEGIN ATOMIC ... END`), as psql reads it?
+   */
+  routine_bodies: boolean;
+  /**
    * Do block comments nest, each opening inside a comment needing its own
    * closing (DuckDB)?
    */

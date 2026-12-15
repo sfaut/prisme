@@ -35,6 +35,7 @@ pub(crate) static DUCKDB: DialectSpec = DialectSpec {
         bracket_identifiers: false,
         delimiter_command: false,
         trigger_bodies: false,
+        routine_bodies: false,
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,

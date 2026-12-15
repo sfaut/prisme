@@ -39,7 +39,8 @@ export type SourceInfo = {
   ansi_quotes: boolean;
   /**
    * Is the backslash an ordinary character in strings, no longer an
-   * escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; always for SQLite)?
+   * escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; PostgreSQL's
+   * `standard_conforming_strings = on`, its default; always for SQLite)?
    */
   no_backslash_escapes: boolean;
 };

@@ -66,6 +66,8 @@ pub fn capabilities() -> Capabilities {
             DropTemporaryTable,
             CreateView,
             DropView,
+            CreateTrigger,
+            DropTrigger,
             Attach,
             Maintenance,
         ],

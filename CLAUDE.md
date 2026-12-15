@@ -69,7 +69,7 @@ bench/         benchmarks outside the workspace (one folder per subject: batches
 docs/          decisions and notes
 design/        brief of the interface for Claude Design, its screenshots and their capture
 servers/       data of the development database servers (compose.yaml)
-tests/         reference files of the tests (fixtures/export/: CSV writer, CTE results)
+tests/         reference files of the tests (fixtures/export/: CSV writer, CTE results; fixtures/tls/: certificate of authority; fixtures/postgresql/: corpus of statements)
 ```
 
 In development, Vite serves the interface and forwards the API to `axum`. In production, `rust-embed` embeds `web/dist`.

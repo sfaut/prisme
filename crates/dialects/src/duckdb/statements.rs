@@ -22,7 +22,10 @@ use sqlparser::ast::{ObjectName, Query, Statement, TableFactor};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;
 
-use crate::words::{expect_end, expect_word, expected, parse_word, parse_words, word_is};
+use crate::words::{
+    expect_end, expect_word, expected, parse_word, parse_words, skip_parentheses, skip_to_end,
+    word_is,
+};
 
 /// Statement of DuckDB that `sqlparser` does not parse.
 #[derive(Debug, Clone, PartialEq)]
@@ -269,7 +272,7 @@ fn pivot(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     if !word_is(parser, 0, "ON") {
         return expected(parser, "ON");
     }
-    let limit = rest_of_statement(parser)?;
+    let limit = skip_to_end(parser)?;
     Ok(DuckdbStatement::Pivot { source, limit })
 }
 
@@ -324,7 +327,7 @@ fn comment(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
 /// `CREATE [OR REPLACE] [TEMP] TRIGGER ...`: refused whatever it holds,
 /// its words are skipped.
 fn create_trigger(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
-    rest_of_statement(parser)?;
+    skip_to_end(parser)?;
     Ok(DuckdbStatement::CreateTrigger)
 }
 
@@ -345,7 +348,7 @@ fn alter_sequence(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     parser.advance_token();
     parse_words(parser, &["IF", "EXISTS"]);
     parser.parse_object_name(false)?;
-    rest_of_statement(parser)?;
+    skip_to_end(parser)?;
     Ok(DuckdbStatement::AlterSequence)
 }
 
@@ -372,14 +375,14 @@ fn database_location(parser: &mut Parser) -> Result<(), ParserError> {
     if parse_word(parser, "AS") {
         parser.parse_identifier()?;
     }
-    options(parser)
+    skip_parentheses(parser)
 }
 
 /// `[FORCE] INSTALL name [FROM repository] [VERSION version]`,
 /// `UPDATE EXTENSIONS [(names)]`.
 fn install(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     if parse_words(parser, &["UPDATE", "EXTENSIONS"]) {
-        options(parser)?;
+        skip_parentheses(parser)?;
         return Ok(DuckdbStatement::Install);
     }
     parse_word(parser, "FORCE");
@@ -414,7 +417,7 @@ fn export_database(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> 
         parser.advance_token();
     }
     name_or_string(parser)?;
-    options(parser)?;
+    skip_parentheses(parser)?;
     Ok(DuckdbStatement::ExportDatabase)
 }
 
@@ -442,7 +445,7 @@ fn vacuum(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     parse_word(parser, "ANALYZE");
     if !matches!(parser.peek_token_ref().token, Token::SemiColon | Token::EOF) {
         let _: ObjectName = parser.parse_object_name(false)?;
-        options(parser)?;
+        skip_parentheses(parser)?;
     }
     Ok(DuckdbStatement::Vacuum)
 }
@@ -466,56 +469,8 @@ fn name_or_string(parser: &mut Parser) -> Result<(), ParserError> {
 fn pragma_call(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     parser.advance_token();
     let name = parser.parse_identifier()?.value.to_ascii_lowercase();
-    options(parser)?;
+    skip_parentheses(parser)?;
     Ok(DuckdbStatement::PragmaCall { name })
-}
-
-/// Options in parentheses, if any, parentheses balanced: values, never a
-/// statement.
-fn options(parser: &mut Parser) -> Result<(), ParserError> {
-    if parser.peek_token_ref().token != Token::LParen {
-        return Ok(());
-    }
-    let mut depth = 0usize;
-    loop {
-        match parser.next_token().token {
-            Token::LParen => depth += 1,
-            Token::RParen => {
-                depth -= 1;
-                if depth == 0 {
-                    return Ok(());
-                }
-            }
-            Token::EOF => return expected(parser, ")"),
-            _ => {}
-        }
-    }
-}
-
-/// Skips the tokens up to the end of the statement, parentheses balanced;
-/// tells whether a `LIMIT` stands outside any parentheses.
-fn rest_of_statement(parser: &mut Parser) -> Result<bool, ParserError> {
-    let mut depth = 0usize;
-    let mut limit = false;
-    loop {
-        match &parser.peek_token_ref().token {
-            Token::EOF => break,
-            Token::SemiColon if depth == 0 => break,
-            Token::LParen => depth += 1,
-            Token::RParen if depth == 0 => return expected(parser, "end of statement"),
-            Token::RParen => depth -= 1,
-            Token::Word(word)
-                if depth == 0
-                    && word.quote_style.is_none()
-                    && word.value.eq_ignore_ascii_case("LIMIT") =>
-            {
-                limit = true;
-            }
-            _ => {}
-        }
-        parser.advance_token();
-    }
-    Ok(limit)
 }
 
 #[cfg(test)]
