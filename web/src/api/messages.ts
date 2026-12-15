@@ -306,6 +306,8 @@ export function describe(detail: ErrorDetail): string {
           : `entre ${number(detail.min)} et ${number(detail.max)} caractères`
       return `${label} : ${bounds}, ${number(detail.length)} reçus.`
     }
+    case 'name_bytes':
+      return `${FIELD_LABELS[detail.field]} : ${number(detail.max)} octets au plus en UTF-8, ${number(detail.length)} reçus ; le serveur couperait un nom plus long.`
     case 'field_range': {
       const unit = FIELD_UNITS[detail.field] ?? ''
       return `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`

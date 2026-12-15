@@ -48,6 +48,7 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   execution_progress: false,
   session_settings: [],
   files: null,
+  server: { default_port: 3306, name_max_bytes: null },
   extensions: false,
 }
 

@@ -17,6 +17,9 @@ describe('messages of the errors', () => {
     expect(
       describeError({ code: 'field_length', field: 'name', min: 0, max: 100, length: 120 }),
     ).toBe('Nom : 100 caractères au plus, 120 reçus.')
+    expect(describeError({ code: 'name_bytes', field: 'database_name', max: 63, length: 64 })).toBe(
+      'Base : 63 octets au plus en UTF-8, 64 reçus ; le serveur couperait un nom plus long.',
+    )
     expect(
       describeError({ code: 'field_range', field: 'history_retention_days', min: 1, max: 3650 }),
     ).toBe('Rétention historique : valeur attendue entre 1 et 3 650 jours.')

@@ -378,9 +378,28 @@ pub struct Capabilities {
     /// Rules of the databases of a source held in files, `None` for an
     /// engine of another family.
     pub files: Option<FilesRules>,
+    /// Rules of the settings of a server, `None` for an engine of another
+    /// family.
+    pub server: Option<ServerRules>,
     /// The engine has extensions, read by `Session::extensions`
     /// (`docs/IDEAS-EXTENSIONS.md`).
     pub extensions: bool,
+}
+
+/// Rules of the settings of a server, by engine: the connection form and
+/// the server fill and check them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ServerRules {
+    /// Port the engine listens on by default (3306, 5432), that of a new
+    /// connection and of a connection URL without one.
+    pub default_port: u16,
+    /// Bytes at most of the name of a database and of an account, in UTF-8,
+    /// when the server cuts a longer one without an error (PostgreSQL: 63,
+    /// `NAMEDATALEN` - 1), so that a connection would reach another database
+    /// than the one typed; `None` when the limits of the internal database
+    /// apply alone.
+    pub name_max_bytes: Option<u16>,
 }
 
 /// Rules of the databases of a source held in files, by engine: the

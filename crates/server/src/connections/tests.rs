@@ -15,7 +15,7 @@ use super::model::{NewFileDatabase, NewFilesSettings, NewServerSettings, SavedSe
 use super::storage::files_of;
 use super::validate::{NAME_MAX_LENGTH, VERSION_MAX_LENGTH, files_rules};
 use super::*;
-use crate::error_detail::ErrorDetail;
+use crate::error_detail::{ErrorDetail, Field};
 use crate::master_key::MasterKey;
 use crate::store;
 
@@ -451,6 +451,38 @@ fn refuses_a_certificate_of_authority_it_cannot_read() {
         refusal(&connection),
         ErrorDetail::FieldLength { .. }
     ));
+}
+
+#[test]
+fn refuses_names_the_server_would_cut() {
+    let mut connection = new_connection("warehouse");
+    connection.engine = Engine::Postgresql;
+    // 63 bytes: as many as PostgreSQL reads.
+    server(&mut connection).database_name = "é".repeat(31) + "s";
+    assert!(connection.validate().is_ok());
+    server(&mut connection).database_name = "é".repeat(32);
+    assert_eq!(
+        refusal(&connection),
+        ErrorDetail::NameBytes {
+            field: Field::DatabaseName,
+            max: 63,
+            length: 64,
+        }
+    );
+    server(&mut connection).database_name = String::new();
+    server(&mut connection).username = "u".repeat(64);
+    assert!(matches!(
+        refusal(&connection),
+        ErrorDetail::NameBytes {
+            field: Field::Username,
+            ..
+        }
+    ));
+    // MySQL reads the 64 characters of a database name.
+    connection.engine = Engine::Mysql;
+    server(&mut connection).username = "root".to_string();
+    server(&mut connection).database_name = "é".repeat(64);
+    assert!(connection.validate().is_ok());
 }
 
 /// Connection of the databases `databases`, each a schema and a location.

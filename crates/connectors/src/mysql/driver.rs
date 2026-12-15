@@ -17,7 +17,8 @@ use super::failure;
 use super::session::{MysqlSession, first_row};
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
-    NamespaceLevel, OpenOptions, Session, Settings, SourceInfo, Target, TlsMode, TlsSettings,
+    NamespaceLevel, OpenOptions, ServerRules, Session, Settings, SourceInfo, Target, TlsMode,
+    TlsSettings,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
@@ -163,6 +164,10 @@ pub(super) fn capabilities() -> Capabilities {
         rows_estimate: true,
         execution_progress: true,
         files: None,
+        server: Some(ServerRules {
+            default_port: 3306,
+            name_max_bytes: None,
+        }),
         extensions: false,
         session_settings: Vec::new(),
     }

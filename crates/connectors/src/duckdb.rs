@@ -167,6 +167,7 @@ pub(crate) fn capabilities() -> Capabilities {
         execution_progress: true,
         session_settings: Vec::new(),
         files: Some(files_rules()),
+        server: None,
         extensions: true,
     }
 }

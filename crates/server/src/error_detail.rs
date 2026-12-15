@@ -120,6 +120,17 @@ pub(crate) enum ErrorDetail {
         /// Characters received.
         length: u32,
     },
+    /// Name longer than its server reads it, in bytes of UTF-8: the server
+    /// would cut it without an error (`ServerRules::name_max_bytes`).
+    #[error("{field}: {max} bytes at most in UTF-8, {length} received")]
+    NameBytes {
+        /// Field checked.
+        field: Field,
+        /// Bytes at most.
+        max: u32,
+        /// Bytes received.
+        length: u32,
+    },
     /// Number out of its bounds.
     #[error("{field}: must be between {min} and {max}")]
     FieldRange {

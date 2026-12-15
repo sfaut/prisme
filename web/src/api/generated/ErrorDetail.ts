@@ -34,6 +34,21 @@ export type ErrorDetail =
     length: number;
   }
   | {
+    "code": "name_bytes";
+    /**
+     * Field checked.
+     */
+    field: Field;
+    /**
+     * Bytes at most.
+     */
+    max: number;
+    /**
+     * Bytes received.
+     */
+    length: number;
+  }
+  | {
     "code": "field_range";
     /**
      * Field checked.
