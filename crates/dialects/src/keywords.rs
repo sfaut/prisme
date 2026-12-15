@@ -230,6 +230,61 @@ mod tests {
             .collect()
     }
 
+    /// Versions of PostgreSQL in `tests/fixtures/postgresql/keywords.tsv`.
+    const POSTGRESQL_VERSIONS: [&str; 6] = ["12.22", "13.23", "14.25", "15.20", "18.7", "19.0"];
+
+    /// Keywords of `pg_get_keywords()` on the server `version`, in capitals,
+    /// with their category (`R`, `U`, `C`, `T`), read from
+    /// `tests/fixtures/postgresql/keywords.tsv`.
+    fn postgresql_server_keywords(version: &str) -> Vec<(String, String)> {
+        let rank = |version: &str| {
+            POSTGRESQL_VERSIONS
+                .iter()
+                .position(|known| *known == version)
+        };
+        include_str!("../../../tests/fixtures/postgresql/keywords.tsv")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .filter_map(|line| {
+                let fields: Vec<&str> = line.split('\t').collect();
+                let [word, category, since, until] = fields[..] else {
+                    panic!("four fields expected: {line}");
+                };
+                let known = rank(since) <= rank(version)
+                    && (until.is_empty() || rank(version) < rank(until));
+                known.then(|| (word.to_uppercase(), category.to_string()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn postgresql_keywords_are_those_of_the_servers() {
+        let of = |words: &[String]| words.iter().cloned().collect::<BTreeSet<String>>();
+        for version in POSTGRESQL_VERSIONS {
+            let server = postgresql_server_keywords(version);
+            let file = keywords(Dialect::Postgresql, Some(version));
+            let words = |categories: &[&str]| -> BTreeSet<String> {
+                server
+                    .iter()
+                    .filter(|(_, category)| categories.contains(&category.as_str()))
+                    .map(|(word, _)| word.clone())
+                    .collect()
+            };
+            // A type or a value keeps its own list, whatever its category.
+            let apart = &of(&file.types) | &of(&file.literals);
+            assert_eq!(
+                of(&file.reserved),
+                &words(&["R"]) - &apart,
+                "reserved words of {version}"
+            );
+            assert_eq!(
+                of(&file.keywords),
+                &words(&["U", "C", "T"]) - &apart,
+                "keywords of {version}"
+            );
+        }
+    }
+
     #[test]
     fn sqlite_keywords_are_those_of_the_library() {
         let library = sqlite_library_keywords();
