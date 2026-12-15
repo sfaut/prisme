@@ -1,15 +1,23 @@
 //! The dialects of MySQL and MariaDB, read by `sqlparser` with a parser of
 //! their own (`parser`, for the compound time units and the lexical modes of
-//! a session), and the statements and table options `sqlparser` misses
-//! (`statements`, `table_options`).
+//! a session), the syntax it misses inside a statement, rewritten on its
+//! tokens (`tokens`), and the statements and table options it misses
+//! (`statements`, `commands`, `compound`, `table_options`), classified by
+//! `classify`. Every command of both is parsed, in a form or more measured
+//! on the servers (`tests/fixtures/mysql/commands.sql`,
+//! `tests/fixtures/mariadb/commands.sql`).
 
+pub(crate) mod classify;
+pub(crate) mod commands;
+pub(crate) mod compound;
 pub(crate) mod parser;
 pub(crate) mod statements;
 pub(crate) mod table_options;
+pub(crate) mod tokens;
 
 use prisme_splitter::LexicalRules;
-use sqlparser::ast::{SetExpr, Statement};
 use sqlparser::parser::{Parser, ParserError};
+use sqlparser::tokenizer::TokenWithSpan;
 
 use crate::classify::Need;
 use crate::parse::Parsed;
@@ -45,7 +53,6 @@ pub(crate) static MYSQL: DialectSpec = DialectSpec {
     values_take_limit: true,
     temporary_schema: None,
     attaches: false,
-    analyze_maintains: false,
     schemas: true,
     databases_are_schemas: true,
     fixed_options: false,
@@ -65,13 +72,18 @@ impl DialectRules for MySqlRules {
         Box::new(parser::MySqlParserDialect::new(options))
     }
 
-    /// A routine, an event or a `SET ... TRANSACTION` (whose scope
-    /// `sqlparser` drops), else a statement of `sqlparser`, else an
-    /// `ALTER TABLE` with an operation on an existing index (`sqlparser`
-    /// reads `DROP INDEX IF EXISTS i` as the index `IF`, then stops) or
-    /// table options of the dialect (`COMMENT = '...'`), a
-    /// `START TRANSACTION WITH CONSISTENT SNAPSHOT`, a `COMMIT` or
-    /// `ROLLBACK` with `RELEASE`, or a statement of an XA transaction.
+    /// A routine, an event, a package, a `SET ... TRANSACTION` (whose scope
+    /// `sqlparser` drops), a compound statement, a statement that runs
+    /// another, a `RESET` or a `SET PASSWORD` (which `sqlparser` misreads),
+    /// else a statement of `sqlparser`, else an `ALTER TABLE` with an
+    /// operation on an existing index (`sqlparser` reads
+    /// `DROP INDEX IF EXISTS i` as the index `IF`, then stops), an operation
+    /// it does not read or table options of the dialect
+    /// (`COMMENT = '...'`), a `START TRANSACTION WITH CONSISTENT SNAPSHOT`,
+    /// a `COMMIT` or `ROLLBACK` with `RELEASE`, a statement of an XA
+    /// transaction, of accounts or servers, a `LOAD DATA`, a `SET PERSIST`,
+    /// a query with an `INTO`, a `DELETE` or an `UPDATE` with
+    /// `FOR PORTION OF`, or a command recognised by its first words.
     ///
     /// Workaround: the bugs of `sqlparser` on `DROP INDEX IF EXISTS` and on
     /// the scope of `SET TRANSACTION`, and the statements and table options
@@ -81,8 +93,13 @@ impl DialectRules for MySqlRules {
         parser: &mut Parser,
         dialect: Dialect,
     ) -> Result<Parsed, ParserError> {
+        let inner = |parser: &mut Parser| self.parse_statement(parser, dialect);
         if let Some(statement) = statements::parse_routine_or_event(parser)
             .or_else(|| statements::parse_set_transaction(parser))
+            .or_else(|| compound::parse_compound(parser, &inner))
+            .or_else(|| compound::parse_wrapping(parser, dialect, &inner))
+            .or_else(|| commands::parse_reset(parser))
+            .or_else(|| statements::parse_set_password(parser))
         {
             return statement.map(Parsed::MySql);
         }
@@ -102,19 +119,52 @@ impl DialectRules for MySqlRules {
                     .or_else(|| statements::parse_load_data(parser))
                     .or_else(|| statements::parse_persist(parser))
                     .or_else(|| statements::parse_select_into(parser))
+                    .or_else(|| compound::parse_portion(parser))
+                    .or_else(|| commands::parse_command(parser))
                     .map_or(Err(error), |statement| statement.map(Parsed::MySql))
             })
     }
 
-    /// A `SELECT ... INTO @v` read by `sqlparser` sets variables: a
-    /// setting of the session, as the `INTO @v` that follows the `FROM`
-    /// (`classify.rs`). The rules shared by the dialects otherwise.
-    fn need(&self, statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
-        match statement {
-            Parsed::Sql(Statement::Query(query)) if matches!(query.body.as_ref(), SetExpr::Select(select) if select.into.is_some()) => {
-                Some(Need::Setting)
-            }
-            _ => None,
+    fn rewrite_tokens(&self, tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
+        tokens::rewrite(tokens)
+    }
+
+    fn need(
+        &self,
+        statement: &Parsed,
+        dialect: Dialect,
+        temporary: &dyn Fn(&TableName) -> bool,
+    ) -> Option<Need> {
+        classify::need(statement, dialect, temporary)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Dialect;
+    use crate::parse::parse_statements;
+
+    #[test]
+    fn parses_every_command_measured_on_the_servers() {
+        for (dialect, commands) in [
+            (
+                Dialect::MySql,
+                include_str!("../../../tests/fixtures/mysql/commands.sql"),
+            ),
+            (
+                Dialect::MariaDb,
+                include_str!("../../../tests/fixtures/mariadb/commands.sql"),
+            ),
+        ] {
+            let refused: Vec<String> = commands
+                .lines()
+                .filter(|line| !line.starts_with("--"))
+                .filter_map(|sql| match parse_statements(sql, dialect) {
+                    Ok(statements) if statements.len() == 1 => None,
+                    parsed => Some(format!("{sql}: {parsed:?}")),
+                })
+                .collect();
+            assert!(refused.is_empty(), "{dialect:?}:\n{}", refused.join("\n"));
         }
     }
 }

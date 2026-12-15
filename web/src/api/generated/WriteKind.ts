@@ -51,4 +51,6 @@ export type WriteKind =
   | "extensions"
   | "persistent_secrets"
   | "security_settings"
-  | "server_settings";
+  | "server_settings"
+  | "sessions"
+  | "server_control";

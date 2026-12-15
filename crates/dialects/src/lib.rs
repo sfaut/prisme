@@ -83,9 +83,6 @@ pub struct DialectSpec {
     /// `Attach` (SQLite)? Elsewhere `sqlparser` may read the word, but no
     /// switch allows it.
     attaches: bool,
-    /// Is `ANALYZE` a maintenance of the files, under the switch
-    /// `Maintenance` (SQLite)?
-    analyze_maintains: bool,
     /// Has the dialect schemas, written by `CREATE SCHEMA`, `ALTER SCHEMA`,
     /// `DROP SCHEMA` under the switches of the schemas (MySQL, MariaDB,
     /// DuckDB)? SQLite has none.

@@ -48,8 +48,8 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   alter_server: 'ALTER SERVER',
   drop_server: 'DROP SERVER',
   create_replication: 'CREATE PUBLICATION, CREATE SUBSCRIPTION',
-  alter_replication: 'ALTER PUBLICATION, ALTER SUBSCRIPTION',
-  drop_replication: 'DROP PUBLICATION, DROP SUBSCRIPTION',
+  alter_replication: 'ALTER PUBLICATION, CHANGE REPLICATION SOURCE, START REPLICA',
+  drop_replication: 'DROP PUBLICATION, PURGE BINARY LOGS',
   create_tablespace: 'CREATE TABLESPACE',
   alter_tablespace: 'ALTER TABLESPACE',
   drop_tablespace: 'DROP TABLESPACE',
@@ -60,6 +60,8 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
   security_settings: 'SET / RESET des réglages de sécurité',
   server_settings: 'SET GLOBAL, ALTER SYSTEM',
+  sessions: 'KILL',
+  server_control: 'SHUTDOWN, RESTART',
 }
 
 /**
@@ -74,14 +76,19 @@ export const READ_ONLY_KINDS: readonly WriteKind[] = ['attach']
  */
 export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   insert:
-    'Tables temporaires comprises. Aussi COPY … FROM (DuckDB, PostgreSQL), LOAD DATA et LOAD XML (MySQL, MariaDB). Avec DELETE : REPLACE, INSERT OR REPLACE. Avec UPDATE : INSERT … ON DUPLICATE KEY UPDATE, INSERT … ON CONFLICT DO UPDATE.',
+    'Tables temporaires comprises. Aussi COPY … FROM (DuckDB, PostgreSQL), LOAD DATA et LOAD XML (MySQL, MariaDB). Avec DELETE : REPLACE, INSERT OR REPLACE. Avec UPDATE : INSERT … ON DUPLICATE KEY UPDATE, INSERT … ON CONFLICT DO UPDATE, UPDATE … FOR PORTION OF (MariaDB).',
   update:
     'Sur une table ou plusieurs (jointure), tables temporaires comprises. Avec DELETE : UPDATE OR REPLACE.',
   delete:
-    'Sur une table ou plusieurs (jointure), tables temporaires comprises. Avec INSERT : REPLACE, INSERT OR REPLACE. Avec UPDATE : UPDATE OR REPLACE.',
+    'Sur une table ou plusieurs (jointure), tables temporaires comprises. Aussi DELETE HISTORY (MariaDB). Avec INSERT : REPLACE, INSERT OR REPLACE, DELETE … FOR PORTION OF (MariaDB). Avec UPDATE : UPDATE OR REPLACE.',
   truncate_table: 'Tables temporaires comprises',
-  create_table: 'Aussi CREATE VIRTUAL TABLE (SQLite)',
-  alter_table: 'Aussi CREATE INDEX et DROP INDEX',
+  create_table:
+    'Aussi CREATE VIRTUAL TABLE (SQLite), CREATE SEQUENCE (MariaDB), CREATE SPATIAL REFERENCE SYSTEM et IMPORT TABLE (MySQL)',
+  alter_table: 'Aussi CREATE INDEX et DROP INDEX, ALTER SEQUENCE (MariaDB)',
+  drop_table: 'Aussi DROP SEQUENCE (MariaDB) et DROP SPATIAL REFERENCE SYSTEM (MySQL)',
+  create_function: 'Aussi ALTER FUNCTION, et avec CREATE PROCEDURE : CREATE PACKAGE (MariaDB)',
+  create_procedure: 'Aussi ALTER PROCEDURE, et avec CREATE FUNCTION : CREATE PACKAGE (MariaDB)',
+  drop_function: 'Avec DROP PROCEDURE : DROP PACKAGE (MariaDB)',
   create_temporary_table:
     'Prisme suit les tables temporaires créées par la session, et celles du schéma temp de SQLite : les changements qui ne portent que sur elles relèvent de ce groupe, leurs données du groupe Données',
   alter_temporary_table: 'Aussi CREATE INDEX et DROP INDEX',
@@ -112,15 +119,19 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
-    'Aussi les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
+    'Aussi ANALYZE, OPTIMIZE, REPAIR et CHECK TABLE, FLUSH, CACHE INDEX, LOAD INDEX (MySQL, MariaDB), et les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
   file_write:
-    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE)',
+    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE), et CLONE LOCAL DATA DIRECTORY (MySQL)',
   extensions:
-    "Depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
+    "Les plugins et composants : INSTALL PLUGIN, INSTALL COMPONENT, CREATE FUNCTION … SONAME (MySQL, MariaDB). Pour DuckDB, depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
   persistent_secrets:
     'Secrets gardés en clair par DuckDB dans le dossier de données. Les secrets temporaires restent libres.',
   security_settings:
     'Accès externe, dossiers autorisés, extensions, secrets, journaux, proxy. SET GLOBAL reste refusé.',
+  sessions:
+    'Requêtes et sessions du serveur arrêtées : KILL, KILL QUERY, KILL USER (MySQL, MariaDB)',
+  server_control:
+    'Aussi ALTER INSTANCE, CLONE INSTANCE, LOCK INSTANCE FOR BACKUP (MySQL), BACKUP STAGE et BACKUP LOCK (MariaDB)',
 }
 
 /**
@@ -269,6 +280,13 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     kinds: [
       { kind: 'security_settings', verb: 'SET' },
       { kind: 'server_settings', verb: 'GLOBAL' },
+    ],
+  },
+  {
+    label: 'Serveur',
+    kinds: [
+      { kind: 'sessions', verb: 'KILL' },
+      { kind: 'server_control', verb: 'SHUTDOWN' },
     ],
   },
 ]

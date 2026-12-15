@@ -47,7 +47,7 @@ impl StatementKind {
         // Kinds that change no schema: the data, a call, whose effect is
         // unknown, what DuckDB writes outside its tables, and what belongs
         // to the server (accounts, servers, replication, tablespaces,
-        // settings).
+        // settings, sessions, its life).
         let other = [
             WriteKind::Insert,
             WriteKind::Update,
@@ -72,6 +72,8 @@ impl StatementKind {
             WriteKind::AlterTablespace,
             WriteKind::DropTablespace,
             WriteKind::ServerSettings,
+            WriteKind::Sessions,
+            WriteKind::ServerControl,
         ];
         match kinds.len() {
             1 if has(WriteKind::Insert) => StatementVerb::Insert,

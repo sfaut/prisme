@@ -229,13 +229,21 @@ pub enum WriteKind {
     /// folders, extensions, secrets (`duckdb/pragmas.rs`).
     SecuritySettings,
     /// Changing the settings of the server for every session: `ALTER SYSTEM`
-    /// of PostgreSQL.
+    /// of PostgreSQL, `SET GLOBAL` and `SET PERSIST` of MySQL and MariaDB,
+    /// their resource groups.
     ServerSettings,
+    /// Ending the queries or the sessions of the server: `KILL` of MySQL and
+    /// MariaDB.
+    Sessions,
+    /// Stopping, restarting, cloning or locking the server for a backup:
+    /// `SHUTDOWN`, `RESTART`, `ALTER INSTANCE`, `CLONE INSTANCE`,
+    /// `LOCK INSTANCE FOR BACKUP`, `BACKUP STAGE` of MySQL and MariaDB.
+    ServerControl,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 50] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -284,6 +292,8 @@ impl WriteKind {
         Self::PersistentSecrets,
         Self::SecuritySettings,
         Self::ServerSettings,
+        Self::Sessions,
+        Self::ServerControl,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -337,6 +347,8 @@ impl WriteKind {
             Self::PersistentSecrets => "persistent_secrets",
             Self::SecuritySettings => "security_settings",
             Self::ServerSettings => "server_settings",
+            Self::Sessions => "sessions",
+            Self::ServerControl => "server_control",
         }
     }
 
@@ -375,35 +387,93 @@ pub fn classify_with(
     let dialect = session.dialect;
     // A table of the temporary schema (`temp.t`) is a temporary table.
     let temporary = |table: &TableName| in_temporary_schema(table, dialect) || temporary(table);
-    let mut kinds = BTreeSet::new();
-    let mut setting = false;
-    let mut transaction = None;
+    let mut needs = Needs::default();
     for statement in &statements {
-        match dialect.spec().rules.function_kinds(statement) {
-            Some(functions) => kinds.extend(functions),
-            None => return StatementKind::Forbidden,
-        }
-        match nested_write_kinds(statement, dialect, &temporary) {
-            Some(nested) => kinds.extend(nested),
-            None => return StatementKind::Forbidden,
-        }
-        match need(statement, dialect, &temporary) {
-            Need::Read => {}
-            Need::Setting => setting = true,
-            Need::Transaction { read_write } => {
-                transaction = Some(read_write || transaction == Some(true));
-            }
-            Need::Write(needed) => kinds.extend(needed),
-            Need::Forbidden => return StatementKind::Forbidden,
-            Need::Xa => return StatementKind::XaTransaction,
+        match needs.add(statement, dialect, &temporary) {
+            Ok(()) => {}
+            Err(Refusal::Forbidden) => return StatementKind::Forbidden,
+            Err(Refusal::Xa) => return StatementKind::XaTransaction,
         }
     }
-    match transaction {
-        _ if !kinds.is_empty() => StatementKind::Write(kinds),
-        Some(true) => StatementKind::ReadWriteTransaction,
-        Some(false) => StatementKind::Transaction,
-        None if setting => StatementKind::Setting,
-        None => StatementKind::Read,
+    needs.kind()
+}
+
+/// What statements need together, added one after the other: the kinds of
+/// all their writes, else the control of the transaction, else a setting,
+/// else nothing.
+#[derive(Default)]
+pub(crate) struct Needs {
+    /// Kinds of the writes.
+    kinds: BTreeSet<WriteKind>,
+    /// Does a statement set the session?
+    setting: bool,
+    /// Does a statement control the transaction, and can one lift the
+    /// read-only mode of the session?
+    transaction: Option<bool>,
+}
+
+/// Why statements cannot run.
+pub(crate) enum Refusal {
+    /// One of them is a write that no switch allows.
+    Forbidden,
+    /// One of them is a statement of an XA transaction.
+    Xa,
+}
+
+impl Needs {
+    /// Adds what `statement` needs in the dialect, with the writes nested in
+    /// it and the roles of the functions it calls; `temporary` tells the
+    /// temporary tables of the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the statement cannot run.
+    pub(crate) fn add(
+        &mut self,
+        statement: &Parsed,
+        dialect: Dialect,
+        temporary: &dyn Fn(&TableName) -> bool,
+    ) -> Result<(), Refusal> {
+        let functions = dialect
+            .spec()
+            .rules
+            .function_kinds(statement)
+            .ok_or(Refusal::Forbidden)?;
+        self.kinds.extend(functions);
+        let nested = nested_write_kinds(statement, dialect, temporary).ok_or(Refusal::Forbidden)?;
+        self.kinds.extend(nested);
+        match need(statement, dialect, temporary) {
+            Need::Read => {}
+            Need::Setting => self.setting = true,
+            Need::Transaction { read_write } => {
+                self.transaction = Some(read_write || self.transaction == Some(true));
+            }
+            Need::Write(needed) => self.kinds.extend(needed),
+            Need::Forbidden => return Err(Refusal::Forbidden),
+            Need::Xa => return Err(Refusal::Xa),
+        }
+        Ok(())
+    }
+
+    /// Kind of the statements added.
+    fn kind(self) -> StatementKind {
+        match self.transaction {
+            _ if !self.kinds.is_empty() => StatementKind::Write(self.kinds),
+            Some(true) => StatementKind::ReadWriteTransaction,
+            Some(false) => StatementKind::Transaction,
+            None if self.setting => StatementKind::Setting,
+            None => StatementKind::Read,
+        }
+    }
+
+    /// What the statements added need together.
+    pub(crate) fn need(self) -> Need {
+        match self.transaction {
+            _ if !self.kinds.is_empty() => Need::Write(self.kinds.into_iter().collect()),
+            Some(read_write) => Need::Transaction { read_write },
+            None if self.setting => Need::Setting,
+            None => Need::Read,
+        }
     }
 }
 
@@ -430,7 +500,7 @@ pub(crate) enum Need {
 /// What a statement needs in the dialect; `temporary` tells the temporary
 /// tables of the connection.
 fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> bool) -> Need {
-    if let Some(need) = dialect.spec().rules.need(statement, temporary) {
+    if let Some(need) = dialect.spec().rules.need(statement, dialect, temporary) {
         return need;
     }
     shared_need(statement, dialect, temporary)
@@ -454,28 +524,10 @@ pub(crate) fn shared_need(
                 write_kinds(statement, dialect, temporary).map_or(Need::Forbidden, Need::Write)
             }
         }
-        // The default of the sessions that open later, on the whole server.
-        Parsed::MySql(MySqlStatement::SetTransaction { global: true, .. }) => {
-            Need::Write(vec![WriteKind::ServerSettings])
-        }
-        Parsed::MySql(MySqlStatement::SelectInto { file: false, .. }) => Need::Setting,
-        Parsed::MySql(
-            MySqlStatement::SetTransaction { read_write, .. }
-            | MySqlStatement::StartTransaction { read_write },
-        ) => Need::Transaction {
-            read_write: *read_write,
-        },
-        Parsed::MySql(MySqlStatement::EndTransaction { .. }) => {
-            Need::Transaction { read_write: false }
-        }
-        Parsed::MySql(MySqlStatement::Xa) => Need::Xa,
-        Parsed::MySql(statement) => {
-            mysql_write_kinds(statement, temporary).map_or(Need::Forbidden, Need::Write)
-        }
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb/classify.rs` and `postgresql/classify.rs`,
-        // through `DialectRules::need`.
-        Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
+        // Classified by `mysql/classify.rs`, `duckdb/classify.rs` and
+        // `postgresql/classify.rs`, through `DialectRules::need`.
+        Parsed::MySql(_) | Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
     }
 }
 
@@ -740,7 +792,8 @@ fn write_kinds(
         Statement::AttachDatabase {
             database_file_name, ..
         } if spec.attaches && attachable(database_file_name) => vec![Attach],
-        Statement::Analyze(_) if spec.analyze_maintains => vec![Maintenance],
+        // The statistics of a table, kept by the engine.
+        Statement::Analyze(_) => vec![Maintenance],
         Statement::AlterTable(alter) => vec![on(
             all_temporary([&alter.name], temporary),
             AlterTable,
@@ -816,55 +869,6 @@ fn write_kinds(
     Some(kinds)
 }
 
-/// Kinds of a write that `sqlparser` does not parse, `None` for a statement
-/// that writes nothing (a control of the transaction); `temporary` tells the
-/// temporary tables of the connection.
-fn mysql_write_kinds(
-    statement: &MySqlStatement,
-    temporary: &dyn Fn(&TableName) -> bool,
-) -> Option<Vec<WriteKind>> {
-    match statement {
-        // The driver reads no file of the client: asked for one, it closes
-        // the session (measured on MariaDB 12.3.3, whose `local_infile` is
-        // on by default; `docs/SQL-COMPARISON.md`, section 3.22).
-        MySqlStatement::LoadData { local: true, .. } => return None,
-        // The rows of the same key are deleted first.
-        MySqlStatement::LoadData { replace: true, .. } => {
-            return Some(vec![WriteKind::Insert, WriteKind::Delete]);
-        }
-        _ => {}
-    }
-    Some(vec![match statement {
-        MySqlStatement::CreateProcedure { .. } => WriteKind::CreateProcedure,
-        MySqlStatement::CreateFunction { .. } => WriteKind::CreateFunction,
-        MySqlStatement::CreateEvent { .. } => WriteKind::CreateEvent,
-        MySqlStatement::AlterEvent { .. } => WriteKind::AlterEvent,
-        MySqlStatement::DropEvent { .. } => WriteKind::DropEvent,
-        MySqlStatement::AlterDatabase { .. } => WriteKind::AlterSchema,
-        MySqlStatement::CreateTrigger { .. } => WriteKind::CreateTrigger,
-        MySqlStatement::CreateAccount => WriteKind::CreateRole,
-        MySqlStatement::AlterAccount => WriteKind::AlterRole,
-        MySqlStatement::DropAccount => WriteKind::DropRole,
-        MySqlStatement::Privileges => WriteKind::Grant,
-        MySqlStatement::CreateServer => WriteKind::CreateServer,
-        MySqlStatement::AlterServer => WriteKind::AlterServer,
-        MySqlStatement::DropServer => WriteKind::DropServer,
-        MySqlStatement::LoadData { .. } => WriteKind::Insert,
-        MySqlStatement::PersistSetting => WriteKind::ServerSettings,
-        MySqlStatement::SelectInto { file: true, .. } => WriteKind::FileWrite,
-        MySqlStatement::AlterTable { name } => on(
-            all_temporary([name], temporary),
-            WriteKind::AlterTable,
-            WriteKind::AlterTemporaryTable,
-        ),
-        MySqlStatement::SetTransaction { .. }
-        | MySqlStatement::StartTransaction { .. }
-        | MySqlStatement::EndTransaction { .. }
-        | MySqlStatement::SelectInto { file: false, .. }
-        | MySqlStatement::Xa => return None,
-    }])
-}
-
 /// Does the text `sql` end a transaction with `COMMIT` or `ROLLBACK` (not
 /// to a savepoint)? The server may close the connection then (`RELEASE`,
 /// `completion_type = 2`).
@@ -925,17 +929,18 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             | Parsed::Duckdb(DuckdbStatement::Reset { global: true, .. }) => {
                 return Some(SettingRefusal::Global);
             }
+            // The characteristics of the transactions of the session.
+            Parsed::MySql(MySqlStatement::SetTransaction { .. }) => continue,
             _ => {}
         }
-        if let Some(need) = dialect.spec().rules.need(statement, &|_| false) {
+        if let Some(need) = dialect.spec().rules.need(statement, dialect, &|_| false) {
             match need {
                 Need::Setting => continue,
                 _ => return Some(SettingRefusal::NotASetting),
             }
         }
         match statement {
-            Parsed::Sql(Statement::Set(_))
-            | Parsed::MySql(MySqlStatement::SetTransaction { .. }) => {}
+            Parsed::Sql(Statement::Set(_)) => {}
             Parsed::Sqlite(statement @ SqliteStatement::Pragma { .. })
                 if matches!(sqlite_need(statement), Need::Setting) => {}
             _ => return Some(SettingRefusal::NotASetting),
@@ -1541,10 +1546,7 @@ mod tests {
 
     #[test]
     fn unparsable() {
-        assert_eq!(
-            kind("SELECT * FROM t PROCEDURE ANALYSE()"),
-            StatementKind::Unparsed
-        );
+        assert_eq!(kind("SELECT * FROM t WHERE"), StatementKind::Unparsed);
     }
 
     /// Nature of a query of SQLite, without a known temporary table.
