@@ -108,6 +108,25 @@ mod tests {
     }
 
     #[test]
+    fn names_the_writes_of_postgresql() {
+        let verb = |sql| classify(sql, Dialect::Postgresql).verb();
+        assert_eq!(verb("COPY t FROM '/tmp/t.csv'"), StatementVerb::Insert);
+        assert_eq!(
+            verb("INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET a = 2"),
+            StatementVerb::Upsert
+        );
+        assert_eq!(
+            verb("MERGE INTO t USING u ON t.id = u.id WHEN MATCHED THEN DELETE"),
+            StatementVerb::Delete
+        );
+        assert_eq!(verb("TRUNCATE t"), StatementVerb::Truncate);
+        assert_eq!(verb("CREATE SEQUENCE s"), StatementVerb::Schema);
+        assert_eq!(verb("SELECT * INTO n FROM t"), StatementVerb::Schema);
+        assert_eq!(verb("DO $$BEGIN END$$"), StatementVerb::Other);
+        assert_eq!(verb("COPY t TO '/tmp/t.csv'"), StatementVerb::Other);
+    }
+
+    #[test]
     fn leaves_the_rest_without_a_verb() {
         assert_eq!(verb("SELECT 1"), StatementVerb::Other);
         assert_eq!(verb("SET @a = 1"), StatementVerb::Other);

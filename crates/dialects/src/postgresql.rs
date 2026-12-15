@@ -3,6 +3,7 @@
 //! `sqlparser` misses (`statements`), and the syntax it misses inside a
 //! statement, rewritten on the tokens into a form it parses (`tokens`).
 
+mod classify;
 pub(crate) mod statements;
 mod tokens;
 
@@ -11,8 +12,10 @@ use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::TokenWithSpan;
 
+use crate::classify::Need;
 use crate::parse::Parsed;
 use crate::rules::DialectRules;
+use crate::temporary::TableName;
 use crate::words::expect_end;
 use crate::{Dialect, DialectOptions, DialectSpec};
 
@@ -76,6 +79,10 @@ impl DialectRules for PostgresqlRules {
 
     fn rewrite_tokens(&self, tokens: Vec<TokenWithSpan>) -> Vec<TokenWithSpan> {
         tokens::rewrite(tokens)
+    }
+
+    fn need(&self, statement: &Parsed, temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+        classify::need(statement, temporary)
     }
 
     /// `SHOW`, `EXPLAIN` and `FETCH` return rows that no `LIMIT` can follow

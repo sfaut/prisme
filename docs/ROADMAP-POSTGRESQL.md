@@ -69,7 +69,7 @@ Dialect and classification, without any new layer of protection, as the restrict
 20. **`Dialect::Postgresql`** over the `PostgreSqlDialect` of `sqlparser`, completed by Prisme for the statements it does not read (corpus of step 0). `LexicalRules`: nested block comments, strings `$tag$...$tag$`, `E''`, `U&''`, `B''` and `X''`, `::`. `standard_conforming_strings = off` reads as `DialectOptions::no_backslash_escapes = false`. A meta-command of psql (`\d`, `\c`) is refused by a message that names it.
 21. **Default limit**: `LIMIT ALL` and `FETCH FIRST` are written limits; `TABLE t` and `VALUES` get the limit; `SHOW`, `EXPLAIN` and `FETCH` are read with a capped reading.
 22. **Classification** on the existing switches:
-    - `TRUNCATE` under **DELETE**;
+    - `TRUNCATE` under **TRUNCATE TABLE**, the switch beside **DELETE** of every engine;
     - `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`, `CHECKPOINT` under **Maintenance**;
     - `DO` under **CALL**;
     - `CREATE EXTENSION` and `DROP EXTENSION` under **Extensions**;
@@ -163,7 +163,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
 - ✅ `postgresql/statements.rs`: the statements `sqlparser` does not read, and `postgresql/tokens.rs` for the syntax it misses inside a statement; the corpus of step 0 parsed whole (`tests/fixtures/postgresql/corpus.sql`)
 - ✅ Default limit
-- ⬜ Classification and verbs
+- ✅ Classification and verbs (`postgresql/classify.rs`)
 - ⬜ `keywords/postgresql.yaml`, tested against `pg_get_keywords()`
 
 ## 4. PostgreSQL connector

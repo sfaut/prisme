@@ -37,6 +37,9 @@
 //! by a literal absolute path, or `':memory:'`. `VACUUM INTO`, which writes a
 //! new file, and triggers are refused.
 //!
+//! PostgreSQL follows the same switches too (`postgresql/classify.rs`,
+//! `docs/ROADMAP-POSTGRESQL.md`, decisions 22 and 23).
+//!
 //! DuckDB follows the same switches, with its own forms and switches
 //! (`duckdb/classify.rs`, `docs/ROADMAP-DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
@@ -356,6 +359,16 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
     if let Some(need) = dialect.spec().rules.need(statement, temporary) {
         return need;
     }
+    shared_need(statement, dialect, temporary)
+}
+
+/// What a statement needs by the rules shared by the dialects, those of a
+/// dialect apart (`DialectRules::need`).
+pub(crate) fn shared_need(
+    statement: &Parsed,
+    dialect: Dialect,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Need {
     match statement {
         Parsed::Sql(statement) if is_read(statement) => Need::Read,
         Parsed::Sql(statement) => {
@@ -381,7 +394,8 @@ fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> 
         Parsed::MySql(statement) => mysql_write_kind(statement, temporary)
             .map_or(Need::Forbidden, |kind| Need::Write(vec![kind])),
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `duckdb/classify.rs`, through `DialectRules::need`.
+        // Classified by `duckdb/classify.rs` and `postgresql/classify.rs`,
+        // through `DialectRules::need`.
         Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
     }
 }
@@ -517,7 +531,7 @@ fn gives_read_write(modes: &[TransactionMode]) -> bool {
 /// Names of the variables a `SET` assigns, in lowercase, without their
 /// session scope (`@@session.autocommit` gives `autocommit`); none for the
 /// other forms of `SET`.
-fn assigned_variables(set: &Set) -> Vec<String> {
+pub(crate) fn assigned_variables(set: &Set) -> Vec<String> {
     let bare = |name: String| {
         let name = name.to_ascii_lowercase();
         let name = name.strip_prefix("@@").unwrap_or(&name);
