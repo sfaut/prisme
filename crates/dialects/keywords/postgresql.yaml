@@ -317,7 +317,6 @@ keywords:
   - MODE
   - MONTH
   - MOVE
-  - NAME
   - NAMES
   - NATIONAL
   - NATURAL
@@ -375,8 +374,6 @@ keywords:
   - PARTITION
   - PASSING
   - PASSWORD
-  - name: PATH
-    since: "18.0"
   - name: PERIOD
     since: "18.0"
   - name: PLAN
@@ -487,7 +484,6 @@ keywords:
   - TEMP
   - TEMPLATE
   - TEMPORARY
-  - TEXT
   - TIES
   - TRANSACTION
   - TRANSFORM
@@ -532,7 +528,6 @@ keywords:
   - WORK
   - WRAPPER
   - WRITE
-  - XML
   - XMLATTRIBUTES
   - XMLCONCAT
   - XMLELEMENT
