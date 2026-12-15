@@ -63,8 +63,10 @@ pub struct ObjectInfo {
     pub comment: String,
 }
 
-/// Kind of an object of a namespace. Kinds are only added, as the engines
-/// come (materialized view, sequence, macro...).
+/// Kind of an object of a namespace, or of the server or of a database for
+/// an engine that defines objects there (`Capabilities::object_depths`).
+/// Kinds are only added, as the engines come (materialized view, sequence,
+/// macro...).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +92,69 @@ pub enum ObjectKind {
     TableMacro,
     /// Type of the user (`CREATE TYPE`).
     Type,
+    /// Database of a server, an object of the server (PostgreSQL).
+    Database,
+    /// Role of a server, an account or a group (`CREATE ROLE`).
+    Role,
+    /// Place of the files of a server (`CREATE TABLESPACE`).
+    Tablespace,
+    /// Extension created in a database (`CREATE EXTENSION`).
+    Extension,
+    /// Trigger of a database on its statements of definition (`CREATE EVENT
+    /// TRIGGER`).
+    EventTrigger,
+    /// Tables a database publishes for its replication (`CREATE
+    /// PUBLICATION`).
+    Publication,
+    /// Replication of the publication of another server (`CREATE
+    /// SUBSCRIPTION`).
+    Subscription,
+    /// Access to a kind of foreign source (`CREATE FOREIGN DATA WRAPPER`).
+    ForeignDataWrapper,
+    /// Foreign source reached by a wrapper (`CREATE SERVER`).
+    ForeignServer,
+    /// Account of a role on a foreign server, under it (`CREATE USER
+    /// MAPPING`).
+    UserMapping,
+    /// Language of the routines (`CREATE LANGUAGE`).
+    Language,
+    /// Conversion of a type into another (`CREATE CAST`), named `source AS
+    /// target`.
+    Cast,
+    /// Table whose rows are in its partitions (`PARTITION BY`), each shown
+    /// under it.
+    PartitionedTable,
+    /// View whose rows are stored, refreshed on demand (`CREATE
+    /// MATERIALIZED VIEW`).
+    MaterializedView,
+    /// Table of a foreign server (`CREATE FOREIGN TABLE`).
+    ForeignTable,
+    /// Aggregate function (`CREATE AGGREGATE`), called over the rows of a
+    /// group.
+    Aggregate,
+    /// Window function, called over the rows of a window only.
+    WindowFunction,
+    /// Collation (`CREATE COLLATION`).
+    Collation,
+    /// Operator (`CREATE OPERATOR`), all its signatures under one name.
+    Operator,
+    /// Class of the operators of an index method (`CREATE OPERATOR CLASS`).
+    OperatorClass,
+    /// Family of classes of operators (`CREATE OPERATOR FAMILY`).
+    OperatorFamily,
+    /// Statistics on several columns (`CREATE STATISTICS`).
+    Statistics,
+    /// Configuration of the text search (`CREATE TEXT SEARCH
+    /// CONFIGURATION`).
+    TextSearchConfiguration,
+    /// Dictionary of the text search.
+    TextSearchDictionary,
+    /// Parser of the text search.
+    TextSearchParser,
+    /// Template of the dictionaries of the text search.
+    TextSearchTemplate,
+    /// Conversion between two encodings (`CREATE CONVERSION`).
+    Conversion,
 }
 
 /// Sort of an object within its kind. Sorts are only added, as the engines

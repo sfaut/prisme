@@ -91,6 +91,19 @@ describe('operations on an index', () => {
     )
   })
 
+  it('names the table and the index of PostgreSQL by their schema', () => {
+    const postgresql = { flavor: 'postgresql' as const, version: '19.0', ansiQuotes: true }
+    expect(indexOperations({ ...INDEX, namespace: ['shop', 'sales'] }, postgresql, ';')).toBe(
+      [
+        '-- CREATE UNIQUE INDEX new_index_name ON "sales"."orders" (column_name /* , ... */);',
+        '-- CREATE INDEX new_index_name ON "sales"."orders" (column_name /* , ... */);',
+        '-- REINDEX INDEX "sales"."idx";',
+        '-- ALTER INDEX "sales"."idx" RENAME TO new_index_name;',
+        '-- DROP INDEX "sales"."idx";',
+      ].join('\n'),
+    )
+  })
+
   it('never drops the primary key nor an index of a constraint in SQLite', () => {
     const primary = indexOperations({ ...INDEX, name: 'PRIMARY' }, SQLITE, ';')
     expect(primary.split('\n')).toHaveLength(2)

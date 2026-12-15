@@ -3,7 +3,8 @@
  *
  * Each flavor declares here its name, what the editor reads beyond the
  * lexical rules of its dialect, and the syntax of the CTE that the interface
- * writes for it (also that of the `IN` clause of a selection). The
+ * writes for it (also that of the `IN` clause of a selection), if it writes
+ * one: only once its literals are measured (`docs/SQL-COMPARISON.md`). The
  * components read this registry and the capabilities of the source, and never
  * test a flavor themselves: a new flavor that forgets an entry is reported by
  * the compiler (`Record<Flavor, …>`). The colors of its badge come from the
@@ -103,9 +104,10 @@ export interface FlavorSpec {
    */
   editor: EditorSyntax
   /**
-   * Syntax of the CTE of a result.
+   * Syntax of the CTE of a result, `null` while the interface writes none
+   * for the flavor: its literals are not measured yet.
    */
-  cte: CteSyntax
+  cte: CteSyntax | null
 }
 
 /**
@@ -151,6 +153,22 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       castsNested: false,
       readSince: null,
     },
+  },
+  postgresql: {
+    name: 'PostgreSQL',
+    driver: 'postgres-protocol',
+    // Operators of PostgreSQL (https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-OPERATORS),
+    // parameters `$1`.
+    editor: {
+      operatorChars: '+-*/<>=~!@#%^&|`?',
+      charSetCasts: false,
+      unquotedBitLiterals: false,
+      specialVar: '$',
+    },
+    // Measured with the interface (`docs/ROADMAP-POSTGRESQL.md`, step 6):
+    // the bytes need a literal of their own there, `X'…'` being a bit
+    // string.
+    cte: null,
   },
   sqlite: {
     name: 'SQLite',
@@ -203,6 +221,11 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
  * Every flavor, in the order of the registry.
  */
 export const ALL_FLAVORS = Object.keys(FLAVORS) as Flavor[]
+
+/**
+ * The flavors whose CTE the interface writes, in the order of the registry.
+ */
+export const CTE_FLAVORS = ALL_FLAVORS.filter((flavor) => FLAVORS[flavor].cte !== null)
 
 /**
  * Name and version of a server: `MariaDB 10.11.11-MariaDB`, `MySQL 8.4.11`.

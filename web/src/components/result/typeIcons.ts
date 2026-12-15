@@ -29,6 +29,8 @@ import {
   Link,
   List,
   ListChecks,
+  MoveHorizontal,
+  Network,
   Package,
   Shapes,
   Split,
@@ -78,6 +80,10 @@ export const TYPE_ICONS: Record<TypeFamily, TypeMark> = {
   map: BookKey,
   union: Split,
   variant: Variable,
+  // The values of PostgreSQL: a range between two bounds, a network
+  // address.
+  range: MoveHorizontal,
+  network: Network,
   other: CircleDashed,
 }
 

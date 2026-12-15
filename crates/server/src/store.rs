@@ -133,6 +133,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/0062_write_kinds_administration.sql"
         )),
         M::up(include_str!("../migrations/0063_write_kinds_server.sql")),
+        M::up(include_str!("../migrations/0064_engine_postgresql.sql")),
     ])
 });
 

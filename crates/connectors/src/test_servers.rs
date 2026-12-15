@@ -1,8 +1,10 @@
 //! The servers of the tests on real servers: the six MySQL and MariaDB
-//! development servers of `compose.yaml`, started beforehand by
-//! `docker compose up --detach --wait` (`docs/DEVELOPER.md`, section
-//! "Development servers"). For each engine: the oldest version Prisme
-//! supports, the latest LTS and the latest version.
+//! development servers of `compose.yaml` and its two PostgreSQL servers,
+//! started beforehand by `docker compose up --detach --wait`
+//! (`docs/DEVELOPER.md`, section "Development servers"). For MySQL and
+//! MariaDB: the oldest version Prisme supports, the latest LTS and the
+//! latest version; for PostgreSQL, which has no LTS, the oldest and the
+//! latest.
 //!
 //! The tests of a run share these servers: each test works in a database of
 //! its own, created for it, then dropped.
@@ -14,6 +16,7 @@ use secrecy::SecretString;
 use crate::api::{Engine, ServerSettings, Settings, Target, TlsSettings};
 use crate::flavor::Flavor;
 use crate::mysql::{Connection, connect, execute};
+use crate::postgresql;
 use crate::server::ServerTarget;
 
 /// A development server of `compose.yaml`.
@@ -27,7 +30,7 @@ pub struct Server {
     pub port: u16,
     /// Does the server offer TLS, with the certificates it made when it
     /// first started? Every server but MariaDB 10.6 (`have_ssl` is
-    /// `DISABLED` there).
+    /// `DISABLED` there); for PostgreSQL, with the certificate of its image.
     pub tls: bool,
 }
 
@@ -71,10 +74,27 @@ pub const SERVERS: [Server; 6] = [
     },
 ];
 
-/// The servers of one engine.
+/// The PostgreSQL servers of `compose.yaml`, the oldest version first.
+pub const POSTGRESQL_SERVERS: [Server; 2] = [
+    Server {
+        name: "postgresql-oldest",
+        flavor: Flavor::Postgresql,
+        port: 5431,
+        tls: true,
+    },
+    Server {
+        name: "postgresql-latest",
+        flavor: Flavor::Postgresql,
+        port: 5433,
+        tls: true,
+    },
+];
+
+/// The servers of one flavor.
 pub fn of(flavor: Flavor) -> impl Iterator<Item = Server> {
     SERVERS
         .into_iter()
+        .chain(POSTGRESQL_SERVERS)
         .filter(move |server| server.flavor == flavor)
 }
 
@@ -87,13 +107,17 @@ pub fn unreachable() -> ServerTarget {
 }
 
 impl Server {
-    /// Settings of a connection to `database` (empty: none), root account
-    /// without a password.
+    /// Settings of a connection to `database` (empty: none), the
+    /// superuser without a password: `root`, `postgres` for PostgreSQL.
     pub fn target(&self, database: &str) -> ServerTarget {
+        let username = match self.flavor.engine() {
+            Engine::Postgresql => "postgres",
+            _ => "root",
+        };
         ServerTarget::from(ServerSettings {
             host: "127.0.0.1".to_string(),
             port: self.port,
-            username: "root".to_string(),
+            username: username.to_string(),
             password: SecretString::from(""),
             database_name: database.to_string(),
             tls: TlsSettings::default(),
@@ -104,7 +128,7 @@ impl Server {
     /// (`crate::api`), on `database` (empty: none).
     pub fn source(&self, database: &str) -> Target {
         Target {
-            engine: Engine::Mysql,
+            engine: self.flavor.engine(),
             settings: Settings::Server(self.target(database).settings),
             init_statements: Vec::new(),
         }
@@ -123,6 +147,9 @@ impl Server {
     pub async fn with_database(&self, name: &str, test: impl AsyncFnOnce(ServerTarget)) {
         let database = format!("test_{name}");
         eprintln!("{}: database {database}", self.name);
+        if self.flavor == Flavor::Postgresql {
+            return self.with_postgresql_database(&database, test).await;
+        }
         let mut connection = connect(&self.target("")).await.unwrap_or_else(|error| {
             panic!(
                 "{} does not answer on port {}: {error}\n\
@@ -141,6 +168,29 @@ impl Server {
         run(&mut connection, &format!("CREATE DATABASE {database}")).await;
         test(self.target(&database)).await;
         run(&mut connection, &format!("DROP DATABASE {database}")).await;
+    }
+
+    /// `with_database` on a PostgreSQL server, through its database
+    /// `postgres`. A database is dropped once no session is left on it:
+    /// those the test left open are ended first (`WITH (FORCE)` comes in
+    /// 13).
+    async fn with_postgresql_database(&self, database: &str, test: impl AsyncFnOnce(ServerTarget)) {
+        let admin = self.target("postgres");
+        let drop = async || {
+            postgresql::run(
+                &admin,
+                &format!(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity \
+                     WHERE datname = '{database}' AND pid <> pg_backend_pid()"
+                ),
+            )
+            .await;
+            postgresql::run(&admin, &format!("DROP DATABASE IF EXISTS {database}")).await;
+        };
+        drop().await;
+        postgresql::run(&admin, &format!("CREATE DATABASE {database}")).await;
+        test(self.target(database)).await;
+        drop().await;
     }
 }
 

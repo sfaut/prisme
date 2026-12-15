@@ -693,13 +693,19 @@ async fn runs_the_writes_the_settings_allow() {
             json!({ "code": "write_not_allowed", "kinds": ["rename_table"] })
         );
 
-        // A switch off, a write no switch allows.
+        // Switches off, then a statement no switch allows.
         let result = run_one(&mut socket, "DELETE FROM w", None).await;
         assert_eq!(
             result.end["detail"],
             json!({ "code": "write_not_allowed", "kinds": ["delete"] })
         );
         let result = run_one(&mut socket, "KILL 12", None).await;
+        assert_eq!(
+            result.end["detail"],
+            json!({ "code": "write_not_allowed", "kinds": ["sessions"] })
+        );
+        // A statement whose text is known when it runs only is refused.
+        let result = run_one(&mut socket, "PREPARE s FROM @v", None).await;
         assert_eq!(result.end["detail"]["code"], "write_forbidden");
         }).await;
     }

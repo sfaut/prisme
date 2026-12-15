@@ -74,17 +74,20 @@ export interface IndexTarget {
 
 /**
  * First versions that know the visibility of an index, then its renaming,
- * by flavor; `null` for a flavor that knows neither (SQLite, DuckDB).
+ * by flavor, by `ALTER TABLE`; `null` for a flavor that knows neither
+ * there (PostgreSQL renames by `ALTER INDEX`, SQLite, DuckDB).
  */
 const VISIBILITY_SINCE: Record<Flavor, Version | null> = {
   mysql: [8, 0, 0],
   mariadb: [10, 6, 0],
+  postgresql: null,
   sqlite: null,
   duckdb: null,
 }
 const RENAME_SINCE: Record<Flavor, Version | null> = {
   mysql: [5, 7, 0],
   mariadb: [10, 5, 2],
+  postgresql: null,
   sqlite: null,
   duckdb: null,
 }
@@ -95,6 +98,7 @@ const RENAME_SINCE: Record<Flavor, Version | null> = {
 const VISIBILITY_KEYWORDS: Record<Flavor, [string, string] | null> = {
   mysql: ['VISIBLE', 'INVISIBLE'],
   mariadb: ['NOT IGNORED', 'IGNORED'],
+  postgresql: null,
   sqlite: null,
   duckdb: null,
 }
@@ -138,6 +142,7 @@ const SQLITE_RESERVED = 'sqlite_'
 const STATEMENTS: Record<Flavor, (target: IndexTarget, server: IndexServer) => string[]> = {
   mysql: alterTableOperations,
   mariadb: alterTableOperations,
+  postgresql: postgresqlIndexOperations,
   sqlite: createIndexOperations,
   duckdb: duckdbIndexOperations,
 }
@@ -234,6 +239,34 @@ function createIndexOperations(target: IndexTarget, server: IndexServer): string
     if (!target.name.toLowerCase().startsWith(SQLITE_RESERVED)) {
       statements.push(`DROP INDEX ${index}`)
     }
+  }
+  return statements
+}
+
+/**
+ * Operations of PostgreSQL: creating a unique index, an index, then, for an
+ * index other than the primary key, its rebuilding, its renaming and its
+ * removal. The objects are named by their schema, the last level of the
+ * namespace: the session is on the database already. The index created is
+ * named unqualified, in the schema of its table
+ * (https://www.postgresql.org/docs/current/sql-createindex.html).
+ *
+ * @param target Index the operations act on.
+ * @param server Server the operations are written for.
+ */
+function postgresqlIndexOperations(target: IndexTarget, server: IndexServer): string[] {
+  const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
+  const schema = qualified(target.namespace.slice(-1), quote)
+  const on = `ON ${schema}.${quote(target.table)} (column_name /* , ... */)`
+  const statements = [
+    `CREATE UNIQUE INDEX new_index_name ${on}`,
+    `CREATE INDEX new_index_name ${on}`,
+  ]
+  if (target.name !== PRIMARY) {
+    const index = `${schema}.${quote(target.name)}`
+    statements.push(`REINDEX INDEX ${index}`)
+    statements.push(`ALTER INDEX ${index} RENAME TO new_index_name`)
+    statements.push(`DROP INDEX ${index}`)
   }
   return statements
 }

@@ -1,6 +1,7 @@
 # Development database servers: for MySQL and MariaDB, the oldest version
 # Prisme supports (docs/V1.md, section 2.10), the latest LTS and the latest
-# version. The tests on real servers and the CI connect to them, the
+# version; for PostgreSQL, which has no LTS, the oldest version and the
+# latest one. The tests on real servers and the CI connect to them, the
 # screenshots of design/ and the checks by hand use them too.
 #
 #   docker compose up --detach --wait                # starts them, ready when it returns
@@ -67,12 +68,36 @@ x-mariadb: &mariadb
     start_interval: 1s
     interval: 30s
 
+# The same settings for PostgreSQL. Its image trusts the connections, as the
+# servers only listen on 127.0.0.1; `postgres` is its superuser. TLS is on,
+# with the certificate the image makes for itself (snakeoil, not signed by an
+# authority), so that the connections in `prefer` and `require` go over TLS.
+# Its scripts run with psql, which reads `\connect`.
+x-postgresql: &postgresql
+  environment:
+    POSTGRES_HOST_AUTH_METHOD: trust
+  command:
+    - "-c"
+    - "ssl=on"
+    - "-c"
+    - "ssl_cert_file=/etc/ssl/certs/ssl-cert-snakeoil.pem"
+    - "-c"
+    - "ssl_key_file=/etc/ssl/private/ssl-cert-snakeoil.key"
+  volumes:
+    - ./servers/postgresql.sql:/docker-entrypoint-initdb.d/1-postgresql.sql:ro
+    - ./servers/postgresql-reader.sql:/docker-entrypoint-initdb.d/2-reader.sql:ro
+  healthcheck:
+    test: ["CMD", "psql", "--host=127.0.0.1", "--username=postgres", "--command=SELECT 1"]
+    start_period: 3m
+    start_interval: 1s
+    interval: 30s
+
 # One service per engine and role, its image at an exact version. Port
 # published on 127.0.0.1 only, so that no other machine reaches the root
-# account: 331x for MySQL, 332x for MariaDB, x being 1 for the oldest
-# version, 2 for the LTS, 3 for the latest. The versions of the LTS and of
-# the latest are those of the tags `lts` and `latest` of Docker Hub on
-# 2026-10-31.
+# account: 331x for MySQL, 332x for MariaDB, 543x for PostgreSQL, x being 1
+# for the oldest version, 2 for the LTS, 3 for the latest. The versions of
+# the LTS and of the latest are those of the tags `lts` and `latest` of
+# Docker Hub on 2026-10-31, and on 2026-12-15 for PostgreSQL.
 services:
   mysql-oldest:
     <<: *mysql
@@ -104,3 +129,13 @@ services:
     image: mariadb:13.0.2
     container_name: prisme-mariadb-latest
     ports: ["127.0.0.1:3323:3306"]
+  postgresql-oldest:
+    <<: *postgresql
+    image: postgres:12.0
+    container_name: prisme-postgresql-oldest
+    ports: ["127.0.0.1:5431:5432"]
+  postgresql-latest:
+    <<: *postgresql
+    image: postgres:19.0
+    container_name: prisme-postgresql-latest
+    ports: ["127.0.0.1:5433:5432"]

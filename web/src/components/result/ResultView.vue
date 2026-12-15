@@ -83,7 +83,7 @@ import {
 import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import { errorMessage } from '@/api/errorMessage'
-import { ALL_FLAVORS, FLAVORS } from '@/api/flavors'
+import { CTE_FLAVORS, FLAVORS } from '@/api/flavors'
 import type { Flavor } from '@/api/generated/Flavor'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
@@ -363,20 +363,29 @@ const fileLabel = computed(() => props.tab.name ?? resultLabel(props.tab.number)
 const CTE_HINTS: Record<Flavor, Tooltip> = {
   mysql: { title: 'Lignes en VALUES ROW (…)', description: 'Lu par MySQL 8.0.19 et suivants' },
   mariadb: { title: 'Lignes en VALUES (…)', description: 'Lu par MariaDB' },
+  postgresql: { title: 'Lignes en VALUES (…)', description: 'Lu par PostgreSQL' },
   sqlite: { title: 'Lignes en VALUES (…)', description: 'Lu par SQLite' },
   duckdb: { title: 'Lignes en VALUES (…)', description: 'Lu par DuckDB' },
 }
+
+/**
+ * Does the interface write the CTE of the dialect of the editor's server,
+ * and the `IN` clause, whose literals are those of the CTE?
+ */
+const writesOwnCte = computed(
+  () => props.server !== null && FLAVORS[props.server.flavor].cte !== null,
+)
 
 /**
  * Does the server of the editor read the CTE of its own dialect? MySQL reads
  * `VALUES ROW (…)` from 8.0.19.
  */
 const readsCte = computed(() => {
-  if (props.server === null) {
+  const syntax = props.server === null ? null : FLAVORS[props.server.flavor].cte
+  if (props.server === null || syntax === null) {
     return false
   }
-  const since = FLAVORS[props.server.flavor].cte.readSince
-  return since === null || versionAtLeast(props.server.version, since)
+  return syntax.readSince === null || versionAtLeast(props.server.version, syntax.readSince)
 })
 
 /**
@@ -385,7 +394,8 @@ const readsCte = computed(() => {
  * holds, so that a forgotten selection shows; it waits for the end of the
  * query. Then the CTE, for each dialect (that of the editor's server first),
  * and the full result. In the clipboard: the CTE, for each dialect. In the
- * editor: the CTE, in the dialect of its server. The CTE needs a row and the
+ * editor: the CTE, in the dialect of its server. The dialects are those whose
+ * CTE the interface writes (`CTE_FLAVORS`). The CTE needs a row and the
  * session. In the clipboard and in the editor, the selection as an `IN`
  * clause too, in the dialect of the editor's server, inactive without a
  * selection or with a malformed one.
@@ -401,7 +411,9 @@ const exportGroups = computed<MenuGroup[]>(() => {
   const cteOff = !props.tab.done || props.server === null || (size?.rows ?? kept) === 0
   const own = props.server?.flavor
   const flavors: Flavor[] =
-    own === undefined ? ALL_FLAVORS : [own, ...ALL_FLAVORS.filter((flavor) => flavor !== own)]
+    own === undefined || !CTE_FLAVORS.includes(own)
+      ? CTE_FLAVORS
+      : [own, ...CTE_FLAVORS.filter((flavor) => flavor !== own)]
   const dialects = (action: (flavor: Flavor) => Promise<void>): MenuItem[] =>
     flavors.map((flavor) => ({
       label: FLAVORS[flavor].name,
@@ -419,7 +431,7 @@ const exportGroups = computed<MenuGroup[]>(() => {
             title: 'Sélection malformée',
             description: 'Chaque ligne sélectionnée doit l’être sur les mêmes colonnes',
           }
-  const inOff = inReason !== null || server === null
+  const inOff = inReason !== null || !writesOwnCte.value
   return [
     {
       label: 'Fichier',
@@ -478,15 +490,17 @@ const exportGroups = computed<MenuGroup[]>(() => {
           icon: TextCursorInput,
           disabled: cteOff || !readsCte.value,
           hint:
-            server !== null && !readsCte.value
-              ? {
-                  title: `Indisponible avec MySQL ${server.version}`,
-                  description: 'VALUES ROW (…) demande MySQL 8.0.19 ou suivant',
-                }
-              : {
-                  title: 'Ajouter la CTE après la dernière requête',
-                  description: 'Sans l’exécuter, dans le dialecte du serveur de l’éditeur',
-                },
+            server !== null && !writesOwnCte.value
+              ? { title: `CTE ${FLAVORS[server.flavor].name} à venir` }
+              : server !== null && !readsCte.value
+                ? {
+                    title: `Indisponible avec MySQL ${server.version}`,
+                    description: 'VALUES ROW (…) demande MySQL 8.0.19 ou suivant',
+                  }
+                : {
+                    title: 'Ajouter la CTE après la dernière requête',
+                    description: 'Sans l’exécuter, dans le dialecte du serveur de l’éditeur',
+                  },
           onSelect: () => void insertCte(),
         },
         {

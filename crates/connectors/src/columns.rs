@@ -77,6 +77,11 @@ pub enum TypeFamily {
     Union,
     /// `VARIANT` (DuckDB 2.0): a value of any type.
     Variant,
+    /// Range of values and set of ranges (PostgreSQL): `[1,10)`,
+    /// `{[1,3),[5,8)}`.
+    Range,
+    /// Network address (PostgreSQL): `inet`, `cidr`, `macaddr`.
+    Network,
     /// Other type, or `NULL` (column of a `NULL` expression).
     Other,
 }

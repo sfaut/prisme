@@ -51,6 +51,9 @@ pub use crate::tls::{TlsMode, TlsSettings};
 pub enum Engine {
     /// MySQL and MariaDB, through `mysql_async`.
     Mysql,
+    /// PostgreSQL, through Prisme's client of its protocol
+    /// (`postgres-protocol`).
+    Postgresql,
     /// SQLite, embedded in Prisme, through `rusqlite`.
     Sqlite,
     /// DuckDB, embedded in Prisme with the feature `duckdb`, through `duckdb`.
@@ -60,13 +63,14 @@ pub enum Engine {
 impl Engine {
     /// Every engine, as the reference table `engines` of the internal
     /// database lists them.
-    pub const ALL: [Self; 3] = [Self::Mysql, Self::Sqlite, Self::Duckdb];
+    pub const ALL: [Self; 4] = [Self::Mysql, Self::Postgresql, Self::Sqlite, Self::Duckdb];
 
     /// Key of the engine, as the internal database stores it
     /// (`connections.engine`).
     pub fn key(self) -> &'static str {
         match self {
             Self::Mysql => "mysql",
+            Self::Postgresql => "postgresql",
             Self::Sqlite => "sqlite",
             Self::Duckdb => "duckdb",
         }
@@ -75,7 +79,7 @@ impl Engine {
     /// Family of the settings of its sources.
     pub fn family(self) -> Family {
         match self {
-            Self::Mysql => Family::Server,
+            Self::Mysql | Self::Postgresql => Family::Server,
             Self::Sqlite | Self::Duckdb => Family::Files,
         }
     }
@@ -91,6 +95,7 @@ impl Engine {
     pub fn dialect(self) -> Dialect {
         match self {
             Self::Mysql => Dialect::MySql,
+            Self::Postgresql => Dialect::Postgresql,
             Self::Sqlite => Dialect::Sqlite,
             Self::Duckdb => Dialect::Duckdb,
         }

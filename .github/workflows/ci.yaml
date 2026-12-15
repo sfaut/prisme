@@ -98,7 +98,7 @@ jobs:
 
   # Rust backend: formatting, static analysis, all the tests. The Ubuntu
   # runners provide Docker: the development servers of compose.yaml start
-  # there, and the tests on MySQL / MariaDB run too.
+  # there, and the tests on MySQL, MariaDB and PostgreSQL run too.
   #
   # The feature duckdb, on by default, builds the C++ of DuckDB
   # (libduckdb-sys, docs/PERFORMANCES.md, section 19): the cache of the

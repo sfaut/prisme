@@ -256,6 +256,7 @@ async function loadKeywords(): Promise<void> {
 const FALLBACK_DIALECTS: Record<Flavor, SQLDialect> = {
   mysql: MySQL,
   mariadb: MariaSQL,
+  postgresql: PostgreSQL,
   sqlite: SQLite,
   duckdb: PostgreSQL,
 }
