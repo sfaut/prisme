@@ -160,7 +160,7 @@ Nothing visible changes; the contract suite stays green.
 
 ## 3. PostgreSQL dialect
 
-- ⬜ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
+- ✅ `Dialect::Postgresql`, `DialectSpec`, `LexicalRules`
 - ⬜ `postgresql/statements.rs`: the statements `sqlparser` does not read
 - ⬜ Default limit
 - ⬜ Classification and verbs

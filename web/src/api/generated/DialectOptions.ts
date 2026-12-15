@@ -2,8 +2,9 @@
 
 /**
  * Lexical settings of a session that change how its text reads, read on the
- * source when the session opens (MySQL's modes), or fixed by its engine
- * (SQLite, DuckDB: double quotes for the names, no backslash escapes).
+ * source when the session opens (MySQL's modes, `standard_conforming_strings`
+ * of PostgreSQL), or fixed by its engine (SQLite, DuckDB: double quotes for
+ * the names, no backslash escapes).
  */
 export type DialectOptions = {
   /**
@@ -13,7 +14,8 @@ export type DialectOptions = {
   ansi_quotes: boolean;
   /**
    * Is the backslash an ordinary character in strings, no longer an
-   * escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; always for SQLite)?
+   * escape (MySQL's `NO_BACKSLASH_ESCAPES` mode; PostgreSQL's
+   * `standard_conforming_strings = on`, its default; always for SQLite)?
    */
   no_backslash_escapes: boolean;
 };

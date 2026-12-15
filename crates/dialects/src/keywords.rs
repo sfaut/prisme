@@ -340,6 +340,20 @@ mod tests {
     }
 
     #[test]
+    fn keeps_the_postgresql_words_of_the_server_version() {
+        let known = |word, version| is_keyword(word, Dialect::Postgresql, Some(version));
+        // PostgreSQL announces `18.7 (Debian 18.7-1.pgdg13+1)`.
+        assert!(known("merge", "15.20"));
+        assert!(!known("merge", "14.25"));
+        assert!(known("recheck", "15.20"));
+        assert!(!known("recheck", "18.7 (Debian 18.7-1.pgdg13+1)"));
+        let file = keywords(Dialect::Postgresql, Some("12.22"));
+        assert!(file.types.contains(&"INT4RANGE".to_string()));
+        assert!(!file.types.contains(&"INT4MULTIRANGE".to_string()));
+        assert!(!file.literals.contains(&"SYSTEM_USER".to_string()));
+    }
+
+    #[test]
     fn compares_versions_by_their_numbers() {
         assert_eq!(version_number("10.11.11-MariaDB"), [10, 11, 11]);
         assert_eq!(version_number("8.0"), [8, 0, 0]);

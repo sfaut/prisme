@@ -1,0 +1,679 @@
+# PostgreSQL keywords (base: the keywords of PostgreSQL 12 to 19, as
+# `pg_get_keywords()` lists them, and the names of the types of the schema
+# `pg_catalog`; docs/SQL-COMPARISON.md, section 8). The oldest version
+# Prisme supports is 12.0 (docs/ROADMAP-POSTGRESQL.md, decision 1): a word
+# added later carries its version (`since`), a word dropped the version that
+# dropped it (`until`).
+#
+# A single list per dialect, read by the SQL editor's highlighting and by
+# the beautifier (keywords put in capitals). Each category maps to a
+# highlighting class of the editor. The format is that of mysql.yaml.
+# PostgreSQL folds an unquoted name to lower case: a name put in capitals
+# by the beautifier names the same object.
+#
+# NULL, TRUE and FALSE are written between quotes: without them, YAML reads
+# them as an empty value and booleans, not as words.
+#
+# Each keyword of PostgreSQL is in one list: a word of the category `R` is
+# reserved, those of the categories `U`, `C` and `T` are keywords, unless
+# the word names a type or a value. `bench/postgresql keywords` measures the
+# lists.
+
+# Reserved words: the category `R` of PostgreSQL, values and types apart.
+reserved:
+  - ALL
+  - ANALYSE
+  - ANALYZE
+  - AND
+  - ANY
+  - ARRAY
+  - AS
+  - ASC
+  - ASYMMETRIC
+  - BOTH
+  - CASE
+  - CAST
+  - CHECK
+  - COLLATE
+  - COLUMN
+  - CONSTRAINT
+  - CREATE
+  - DEFAULT
+  - DEFERRABLE
+  - DESC
+  - DISTINCT
+  - DO
+  - ELSE
+  - END
+  - EXCEPT
+  - FETCH
+  - FOR
+  - FOREIGN
+  - FROM
+  - GRANT
+  - GROUP
+  - HAVING
+  - IN
+  - INITIALLY
+  - INTERSECT
+  - INTO
+  - LATERAL
+  - LEADING
+  - LIMIT
+  - NOT
+  - OFFSET
+  - ON
+  - ONLY
+  - OR
+  - ORDER
+  - PLACING
+  - PRIMARY
+  - REFERENCES
+  - RETURNING
+  - SELECT
+  - SOME
+  - SYMMETRIC
+  - TABLE
+  - THEN
+  - TO
+  - TRAILING
+  - UNION
+  - UNIQUE
+  - USING
+  - VARIADIC
+  - WHEN
+  - WHERE
+  - WINDOW
+  - WITH
+
+# Non-reserved keywords: the categories `U` (unreserved), `C` (column name)
+# and `T` (type or function name) of PostgreSQL, types and values apart.
+keywords:
+  - ABORT
+  - name: ABSENT
+    since: "18.0"
+  - ABSOLUTE
+  - ACCESS
+  - ACTION
+  - ADD
+  - ADMIN
+  - AFTER
+  - AGGREGATE
+  - ALSO
+  - ALTER
+  - ALWAYS
+  - name: ASENSITIVE
+    since: "14.0"
+  - ASSERTION
+  - ASSIGNMENT
+  - AT
+  - name: ATOMIC
+    since: "14.0"
+  - ATTACH
+  - ATTRIBUTE
+  - AUTHORIZATION
+  - BACKWARD
+  - BEFORE
+  - BEGIN
+  - BETWEEN
+  - BINARY
+  - name: BREADTH
+    since: "14.0"
+  - BY
+  - CACHE
+  - CALL
+  - CALLED
+  - CASCADE
+  - CASCADED
+  - CATALOG
+  - CHAIN
+  - CHARACTERISTICS
+  - CHECKPOINT
+  - CLASS
+  - CLOSE
+  - CLUSTER
+  - COALESCE
+  - COLLATION
+  - COLUMNS
+  - COMMENT
+  - COMMENTS
+  - COMMIT
+  - COMMITTED
+  - name: COMPRESSION
+    since: "14.0"
+  - CONCURRENTLY
+  - name: CONDITIONAL
+    since: "18.0"
+  - CONFIGURATION
+  - CONFLICT
+  - CONNECTION
+  - CONSTRAINTS
+  - CONTENT
+  - CONTINUE
+  - CONVERSION
+  - COPY
+  - COST
+  - CROSS
+  - CSV
+  - CUBE
+  - CURRENT
+  - CURSOR
+  - CYCLE
+  - DATA
+  - DATABASE
+  - DAY
+  - DEALLOCATE
+  - DECLARE
+  - DEFAULTS
+  - DEFERRED
+  - DEFINER
+  - DELETE
+  - DELIMITER
+  - DELIMITERS
+  - DEPENDS
+  - name: DEPTH
+    since: "14.0"
+  - DETACH
+  - DICTIONARY
+  - DISABLE
+  - DISCARD
+  - DOCUMENT
+  - DOMAIN
+  - DROP
+  - EACH
+  - name: EMPTY
+    since: "18.0"
+  - ENABLE
+  - ENCODING
+  - ENCRYPTED
+  - name: ENFORCED
+    since: "18.0"
+  - ENUM
+  - name: ERROR
+    since: "18.0"
+  - ESCAPE
+  - EVENT
+  - EXCLUDE
+  - EXCLUDING
+  - EXCLUSIVE
+  - EXECUTE
+  - EXISTS
+  - EXPLAIN
+  - name: EXPRESSION
+    since: "13.0"
+  - EXTENSION
+  - EXTERNAL
+  - EXTRACT
+  - FAMILY
+  - FILTER
+  - name: FINALIZE
+    since: "14.0"
+  - FIRST
+  - FOLLOWING
+  - FORCE
+  - name: FORMAT
+    since: "18.0"
+  - FORWARD
+  - FREEZE
+  - FULL
+  - FUNCTION
+  - FUNCTIONS
+  - GENERATED
+  - GLOBAL
+  - GRANTED
+  - GREATEST
+  - GROUPING
+  - GROUPS
+  - HANDLER
+  - HEADER
+  - HOLD
+  - HOUR
+  - IDENTITY
+  - IF
+  - name: IGNORE
+    since: "19.0"
+  - ILIKE
+  - IMMEDIATE
+  - IMMUTABLE
+  - IMPLICIT
+  - IMPORT
+  - INCLUDE
+  - INCLUDING
+  - INCREMENT
+  - name: INDENT
+    since: "18.0"
+  - INDEX
+  - INDEXES
+  - INHERIT
+  - INHERITS
+  - INLINE
+  - INNER
+  - INOUT
+  - INPUT
+  - INSENSITIVE
+  - INSERT
+  - INSTEAD
+  - INVOKER
+  - IS
+  - ISNULL
+  - ISOLATION
+  - JOIN
+  - name: JSON_ARRAY
+    since: "18.0"
+  - name: JSON_ARRAYAGG
+    since: "18.0"
+  - name: JSON_EXISTS
+    since: "18.0"
+  - name: JSON_OBJECT
+    since: "18.0"
+  - name: JSON_OBJECTAGG
+    since: "18.0"
+  - name: JSON_QUERY
+    since: "18.0"
+  - name: JSON_SCALAR
+    since: "18.0"
+  - name: JSON_SERIALIZE
+    since: "18.0"
+  - name: JSON_TABLE
+    since: "18.0"
+  - name: JSON_VALUE
+    since: "18.0"
+  - name: KEEP
+    since: "18.0"
+  - KEY
+  - name: KEYS
+    since: "18.0"
+  - LABEL
+  - LANGUAGE
+  - LARGE
+  - LAST
+  - LEAKPROOF
+  - LEAST
+  - LEFT
+  - LEVEL
+  - LIKE
+  - LISTEN
+  - LOAD
+  - LOCAL
+  - LOCATION
+  - LOCK
+  - LOCKED
+  - LOGGED
+  - name: LSN
+    since: "19.0"
+  - MAPPING
+  - MATCH
+  - name: MATCHED
+    since: "15.0"
+  - MATERIALIZED
+  - MAXVALUE
+  - name: MERGE
+    since: "15.0"
+  - name: MERGE_ACTION
+    since: "18.0"
+  - METHOD
+  - MINUTE
+  - MINVALUE
+  - MODE
+  - MONTH
+  - MOVE
+  - NAME
+  - NAMES
+  - NATIONAL
+  - NATURAL
+  - name: NESTED
+    since: "18.0"
+  - NEW
+  - NEXT
+  - name: NFC
+    since: "13.0"
+  - name: NFD
+    since: "13.0"
+  - name: NFKC
+    since: "13.0"
+  - name: NFKD
+    since: "13.0"
+  - NO
+  - NONE
+  - name: NORMALIZE
+    since: "13.0"
+  - name: NORMALIZED
+    since: "13.0"
+  - NOTHING
+  - NOTIFY
+  - NOTNULL
+  - NOWAIT
+  - NULLIF
+  - NULLS
+  - OBJECT
+  - name: OBJECTS
+    since: "18.0"
+  - OF
+  - OFF
+  - OIDS
+  - OLD
+  - name: OMIT
+    since: "18.0"
+  - OPERATOR
+  - OPTION
+  - OPTIONS
+  - ORDINALITY
+  - OTHERS
+  - OUT
+  - OUTER
+  - OVER
+  - OVERLAPS
+  - OVERLAY
+  - OVERRIDING
+  - OWNED
+  - OWNER
+  - PARALLEL
+  - name: PARAMETER
+    since: "15.0"
+  - PARSER
+  - PARTIAL
+  - PARTITION
+  - PASSING
+  - PASSWORD
+  - name: PATH
+    since: "18.0"
+  - name: PERIOD
+    since: "18.0"
+  - name: PLAN
+    since: "18.0"
+  - PLANS
+  - POLICY
+  - POSITION
+  - PRECEDING
+  - PRECISION
+  - PREPARE
+  - PREPARED
+  - PRESERVE
+  - PRIOR
+  - PRIVILEGES
+  - PROCEDURAL
+  - PROCEDURE
+  - PROCEDURES
+  - PROGRAM
+  - PUBLICATION
+  - QUOTE
+  - name: QUOTES
+    since: "18.0"
+  - RANGE
+  - READ
+  - REASSIGN
+  - name: RECHECK
+    until: "18.0"
+  - RECURSIVE
+  - REF
+  - REFERENCING
+  - REFRESH
+  - REINDEX
+  - RELATIVE
+  - RELEASE
+  - RENAME
+  - name: REPACK
+    since: "19.0"
+  - REPEATABLE
+  - REPLACE
+  - REPLICA
+  - RESET
+  - name: RESPECT
+    since: "19.0"
+  - RESTART
+  - RESTRICT
+  - name: RETURN
+    since: "14.0"
+  - RETURNS
+  - REVOKE
+  - RIGHT
+  - ROLE
+  - ROLLBACK
+  - ROLLUP
+  - ROUTINE
+  - ROUTINES
+  - ROW
+  - ROWS
+  - RULE
+  - SAVEPOINT
+  - name: SCALAR
+    since: "18.0"
+  - SCHEMA
+  - SCHEMAS
+  - SCROLL
+  - SEARCH
+  - SECOND
+  - SECURITY
+  - SEQUENCE
+  - SEQUENCES
+  - SERIALIZABLE
+  - SERVER
+  - SESSION
+  - SET
+  - SETOF
+  - SETS
+  - SHARE
+  - SHOW
+  - SIMILAR
+  - SIMPLE
+  - SKIP
+  - SNAPSHOT
+  - name: SOURCE
+    since: "18.0"
+  - SQL
+  - STABLE
+  - STANDALONE
+  - START
+  - STATEMENT
+  - STATISTICS
+  - STDIN
+  - STDOUT
+  - STORAGE
+  - STORED
+  - STRICT
+  - name: STRING
+    since: "18.0"
+  - STRIP
+  - SUBSCRIPTION
+  - SUBSTRING
+  - SUPPORT
+  - SYSID
+  - SYSTEM
+  - TABLES
+  - TABLESAMPLE
+  - TABLESPACE
+  - name: TARGET
+    since: "18.0"
+  - TEMP
+  - TEMPLATE
+  - TEMPORARY
+  - TEXT
+  - TIES
+  - TRANSACTION
+  - TRANSFORM
+  - TREAT
+  - TRIGGER
+  - TRIM
+  - TRUNCATE
+  - TRUSTED
+  - TYPE
+  - TYPES
+  - name: UESCAPE
+    since: "13.0"
+  - UNBOUNDED
+  - UNCOMMITTED
+  - name: UNCONDITIONAL
+    since: "18.0"
+  - UNENCRYPTED
+  - UNKNOWN
+  - UNLISTEN
+  - UNLOGGED
+  - UNTIL
+  - UPDATE
+  - VACUUM
+  - VALID
+  - VALIDATE
+  - VALIDATOR
+  - VALUE
+  - VALUES
+  - VARYING
+  - VERBOSE
+  - VERSION
+  - VIEW
+  - VIEWS
+  - name: VIRTUAL
+    since: "18.0"
+  - VOLATILE
+  - name: WAIT
+    since: "19.0"
+  - WHITESPACE
+  - WITHIN
+  - WITHOUT
+  - WORK
+  - WRAPPER
+  - WRITE
+  - XML
+  - XMLATTRIBUTES
+  - XMLCONCAT
+  - XMLELEMENT
+  - XMLEXISTS
+  - XMLFOREST
+  - XMLNAMESPACES
+  - XMLPARSE
+  - XMLPI
+  - XMLROOT
+  - XMLSERIALIZE
+  - XMLTABLE
+  - YEAR
+  - YES
+  - ZONE
+
+# Names of the types: the base, range, multirange, domain and enumeration
+# types of `pg_catalog` (`pg_type`, arrays and pseudo-types apart), the
+# keywords that name a type (`INTEGER`, `DOUBLE` of `DOUBLE PRECISION`...)
+# and the serial types of `CREATE TABLE`.
+types:
+  - ACLITEM
+  - BIGINT
+  - BIGSERIAL
+  - BIT
+  - BOOL
+  - BOOLEAN
+  - BOX
+  - BPCHAR
+  - BYTEA
+  - CHAR
+  - CHARACTER
+  - CID
+  - CIDR
+  - CIRCLE
+  - DATE
+  - name: DATEMULTIRANGE
+    since: "14.0"
+  - DATERANGE
+  - DEC
+  - DECIMAL
+  - DOUBLE
+  - FLOAT
+  - FLOAT4
+  - FLOAT8
+  - GTSVECTOR
+  - INET
+  - INT
+  - INT2
+  - INT2VECTOR
+  - INT4
+  - name: INT4MULTIRANGE
+    since: "14.0"
+  - INT4RANGE
+  - INT8
+  - name: INT8MULTIRANGE
+    since: "14.0"
+  - INT8RANGE
+  - INTEGER
+  - INTERVAL
+  - JSON
+  - JSONB
+  - JSONPATH
+  - LINE
+  - LSEG
+  - MACADDR
+  - MACADDR8
+  - MONEY
+  - NAME
+  - NCHAR
+  - NUMERIC
+  - name: NUMMULTIRANGE
+    since: "14.0"
+  - NUMRANGE
+  - OID
+  - name: OID8
+    since: "19.0"
+  - OIDVECTOR
+  - PATH
+  - POINT
+  - POLYGON
+  - REAL
+  - REFCURSOR
+  - REGCLASS
+  - name: REGCOLLATION
+    since: "13.0"
+  - REGCONFIG
+  - name: REGDATABASE
+    since: "19.0"
+  - REGDICTIONARY
+  - REGNAMESPACE
+  - REGOPER
+  - REGOPERATOR
+  - REGPROC
+  - REGPROCEDURE
+  - REGROLE
+  - REGTYPE
+  - SERIAL
+  - SERIAL2
+  - SERIAL4
+  - SERIAL8
+  - SMALLINT
+  - SMALLSERIAL
+  - TEXT
+  - TID
+  - TIME
+  - TIMESTAMP
+  - TIMESTAMPTZ
+  - TIMETZ
+  - name: TSMULTIRANGE
+    since: "14.0"
+  - TSQUERY
+  - TSRANGE
+  - name: TSTZMULTIRANGE
+    since: "14.0"
+  - TSTZRANGE
+  - TSVECTOR
+  - TXID_SNAPSHOT
+  - UUID
+  - VARBIT
+  - VARCHAR
+  - XID
+  - name: XID8
+    since: "13.0"
+  - XML
+
+# Words that designate a value (`x = NULL`, `d < CURRENT_DATE`), written
+# without parentheses.
+literals:
+  - "NULL"
+  - "TRUE"
+  - "FALSE"
+  - CURRENT_DATE
+  - CURRENT_TIME
+  - CURRENT_TIMESTAMP
+  - LOCALTIME
+  - LOCALTIMESTAMP
+  - CURRENT_CATALOG
+  - CURRENT_SCHEMA
+  - CURRENT_USER
+  - CURRENT_ROLE
+  - SESSION_USER
+  - name: SYSTEM_USER
+    since: "18.0"
+  - USER
