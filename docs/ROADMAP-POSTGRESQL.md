@@ -185,7 +185,7 @@ Nothing visible changes; the contract suite stays green.
 - ✅ Migration of `engines` and `flavors` (with step 4)
 - ✅ `dialect_of`: `Flavor::dialect` gives `Dialect::Postgresql` (with step 4)
 - ✅ Validation: port 5432 by default, an empty database meaning that of the account (the driver opens it on the database of the account, with step 4). Each engine of a server gives its rules (`Capabilities::server`, `ServerRules`): its default port, which the form takes at step 6, and the bytes at most of the names of a database and of an account, 63 for PostgreSQL, which cuts a longer name without an error (`ProcessStartupPacket`, `src/backend/tcop/backend_startup.c`): a longer one is refused (`name_bytes`)
-- ⬜ Session opened again on a change of database
+- ✅ Session opened again on a change of database: a `use` request that changes a level the engine binds to its connection (`reopened_levels`) opens a new connection on the namespace asked, then closes the old one, its temporary tables with it; refused while a transaction is open (`database_change_in_transaction`), the old connection kept when the new one fails
 - ⬜ Connections of the catalog per database
 - ⬜ Connection URL pasted
 

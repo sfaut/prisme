@@ -48,6 +48,7 @@ export type ErrorDetail =
      */
     length: number;
   }
+  | { "code": "database_change_in_transaction" }
   | {
     "code": "field_range";
     /**

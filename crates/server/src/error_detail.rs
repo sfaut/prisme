@@ -131,6 +131,10 @@ pub(crate) enum ErrorDetail {
         /// Bytes received.
         length: u32,
     },
+    /// Change of the database of a session that opens its connection again
+    /// (PostgreSQL), while a transaction is open on it.
+    #[error("the database of the session changes once its transaction has ended")]
+    DatabaseChangeInTransaction,
     /// Number out of its bounds.
     #[error("{field}: must be between {min} and {max}")]
     FieldRange {
