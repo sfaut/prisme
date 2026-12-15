@@ -48,6 +48,20 @@ export type ErrorDetail =
      */
     length: number;
   }
+  | {
+    "code": "unreadable_connection_url";
+    /**
+     * What the reading of the URL met, in English.
+     */
+    reason: string;
+  }
+  | {
+    "code": "unknown_url_scheme";
+    /**
+     * Scheme of the URL, in lower case.
+     */
+    scheme: string;
+  }
   | { "code": "database_change_in_transaction" }
   | {
     "code": "field_range";

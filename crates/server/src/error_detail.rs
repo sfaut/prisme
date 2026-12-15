@@ -131,6 +131,19 @@ pub(crate) enum ErrorDetail {
         /// Bytes received.
         length: u32,
     },
+    /// Text that is not a connection URL (several hosts, a port that is
+    /// not a number...).
+    #[error("not a connection URL: {reason}")]
+    UnreadableConnectionUrl {
+        /// What the reading of the URL met, in English.
+        reason: String,
+    },
+    /// Connection URL whose scheme no engine of servers takes.
+    #[error("no engine of servers takes the scheme `{scheme}`")]
+    UnknownUrlScheme {
+        /// Scheme of the URL, in lower case.
+        scheme: String,
+    },
     /// Change of the database of a session that opens its connection again
     /// (PostgreSQL), while a transaction is open on it.
     #[error("the database of the session changes once its transaction has ended")]

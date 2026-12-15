@@ -130,9 +130,22 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`server`", &|c| {
         c.server.as_ref().map_or_else(
             || "—".to_string(),
-            |rules| match rules.name_max_bytes {
-                Some(bytes) => format!("port {}, names of {bytes} bytes", rules.default_port),
-                None => format!("port {}", rules.default_port),
+            |rules| {
+                let schemes: Vec<String> = rules
+                    .url_schemes
+                    .iter()
+                    .map(|scheme| format!("`{scheme}://`"))
+                    .collect();
+                let names = rules
+                    .name_max_bytes
+                    .map(|bytes| format!(", names of {bytes} bytes"))
+                    .unwrap_or_default();
+                format!(
+                    "port {}{names}, {}, TLS by `{}`",
+                    rules.default_port,
+                    schemes.join(" "),
+                    rules.url_tls_parameter
+                )
             },
         )
     });

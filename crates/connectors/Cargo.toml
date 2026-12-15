@@ -27,6 +27,8 @@ httpdate = "1.0.3"
 # Driver of MySQL and MariaDB, TLS by rustls with the provider of reqwest (aws-lc-rs):
 # nothing to install on the system.
 mysql_async = { version = "0.37.1", default-features = false, features = ["default-rustls"] }
+# The parts of a connection URL decoded (connection_url.rs).
+percent-encoding = "2.3.2"
 # Messages and authentication of the protocol of PostgreSQL, under the client of Prisme
 # (postgresql/wire.rs, docs/ROADMAP-POSTGRESQL.md, decision 3).
 postgres-protocol = "0.6.13"

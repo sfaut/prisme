@@ -18,7 +18,7 @@ use super::session::{MysqlSession, first_row};
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
     NamespaceLevel, OpenOptions, ServerRules, Session, Settings, SourceInfo, Target, TlsMode,
-    TlsSettings,
+    TlsSettings, UrlTlsValue,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
@@ -164,9 +164,20 @@ pub(super) fn capabilities() -> Capabilities {
         rows_estimate: true,
         execution_progress: true,
         files: None,
+        // The URLs of MySQL Shell and Connector/J; MariaDB reads its own
+        // scheme too.
         server: Some(ServerRules {
             default_port: 3306,
             name_max_bytes: None,
+            url_schemes: vec!["mysql".to_string(), "mariadb".to_string()],
+            url_tls_parameter: "ssl-mode".to_string(),
+            url_tls_values: UrlTlsValue::of_modes([
+                "DISABLED",
+                "PREFERRED",
+                "REQUIRED",
+                "VERIFY_CA",
+                "VERIFY_IDENTITY",
+            ]),
         }),
         extensions: false,
         session_settings: Vec::new(),

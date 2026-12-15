@@ -210,11 +210,17 @@ HTTP client of the web locations (`http`, `https`) of the databases held in file
 
 - **Features**: no default feature but `rustls`: TLS in Rust, certificates checked against the store of the system (`rustls-platform-verifier`), nothing to install for the single executable.
 
+### `percent-encoding`
+
+[Repository](https://github.com/servo/rust-url/tree/main/percent_encoding) · stage 5
+
+Decodes the parts of a connection URL (`%40` in a password, `%C3%B4` in the name of a database), which `url` keeps encoded (`crates/connectors/src/connection_url.rs`). Of the repository of `url`, which builds it already.
+
 ### `url`
 
 [Repository](https://github.com/servo/rust-url) · stage 5
 
-Reads the URLs of the locations typed (`file:///D:/data/v.db`, `https://...`): their protocol, their host, an account to refuse, the path of a `file:` URL on the system (`crates/connectors/src/location.rs`).
+Reads the URLs of the locations typed (`file:///D:/data/v.db`, `https://...`): their protocol, their host, an account to refuse, the path of a `file:` URL on the system (`crates/connectors/src/location.rs`); and the connection URLs of the servers (`postgresql://`, `mysql://`, `crates/connectors/src/connection_url.rs`).
 
 ### `sha2`
 
