@@ -8,7 +8,8 @@
 //! the original text, at a position computed on the tokens: the user's query
 //! keeps its exact form (comments, case, spaces), which printing the AST back
 //! would not guarantee. The `LIMIT` goes before a possible `FOR UPDATE` /
-//! `FOR SHARE`, and never inside a trailing comment.
+//! `FOR SHARE`, `LOCK IN SHARE MODE` or `PROCEDURE ANALYSE()` (MariaDB),
+//! and never inside a trailing comment.
 //!
 //! SQLite refuses a `LIMIT` after a `VALUES` (`docs/SQL-COMPARISON.md`,
 //! section 6), DuckDB after a `DESCRIBE`, a `SHOW`, a `SUMMARIZE`, a `CALL`
@@ -192,16 +193,19 @@ fn ends_with_values(body: &SetExpr) -> bool {
 /// Computes the position, in bytes, where to insert ` LIMIT n` in `sql`.
 ///
 /// It is the end of the last significant token (outside spaces, comments and
-/// `;`), before the locking clause if `has_locks` is true.
+/// `;`), before the locking clause, which the tree has if `has_locks` is
+/// true, or a `PROCEDURE`.
 fn insertion_position(
     index: &OffsetIndex,
     tokens: &[TokenWithSpan],
     has_locks: bool,
 ) -> Option<usize> {
-    let boundary = if has_locks {
-        lock_clause_start(tokens)?
-    } else {
-        tokens.len()
+    // The `PROCEDURE` of MariaDB leaves no trace in the tree, rewritten
+    // without it (`mysql/tokens.rs`): the tokens tell it.
+    let boundary = match lock_clause_start(tokens) {
+        Some(boundary) => boundary,
+        None if has_locks => return None,
+        None => tokens.len(),
     };
     let last = tokens[..boundary]
         .iter()
@@ -210,16 +214,23 @@ fn insertion_position(
     index.offset(last.span.end)
 }
 
-/// Returns the index of the `FOR` token that opens the locking clause
-/// (`FOR UPDATE`, `FOR SHARE`, and `FOR NO KEY UPDATE`, `FOR KEY SHARE` of
-/// PostgreSQL), outside parentheses.
+/// Returns the index of the token that opens the locking clause
+/// (`FOR UPDATE`, `FOR SHARE`, `FOR NO KEY UPDATE` and `FOR KEY SHARE` of
+/// PostgreSQL, `LOCK IN SHARE MODE` of MySQL and MariaDB) or the
+/// `PROCEDURE` of MariaDB, outside parentheses: the clauses that follow the
+/// `LIMIT`.
 fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
     let mut depth = 0usize;
     for (index, token) in tokens.iter().enumerate() {
         match &token.token {
             Token::LParen => depth += 1,
             Token::RParen => depth = depth.saturating_sub(1),
-            Token::Word(word) if depth == 0 && word.keyword == Keyword::FOR => {
+            Token::Word(word) if depth == 0 && word.keyword == Keyword::PROCEDURE => {
+                return Some(index);
+            }
+            Token::Word(word)
+                if depth == 0 && matches!(word.keyword, Keyword::FOR | Keyword::LOCK) =>
+            {
                 let next = tokens[index + 1..]
                     .iter()
                     .find(|token| !matches!(token.token, Token::Whitespace(_)));
@@ -227,10 +238,13 @@ fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
                     token: Token::Word(next),
                     ..
                 }) = next
-                    && matches!(
-                        next.keyword,
-                        Keyword::UPDATE | Keyword::SHARE | Keyword::NO | Keyword::KEY
-                    )
+                    && match word.keyword {
+                        Keyword::FOR => matches!(
+                            next.keyword,
+                            Keyword::UPDATE | Keyword::SHARE | Keyword::NO | Keyword::KEY
+                        ),
+                        _ => next.keyword == Keyword::IN,
+                    }
                 {
                     return Some(index);
                 }
@@ -347,6 +361,14 @@ mod tests {
         assert_eq!(
             added("SELECT * FROM t WHERE id > 1 FOR UPDATE"),
             "SELECT * FROM t WHERE id > 1 LIMIT 1001 FOR UPDATE"
+        );
+        assert_eq!(
+            added("SELECT * FROM t LOCK IN SHARE MODE"),
+            "SELECT * FROM t LIMIT 1001 LOCK IN SHARE MODE"
+        );
+        assert_eq!(
+            added("SELECT * FROM t PROCEDURE ANALYSE()"),
+            "SELECT * FROM t LIMIT 1001 PROCEDURE ANALYSE()"
         );
         assert_eq!(
             added("SELECT * FROM t\nFOR SHARE NOWAIT;"),
@@ -606,7 +628,7 @@ mod tests {
 
     #[test]
     fn unparsable_query_passes_unchanged() {
-        let sql = "SELECT * FROM t PROCEDURE ANALYSE()";
+        let sql = "SELECT * FROM t WHERE";
         let query = limit(sql);
         assert_eq!(query.outcome, LimitOutcome::Unparsed);
         assert_eq!(query.sql, sql);

@@ -33,9 +33,17 @@
 //! command is missing before it. A block runs to the end of the text, which
 //! `DELIMITER` cuts after it.
 //!
-//! A loadable function (`CREATE FUNCTION f RETURNS STRING SONAME 'lib.so'`),
-//! which installs a library on the server, is not a stored routine: it stays
-//! refused, like a query Prisme does not understand.
+//! A loadable function (`CREATE FUNCTION f RETURNS STRING SONAME 'lib.so'`)
+//! installs a library on the server: it is a plugin, read by its header. A
+//! package of MariaDB (`CREATE PACKAGE`, `CREATE PACKAGE BODY`) holds
+//! routines: its body, up to its `END`, runs to the end of the text, as a
+//! block.
+//!
+//! The operations of `ALTER TABLE` that `sqlparser` does not read and that
+//! change the table without naming an object of its own (the partitions,
+//! `FORCE`, `ORDER BY`, `DISCARD` / `IMPORT TABLESPACE`, the periods and the
+//! system versioning of MariaDB, `ADD ... IF NOT EXISTS`) are skipped up to
+//! the next operation: any of them needs the switch of `ALTER TABLE`.
 //!
 //! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
 
@@ -43,8 +51,11 @@ use sqlparser::ast::{ObjectName, Query, TransactionAccessMode, TransactionMode};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 
+use crate::mysql::commands::{Action, Command};
+use crate::mysql::compound::Wrap;
 use crate::mysql::parser::MySqlParserDialect;
 use crate::mysql::table_options::parse_table_options;
+use crate::parse::Parsed;
 use crate::words::{
     expect_end, expect_word, expect_words, expected, parse_word, parse_words, skip_to_end, word_is,
 };
@@ -75,7 +86,7 @@ const TIME_UNITS: [&str; 20] = [
 ];
 
 /// Statement of MySQL or MariaDB that `sqlparser` does not parse.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) enum MySqlStatement {
     /// `CREATE [OR REPLACE] PROCEDURE`.
     CreateProcedure {
@@ -179,6 +190,60 @@ pub(crate) enum MySqlStatement {
     /// `XA PREPARE`, `XA COMMIT`, `XA ROLLBACK`, `XA RECOVER`. Only its verb is
     /// read: Prisme refuses it.
     Xa,
+    /// `CREATE [OR REPLACE] [TEMPORARY] SEQUENCE`, `ALTER SEQUENCE`,
+    /// `DROP [TEMPORARY] SEQUENCE` of MariaDB, with the clauses `sqlparser`
+    /// does not read.
+    Sequence {
+        /// What the statement does to the sequence.
+        action: Action,
+        /// `TEMPORARY`: a sequence of the session.
+        temporary: bool,
+        /// `OR REPLACE`: the sequence of the same name is dropped first.
+        or_replace: bool,
+    },
+    /// `CREATE [OR REPLACE] ... VIEW` or `ALTER ... VIEW` with the clauses
+    /// `sqlparser` does not read (`ALGORITHM`, `SQL SECURITY`,
+    /// `IF NOT EXISTS`).
+    CreateView,
+    /// `CREATE [OR REPLACE] {DATABASE | SCHEMA}` with the options `sqlparser`
+    /// does not read.
+    CreateDatabase {
+        /// `OR REPLACE` (MariaDB): the database of the same name is dropped
+        /// first, with its tables.
+        or_replace: bool,
+    },
+    /// `ALTER {FUNCTION | PROCEDURE} name characteristic ...`.
+    AlterRoutine {
+        /// A procedure, else a function.
+        procedure: bool,
+    },
+    /// `CREATE [OR REPLACE] PACKAGE [BODY]`, `DROP PACKAGE [BODY]` (MariaDB):
+    /// routines declared or defined together.
+    Package {
+        /// What the statement does to the package.
+        action: Action,
+    },
+    /// `DELETE HISTORY FROM t ...` (MariaDB): the past rows of a
+    /// system-versioned table.
+    DeleteHistory {
+        /// The table.
+        table: ObjectName,
+    },
+    /// A command recognised by its first words (`mysql/commands.rs`).
+    Command(Command),
+    /// A statement that runs another (`mysql/compound.rs`).
+    Wrapped {
+        /// The statement it runs.
+        statement: Box<Parsed>,
+        /// How it runs it.
+        wrap: Wrap,
+    },
+    /// A compound statement of MariaDB outside a stored program
+    /// (`mysql/compound.rs`).
+    Compound {
+        /// The statements it holds, at any depth.
+        statements: Vec<Parsed>,
+    },
 }
 
 /// Parses a routine, an event or a change of the options of a database at
@@ -209,7 +274,8 @@ pub(crate) fn parse_alter_table(
         .try_parse(|parser| {
             expect_word(parser, "ALTER")?;
             // `ALTER ONLINE TABLE` (MariaDB), `ALTER IGNORE TABLE` (MariaDB, MySQL 5).
-            let _ = parse_word(parser, "ONLINE") || parse_word(parser, "IGNORE");
+            parse_word(parser, "ONLINE");
+            parse_word(parser, "IGNORE");
             expect_word(parser, "TABLE")
         })
         .ok()?;
@@ -374,6 +440,19 @@ pub(crate) fn parse_administration(
     Some(skip_to_end(parser).map(|_| statement))
 }
 
+/// Recognises `SET PASSWORD` at the position of the parser, up to its end,
+/// before `sqlparser`, which reads `SET PASSWORD = 'x'` as a variable of
+/// the session: the password of the account changes on the server. `None`
+/// (nothing consumed) for another statement.
+pub(crate) fn parse_set_password(
+    parser: &mut Parser,
+) -> Option<Result<MySqlStatement, ParserError>> {
+    if !(word_is(parser, 0, "SET") && word_is(parser, 1, "PASSWORD")) {
+        return None;
+    }
+    Some(skip_to_end(parser).map(|_| MySqlStatement::AlterAccount))
+}
+
 /// Recognises `SET PERSIST`, `SET PERSIST_ONLY` or `RESET PERSIST` at the
 /// position of the parser, up to its end. Called after `sqlparser` failed:
 /// `None` (nothing consumed) if the statement is none of them.
@@ -469,7 +548,7 @@ pub(crate) fn parse_select_into(
 }
 
 /// Takes the tokens of the statement, up to its `;` outside parentheses.
-fn statement_tokens(parser: &mut Parser) -> Vec<TokenWithSpan> {
+pub(crate) fn statement_tokens(parser: &mut Parser) -> Vec<TokenWithSpan> {
     let mut depth = 0usize;
     let mut tokens = Vec::new();
     loop {
@@ -586,6 +665,11 @@ fn operation(parser: &mut Parser, dialect: Dialect) -> Result<(), ParserError> {
     if index_operation(parser)? || parse_table_options(parser, dialect, false)? {
         return Ok(());
     }
+    if skipped_operation(parser, SKIPPED_OPERATIONS)
+        || (dialect == Dialect::MariaDb && skipped_operation(parser, MARIADB_OPERATIONS))
+    {
+        return skip_operation(parser);
+    }
     match parser.try_parse(|parser| parser.parse_alter_table_operation()) {
         Ok(_) => Ok(()),
         Err(error) => {
@@ -595,6 +679,73 @@ fn operation(parser: &mut Parser, dialect: Dialect) -> Result<(), ParserError> {
                 Err(error)
             }
         }
+    }
+}
+
+/// First words of the operations of `ALTER TABLE` that `sqlparser` does not
+/// read, skipped: they change the table, and name no object of their own.
+const SKIPPED_OPERATIONS: &[&[&str]] = &[
+    &["FORCE"],
+    &["ORDER", "BY"],
+    &["DISCARD", "TABLESPACE"],
+    &["IMPORT", "TABLESPACE"],
+    &["DISCARD", "PARTITION"],
+    &["IMPORT", "PARTITION"],
+    &["ADD", "PARTITION"],
+    &["DROP", "PARTITION"],
+    &["TRUNCATE", "PARTITION"],
+    &["COALESCE", "PARTITION"],
+    &["REORGANIZE", "PARTITION"],
+    &["EXCHANGE", "PARTITION"],
+    &["ANALYZE", "PARTITION"],
+    &["CHECK", "PARTITION"],
+    &["OPTIMIZE", "PARTITION"],
+    &["REBUILD", "PARTITION"],
+    &["REPAIR", "PARTITION"],
+    &["REMOVE", "PARTITIONING"],
+    &["PARTITION", "BY"],
+];
+
+/// The operations of `SKIPPED_OPERATIONS` that only MariaDB knows: its
+/// periods, its system versioning, the conversions between a table and a
+/// partition (MariaDB 10.7) and `ADD ... IF NOT EXISTS`.
+const MARIADB_OPERATIONS: &[&[&str]] = &[
+    &["CONVERT", "PARTITION"],
+    &["CONVERT", "TABLE"],
+    &["ADD", "PERIOD"],
+    &["DROP", "PERIOD"],
+    &["ADD", "SYSTEM", "VERSIONING"],
+    &["DROP", "SYSTEM", "VERSIONING"],
+    &["ADD", "COLUMN", "IF"],
+    &["ADD", "IF"],
+    &["ADD", "INDEX", "IF"],
+    &["ADD", "KEY", "IF"],
+];
+
+/// Does one of the `operations` start at the position of the parser?
+fn skipped_operation(parser: &Parser, operations: &[&[&str]]) -> bool {
+    operations.iter().any(|words| {
+        words
+            .iter()
+            .enumerate()
+            .all(|(n, word)| word_is(parser, n, word))
+    })
+}
+
+/// Skips an operation of `ALTER TABLE` up to the next one (a `,` outside
+/// parentheses) or the end of the statement.
+fn skip_operation(parser: &mut Parser) -> Result<(), ParserError> {
+    let mut depth = 0usize;
+    loop {
+        match parser.peek_token_ref().token {
+            Token::EOF => return Ok(()),
+            Token::SemiColon | Token::Comma if depth == 0 => return Ok(()),
+            Token::LParen => depth += 1,
+            Token::RParen if depth == 0 => return expected(parser, "end of statement"),
+            Token::RParen => depth -= 1,
+            _ => {}
+        }
+        parser.advance_token();
     }
 }
 
@@ -636,9 +787,9 @@ fn index_operation(parser: &mut Parser) -> Result<bool, ParserError> {
 
 /// Beginning of a routine or an event, up to its object.
 enum Header {
-    /// `CREATE [OR REPLACE] [DEFINER = ...] [AGGREGATE] {PROCEDURE | FUNCTION | EVENT | TRIGGER}`.
+    /// `CREATE [OR REPLACE] [DEFINER = ...] [AGGREGATE] {PROCEDURE | FUNCTION | EVENT | TRIGGER | PACKAGE [BODY]}`.
     Create {
-        /// `PROCEDURE`, `FUNCTION`, `EVENT` or `TRIGGER`.
+        /// `PROCEDURE`, `FUNCTION`, `EVENT`, `TRIGGER` or `PACKAGE`.
         kind: &'static str,
         /// `AGGREGATE` written (MariaDB, functions only).
         aggregate: bool,
@@ -651,19 +802,22 @@ enum Header {
     AlterDatabase,
 }
 
-/// Header of a routine, an event or a trigger; fails on another statement
-/// (`DEFINER` also precedes `VIEW`), left to `sqlparser`.
+/// Header of a routine, an event, a trigger or a package; fails on another
+/// statement (`DEFINER` also precedes `VIEW`), left to `sqlparser`.
 fn header(parser: &mut Parser) -> Result<Header, ParserError> {
     if parse_word(parser, "CREATE") {
         parse_words(parser, &["OR", "REPLACE"]);
         optional_definer(parser)?;
         let aggregate = parse_word(parser, "AGGREGATE");
-        let Some(kind) = ["PROCEDURE", "FUNCTION", "EVENT", "TRIGGER"]
+        let Some(kind) = ["PROCEDURE", "FUNCTION", "EVENT", "TRIGGER", "PACKAGE"]
             .into_iter()
             .find(|kind| parse_word(parser, kind))
         else {
-            return expected(parser, "PROCEDURE, FUNCTION, EVENT or TRIGGER");
+            return expected(parser, "PROCEDURE, FUNCTION, EVENT, TRIGGER or PACKAGE");
         };
+        if kind == "PACKAGE" {
+            parse_word(parser, "BODY");
+        }
         Ok(Header::Create { kind, aggregate })
     } else if parse_word(parser, "ALTER") {
         if parse_word(parser, "DATABASE") || parse_word(parser, "SCHEMA") {
@@ -700,6 +854,17 @@ fn created(
     parse_words(parser, &["IF", "NOT", "EXISTS"]);
     let name = parser.parse_object_name(false)?;
     match kind {
+        // `RETURNS {STRING | INTEGER | REAL | DECIMAL} SONAME 'library'`.
+        "FUNCTION" if word_is(parser, 0, "RETURNS") && word_is(parser, 2, "SONAME") => {
+            skip_to_end(parser)?;
+            Ok(MySqlStatement::Command(Command::Plugins))
+        }
+        "PACKAGE" => {
+            package_body(parser)?;
+            Ok(MySqlStatement::Package {
+                action: Action::Create,
+            })
+        }
         "PROCEDURE" => {
             parameters(parser)?;
             characteristics(parser)?;
@@ -731,17 +896,23 @@ fn created(
 }
 
 /// Event of a trigger, after its name: `{BEFORE | AFTER}
-/// {INSERT | UPDATE | DELETE} ON table FOR EACH ROW
-/// [{FOLLOWS | PRECEDES} trigger]`.
+/// {INSERT | UPDATE | DELETE} [OR ...] ON table FOR EACH ROW
+/// [{FOLLOWS | PRECEDES} trigger]`; several events joined by `OR` in
+/// MariaDB 12.
 fn trigger_event(parser: &mut Parser) -> Result<(), ParserError> {
     if !(parse_word(parser, "BEFORE") || parse_word(parser, "AFTER")) {
         return expected(parser, "BEFORE or AFTER");
     }
-    if !["INSERT", "UPDATE", "DELETE"]
-        .into_iter()
-        .any(|event| parse_word(parser, event))
-    {
-        return expected(parser, "INSERT, UPDATE or DELETE");
+    loop {
+        if !["INSERT", "UPDATE", "DELETE"]
+            .into_iter()
+            .any(|event| parse_word(parser, event))
+        {
+            return expected(parser, "INSERT, UPDATE or DELETE");
+        }
+        if !parse_word(parser, "OR") {
+            break;
+        }
     }
     expect_word(parser, "ON")?;
     parser.parse_object_name(false)?;
@@ -989,6 +1160,31 @@ fn event_options(parser: &mut Parser) -> usize {
     }
 }
 
+/// Body of a package, after its name: declarations or definitions of
+/// routines, each followed by its `;`, up to the `END [name]` that closes
+/// the text.
+fn package_body(parser: &mut Parser) -> Result<(), ParserError> {
+    let mut last = Vec::new();
+    while parser.peek_token_ref().token != Token::EOF {
+        let token = parser.next_token();
+        if token.token != Token::SemiColon {
+            last.push(token);
+            if last.len() > 2 {
+                last.remove(0);
+            }
+        }
+    }
+    let is_end = |token: &TokenWithSpan| matches!(&token.token, Token::Word(word) if word.quote_style.is_none() && word.value.eq_ignore_ascii_case("END"));
+    if last.last().is_some_and(is_end) || last.first().is_some_and(is_end) {
+        Ok(())
+    } else {
+        expected(
+            parser,
+            "END at the end of the package (a DELIMITER command keeps the ; of the body)",
+        )
+    }
+}
+
 /// Body of a routine or an event: a statement, up to its `;`, or a block
 /// `[label:] BEGIN ... END [label]`, up to the end of the text.
 fn body(parser: &mut Parser) -> Result<(), ParserError> {
@@ -1080,7 +1276,18 @@ mod tests {
             | MySqlStatement::DropServer
             | MySqlStatement::PersistSetting
             | MySqlStatement::SelectInto { .. }
-            | MySqlStatement::Xa => panic!("a statement without a name: {statement:?}"),
+            | MySqlStatement::Xa
+            | MySqlStatement::DeleteHistory { .. }
+            | MySqlStatement::Sequence { .. }
+            | MySqlStatement::CreateView
+            | MySqlStatement::CreateDatabase { .. }
+            | MySqlStatement::AlterRoutine { .. }
+            | MySqlStatement::Package { .. }
+            | MySqlStatement::Command(_)
+            | MySqlStatement::Wrapped { .. }
+            | MySqlStatement::Compound { .. } => {
+                panic!("a statement without a name: {statement:?}")
+            }
         }
     }
 
@@ -1256,7 +1463,6 @@ mod tests {
         assert!(error_of("CREATE PROCEDURE p() BEGIN SELECT 1").contains("DELIMITER"));
         assert!(error_of("CREATE PROCEDURE p() l: BEGIN SELECT 1; END x").contains("DELIMITER"));
         error_of("CREATE PROCEDURE p()");
-        error_of("CREATE FUNCTION f RETURNS STRING SONAME 'udf.so'");
         error_of("CREATE AGGREGATE PROCEDURE p() SELECT 1");
         error_of("CREATE FUNCTION f(x INT) SELECT 1");
         error_of("CREATE PROCEDURE p() SQL SECURITY NOBODY SELECT 1");

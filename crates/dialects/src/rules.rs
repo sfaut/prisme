@@ -49,10 +49,15 @@ pub(crate) trait DialectRules: Sync {
         Some(Vec::new())
     }
 
-    /// What the statement needs in the dialect, `None` when the rules
-    /// shared by the dialects apply, as by default; `temporary` tells the
+    /// What the statement needs in `dialect`, `None` when the rules shared
+    /// by the dialects apply, as by default; `temporary` tells the
     /// temporary tables of the connection.
-    fn need(&self, _statement: &Parsed, _temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+    fn need(
+        &self,
+        _statement: &Parsed,
+        _dialect: Dialect,
+        _temporary: &dyn Fn(&TableName) -> bool,
+    ) -> Option<Need> {
         None
     }
 }

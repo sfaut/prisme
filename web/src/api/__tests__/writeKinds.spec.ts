@@ -10,9 +10,9 @@ describe('kinds of write', () => {
   })
 
   it('tells in the tooltip what else a kind allows', () => {
-    expect(writeKindTooltip('alter_table')).toEqual({
-      title: 'ALTER TABLE',
-      description: 'Aussi CREATE INDEX et DROP INDEX',
+    expect(writeKindTooltip('create_view')).toEqual({
+      title: 'CREATE [OR REPLACE] VIEW',
+      description: 'Aussi ALTER VIEW',
     })
     expect(writeKindTooltip('drop_view')).toEqual({ title: 'DROP VIEW', description: undefined })
     expect(writeKindTooltip('rename_temporary_table').title).toBe(
@@ -24,8 +24,8 @@ describe('kinds of write', () => {
     expect(writeKindTooltip('drop_view', ['mysql', 'mariadb', 'sqlite']).description).toBe(
       'Pour MySQL, MariaDB et SQLite',
     )
-    expect(writeKindTooltip('alter_table', ['mysql', 'mariadb']).description).toBe(
-      'Aussi CREATE INDEX et DROP INDEX\nPour MySQL et MariaDB',
+    expect(writeKindTooltip('create_view', ['mysql', 'mariadb']).description).toBe(
+      'Aussi ALTER VIEW\nPour MySQL et MariaDB',
     )
     expect(writeKindTooltip('attach', ['sqlite']).description?.split('\n')[1]).toBe('Pour SQLite')
   })

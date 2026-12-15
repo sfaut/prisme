@@ -40,7 +40,6 @@ pub(crate) static SQLITE: DialectSpec = DialectSpec {
     values_take_limit: false,
     temporary_schema: Some("temp"),
     attaches: true,
-    analyze_maintains: true,
     schemas: false,
     databases_are_schemas: false,
     fixed_options: true,

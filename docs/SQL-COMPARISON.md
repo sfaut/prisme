@@ -494,6 +494,39 @@ Measured on 2026-12-15 through `mysql_async` 0.37.1, without a handler of local 
 
 `SELECT ... INTO OUTFILE 'file'` and `INTO DUMPFILE 'file'` write a new file of the server, with the privilege `FILE`, in the folder `secure_file_priv` names when it is not empty; `INTO @v` sets variables of the session. One `INTO` per query, before the `FROM`, before a locking clause (deprecated) or at the end of the query, after it ([SELECT ... INTO](https://dev.mysql.com/doc/refman/8.4/en/select-into.html), read on 2026-12-15).
 
+### 3.23 Commands of MySQL and MariaDB
+
+Measured on 2026-12-15 on MySQL 8.0.11 and 26.10.0, and MariaDB 10.6.3 and 13.0.2 (`mysql-oldest`, `mysql-latest`, `mariadb-oldest`, `mariadb-latest` of `compose.yaml`). The topics of `HELP 'contents'` (700 lines on MySQL 26.10.0, 839 on MariaDB 13.0.2) give the commands; each has one form or more, with its clauses and options, in `tests/fixtures/mysql/commands.sql` (412 forms) and `tests/fixtures/mariadb/commands.sql` (450 run, 444 kept). Each form ran as an account without privileges: the server reports a syntax error (1064) before it checks a privilege, so 1064 tells a form it does not know, and any other error one it reads.
+
+| Server | Syntax errors | Forms refused |
+|---|---|---|
+| MySQL 26.10.0 | 5 of 412 | the forms it removed: `FLUSH HOSTS`, `RESET MASTER`, `CHANGE MASTER TO`, `START SLAVE`, `STOP SLAVE` |
+| MySQL 8.0.11 | 43 of 412 | the forms of later versions: `TABLE`, `VALUES ROW(...)`, `LATERAL`, `EXCEPT` and `INTERSECT`, `INSERT ... AS n ON DUPLICATE KEY UPDATE`, `EXPLAIN ANALYZE`, `CREATE ... IF NOT EXISTS` of routines and triggers, an index on an expression, `CHECK ... NOT ENFORCED`, undo tablespaces, `CLONE INSTANCE`, `ALTER INSTANCE RELOAD TLS`, the words `REPLICA` and `SOURCE` of the replication, `RANDOM PASSWORD`, `ATTRIBUTE`, `REVOKE IF EXISTS` |
+| MariaDB 13.0.2 | 11 of 450 | `FLUSH DES_KEY_FILE`, the tablespaces and log file groups (InnoDB and NDB), `CHANGE REPLICATION SOURCE`; and, refused by 10.6.3 too, so dropped from the corpus: `SHOW LOCALES`, `SHOW QUERY_RESPONSE_TIME` (plugins not loaded), `ALTER` and `DROP TABLESPACE`, a labelled `LOOP` outside a block, `CHANGE REPLICATION SOURCE` |
+| MariaDB 10.6.3 | 16 of 450 | the packages outside `sql_mode = ORACLE` (`CREATE`, `DROP PACKAGE`, `GRANT ... ON PACKAGE`), `SHOW ANALYZE`, `SHOW EXPLAIN FORMAT=JSON`, `SHOW WSREP_*`, `EXPLAIN FOR CONNECTION` |
+
+A form refused by both versions of an engine left its corpus; each one left is read by one version at least. Prisme parses every form of both corpora into one statement (`crates/dialects/src/mysql.rs`, test `parses_every_command_measured_on_the_servers`), and gives each one the switch of what it does (`crates/dialects/src/mysql/classify.rs`):
+
+| Statements | Need |
+|---|---|
+| `SHOW`, `HELP`, `DESCRIBE t col`, `EXPLAIN FOR CONNECTION`, `CHECKSUM TABLE`, `CHECK VIEW`, `HANDLER ... READ`, `EXECUTE`, `NEXT VALUE FOR` | read |
+| `SET CHARACTER SET`, `SET ROLE`, `SET RESOURCE GROUP g`, `DO`, `LOCK` / `UNLOCK TABLES`, `HANDLER ... OPEN` / `CLOSE`, `DEALLOCATE PREPARE`, `PREPARE` of a read | setting of the session |
+| `PREPARE s FROM 'text'`, `EXECUTE IMMEDIATE 'text'`, `ANALYZE statement`, `SET STATEMENT ... FOR statement` | what the statement held needs |
+| a compound statement of MariaDB (`BEGIN NOT ATOMIC`, `IF`, `CASE`, `WHILE`, `REPEAT`, `LOOP`, `FOR`) | what its statements need, a handler's included |
+| `DELETE` / `UPDATE ... FOR PORTION OF` | its own switch and **INSERT**, for the parts of the rows outside the portion ([application-time periods](https://mariadb.com/docs/server/reference/sql-structure/temporal-tables/application-time-periods), read on 2026-12-15) |
+| `ANALYZE`, `OPTIMIZE`, `REPAIR`, `CHECK TABLE`, `FLUSH`, `CACHE INDEX`, `LOAD INDEX`, `RESET QUERY CACHE` | **Maintenance** |
+| `INSTALL` / `UNINSTALL PLUGIN`, `SONAME`, `COMPONENT`, `CREATE FUNCTION ... SONAME` | **Extensions** |
+| `CHANGE REPLICATION SOURCE`, `CHANGE MASTER`, `START` / `STOP REPLICA`, `RESET REPLICA` | **ALTER** of the replication |
+| `RESET REPLICA ALL`, `PURGE BINARY LOGS`, `RESET MASTER`, `RESET BINARY LOGS AND GTIDS` | **DROP** of the replication |
+| `KILL` | **KILL** (sessions) |
+| `SHUTDOWN`, `RESTART`, `ALTER INSTANCE`, `CLONE INSTANCE`, `LOCK` / `UNLOCK INSTANCE`, `BACKUP STAGE`, `BACKUP LOCK` | **SHUTDOWN** (server) |
+| `CLONE LOCAL DATA DIRECTORY` | **Écriture de fichiers** |
+| resource groups, `RESET PERSIST`, `SET GLOBAL` | **GLOBAL** |
+| sequences of MariaDB, spatial reference systems of MySQL; `IMPORT TABLE` | switches of the tables; **CREATE TABLE** |
+| packages of MariaDB | switches of the functions and of the procedures |
+| `SET PASSWORD` | **ALTER** of the roles |
+| `BINLOG 'event'`, which replays any write; `PREPARE` / `EXECUTE IMMEDIATE` of a text computed; `LOAD DATA LOCAL` (section 3.22) | refused |
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |

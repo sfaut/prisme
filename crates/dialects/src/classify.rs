@@ -229,13 +229,21 @@ pub enum WriteKind {
     /// folders, extensions, secrets (`duckdb/pragmas.rs`).
     SecuritySettings,
     /// Changing the settings of the server for every session: `ALTER SYSTEM`
-    /// of PostgreSQL.
+    /// of PostgreSQL, `SET GLOBAL` and `SET PERSIST` of MySQL and MariaDB,
+    /// their resource groups.
     ServerSettings,
+    /// Ending the queries or the sessions of the server: `KILL` of MySQL and
+    /// MariaDB.
+    Sessions,
+    /// Stopping, restarting, cloning or locking the server for a backup:
+    /// `SHUTDOWN`, `RESTART`, `ALTER INSTANCE`, `CLONE INSTANCE`,
+    /// `LOCK INSTANCE FOR BACKUP`, `BACKUP STAGE` of MySQL and MariaDB.
+    ServerControl,
 }
 
 impl WriteKind {
     /// Every kind, in the order of the settings.
-    pub const ALL: [Self; 48] = [
+    pub const ALL: [Self; 50] = [
         Self::Insert,
         Self::Update,
         Self::Delete,
@@ -284,6 +292,8 @@ impl WriteKind {
         Self::PersistentSecrets,
         Self::SecuritySettings,
         Self::ServerSettings,
+        Self::Sessions,
+        Self::ServerControl,
     ];
 
     /// Name of the kind, as serialized (`create_table`).
@@ -337,6 +347,8 @@ impl WriteKind {
             Self::PersistentSecrets => "persistent_secrets",
             Self::SecuritySettings => "security_settings",
             Self::ServerSettings => "server_settings",
+            Self::Sessions => "sessions",
+            Self::ServerControl => "server_control",
         }
     }
 
@@ -453,6 +465,16 @@ impl Needs {
             None => StatementKind::Read,
         }
     }
+
+    /// What the statements added need together.
+    pub(crate) fn need(self) -> Need {
+        match self.transaction {
+            _ if !self.kinds.is_empty() => Need::Write(self.kinds.into_iter().collect()),
+            Some(read_write) => Need::Transaction { read_write },
+            None if self.setting => Need::Setting,
+            None => Need::Read,
+        }
+    }
 }
 
 /// What one statement needs to run.
@@ -478,7 +500,7 @@ pub(crate) enum Need {
 /// What a statement needs in the dialect; `temporary` tells the temporary
 /// tables of the connection.
 fn need(statement: &Parsed, dialect: Dialect, temporary: &dyn Fn(&TableName) -> bool) -> Need {
-    if let Some(need) = dialect.spec().rules.need(statement, temporary) {
+    if let Some(need) = dialect.spec().rules.need(statement, dialect, temporary) {
         return need;
     }
     shared_need(statement, dialect, temporary)
@@ -770,7 +792,8 @@ fn write_kinds(
         Statement::AttachDatabase {
             database_file_name, ..
         } if spec.attaches && attachable(database_file_name) => vec![Attach],
-        Statement::Analyze(_) if spec.analyze_maintains => vec![Maintenance],
+        // The statistics of a table, kept by the engine.
+        Statement::Analyze(_) => vec![Maintenance],
         Statement::AlterTable(alter) => vec![on(
             all_temporary([&alter.name], temporary),
             AlterTable,
@@ -910,7 +933,7 @@ pub fn session_setting_refusal(sql: &str, dialect: Dialect) -> Option<SettingRef
             Parsed::MySql(MySqlStatement::SetTransaction { .. }) => continue,
             _ => {}
         }
-        if let Some(need) = dialect.spec().rules.need(statement, &|_| false) {
+        if let Some(need) = dialect.spec().rules.need(statement, dialect, &|_| false) {
             match need {
                 Need::Setting => continue,
                 _ => return Some(SettingRefusal::NotASetting),
@@ -1523,10 +1546,7 @@ mod tests {
 
     #[test]
     fn unparsable() {
-        assert_eq!(
-            kind("SELECT * FROM t PROCEDURE ANALYSE()"),
-            StatementKind::Unparsed
-        );
+        assert_eq!(kind("SELECT * FROM t WHERE"), StatementKind::Unparsed);
     }
 
     /// Nature of a query of SQLite, without a known temporary table.

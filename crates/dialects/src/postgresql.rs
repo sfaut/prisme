@@ -48,7 +48,6 @@ pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
     values_take_limit: true,
     temporary_schema: Some("pg_temp"),
     attaches: false,
-    analyze_maintains: true,
     schemas: true,
     databases_are_schemas: false,
     fixed_options: true,
@@ -83,7 +82,12 @@ impl DialectRules for PostgresqlRules {
         tokens::rewrite(tokens)
     }
 
-    fn need(&self, statement: &Parsed, temporary: &dyn Fn(&TableName) -> bool) -> Option<Need> {
+    fn need(
+        &self,
+        statement: &Parsed,
+        _dialect: Dialect,
+        temporary: &dyn Fn(&TableName) -> bool,
+    ) -> Option<Need> {
         classify::need(statement, temporary)
     }
 

@@ -479,12 +479,13 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
             kinds: vec![WriteKind::DropSchema]
         })
     );
+    // A statement that replays any write is refused.
     assert_eq!(
-        refusal("KILL 12", Some(&WriteKind::ALL)),
+        refusal("BINLOG 'abc'", Some(&WriteKind::ALL)),
         Some(ErrorDetail::WriteForbidden)
     );
     assert_eq!(
-        refusal("SELECT * FROM t PROCEDURE ANALYSE()", Some(&WriteKind::ALL)),
+        refusal("SELECT * FROM t WHERE", Some(&WriteKind::ALL)),
         Some(ErrorDetail::UnparsedQueryRefused)
     );
 }
