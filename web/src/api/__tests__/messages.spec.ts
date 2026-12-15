@@ -18,7 +18,7 @@ describe('messages of the errors', () => {
       describeError({ code: 'field_length', field: 'name', min: 0, max: 100, length: 120 }),
     ).toBe('Nom : 100 caractères au plus, 120 reçus.')
     expect(describeError({ code: 'unknown_url_scheme', scheme: 'https' })).toBe(
-      'Aucun moteur ne lit les URL « https:// » : PostgreSQL lit postgresql:// et postgres://, MySQL et MariaDB mysql:// et mariadb://.',
+      'Aucun moteur ne lit les URL « https:// » : PostgreSQL lit postgresql://, MySQL et MariaDB mysql:// et mariadb://.',
     )
     expect(describeError({ code: 'database_change_in_transaction' })).toBe(
       'Changement de base refusé : une transaction est ouverte. La valider ou l’annuler d’abord.',

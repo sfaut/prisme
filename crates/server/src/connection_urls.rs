@@ -117,7 +117,7 @@ mod tests {
 
     #[tokio::test]
     async fn gives_the_fields_of_a_url() {
-        let url = "postgres://app:s%3Acret@db.example/shop?sslmode=require&options=-c";
+        let url = "postgresql://app:s%3Acret@db.example/shop?sslmode=require&options=-c";
         assert_eq!(
             send(&json!({ "url": url })).await,
             (

@@ -112,6 +112,7 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 45. **A statement without rows** (step 4, 2026-12-15) is read to its end by `execute`, so that its error is that of `execute`, as for the other engines (contract suite, read-only session). `COPY ... FROM STDIN` is refused by the connector (`CopyFail`): the data of a `COPY` come from a file of the server only.
 46. **Built-in extension** (step 4, 2026-12-15): PL/pgSQL, which the server creates in every database (`initdb` puts it in `template1`); every other extension is in the files of the server.
 47. **CTE of a result** (step 4, 2026-12-15): not written for PostgreSQL until its literals are measured (step 6), `X'…'` being a bit string there: `FlavorSpec.cte` is `null` for it, and the menus offer the dialects whose CTE the interface writes.
+48. **Schemes of the connection URLs** (validated on 2026-12-15): `postgresql://` alone for PostgreSQL, the full name of the engine; the short `postgres://`, which libpq reads too, is refused as a scheme of no engine. `mysql://` and `mariadb://` for MySQL and MariaDB.
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 

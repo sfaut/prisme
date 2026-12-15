@@ -171,7 +171,7 @@ pub(super) fn capabilities() -> Capabilities {
         server: Some(ServerRules {
             default_port: 5432,
             name_max_bytes: Some(63),
-            url_schemes: vec!["postgresql".to_string(), "postgres".to_string()],
+            url_schemes: vec!["postgresql".to_string()],
             url_tls_parameter: "sslmode".to_string(),
             url_tls_values: UrlTlsValue::of_modes([
                 "disable",
