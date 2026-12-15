@@ -375,35 +375,83 @@ pub fn classify_with(
     let dialect = session.dialect;
     // A table of the temporary schema (`temp.t`) is a temporary table.
     let temporary = |table: &TableName| in_temporary_schema(table, dialect) || temporary(table);
-    let mut kinds = BTreeSet::new();
-    let mut setting = false;
-    let mut transaction = None;
+    let mut needs = Needs::default();
     for statement in &statements {
-        match dialect.spec().rules.function_kinds(statement) {
-            Some(functions) => kinds.extend(functions),
-            None => return StatementKind::Forbidden,
-        }
-        match nested_write_kinds(statement, dialect, &temporary) {
-            Some(nested) => kinds.extend(nested),
-            None => return StatementKind::Forbidden,
-        }
-        match need(statement, dialect, &temporary) {
-            Need::Read => {}
-            Need::Setting => setting = true,
-            Need::Transaction { read_write } => {
-                transaction = Some(read_write || transaction == Some(true));
-            }
-            Need::Write(needed) => kinds.extend(needed),
-            Need::Forbidden => return StatementKind::Forbidden,
-            Need::Xa => return StatementKind::XaTransaction,
+        match needs.add(statement, dialect, &temporary) {
+            Ok(()) => {}
+            Err(Refusal::Forbidden) => return StatementKind::Forbidden,
+            Err(Refusal::Xa) => return StatementKind::XaTransaction,
         }
     }
-    match transaction {
-        _ if !kinds.is_empty() => StatementKind::Write(kinds),
-        Some(true) => StatementKind::ReadWriteTransaction,
-        Some(false) => StatementKind::Transaction,
-        None if setting => StatementKind::Setting,
-        None => StatementKind::Read,
+    needs.kind()
+}
+
+/// What statements need together, added one after the other: the kinds of
+/// all their writes, else the control of the transaction, else a setting,
+/// else nothing.
+#[derive(Default)]
+pub(crate) struct Needs {
+    /// Kinds of the writes.
+    kinds: BTreeSet<WriteKind>,
+    /// Does a statement set the session?
+    setting: bool,
+    /// Does a statement control the transaction, and can one lift the
+    /// read-only mode of the session?
+    transaction: Option<bool>,
+}
+
+/// Why statements cannot run.
+pub(crate) enum Refusal {
+    /// One of them is a write that no switch allows.
+    Forbidden,
+    /// One of them is a statement of an XA transaction.
+    Xa,
+}
+
+impl Needs {
+    /// Adds what `statement` needs in the dialect, with the writes nested in
+    /// it and the roles of the functions it calls; `temporary` tells the
+    /// temporary tables of the connection.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the statement cannot run.
+    pub(crate) fn add(
+        &mut self,
+        statement: &Parsed,
+        dialect: Dialect,
+        temporary: &dyn Fn(&TableName) -> bool,
+    ) -> Result<(), Refusal> {
+        let functions = dialect
+            .spec()
+            .rules
+            .function_kinds(statement)
+            .ok_or(Refusal::Forbidden)?;
+        self.kinds.extend(functions);
+        let nested = nested_write_kinds(statement, dialect, temporary).ok_or(Refusal::Forbidden)?;
+        self.kinds.extend(nested);
+        match need(statement, dialect, temporary) {
+            Need::Read => {}
+            Need::Setting => self.setting = true,
+            Need::Transaction { read_write } => {
+                self.transaction = Some(read_write || self.transaction == Some(true));
+            }
+            Need::Write(needed) => self.kinds.extend(needed),
+            Need::Forbidden => return Err(Refusal::Forbidden),
+            Need::Xa => return Err(Refusal::Xa),
+        }
+        Ok(())
+    }
+
+    /// Kind of the statements added.
+    fn kind(self) -> StatementKind {
+        match self.transaction {
+            _ if !self.kinds.is_empty() => StatementKind::Write(self.kinds),
+            Some(true) => StatementKind::ReadWriteTransaction,
+            Some(false) => StatementKind::Transaction,
+            None if self.setting => StatementKind::Setting,
+            None => StatementKind::Read,
+        }
     }
 }
 
