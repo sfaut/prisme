@@ -19,7 +19,9 @@ use sqlparser::ast::{Insert, SqliteOnConflict, Statement};
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;
 
-use crate::words::{expect_end, expect_word, expected, parse_word, parse_words, word_is};
+use crate::words::{
+    expect_end, expect_word, expected, parse_word, parse_words, skip_parentheses, word_is,
+};
 
 /// Statement of SQLite that `sqlparser` does not parse.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -121,17 +123,7 @@ fn virtual_table(parser: &mut Parser) -> Result<Statement, ParserError> {
     let name = parser.parse_object_name(false)?;
     expect_word(parser, "USING")?;
     let module_name = parser.parse_identifier()?;
-    if parser.consume_token(&Token::LParen) {
-        let mut depth = 1_usize;
-        while depth > 0 {
-            match parser.next_token().token {
-                Token::LParen => depth += 1,
-                Token::RParen => depth -= 1,
-                Token::EOF | Token::SemiColon => return expected(parser, "`)`"),
-                _ => {}
-            }
-        }
-    }
+    skip_parentheses(parser)?;
     Ok(Statement::CreateVirtualTable {
         name,
         if_not_exists,
