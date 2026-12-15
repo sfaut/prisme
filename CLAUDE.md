@@ -39,7 +39,6 @@ This file is short. Detailed decisions are in `docs/`:
 - **The repository is in English**: code, comments, documents, commit messages, GitHub tickets and comments, logs, command-line messages and messages sent by the server.
 - **The interface stays in French for now**: labels and messages written by the interface itself. It will become multilingual later (see `docs/QUESTIONS.md`).
 - **Conversations with the maintainer are in French.**
-- **No comparison with PHP**: documents and comments describe Prisme and its stack in their own terms, without PHP equivalents.
 - **Files are impersonal**: documents and comments state the decisions directly, without saying who took or requested them.
 
 ## Stack (decided)
