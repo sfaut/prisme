@@ -29,6 +29,7 @@ mod offsets;
 mod parse;
 mod postgresql;
 pub mod qualified;
+mod rewriting;
 mod rules;
 pub mod sqlite;
 pub mod syntax;
