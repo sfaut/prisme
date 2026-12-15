@@ -113,6 +113,9 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 46. **Built-in extension** (step 4, 2026-12-15): PL/pgSQL, which the server creates in every database (`initdb` puts it in `template1`); every other extension is in the files of the server.
 47. **CTE of a result** (step 4, 2026-12-15): not written for PostgreSQL until its literals are measured (step 6), `X'…'` being a bit string there: `FlavorSpec.cte` is `null` for it, and the menus offer the dialects whose CTE the interface writes.
 48. **Schemes of the connection URLs** (validated on 2026-12-15): `postgresql://` alone for PostgreSQL, the full name of the engine; the short `postgres://`, which libpq reads too, is refused as a scheme of no engine. `mysql://` and `mariadb://` for MySQL and MariaDB.
+49. **No underline of an error** (2026-12-16): the editor does not underline the position of an error; `EngineAnswer::position` is not shown.
+50. **Kinds of objects of the v1** (2026-12-16, decision 18): the roles and tablespaces of the server; the extensions and event triggers of a database; in a schema, the tables (partitioned, foreign), their partitions under their table alone (the folder "Tables" counts the tables of the first level), the views (materialized), the functions (aggregates, window functions), the procedures, the sequences and the types. The folders of a level come after its children (databases, schemas), as "Fichiers" for DuckDB. An event trigger shows for the engines that have them. The other kinds wait for a later version (`docs/QUESTIONS.md`, section 3).
+51. **Failed transaction** (2026-12-16): a transaction where a statement failed (PostgreSQL, DuckDB) shows a red badge "Transaction en échec" in place of "Transaction ouverte", until its end. MySQL and MariaDB have no such state: InnoDB rolls back the failed statement, or the whole transaction on a deadlock (https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html).
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -198,7 +201,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ⬜ Form of the server family with TLS
 - ⬜ Navigator of several databases
 - ⬜ Icons of the new `ObjectKind` and `TypeFamily` variants
-- ⬜ Position of an error in the editor
+- ✅ ~~Position of an error in the editor~~: dropped on 2026-12-16 (decision 49)
 - ⬜ State of a failed transaction
 - ⬜ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index
 - ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`
