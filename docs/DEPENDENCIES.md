@@ -321,6 +321,216 @@ Sends HTTP requests to the in-memory `axum` application in the tests (`oneshot`)
 
 WebSocket client for the query session tests: connection, sending and reading messages.
 
+## npm: interface
+
+These packages reach the page: Vite bundles them into `web/dist`, embedded in the executable. The choices of the components and of the search of the data explorer are explained in `docs/V1.md`, section 3.1.
+
+### `vue`
+
+[Repository](https://github.com/vuejs/core)
+
+Framework of the interface: components in `.vue` files with `<script setup lang="ts">`, reactivity, templates.
+
+### `pinia`
+
+[Repository](https://github.com/vuejs/pinia)
+
+Stores of the state shared by the components (`web/src/stores/`): connections, catalog, console, editors.
+
+### `reka-ui`
+
+[Repository](https://github.com/unovue/reka-ui)
+
+Behaviour of the components, without any style: keyboard, focus, positioning of menus and tooltips, accessibility of menus, dialogs, select lists, tabs, toasts and the tree. The rendering is that of the components of Prisme (`web/src/components/ui/`), in Tailwind classes. Its documentation is read from <https://reka-ui.com/llms.txt> first.
+
+- **Chosen over**: PrimeVue, Naive UI and Nuxt UI (`docs/V1.md`, section 3.1, `docs/DROPPED-DEPENDENCIES.md`); its Splitter, replaced by the splitter of Prisme (`docs/QUESTIONS.md`, idea 34).
+
+### `tailwindcss`, `@tailwindcss/vite`
+
+[Repository](https://github.com/tailwindlabs/tailwindcss)
+
+Utility classes of the components, drawn from the theme (`web/src/assets/main.css`, rule 10 of `CLAUDE.md`), and the plugin that compiles them in the build of Vite.
+
+### `@lucide/vue`
+
+[Repository](https://github.com/lucide-icons/lucide)
+
+Icons of the interface, as Vue components: only the imported icons reach the bundle.
+
+- **Chosen over**: `lucide-vue-next`, the same package under its former name, which stopped at 1.0.0 (`docs/DROPPED-DEPENDENCIES.md`).
+
+### `json-p3`
+
+[Repository](https://github.com/jg-rp/json-p3)
+
+JSONPath of the search of the data explorer (`web/src/components/explorer/dataSearch.ts`), after RFC 9535, in its strict mode: its filters are an expression language, never JavaScript run.
+
+- **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/V1.md`, section 3.1).
+
+## npm: editor
+
+CodeMirror 6, in its packages: the SQL editor of the cells (`web/src/components/editor/`) and the viewers of the data explorer (`web/src/components/explorer/`).
+
+### `codemirror`
+
+[Repository](https://github.com/codemirror/basic-setup)
+
+The editor and its `basicSetup`, which `sqlSetup.ts` copies without its fold gutter (`docs/DEVELOPER.md`, section "Workarounds").
+
+### `@codemirror/state`, `@codemirror/view`
+
+[Repository](https://github.com/codemirror/view)
+
+State of a document (`EditorState`, transactions, fields such as the statements of `currentStatement.ts`) and its view (`EditorView`, decorations, theme of `editorTheme.ts`).
+
+### `@codemirror/language`, `@lezer/highlight`
+
+[Repository](https://github.com/codemirror/language)
+
+Syntax tree, indentation and highlighting of a language; the tags of `@lezer/highlight` give the colors of the theme to each kind of token.
+
+### `@codemirror/lang-sql`
+
+[Repository](https://github.com/codemirror/lang-sql)
+
+SQL language of the editor, in the dialect of the source (`sqlDialect.ts`), with the completion of the names of the catalog (`sqlCompletion.ts`).
+
+### `@codemirror/lang-json`, `@codemirror/lang-xml`
+
+[Repository](https://github.com/codemirror/lang-json)
+
+JSON and XML of the viewers of the data explorer.
+
+### `@codemirror/autocomplete`
+
+[Repository](https://github.com/codemirror/autocomplete)
+
+List of completions of the editor, and the closing of the brackets.
+
+### `@codemirror/commands`
+
+[Repository](https://github.com/codemirror/commands)
+
+Default key bindings of the editor and its history (undo, redo).
+
+### `@codemirror/search`
+
+[Repository](https://github.com/codemirror/search)
+
+Search in the editor, and the highlight of the other occurrences of the selection.
+
+### `@codemirror/lint`
+
+[Repository](https://github.com/codemirror/lint)
+
+Marks of the syntax errors that the analysis of the server finds in the text of the editor (`SqlEditor.vue`).
+
+## npm: build
+
+### `vite`, `@vitejs/plugin-vue`
+
+[Repository](https://github.com/vitejs/vite)
+
+Development server of the interface, which forwards the API to `cargo run`, and build of `web/dist`; the plugin compiles the `.vue` files.
+
+### `vite-plugin-vue-devtools`
+
+[Repository](https://github.com/vuejs/devtools)
+
+Vue DevTools in the page of the development server.
+
+### `typescript`, `vue-tsc`
+
+[Repository](https://github.com/microsoft/TypeScript)
+
+Type checking of the interface, templates of the `.vue` files included (`npm run type-check`).
+
+- **Version**: `typescript` pinned to a minor version (see "Pinned versions"), held back at 6.0 (`docs/DEVELOPER.md`, section "Held-back dependencies").
+
+### `@vue/tsconfig`, `@tsconfig/node24`, `@types/node`
+
+[Repository](https://github.com/vuejs/tsconfig)
+
+Base configurations of TypeScript: for the page (`tsconfig.app.json`) and for the files run by Node (`tsconfig.node.json`: the configuration of Vite, Vitest and ESLint), with the types of Node.
+
+- **Version**: `@types/node` held to the major version of Node (see "Pinned versions").
+
+### `npm-run-all2`
+
+[Repository](https://github.com/bcomnes/npm-run-all2)
+
+`run-p` and `run-s` of the scripts of `web/package.json`: the build checks the types while Vite builds, and `npm run lint` runs Oxlint then ESLint.
+
+## npm: tests
+
+### `vitest`
+
+[Repository](https://github.com/vitest-dev/vitest)
+
+Tests of the interface (`npm run test:unit`), configured by `web/vitest.config.ts`.
+
+### `@vue/test-utils`
+
+[Repository](https://github.com/vuejs/test-utils)
+
+Mounting of the components in the tests, with their events and their slots.
+
+### `jsdom`, `@types/jsdom`
+
+[Repository](https://github.com/jsdom/jsdom)
+
+The page of the tests: a DOM in Node, with the measures of text that CodeMirror needs added by `web/src/testSetup.ts`.
+
+## npm: lint and formatting
+
+### `eslint`
+
+[Repository](https://github.com/eslint/eslint)
+
+Lint of the interface (`npm run lint`), configured by `web/eslint.config.ts`.
+
+### `jiti`
+
+[Repository](https://github.com/unjs/jiti)
+
+Loads the configuration of ESLint, written in TypeScript (`eslint.config.ts`).
+
+### `@vue/eslint-config-typescript`
+
+[Repository](https://github.com/vuejs/eslint-config-typescript)
+
+Rules of `typescript-eslint` for the `.vue` and `.ts` files.
+
+### `eslint-plugin-vue`, `vue-eslint-parser`
+
+[Repository](https://github.com/vuejs/eslint-plugin-vue)
+
+Rules of the `.vue` files, read by their parser.
+
+- **Version**: `eslint-plugin-vue` pinned to a minor version (see "Pinned versions").
+
+### `@vitest/eslint-plugin`
+
+[Repository](https://github.com/vitest-dev/eslint-plugin-vitest)
+
+Rules of the tests (`src/**/__tests__/*`).
+
+### `oxlint`, `eslint-plugin-oxlint`
+
+[Repository](https://github.com/oxc-project/oxc)
+
+Lint written in Rust, run before ESLint (`.oxlintrc.json`); the plugin turns off in ESLint the rules that Oxlint checks.
+
+- **Version**: both pinned to the same minor version (see "Pinned versions").
+
+### `prettier`, `eslint-config-prettier`
+
+[Repository](https://github.com/prettier/prettier)
+
+Formatting of `web/src`, `bench` and `design/capture` (`npm run format`, `.prettierrc.json` at the root); the configuration turns off the rules of ESLint that Prettier makes needless.
+
+- **Version**: `prettier` pinned to an exact version (see "Pinned versions").
+
 ## Planned
 
 The crates decided for a later stage, listed until they enter a `Cargo.toml`, where they get their entry.

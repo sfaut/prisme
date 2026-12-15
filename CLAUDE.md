@@ -52,7 +52,7 @@ This file is short. Detailed decisions are in `docs/`:
 - **Delivery**: a single executable, with `web/dist` embedded by `rust-embed`. No external service at runtime. npm and Cargo dependencies are accepted for development.
 - **Tests**: the development servers of `compose.yaml` (Docker) for MySQL, MariaDB and PostgreSQL, SQLite and DuckDB in memory.
 
-Each Rust crate is presented in `docs/DEPENDENCIES.md` (role, PHP equivalent, stage, features, constraint of version). Any dependency added to a `Cargo.toml` is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
+Each Rust crate and each package of `web/package.json` is presented in `docs/DEPENDENCIES.md` (role, PHP equivalent and stage for a crate, features, constraint of version). Any dependency added to a manifest is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/DROPPED-DEPENDENCIES.md`, in the same change.
 
 ## Repository layout
 
