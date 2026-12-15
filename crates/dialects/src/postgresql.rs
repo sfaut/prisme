@@ -37,6 +37,7 @@ pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
         bracket_identifiers: false,
         delimiter_command: false,
         trigger_bodies: false,
+        routine_bodies: true,
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,

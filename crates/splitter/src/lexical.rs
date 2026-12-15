@@ -33,6 +33,10 @@ pub struct LexicalRules {
     /// Does the body of a `CREATE TRIGGER` hold statements ended by `;`, up
     /// to a `END` that follows a `;` (SQLite, as `sqlite3_complete` reads it)?
     pub trigger_bodies: bool,
+    /// Does a `BEGIN ... END` block of a `CREATE [OR REPLACE] FUNCTION` or
+    /// `PROCEDURE` hold statements ended by `;` (the body in standard SQL
+    /// of PostgreSQL 14 and later, `BEGIN ATOMIC ... END`), as psql reads it?
+    pub routine_bodies: bool,
     /// Do block comments nest, each opening inside a comment needing its own
     /// closing (DuckDB)?
     pub nested_comments: bool,
@@ -99,9 +103,131 @@ impl Body {
     }
 }
 
+/// Where a statement stands with respect to the blocks of a routine, word
+/// after word, as psql follows them (`src/fe_utils/psqlscan.l`,
+/// <https://github.com/postgres/postgres/blob/master/src/fe_utils/psqlscan.l>):
+/// in a statement that starts with `CREATE [OR REPLACE] FUNCTION` or
+/// `PROCEDURE`, a `BEGIN` outside parentheses opens a block, a `CASE`
+/// inside a block opens one too, and an `END` closes one; a separator
+/// inside a block does not end the statement.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Routine {
+    /// The words read at the start of the statement.
+    start: RoutineStart,
+    /// Parentheses open.
+    parentheses: usize,
+    /// Blocks open.
+    blocks: usize,
+}
+
+/// The words of `CREATE [OR REPLACE] FUNCTION | PROCEDURE` read so far.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+enum RoutineStart {
+    /// No word yet.
+    #[default]
+    None,
+    /// `CREATE`.
+    Create,
+    /// `CREATE OR`.
+    Or,
+    /// `CREATE OR REPLACE`.
+    Replace,
+    /// The statement creates a function or a procedure.
+    Routine,
+    /// Any other statement.
+    Other,
+}
+
+impl Routine {
+    /// State after the word `word`.
+    pub(crate) fn word(mut self, word: &str) -> Self {
+        let is = |keyword: &str| word.eq_ignore_ascii_case(keyword);
+        self.start = match self.start {
+            RoutineStart::None if is("CREATE") => RoutineStart::Create,
+            RoutineStart::Create if is("OR") => RoutineStart::Or,
+            RoutineStart::Or if is("REPLACE") => RoutineStart::Replace,
+            RoutineStart::Create | RoutineStart::Replace if is("FUNCTION") || is("PROCEDURE") => {
+                RoutineStart::Routine
+            }
+            RoutineStart::Routine => {
+                if self.parentheses == 0 {
+                    if is("BEGIN") || is("CASE") && self.blocks > 0 {
+                        self.blocks += 1;
+                    } else if is("END") {
+                        self.blocks = self.blocks.saturating_sub(1);
+                    }
+                }
+                RoutineStart::Routine
+            }
+            _ => RoutineStart::Other,
+        };
+        self
+    }
+
+    /// State after a token that is no word: a parenthesis opens or closes.
+    pub(crate) fn other(mut self, byte: u8) -> Self {
+        match byte {
+            b'(' => self.parentheses += 1,
+            b')' => self.parentheses = self.parentheses.saturating_sub(1),
+            _ => {}
+        }
+        if self.start != RoutineStart::Routine {
+            self.start = RoutineStart::Other;
+        }
+        self
+    }
+
+    /// Does a separator here stand inside a block, without ending the
+    /// statement?
+    pub(crate) fn inside(self) -> bool {
+        self.blocks > 0
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Does the separator after these words end the statement of a routine?
+    fn routine_ends_after(words: &[&str]) -> bool {
+        let state = words
+            .iter()
+            .fold(Routine::default(), |state, word| match *word {
+                "(" | ")" => state.other(word.as_bytes()[0]),
+                _ => state.word(word),
+            });
+        !state.inside()
+    }
+
+    #[test]
+    fn closes_a_routine_after_the_end_of_its_blocks() {
+        assert!(!routine_ends_after(&[
+            "CREATE",
+            "PROCEDURE",
+            "p",
+            "(",
+            ")",
+            "BEGIN",
+            "ATOMIC"
+        ]));
+        assert!(!routine_ends_after(&[
+            "create", "or", "replace", "function", "f", "BEGIN", "ATOMIC", "SELECT", "CASE", "1",
+            "END"
+        ]));
+        assert!(routine_ends_after(&[
+            "CREATE", "FUNCTION", "f", "BEGIN", "ATOMIC", "SELECT", "CASE", "1", "END", "END"
+        ]));
+        // A CASE outside a block, a BEGIN in parentheses or in another
+        // statement opens nothing.
+        assert!(routine_ends_after(&[
+            "CREATE", "FUNCTION", "f", "RETURN", "CASE", "1"
+        ]));
+        assert!(routine_ends_after(&[
+            "CREATE", "FUNCTION", "f", "(", "BEGIN", ")"
+        ]));
+        assert!(routine_ends_after(&["BEGIN"]));
+        assert!(routine_ends_after(&["CREATE", "TABLE", "begin"]));
+    }
 
     /// Does the separator after these words end the statement?
     fn ends_after(words: &[&str]) -> bool {

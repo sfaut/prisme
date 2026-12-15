@@ -28,6 +28,7 @@ const LEXICAL: LexicalRules = LexicalRules {
     bracket_identifiers: false,
     delimiter_command: true,
     trigger_bodies: false,
+    routine_bodies: false,
     nested_comments: false,
     dollar_quoted_strings: false,
     escape_strings: false,

@@ -28,8 +28,8 @@
 
 mod lexical;
 
-use lexical::Body;
 pub use lexical::LexicalRules;
+use lexical::{Body, Routine};
 
 /// Default query separator.
 const DEFAULT_DELIMITER: &str = ";";
@@ -181,6 +181,7 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
     let mut start: Option<usize> = None;
     let mut token_end = 0;
     let mut body = Body::default();
+    let mut routine = Routine::default();
     let mut i = 0;
 
     while i < bytes.len() {
@@ -217,7 +218,14 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
                 token_end = i;
                 continue;
             }
+            // So is a `;` of a block of a routine.
+            if routine.inside() {
+                i += delimiter.len();
+                token_end = i;
+                continue;
+            }
             body = Body::default();
+            routine = Routine::default();
             events.push(Event::Statement {
                 chunk_start,
                 first: start.take(),
@@ -268,18 +276,24 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
                 token_end = i;
                 body = body.other();
             }
-            byte if rules.trigger_bodies && is_word_byte(byte) => {
+            byte if (rules.trigger_bodies || rules.routine_bodies) && is_word_byte(byte) => {
                 start.get_or_insert(i);
                 let end = word_end(bytes, i);
-                body = body.word(&text[i..end]);
+                if rules.trigger_bodies {
+                    body = body.word(&text[i..end]);
+                }
+                if rules.routine_bodies {
+                    routine = routine.word(&text[i..end]);
+                }
                 i = end;
                 token_end = i;
             }
-            _ => {
+            byte => {
                 start.get_or_insert(i);
                 i += 1;
                 token_end = i;
                 body = body.other();
+                routine = routine.other(byte);
             }
         }
     }
@@ -545,6 +559,7 @@ mod tests {
         bracket_identifiers: false,
         delimiter_command: true,
         trigger_bodies: false,
+        routine_bodies: false,
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,
@@ -560,6 +575,7 @@ mod tests {
         bracket_identifiers: true,
         delimiter_command: false,
         trigger_bodies: true,
+        routine_bodies: false,
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,
@@ -575,6 +591,7 @@ mod tests {
         bracket_identifiers: false,
         delimiter_command: false,
         trigger_bodies: false,
+        routine_bodies: false,
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,
@@ -659,6 +676,23 @@ mod tests {
             sqls("SELECT 1 /* a /* b */; SELECT 2"),
             ["SELECT 1 /* a /* b */", "SELECT 2"]
         );
+    }
+
+    #[test]
+    fn keeps_the_body_of_a_postgresql_routine_whole() {
+        let rules = LexicalRules {
+            routine_bodies: true,
+            ..DUCKDB
+        };
+        let procedure = "CREATE OR REPLACE PROCEDURE p() LANGUAGE sql BEGIN ATOMIC\n  \
+                         INSERT INTO t VALUES (CASE WHEN true THEN 1 END);\n  \
+                         INSERT INTO t VALUES (2);\nEND";
+        assert_eq!(
+            sqls_of(&format!("{procedure};\nSELECT 1; BEGIN; COMMIT"), &rules),
+            [procedure, "SELECT 1", "BEGIN", "COMMIT"]
+        );
+        // Without the rule, each `;` ends a statement.
+        assert_eq!(sqls_of(procedure, &DUCKDB).len(), 3);
     }
 
     #[test]
