@@ -332,6 +332,9 @@ export function cteLiteral(
     case 'integer':
     case 'decimal':
     case 'year':
+    // A boolean of SQLite is an integer, `1` or `0`; that of another engine
+    // a word, `true`, `t`, which stays a string.
+    case 'boolean':
       return NUMBER.test(cell) ? cell : string
     case 'float':
       if (!NUMBER.test(cell)) {

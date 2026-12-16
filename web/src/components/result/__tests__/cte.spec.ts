@@ -145,6 +145,12 @@ describe('CTE', () => {
     expect(cteLiteral('0x6162', 'binary', escapes)).toBe("'\\\\x6162'::bytea")
   })
 
+  it('writes a boolean held as a number bare, a word as a string', () => {
+    const sqlite = options({ flavor: 'sqlite', backslashEscapes: false })
+    expect(cteLiteral('1', 'boolean', sqlite)).toBe('1')
+    expect(cteLiteral('true', 'boolean', options({ flavor: 'duckdb' }))).toBe("'true'")
+  })
+
   it('names the types of a column in the dialect of its own engine only', () => {
     const duckdb = options({ flavor: 'duckdb', source: 'postgresql', backslashEscapes: false })
     expect(cteLiteral('{1,2}', 'list', duckdb, 'integer[]')).toBe("'{1,2}'")
