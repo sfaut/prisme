@@ -117,7 +117,8 @@ pub(super) fn describe(
             | ColumnType::MYSQL_TYPE_MEDIUM_BLOB
             | ColumnType::MYSQL_TYPE_LONG_BLOB
             | ColumnType::MYSQL_TYPE_BLOB => large_object(length, charset),
-            ColumnType::MYSQL_TYPE_VECTOR => (TypeFamily::Other, "VECTOR".to_string()),
+            // A vector of 4-byte floats: its length is in bytes.
+            ColumnType::MYSQL_TYPE_VECTOR => (TypeFamily::List, format!("VECTOR({})", length / 4)),
             ColumnType::MYSQL_TYPE_NULL => (TypeFamily::Other, "NULL".to_string()),
             _ => (TypeFamily::Other, "?".to_string()),
         }
@@ -219,6 +220,8 @@ pub(super) enum CellForm {
     Bytes,
     /// Bit field of so many bits, sent in big-endian bytes.
     Bits(usize),
+    /// Vector (MySQL): 4-byte floats, the least significant byte first.
+    Vector,
 }
 
 /// Form of the values of a result column, from its metadata: a byte string
@@ -238,6 +241,7 @@ pub(super) fn form(column: &mysql_async::Column) -> CellForm {
         TypeFamily::Binary | TypeFamily::Geometry => CellForm::Bytes,
         TypeFamily::Bit => CellForm::Bits(length as usize),
         TypeFamily::Float => CellForm::Float,
+        TypeFamily::List => CellForm::Vector,
         _ => CellForm::Text,
     }
 }
@@ -252,6 +256,7 @@ pub(super) fn cell(value: Value, form: CellForm) -> Cell {
             CellForm::Float => number_text::plain_decimal(&text_or_hex(bytes)).into_owned(),
             CellForm::Bytes => hex(&bytes),
             CellForm::Bits(width) => bits(&bytes, width),
+            CellForm::Vector => vector(&bytes),
         }),
         Value::Int(number) => Some(number.to_string()),
         Value::UInt(number) => Some(number.to_string()),
@@ -268,6 +273,23 @@ pub(super) fn cell(value: Value, form: CellForm) -> Cell {
             ))
         }
     }
+}
+
+/// Text of a vector, as a list of DuckDB: `[1, 2.5, -3.1]`, each float
+/// with the fewest digits that read back the same `FLOAT`, in plain
+/// decimal; bytes that are not whole floats in hexadecimal.
+fn vector(bytes: &[u8]) -> String {
+    if !bytes.len().is_multiple_of(4) {
+        return hex(bytes);
+    }
+    let floats: Vec<String> = bytes
+        .chunks_exact(4)
+        .map(|chunk| {
+            // `Display` of an `f32` is in plain decimal, its shortest form.
+            f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]).to_string()
+        })
+        .collect();
+    format!("[{}]", floats.join(", "))
 }
 
 #[cfg(test)]
@@ -513,6 +535,30 @@ mod tests {
         assert_eq!(
             text(&[0xFF; 8], CellForm::Bits(64)).unwrap(),
             "1".repeat(64)
+        );
+    }
+
+    #[test]
+    fn writes_a_vector_as_a_list() {
+        let bytes = [
+            0x00, 0x00, 0x80, 0x3F, 0x00, 0x00, 0x20, 0x40, 0x66, 0x66, 0x46, 0xC0, 0xEC, 0x78,
+            0xAD, 0x60,
+        ];
+        assert_eq!(
+            text(&bytes, CellForm::Vector).unwrap(),
+            "[1, 2.5, -3.1, 100000000000000000000]"
+        );
+        assert_eq!(text(&[], CellForm::Vector).unwrap(), "[]");
+        assert_eq!(text(&[0x01, 0x02], CellForm::Vector).unwrap(), "0x0102");
+        assert_eq!(
+            name(
+                ColumnType::MYSQL_TYPE_VECTOR,
+                ColumnFlags::empty(),
+                12,
+                0,
+                63
+            ),
+            "VECTOR(3)"
         );
     }
 }

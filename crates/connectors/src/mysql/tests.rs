@@ -19,6 +19,7 @@ use super::session::{in_transaction, kill_query, read_warnings};
 use super::statement::execute;
 use crate::api::{ConnectorError, Driver, OpenOptions, TlsMode};
 use crate::catalog::ObjectKind;
+use crate::columns::TypeFamily;
 use crate::failure::ConnectFailure;
 use crate::flavor::Flavor;
 use crate::outcome::{NoticeLevel, OutcomeCounts, StatementOutcome};
@@ -230,6 +231,39 @@ async fn writes_floating_point_numbers_in_plain_decimal() {
                 "1e20",
             ]
             .map(|text| Some(text.to_string())),
+            "{}",
+            server.name
+        );
+        stream.discard().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn reads_a_vector_as_a_list() {
+    // MySQL has vectors from 9.0: the oldest server has none.
+    for server in SERVERS
+        .into_iter()
+        .filter(|server| server.flavor == Flavor::MySql && server.name != "mysql-oldest")
+    {
+        let mut connection = connect(&server.target("")).await.unwrap();
+        let mut stream = execute(
+            &mut connection,
+            "SELECT STRING_TO_VECTOR('[1, 2.5, -3.1, 1e20]'), STRING_TO_VECTOR('[0]')",
+        )
+        .await
+        .unwrap();
+        // An expression is a vector of the largest dimension, `VECTOR(16383)`;
+        // a column of a table has its own (`docs/TYPE-FAMILIES.md`).
+        let families: Vec<_> = super::statement::columns_of(&stream)
+            .iter()
+            .map(|column| column.type_info.family)
+            .collect();
+        assert_eq!(families, [TypeFamily::List; 2], "{}", server.name);
+        let row = stream.next_row().await.unwrap().unwrap();
+        assert_eq!(
+            row,
+            ["[1, 2.5, -3.1, 100000000000000000000]", "[0]"].map(|text| Some(text.to_string())),
             "{}",
             server.name
         );

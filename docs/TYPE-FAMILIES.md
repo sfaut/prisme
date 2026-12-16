@@ -83,13 +83,13 @@ Read as the column of an empty table of the type.
 | `MULTILINESTRING` | `GEOMETRY` · geometry | `GEOMETRY` · geometry | `GEOMETRY` · geometry |
 | `MULTIPOLYGON` | `GEOMETRY` · geometry | `GEOMETRY` · geometry | `GEOMETRY` · geometry |
 | `GEOMETRYCOLLECTION` | `GEOMETRY` · geometry | `GEOMETRY` · geometry | `GEOMETRY` · geometry |
-| `VECTOR(3)` | — | `VECTOR` · other | `VECTOR` · other |
+| `VECTOR(3)` | — | `VECTOR(3)` · list | `VECTOR(3)` · list |
 | `UUID` | — | — | — |
 | `INET4` | — | — | — |
 | `INET6` | — | — | — |
 | `XMLTYPE` | — | — | — |
 
-56 types, 1 left in `other`: `VECTOR(3)`.
+56 types, none left in `other`.
 
 ## MariaDB
 
