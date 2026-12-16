@@ -179,6 +179,8 @@ fn family(oid: u32, known: &PgType) -> TypeFamily {
         'S' => TypeFamily::Text,
         'T' => TypeFamily::Interval,
         'V' => TypeFamily::Bit,
+        // `bytea` is of the category of the types of the user.
+        'U' if oid == BYTEA => TypeFamily::Binary,
         'U' => match name.rsplit('.').next().unwrap_or(name) {
             "json" | "jsonb" => TypeFamily::Json,
             "uuid" => TypeFamily::Uuid,
@@ -378,6 +380,7 @@ mod tests {
             row("1186", "interval", "b", "T"),
             row("3802", "jsonb", "b", "U"),
             row("2950", "uuid", "b", "U"),
+            row("17", "bytea", "b", "U"),
             row("869", "inet", "b", "I"),
             row("3904", "int4range", "r", "R"),
             row("4451", "int4multirange", "m", "R"),
@@ -407,6 +410,7 @@ mod tests {
         assert_eq!(family(1186), TypeFamily::Interval);
         assert_eq!(family(3802), TypeFamily::Json);
         assert_eq!(family(2950), TypeFamily::Uuid);
+        assert_eq!(family(17), TypeFamily::Binary);
         assert_eq!(family(869), TypeFamily::Network);
         assert_eq!(family(3904), TypeFamily::Range);
         assert_eq!(family(4451), TypeFamily::Range);
