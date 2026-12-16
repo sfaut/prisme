@@ -207,7 +207,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change: one component, `UiMessage`, with a tone for a banner, and a message that keeps the answer of the server apart, shown preformatted
 - ✅ State of a failed transaction (decision 51): `TransactionState` (none, open, failed) in the contract of the sessions and in the `transaction` and `ready` messages, failed for PostgreSQL (`ReadyForQuery` `E`) and DuckDB (aborted transaction); the red badge "Transaction en échec"
 - ✅ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index; the CTE of a result written for PostgreSQL (decision 47)
-- ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`
+- ✅ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`; the notes of the switches name the statements of PostgreSQL each one covers, and `RENAME TABLE`, which PostgreSQL does not know, leaves its kinds
 
 ## 7. Possibilities of PostgreSQL
 

@@ -56,7 +56,7 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   attach: 'ATTACH / DETACH',
   maintenance: 'VACUUM, REINDEX, ANALYZE, CHECKPOINT',
   file_write: 'COPY … TO, EXPORT DATABASE, SELECT … INTO OUTFILE',
-  extensions: 'INSTALL, UPDATE EXTENSIONS',
+  extensions: 'INSTALL, UPDATE EXTENSIONS, CREATE EXTENSION',
   persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
   security_settings: 'SET / RESET des réglages de sécurité',
   server_settings: 'SET GLOBAL, ALTER SYSTEM',
@@ -83,25 +83,32 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
     'Sur une table ou plusieurs (jointure), tables temporaires comprises. Aussi DELETE HISTORY (MariaDB). Avec INSERT : REPLACE, INSERT OR REPLACE, DELETE … FOR PORTION OF (MariaDB). Avec UPDATE : UPDATE OR REPLACE.',
   truncate_table: 'Tables temporaires comprises',
   create_table:
-    'Aussi CREATE VIRTUAL TABLE (SQLite), CREATE SEQUENCE (MariaDB), CREATE SPATIAL REFERENCE SYSTEM et IMPORT TABLE (MySQL)',
-  alter_table: 'Aussi CREATE INDEX et DROP INDEX, ALTER SEQUENCE (MariaDB)',
-  drop_table: 'Aussi DROP SEQUENCE (MariaDB) et DROP SPATIAL REFERENCE SYSTEM (MySQL)',
-  create_function: 'Aussi ALTER FUNCTION, et avec CREATE PROCEDURE : CREATE PACKAGE (MariaDB)',
-  create_procedure: 'Aussi ALTER PROCEDURE, et avec CREATE FUNCTION : CREATE PACKAGE (MariaDB)',
-  drop_function: 'Avec DROP PROCEDURE : DROP PACKAGE (MariaDB)',
+    'Aussi CREATE VIRTUAL TABLE (SQLite), CREATE SEQUENCE (MariaDB, PostgreSQL), CREATE SPATIAL REFERENCE SYSTEM et IMPORT TABLE (MySQL), CREATE TABLE … AS, SELECT … INTO, les tables étrangères, IMPORT FOREIGN SCHEMA, les types, domaines, collations, conversions et objets de la recherche plein texte (PostgreSQL), qui suivent les interrupteurs des tables pour leur modification et leur suppression',
+  alter_table:
+    'Aussi CREATE INDEX et DROP INDEX, ALTER SEQUENCE (MariaDB, PostgreSQL), les colonnes, contraintes, statistiques étendues et politiques (PostgreSQL)',
+  drop_table: 'Aussi DROP SEQUENCE (MariaDB, PostgreSQL) et DROP SPATIAL REFERENCE SYSTEM (MySQL)',
+  create_function:
+    'Aussi ALTER FUNCTION, les agrégats, opérateurs, conversions de type et transformations (PostgreSQL), et avec CREATE PROCEDURE : CREATE PACKAGE (MariaDB), ALTER ROUTINE (PostgreSQL)',
+  create_procedure:
+    'Aussi ALTER PROCEDURE, et avec CREATE FUNCTION : CREATE PACKAGE (MariaDB), ALTER ROUTINE (PostgreSQL)',
+  drop_function:
+    'Aussi les agrégats, opérateurs, conversions de type et transformations (PostgreSQL). Avec DROP PROCEDURE : DROP PACKAGE (MariaDB), DROP ROUTINE (PostgreSQL)',
   create_temporary_table:
     'Prisme suit les tables temporaires créées par la session, et celles du schéma temp de SQLite : les changements qui ne portent que sur elles relèvent de ce groupe, leurs données du groupe Données',
   alter_temporary_table: 'Aussi CREATE INDEX et DROP INDEX',
   drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
-  create_view: 'Aussi ALTER VIEW',
-  call: 'Une procédure (MySQL, MariaDB) ou une fonction de table (DuckDB), qui peut tout faire',
+  create_view: 'Aussi ALTER VIEW, et les vues matérialisées (PostgreSQL)',
+  drop_view: 'Aussi DROP MATERIALIZED VIEW (PostgreSQL)',
+  call: 'Une procédure (MySQL, MariaDB, PostgreSQL), une fonction de table (DuckDB) ou un bloc DO (PostgreSQL), qui peut tout faire',
   create_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
   alter_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
   drop_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
-  create_schema: 'Aussi CREATE DATABASE (MySQL, MariaDB), dont les bases sont les schémas',
-  alter_schema: 'Aussi ALTER DATABASE (MySQL, MariaDB) et COMMENT ON SCHEMA (DuckDB)',
+  create_schema:
+    'Aussi CREATE DATABASE (MySQL, MariaDB, dont les bases sont les schémas, et PostgreSQL)',
+  alter_schema:
+    'Aussi ALTER DATABASE (MySQL, MariaDB, PostgreSQL) et COMMENT ON SCHEMA (DuckDB, PostgreSQL)',
   drop_schema:
-    'Aussi DROP DATABASE (MySQL, MariaDB). Supprime aussi tout ce que le schéma contient.',
+    'Aussi DROP DATABASE (MySQL, MariaDB, PostgreSQL). Supprime aussi tout ce que le schéma contient.',
   create_role: 'Aussi CREATE GROUP (PostgreSQL)',
   alter_role:
     'Aussi RENAME USER, SET PASSWORD, SET DEFAULT ROLE (MySQL, MariaDB) et ALTER GROUP (PostgreSQL)',
@@ -119,11 +126,11 @@ export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
   attach:
     'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
   maintenance:
-    'Aussi ANALYZE, OPTIMIZE, REPAIR et CHECK TABLE, FLUSH, CACHE INDEX, LOAD INDEX (MySQL, MariaDB), et les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
+    'Aussi ANALYZE, OPTIMIZE, REPAIR et CHECK TABLE, FLUSH, CACHE INDEX, LOAD INDEX (MySQL, MariaDB), CLUSTER, REPACK et REFRESH MATERIALIZED VIEW (PostgreSQL), et les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
   file_write:
-    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE), et CLONE LOCAL DATA DIRECTORY (MySQL)',
+    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE), et CLONE LOCAL DATA DIRECTORY (MySQL) ; COPY … TO un fichier du serveur (PostgreSQL), COPY … TO STDOUT et TO PROGRAM restant refusés',
   extensions:
-    "Les plugins et composants : INSTALL PLUGIN, INSTALL COMPONENT, CREATE FUNCTION … SONAME (MySQL, MariaDB). Pour DuckDB, depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
+    "Les plugins et composants : INSTALL PLUGIN, INSTALL COMPONENT, CREATE FUNCTION … SONAME (MySQL, MariaDB). CREATE, ALTER et DROP EXTENSION, les langages procéduraux, les méthodes d'accès et LOAD (PostgreSQL). Pour DuckDB, depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
   persistent_secrets:
     'Secrets gardés en clair par DuckDB dans le dossier de données. Les secrets temporaires restent libres.',
   security_settings:
