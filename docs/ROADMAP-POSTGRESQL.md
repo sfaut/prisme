@@ -200,7 +200,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 
 - ⬜ `FLAVORS`, badge of PostgreSQL
 - ✅ Form of the server family with TLS (step 2), the connection URL pasted at the head of "Accès", read by `POST /api/connections/url`, its parameters not held named in a small banner
-- ⬜ Navigator of several databases
+- ✅ Navigator of several databases: the databases the server lists (objects of the server), each one other than that of the connection read when its line opens (`?database=`) and again with the catalog of its connection; the roles and tablespaces after the databases, the extensions and event triggers of a database after its schemas
 - ⬜ Icons of the new `ObjectKind` and `TypeFamily` variants
 - ⬜ Position of an error in the editor (decision 49)
 - ⬜ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change

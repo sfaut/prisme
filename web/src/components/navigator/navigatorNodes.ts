@@ -5,7 +5,7 @@
  *
  * ```text
  * source (connexion)
- * ├─ base             (un catalogue, puis ses schémas, pour DuckDB)
+ * ├─ base             (un catalogue, puis ses schémas, pour DuckDB et PostgreSQL)
  * │  ├─ Tables (n)     ── table ─┬─ Colonnes (n)
  * │  │                           ├─ Index (n)
  * │  │                           ├─ Clefs étrangères (n)
@@ -15,14 +15,25 @@
  * │  ├─ Procédures (n)
  * │  ├─ Fonctions (n)
  * │  ├─ Événements (n)
- * │  ├─ Séquences (n)  (DuckDB)
+ * │  ├─ Séquences (n)  (DuckDB, PostgreSQL)
  * │  ├─ Macros (n)     (DuckDB: macros et macros de table)
- * │  └─ Types (n)      (DuckDB)
+ * │  └─ Types (n)      (DuckDB, PostgreSQL)
+ * ├─ Rôles (n), Tablespaces (n)   (PostgreSQL, après les bases)
  * └─ Fichiers (n)     (DuckDB, SQLite: les dossiers autorisés, `fileNodes.ts`)
  *    └─ dossier ─┬─ sous-dossier ── …
  *                ├─ fichier ─── colonnes
  *                └─ base (un fichier de base, sans enfants)
  * ```
+ *
+ * The objects an engine defines above its schemas take folders after the
+ * children of their level: the roles and tablespaces of the server after
+ * its databases, the extensions and event triggers of a database after its
+ * schemas (PostgreSQL).
+ *
+ * A server that binds its database to its connection (PostgreSQL) lists its
+ * databases among the objects of the server: each database other than the
+ * one its catalog read shows "chargement…" until its line opens, which
+ * reads its own catalog (`databaseOfKey`).
  *
  * A source of two levels of namespaces (DuckDB) shows each catalog, then
  * its schemas, always both, even for a catalog of one schema: the catalog
@@ -55,7 +66,13 @@ import { innerLevel } from '@/api/namespaceLevels'
 import type { ObjectKind } from '@/api/generated/ObjectKind'
 import type { TableDetails } from '@/api/generated/TableDetails'
 import type { TriggerInfo } from '@/api/generated/TriggerInfo'
-import { type Catalog, type CatalogObject, type CatalogSchema, relationsOf } from '@/stores/catalog'
+import {
+  type Catalog,
+  type CatalogObject,
+  type CatalogSchema,
+  levelKey,
+  relationsOf,
+} from '@/stores/catalog'
 import type { TableSort } from '@/stores/navigator'
 import { compactCount } from '@/utils/compactCount'
 
@@ -159,6 +176,11 @@ export interface Source {
    */
   catalog: Catalog | undefined
   /**
+   * Catalogs of the other databases of the server read so far, by name, for
+   * an engine that binds its database to its connection; none otherwise.
+   */
+  databases: Record<string, Catalog>
+  /**
    * Is its catalog being received (spinning circle in place of its icon)?
    */
   receiving: boolean
@@ -198,6 +220,10 @@ export type EntryKind =
   | 'macro'
   | 'table-macro'
   | 'type'
+  | 'role'
+  | 'tablespace'
+  | 'extension'
+  | 'event-trigger'
   | 'column'
   | 'index'
   | 'foreign-key'
@@ -403,6 +429,17 @@ export function sourceKey(connectionId: number): string {
 }
 
 /**
+ * Database designated by the key of a database node (`schema:<id>/<name>`),
+ * whose catalog its opening may read; `null` for another key.
+ *
+ * @param key Key of the node.
+ */
+export function databaseOfKey(key: string): { connectionId: number; database: string } | null {
+  const found = /^schema:(\d+)\/([^/]*)$/.exec(key)
+  return found === null ? null : { connectionId: Number(found[1]), database: found[2]! }
+}
+
+/**
  * Is a node that of a source, or under it? The keys of the nodes under a
  * source hold `:<connection>/` (`placeKey`).
  *
@@ -430,6 +467,13 @@ export function sourceNodes(
     const place = { connectionId: source.connectionId, namespace: [] }
     const key = sourceKey(source.connectionId)
     const catalog = source.catalog
+    const read = [catalog, ...Object.values(source.databases)].filter(
+      (item): item is Catalog => item !== undefined,
+    )
+    const schemas = read.flatMap((item) => item.schemas)
+    // The objects of the levels above the schemas: those of the server from
+    // the catalog of the connection, those of each database from its own.
+    const levelObjects = Object.assign({}, ...read.map((item) => item.levelObjects).reverse())
     return {
       key,
       label: source.name,
@@ -446,13 +490,12 @@ export function sourceNodes(
           ? [loadingNode(key, place)]
           : catalogNodes(
               source.connectionId,
-              source.showSystemSchemas
-                ? catalog.schemas
-                : catalog.schemas.filter((schema) => !schema.system),
+              source.showSystemSchemas ? schemas : schemas.filter((schema) => !schema.system),
               source.currentNamespace,
               tablesByRows,
               catalog.source?.capabilities ?? null,
               source.locations,
+              levelObjects,
             ),
     }
   })
@@ -460,7 +503,8 @@ export function sourceNodes(
 
 /**
  * Tree of a source's catalog: one branch per database, or, for a source of
- * two levels (DuckDB), one per catalog and, below, one per schema.
+ * two levels (DuckDB, PostgreSQL), one per catalog and, below, one per
+ * schema; then the folders of the objects of the server.
  *
  * @param connectionId Id of the connection.
  * @param schemas Catalog of the server, possibly incomplete.
@@ -473,6 +517,10 @@ export function sourceNodes(
  * @param locations
  *     Where the databases lie, for a source held in files; `null` for a
  *     server.
+ * @param levelObjects
+ *     Objects of the levels above the namespaces (`Catalog.levelObjects`):
+ *     the databases, roles and tablespaces of the server, the extensions
+ *     of each database.
  */
 export function catalogNodes(
   connectionId: number,
@@ -481,6 +529,7 @@ export function catalogNodes(
   tablesByRows: ReadonlySet<string> = new Set(),
   capabilities: Capabilities | null = null,
   locations: DatabaseLocations | null = null,
+  levelObjects: Record<string, CatalogObject[]> = {},
 ): NavigatorNode[] {
   const references = referencesByTable(schemas)
   const levels = capabilities?.namespace_levels ?? []
@@ -513,19 +562,31 @@ export function catalogNodes(
             ),
     }
   })
+  const server = levelObjects[levelKey([])] ?? []
+  const serverFolders = levelFolders({ connectionId, namespace: [] }, server)
   if (!nested) {
-    return nodes
+    return [...nodes, ...serverFolders]
   }
-  // The schemas of each catalog, the catalogs in the order of the source.
+  // The schemas of each catalog, the catalogs in the order of the source,
+  // then the databases the server lists whose catalog is not read yet.
   const catalogs = new Map<string, NavigatorNode[]>()
   for (const node of nodes) {
     const name = node.namespace[0] ?? ''
     catalogs.set(name, [...(catalogs.get(name) ?? []), node])
   }
-  return [...catalogs].map(([name, children]) => {
+  const listed = server.filter((object) => object.kind === 'database').map((object) => object.name)
+  const names = listed.length === 0 ? [...catalogs.keys()] : listed
+  for (const name of catalogs.keys()) {
+    if (!names.includes(name)) {
+      names.push(name)
+    }
+  }
+  const databases = names.map((name) => {
     const place = { connectionId, namespace: [name] }
+    const key = `schema:${placeKey(place)}`
+    const children = catalogs.get(name)
     return {
-      key: `schema:${placeKey(place)}`,
+      key,
       label: name,
       isLeaf: false,
       ...place,
@@ -534,8 +595,58 @@ export function catalogNodes(
       usable,
       level: levels[0],
       pill: pillOf(name),
-      children,
+      comment: server.find((object) => object.kind === 'database' && object.name === name)?.comment,
+      children:
+        children === undefined
+          ? [loadingNode(key, place)]
+          : [...children, ...levelFolders(place, levelObjects[levelKey([name])] ?? [])],
     }
+  })
+  return [...databases, ...serverFolders]
+}
+
+/**
+ * Folders of the objects an engine defines above its namespaces, in this
+ * order, with their labels and the entry of their objects.
+ */
+const LEVEL_FOLDERS: { kind: ObjectKind; label: string; entry: EntryKind }[] = [
+  { kind: 'role', label: 'Rôles', entry: 'role' },
+  { kind: 'tablespace', label: 'Tablespaces', entry: 'tablespace' },
+  { kind: 'extension', label: 'Extensions', entry: 'extension' },
+  { kind: 'event_trigger', label: 'Déclencheurs d’événement', entry: 'event-trigger' },
+]
+
+/**
+ * Folders of the objects of the server or of a database (roles,
+ * tablespaces, extensions, event triggers), the non-empty ones only: they
+ * follow the children of their level. A disabled event trigger says so.
+ *
+ * @param place Connection, and the database of its objects; empty for the
+ *     server.
+ * @param objects Objects of the level, of every kind.
+ */
+function levelFolders(place: Place, objects: CatalogObject[]): NavigatorNode[] {
+  const base = placeKey(place)
+  return LEVEL_FOLDERS.flatMap(({ kind, label, entry }) => {
+    const items = objects.filter((object) => object.kind === kind)
+    if (items.length === 0) {
+      return []
+    }
+    return [
+      folder(
+        `${kind}:${base}`,
+        label,
+        place,
+        items.map((object) => ({
+          key: `${kind}:${base}.${object.name}`,
+          label: object.enabled === false ? `${object.name} · désactivé` : object.name,
+          isLeaf: true,
+          entry,
+          ...place,
+          comment: object.comment,
+        })),
+      ),
+    ]
   })
 }
 
@@ -626,12 +737,13 @@ type Folder =
 /**
  * Folder of a namespace that receives each kind of object: a new kind of an
  * engine gets its folder here, which the compiler asks for; `null` for a
- * kind the navigator does not show yet. The kinds of PostgreSQL go to the
- * nearest folder until its own folders (`docs/ROADMAP-POSTGRESQL.md`, step
- * 6): partitioned and foreign tables with the tables, materialized views
- * with the views, aggregate and window functions with the functions; the
- * objects of the server, of a database, and the others of a schema are not
- * shown.
+ * kind the navigator does not show in a namespace. The kinds of PostgreSQL
+ * share the folder of their family (`docs/ROADMAP-POSTGRESQL.md`, decision
+ * 50): partitioned and foreign tables with the tables, materialized views
+ * with the views, aggregate and window functions with the functions. The
+ * objects of the server and of a database have their folders after the
+ * children of their level (`levelFolders`); the other kinds of a schema
+ * wait for a later version (`docs/QUESTIONS.md`, section 3).
  */
 const FOLDER_OF: Record<ObjectKind, Folder | null> = {
   table: 'tables',
