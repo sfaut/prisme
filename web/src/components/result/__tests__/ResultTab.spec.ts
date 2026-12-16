@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { plain } from '@/api/messages'
+
 import { mount } from '@vue/test-utils'
 import { TabsList, TabsRoot } from 'reka-ui'
 import { defineComponent, h } from 'vue'
@@ -52,7 +54,7 @@ describe('ResultTab', () => {
   })
 
   it('shows a stopped query in the warning color', () => {
-    const tab = { ...finishedTab(['id']), error: 'Requête interrompue.', interrupted: true }
+    const tab = { ...finishedTab(['id']), error: plain('Requête interrompue.'), interrupted: true }
     const wrapper = mountTab(tab)
     expect(wrapper.find('.progress-dot').classes()).toContain('stopped')
     expect(wrapper.find('.tab-progress-bar').classes()).toContain('warning')

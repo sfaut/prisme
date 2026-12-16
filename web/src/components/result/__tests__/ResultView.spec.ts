@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { plain } from '@/api/messages'
 import { nextTick } from 'vue'
 
 import { flushPromises, mount } from '@vue/test-utils'
@@ -159,7 +161,7 @@ describe('ResultView', () => {
   it('keeps the rows of a query stopped during the reception, marked as cut', () => {
     const tab = {
       ...finishedTab(['id'], [['1'], ['2']]),
-      error: 'Requête interrompue par l’utilisateur.',
+      error: plain('Requête interrompue par l’utilisateur.'),
       interrupted: true,
     }
     const wrapper = mountTab(tab)
@@ -172,7 +174,7 @@ describe('ResultView', () => {
   it('says a query stopped before its columns was stopped, without an error', () => {
     const tab = {
       ...finishedTab([]),
-      error: 'Requête interrompue par l’utilisateur.',
+      error: plain('Requête interrompue par l’utilisateur.'),
       interrupted: true,
     }
     const wrapper = mountTab(tab)

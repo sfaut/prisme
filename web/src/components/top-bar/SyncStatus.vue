@@ -11,6 +11,7 @@ import { computed } from 'vue'
 
 import { syncFailure, syncState } from '@/api/sync'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+import { flatText } from '@/api/messages'
 
 /**
  * Text, icon and tone of each state.
@@ -49,7 +50,7 @@ const current = computed(() => STATES[syncState.value])
  */
 const tooltip = computed<Tooltip>(() =>
   syncState.value === 'failed' && syncFailure.value !== null
-    ? { title: current.value.text, description: syncFailure.value }
+    ? { title: current.value.text, description: flatText(syncFailure.value) }
     : { title: current.value.text },
 )
 </script>

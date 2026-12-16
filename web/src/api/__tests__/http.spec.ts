@@ -4,6 +4,7 @@ import { ApiError, KEEPALIVE_MAX_BYTES, UNREACHABLE, request } from '../http'
 import { beautify } from '../beautify'
 import { streamCatalog } from '../navigator'
 import type { CatalogEvent } from '../generated/CatalogEvent'
+import { flatText } from '../messages'
 
 /**
  * Replaces `fetch` with a fixed response and returns the fake `fetch`, to inspect its calls.
@@ -93,7 +94,7 @@ describe('request', () => {
         throw new TypeError('Failed to fetch')
       }),
     )
-    await expect(request('GET', '/api/health')).rejects.toThrow(UNREACHABLE)
+    await expect(request('GET', '/api/health')).rejects.toThrow(flatText(UNREACHABLE))
   })
 })
 

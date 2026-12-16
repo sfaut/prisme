@@ -36,7 +36,7 @@ import type { OutcomeCounts } from '../generated/OutcomeCounts'
 import type { ServerMessage } from '../generated/ServerMessage'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { TabPivot } from '../generated/TabPivot'
-import { describe as describeError } from '../messages'
+import { describe as describeError, plain } from '../messages'
 import { MYSQL_CAPABILITIES } from './capabilities'
 
 /**
@@ -163,7 +163,7 @@ describe('applyMessage', () => {
 
     const [video, person] = state.tabs
     expect(video?.result?.rows).toEqual([['1', 'a']])
-    expect(video?.error).toBe('Requête interrompue par l’utilisateur.')
+    expect(video?.error).toEqual(plain('Requête interrompue par l’utilisateur.'))
     expect(video?.done).toBe(true)
     expect(person?.result?.rows).toEqual([['7'], ['8']])
     expect(person?.result?.elapsedMs).toBe(5)
@@ -248,7 +248,7 @@ describe('applyMessage', () => {
     startBatch(state)
     applyMessage(state, failed(null, { code: 'no_query' }))
     expect(state.status).toBe('ready')
-    expect(state.error).toBe('Aucune requête à exécuter.')
+    expect(state.error).toEqual(plain('Aucune requête à exécuter.'))
   })
 
   it('closes the session if the connection to the target server fails', () => {
@@ -268,7 +268,7 @@ describe('applyMessage', () => {
       ],
     })
     state.tabs[1]!.pinned = true
-    state.error = 'ancienne erreur'
+    state.error = plain('ancienne erreur')
 
     startBatch(state)
     expect(state.error).toBeNull()
@@ -1503,8 +1503,8 @@ describe('useQuerySession', () => {
     session.run('-'.repeat(MESSAGE_MAX_BYTES))
     expect(socket.sent).toEqual([])
     expect(session.state.status).toBe('ready')
-    expect(session.state.error).toBe(
-      'Texte trop volumineux pour être exécuté : 64 Mo, 64 Mo au plus.',
+    expect(session.state.error).toEqual(
+      plain('Texte trop volumineux pour être exécuté : 64 Mo, 64 Mo au plus.'),
     )
 
     session.run('SELECT 1')

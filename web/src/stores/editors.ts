@@ -40,6 +40,7 @@ import {
 } from '@/api/editors'
 import type { Editor } from '@/api/generated/Editor'
 import type { Namespace } from '@/api/generated/Namespace'
+import { after, flatText } from '@/api/messages'
 
 /**
  * Editor open in the interface.
@@ -225,10 +226,13 @@ export const useEditorsStore = defineStore('editors', () => {
       reported.delete(id)
     } catch (failure) {
       const cause = errorMessage(failure)
-      if (reported.get(id) !== cause) {
-        reported.set(id, cause)
+      if (reported.get(id) !== flatText(cause)) {
+        reported.set(id, flatText(cause))
         notify(
-          `Échec de l’enregistrement de l’éditeur « ${editor.name} » dans la base locale.\n\n${cause}`,
+          after(
+            `Échec de l’enregistrement de l’éditeur « ${editor.name} » dans la base locale.`,
+            cause,
+          ),
           'error',
         )
       }

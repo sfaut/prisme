@@ -128,11 +128,12 @@ import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navig
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
 import { type Appending, appendBlock, appendQueries } from './queryAppend'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { notify } from '@/components/ui/toasts'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+import { after } from '@/api/messages'
 
 const props = defineProps<{
   /**
@@ -331,12 +332,7 @@ watch(
  * @param failure Received error.
  */
 function reportFailure(failure: unknown): void {
-  notify(
-    `Enregistrement refusé.
-
-${errorMessage(failure)}`,
-    'error',
-  )
+  notify(after('Enregistrement refusé.', errorMessage(failure)), 'error')
 }
 
 /**
@@ -1094,12 +1090,12 @@ defineExpose({
           </template>
         </panel-header>
 
-        <ui-alert v-if="state.status === 'closed'" tone="warning" title="Session fermée.">
+        <ui-message v-if="state.status === 'closed'" tone="warning" message="Session fermée.">
           <ui-button label="Reconnecter" @click="session.reopen()" />
-        </ui-alert>
-        <ui-alert v-if="versionNotice" tone="warning" :title="versionNotice" />
-        <ui-alert v-if="databasesNotice" tone="warning" :title="databasesNotice" />
-        <ui-alert v-if="state.error" tone="error" :title="state.error" />
+        </ui-message>
+        <ui-message v-if="versionNotice" tone="warning" :message="versionNotice" />
+        <ui-message v-if="databasesNotice" tone="warning" :message="databasesNotice" />
+        <ui-message v-if="state.error" tone="error" :message="state.error" />
 
         <sql-editor
           ref="editor"

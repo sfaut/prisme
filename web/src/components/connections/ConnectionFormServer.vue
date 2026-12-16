@@ -38,7 +38,7 @@ import type { TlsMode } from '@/api/generated/TlsMode'
 import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX } from './connectionForm'
 import { ENGINE_TYPES } from './sourceTypes'
 
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -46,6 +46,7 @@ import UiSettingList from '@/components/ui/UiSettingList.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import UiTextarea from '@/components/ui/UiTextarea.vue'
+import { type Message } from '@/api/messages'
 
 /**
  * TLS modes, from the weakest to the strictest, each with its label and what
@@ -132,7 +133,7 @@ const url = ref('')
  * Outcome of the last reading of the URL, shown under it; `null` before
  * any, or once closed.
  */
-const urlNotice = ref<{ tone: 'info' | 'error'; title: string } | null>(null)
+const urlNotice = ref<{ tone: 'info' | 'error'; title: Message | string } | null>(null)
 
 /**
  * Reads the connection URL, then fills the fields of access and the TLS
@@ -230,10 +231,10 @@ const passwordDescription = computed(
           @paste="readPasted"
           @keydown.enter.prevent="readUrl"
         />
-        <ui-alert
+        <ui-message
           v-if="urlNotice"
           :tone="urlNotice.tone"
-          :title="urlNotice.title"
+          :message="urlNotice.title"
           small
           @close="urlNotice = null"
         />

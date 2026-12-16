@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+
+import { flatText } from '@/api/messages'
 import { nextTick } from 'vue'
 
 import { mount } from '@vue/test-utils'
@@ -18,7 +20,7 @@ describe('transient messages', () => {
     showEditor(4)
     notify('Échec de la copie', 'error')
     showEditor(null)
-    expect(toasts.value.map((toast) => toast.title)).toEqual([
+    expect(toasts.value.map((toast) => flatText(toast.message))).toEqual([
       'Sélection copiée',
       'Échec de la copie',
     ])

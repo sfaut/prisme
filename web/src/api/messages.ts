@@ -3,13 +3,13 @@
  *
  * The server tells what went wrong as data (`ErrorDetail`: a code and its
  * parameters); the interface writes the message, in the user's language.
- * Two kinds of texts make a message:
+ * A message (`Message`) holds two parts, kept apart:
  *
- * - those that Prisme writes, here, in French (the interface becomes
+ * - the text that Prisme writes, here, in French (the interface becomes
  *   multilingual later);
- * - those that come from elsewhere (the target server's answer, the driver's
- *   or the system's message, the SQL parser's), quoted as they are, in their
- *   own language, after a sentence that says who wrote them.
+ * - the answer of another program (the target server, the driver, the
+ *   system, the SQL parser), as it wrote it, in its own language, with the
+ *   sentence that says who wrote it; `UiMessage` shows it preformatted.
  *
  * The `switch` on the codes is exhaustive: `vue-tsc` refuses a code without
  * its message.
@@ -102,68 +102,99 @@ export function megabytes(bytes: number): string {
 }
 
 /**
- * End of the sentence that introduces a quoted text: its colon, then a blank
- * line (`quoted`). No sentence of Prisme ends so otherwise, so that
- * `messageParts` finds the quote of a message.
+ * Answer of another program than Prisme (target server, driver, system,
+ * SQL parser), as it wrote it.
  */
-const QUOTE_START = ' :\n\n'
-
-/**
- * Text written outside Prisme, introduced by a sentence that says who wrote it.
- *
- * @param intro Sentence that introduces the text, without its colon.
- * @param text Text quoted as it is.
- */
-export function quoted(intro: string, text: string): string {
-  return `${intro}${QUOTE_START}${text}`
+export interface Answer {
+  /**
+   * Sentence of Prisme that says who wrote it, without its colon
+   * (`PostgreSQL a répondu (42P01 undefined_table)`).
+   */
+  author: string
+  /**
+   * Text of the answer, as it was written: its spaces and line breaks kept.
+   */
+  text: string
 }
 
 /**
- * Parts of a message, as the interface shows them (`UiMessage`).
+ * Message for the user: the text of Prisme, then the answer of another
+ * program that explains it, if any.
  */
-export interface MessageParts {
+export interface Message {
   /**
-   * Sentences of Prisme, empty when the message is only a quote.
+   * Sentences of Prisme, empty when the message is only an answer.
    */
-  lead: string
+  text: string
   /**
-   * Text quoted from elsewhere (`quoted`), with the sentence that says who
-   * wrote it, its colon left out; `null` without a quote.
+   * Answer quoted after the text, `null` if none.
    */
-  quote: { author: string; text: string } | null
+  answer: Answer | null
 }
 
 /**
- * Parts of a message: the sentences of Prisme, then, if it has one, the
- * text quoted from elsewhere and its author, as `quoted` writes them. A
- * message saved by a former version reads the same way, being the same text.
+ * Message of Prisme alone, without an answer.
  *
- * @param message Message written by this module.
+ * @param text Sentences of Prisme.
  */
-export function messageParts(message: string): MessageParts {
-  const start = message.indexOf(QUOTE_START)
-  if (start === -1) {
-    return { lead: message, quote: null }
+export function plain(text: string): Message {
+  return { text, answer: null }
+}
+
+/**
+ * Message that is only the answer of another program.
+ *
+ * @param author Sentence that says who wrote it, without its colon.
+ * @param text Text of the answer, as it was written.
+ */
+export function quoted(author: string, text: string): Message {
+  return { text: '', answer: { author, text } }
+}
+
+/**
+ * Message preceded by text of Prisme, written right before its own: the
+ * caller gives the separator (`" : "`, a blank line).
+ *
+ * @param before Text written before, its separator included.
+ * @param message Message to complete.
+ */
+export function prefixed(before: string, message: Message): Message {
+  return { text: `${before}${message.text}`, answer: message.answer }
+}
+
+/**
+ * Message after a sentence of Prisme, a blank line between them.
+ *
+ * @param sentence Sentence of Prisme.
+ * @param message Message that follows it.
+ */
+export function after(sentence: string, message: Message): Message {
+  return prefixed(message.text === '' ? sentence : `${sentence}\n\n`, message)
+}
+
+/**
+ * Message written as one text, for what only takes text (journal of the
+ * notifications, tooltip, diagnostic of the editor): its text, then the
+ * author of its answer and the answer.
+ *
+ * @param message Message.
+ */
+export function flatText(message: Message): string {
+  if (message.answer === null) {
+    return message.text
   }
-  // The author is the last paragraph before the colon.
-  const paragraph = message.lastIndexOf('\n\n', start)
-  return {
-    lead: paragraph === -1 ? '' : message.slice(0, paragraph),
-    quote: {
-      author: message.slice(paragraph === -1 ? 0 : paragraph + 2, start),
-      text: message.slice(start + QUOTE_START.length),
-    },
-  }
+  const answer = `${message.answer.author} :\n\n${message.answer.text}`
+  return message.text === '' ? answer : `${message.text}\n\n${answer}`
 }
 
 /**
  * Answer of the target server, or message of the driver or of the system,
- * introduced.
+ * with its author.
  *
  * @param cause Text and author of the failure.
  * @param flavor Flavor of the server, when known.
  */
-function causeText(cause: FailureCause, flavor: Flavor | null = null): string {
+function causeAnswer(cause: FailureCause, flavor: Flavor | null = null): Message {
   switch (cause.source) {
     case 'server': {
       const server = flavor === null ? 'Le serveur' : `Le serveur ${FLAVORS[flavor].name}`
@@ -193,8 +224,8 @@ function causeText(cause: FailureCause, flavor: Flavor | null = null): string {
  * @param cause Text and author of the failure.
  * @param flavor Flavor of the server, when known.
  */
-function withCause(sentence: string, cause: FailureCause, flavor: Flavor | null = null): string {
-  return `${sentence}\n\n${causeText(cause, flavor)}`
+function withCause(sentence: string, cause: FailureCause, flavor: Flavor | null = null): Message {
+  return after(sentence, causeAnswer(cause, flavor))
 }
 
 /**
@@ -202,14 +233,20 @@ function withCause(sentence: string, cause: FailureCause, flavor: Flavor | null 
  *
  * @param failure Why the connection could not open.
  */
-export function connectMessage(failure: ConnectFailure): string {
+export function connectMessage(failure: ConnectFailure): Message {
   switch (failure.reason) {
     case 'refused':
-      return `${failure.address} refuse la connexion : aucun serveur n’écoute sur ce port, ou il n’accepte que les connexions locales (bind-address).`
+      return plain(
+        `${failure.address} refuse la connexion : aucun serveur n’écoute sur ce port, ou il n’accepte que les connexions locales (bind-address).`,
+      )
     case 'unreachable':
-      return `${failure.address} est injoignable : serveur arrêté, adresse erronée ou pare-feu.`
+      return plain(
+        `${failure.address} est injoignable : serveur arrêté, adresse erronée ou pare-feu.`,
+      )
     case 'timeout':
-      return `${failure.address} ne répond pas (délai de ${failure.seconds} s dépassé) : serveur arrêté, adresse ou port erronés, ou pare-feu.`
+      return plain(
+        `${failure.address} ne répond pas (délai de ${failure.seconds} s dépassé) : serveur arrêté, adresse ou port erronés, ou pare-feu.`,
+      )
     case 'access_denied':
       return withCause(
         `Accès refusé au compte « ${failure.username} » : mot de passe erroné, ou compte non autorisé depuis cette machine.`,
@@ -221,13 +258,17 @@ export function connectMessage(failure: ConnectFailure): string {
         failure.cause,
       )
     case 'unknown_database':
-      return `La base « ${failure.database} » n’existe pas sur ${failure.address}.`
+      return plain(`La base « ${failure.database} » n’existe pas sur ${failure.address}.`)
     case 'database_access_denied':
-      return `Le compte « ${failure.username} » n’a pas accès à la base « ${failure.database} ».`
+      return plain(
+        `Le compte « ${failure.username} » n’a pas accès à la base « ${failure.database} ».`,
+      )
     case 'server_refused':
       return withCause(`${failure.address} refuse la connexion.`, failure.cause)
     case 'tls_unavailable':
-      return `${failure.address} n’offre pas TLS, que le chiffrement choisi pour la connexion exige.`
+      return plain(
+        `${failure.address} n’offre pas TLS, que le chiffrement choisi pour la connexion exige.`,
+      )
     case 'tls_required':
       return withCause(
         `${failure.address} n’accepte que les connexions chiffrées (TLS), que la connexion désactive.`,
@@ -239,9 +280,11 @@ export function connectMessage(failure: ConnectFailure): string {
         failure.cause,
       )
     case 'unsupported_authentication':
-      return `Le compte « ${failure.username} » utilise une méthode d’authentification que Prisme ne prend pas en charge (${failure.plugin}).`
+      return plain(
+        `Le compte « ${failure.username} » utilise une méthode d’authentification que Prisme ne prend pas en charge (${failure.plugin}).`,
+      )
     case 'file_not_found':
-      return `Le fichier ${failure.location} n’existe pas.`
+      return plain(`Le fichier ${failure.location} n’existe pas.`)
     case 'not_a_database':
       return withCause(`${failure.location} n’est pas une base de données.`, failure.cause)
     case 'file_unreadable':
@@ -258,28 +301,30 @@ export function connectMessage(failure: ConnectFailure): string {
  *
  * @param error Why the location is refused or unreachable.
  */
-export function locationMessage(error: LocationError): string {
+export function locationMessage(error: LocationError): Message {
   switch (error.code) {
     case 'empty':
-      return 'Aucun emplacement n’est saisi.'
+      return plain('Aucun emplacement n’est saisi.')
     case 'too_long':
-      return `L’emplacement dépasse ${error.max} caractères.`
+      return plain(`L’emplacement dépasse ${error.max} caractères.`)
     case 'relative_path':
-      return `${error.address} : le chemin doit être absolu.`
+      return plain(`${error.address} : le chemin doit être absolu.`)
     case 'invalid_url':
-      return `${error.address} : adresse illisible.`
+      return plain(`${error.address} : adresse illisible.`)
     case 'credentials':
-      return `${error.address} : un emplacement web doit être public, sans compte.`
+      return plain(`${error.address} : un emplacement web doit être public, sans compte.`)
     case 'not_served':
-      return `Le protocole ${error.scheme} n’est pas encore supporté par Prisme.`
+      return plain(`Le protocole ${error.scheme} n’est pas encore supporté par Prisme.`)
     case 'unknown_scheme':
-      return `Le protocole ${error.scheme} est inconnu.`
+      return plain(`Le protocole ${error.scheme} est inconnu.`)
     case 'already_exists':
-      return `${error.address} existe déjà.`
+      return plain(`${error.address} existe déjà.`)
     case 'too_large':
-      return `Le fichier dépasse ${error.max_bytes} octets, la taille permise par les préférences.`
+      return plain(
+        `Le fichier dépasse ${error.max_bytes} octets, la taille permise par les préférences.`,
+      )
     case 'not_creatable':
-      return `Prisme ne peut pas créer de base par le protocole ${error.scheme}.`
+      return plain(`Prisme ne peut pas créer de base par le protocole ${error.scheme}.`)
     case 'unreachable':
       return quoted(`${error.address} est injoignable`, error.message)
   }
@@ -290,139 +335,200 @@ export function locationMessage(error: LocationError): string {
  *
  * @param detail What went wrong.
  */
-export function describe(detail: ErrorDetail): string {
+export function describe(detail: ErrorDetail): Message {
   switch (detail.code) {
     case 'not_found':
-      return 'Élément introuvable : il a peut-être été supprimé.'
+      return plain('Élément introuvable : il a peut-être été supprimé.')
     case 'internal':
-      return 'Erreur interne de Prisme : le détail est dans le journal du serveur.'
+      return plain('Erreur interne de Prisme : le détail est dans le journal du serveur.')
     case 'no_connection':
-      return 'Aucune connexion n’est choisie pour cet éditeur.'
+      return plain('Aucune connexion n’est choisie pour cet éditeur.')
     case 'field_length': {
       const label = FIELD_LABELS[detail.field]
       const bounds =
         detail.min === 0
           ? `${number(detail.max)} caractères au plus`
           : `entre ${number(detail.min)} et ${number(detail.max)} caractères`
-      return `${label} : ${bounds}, ${number(detail.length)} reçus.`
+      return plain(`${label} : ${bounds}, ${number(detail.length)} reçus.`)
     }
     case 'unreadable_connection_url':
-      return `Ce texte n’est pas une URL de connexion (${detail.reason}).`
+      return plain(`Ce texte n’est pas une URL de connexion (${detail.reason}).`)
     case 'unknown_url_scheme':
-      return `Aucun moteur ne lit les URL « ${detail.scheme}:// » : PostgreSQL lit postgresql://, MySQL et MariaDB mysql:// et mariadb://.`
+      return plain(
+        `Aucun moteur ne lit les URL « ${detail.scheme}:// » : PostgreSQL lit postgresql://, MySQL et MariaDB mysql:// et mariadb://.`,
+      )
     case 'database_change_in_transaction':
-      return 'Changement de base refusé : une transaction est ouverte. La valider ou l’annuler d’abord.'
+      return plain(
+        'Changement de base refusé : une transaction est ouverte. La valider ou l’annuler d’abord.',
+      )
     case 'name_bytes':
-      return `${FIELD_LABELS[detail.field]} : ${number(detail.max)} octets au plus en UTF-8, ${number(detail.length)} reçus ; le serveur couperait un nom plus long.`
+      return plain(
+        `${FIELD_LABELS[detail.field]} : ${number(detail.max)} octets au plus en UTF-8, ${number(detail.length)} reçus ; le serveur couperait un nom plus long.`,
+      )
     case 'field_range': {
       const unit = FIELD_UNITS[detail.field] ?? ''
-      return `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`
+      return plain(
+        `${FIELD_LABELS[detail.field]} : valeur attendue entre ${number(detail.min)} et ${number(detail.max)}${unit}.`,
+      )
     }
     case 'editor_text_too_large':
-      return `Texte de l’éditeur trop volumineux : ${megabytes(detail.bytes)}, au-delà de la limite de ${number(detail.max_megabytes)} Mo (Préférences, Éditeur SQL, Taille du texte).`
+      return plain(
+        `Texte de l’éditeur trop volumineux : ${megabytes(detail.bytes)}, au-delà de la limite de ${number(detail.max_megabytes)} Mo (Préférences, Éditeur SQL, Taille du texte).`,
+      )
     case 'row_limit_not_allowed':
-      return `Limite de ${number(detail.value)} lignes non proposée : choisir parmi ${detail.choices.map(number).join(', ')}.`
+      return plain(
+        `Limite de ${number(detail.value)} lignes non proposée : choisir parmi ${detail.choices.map(number).join(', ')}.`,
+      )
     case 'duplicate_connection_name':
-      return `Une connexion nommée « ${detail.name} » existe déjà.`
+      return plain(`Une connexion nommée « ${detail.name} » existe déjà.`)
     case 'duplicate_library_folder':
-      return `Un dossier nommé « ${detail.name} » existe déjà à cet endroit.`
+      return plain(`Un dossier nommé « ${detail.name} » existe déjà à cet endroit.`)
     case 'library_folder_not_empty':
-      return 'Le dossier n’est pas vide : déplacer d’abord ses éditeurs et ses dossiers.'
+      return plain('Le dossier n’est pas vide : déplacer d’abord ses éditeurs et ses dossiers.')
     case 'library_folder_cycle':
-      return 'Un dossier ne se déplace ni dans lui-même ni dans l’un de ses sous-dossiers.'
+      return plain('Un dossier ne se déplace ni dans lui-même ni dans l’un de ses sous-dossiers.')
     case 'settings_family':
-      return `Les réglages envoyés ne conviennent pas au moteur « ${detail.engine} ».`
+      return plain(`Les réglages envoyés ne conviennent pas au moteur « ${detail.engine} ».`)
     case 'main_database_first':
-      return 'La base principale est requise.'
+      return plain('La base principale est requise.')
     case 'too_many_databases':
-      return `${number(detail.max)} bases attachées au plus, en plus de la base principale.`
+      return plain(`${number(detail.max)} bases attachées au plus, en plus de la base principale.`)
     case 'duplicate_alias':
-      return `Le schéma « ${detail.alias} » est donné deux fois (sans tenir compte de la casse).`
+      return plain(
+        `Le schéma « ${detail.alias} » est donné deux fois (sans tenir compte de la casse).`,
+      )
     case 'reserved_alias':
-      return `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`
+      return plain(
+        `Le schéma « ${detail.alias} » est réservé par le moteur : choisir un autre nom.`,
+      )
     case 'location':
-      return `Schéma « ${detail.alias} » : ${locationMessage(detail.error)}`
+      return prefixed(`Schéma « ${detail.alias} » : `, locationMessage(detail.error))
     case 'not_remote':
-      return `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`
+      return plain(
+        `La base « ${detail.alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.`,
+      )
     case 'invalid_tls_authority':
-      return `Le certificat d’autorité est illisible : un ou plusieurs certificats PEM sont attendus (-----BEGIN CERTIFICATE-----).\n\n${detail.reason}`
+      return after(
+        'Le certificat d’autorité est illisible : un ou plusieurs certificats PEM sont attendus (-----BEGIN CERTIFICATE-----).',
+        quoted('Le lecteur de certificats a signalé', detail.reason),
+      )
     case 'invalid_time_zone':
-      return `« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`
+      return plain(`« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`)
     case 'relative_folder':
-      return `Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`
+      return plain(`Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`)
     case 'duplicate_folder':
-      return `Le dossier autorisé « ${detail.folder} » est donné deux fois.`
+      return plain(`Le dossier autorisé « ${detail.folder} » est donné deux fois.`)
     case 'init_sql_not_understood':
-      return `À la connexion : Prisme ne comprend pas la requête « ${detail.statement} ».`
+      return plain(`À la connexion : Prisme ne comprend pas la requête « ${detail.statement} ».`)
     case 'init_sql_global_setting':
-      return `À la connexion : « ${detail.statement} » est un réglage global, qui changerait tout le serveur ; seuls les réglages de session sont permis.`
+      return plain(
+        `À la connexion : « ${detail.statement} » est un réglage global, qui changerait tout le serveur ; seuls les réglages de session sont permis.`,
+      )
     case 'init_sql_not_setting':
-      return `À la connexion : seuls les réglages de session (SET …) sont permis, « ${detail.statement} » en est un autre.`
+      return plain(
+        `À la connexion : seuls les réglages de session (SET …) sont permis, « ${detail.statement} » en est un autre.`,
+      )
     case 'connect':
       return connectMessage(detail.failure)
     case 'missing_version':
-      return 'Le serveur n’a pas donné sa version.'
+      return plain('Le serveur n’a pas donné sa version.')
     case 'init_query_failed':
       return withCause(`Échec de la requête de connexion « ${detail.statement} ».`, detail.cause)
     case 'query_failed':
-      return causeText(detail.cause, detail.flavor)
+      return causeAnswer(detail.cause, detail.flavor)
     case 'catalog_unreadable': {
       const what = detail.schema === null ? 'liste des bases' : `base « ${detail.schema} »`
       return withCause(`Lecture du catalogue impossible (${what}).`, detail.cause, detail.flavor)
     }
     case 'query_interrupted':
-      return 'Requête interrompue par l’utilisateur.'
+      return plain('Requête interrompue par l’utilisateur.')
     case 'session_closed':
-      return 'Session fermée avant la fin de la requête.'
+      return plain('Session fermée avant la fin de la requête.')
     case 'connection_closed_by_server':
-      return 'Le serveur a fermé la connexion de la session (COMMIT RELEASE ou ROLLBACK RELEASE, completion_type = 2, KILL, arrêt ou redémarrage du serveur…) : « Reconnecter », ou une requête exécutée, en ouvre une nouvelle.'
+      return plain(
+        'Le serveur a fermé la connexion de la session (COMMIT RELEASE ou ROLLBACK RELEASE, completion_type = 2, KILL, arrêt ou redémarrage du serveur…) : « Reconnecter », ou une requête exécutée, en ouvre une nouvelle.',
+      )
     case 'no_query':
-      return 'Aucune requête à exécuter.'
+      return plain('Aucune requête à exécuter.')
     case 'multiple_queries':
-      return `${number(detail.count)} requêtes reçues : une seule à la fois.`
+      return plain(`${number(detail.count)} requêtes reçues : une seule à la fois.`)
     case 'query_skipped':
-      return 'Requête non exécutée : une requête précédente du lot a échoué.'
+      return plain('Requête non exécutée : une requête précédente du lot a échoué.')
     case 'write_read_only':
-      return 'Écriture refusée : les sessions sont en lecture seule (Préférences, Protections, « Sessions en lecture seule »).'
+      return plain(
+        'Écriture refusée : les sessions sont en lecture seule (Préférences, Protections, « Sessions en lecture seule »).',
+      )
     case 'write_not_allowed': {
       const statements = detail.kinds.map((kind) => WRITE_KIND_STATEMENTS[kind]).join(', ')
-      return detail.kinds.length > 1
-        ? `Écriture refusée : ${statements} ne sont pas autorisés (Préférences, Protections, « Écritures autorisées »).`
-        : `Écriture refusée : ${statements} n’est pas autorisé (Préférences, Protections, « Écritures autorisées »).`
+      return plain(
+        detail.kinds.length > 1
+          ? `Écriture refusée : ${statements} ne sont pas autorisés (Préférences, Protections, « Écritures autorisées »).`
+          : `Écriture refusée : ${statements} n’est pas autorisé (Préférences, Protections, « Écritures autorisées »).`,
+      )
     }
     case 'unqualified_name': {
       const statements = detail.kinds.map((kind) => QUALIFIED_KIND_STATEMENTS[kind]).join(', ')
-      return `Instruction refusée : ${statements} doit nommer la base de son objet (ma_base.mon_objet), pour ne pas toucher par erreur un objet d’une autre base. Écrire le nom avec sa base, ou décocher cette instruction (Préférences, Protections, « Nom de base obligatoire »).`
+      return plain(
+        `Instruction refusée : ${statements} doit nommer la base de son objet (ma_base.mon_objet), pour ne pas toucher par erreur un objet d’une autre base. Écrire le nom avec sa base, ou décocher cette instruction (Préférences, Protections, « Nom de base obligatoire »).`,
+      )
     }
     case 'attach_path_in_memory':
-      return `ATTACH refusé : la base principale de la connexion est en mémoire (memdb), où le chemin ${detail.path} ouvrirait une base vide au lieu du fichier. Nommer le fichier par son URI : ATTACH '${detail.uri}' AS …`
+      return plain(
+        `ATTACH refusé : la base principale de la connexion est en mémoire (memdb), où le chemin ${detail.path} ouvrirait une base vide au lieu du fichier. Nommer le fichier par son URI : ATTACH '${detail.uri}' AS …`,
+      )
     case 'write_forbidden':
-      return 'Écriture refusée : aucun paramètre n’autorise cette instruction (appel de procédure, base de données, déclencheur, compte, fichier, réglage du serveur…).'
+      return plain(
+        'Écriture refusée : aucun paramètre n’autorise cette instruction (appel de procédure, base de données, déclencheur, compte, fichier, réglage du serveur…).',
+      )
     case 'read_write_transaction_read_only':
-      return 'Transaction refusée : elle lèverait la lecture seule des sessions (Préférences, Protections, « Sessions en lecture seule »). START TRANSACTION et BEGIN restent possibles.'
+      return plain(
+        'Transaction refusée : elle lèverait la lecture seule des sessions (Préférences, Protections, « Sessions en lecture seule »). START TRANSACTION et BEGIN restent possibles.',
+      )
     case 'xa_transaction_unsupported':
-      return 'Transactions distribuées non prises en charge par Prisme (XA START, XA PREPARE, XA COMMIT… ; PREPARE TRANSACTION, COMMIT PREPARED…).'
+      return plain(
+        'Transactions distribuées non prises en charge par Prisme (XA START, XA PREPARE, XA COMMIT… ; PREPARE TRANSACTION, COMMIT PREPARED…).',
+      )
     case 'unparsed_query_refused':
-      return 'Requête refusée : Prisme ne sait pas l’analyser, il ne peut donc pas vérifier qu’elle est une lecture.'
+      return plain(
+        'Requête refusée : Prisme ne sait pas l’analyser, il ne peut donc pas vérifier qu’elle est une lecture.',
+      )
     case 'settings_unreadable':
-      return 'Paramètres de l’utilisateur illisibles : le détail est dans le journal du serveur.'
+      return plain(
+        'Paramètres de l’utilisateur illisibles : le détail est dans le journal du serveur.',
+      )
     case 'invalid_message':
-      return `Le serveur ne comprend pas un message de l’interface.\n\n${quoted('Le lecteur JSON a signalé', detail.cause)}`
+      return after(
+        `Le serveur ne comprend pas un message de l’interface.`,
+        quoted('Le lecteur JSON a signalé', detail.cause),
+      )
     case 'query_not_understood':
-      return `Requête non comprise par Prisme.\n\n${quoted('L’analyseur SQL a signalé', detail.cause)}`
+      return after(
+        `Requête non comprise par Prisme.`,
+        quoted('L’analyseur SQL a signalé', detail.cause),
+      )
     case 'export_not_read':
-      return 'Export refusé : seule une lecture (SELECT, SHOW…) a des lignes à exporter.'
+      return plain('Export refusé : seule une lecture (SELECT, SHOW…) a des lignes à exporter.')
     case 'duplicate_columns':
-      return `Export refusé : colonnes de même nom (${detail.names.join(', ')}).`
+      return plain(`Export refusé : colonnes de même nom (${detail.names.join(', ')}).`)
     case 'export_file':
-      return `Fichier d’export non créé, non écrit ou non supprimé : il est peut-être ouvert dans un autre programme.\n\n${quoted('Le système a signalé', detail.cause)}`
+      return after(
+        `Fichier d’export non créé, non écrit ou non supprimé : il est peut-être ouvert dans un autre programme.`,
+        quoted('Le système a signalé', detail.cause),
+      )
     case 'export_file_missing':
-      return `Fichier d’export absent du dossier des exports (${detail.file}) : il a été supprimé ou déplacé hors de Prisme.`
+      return plain(
+        `Fichier d’export absent du dossier des exports (${detail.file}) : il a été supprimé ou déplacé hors de Prisme.`,
+      )
     case 'outside_allowed_folders':
-      return `Chemin hors des dossiers autorisés de la connexion : ${detail.path}.`
+      return plain(`Chemin hors des dossiers autorisés de la connexion : ${detail.path}.`)
     case 'folder_unreadable':
-      return `Dossier illisible (${detail.path}).\n\n${quoted('Le système a signalé', detail.cause)}`
+      return after(
+        `Dossier illisible (${detail.path}).`,
+        quoted('Le système a signalé', detail.cause),
+      )
     case 'file_not_read':
-      return `Fichier que le moteur de la connexion ne lit pas comme une table : ${detail.path}.`
+      return plain(
+        `Fichier que le moteur de la connexion ne lit pas comme une table : ${detail.path}.`,
+      )
   }
 }

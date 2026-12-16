@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { flatText } from '@/api/messages'
+
 import { nextTick } from 'vue'
 
 import type { Settings } from '@/api/generated/Settings'
@@ -89,12 +91,12 @@ describe('synchronisation state of the editors', () => {
     await editors.create(null)
     editors.editors[0]!.name = 'Ventes'
     const refusal = 'Le serveur Prisme a refusé la requête (statut 500) :\n\n{"error":"refused"}'
-    const titles = () => toasts.value.map((toast) => [toast.tone, toast.title])
+    const titles = () => toasts.value.map((toast) => [toast.tone, flatText(toast.message)])
 
     saveStatus = 500
     editors.setSql(1, 'SELECT 1')
     await vi.waitFor(() => expect(syncState.value).toBe('failed'))
-    expect(syncFailure.value).toBe(refusal)
+    expect(syncFailure.value && flatText(syncFailure.value)).toBe(refusal)
     const toast = [
       'error',
       `Échec de l’enregistrement de l’éditeur « Ventes » dans la base locale.\n\n${refusal}`,

@@ -11,7 +11,7 @@
 
 import type { ErrorBody } from './generated/ErrorBody'
 import type { ErrorDetail } from './generated/ErrorDetail'
-import { describe, quoted } from './messages'
+import { type Message, describe, flatText, plain, quoted } from './messages'
 import { trackRead, trackWrite } from './sync'
 
 /**
@@ -19,17 +19,20 @@ import { trackRead, trackWrite } from './sync'
  */
 export class ApiError extends Error {
   /**
+   * Builds the error, its text (`Error.message`) that of its message in one
+   * piece.
+   *
    * @param status HTTP status of the response (400, 404, 502...), 0 when the server is out of reach.
-   * @param message Message for the user.
+   * @param said Message for the user.
    * @param detail What went wrong, as the server told it; absent for an
    *     answer that is not Prisme's JSON, or a server out of reach.
    */
   constructor(
     readonly status: number,
-    message: string,
+    readonly said: Message,
     readonly detail: ErrorDetail | null = null,
   ) {
-    super(message)
+    super(flatText(said))
     this.name = 'ApiError'
   }
 }
@@ -37,7 +40,7 @@ export class ApiError extends Error {
 /**
  * Message when the Prisme server does not answer at all.
  */
-export const UNREACHABLE = 'Serveur Prisme injoignable : vérifiez qu’il est lancé.'
+export const UNREACHABLE = plain('Serveur Prisme injoignable : vérifiez qu’il est lancé.')
 
 /**
  * Largest body of a request kept alive (`keepalive`), in bytes: browsers
@@ -168,8 +171,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
     response.status === 413
       ? 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
       : `Le serveur Prisme a refusé la requête (statut ${response.status})`
-  const message = text.trim() === '' ? `${refusal}.` : quoted(refusal, text.trim())
-  return new ApiError(response.status, message)
+  const said = text.trim() === '' ? plain(`${refusal}.`) : quoted(refusal, text.trim())
+  return new ApiError(response.status, said)
 }
 
 /**

@@ -68,11 +68,12 @@ import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
 import SplitGroup from './components/split/SplitGroup.vue'
 import SplitHandle from './components/split/SplitHandle.vue'
 import SplitPanel from './components/split/SplitPanel.vue'
-import UiAlert from './components/ui/UiAlert.vue'
+import UiMessage from './components/ui/UiMessage.vue'
 import UiButton from './components/ui/UiButton.vue'
 import UiDialog from './components/ui/UiDialog.vue'
 import UiToaster from './components/ui/UiToaster.vue'
 import UiTooltip from './components/ui/UiTooltip.vue'
+import { type Message } from '@/api/messages'
 
 const connections = useConnectionsStore()
 const editors = useEditorsStore()
@@ -106,7 +107,7 @@ watch(() => editors.activeId, showEditor, { immediate: true })
 /**
  * Error loading or saving the editors, `null` if none.
  */
-const editorsError = ref<string | null>(null)
+const editorsError = ref<Message | null>(null)
 
 /**
  * Current database of each editor's session (it changes with `USE`); that
@@ -535,7 +536,7 @@ function selectSource(editorId: number, connectionId: number): void {
       class="flex min-h-0 min-w-0 flex-1 flex-col"
     >
       <div v-if="editorsError" class="flex flex-col px-4 pt-3">
-        <ui-alert tone="error" :title="editorsError" @close="editorsError = null" />
+        <ui-message tone="error" :message="editorsError" @close="editorsError = null" />
       </div>
       <editor-tab-bar @close="closeEditor" />
       <library-dialog />

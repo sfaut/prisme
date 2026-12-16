@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { after, plain } from '@/api/messages'
+
 import type { ExportHandlers } from '@/api/exports'
 import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportList } from '@/api/generated/ExportList'
@@ -125,7 +127,10 @@ describe('exports store', () => {
     handlers?.onEvent({ type: 'changed', export: entry(2, { state: 'cancelled' }) })
     expect(notify.mock.calls).toEqual([
       [
-        'Export échoué : export-1.csv.\nExport refusé : seule une lecture (SELECT, SHOW…) a des lignes à exporter.',
+        after(
+          'Export échoué : export-1.csv.',
+          plain('Export refusé : seule une lecture (SELECT, SHOW…) a des lignes à exporter.'),
+        ),
         'error',
         undefined,
       ],

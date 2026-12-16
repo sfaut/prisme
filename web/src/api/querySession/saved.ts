@@ -4,7 +4,7 @@
  */
 
 import type { ResultTab } from '../generated/ResultTab'
-import { describe } from '../messages'
+import { describe, plain } from '../messages'
 import { type Cell, type QueryTab, savedGrid } from './state'
 import { markRaw } from 'vue'
 
@@ -46,7 +46,12 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
             elapsedMs: 0,
           },
     // A result saved before the details existed shows its English text.
-    error: result.error_detail === null ? result.error : describe(result.error_detail),
+    error:
+      result.error_detail !== null
+        ? describe(result.error_detail)
+        : result.error === null
+          ? null
+          : plain(result.error),
     done: result.done,
     interrupted: result.error_detail?.code === 'query_interrupted',
     startedAt: result.started ? 0 : null,

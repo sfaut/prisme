@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { after, quoted } from '@/api/messages'
+
 import { MYSQL_CAPABILITIES, MYSQL_SOURCE } from '@/api/__tests__/capabilities'
 import type { ForeignKeyInfo } from '@/api/generated/ForeignKeyInfo'
 import { event, routine, schema, table, view } from '@/stores/__tests__/catalogFixtures'
@@ -824,8 +826,10 @@ describe('applyCatalogEvent', () => {
     })
     applyCatalogEvent(state, { type: 'done' })
     expect(state.errors).toEqual([
-      'Lecture du catalogue impossible (base « shop »).\n\n' +
-        'Le serveur MySQL a répondu (erreur 1142, SQLSTATE 42000) :\n\nSELECT command denied',
+      after(
+        'Lecture du catalogue impossible (base « shop »).',
+        quoted('Le serveur MySQL a répondu (erreur 1142, SQLSTATE 42000)', 'SELECT command denied'),
+      ),
     ])
     expect(state.done).toBe(true)
   })

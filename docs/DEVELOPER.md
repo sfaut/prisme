@@ -77,7 +77,7 @@ Each area has its folder in `web/src/components/` (see "Repository layout"), wit
 
 ### Messages
 
-The interface writes the messages of the errors (`web/src/api/messages.ts`): a sentence of Prisme, then, when another program explains the failure (a server, an engine, a driver, the system, the SQL parser), the sentence that names it ("DuckDB a répondu (Catalog Error)", "Le serveur MySQL a répondu (erreur 1146, SQLSTATE 42S02)") and its text, quoted as it was written (`quoted`). A message stays a string, as the stores and the saved results keep it; `messageParts` reads its parts back. Every place that shows a message goes through `UiMessage` (`components/ui/`): the banners (`UiAlert`), the toasts, the exports, the "Vérification" step. It shows the sentences of Prisme as text, the author as a caption, and the quoted text in monospace with its spaces and line breaks kept, behind a line of the color of the message, so that the carets of an engine (`^^^`) stay under the word they point at, the same way for every engine. A code of the engine that is a number (SQLite) follows its name; one that is a name (`DatabaseCatalog`, from the C interface of DuckDB) repeats it, and is left out.
+The interface writes the messages of the errors (`web/src/api/messages.ts`): a sentence of Prisme, then, when another program explains the failure (a server, an engine, a driver, the system, the SQL parser), the sentence that names it ("DuckDB a répondu (Catalog Error)", "Le serveur MySQL a répondu (erreur 1146, SQLSTATE 42S02)") and its answer as it was written (`quoted`). A message is a structure, `Message`: the text of Prisme, and the answer of the other program apart (`answer`, its author and its text), never mixed into the text; `flatText` writes both in one string for what takes text only (logs, tooltips, the diagnostics of the editor). Every place that shows a message goes through `UiMessage` (`components/ui/`), the one component of the messages: alone in its container (toasts, the "Vérification" step), or in a banner when it has a tone (information, success, warning, error, `components/ui/tones.ts`, whose colors and icons the toasts share). It shows the text of Prisme, the author as a caption, then the answer preformatted, in monospace with its spaces and line breaks kept, behind a line of the color of the message; a line too long scrolls instead of wrapping, so that the carets of an engine (`^^^`) stay under the word they point at, the same way for every engine. A code of the engine that is a number (SQLite) follows its name; one that is a name (`DatabaseCatalog`, from the C interface of DuckDB) repeats it, and is left out.
 
 ### Saved display
 
@@ -205,7 +205,7 @@ Rules:
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
 | `Folder` / `FolderOpen` | A folder of the library / the one shown | library's tree and list |
 | `Pencil` / `Trash2` | Rename / delete (when empty) the folder shown | library's path bar |
-| `X` | Close a tab, a dialog or a message; empty a field | tabs (`DocumentTab`), `UiDialog`, `UiAlert`, result's filter field (`ResultFilter`) |
+| `X` | Close a tab, a dialog or a message; empty a field | tabs (`DocumentTab`), `UiDialog`, `UiMessage`, result's filter field (`ResultFilter`) |
 
 #### Object navigator
 
@@ -284,8 +284,7 @@ Rules:
 |---|---|---|
 | `LoaderCircle` (spinning) | Loading, action in progress | `UiButton` (`loading`), results, tree |
 | `Database`, `DatabaseArrowDown`, `DatabaseArrowUp`, `DatabaseCheck`, `DatabaseX` | Exchanges with the internal database: none, reading, writing, synced, failed | top bar (`SyncStatus`) |
-| `Info`, `CircleCheckBig`, `CircleAlert`, `CircleX` | Message: information, success, warning, error | `UiAlert` |
-| `CircleCheckBig`, `CircleX` | Transient message: success, error, as in `UiAlert` | `UiToaster` |
+| `Info`, `CircleCheckBig`, `CircleAlert`, `CircleX` | Message: information, success, warning, error | `tones.ts`, for `UiMessage`, `UiToaster` and the "Vérification" step |
 | `Eye` / `EyeOff` | Show / hide the password | connections manager (`ConnectionFormServer`) |
 | `Undo2` | Restore a database removed from a saved connection, until saving | connections manager (`ConnectionFormFiles`) |
 | `FileCheck`, `FilePlus`, `MemoryStick` | Origin of a database held in files: existing file, new file, memory; fixes "L’ouvrir tel quel" and "Le créer" of the "Vérification" step | connections manager (`ConnectionFormFiles`, `ConnectionCheckFiles`) |

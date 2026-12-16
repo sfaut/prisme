@@ -1,5 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { plain } from '@/api/messages'
 import { nextTick } from 'vue'
 
 import type { ConsoleHandlers, HistoryFilter } from '@/api/console'
@@ -92,7 +94,7 @@ describe('console store', () => {
     clearHistory.mockRejectedValueOnce(new Error('unreachable'))
     await store.clear()
     expect(store.entries).toHaveLength(1)
-    expect(store.error).toBe('unreachable')
+    expect(store.error).toEqual(plain('unreachable'))
     clearHistory.mockResolvedValueOnce()
     await store.clear()
     expect(store.entries).toHaveLength(0)

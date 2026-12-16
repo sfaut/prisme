@@ -19,6 +19,7 @@ import {
   type TabRun,
   savedGrid,
 } from './state'
+import type { Message } from '@/api/messages'
 
 /**
  * Updates the state with a message of the server, or with rows of a saved
@@ -275,7 +276,7 @@ function resumeBatch(
  * @param tab Refreshed tab.
  * @param error Failure message, `null` for none.
  */
-export function endRefresh(tab: QueryTab, error: string | null): void {
+export function endRefresh(tab: QueryTab, error: Message | null): void {
   if (tab.previous === null) {
     return
   }

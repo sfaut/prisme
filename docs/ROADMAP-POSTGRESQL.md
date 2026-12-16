@@ -204,7 +204,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Navigator of several databases: the databases the server lists (objects of the server), each one other than that of the connection read when its line opens (`?database=`) and again with the catalog of its connection; the roles and tablespaces after the databases, the extensions and event triggers of a database after its schemas, the partitions under their table only
 - ✅ Icons of the new `ObjectKind` variants of the v1 (decision 50) and of the `TypeFamily` variants
 - ⬜ Position of an error in the editor (decision 49)
-- ⬜ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change
+- ✅ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change: one component, `UiMessage`, with a tone for a banner, and a message that keeps the answer of the server apart, shown preformatted
 - ⬜ State of a failed transaction
 - ⬜ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index
 - ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`

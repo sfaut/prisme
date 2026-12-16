@@ -40,7 +40,7 @@ import type { ObjectInfo } from '@/api/generated/ObjectInfo'
 import type { ObjectKind } from '@/api/generated/ObjectKind'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import type { TableDetails } from '@/api/generated/TableDetails'
-import { describe } from '@/api/messages'
+import { type Message, describe } from '@/api/messages'
 
 /**
  * Kinds of objects that have columns, and so details: tables and views.
@@ -115,7 +115,7 @@ export interface Catalog {
   /**
    * Reading errors reported by the server.
    */
-  errors: string[]
+  errors: Message[]
 }
 
 /**

@@ -54,7 +54,7 @@ import type { NamespaceLevel } from '@/api/generated/NamespaceLevel'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { SqlPosition } from '@/api/generated/SqlPosition'
 import { fetchDialectSyntax } from '@/api/dialectSyntax'
-import { describe } from '@/api/messages'
+import { describe, flatText } from '@/api/messages'
 import type { CatalogSchema } from '@/stores/catalog'
 
 import { currentStatement, setStatements } from './currentStatement'
@@ -191,7 +191,7 @@ async function analyze(): Promise<void> {
         from: error.start,
         to: error.end,
         severity: 'error',
-        message: describe(error.detail),
+        message: flatText(describe(error.detail)),
       }))
       view.dispatch(setDiagnostics(view.state, diagnostics), {
         effects: setStatements.of(analysis.statements),

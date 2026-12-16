@@ -1,6 +1,8 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { flatText, plain } from '@/api/messages'
+
 import { MYSQL_SOURCE } from '@/api/__tests__/capabilities'
 import { useNamespacesStore } from '../namespaces'
 
@@ -31,12 +33,12 @@ describe('namespaces of the connections', () => {
     const reading = store.load(1)
     expect(store.of(1)?.loading).toBe(true)
     await reading
-    expect(store.of(1)).toEqual({ list: [shop], loading: false, error: '' })
+    expect(store.of(1)).toEqual({ list: [shop], loading: false, error: null })
     expect(vi.mocked(fetch).mock.calls[0]?.[0]).toBe('/api/connections/1/namespaces')
 
     answer = { status: 502, body: 'Connexion refusée' }
     await store.load(1)
     expect(store.of(1)?.list).toEqual([shop])
-    expect(store.of(1)?.error).toContain('Connexion refusée')
+    expect(flatText(store.of(1)?.error ?? plain(''))).toContain('Connexion refusée')
   })
 })

@@ -14,7 +14,7 @@ import { nextTick, onMounted, useTemplateRef, watch } from 'vue'
 
 import type { PagedList } from '@/stores/console'
 
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 
 const props = defineProps<{
   /**
@@ -108,7 +108,7 @@ watch(
 
 <template>
   <div ref="scroller" class="min-h-0 flex-1 overflow-auto" @scroll="readOlderAtTop">
-    <ui-alert v-if="list.error" tone="error" :title="list.error" @close="list.dismissError()" />
+    <ui-message v-if="list.error" tone="error" :message="list.error" @close="list.dismissError()" />
     <p v-if="list.entries.length === 0" class="p-4 text-center text-fg-secondary">{{ empty }}</p>
     <slot v-else />
   </div>

@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  describe as describeError,
+  after,
+  describe as describeMessage,
+  flatText,
   locationMessage,
   megabytes,
-  messageParts,
+  plain,
+  prefixed,
   quoted,
 } from '../messages'
 import type { ConnectFailure } from '../generated/ConnectFailure'
+import type { ErrorDetail } from '../generated/ErrorDetail'
+
+/**
+ * Message of an error, in one text: its sentences, then the author of its
+ * answer and the answer.
+ *
+ * @param detail What went wrong.
+ */
+function describeError(detail: ErrorDetail): string {
+  return flatText(describeMessage(detail))
+}
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -192,7 +206,7 @@ describe('messages of the errors', () => {
         error: { code: 'already_exists', address: '/srv/v.db' },
       }),
     ).toBe(
-      `Schéma « ventes » : ${locationMessage({ code: 'already_exists', address: '/srv/v.db' })}`,
+      `Schéma « ventes » : ${flatText(locationMessage({ code: 'already_exists', address: '/srv/v.db' }))}`,
     )
     expect(
       describeError({ code: 'field_length', field: 'alias', min: 1, max: 64, length: 0 }),
@@ -241,34 +255,36 @@ describe('messages of the errors', () => {
 })
 
 describe('parts of a message', () => {
-  it('tells the sentences of Prisme, the author of a quote and its text', () => {
-    const message = describeError({
-      code: 'query_failed',
-      flavor: 'duckdb',
-      cause: {
-        source: 'engine',
-        code: 'DatabaseCatalog',
-        name: 'Catalog Error',
-        message:
-          'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
-      },
-    })
-    expect(messageParts(message)).toEqual({
-      lead: '',
-      quote: {
+  it('keeps the answer of another program apart from the text of Prisme', () => {
+    expect(
+      describeMessage({
+        code: 'query_failed',
+        flavor: 'duckdb',
+        cause: {
+          source: 'engine',
+          code: 'DatabaseCatalog',
+          name: 'Catalog Error',
+          message:
+            'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+        },
+      }),
+    ).toEqual({
+      text: '',
+      answer: {
         author: 'DuckDB a répondu (Catalog Error)',
         // The spaces of the engine kept, the caret under its word.
         text: 'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
       },
     })
-    expect(messageParts(quoted('Le système a signalé', 'denied')).quote?.author).toBe(
-      'Le système a signalé',
-    )
-    const withLead = `Prisme refuse.\n\nAutre phrase.\n\n${quoted('Le pilote a signalé', 'x : y')}`
-    expect(messageParts(withLead)).toEqual({
-      lead: 'Prisme refuse.\n\nAutre phrase.',
-      quote: { author: 'Le pilote a signalé', text: 'x : y' },
+    expect(after('Prisme refuse.', quoted('Le pilote a signalé', 'x : y'))).toEqual({
+      text: 'Prisme refuse.',
+      answer: { author: 'Le pilote a signalé', text: 'x : y' },
     })
-    expect(messageParts('Fichier exporté.')).toEqual({ lead: 'Fichier exporté.', quote: null })
+    expect(after('Prisme refuse.', plain('Autre phrase.'))).toEqual(
+      plain('Prisme refuse.\n\nAutre phrase.'),
+    )
+    expect(prefixed('Origen : ', plain('base illisible.'))).toEqual(
+      plain('Origen : base illisible.'),
+    )
   })
 })

@@ -16,6 +16,7 @@ import type { SourceInfo } from '../generated/SourceInfo'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { StatementVerb } from '../generated/StatementVerb'
 import type { TabPivot } from '../generated/TabPivot'
+import type { Message } from '@/api/messages'
 
 /**
  * Result cell: text, or `null` for NULL.
@@ -229,7 +230,7 @@ export interface QueryTab {
   /**
    * Error of the query.
    */
-  error: string | null
+  error: Message | null
   /**
    * Has the query ended (successfully or in error)?
    */
@@ -386,7 +387,7 @@ export interface SessionState {
   /**
    * Last error of the session itself (connection, invalid request).
    */
-  error: string | null
+  error: Message | null
   /**
    * Is the list of the editor's saved tabs being read? The interface then
    * shows a loading indicator in their place; their rows are read after,

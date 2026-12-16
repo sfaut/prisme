@@ -4,6 +4,7 @@ import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import { probeMessage, unavailableWarning, versionWarning } from '../connections'
 import type { DatabaseState } from '../generated/DatabaseState'
 import type { SourceInfo } from '../generated/SourceInfo'
+import { plain } from '../messages'
 
 /**
  * Identity of a server, supported unless `oldest_supported` is given.
@@ -31,11 +32,13 @@ describe('versions', () => {
   })
 
   it('turns the message of a connection test into a warning on an older server', () => {
-    expect(probeMessage(server({}))).toEqual({ tone: 'success', title: 'MySQL 8.4.11' })
+    expect(probeMessage(server({}))).toEqual({ tone: 'success', title: plain('MySQL 8.4.11') })
     const old = probeMessage(server({ version: '5.7.44', oldest_supported: '8.0.11' }))
     expect(old.tone).toBe('warning')
-    expect(old.title).toBe(
-      'MySQL 5.7.44\nVersion antérieure à MySQL 8.0.11, la plus ancienne prise en charge par Prisme : les requêtes s’exécutent, sans garantie.',
+    expect(old.title).toEqual(
+      plain(
+        'MySQL 5.7.44\nVersion antérieure à MySQL 8.0.11, la plus ancienne prise en charge par Prisme : les requêtes s’exécutent, sans garantie.',
+      ),
     )
   })
 })
@@ -75,26 +78,30 @@ describe('databases not opened', () => {
       unavailableWarning(
         server({ ...sqlite, databases: [open('main'), missing('ref', 'D:/a.db')] }),
       ),
-    ).toBe(
-      'La base « ref » ne s’ouvre pas : les sessions s’ouvrent sans elle.\nLe fichier D:/a.db n’existe pas.',
+    ).toEqual(
+      plain(
+        'La base « ref » ne s’ouvre pas : les sessions s’ouvrent sans elle.\nLe fichier D:/a.db n’existe pas.',
+      ),
     )
     expect(
       unavailableWarning(
         server({ ...sqlite, databases: [missing('ref', 'D:/a.db'), missing('old', 'D:/b.db')] }),
       ),
-    ).toBe(
-      [
-        '2 bases ne s’ouvrent pas : les sessions s’ouvrent sans elles.',
-        '« ref » : Le fichier D:/a.db n’existe pas.',
-        '« old » : Le fichier D:/b.db n’existe pas.',
-      ].join('\n'),
+    ).toEqual(
+      plain(
+        [
+          '2 bases ne s’ouvrent pas : les sessions s’ouvrent sans elles.',
+          '« ref » : Le fichier D:/a.db n’existe pas.',
+          '« old » : Le fichier D:/b.db n’existe pas.',
+        ].join('\n'),
+      ),
     )
   })
 
   it('turns the message of a test into a warning, unless the states show beside it', () => {
     const info = server({ ...sqlite, databases: [open('main'), missing('ref', 'D:/a.db')] })
     expect(probeMessage(info).tone).toBe('warning')
-    expect(probeMessage(info).title.split('\n')[0]).toBe('SQLite 3.54.1')
-    expect(probeMessage(info, false)).toEqual({ tone: 'success', title: 'SQLite 3.54.1' })
+    expect(probeMessage(info).title.text.split('\n')[0]).toBe('SQLite 3.54.1')
+    expect(probeMessage(info, false)).toEqual({ tone: 'success', title: plain('SQLite 3.54.1') })
   })
 })
