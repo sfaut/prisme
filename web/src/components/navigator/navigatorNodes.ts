@@ -74,6 +74,7 @@ import {
   type CatalogSchema,
   levelKey,
   relationsOf,
+  sameNamespace,
 } from '@/stores/catalog'
 import type { TableSort } from '@/stores/navigator'
 import { compactCount } from '@/utils/compactCount'
@@ -102,16 +103,6 @@ export interface Place {
  */
 export function innermost(namespace: Namespace): string {
   return namespace[namespace.length - 1] ?? ''
-}
-
-/**
- * Do two paths name the same namespace?
- *
- * @param a First path.
- * @param b Second path.
- */
-function samePath(a: Namespace, b: Namespace): boolean {
-  return a.length === b.length && a.every((name, index) => name === b[index])
 }
 
 /**
@@ -550,7 +541,7 @@ export function catalogNodes(
       isLeaf: false,
       ...place,
       role: 'database' as const,
-      current: currentNamespace !== null && samePath(schema.namespace, currentNamespace),
+      current: currentNamespace !== null && sameNamespace(schema.namespace, currentNamespace),
       usable,
       level: innerLevel(capabilities),
       pill: nested ? undefined : pillOf(schema.name),
