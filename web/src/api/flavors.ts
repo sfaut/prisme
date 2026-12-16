@@ -12,6 +12,7 @@
  */
 
 import type { Flavor } from './generated/Flavor'
+import type { TypeFamily } from './generated/TypeFamily'
 
 /**
  * Tokens of a flavor that the SQL editor reads (`sqlDialect.ts`), beyond the
@@ -81,6 +82,15 @@ export interface CteSyntax {
    */
   castsNested: boolean
   /**
+   * Types of the flavor that every value is cast to from its text
+   * (`'1.5'::double precision`), the flavor reading back the text it gives
+   * each of its types (PostgreSQL); `null` for literals by family. A result
+   * of the flavor casts each value to the type of its column, by its name
+   * (`'{1,2}'::integer[]`); one of another flavor to the type of its
+   * family here, the families left out being written as literals.
+   */
+  castTypes: Partial<Record<TypeFamily, string>> | null
+  /**
    * First version of the flavor that reads its CTE (major, minor, patch),
    * `null` when every supported version does.
    */
@@ -136,6 +146,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: true,
       castsBits: false,
       castsNested: false,
+      castTypes: null,
       readSince: [8, 0, 19],
     },
   },
@@ -151,6 +162,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: true,
       castsBits: false,
       castsNested: false,
+      castTypes: null,
       readSince: null,
     },
   },
@@ -165,10 +177,30 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       unquotedBitLiterals: false,
       specialVar: '$',
     },
-    // Measured with the interface (`docs/ROADMAP-POSTGRESQL.md`, step 6):
-    // the bytes need a literal of their own there, `X'…'` being a bit
-    // string.
-    cte: null,
+    // Measured (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result"): the text of each
+    // value cast back to the type of its column gives the same value, and
+    // the same type; `X'…'` being a bit string, bytes are cast from their
+    // text (`'\x616263'::bytea`), and a decimal with an exponent stays a
+    // `numeric`: floats are cast too.
+    cte: {
+      rowConstructor: false,
+      zeroDatesAsStrings: true,
+      castsJson: true,
+      typedTemporals: true,
+      binaryStrings: false,
+      castsBits: false,
+      castsNested: false,
+      castTypes: {
+        float: 'double precision',
+        date: 'date',
+        datetime: 'timestamp',
+        time: 'time',
+        json: 'json',
+        binary: 'bytea',
+        bit: 'bit varying',
+      },
+      readSince: null,
+    },
   },
   sqlite: {
     name: 'SQLite',
@@ -187,6 +219,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: false,
       castsBits: false,
       castsNested: false,
+      castTypes: null,
       readSince: null,
     },
   },
@@ -212,6 +245,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: false,
       castsBits: true,
       castsNested: true,
+      castTypes: null,
       readSince: null,
     },
   },

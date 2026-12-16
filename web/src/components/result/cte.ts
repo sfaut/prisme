@@ -46,6 +46,15 @@
  * the type of their column, nested types included (`docs/SQL-COMPARISON.md`,
  * section 7). A union or a variant cast back from its text loses its member
  * or its type: they stay strings, and their column becomes text.
+ * PostgreSQL reads back the text it gives every type: each value of one of
+ * its results is cast from its text to the type of its column
+ * (`'12.50'::numeric(10,2)`, `'{1,2}'::integer[]`, `NULL::date`), which
+ * keeps the type and the value, bytes from their hexadecimal text
+ * (`'\x616263'::bytea`), `X'…'` being a bit string there. A result of
+ * another engine casts its floats, temporals, JSON, bytes and bits to the
+ * type of their family (`CteSyntax.castTypes`), and writes the other values
+ * as literals (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result").
+ *
  * A value of a numeric column that does not read as a number is written as a
  * string, never as is. Strings double their quotes, and their backslashes
  * unless the `NO_BACKSLASH_ESCAPES` mode is active; names are quoted only
@@ -109,6 +118,11 @@ export interface LiteralOptions {
    * Dialect written (`FLAVORS`, `flavors.ts`).
    */
   flavor: Flavor
+  /**
+   * Flavor of the server the result comes from: the names of the types of
+   * its columns are cast to in its own dialect only.
+   */
+  source: Flavor
   /**
    * Is the backslash an escape in strings (`NO_BACKSLASH_ESCAPES` mode
    * inactive)?
@@ -255,6 +269,36 @@ function temporalLiteral(keyword: string, cell: string, options: LiteralOptions)
 }
 
 /**
+ * Value cast from its text to a type (`'12.50'::numeric(10,2)`), for a
+ * flavor that reads back its text (`CteSyntax.castTypes`); bytes from their
+ * hexadecimal text (`'\x616263'::bytea`). A date whose month or day is zero,
+ * of another engine, has no value there: it stays a string.
+ *
+ * @param cell Value, `null` for NULL.
+ * @param family Family of the column's type, absent if unknown.
+ * @param type Type cast to.
+ * @param options How the literal is written.
+ */
+function castLiteral(
+  cell: Cell,
+  family: TypeFamily | undefined,
+  type: string,
+  options: LiteralOptions,
+): string {
+  if (cell === null) {
+    return `NULL::${type}`
+  }
+  if ((family === 'date' || family === 'datetime') && ZERO_IN_DATE.test(cell)) {
+    return cteString(cell, options.backslashEscapes)
+  }
+  const text =
+    family === 'binary'
+      ? `\\x${[...cellBytes(cell)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`
+      : cell
+  return `${cteString(text, options.backslashEscapes)}::${type}`
+}
+
+/**
  * Literal of a value, of its column's type.
  *
  * @param cell Value, `null` for NULL.
@@ -271,6 +315,15 @@ export function cteLiteral(
   options: LiteralOptions,
   typeName?: string,
 ): string {
+  const syntax = cteSyntax(options.flavor)
+  // The names of the types are those of the source's dialect.
+  const ownType = options.source === options.flavor ? typeName : undefined
+  if (syntax.castTypes !== null) {
+    const type = ownType || (family === undefined ? undefined : syntax.castTypes[family])
+    if (type) {
+      return castLiteral(cell, family, type, options)
+    }
+  }
   if (cell === null) {
     return 'NULL'
   }
@@ -292,10 +345,10 @@ export function cteLiteral(
     case 'time':
       return temporalLiteral('TIME', cell, options)
     case 'json':
-      return cteSyntax(options.flavor).castsJson ? `CAST(${string} AS JSON)` : string
+      return syntax.castsJson ? `CAST(${string} AS JSON)` : string
     case 'binary':
     case 'geometry':
-      return HEX_BYTES.test(cell) || !cteSyntax(options.flavor).binaryStrings
+      return HEX_BYTES.test(cell) || !syntax.binaryStrings
         ? hexLiteral(cellBytes(cell))
         : `_binary${string}`
     case 'bit':
@@ -303,9 +356,7 @@ export function cteLiteral(
     case 'list':
     case 'struct':
     case 'map':
-      return cteSyntax(options.flavor).castsNested && typeName
-        ? `CAST(${string} AS ${typeName})`
-        : string
+      return syntax.castsNested && ownType ? `CAST(${string} AS ${ownType})` : string
     default:
       return string
   }

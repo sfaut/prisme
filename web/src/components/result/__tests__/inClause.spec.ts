@@ -12,7 +12,8 @@ import { viewFrame } from '../resultGrid'
  * @param changes Options that differ.
  */
 function options(changes: Partial<InClauseOptions> = {}): InClauseOptions {
-  return { flavor: 'mysql', backslashEscapes: true, indentSize: 4, ...changes }
+  const flavor = changes.flavor ?? 'mysql'
+  return { flavor, source: flavor, backslashEscapes: true, indentSize: 4, ...changes }
 }
 
 /**

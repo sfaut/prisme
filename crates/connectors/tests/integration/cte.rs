@@ -7,8 +7,14 @@
 //! (`input-sqlite.json`), loaded into a table of its declared types, then read
 //! back from the table and from its CTE.
 //!
-//! The tests of MySQL and MariaDB are ignored by default, as they require
-//! these servers started (`docker compose up --detach --wait`). To run them:
+//! PostgreSQL has a reference of its own too (`input-postgresql.json`):
+//! its CTE casts each value to the type of its column, which the table it
+//! fills and the CTE alone must both give back, names of the types
+//! included.
+//!
+//! The tests of MySQL, MariaDB and PostgreSQL are ignored by default, as they
+//! require these servers started (`docker compose up --detach --wait`). To
+//! run them:
 //! `cargo test -p prisme-connectors --test integration cte:: --
 //! --include-ignored`.
 
@@ -72,6 +78,16 @@ struct SqliteReference {
     declared: Vec<String>,
     families: Vec<TypeFamily>,
     read_back: Vec<TypeFamily>,
+    rows: Vec<Vec<Cell>>,
+}
+
+/// Reference of PostgreSQL: names, declared types and rows of a table, as
+/// the connector gives them, with the families of the columns.
+#[derive(Deserialize)]
+struct PostgresqlReference {
+    columns: Vec<String>,
+    declared: Vec<String>,
+    families: Vec<TypeFamily>,
     rows: Vec<Vec<Cell>>,
 }
 
@@ -270,4 +286,89 @@ async fn sqlite_reads_back_the_cte() {
         (reference.columns, reference.read_back, reference.rows)
     );
     session.close().await;
+}
+
+/// Runs `sql` on a session: names, types (names and families) and rows of
+/// its result.
+async fn typed_result(
+    session: &mut dyn Session,
+    sql: &str,
+) -> (Vec<String>, Vec<(String, TypeFamily)>, Vec<Vec<Cell>>) {
+    let mut stream = session.execute(sql).await.unwrap();
+    let names = stream
+        .columns()
+        .iter()
+        .map(|column| column.name.clone())
+        .collect();
+    let types = stream
+        .columns()
+        .iter()
+        .map(|column| (column.type_info.name.clone(), column.type_info.family))
+        .collect();
+    let mut rows = Vec::new();
+    while let Some(row) = stream.next_row().await.unwrap() {
+        rows.push(row);
+    }
+    stream.discard().await;
+    (names, types, rows)
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn postgresql_reads_back_the_cte() {
+    let input = std::fs::read_to_string(references().join("input-postgresql.json")).unwrap();
+    let reference: PostgresqlReference = serde_json::from_str(&input).unwrap();
+    let types: Vec<(String, TypeFamily)> = reference
+        .declared
+        .iter()
+        .cloned()
+        .zip(reference.families.iter().copied())
+        .collect();
+    let expected = (reference.columns.clone(), types, reference.rows.clone());
+    let cte = query("expected-postgresql.sql");
+    for server in test_servers::of(Flavor::Postgresql) {
+        server
+            .with_database("cte", async |target| {
+                let source = server.source(&target.settings.database_name);
+                let mut session = drivers::of(Engine::Postgresql)
+                    .open(&source, OpenOptions::default())
+                    .await
+                    .unwrap();
+                // The rows of the reference are those of a table of the
+                // declared types, filled by the CTE.
+                let columns: Vec<String> = reference
+                    .columns
+                    .iter()
+                    .zip(&reference.declared)
+                    .map(|(name, declared)| format!("\"{name}\" {declared}"))
+                    .collect();
+                let create = format!("CREATE TABLE source (n serial, {})", columns.join(", "));
+                typed_result(session.as_mut(), &create).await;
+                let names: Vec<String> = reference
+                    .columns
+                    .iter()
+                    .map(|name| format!("\"{name}\""))
+                    .collect();
+                let names = names.join(", ");
+                let insert = format!("INSERT INTO source ({names}) {cte}");
+                typed_result(session.as_mut(), &insert).await;
+                let table = format!("SELECT {names} FROM source ORDER BY n");
+                assert_eq!(
+                    typed_result(session.as_mut(), &table).await,
+                    expected,
+                    "{}",
+                    server.name
+                );
+
+                // Its CTE alone gives them back, with the same types.
+                assert_eq!(
+                    typed_result(session.as_mut(), &cte).await,
+                    expected,
+                    "{}",
+                    server.name
+                );
+                session.close().await;
+            })
+            .await;
+    }
 }

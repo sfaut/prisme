@@ -587,6 +587,7 @@ async function cteOf(flavor: Flavor): Promise<{ query: string; rows: number } | 
   const { lexical } = keywords
   const query = await cteText(frame, result.rows, result.columns, result.columnTypes, {
     flavor,
+    source: server.flavor,
     ansiQuotes: own ? server.ansi_quotes : !lexical.double_quoted_strings,
     backslashEscapes: own ? !server.no_backslash_escapes : lexical.backslash_escapes,
     reserved: new Set(keywords.reserved),
@@ -668,6 +669,7 @@ async function inOf(): Promise<string | null> {
   const frame = await grid.value.exportFrame()
   const clause = await inClause(frame, result.rows, result.columnTypes, {
     flavor: server.flavor,
+    source: server.flavor,
     backslashEscapes: !server.no_backslash_escapes,
     indentSize: props.indentSize,
   })

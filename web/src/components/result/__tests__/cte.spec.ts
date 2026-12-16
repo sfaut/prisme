@@ -32,14 +32,42 @@ const input = JSON.parse(readFileSync(resolve(FIXTURES, 'input.json'), 'utf-8'))
  * @param changes Options that differ.
  */
 function options(changes: Partial<CteOptions> = {}): CteOptions {
+  const flavor = changes.flavor ?? 'mysql'
   return {
-    flavor: 'mysql',
+    flavor,
+    source: flavor,
     ansiQuotes: false,
     backslashEscapes: true,
     reserved: new Set(['SELECT']),
     indentSize: 4,
     ...changes,
   }
+}
+
+/**
+ * CTE of the reference of PostgreSQL (`input-postgresql.json`), with the
+ * lexical settings of a PostgreSQL session: double quotes for the names, no
+ * backslash escapes.
+ */
+async function postgresqlCte(): Promise<string> {
+  const reference = JSON.parse(
+    readFileSync(resolve(FIXTURES, 'input-postgresql.json'), 'utf-8'),
+  ) as { columns: string[]; declared: string[]; families: TypeFamily[]; rows: Cell[][] }
+  const types = reference.families.map((family, index) => ({
+    family,
+    name: reference.declared[index] ?? '',
+  }))
+  const frame = viewFrame(
+    reference.rows.map((_, index) => index),
+    reference.columns.map((_, index) => index),
+  )
+  return cteText(
+    frame,
+    reference.rows,
+    reference.columns,
+    types,
+    options({ flavor: 'postgresql', ansiQuotes: true, backslashEscapes: false }),
+  )
 }
 
 describe('CTE', () => {
@@ -96,6 +124,30 @@ describe('CTE', () => {
     expect(`${cteStatement(text, ';')}\n`).toBe(
       readFileSync(resolve(FIXTURES, 'expected-sqlite.sql'), 'utf-8'),
     )
+  })
+
+  it('writes the reference file of postgresql byte for byte, each value cast to its type', async () => {
+    expect(`${cteStatement(await postgresqlCte(), ';')}\n`).toBe(
+      readFileSync(resolve(FIXTURES, 'expected-postgresql.sql'), 'utf-8'),
+    )
+  })
+
+  it('casts the values of another engine to the type of their family for postgresql', () => {
+    const postgresql = options({ flavor: 'postgresql', source: 'mysql', backslashEscapes: false })
+    expect(cteLiteral('1.5', 'float', postgresql, 'DOUBLE')).toBe("'1.5'::double precision")
+    expect(cteLiteral('12', 'integer', postgresql, 'INT UNSIGNED')).toBe('12')
+    expect(cteLiteral(null, 'date', postgresql, 'DATE')).toBe('NULL::date')
+    expect(cteLiteral('2026-00-12', 'date', postgresql, 'DATE')).toBe("'2026-00-12'")
+    expect(cteLiteral('0x6162', 'binary', postgresql, 'BLOB')).toBe("'\\x6162'::bytea")
+    expect(cteLiteral('101', 'bit', postgresql, 'BIT(3)')).toBe("'101'::bit varying")
+    expect(cteLiteral('x', 'enum', postgresql, "ENUM('x')")).toBe("'x'")
+    const escapes = { ...postgresql, backslashEscapes: true }
+    expect(cteLiteral('0x6162', 'binary', escapes)).toBe("'\\\\x6162'::bytea")
+  })
+
+  it('names the types of a column in the dialect of its own engine only', () => {
+    const duckdb = options({ flavor: 'duckdb', source: 'postgresql', backslashEscapes: false })
+    expect(cteLiteral('{1,2}', 'list', duckdb, 'integer[]')).toBe("'{1,2}'")
   })
 
   it('writes the form of each dialect, names quoted only when needed', async () => {
