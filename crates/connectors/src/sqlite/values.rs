@@ -82,16 +82,40 @@ pub(super) fn columns(described: Vec<Described>, classes: Option<&[Type]>) -> Ve
         .collect()
 }
 
-/// Family of a declared type, by the rules of the affinity of SQLite
-/// (section 3.1 of its documentation of the types): `INT` gives an integer;
-/// `CHAR`, `CLOB` or `TEXT` a text; `BLOB` binary data; `REAL`, `FLOA` or
-/// `DOUB` a floating-point number; anything else is numeric, a date or a
-/// time when its name says so (`DATE`, `DATETIME`, `TIMESTAMP`, `TIME`),
+/// Family of a declared type: that of its name when it names a type of
+/// another engine (`BOOLEAN`, `UUID`, `JSON`, `JSONB`, `ENUM`, `INTERVAL`,
+/// `DATE`, `DATETIME`, `TIMESTAMP`, `TIME`, `BIT`, the geometries), as the
+/// user declared it (`docs/TYPE-FAMILIES.md`); else by the
+/// rules of the affinity of SQLite (section 3.1 of its documentation of the
+/// types): `INT` gives an integer; `CHAR`, `CLOB` or `TEXT` a text; `BLOB`
+/// binary data; `REAL`, `FLOA` or `DOUB` a floating-point number; anything
 /// else a decimal.
+///
+/// A value keeps its storage class whatever the family: the text of a cell
+/// comes from its class, and the CTE of a result writes the bits and the
+/// geometries of SQLite by that class (`FlavorSpec.valuesTyped`, in
+/// `web/src/api/flavors.ts`), never turning an integer into bits.
 fn declared_family(declared: &str) -> TypeFamily {
     let upper = declared.to_ascii_uppercase();
-    let has = |part: &str| upper.contains(part);
     let word = upper.split(['(', ' ']).next().unwrap_or("");
+    let named = match word {
+        "BOOLEAN" | "BOOL" => Some(TypeFamily::Boolean),
+        "UUID" | "GUID" => Some(TypeFamily::Uuid),
+        "JSON" | "JSONB" => Some(TypeFamily::Json),
+        "ENUM" => Some(TypeFamily::Enum),
+        "INTERVAL" => Some(TypeFamily::Interval),
+        "DATE" => Some(TypeFamily::Date),
+        "DATETIME" | "TIMESTAMP" => Some(TypeFamily::Datetime),
+        "TIME" => Some(TypeFamily::Time),
+        "BIT" => Some(TypeFamily::Bit),
+        "GEOMETRY" | "POINT" | "LINESTRING" | "POLYGON" | "MULTIPOINT" | "MULTILINESTRING"
+        | "MULTIPOLYGON" | "GEOMETRYCOLLECTION" => Some(TypeFamily::Geometry),
+        _ => None,
+    };
+    if let Some(family) = named {
+        return family;
+    }
+    let has = |part: &str| upper.contains(part);
     if has("INT") {
         TypeFamily::Integer
     } else if has("CHAR") || has("CLOB") || has("TEXT") {
@@ -101,13 +125,7 @@ fn declared_family(declared: &str) -> TypeFamily {
     } else if has("REAL") || has("FLOA") || has("DOUB") {
         TypeFamily::Float
     } else {
-        match word {
-            "DATE" => TypeFamily::Date,
-            "DATETIME" | "TIMESTAMP" => TypeFamily::Datetime,
-            "TIME" => TypeFamily::Time,
-            "JSON" => TypeFamily::Json,
-            _ => TypeFamily::Decimal,
-        }
+        TypeFamily::Decimal
     }
 }
 
@@ -149,5 +167,36 @@ fn cell(value: ValueRef<'_>) -> Cell {
         ValueRef::Real(number) => Some(number_text::float(number)),
         ValueRef::Text(bytes) => Some(text_or_hex(bytes.to_vec())),
         ValueRef::Blob(bytes) => Some(hex(bytes)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gives_a_declared_type_the_family_of_its_name_else_of_its_affinity() {
+        for (declared, family) in [
+            ("BOOLEAN", TypeFamily::Boolean),
+            ("uuid", TypeFamily::Uuid),
+            ("JSONB", TypeFamily::Json),
+            ("ENUM", TypeFamily::Enum),
+            // `INT` in its name gave it the affinity of the integers.
+            ("INTERVAL", TypeFamily::Interval),
+            ("DATETIME", TypeFamily::Datetime),
+            ("TIMESTAMP(6)", TypeFamily::Datetime),
+            ("UNSIGNED BIG INT", TypeFamily::Integer),
+            ("VARCHAR(255)", TypeFamily::Text),
+            ("BLOB", TypeFamily::Binary),
+            ("DOUBLE PRECISION", TypeFamily::Float),
+            ("NUMERIC(10, 2)", TypeFamily::Decimal),
+            ("BIT(8)", TypeFamily::Bit),
+            // `INT` in its name gave it the affinity of the integers.
+            ("POINT", TypeFamily::Geometry),
+            ("MultiPolygon", TypeFamily::Geometry),
+            ("ANY", TypeFamily::Decimal),
+        ] {
+            assert_eq!(declared_family(declared), family, "{declared}");
+        }
     }
 }

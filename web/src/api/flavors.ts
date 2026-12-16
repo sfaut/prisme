@@ -118,6 +118,13 @@ export interface FlavorSpec {
    * for the flavor: its literals are not measured yet.
    */
   cte: CteSyntax | null
+  /**
+   * Does each value keep its own class, whatever the type declared for its
+   * column (SQLite)? A value of a column of bits or of a geometry is then
+   * written by its text, an integer as a number, bytes in hexadecimal, a
+   * text as a string, never turned into bits or bytes.
+   */
+  valuesTyped: boolean
 }
 
 /**
@@ -138,6 +145,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
     name: 'MySQL',
     driver: 'mysql_async',
     editor: MYSQL_EDITOR,
+    valuesTyped: false,
     cte: {
       rowConstructor: true,
       zeroDatesAsStrings: true,
@@ -154,6 +162,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
     name: 'MariaDB',
     driver: 'mysql_async',
     editor: MYSQL_EDITOR,
+    valuesTyped: false,
     cte: {
       rowConstructor: false,
       zeroDatesAsStrings: false,
@@ -177,6 +186,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       unquotedBitLiterals: false,
       specialVar: '$',
     },
+    valuesTyped: false,
     // Measured (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result"): the text of each
     // value cast back to the type of its column gives the same value, and
     // the same type; `X'…'` being a bit string, bytes are cast from their
@@ -211,6 +221,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       unquotedBitLiterals: false,
       specialVar: '@:?$',
     },
+    valuesTyped: true,
     cte: {
       rowConstructor: false,
       zeroDatesAsStrings: false,
@@ -232,6 +243,7 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       unquotedBitLiterals: false,
       specialVar: '$?',
     },
+    valuesTyped: false,
     // Measured (`docs/SQL-COMPARISON.md`, section 7): rows in `VALUES (…)`,
     // typed temporal literals, a type `JSON`, bytes in `X'…'` only, bits
     // read back from their digits (section 7, "Through `duckdb-neo`"); the

@@ -13,20 +13,21 @@
   of `READ_ONLY_KINDS` (`ATTACH`) stay active.
 
   The settings are the user's, for every connection: each switch stays
-  shown, and its tooltip names the engines it concerns ("Pour MySQL et
-  MariaDB"), read from the server (`GET /api/engines`).
+  shown, and its tooltip names the statements it covers and the engines it
+  concerns ("Pour MySQL et MariaDB"), from the catalog of the server
+  (`GET /api/write-kinds`).
 -->
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
-import { fetchEngines, flavorsOfWriteKind } from '@/api/engines'
-import type { EngineInfo } from '@/api/generated/EngineInfo'
 import type { WriteKind } from '@/api/generated/WriteKind'
+import type { WriteKindStatement } from '@/api/generated/WriteKindStatement'
 import {
   READ_ONLY_KINDS,
   WRITE_KIND_GROUPS,
   WRITE_KIND_STATEMENTS,
   type WriteKindGroup,
+  fetchWriteKindStatements,
   writeKindTooltip,
 } from '@/api/writeKinds'
 
@@ -46,26 +47,27 @@ const props = defineProps<{
 const model = defineModel<WriteKind[]>({ required: true })
 
 /**
- * Engines of Prisme, `null` until read: the tooltips then name no engine.
+ * Statements under the switches, `null` until read: the tooltips then give
+ * their remark alone.
  */
-const engines = ref<EngineInfo[] | null>(null)
+const catalog = ref<WriteKindStatement[] | null>(null)
 
 onMounted(async () => {
   try {
-    engines.value = await fetchEngines()
+    catalog.value = await fetchWriteKindStatements()
   } catch {
-    // Server unreachable: the tooltips name no engine.
+    // Server unreachable: the tooltips give their remark alone.
   }
 })
 
 /**
- * Tooltip of a kind: its statement, its note, the engines it concerns.
+ * Tooltip of a kind: its statement, its remark, the statements it covers,
+ * the engines it concerns.
  *
  * @param kind Kind of write.
  */
 function tooltipOf(kind: WriteKind) {
-  const flavors = engines.value === null ? null : flavorsOfWriteKind(engines.value, kind)
-  return writeKindTooltip(kind, flavors)
+  return writeKindTooltip(kind, catalog.value)
 }
 
 /**

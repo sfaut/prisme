@@ -67,11 +67,11 @@ pub enum TypeFamily {
     Uuid,
     /// `INTERVAL` (DuckDB).
     Interval,
-    /// `LIST` and `ARRAY` (DuckDB): `[1, 2]`.
+    /// `LIST` and `ARRAY` (DuckDB): `[1, 2]`; `VECTOR` (MySQL): `[1, 2.5]`.
     List,
     /// `STRUCT` (DuckDB): `{'a': 1}`.
     Struct,
-    /// `MAP` (DuckDB): `{k=1}`.
+    /// `MAP` (DuckDB): `{k=1}`; `hstore` (PostgreSQL): `"k"=>"1"`.
     Map,
     /// `UNION` (DuckDB).
     Union,

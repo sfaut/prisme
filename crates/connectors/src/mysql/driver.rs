@@ -10,7 +10,8 @@ use futures_util::future::BoxFuture;
 use mysql_async::Conn;
 use mysql_async::prelude::Queryable;
 use mysql_async::{DriverError, OptsBuilder, SslOpts};
-use prisme_dialects::classify::WriteKind;
+use prisme_dialects::Dialect;
+use prisme_dialects::write_kinds::kinds_of;
 use secrecy::ExposeSecret;
 
 use super::failure;
@@ -143,23 +144,9 @@ pub(super) fn capabilities() -> Capabilities {
             ObjectKind::Event,
         ],
         object_depths: vec![1],
-        // ATTACH, the secrets and DuckDB's settings belong to the engines in
-        // files; the schemas are the databases. A trigger is not changed in
-        // place, and a replica is configured, never created
-        // (`mysql/classify.rs` in the dialects).
-        write_kinds: WriteKind::ALL
-            .into_iter()
-            .filter(|kind| {
-                !matches!(
-                    kind,
-                    WriteKind::Attach
-                        | WriteKind::PersistentSecrets
-                        | WriteKind::SecuritySettings
-                        | WriteKind::AlterTrigger
-                        | WriteKind::CreateReplication
-                )
-            })
-            .collect(),
+        // The switches of the statements of the catalog in its dialects
+        // (`prisme_dialects::write_kinds`, `crates/dialects/write_kinds.yaml`).
+        write_kinds: kinds_of(&[Dialect::MySql, Dialect::MariaDb]),
         notices: true,
         rows_estimate: true,
         execution_progress: true,

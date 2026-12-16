@@ -9,7 +9,8 @@
 use std::path::Path;
 
 use futures_util::future::BoxFuture;
-use prisme_dialects::classify::WriteKind;
+use prisme_dialects::Dialect;
+use prisme_dialects::write_kinds::kinds_of;
 
 use super::failure;
 use super::session::PostgresqlSession;
@@ -141,28 +142,9 @@ pub(super) fn capabilities() -> Capabilities {
         namespace_levels: vec![NamespaceLevel::Database, NamespaceLevel::Schema],
         object_kinds: OBJECT_KINDS.to_vec(),
         object_depths: vec![0, 1, 2],
-        // ATTACH, the secrets and DuckDB's settings belong to the engines in
-        // files; PostgreSQL has no events nor `RENAME TABLE` (a table is
-        // renamed by `ALTER TABLE`), and ends a session or stops the server
-        // through functions, never through statements of their own.
-        write_kinds: WriteKind::ALL
-            .into_iter()
-            .filter(|kind| {
-                !matches!(
-                    kind,
-                    WriteKind::RenameTable
-                        | WriteKind::RenameTemporaryTable
-                        | WriteKind::Attach
-                        | WriteKind::PersistentSecrets
-                        | WriteKind::SecuritySettings
-                        | WriteKind::CreateEvent
-                        | WriteKind::AlterEvent
-                        | WriteKind::DropEvent
-                        | WriteKind::Sessions
-                        | WriteKind::ServerControl
-                )
-            })
-            .collect(),
+        // The switches of the statements of the catalog in its dialects
+        // (`prisme_dialects::write_kinds`, `crates/dialects/write_kinds.yaml`).
+        write_kinds: kinds_of(&[Dialect::Postgresql]),
         notices: true,
         rows_estimate: true,
         // `pg_stat_progress_*`: step 7 of docs/ROADMAP-POSTGRESQL.md.

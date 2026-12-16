@@ -1,0 +1,891 @@
+# Statements under each write switch (`WriteKind`, `src/classify.rs`).
+#
+# Each entry names a statement as the settings show it (`statement`), a
+# query of that statement (`example`), the dialects that have it
+# (`dialects`), and the switches it needs, all of them (`kinds`): `REPLACE`
+# needs those of INSERT and DELETE. An entry the title of its switch already
+# names (`WRITE_KIND_STATEMENTS`, `web/src/api/writeKinds.ts`) is marked
+# `title: true`: the tooltip of the switch leaves it out.
+#
+# The test `catalog_matches_the_classification` (`src/write_kinds.rs`)
+# classifies each example in each of its dialects, a table named `tmp`
+# being temporary, and checks that it needs these switches and no other.
+# The drivers declare the switches of their engine from it, those of the
+# entries of its dialects (`Capabilities::write_kinds`), and the interface
+# builds from it the tooltip of each switch (`GET /api/write-kinds`): the
+# statements it also covers, those it covers with another switch, and the
+# engines it concerns.
+#
+# A `comment` gives the context of an entry whose classification is not
+# obvious.
+
+- statement: INSERT
+  example: INSERT INTO t VALUES (1)
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [insert]
+  title: true
+- statement: COPY … FROM
+  example: COPY t FROM '/tmp/t.csv'
+  dialects: [postgresql, duckdb]
+  kinds: [insert]
+- statement: LOAD DATA
+  example: LOAD DATA INFILE '/tmp/t.csv' INTO TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [insert]
+- statement: LOAD XML
+  example: LOAD XML INFILE '/tmp/t.xml' INTO TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [insert]
+- statement: REPLACE
+  example: REPLACE INTO t VALUES (1)
+  dialects: [mysql, mariadb, sqlite]
+  kinds: [insert, delete]
+  comment: A row of the same key is deleted, then the new row inserted.
+- statement: INSERT OR REPLACE
+  example: INSERT OR REPLACE INTO t VALUES (1)
+  dialects: [sqlite, duckdb]
+  kinds: [insert, delete]
+- statement: INSERT … ON DUPLICATE KEY UPDATE
+  example: INSERT INTO t VALUES (1) ON DUPLICATE KEY UPDATE a = 2
+  dialects: [mysql, mariadb]
+  kinds: [insert, update]
+- statement: INSERT … ON CONFLICT DO UPDATE
+  example: INSERT INTO t VALUES (1) ON CONFLICT (a) DO UPDATE SET a = 2
+  dialects: [postgresql, sqlite, duckdb]
+  kinds: [insert, update]
+- statement: UPDATE … FOR PORTION OF
+  example: UPDATE t FOR PORTION OF p FROM '2026-01-01' TO '2026-02-01' SET a = 1
+  dialects: [mariadb]
+  kinds: [insert, update]
+  comment: The parts of a row out of the period are inserted again.
+
+- statement: UPDATE
+  example: UPDATE t SET a = 1
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [update]
+  title: true
+- statement: UPDATE … JOIN
+  example: UPDATE t JOIN u ON t.a = u.a SET t.a = 1
+  dialects: [mysql, mariadb]
+  kinds: [update]
+- statement: UPDATE OR REPLACE
+  example: UPDATE OR REPLACE t SET a = 1
+  dialects: [sqlite]
+  kinds: [update, delete]
+
+- statement: DELETE
+  example: DELETE FROM t
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [delete]
+  title: true
+- statement: DELETE … JOIN
+  example: DELETE t FROM t JOIN u ON t.a = u.a
+  dialects: [mysql, mariadb]
+  kinds: [delete]
+- statement: DELETE HISTORY
+  example: DELETE HISTORY FROM t
+  dialects: [mariadb]
+  kinds: [delete]
+- statement: DELETE … FOR PORTION OF
+  example: DELETE FROM t FOR PORTION OF p FROM '2026-01-01' TO '2026-02-01'
+  dialects: [mariadb]
+  kinds: [insert, delete]
+  comment: The parts of a row out of the period are inserted again.
+
+- statement: TRUNCATE TABLE
+  example: TRUNCATE TABLE t
+  dialects: [mysql, mariadb, postgresql, duckdb]
+  kinds: [truncate_table]
+  title: true
+
+- statement: CREATE TABLE
+  example: CREATE TABLE t (a INT)
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [create_table]
+  title: true
+- statement: CREATE VIRTUAL TABLE
+  example: CREATE VIRTUAL TABLE v USING fts5 (a)
+  dialects: [sqlite]
+  kinds: [create_table]
+- statement: CREATE TABLE … AS
+  example: CREATE TABLE t2 AS SELECT 1 AS a
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [create_table]
+- statement: SELECT … INTO
+  example: SELECT 1 AS a INTO t2
+  dialects: [postgresql]
+  kinds: [create_table]
+  comment: The table is created by the query, filled with its rows.
+- statement: CREATE SEQUENCE
+  example: CREATE SEQUENCE s
+  dialects: [mariadb, postgresql, duckdb]
+  kinds: [create_table]
+- statement: CREATE TYPE
+  example: CREATE TYPE mood AS ENUM ('sad', 'happy')
+  dialects: [postgresql, duckdb]
+  kinds: [create_table]
+- statement: CREATE DOMAIN
+  example: CREATE DOMAIN positive AS integer CHECK (VALUE > 0)
+  dialects: [postgresql]
+  kinds: [create_table]
+- statement: CREATE COLLATION
+  example: CREATE COLLATION c (provider = icu, locale = 'fr')
+  dialects: [postgresql]
+  kinds: [create_table]
+- statement: CREATE FOREIGN TABLE
+  example: CREATE FOREIGN TABLE f (a integer) SERVER s
+  dialects: [postgresql]
+  kinds: [create_table]
+- statement: IMPORT FOREIGN SCHEMA
+  example: IMPORT FOREIGN SCHEMA public FROM SERVER s INTO local
+  dialects: [postgresql]
+  kinds: [create_table]
+- statement: CREATE TEXT SEARCH CONFIGURATION
+  example: CREATE TEXT SEARCH CONFIGURATION c (COPY = english)
+  dialects: [postgresql]
+  kinds: [create_table]
+- statement: CREATE SPATIAL REFERENCE SYSTEM
+  example: CREATE SPATIAL REFERENCE SYSTEM 13001000 NAME 'n' DEFINITION 'd'
+  dialects: [mysql]
+  kinds: [create_table]
+- statement: IMPORT TABLE
+  example: IMPORT TABLE FROM '/tmp/t.sdi'
+  dialects: [mysql]
+  kinds: [create_table]
+
+- statement: ALTER TABLE
+  example: ALTER TABLE t ADD COLUMN b INT
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [alter_table]
+  title: true
+- statement: CREATE INDEX
+  example: CREATE INDEX i ON t (a)
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [alter_table]
+- statement: DROP INDEX
+  example: DROP INDEX i ON t
+  dialects: [mysql, mariadb]
+  kinds: [alter_table]
+- statement: DROP INDEX
+  example: DROP INDEX i
+  dialects: [postgresql, sqlite, duckdb]
+  kinds: [alter_table]
+- statement: ALTER SEQUENCE
+  example: ALTER SEQUENCE s RESTART WITH 1
+  dialects: [mariadb, postgresql]
+  kinds: [alter_table]
+- statement: CREATE STATISTICS
+  example: CREATE STATISTICS st ON a, b FROM t
+  dialects: [postgresql]
+  kinds: [alter_table]
+- statement: CREATE POLICY
+  example: CREATE POLICY p ON t USING (true)
+  dialects: [postgresql]
+  kinds: [alter_table]
+
+- statement: RENAME TABLE
+  example: RENAME TABLE t TO u
+  dialects: [mysql, mariadb]
+  kinds: [rename_table]
+  title: true
+
+- statement: DROP TABLE
+  example: DROP TABLE t
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [drop_table]
+  title: true
+- statement: DROP SEQUENCE
+  example: DROP SEQUENCE s
+  dialects: [mariadb, postgresql, duckdb]
+  kinds: [drop_table]
+- statement: DROP SPATIAL REFERENCE SYSTEM
+  example: DROP SPATIAL REFERENCE SYSTEM 13001000
+  dialects: [mysql]
+  kinds: [drop_table]
+
+- statement: CREATE TEMPORARY TABLE
+  example: CREATE TEMPORARY TABLE x (a INT)
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [create_temporary_table]
+  title: true
+- statement: ALTER TABLE
+  example: ALTER TABLE tmp ADD COLUMN b INT
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [alter_temporary_table]
+  title: true
+- statement: CREATE INDEX
+  example: CREATE INDEX i ON tmp (a)
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [alter_temporary_table]
+- statement: RENAME TABLE
+  example: RENAME TABLE tmp TO tmp2
+  dialects: [mysql, mariadb]
+  kinds: [rename_temporary_table]
+  title: true
+- statement: DROP TEMPORARY TABLE
+  example: DROP TEMPORARY TABLE tmp
+  dialects: [mysql, mariadb]
+  kinds: [drop_temporary_table]
+  title: true
+- statement: DROP TABLE
+  example: DROP TABLE tmp
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [drop_temporary_table]
+  comment: Every table it names is temporary.
+
+- statement: CREATE VIEW
+  example: CREATE OR REPLACE VIEW v AS SELECT 1
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [create_view]
+  title: true
+- statement: ALTER VIEW
+  example: ALTER VIEW v AS SELECT 2
+  dialects: [mysql, mariadb]
+  kinds: [create_view]
+- statement: CREATE MATERIALIZED VIEW
+  example: CREATE MATERIALIZED VIEW mv AS SELECT 1
+  dialects: [postgresql]
+  kinds: [create_view]
+- statement: DROP VIEW
+  example: DROP VIEW v
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  kinds: [drop_view]
+  title: true
+- statement: DROP MATERIALIZED VIEW
+  example: DROP MATERIALIZED VIEW mv
+  dialects: [postgresql]
+  kinds: [drop_view]
+
+- statement: CREATE FUNCTION
+  example: CREATE FUNCTION f() RETURNS INT RETURN 1
+  dialects: [mysql, mariadb]
+  kinds: [create_function]
+  title: true
+- statement: CREATE FUNCTION
+  example: CREATE FUNCTION f() RETURNS integer LANGUAGE sql AS 'SELECT 1'
+  dialects: [postgresql]
+  kinds: [create_function]
+  title: true
+- statement: CREATE MACRO
+  example: CREATE MACRO m(a) AS a + 1
+  dialects: [duckdb]
+  kinds: [create_function]
+- statement: ALTER FUNCTION
+  example: ALTER FUNCTION f COMMENT 'c'
+  dialects: [mysql, mariadb]
+  kinds: [create_function]
+- statement: CREATE AGGREGATE
+  example: CREATE AGGREGATE a (integer) (SFUNC = int4pl, STYPE = integer)
+  dialects: [postgresql]
+  kinds: [create_function]
+- statement: CREATE OPERATOR
+  example: CREATE OPERATOR === (LEFTARG = integer, RIGHTARG = integer, FUNCTION = int4eq)
+  dialects: [postgresql]
+  kinds: [create_function]
+- statement: CREATE CAST
+  example: CREATE CAST (text AS integer) WITH INOUT
+  dialects: [postgresql]
+  kinds: [create_function]
+- statement: CREATE PACKAGE
+  example: CREATE PACKAGE p AS FUNCTION f RETURN INT; END
+  dialects: [mariadb]
+  kinds: [create_function, create_procedure]
+  comment: Under sql_mode ORACLE; a package holds functions and procedures.
+- statement: ALTER ROUTINE
+  example: ALTER ROUTINE f() RENAME TO g
+  dialects: [postgresql]
+  kinds: [create_function, create_procedure]
+
+- statement: DROP FUNCTION
+  example: DROP FUNCTION f
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_function]
+  title: true
+- statement: DROP MACRO
+  example: DROP MACRO m
+  dialects: [duckdb]
+  kinds: [drop_function]
+- statement: DROP AGGREGATE
+  example: DROP AGGREGATE a (integer)
+  dialects: [postgresql]
+  kinds: [drop_function]
+- statement: DROP PACKAGE
+  example: DROP PACKAGE p
+  dialects: [mariadb]
+  kinds: [drop_function, drop_procedure]
+- statement: DROP ROUTINE
+  example: DROP ROUTINE f()
+  dialects: [postgresql]
+  kinds: [drop_function, drop_procedure]
+
+- statement: CREATE PROCEDURE
+  example: CREATE PROCEDURE p() SELECT 1
+  dialects: [mysql, mariadb]
+  kinds: [create_procedure]
+  title: true
+- statement: CREATE PROCEDURE
+  example: CREATE PROCEDURE p() LANGUAGE sql AS 'SELECT 1'
+  dialects: [postgresql]
+  kinds: [create_procedure]
+  title: true
+- statement: ALTER PROCEDURE
+  example: ALTER PROCEDURE p COMMENT 'c'
+  dialects: [mysql, mariadb]
+  kinds: [create_procedure]
+- statement: DROP PROCEDURE
+  example: DROP PROCEDURE p
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_procedure]
+  title: true
+- statement: CALL
+  example: CALL p()
+  dialects: [mysql, mariadb, postgresql, duckdb]
+  kinds: [call]
+  title: true
+  comment: A procedure, or a table function of DuckDB, which can do anything.
+- statement: DO
+  example: DO $$BEGIN PERFORM 1; END$$
+  dialects: [postgresql]
+  kinds: [call]
+
+- statement: CREATE EVENT
+  example: CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO SELECT 1
+  dialects: [mysql, mariadb]
+  kinds: [create_event]
+  title: true
+- statement: ALTER EVENT
+  example: ALTER EVENT e DISABLE
+  dialects: [mysql, mariadb]
+  kinds: [alter_event]
+  title: true
+- statement: DROP EVENT
+  example: DROP EVENT e
+  dialects: [mysql, mariadb]
+  kinds: [drop_event]
+  title: true
+
+- statement: CREATE TRIGGER
+  example: CREATE TRIGGER tr BEFORE INSERT ON t FOR EACH ROW SET @a = 1
+  dialects: [mysql, mariadb]
+  kinds: [create_trigger]
+  title: true
+- statement: CREATE TRIGGER
+  example: CREATE TRIGGER tr AFTER INSERT ON t BEGIN SELECT 1; END
+  dialects: [sqlite]
+  kinds: [create_trigger]
+  title: true
+- statement: CREATE TRIGGER
+  example: CREATE TRIGGER tr AFTER INSERT ON t FOR EACH ROW EXECUTE FUNCTION f()
+  dialects: [postgresql]
+  kinds: [create_trigger]
+  title: true
+- statement: CREATE EVENT TRIGGER
+  example: CREATE EVENT TRIGGER et ON ddl_command_start EXECUTE FUNCTION f()
+  dialects: [postgresql]
+  kinds: [create_trigger]
+- statement: CREATE RULE
+  example: CREATE RULE r AS ON INSERT TO t DO INSTEAD NOTHING
+  dialects: [postgresql]
+  kinds: [create_trigger]
+- statement: ALTER TRIGGER
+  example: ALTER TRIGGER tr ON t RENAME TO tu
+  dialects: [postgresql]
+  kinds: [alter_trigger]
+  title: true
+- statement: ALTER EVENT TRIGGER
+  example: ALTER EVENT TRIGGER et DISABLE
+  dialects: [postgresql]
+  kinds: [alter_trigger]
+- statement: ALTER RULE
+  example: ALTER RULE r ON t RENAME TO s
+  dialects: [postgresql]
+  kinds: [alter_trigger]
+- statement: DROP TRIGGER
+  example: DROP TRIGGER tr
+  dialects: [mysql, mariadb, sqlite]
+  kinds: [drop_trigger]
+  title: true
+- statement: DROP TRIGGER
+  example: DROP TRIGGER tr ON t
+  dialects: [postgresql]
+  kinds: [drop_trigger]
+  title: true
+- statement: DROP EVENT TRIGGER
+  example: DROP EVENT TRIGGER et
+  dialects: [postgresql]
+  kinds: [drop_trigger]
+- statement: DROP RULE
+  example: DROP RULE r ON t
+  dialects: [postgresql]
+  kinds: [drop_trigger]
+
+- statement: CREATE SCHEMA
+  example: CREATE SCHEMA s
+  dialects: [mysql, mariadb, postgresql, duckdb]
+  kinds: [create_schema]
+  title: true
+- statement: CREATE DATABASE
+  example: CREATE DATABASE d
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [create_schema]
+  comment: The databases of MySQL and MariaDB are their schemas.
+- statement: ALTER SCHEMA
+  example: ALTER SCHEMA s RENAME TO r
+  dialects: [postgresql, duckdb]
+  kinds: [alter_schema]
+  title: true
+- statement: ALTER DATABASE
+  example: ALTER DATABASE d CHARACTER SET utf8mb4
+  dialects: [mysql, mariadb]
+  kinds: [alter_schema]
+- statement: ALTER DATABASE
+  example: ALTER DATABASE d RENAME TO e
+  dialects: [postgresql]
+  kinds: [alter_schema]
+- statement: COMMENT ON SCHEMA
+  example: COMMENT ON SCHEMA s IS 'c'
+  dialects: [postgresql, duckdb]
+  kinds: [alter_schema]
+- statement: DROP SCHEMA
+  example: DROP SCHEMA s
+  dialects: [mysql, mariadb, postgresql, duckdb]
+  kinds: [drop_schema]
+  title: true
+- statement: DROP DATABASE
+  example: DROP DATABASE d
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_schema]
+
+- statement: CREATE ROLE
+  example: CREATE ROLE r
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [create_role]
+  title: true
+- statement: CREATE USER
+  example: CREATE USER u
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [create_role]
+  title: true
+- statement: CREATE GROUP
+  example: CREATE GROUP g
+  dialects: [postgresql]
+  kinds: [create_role]
+- statement: ALTER ROLE
+  example: ALTER ROLE r NOLOGIN
+  dialects: [postgresql]
+  kinds: [alter_role]
+  title: true
+- statement: ALTER USER
+  example: ALTER USER u ACCOUNT LOCK
+  dialects: [mysql, mariadb]
+  kinds: [alter_role]
+  title: true
+- statement: RENAME USER
+  example: RENAME USER u TO v
+  dialects: [mysql, mariadb]
+  kinds: [alter_role]
+- statement: SET PASSWORD
+  example: SET PASSWORD FOR u = 'p'
+  dialects: [mysql, mariadb]
+  kinds: [alter_role]
+- statement: SET DEFAULT ROLE
+  example: SET DEFAULT ROLE r FOR u
+  dialects: [mysql, mariadb]
+  kinds: [alter_role]
+- statement: ALTER GROUP
+  example: ALTER GROUP g ADD USER u
+  dialects: [postgresql]
+  kinds: [alter_role]
+- statement: GRANT
+  example: GRANT SELECT ON t TO u
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [grant]
+  title: true
+- statement: REVOKE
+  example: REVOKE SELECT ON t FROM u
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [grant]
+  title: true
+- statement: ALTER DEFAULT PRIVILEGES
+  example: ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO u
+  dialects: [postgresql]
+  kinds: [grant]
+- statement: REASSIGN OWNED
+  example: REASSIGN OWNED BY u TO v
+  dialects: [postgresql]
+  kinds: [grant]
+- statement: ALTER LARGE OBJECT … OWNER TO
+  example: ALTER LARGE OBJECT 1 OWNER TO u
+  dialects: [postgresql]
+  kinds: [grant]
+- statement: DROP ROLE
+  example: DROP ROLE r
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_role]
+  title: true
+- statement: DROP USER
+  example: DROP USER u
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_role]
+  title: true
+- statement: DROP GROUP
+  example: DROP GROUP g
+  dialects: [postgresql]
+  kinds: [drop_role]
+
+- statement: CREATE SERVER
+  example: CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')
+  dialects: [mysql, mariadb]
+  kinds: [create_server]
+  title: true
+- statement: CREATE SERVER
+  example: CREATE SERVER s FOREIGN DATA WRAPPER w
+  dialects: [postgresql]
+  kinds: [create_server]
+  title: true
+- statement: CREATE FOREIGN DATA WRAPPER
+  example: CREATE FOREIGN DATA WRAPPER w
+  dialects: [postgresql]
+  kinds: [create_server]
+- statement: CREATE USER MAPPING
+  example: CREATE USER MAPPING FOR u SERVER s
+  dialects: [postgresql]
+  kinds: [create_server]
+- statement: ALTER SERVER
+  example: ALTER SERVER s OPTIONS (USER 'u')
+  dialects: [mysql, mariadb]
+  kinds: [alter_server]
+  title: true
+- statement: ALTER SERVER
+  example: ALTER SERVER s VERSION '2'
+  dialects: [postgresql]
+  kinds: [alter_server]
+  title: true
+- statement: ALTER USER MAPPING
+  example: ALTER USER MAPPING FOR u SERVER s OPTIONS (user 'v')
+  dialects: [postgresql]
+  kinds: [alter_server]
+- statement: DROP SERVER
+  example: DROP SERVER s
+  dialects: [mysql, mariadb, postgresql]
+  kinds: [drop_server]
+  title: true
+- statement: DROP USER MAPPING
+  example: DROP USER MAPPING FOR u SERVER s
+  dialects: [postgresql]
+  kinds: [drop_server]
+
+- statement: CREATE PUBLICATION
+  example: CREATE PUBLICATION p FOR TABLE t
+  dialects: [postgresql]
+  kinds: [create_replication]
+  title: true
+- statement: CREATE SUBSCRIPTION
+  example: CREATE SUBSCRIPTION s CONNECTION 'host=h' PUBLICATION p
+  dialects: [postgresql]
+  kinds: [create_replication]
+  title: true
+- statement: ALTER PUBLICATION
+  example: ALTER PUBLICATION p ADD TABLE u
+  dialects: [postgresql]
+  kinds: [alter_replication]
+  title: true
+- statement: CHANGE REPLICATION SOURCE
+  example: CHANGE REPLICATION SOURCE TO SOURCE_HOST = 'h'
+  dialects: [mysql]
+  kinds: [alter_replication]
+  title: true
+- statement: START REPLICA
+  example: START REPLICA
+  dialects: [mysql, mariadb]
+  kinds: [alter_replication]
+  title: true
+- statement: DROP PUBLICATION
+  example: DROP PUBLICATION p
+  dialects: [postgresql]
+  kinds: [drop_replication]
+  title: true
+- statement: PURGE BINARY LOGS
+  example: PURGE BINARY LOGS TO 'binlog.000010'
+  dialects: [mysql, mariadb]
+  kinds: [drop_replication]
+  title: true
+
+- statement: CREATE TABLESPACE
+  example: CREATE TABLESPACE ts LOCATION '/tmp/ts'
+  dialects: [postgresql]
+  kinds: [create_tablespace]
+  title: true
+- statement: CREATE TABLESPACE
+  example: CREATE TABLESPACE ts ADD DATAFILE 'ts.ibd'
+  dialects: [mysql]
+  kinds: [create_tablespace]
+  title: true
+  comment: MariaDB 13.0 refuses the statement as a syntax error (measured 2026-12-16).
+- statement: CREATE UNDO TABLESPACE
+  example: CREATE UNDO TABLESPACE u ADD DATAFILE 'u.ibu'
+  dialects: [mysql]
+  kinds: [create_tablespace]
+- statement: ALTER TABLESPACE
+  example: ALTER TABLESPACE ts RENAME TO tt
+  dialects: [mysql, postgresql]
+  kinds: [alter_tablespace]
+  title: true
+- statement: ALTER UNDO TABLESPACE
+  example: ALTER UNDO TABLESPACE u SET INACTIVE
+  dialects: [mysql]
+  kinds: [alter_tablespace]
+- statement: DROP TABLESPACE
+  example: DROP TABLESPACE ts
+  dialects: [mysql, postgresql]
+  kinds: [drop_tablespace]
+  title: true
+- statement: DROP UNDO TABLESPACE
+  example: DROP UNDO TABLESPACE u
+  dialects: [mysql]
+  kinds: [drop_tablespace]
+
+- statement: ATTACH
+  example: ATTACH DATABASE ':memory:' AS a
+  comment: A file is named by an absolute path, which differs between systems.
+  dialects: [sqlite, duckdb]
+  kinds: [attach]
+  title: true
+- statement: DETACH
+  example: DETACH DATABASE a
+  dialects: [sqlite, duckdb]
+  kinds: [attach]
+  title: true
+- statement: USE
+  example: USE other
+  dialects: [duckdb]
+  kinds: [attach]
+
+- statement: VACUUM
+  example: VACUUM
+  dialects: [postgresql, sqlite, duckdb]
+  kinds: [maintenance]
+  title: true
+- statement: REINDEX
+  example: REINDEX t
+  dialects: [sqlite]
+  kinds: [maintenance]
+  title: true
+- statement: REINDEX
+  example: REINDEX TABLE t
+  dialects: [postgresql]
+  kinds: [maintenance]
+  title: true
+- statement: ANALYZE
+  example: ANALYZE t
+  dialects: [postgresql, sqlite, duckdb]
+  kinds: [maintenance]
+  title: true
+- statement: CHECKPOINT
+  example: CHECKPOINT
+  dialects: [postgresql, duckdb]
+  kinds: [maintenance]
+  title: true
+- statement: ANALYZE TABLE
+  example: ANALYZE TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: OPTIMIZE TABLE
+  example: OPTIMIZE TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: REPAIR TABLE
+  example: REPAIR TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: CHECK TABLE
+  example: CHECK TABLE t
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: FLUSH
+  example: FLUSH TABLES
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: CACHE INDEX
+  example: CACHE INDEX t IN hot
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: LOAD INDEX
+  example: LOAD INDEX INTO CACHE t
+  dialects: [mysql, mariadb]
+  kinds: [maintenance]
+- statement: CLUSTER
+  example: CLUSTER t USING i
+  dialects: [postgresql]
+  kinds: [maintenance]
+- statement: REFRESH MATERIALIZED VIEW
+  example: REFRESH MATERIALIZED VIEW mv
+  dialects: [postgresql]
+  kinds: [maintenance]
+- statement: PRAGMA optimize
+  example: PRAGMA optimize
+  dialects: [sqlite]
+  kinds: [maintenance]
+- statement: PRAGMA wal_checkpoint
+  example: PRAGMA wal_checkpoint
+  dialects: [sqlite]
+  kinds: [maintenance]
+- statement: PRAGMA incremental_vacuum
+  example: PRAGMA incremental_vacuum
+  dialects: [sqlite]
+  kinds: [maintenance]
+- statement: FORCE CHECKPOINT
+  example: FORCE CHECKPOINT
+  dialects: [duckdb]
+  kinds: [maintenance]
+
+- statement: COPY … TO
+  example: COPY t TO '/tmp/t.csv'
+  dialects: [postgresql, duckdb]
+  kinds: [file_write]
+  title: true
+- statement: EXPORT DATABASE
+  example: EXPORT DATABASE '/tmp/export'
+  dialects: [duckdb]
+  kinds: [file_write]
+  title: true
+- statement: SELECT … INTO OUTFILE
+  example: SELECT 1 INTO OUTFILE '/tmp/one.txt'
+  dialects: [mysql, mariadb]
+  kinds: [file_write]
+  title: true
+- statement: SELECT … INTO DUMPFILE
+  example: SELECT 1 INTO DUMPFILE '/tmp/one.bin'
+  dialects: [mysql, mariadb]
+  kinds: [file_write]
+- statement: CLONE LOCAL DATA DIRECTORY
+  example: CLONE LOCAL DATA DIRECTORY = '/tmp/clone'
+  dialects: [mysql]
+  kinds: [file_write]
+
+- statement: INSTALL
+  example: INSTALL spatial
+  dialects: [duckdb]
+  kinds: [extensions]
+  title: true
+- statement: UPDATE EXTENSIONS
+  example: UPDATE EXTENSIONS
+  dialects: [duckdb]
+  kinds: [extensions]
+  title: true
+- statement: CREATE EXTENSION
+  example: CREATE EXTENSION pgcrypto
+  dialects: [postgresql]
+  kinds: [extensions]
+  title: true
+- statement: DROP EXTENSION
+  example: DROP EXTENSION pgcrypto
+  dialects: [postgresql]
+  kinds: [extensions]
+- statement: CREATE LANGUAGE
+  example: CREATE LANGUAGE plsample
+  dialects: [postgresql]
+  kinds: [extensions]
+- statement: LOAD
+  example: LOAD 'auto_explain'
+  dialects: [postgresql]
+  kinds: [extensions]
+- statement: INSTALL PLUGIN
+  example: INSTALL PLUGIN p SONAME 'p.so'
+  dialects: [mysql, mariadb]
+  kinds: [extensions]
+- statement: INSTALL COMPONENT
+  example: INSTALL COMPONENT 'file://component_validate_password'
+  dialects: [mysql]
+  kinds: [extensions]
+- statement: CREATE FUNCTION … SONAME
+  example: CREATE FUNCTION f RETURNS STRING SONAME 'f.so'
+  dialects: [mysql, mariadb]
+  kinds: [extensions]
+
+- statement: CREATE PERSISTENT SECRET
+  example: CREATE PERSISTENT SECRET s (TYPE s3, KEY_ID 'k', SECRET 's')
+  dialects: [duckdb]
+  kinds: [persistent_secrets]
+  title: true
+- statement: DROP PERSISTENT SECRET
+  example: DROP PERSISTENT SECRET s
+  dialects: [duckdb]
+  kinds: [persistent_secrets]
+  title: true
+
+- statement: SET
+  example: SET enable_external_access = false
+  dialects: [duckdb]
+  kinds: [security_settings]
+  title: true
+- statement: RESET
+  example: RESET enable_external_access
+  dialects: [duckdb]
+  kinds: [security_settings]
+  title: true
+
+- statement: SET GLOBAL
+  example: SET GLOBAL max_connections = 100
+  dialects: [mysql, mariadb]
+  kinds: [server_settings]
+  title: true
+- statement: SET PERSIST
+  example: SET PERSIST max_connections = 100
+  dialects: [mysql]
+  kinds: [server_settings]
+- statement: RESET PERSIST
+  example: RESET PERSIST max_connections
+  dialects: [mysql]
+  kinds: [server_settings]
+- statement: SET GLOBAL
+  example: SET GLOBAL threads = 4
+  dialects: [duckdb]
+  kinds: [server_settings]
+  title: true
+- statement: RESET GLOBAL
+  example: RESET GLOBAL threads
+  dialects: [duckdb]
+  kinds: [server_settings]
+- statement: ALTER SYSTEM
+  example: ALTER SYSTEM SET work_mem = '64MB'
+  dialects: [postgresql]
+  kinds: [server_settings]
+  title: true
+
+- statement: KILL
+  example: KILL 42
+  dialects: [mysql, mariadb]
+  kinds: [sessions]
+  title: true
+- statement: KILL QUERY
+  example: KILL QUERY 42
+  dialects: [mysql, mariadb]
+  kinds: [sessions]
+- statement: KILL USER
+  example: KILL USER u
+  dialects: [mariadb]
+  kinds: [sessions]
+
+- statement: SHUTDOWN
+  example: SHUTDOWN
+  dialects: [mysql, mariadb]
+  kinds: [server_control]
+  title: true
+- statement: RESTART
+  example: RESTART
+  dialects: [mysql]
+  kinds: [server_control]
+  title: true
+- statement: ALTER INSTANCE
+  example: ALTER INSTANCE ROTATE INNODB MASTER KEY
+  dialects: [mysql]
+  kinds: [server_control]
+- statement: LOCK INSTANCE FOR BACKUP
+  example: LOCK INSTANCE FOR BACKUP
+  dialects: [mysql]
+  kinds: [server_control]
+- statement: BACKUP STAGE
+  example: BACKUP STAGE START
+  dialects: [mariadb]
+  kinds: [server_control]
