@@ -61,6 +61,12 @@ fn list(oids: &[u32]) -> String {
 
 /// OID of `bytea`.
 const BYTEA: u32 = 17;
+/// OID of `"char"`, a single byte.
+const CHAR: u32 = 18;
+/// OID of `macaddr8`.
+const MACADDR8: u32 = 774;
+/// OID of `macaddr`.
+const MACADDR: u32 = 829;
 /// OID of `float4`.
 const FLOAT4: u32 = 700;
 /// OID of `float8`.
@@ -179,8 +185,13 @@ fn family(oid: u32, known: &PgType) -> TypeFamily {
         'S' => TypeFamily::Text,
         'T' => TypeFamily::Interval,
         'V' => TypeFamily::Bit,
-        // `bytea` is of the category of the types of the user.
+        // `bytea` and the MAC addresses are of the category of the types of
+        // the user (`docs/TYPE-FAMILIES.md`).
         'U' if oid == BYTEA => TypeFamily::Binary,
+        'U' if oid == MACADDR || oid == MACADDR8 => TypeFamily::Network,
+        // `"char"`, of the category of strings until version 14, internal
+        // from 15.
+        'Z' if oid == CHAR => TypeFamily::Text,
         'U' => match name.rsplit('.').next().unwrap_or(name) {
             "json" | "jsonb" => TypeFamily::Json,
             "uuid" => TypeFamily::Uuid,
@@ -381,6 +392,9 @@ mod tests {
             row("3802", "jsonb", "b", "U"),
             row("2950", "uuid", "b", "U"),
             row("17", "bytea", "b", "U"),
+            row("829", "macaddr", "b", "U"),
+            row("774", "macaddr8", "b", "U"),
+            row("18", "\"char\"", "b", "Z"),
             row("869", "inet", "b", "I"),
             row("3904", "int4range", "r", "R"),
             row("4451", "int4multirange", "m", "R"),
@@ -411,6 +425,9 @@ mod tests {
         assert_eq!(family(3802), TypeFamily::Json);
         assert_eq!(family(2950), TypeFamily::Uuid);
         assert_eq!(family(17), TypeFamily::Binary);
+        assert_eq!(family(829), TypeFamily::Network);
+        assert_eq!(family(774), TypeFamily::Network);
+        assert_eq!(family(18), TypeFamily::Text);
         assert_eq!(family(869), TypeFamily::Network);
         assert_eq!(family(3904), TypeFamily::Range);
         assert_eq!(family(4451), TypeFamily::Range);

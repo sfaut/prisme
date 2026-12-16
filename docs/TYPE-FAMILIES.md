@@ -138,7 +138,7 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 
 | Type written | postgresql-oldest | postgresql-latest |
 |---|---|---|
-| `"char"` | `"char"` · text | `"char"` · other |
+| `"char"` | `"char"` · text | `"char"` · text |
 | `aclitem` | `aclitem` · other | `aclitem` · other |
 | `bigint` | `bigint` · integer | `bigint` · integer |
 | `bit` | `bit(1)` · bit | `bit(1)` · bit |
@@ -200,8 +200,8 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `ltree` | `ltree` · other | `ltree` · other |
 | `ltree_gist` | `ltree_gist` · other | `ltree_gist` · other |
 | `ltxtquery` | `ltxtquery` · other | `ltxtquery` · other |
-| `macaddr` | `macaddr` · other | `macaddr` · other |
-| `macaddr8` | `macaddr8` · other | `macaddr8` · other |
+| `macaddr` | `macaddr` · network | `macaddr` · network |
+| `macaddr8` | `macaddr8` · network | `macaddr8` · network |
 | `money` | `money` · decimal | `money` · decimal |
 | `mood` | `mood` · enum | `mood` · enum |
 | `name` | `name` · text | `name` · text |
@@ -260,7 +260,7 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `xid8` | — | `xid8` · other |
 | `xml` | `xml` · other | `xml` · other |
 
-121 types, 62 left in `other`: `"char"`, `aclitem`, `cid`, `cube`, `ean13`, `earth`, `gbtreekey16`, `gbtreekey2`, `gbtreekey32`, `gbtreekey4`, `gbtreekey8`, `gbtreekey_var`, `ghstore`, `gtrgm`, `gtsvector`, `hstore`, `intbig_gkey`, `isbn`, `isbn13`, `ismn`, `ismn13`, `issn`, `issn13`, `jsonpath`, `lquery`, `ltree`, `ltree_gist`, `ltxtquery`, `macaddr`, `macaddr8`, `oid8`, `pg_brin_bloom_summary`, `pg_brin_minmax_multi_summary`, `pg_dependencies`, `pg_lsn`, `pg_mcv_list`, `pg_ndistinct`, `pg_node_tree`, `pg_snapshot`, `query_int`, `refcursor`, `regclass`, `regcollation`, `regconfig`, `regdatabase`, `regdictionary`, `regnamespace`, `regoper`, `regoperator`, `regproc`, `regprocedure`, `regrole`, `regtype`, `seg`, `tid`, `tsquery`, `tsvector`, `txid_snapshot`, `upc`, `xid`, `xid8`, `xml`.
+121 types, 59 left in `other`: `aclitem`, `cid`, `cube`, `ean13`, `earth`, `gbtreekey16`, `gbtreekey2`, `gbtreekey32`, `gbtreekey4`, `gbtreekey8`, `gbtreekey_var`, `ghstore`, `gtrgm`, `gtsvector`, `hstore`, `intbig_gkey`, `isbn`, `isbn13`, `ismn`, `ismn13`, `issn`, `issn13`, `jsonpath`, `lquery`, `ltree`, `ltree_gist`, `ltxtquery`, `oid8`, `pg_brin_bloom_summary`, `pg_brin_minmax_multi_summary`, `pg_dependencies`, `pg_lsn`, `pg_mcv_list`, `pg_ndistinct`, `pg_node_tree`, `pg_snapshot`, `query_int`, `refcursor`, `regclass`, `regcollation`, `regconfig`, `regdatabase`, `regdictionary`, `regnamespace`, `regoper`, `regoperator`, `regproc`, `regprocedure`, `regrole`, `regtype`, `seg`, `tid`, `tsquery`, `tsvector`, `txid_snapshot`, `upc`, `xid`, `xid8`, `xml`.
 
 ## SQLite
 
