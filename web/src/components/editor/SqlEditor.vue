@@ -32,7 +32,7 @@
 <script setup lang="ts">
 import { autocompletion } from '@codemirror/autocomplete'
 import { LanguageSupport, codeFolding, foldedRanges } from '@codemirror/language'
-import { type Diagnostic, setDiagnostics } from '@codemirror/lint'
+import { type Diagnostic, forEachDiagnostic, setDiagnostics } from '@codemirror/lint'
 import {
   MariaSQL,
   MySQL,
@@ -41,7 +41,12 @@ import {
   type SQLDialect,
   schemaCompletionSource,
 } from '@codemirror/lang-sql'
-import { type ChangeSpec, Compartment, EditorSelection } from '@codemirror/state'
+import {
+  type ChangeSpec,
+  Compartment,
+  EditorSelection,
+  type TransactionSpec,
+} from '@codemirror/state'
 import { keymap } from '@codemirror/view'
 import { EditorView } from 'codemirror'
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue'
@@ -58,6 +63,7 @@ import { describe, flatText } from '@/api/messages'
 import type { CatalogSchema } from '@/stores/catalog'
 
 import { currentStatement, setStatements } from './currentStatement'
+import { ENGINE_MARK, type EngineError, engineDiagnostics } from './engineErrors'
 import {
   dedentLines,
   editorIndentation,
@@ -106,6 +112,10 @@ const props = defineProps<{
    * Gap between two tab stops, in spaces.
    */
   indentSize: number
+  /**
+   * Errors that the engine placed in the text, underlined.
+   */
+  engineErrors: EngineError[]
 }>()
 
 /**
@@ -166,6 +176,33 @@ const ANALYSIS_DELAY = 250
 let analysisTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
+ * Underlines the syntax errors and the errors placed by the engine
+ * (`engineErrors.ts`), together, as the editor holds a single set of
+ * diagnostics.
+ *
+ * @param syntax
+ *     Syntax errors of a new analysis; `null` keeps those shown, which
+ *     follow the changes of the text until the next analysis.
+ * @param spec What the same transaction changes besides.
+ */
+function showDiagnostics(syntax: Diagnostic[] | null, spec: TransactionSpec = {}): void {
+  if (view === null) {
+    return
+  }
+  const { state } = view
+  const kept: Diagnostic[] = []
+  if (syntax === null) {
+    forEachDiagnostic(state, (diagnostic, from, to) => {
+      if (diagnostic.markClass !== ENGINE_MARK) {
+        kept.push({ ...diagnostic, from, to })
+      }
+    })
+  }
+  const diagnostics = [...(syntax ?? kept), ...engineDiagnostics(state, props.engineErrors)]
+  view.dispatch(setDiagnostics(state, diagnostics), spec)
+}
+
+/**
  * Schedules the analysis of the text, replacing the one that was waiting.
  */
 function scheduleAnalysis(): void {
@@ -187,15 +224,13 @@ async function analyze(): Promise<void> {
   try {
     const analysis = await analyzeSql(doc.toString(), props.flavor, props.dialectOptions)
     if (view?.state.doc === doc) {
-      const diagnostics: Diagnostic[] = analysis.errors.map((error) => ({
+      const syntax: Diagnostic[] = analysis.errors.map((error) => ({
         from: error.start,
         to: error.end,
         severity: 'error',
         message: flatText(describe(error.detail)),
       }))
-      view.dispatch(setDiagnostics(view.state, diagnostics), {
-        effects: setStatements.of(analysis.statements),
-      })
+      showDiagnostics(syntax, { effects: setStatements.of(analysis.statements) })
     }
   } catch {
     // Server unreachable: the analysis will come back on the next keystroke.
@@ -377,6 +412,12 @@ watch(
 watch(
   () => props.indentSize,
   (size) => view?.dispatch({ effects: indentation.reconfigure(editorIndentation(size)) }),
+)
+
+// The errors of the engine follow the runs and the text (`errorOffset`).
+watch(
+  () => props.engineErrors.map((error) => `${error.at} ${error.message}`).join('\n'),
+  () => showDiagnostics(null),
 )
 
 // The dialect changes when the session opens: the analysis must be redone.

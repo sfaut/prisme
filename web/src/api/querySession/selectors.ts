@@ -251,3 +251,26 @@ export function shownResult(tab: QueryTab): QueryResult | null {
 export function showsGrid(tab: QueryTab): boolean {
   return (shownResult(tab)?.columns.length ?? 0) > 0
 }
+
+/**
+ * Place, in the editor's text, of the error its engine placed in the query
+ * of a tab, in UTF-16 units: the character it names, or the last one of the
+ * query for an error at its end (`syntax error at end of input`); `null`
+ * without a position, or when the text of the query changed in the editor
+ * since it ran.
+ *
+ * @param tab Tab of the query.
+ * @param text Text of the editor.
+ */
+export function errorOffset(tab: QueryTab, text: string): number | null {
+  if (tab.errorAt === null || tab.start === null || tab.sql === '') {
+    return null
+  }
+  if (text.slice(tab.start, tab.start + tab.sql.length) !== tab.sql) {
+    return null
+  }
+  const before = Array.from(tab.sql)
+    .slice(0, tab.errorAt - 1)
+    .join('')
+  return tab.start + Math.min(before.length, tab.sql.length - 1)
+}

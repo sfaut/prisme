@@ -6,6 +6,7 @@ import { applyMessage, startRefresh, removeTab, startBatch } from '../querySessi
 import { awaitingTab, nextReading, savedTab } from '../querySession/saved'
 import {
   batchProgress,
+  errorOffset,
   executionDuration,
   failed as hasFailed,
   stoppable,
@@ -351,6 +352,62 @@ describe('tabProgress', () => {
 
     applyMessage(state, failed(1, { code: 'write_read_only' }))
     expect(tabProgress(second!)).toBe('error')
+  })
+})
+
+describe('errorOffset', () => {
+  /**
+   * State after a batch of two queries whose second one fails at `position`.
+   *
+   * @param position Character of the query where the engine places its error.
+   */
+  function failedAt(position: number) {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [
+        { query: 0, tab: 0, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'SELECT ’é’, nope', start: 10, end: 26 },
+      ],
+    })
+    applyMessage(
+      state,
+      failed(1, {
+        code: 'query_failed',
+        flavor: 'postgresql',
+        cause: {
+          source: 'engine',
+          code: '42703',
+          name: 'undefined_column',
+          message: 'column "nope" does not exist',
+          position,
+        },
+      }),
+    )
+    return state.tabs[1]!
+  }
+
+  const text = 'SELECT 1;\nSELECT ’é’, nope;'
+
+  it('places the error of the engine in the text of the editor', () => {
+    const tab = failedAt(13)
+    expect(tab.errorAt).toBe(13)
+    expect(errorOffset(tab, text)).toBe(text.indexOf('nope'))
+    // At the end of the query: its last character.
+    expect(errorOffset(failedAt(17), text)).toBe(text.indexOf('nope') + 3)
+  })
+
+  it('places nothing once the query changed in the editor, or without a position', () => {
+    expect(errorOffset(failedAt(13), 'SELECT 1;\nSELECT 2')).toBeNull()
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
+    })
+    applyMessage(state, failed(0, { code: 'write_read_only' }))
+    expect(errorOffset(state.tabs[0]!, 'a')).toBeNull()
   })
 })
 

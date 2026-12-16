@@ -90,6 +90,7 @@ import { resultLabel } from '@/api/querySession/labels'
 import {
   type BatchProgress,
   batchProgress,
+  errorOffset,
   stoppable,
   refreshState,
 } from '@/api/querySession/selectors'
@@ -122,6 +123,7 @@ import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
+import type { EngineError } from './engineErrors'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
@@ -425,6 +427,20 @@ const versionNotice = computed(() => {
  * could not be opened, `null` otherwise.
  */
 const databasesNotice = computed(() => (state.server ? unavailableWarning(state.server) : null))
+
+/**
+ * Errors that the engine placed in the queries of the last batch, where
+ * they still are in the text: its message, the first line of its answer.
+ */
+const engineErrors = computed<EngineError[]>(() =>
+  state.tabs
+    .filter((tab) => tab.batch === state.batch)
+    .flatMap((tab) => {
+      const at = errorOffset(tab, sql.value)
+      const answer = tab.error?.answer?.text.split('\n')[0]
+      return at === null || answer === undefined ? [] : [{ at, message: answer }]
+    }),
+)
 
 /**
  * Run button that started the running queries: "Exécuter" (`one`),
@@ -1108,6 +1124,7 @@ defineExpose({
           :level="innerLevel(state.server?.capabilities)"
           :default-schema="currentName"
           :indent-size="indentSize"
+          :engine-errors="engineErrors"
           @run="run"
           @run-all="runAll"
           @selection="(selected) => (textSelected = selected)"

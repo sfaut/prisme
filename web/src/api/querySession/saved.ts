@@ -26,6 +26,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     query: saved.query,
     number: saved.ordinal,
     sql: saved.sql,
+    start: null,
     result:
       columns === null
         ? null
@@ -52,6 +53,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
         : result.error === null
           ? null
           : plain(result.error),
+    errorAt: null,
     done: result.done,
     interrupted: result.error_detail?.code === 'query_interrupted',
     startedAt: result.started ? 0 : null,

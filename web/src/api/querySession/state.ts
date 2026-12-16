@@ -224,6 +224,11 @@ export interface QueryTab {
    */
   sql: string
   /**
+   * Start of the query in the editor's text when it ran, in UTF-16 units;
+   * `null` for a tab read from the saved ones, whose text may have changed.
+   */
+  start: number | null
+  /**
    * Result, `null` as long as the columns are not received.
    */
   result: QueryResult | null
@@ -231,6 +236,11 @@ export interface QueryTab {
    * Error of the query.
    */
   error: Message | null
+  /**
+   * Character of the query where the engine places its error, counted from
+   * 1; `null` without an error or a position.
+   */
+  errorAt: number | null
   /**
    * Has the query ended (successfully or in error)?
    */
@@ -318,6 +328,7 @@ export type TabRun = Pick<
   QueryTab,
   | 'result'
   | 'error'
+  | 'errorAt'
   | 'done'
   | 'interrupted'
   | 'startedAt'
