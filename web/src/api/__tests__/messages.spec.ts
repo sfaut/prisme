@@ -254,6 +254,55 @@ describe('messages of the errors', () => {
   })
 })
 
+describe('answer of PostgreSQL', () => {
+  it('quotes the line of the error with its caret, then the detail and the hint, as psql', () => {
+    const statement = 'SELECT 1\n\tFROM t\n\tWHERE nope = 1'
+    expect(
+      describeMessage(
+        {
+          code: 'query_failed',
+          flavor: 'postgresql',
+          cause: {
+            source: 'engine',
+            code: '42703',
+            name: 'undefined_column',
+            message: 'column "nope" does not exist',
+            position: statement.indexOf('nope') + 1,
+            detail: 'There is no column nope.',
+            hint: 'Perhaps you meant to reference the column "t.note".',
+          },
+        },
+        statement,
+      ).answer?.text,
+    ).toBe(
+      [
+        'column "nope" does not exist',
+        'LINE 3: \tWHERE nope = 1',
+        '        \t      ^',
+        'DETAIL:  There is no column nope.',
+        'HINT:  Perhaps you meant to reference the column "t.note".',
+      ].join('\n'),
+    )
+  })
+
+  it('counts the position in characters, and quotes no line without the statement', () => {
+    const cause = {
+      source: 'engine' as const,
+      code: '42601',
+      name: 'syntax_error',
+      message: 'syntax error at or near "FORM"',
+      position: 12,
+    }
+    expect(
+      describeMessage({ code: 'query_failed', flavor: 'postgresql', cause }, 'SELECT ’é’ FORM t')
+        .answer?.text,
+    ).toBe('syntax error at or near "FORM"\nLINE 1: SELECT ’é’ FORM t\n                   ^')
+    expect(
+      describeMessage({ code: 'query_failed', flavor: 'postgresql', cause }).answer?.text,
+    ).toBe('syntax error at or near "FORM"')
+  })
+})
+
 describe('parts of a message', () => {
   it('keeps the answer of another program apart from the text of Prisme', () => {
     expect(

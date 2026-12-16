@@ -155,9 +155,9 @@ export function applyMessage(
       break
     }
     case 'error': {
-      const text = describe(message.detail)
       if (message.query !== null) {
         const tab = tabOf(state, message.query)
+        const text = describe(message.detail, tab?.sql)
         if (tab?.previous) {
           endRefresh(tab, text)
         } else if (tab) {
@@ -168,7 +168,7 @@ export function applyMessage(
         }
         break
       }
-      state.error = text
+      state.error = describe(message.detail)
       // The session refused the request: a refresh in it did not run.
       for (const tab of state.tabs) {
         if (tab.batch === state.batch) {

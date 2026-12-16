@@ -48,7 +48,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     // A result saved before the details existed shows its English text.
     error:
       result.error_detail !== null
-        ? describe(result.error_detail)
+        ? describe(result.error_detail, saved.sql)
         : result.error === null
           ? null
           : plain(result.error),

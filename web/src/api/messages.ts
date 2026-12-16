@@ -16,6 +16,7 @@
  */
 
 import type { ConnectFailure } from './generated/ConnectFailure'
+import type { EngineAnswer } from './generated/EngineAnswer'
 import type { ErrorDetail } from './generated/ErrorDetail'
 import type { FailureCause } from './generated/FailureCause'
 import type { Field } from './generated/Field'
@@ -188,13 +189,56 @@ export function flatText(message: Message): string {
 }
 
 /**
+ * Line of a statement where an engine places its error, followed by a caret
+ * under the character, as `psql` writes them (`LINE 2: …` then `^`); tabs
+ * kept under tabs, so that the caret stays under its character.
+ *
+ * @param statement Statement that failed.
+ * @param position Character where the error is, counted from 1.
+ */
+function errorLine(statement: string, position: number): string {
+  const before = Array.from(statement)
+    .slice(0, position - 1)
+    .join('')
+  const start = before.lastIndexOf('\n') + 1
+  const end = statement.indexOf('\n', start)
+  const line = statement.slice(start, end === -1 ? undefined : end).replace(/\r$/, '')
+  const label = `LINE ${before.split('\n').length}: `
+  const under = Array.from(before.slice(start), (character) => (character === '\t' ? '\t' : ' '))
+  return `${label}${line}\n${' '.repeat(label.length)}${under.join('')}^`
+}
+
+/**
+ * Text of the answer of an engine, as `psql` writes it after the level of
+ * the error: its message, the line of the statement where the error is with
+ * its caret, then the detail and the hint of the engine
+ * (`docs/ROADMAP-POSTGRESQL.md`, decision 52).
+ *
+ * @param answer Answer of the engine.
+ * @param statement Statement that failed, `''` when unknown.
+ */
+function engineText(answer: EngineAnswer, statement: string): string {
+  return [
+    answer.message,
+    ...(answer.position === undefined || statement === ''
+      ? []
+      : [errorLine(statement, answer.position)]),
+    ...(answer.detail === undefined ? [] : [`DETAIL:  ${answer.detail}`]),
+    ...(answer.hint === undefined ? [] : [`HINT:  ${answer.hint}`]),
+  ].join('\n')
+}
+
+/**
  * Answer of the target server, or message of the driver or of the system,
  * with its author.
  *
  * @param cause Text and author of the failure.
  * @param flavor Flavor of the server, when known.
+ * @param statement
+ *     Statement that failed, `''` when unknown: an engine that places its
+ *     error in it gets the line of the error quoted.
  */
-function causeAnswer(cause: FailureCause, flavor: Flavor | null = null): Message {
+function causeAnswer(cause: FailureCause, flavor: Flavor | null = null, statement = ''): Message {
   switch (cause.source) {
     case 'server': {
       const server = flavor === null ? 'Le serveur' : `Le serveur ${FLAVORS[flavor].name}`
@@ -206,7 +250,7 @@ function causeAnswer(cause: FailureCause, flavor: Flavor | null = null): Message
       // A code that is a number (SQLite) completes the name; one that is a
       // name (`DatabaseCatalog` of DuckDB's C interface) repeats it.
       const code = /^\d+$/.test(cause.code) ? `, code ${cause.code}` : ''
-      return quoted(`${engine} a répondu (${cause.name}${code})`, cause.message)
+      return quoted(`${engine} a répondu (${cause.name}${code})`, engineText(cause, statement))
     }
     case 'driver': {
       const driver = flavor === null ? '' : ` (${FLAVORS[flavor].driver})`
@@ -223,9 +267,15 @@ function causeAnswer(cause: FailureCause, flavor: Flavor | null = null): Message
  * @param sentence Sentence of Prisme.
  * @param cause Text and author of the failure.
  * @param flavor Flavor of the server, when known.
+ * @param statement Statement that failed, `''` when unknown.
  */
-function withCause(sentence: string, cause: FailureCause, flavor: Flavor | null = null): Message {
-  return after(sentence, causeAnswer(cause, flavor))
+function withCause(
+  sentence: string,
+  cause: FailureCause,
+  flavor: Flavor | null = null,
+  statement = '',
+): Message {
+  return after(sentence, causeAnswer(cause, flavor, statement))
 }
 
 /**
@@ -334,8 +384,11 @@ export function locationMessage(error: LocationError): Message {
  * Message of an error sent by the server.
  *
  * @param detail What went wrong.
+ * @param statement
+ *     Statement that failed, `''` when unknown: the line where an engine
+ *     places its error is quoted from it.
  */
-export function describe(detail: ErrorDetail): Message {
+export function describe(detail: ErrorDetail, statement = ''): Message {
   switch (detail.code) {
     case 'not_found':
       return plain('Élément introuvable : il a peut-être été supprimé.')
@@ -433,9 +486,14 @@ export function describe(detail: ErrorDetail): Message {
     case 'missing_version':
       return plain('Le serveur n’a pas donné sa version.')
     case 'init_query_failed':
-      return withCause(`Échec de la requête de connexion « ${detail.statement} ».`, detail.cause)
+      return withCause(
+        `Échec de la requête de connexion « ${detail.statement} ».`,
+        detail.cause,
+        null,
+        detail.statement,
+      )
     case 'query_failed':
-      return causeAnswer(detail.cause, detail.flavor)
+      return causeAnswer(detail.cause, detail.flavor, statement)
     case 'catalog_unreadable': {
       const what = detail.schema === null ? 'liste des bases' : `base « ${detail.schema} »`
       return withCause(`Lecture du catalogue impossible (${what}).`, detail.cause, detail.flavor)
