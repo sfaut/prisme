@@ -157,7 +157,7 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `datemultirange` | — | `datemultirange` · range |
 | `daterange` | `daterange` · range | `daterange` · range |
 | `double precision` | `double precision` · float | `double precision` · float |
-| `ean13` | `ean13` · other | `ean13` · other |
+| `ean13` | `ean13` · text | `ean13` · text |
 | `earth` | `cube` · other | `cube` · other |
 | `gbtreekey16` | `gbtreekey16` · other | `gbtreekey16` · other |
 | `gbtreekey2` | — | `gbtreekey2` · other |
@@ -168,7 +168,7 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `ghstore` | `ghstore` · other | `ghstore` · other |
 | `gtrgm` | `gtrgm` · other | `gtrgm` · other |
 | `gtsvector` | `gtsvector` · other | `gtsvector` · other |
-| `hstore` | `hstore` · other | `hstore` · other |
+| `hstore` | `hstore` · map | `hstore` · map |
 | `inet` | `inet` · network | `inet` · network |
 | `information_schema.cardinal_number` | `integer` · integer | `integer` · integer |
 | `information_schema.character_data` | `character varying` · text | `character varying` · text |
@@ -184,22 +184,22 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `integer` | `integer` · integer | `integer` · integer |
 | `integer[]` | `integer[]` · list | `integer[]` · list |
 | `interval` | `interval` · interval | `interval` · interval |
-| `isbn` | `isbn` · other | `isbn` · other |
-| `isbn13` | `isbn13` · other | `isbn13` · other |
-| `ismn` | `ismn` · other | `ismn` · other |
-| `ismn13` | `ismn13` · other | `ismn13` · other |
-| `issn` | `issn` · other | `issn` · other |
-| `issn13` | `issn13` · other | `issn13` · other |
+| `isbn` | `isbn` · text | `isbn` · text |
+| `isbn13` | `isbn13` · text | `isbn13` · text |
+| `ismn` | `ismn` · text | `ismn` · text |
+| `ismn13` | `ismn13` · text | `ismn13` · text |
+| `issn` | `issn` · text | `issn` · text |
+| `issn13` | `issn13` · text | `issn13` · text |
 | `json` | `json` · json | `json` · json |
 | `jsonb` | `jsonb` · json | `jsonb` · json |
-| `jsonpath` | `jsonpath` · other | `jsonpath` · other |
+| `jsonpath` | `jsonpath` · text | `jsonpath` · text |
 | `line` | `line` · geometry | `line` · geometry |
 | `lo` | `oid` · integer | `oid` · integer |
-| `lquery` | `lquery` · other | `lquery` · other |
+| `lquery` | `lquery` · text | `lquery` · text |
 | `lseg` | `lseg` · geometry | `lseg` · geometry |
-| `ltree` | `ltree` · other | `ltree` · other |
+| `ltree` | `ltree` · text | `ltree` · text |
 | `ltree_gist` | `ltree_gist` · other | `ltree_gist` · other |
-| `ltxtquery` | `ltxtquery` · other | `ltxtquery` · other |
+| `ltxtquery` | `ltxtquery` · text | `ltxtquery` · text |
 | `macaddr` | `macaddr` · network | `macaddr` · network |
 | `macaddr8` | `macaddr8` · network | `macaddr8` · network |
 | `money` | `money` · decimal | `money` · decimal |
@@ -227,18 +227,18 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `query_int` | `query_int` · other | `query_int` · other |
 | `real` | `real` · float | `real` · float |
 | `refcursor` | `refcursor` · other | `refcursor` · other |
-| `regclass` | `regclass` · other | `regclass` · other |
-| `regcollation` | — | `regcollation` · other |
-| `regconfig` | `regconfig` · other | `regconfig` · other |
-| `regdatabase` | — | `regdatabase` · other |
-| `regdictionary` | `regdictionary` · other | `regdictionary` · other |
-| `regnamespace` | `regnamespace` · other | `regnamespace` · other |
-| `regoper` | `regoper` · other | `regoper` · other |
-| `regoperator` | `regoperator` · other | `regoperator` · other |
-| `regproc` | `regproc` · other | `regproc` · other |
-| `regprocedure` | `regprocedure` · other | `regprocedure` · other |
-| `regrole` | `regrole` · other | `regrole` · other |
-| `regtype` | `regtype` · other | `regtype` · other |
+| `regclass` | `regclass` · text | `regclass` · text |
+| `regcollation` | — | `regcollation` · text |
+| `regconfig` | `regconfig` · text | `regconfig` · text |
+| `regdatabase` | — | `regdatabase` · text |
+| `regdictionary` | `regdictionary` · text | `regdictionary` · text |
+| `regnamespace` | `regnamespace` · text | `regnamespace` · text |
+| `regoper` | `regoper` · text | `regoper` · text |
+| `regoperator` | `regoperator` · text | `regoperator` · text |
+| `regproc` | `regproc` · text | `regproc` · text |
+| `regprocedure` | `regprocedure` · text | `regprocedure` · text |
+| `regrole` | `regrole` · text | `regrole` · text |
+| `regtype` | `regtype` · text | `regtype` · text |
 | `seg` | `seg` · other | `seg` · other |
 | `smallint` | `smallint` · integer | `smallint` · integer |
 | `text` | `text` · text | `text` · text |
@@ -248,19 +248,19 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 | `timestamp with time zone` | `timestamp with time zone` · datetime | `timestamp with time zone` · datetime |
 | `timestamp without time zone` | `timestamp without time zone` · datetime | `timestamp without time zone` · datetime |
 | `tsmultirange` | — | `tsmultirange` · range |
-| `tsquery` | `tsquery` · other | `tsquery` · other |
+| `tsquery` | `tsquery` · text | `tsquery` · text |
 | `tsrange` | `tsrange` · range | `tsrange` · range |
 | `tstzmultirange` | — | `tstzmultirange` · range |
 | `tstzrange` | `tstzrange` · range | `tstzrange` · range |
-| `tsvector` | `tsvector` · other | `tsvector` · other |
+| `tsvector` | `tsvector` · text | `tsvector` · text |
 | `txid_snapshot` | `txid_snapshot` · other | `txid_snapshot` · other |
-| `upc` | `upc` · other | `upc` · other |
+| `upc` | `upc` · text | `upc` · text |
 | `uuid` | `uuid` · uuid | `uuid` · uuid |
 | `xid` | `xid` · other | `xid` · other |
 | `xid8` | — | `xid8` · other |
-| `xml` | `xml` · other | `xml` · other |
+| `xml` | `xml` · text | `xml` · text |
 
-121 types, 59 left in `other`: `aclitem`, `cid`, `cube`, `ean13`, `earth`, `gbtreekey16`, `gbtreekey2`, `gbtreekey32`, `gbtreekey4`, `gbtreekey8`, `gbtreekey_var`, `ghstore`, `gtrgm`, `gtsvector`, `hstore`, `intbig_gkey`, `isbn`, `isbn13`, `ismn`, `ismn13`, `issn`, `issn13`, `jsonpath`, `lquery`, `ltree`, `ltree_gist`, `ltxtquery`, `oid8`, `pg_brin_bloom_summary`, `pg_brin_minmax_multi_summary`, `pg_dependencies`, `pg_lsn`, `pg_mcv_list`, `pg_ndistinct`, `pg_node_tree`, `pg_snapshot`, `query_int`, `refcursor`, `regclass`, `regcollation`, `regconfig`, `regdatabase`, `regdictionary`, `regnamespace`, `regoper`, `regoperator`, `regproc`, `regprocedure`, `regrole`, `regtype`, `seg`, `tid`, `tsquery`, `tsvector`, `txid_snapshot`, `upc`, `xid`, `xid8`, `xml`.
+121 types, 31 left in `other`: `aclitem`, `cid`, `cube`, `earth`, `gbtreekey16`, `gbtreekey2`, `gbtreekey32`, `gbtreekey4`, `gbtreekey8`, `gbtreekey_var`, `ghstore`, `gtrgm`, `gtsvector`, `intbig_gkey`, `ltree_gist`, `oid8`, `pg_brin_bloom_summary`, `pg_brin_minmax_multi_summary`, `pg_dependencies`, `pg_lsn`, `pg_mcv_list`, `pg_ndistinct`, `pg_node_tree`, `pg_snapshot`, `query_int`, `refcursor`, `seg`, `tid`, `txid_snapshot`, `xid`, `xid8`.
 
 ## SQLite
 

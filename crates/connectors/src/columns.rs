@@ -71,7 +71,7 @@ pub enum TypeFamily {
     List,
     /// `STRUCT` (DuckDB): `{'a': 1}`.
     Struct,
-    /// `MAP` (DuckDB): `{k=1}`.
+    /// `MAP` (DuckDB): `{k=1}`; `hstore` (PostgreSQL): `"k"=>"1"`.
     Map,
     /// `UNION` (DuckDB).
     Union,
