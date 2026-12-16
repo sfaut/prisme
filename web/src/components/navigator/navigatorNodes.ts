@@ -10,7 +10,8 @@
  * │  │                           ├─ Index (n)
  * │  │                           ├─ Clefs étrangères (n)
  * │  │                           ├─ Références (n)
- * │  │                           └─ Déclencheurs (n)
+ * │  │                           ├─ Déclencheurs (n)
+ * │  │                           └─ Partitions (n)  (PostgreSQL) ── table ── …
  * │  ├─ Vues (n)       ── vue ─── Colonnes (n)
  * │  ├─ Procédures (n)
  * │  ├─ Fonctions (n)
@@ -28,7 +29,8 @@
  * The objects an engine defines above its schemas take folders after the
  * children of their level: the roles and tablespaces of the server after
  * its databases, the extensions and event triggers of a database after its
- * schemas (PostgreSQL).
+ * schemas (PostgreSQL). A partition shows only under its table, the folder
+ * "Tables" counting the tables of the first level.
  *
  * A server that binds its database to its connection (PostgreSQL) lists its
  * databases among the objects of the server: each database other than the
@@ -220,6 +222,9 @@ export type EntryKind =
   | 'macro'
   | 'table-macro'
   | 'type'
+  | 'partitioned-table'
+  | 'materialized-view'
+  | 'foreign-table'
   | 'role'
   | 'tablespace'
   | 'extension'
@@ -816,7 +821,10 @@ function schemaFolders(
   kinds: readonly ObjectKind[] | null,
 ): NavigatorNode[] {
   const base = placeKey(place)
-  const inFolder = (name: Folder) => objects.filter((object) => FOLDER_OF[object.kind] === name)
+  // A partition shows under its table only.
+  const partitions = partitionsByTable(objects)
+  const inFolder = (name: Folder) =>
+    objects.filter((object) => FOLDER_OF[object.kind] === name && object.parent === undefined)
   const offered = (name: Folder) => kinds === null || kinds.some((kind) => FOLDER_OF[kind] === name)
   // An object of a namespace listed by its name alone: a routine, a
   // sequence, a macro, a type.
@@ -837,14 +845,14 @@ function schemaFolders(
     comment: event.comment,
   })
   const folders: [Folder, NavigatorNode][] = [
-    ['tables', tablesFolder(place, inFolder('tables'), references, tablesByRows)],
+    ['tables', tablesFolder(place, inFolder('tables'), references, tablesByRows, partitions)],
     [
       'views',
       folder(
         `views:${base}`,
         'Vues',
         place,
-        inFolder('views').map((view) => tableNode(place, view, [])),
+        inFolder('views').map((view) => tableNode(place, view, [], partitions)),
       ),
     ],
     [
@@ -867,6 +875,22 @@ function schemaFolders(
 }
 
 /**
+ * Partitions of the tables of a namespace, by the name of their table, in
+ * the order received.
+ *
+ * @param objects Objects of the namespace.
+ */
+function partitionsByTable(objects: CatalogObject[]): Map<string, CatalogObject[]> {
+  const partitions = new Map<string, CatalogObject[]>()
+  for (const object of objects) {
+    if (object.parent !== undefined) {
+      partitions.set(object.parent, [...(partitions.get(object.parent) ?? []), object])
+    }
+  }
+  return partitions
+}
+
+/**
  * Folder of the tables of a database (views apart), by name as received, or
  * by row count, the largest first, the tables without an estimate last, the
  * ties by name. A folder of two tables or more carries its order, which its
@@ -876,12 +900,14 @@ function schemaFolders(
  * @param tables Tables of the database, by name.
  * @param references Foreign keys that reference the tables of the database, by table.
  * @param tablesByRows Keys of the "Tables" folders sorted by row count.
+ * @param partitions Partitions of the tables of the namespace, by table.
  */
 function tablesFolder(
   place: Place,
   tables: CatalogObject[],
   references: Map<string, Reference[]>,
   tablesByRows: ReadonlySet<string>,
+  partitions: Map<string, CatalogObject[]>,
 ): NavigatorNode {
   const key = `tables:${placeKey(place)}`
   const sort: TableSort = tablesByRows.has(`folder:${key}`) ? 'rows' : 'name'
@@ -891,37 +917,75 @@ function tablesFolder(
     key,
     'Tables',
     place,
-    sorted.map((table) => tableNode(place, table, references.get(table.name) ?? [])),
+    sorted.map((table) => tableNode(place, table, references.get(table.name) ?? [], partitions)),
   )
   return sorted.length < 2 ? node : { ...node, tableSort: sort }
 }
 
 /**
- * Node of a table or a view, with its detail folders. A table shows as a
- * note its row count estimated by the server, in short form; a view has no
- * estimate.
+ * Entry of each kind of table or view, which gives its icon.
+ */
+const RELATION_ENTRY: Partial<Record<ObjectKind, EntryKind>> = {
+  view: 'view',
+  partitioned_table: 'partitioned-table',
+  materialized_view: 'materialized-view',
+  foreign_table: 'foreign-table',
+}
+
+/**
+ * Node of a table or a view, with its detail folders. A table, or a
+ * materialized view, shows as a note its row count estimated by the
+ * server, in short form; a view has no estimate.
  *
  * @param place Connection and database.
  * @param table Table or view.
  * @param references Foreign keys that reference the table.
+ * @param partitions Partitions of the tables of the namespace, by table.
  */
-function tableNode(place: Place, table: CatalogObject, references: Reference[]): NavigatorNode {
+function tableNode(
+  place: Place,
+  table: CatalogObject,
+  references: Reference[],
+  partitions: Map<string, CatalogObject[]>,
+): NavigatorNode {
   const key = `table:${placeKey(place)}.${table.name}`
+  const below = partitions.get(table.name) ?? []
   return {
     key,
     label: table.kind === 'system_table' ? `${table.name} (système)` : table.name,
     isLeaf: false,
-    entry: table.kind === 'view' ? 'view' : 'table',
+    entry: RELATION_ENTRY[table.kind] ?? 'table',
     ...place,
     table: table.name,
-    note: table.kind === 'table' && table.rows !== null ? compactCount(table.rows) : undefined,
+    note:
+      (table.kind === 'table' || table.kind === 'materialized_view') && table.rows !== null
+        ? compactCount(table.rows)
+        : undefined,
     comment: table.comment,
     children:
       table.details === null
         ? [loadingNode(key, place)]
-        : tableFolders(place, table.kind, table.details, references),
+        : [
+            ...tableFolders(place, table.kind, table.details, references),
+            ...(below.length === 0
+              ? []
+              : [
+                  folder(
+                    `partitions:${placeKey(place)}.${table.name}`,
+                    'Partitions',
+                    place,
+                    below.map((partition) => tableNode(place, partition, [], partitions)),
+                  ),
+                ]),
+          ],
   }
 }
+
+/**
+ * Kinds of tables that have indexes, keys and triggers; the others (views)
+ * only have their columns.
+ */
+const TABLE_KINDS: readonly ObjectKind[] = ['table', 'partitioned_table', 'foreign_table']
 
 /**
  * Detail folders of a table: columns, indexes, foreign keys, references,
@@ -969,7 +1033,7 @@ function tableFolders(
       }
     }),
   )
-  if (kind !== 'table') {
+  if (!TABLE_KINDS.includes(kind)) {
     return [columns]
   }
   return [

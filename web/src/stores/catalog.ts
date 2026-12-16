@@ -45,7 +45,14 @@ import { describe } from '@/api/messages'
 /**
  * Kinds of objects that have columns, and so details: tables and views.
  */
-export const RELATION_KINDS: readonly ObjectKind[] = ['table', 'view', 'system_table']
+export const RELATION_KINDS: readonly ObjectKind[] = [
+  'table',
+  'view',
+  'system_table',
+  'partitioned_table',
+  'materialized_view',
+  'foreign_table',
+]
 
 /**
  * Object of the catalog: what the source sent of it (name, kind, estimated

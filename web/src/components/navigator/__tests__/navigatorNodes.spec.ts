@@ -348,7 +348,23 @@ describe('catalogNodes', () => {
       triggers: [],
     })
     const sales = {
-      ...schema('public', [{ ...table('clients', 5), details: details('clients') }]),
+      ...schema('public', [
+        { ...object('sales', 'partitioned_table'), details: details('sales') },
+        {
+          ...object('sales_2025', 'table', { parent: 'sales', rows: 10 }),
+          details: details('sales_2025'),
+        },
+        {
+          ...object('sales_2026', 'partitioned_table', { parent: 'sales' }),
+          details: details('sales_2026'),
+        },
+        {
+          ...object('sales_2026_q1', 'table', { parent: 'sales_2026', rows: 3 }),
+          details: details('sales_2026_q1'),
+        },
+        { ...table('clients', 5), details: details('clients') },
+        object('v_totals', 'materialized_view', { rows: 2 }),
+      ]),
       namespace: ['shop', 'public'],
     }
     const [archive, shop, roles, tablespaces] = catalogNodes(
@@ -391,6 +407,27 @@ describe('catalogNodes', () => {
     // The schemas of a database, then the folders of the database.
     expect(labels(shop)).toEqual(['public', 'Extensions (1)', 'Déclencheurs d’événement (1)'])
     expect(labels(shop?.children?.[2])).toEqual(['audit · désactivé'])
+    // A partition shows under its table only, on as many levels as it has.
+    const publicNode = shop?.children?.[0]
+    const tables = publicNode?.children?.find((node) => node.label.startsWith('Tables'))
+    expect(labels(tables)).toEqual(['sales', 'clients'])
+    expect(tables?.label).toBe('Tables (2)')
+    const salesNode = tables?.children?.[0]
+    expect(salesNode?.entry).toBe('partitioned-table')
+    const partitions = salesNode?.children?.find((node) => node.label.startsWith('Partitions'))
+    expect(labels(partitions)).toEqual(['sales_2025', 'sales_2026'])
+    expect(partitions?.children?.[0]?.note).toBe('10')
+    const deeper = partitions?.children?.[1]?.children?.find((node) =>
+      node.label.startsWith('Partitions'),
+    )
+    expect(labels(deeper)).toEqual(['sales_2026_q1'])
+    // A partitioned table has the folders of a table; a materialized view its estimate.
+    expect(labels(salesNode).slice(0, 2)).toEqual(['Colonnes (0)', 'Index (0)'])
+    const views = publicNode?.children?.find((node) => node.label.startsWith('Vues'))
+    expect([views?.children?.[0]?.entry, views?.children?.[0]?.note]).toEqual([
+      'materialized-view',
+      '2',
+    ])
   })
 
   it('puts the objects of a database by folder', () => {
