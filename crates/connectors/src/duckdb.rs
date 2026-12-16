@@ -12,7 +12,8 @@
 
 use std::path::Path;
 
-use prisme_dialects::classify::WriteKind;
+use prisme_dialects::Dialect;
+use prisme_dialects::write_kinds::kinds_of;
 
 use crate::api::{Capabilities, ConnectorError, FileFormat, FilesRules, NamespaceLevel};
 use crate::catalog::ObjectKind;
@@ -114,7 +115,6 @@ mod unsupported {
 /// What DuckDB can do. A session sees the catalogs of its instance and their
 /// schemas, and changes its current namespace (`USE`).
 pub(crate) fn capabilities() -> Capabilities {
-    use WriteKind::*;
     Capabilities {
         transactions: true,
         cancellation: true,
@@ -133,35 +133,9 @@ pub(crate) fn capabilities() -> Capabilities {
             ObjectKind::Type,
         ],
         object_depths: vec![2],
-        // Those the classification of DuckDB gives (`duckdb/classify.rs`):
-        // neither `RENAME TABLE`, nor procedures, nor events.
-        write_kinds: vec![
-            Insert,
-            Update,
-            Delete,
-            TruncateTable,
-            CreateTable,
-            AlterTable,
-            DropTable,
-            CreateTemporaryTable,
-            AlterTemporaryTable,
-            DropTemporaryTable,
-            CreateView,
-            DropView,
-            CreateFunction,
-            DropFunction,
-            Call,
-            CreateSchema,
-            AlterSchema,
-            DropSchema,
-            Attach,
-            Maintenance,
-            FileWrite,
-            Extensions,
-            PersistentSecrets,
-            SecuritySettings,
-            ServerSettings,
-        ],
+        // The switches of the statements of the catalog in its dialects
+        // (`prisme_dialects::write_kinds`, `crates/dialects/write_kinds.yaml`).
+        write_kinds: kinds_of(&[Dialect::Duckdb]),
         notices: false,
         rows_estimate: true,
         execution_progress: true,

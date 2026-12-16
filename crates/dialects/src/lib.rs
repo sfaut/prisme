@@ -37,6 +37,7 @@ pub mod temporary;
 pub mod verb;
 mod whitespace;
 mod words;
+pub mod write_kinds;
 
 use prisme_splitter::LexicalRules;
 use serde::{Deserialize, Serialize};
@@ -44,8 +45,10 @@ use ts_rs::TS;
 
 use crate::rules::DialectRules;
 
-/// SQL dialect of a query.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// SQL dialect of a query, named as the flavors of the connectors
+/// (`mysql`, `mariadb`...) in the files of the crate.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Dialect {
     /// MySQL.
     MySql,

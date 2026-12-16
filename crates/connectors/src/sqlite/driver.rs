@@ -6,8 +6,9 @@
 
 use std::path::Path;
 
-use prisme_dialects::classify::WriteKind;
+use prisme_dialects::Dialect;
 use prisme_dialects::sqlite::pragmas::SESSION_PRAGMAS;
+use prisme_dialects::write_kinds::kinds_of;
 use rusqlite::Connection;
 
 use super::MAIN_SCHEMA;
@@ -43,7 +44,6 @@ const DIALECT_OPTIONS: DialectOptions = DialectOptions {
 /// without changing its current one: `main` stays first for the names it
 /// does not qualify, after `temp`.
 pub fn capabilities() -> Capabilities {
-    use WriteKind::*;
     Capabilities {
         transactions: true,
         cancellation: true,
@@ -54,23 +54,9 @@ pub fn capabilities() -> Capabilities {
         namespace_levels: vec![NamespaceLevel::Schema],
         object_kinds: vec![ObjectKind::Table, ObjectKind::View, ObjectKind::SystemTable],
         object_depths: vec![1],
-        write_kinds: vec![
-            Insert,
-            Update,
-            Delete,
-            CreateTable,
-            AlterTable,
-            DropTable,
-            CreateTemporaryTable,
-            AlterTemporaryTable,
-            DropTemporaryTable,
-            CreateView,
-            DropView,
-            CreateTrigger,
-            DropTrigger,
-            Attach,
-            Maintenance,
-        ],
+        // The switches of the statements of the catalog in its dialects
+        // (`prisme_dialects::write_kinds`, `crates/dialects/write_kinds.yaml`).
+        write_kinds: kinds_of(&[Dialect::Sqlite]),
         notices: false,
         rows_estimate: true,
         execution_progress: false,
