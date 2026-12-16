@@ -313,6 +313,12 @@ Hash table under the one of the standard library, used for its `HashTable`: a ta
 
 Temporary folders and files for the tests, deleted automatically at the end.
 
+### `indoc`
+
+[Repository](https://github.com/dtolnay/indoc) · stage 5
+
+Multi-line texts of the tests indented with their code, their common indentation removed at compilation: the head of the inventory of the types (`crates/connectors/tests/integration/type_families.rs`).
+
 ### `tower`
 
 [Repository](https://github.com/tower-rs/tower) · stage 1
