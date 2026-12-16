@@ -325,11 +325,11 @@ Read as the column of an empty table of the declared type (empty: none).
 | `JSON` | `JSON` · json |
 | `JSONB` | `JSONB` · json |
 | `UUID` | `UUID` · uuid |
-| `BIT` | `BIT` · decimal |
+| `BIT` | `BIT` · bit |
 | `ENUM` | `ENUM` · enum |
 | `INTERVAL` | `INTERVAL` · interval |
-| `GEOMETRY` | `GEOMETRY` · decimal |
-| `POINT` | `POINT` · integer |
+| `GEOMETRY` | `GEOMETRY` · geometry |
+| `POINT` | `POINT` · geometry |
 | `ANY` | `ANY` · decimal |
 
 39 types, 1 left in `other`: (none).

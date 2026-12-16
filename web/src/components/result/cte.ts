@@ -251,6 +251,35 @@ function bitsLiteral(cell: string, options: LiteralOptions): string {
 }
 
 /**
+ * Literal of bytes: hexadecimal, or a binary string where the flavor reads
+ * one (`_binary'abc'`).
+ *
+ * @param cell Value of the cell.
+ * @param string The value as a string literal.
+ * @param syntax Syntax of the CTE of the flavor written.
+ */
+function bytesLiteral(cell: string, string: string, syntax: CteSyntax): string {
+  return HEX_BYTES.test(cell) || !syntax.binaryStrings
+    ? hexLiteral(cellBytes(cell))
+    : `_binary${string}`
+}
+
+/**
+ * Literal of a value that keeps its own class (`FlavorSpec.valuesTyped`),
+ * by its text: an integer as a number, bytes (`0x…`) in hexadecimal, any
+ * other text as a string.
+ *
+ * @param cell Value of the cell.
+ * @param string The value as a string literal.
+ */
+function classLiteral(cell: string, string: string): string {
+  if (NUMBER.test(cell)) {
+    return cell
+  }
+  return HEX_BYTES.test(cell) ? hexLiteral(cellBytes(cell)) : string
+}
+
+/**
  * Typed literal of a date, a date-time or a time; a string for a flavor
  * without such literals, and for MySQL when the month or the day of a date
  * is zero.
@@ -350,12 +379,15 @@ export function cteLiteral(
     case 'json':
       return syntax.castsJson ? `CAST(${string} AS JSON)` : string
     case 'binary':
+      return bytesLiteral(cell, string, syntax)
     case 'geometry':
-      return HEX_BYTES.test(cell) || !syntax.binaryStrings
-        ? hexLiteral(cellBytes(cell))
-        : `_binary${string}`
+      return FLAVORS[options.source].valuesTyped
+        ? classLiteral(cell, string)
+        : bytesLiteral(cell, string, syntax)
     case 'bit':
-      return bitsLiteral(cell, options)
+      return FLAVORS[options.source].valuesTyped
+        ? classLiteral(cell, string)
+        : bitsLiteral(cell, options)
     case 'list':
     case 'struct':
     case 'map':

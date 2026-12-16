@@ -151,6 +151,16 @@ describe('CTE', () => {
     expect(cteLiteral('true', 'boolean', options({ flavor: 'duckdb' }))).toBe("'true'")
   })
 
+  it('writes the bits and the geometries of SQLite by the class of their value', () => {
+    const sqlite = options({ flavor: 'sqlite', backslashEscapes: false })
+    expect(cteLiteral('5', 'bit', sqlite)).toBe('5')
+    expect(cteLiteral('POINT(1 2)', 'geometry', sqlite)).toBe("'POINT(1 2)'")
+    expect(cteLiteral('0x0101', 'geometry', sqlite)).toBe("X'0101'")
+    const mysql = options({ flavor: 'mysql', source: 'sqlite' })
+    expect(cteLiteral('5', 'bit', mysql)).toBe('5')
+    expect(cteLiteral('101', 'bit', options())).toBe("b'101'")
+  })
+
   it('names the types of a column in the dialect of its own engine only', () => {
     const duckdb = options({ flavor: 'duckdb', source: 'postgresql', backslashEscapes: false })
     expect(cteLiteral('{1,2}', 'list', duckdb, 'integer[]')).toBe("'{1,2}'")
@@ -252,9 +262,10 @@ describe('CTE', () => {
     expect(cteLiteral('12:00:00', 'time', sqlite)).toBe("'12:00:00'")
     expect(cteLiteral('0xFF001A', 'binary', sqlite)).toBe("X'FF001A'")
     expect(cteLiteral('abc', 'binary', sqlite)).toBe("X'616263'")
-    expect(cteLiteral('00000101', 'bit', sqlite)).toBe("X'05'")
-    expect(cteLiteral('100000000', 'bit', sqlite)).toBe("X'0100'")
-    expect(cteLiteral('\u0005', 'bit', sqlite)).toBe("X'05'")
+    const bits = options({ flavor: 'sqlite', source: 'mysql', backslashEscapes: false })
+    expect(cteLiteral('00000101', 'bit', bits)).toBe("X'05'")
+    expect(cteLiteral('100000000', 'bit', bits)).toBe("X'0100'")
+    expect(cteLiteral('\u0005', 'bit', bits)).toBe("X'05'")
     expect(cteLiteral('a\\b', 'text', sqlite)).toBe("'a\\b'")
     expect(cteLiteral('12.50', 'decimal', sqlite)).toBe('12.50')
   })
