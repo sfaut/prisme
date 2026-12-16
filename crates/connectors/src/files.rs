@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::api::{
     AttachedDatabase, Capabilities, ConnectorError, DatabaseState, DatabaseStatus, DialectOptions,
     Engine, ExtensionInfo, FileDatabase, FileFormat, FilesAccess, FilesRules, FilesSettings,
-    Namespace, OpenOptions, ProgressReader, Settings, SourceInfo, Target,
+    Namespace, OpenOptions, ProgressReader, Settings, SourceInfo, Target, TransactionState,
 };
 use crate::blocking::{Ending, Guarded, HeadSender, Interrupt, RowSender};
 use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
@@ -150,12 +150,12 @@ pub(crate) trait BlockingSession {
     /// its end through `rows` (`blocking::Guarded::execute`).
     fn execute(&mut self, sql: &str, head: HeadSender<Self::Ending>, rows: RowSender<Self::Ending>);
 
-    /// Is a transaction open?
+    /// State of the transaction.
     ///
     /// # Errors
     ///
     /// Fails if the engine cannot tell.
-    fn transaction_state(&mut self) -> Result<bool, ConnectorError>;
+    fn transaction_state(&mut self) -> Result<TransactionState, ConnectorError>;
 
     /// Current namespace, read only for an engine that changes namespaces
     /// (`Capabilities::switch_namespace`).

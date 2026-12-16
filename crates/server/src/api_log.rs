@@ -22,6 +22,8 @@ use axum::response::Response;
 use tracing::Span;
 use tracing_subscriber::filter::Directive;
 
+use prisme_connectors::api::TransactionState;
+
 use crate::query_session::{ClientMessage, LimitReport, ServerMessage};
 
 /// Filter directive that enables this log: its target, at the `debug` level.
@@ -210,8 +212,11 @@ impl fmt::Display for Sent<'_> {
             ServerMessage::Error { query: None, .. } => f.write_str("error, session"),
             ServerMessage::BatchDone => f.write_str("batch_done"),
             ServerMessage::Namespace { .. } => f.write_str("namespace"),
-            ServerMessage::Transaction { open: true } => f.write_str("transaction, open"),
-            ServerMessage::Transaction { open: false } => f.write_str("transaction, ended"),
+            ServerMessage::Transaction { state } => match state {
+                TransactionState::None => f.write_str("transaction, ended"),
+                TransactionState::Open => f.write_str("transaction, open"),
+                TransactionState::Failed => f.write_str("transaction, failed"),
+            },
             ServerMessage::BackedUp { alias, .. } => write!(f, "backed_up, alias {alias}"),
             ServerMessage::Databases { databases } => {
                 write!(
@@ -320,12 +325,14 @@ mod tests {
                     databases: Vec::new(),
                 },
                 namespace: Namespace::single("shop"),
-                transaction: false,
+                transaction: TransactionState::None,
             }),
             "ready, server 10.6.28-MariaDB"
         );
         assert_eq!(
-            server(ServerMessage::Transaction { open: true }),
+            server(ServerMessage::Transaction {
+                state: TransactionState::Open
+            }),
             "transaction, open"
         );
         assert_eq!(

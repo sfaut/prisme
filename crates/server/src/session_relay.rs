@@ -30,7 +30,7 @@ use std::time::Duration;
 use axum::extract::ws::{Message, WebSocket};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
-use prisme_connectors::api::{AttachedDatabase, Namespace, SourceInfo};
+use prisme_connectors::api::{AttachedDatabase, Namespace, SourceInfo, TransactionState};
 use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 use tokio::time::{Instant, sleep_until};
@@ -86,8 +86,8 @@ struct Replay {
     server: Option<SourceInfo>,
     /// Current namespace of the session.
     namespace: Namespace,
-    /// Is a transaction open on the session's connection?
-    transaction: bool,
+    /// State of the transaction of the session's connection.
+    transaction: TransactionState,
     /// Databases attached to the session's connection, once a request
     /// changed them.
     databases: Option<Vec<AttachedDatabase>>,
@@ -283,7 +283,7 @@ impl Relay {
                 replay.namespace = namespace.clone();
                 replay.transaction = *transaction;
             }
-            ServerMessage::Transaction { open } => replay.transaction = *open,
+            ServerMessage::Transaction { state } => replay.transaction = *state,
             ServerMessage::Databases { databases } => replay.databases = Some(databases.clone()),
             ServerMessage::Namespace { namespace } | ServerMessage::Done { namespace, .. } => {
                 replay.namespace = namespace.clone();

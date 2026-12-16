@@ -169,7 +169,8 @@ const emit = defineEmits<{
    */
   status: [status: SessionStatus]
   /**
-   * A transaction opened (`true`) or ended on the session.
+   * A transaction opened (`true`) or ended on the session; a failed one is
+   * still open.
    */
   transaction: [open: boolean]
   /**
@@ -879,7 +880,7 @@ watch(
 )
 
 watch(
-  () => state.transaction,
+  () => state.transaction !== 'none',
   (open) => emit('transaction', open),
   { immediate: true },
 )
@@ -1099,9 +1100,9 @@ defineExpose({
             </div>
           </template>
           <!-- State of the session, at the height of the buttons. -->
-          <template v-if="state.transaction" #actions>
+          <template v-if="state.transaction !== 'none'" #actions>
             <span class="flex items-center pe-3">
-              <editor-transaction-badge />
+              <editor-transaction-badge :failed="state.transaction === 'failed'" />
             </span>
           </template>
         </panel-header>

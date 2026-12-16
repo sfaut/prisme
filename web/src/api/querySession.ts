@@ -284,7 +284,7 @@ export function useQuerySession(
       clearTimeout(flushTimer)
       flush()
       state.status = 'closed'
-      state.transaction = false
+      state.transaction = 'none'
       // The refreshes will not end: the tabs get their result back. A run
       // waiting for a reopened session that failed to open is dropped.
       state.refreshQueue = []

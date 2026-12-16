@@ -18,6 +18,7 @@ use super::statement::{MysqlRows, columns_of, execute};
 use crate::api::{
     Attachments, Canceller, CatalogReader, ConnectorError, ExtensionReader, FileReader, Namespace,
     NoAttachments, NoExtensions, NoFiles, ProgressReader, Rows, Session, SourceInfo,
+    TransactionState,
 };
 use crate::flavor::Flavor;
 use crate::outcome::Notice;
@@ -64,8 +65,14 @@ impl Session for MysqlSession {
         Box::pin(async move { use_database(&mut self.connection, namespace.name()).await })
     }
 
-    fn transaction_state(&mut self, check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
-        Box::pin(async move { in_transaction(&mut self.connection, check).await })
+    fn transaction_state(
+        &mut self,
+        check: bool,
+    ) -> BoxFuture<'_, Result<TransactionState, ConnectorError>> {
+        Box::pin(async move {
+            let open = in_transaction(&mut self.connection, check).await?;
+            Ok(TransactionState::open_if(open))
+        })
     }
 
     fn notices(&mut self) -> BoxFuture<'_, Result<Vec<Notice>, ConnectorError>> {

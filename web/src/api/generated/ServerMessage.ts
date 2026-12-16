@@ -11,6 +11,7 @@ import type { ResumedQuery } from "./ResumedQuery";
 import type { SourceInfo } from "./SourceInfo";
 import type { StatementOutcome } from "./StatementOutcome";
 import type { StatementVerb } from "./StatementVerb";
+import type { TransactionState } from "./TransactionState";
 
 /**
  * Message sent to the client.
@@ -24,10 +25,11 @@ export type ServerMessage =
      */
     namespace: Namespace;
     /**
-     * Is a transaction open on the session's connection? Always false
-     * when it opens; true for a WebSocket that reattaches during one.
+     * State of the transaction of the session's connection: none when
+     * it opens; open or failed for a WebSocket that reattaches during
+     * one.
      */
-    transaction: boolean;
+    transaction: TransactionState;
   }
   | { "type": "batch"; queries: Array<BatchQuery> }
   | { "type": "started"; query: number }
@@ -94,7 +96,7 @@ export type ServerMessage =
   | { "type": "batch_done" }
   | { "type": "namespace"; namespace: Namespace }
   | { "type": "backed_up"; alias: string; location: Location }
-  | { "type": "transaction"; open: boolean }
+  | { "type": "transaction"; state: TransactionState }
   | { "type": "databases"; databases: Array<AttachedDatabase> }
   | {
     "type": "resume";

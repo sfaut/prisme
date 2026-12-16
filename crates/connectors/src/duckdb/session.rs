@@ -19,7 +19,7 @@ use super::outcome::Ending;
 use super::progress::DuckdbProgress;
 use super::statement;
 use super::values::texts;
-use crate::api::{ConnectorError, Namespace, ProgressReader, ZonedText};
+use crate::api::{ConnectorError, Namespace, ProgressReader, TransactionState, ZonedText};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -68,15 +68,15 @@ impl BlockingSession for DuckdbConnection {
 
     /// Two statements in a row see the same transaction only inside an
     /// explicit one (`txid_current()`, `docs/ROADMAP-DUCKDB.md`, decision 17); a
-    /// transaction aborted by an error refuses them until its `ROLLBACK`,
-    /// and is still open.
-    fn transaction_state(&mut self) -> Result<bool, ConnectorError> {
+    /// transaction aborted by an error refuses them until its `ROLLBACK`:
+    /// it is failed.
+    fn transaction_state(&mut self) -> Result<TransactionState, ConnectorError> {
         let sql = "SELECT txid_current()";
         let read = || texts(&self.connection, sql, &[]);
         match (read(), read()) {
-            (Ok(first), Ok(second)) => Ok(first == second),
+            (Ok(first), Ok(second)) => Ok(TransactionState::open_if(first == second)),
             (Err(error), _) | (_, Err(error)) if error.code == DuckDBError::DatabaseTransaction => {
-                Ok(true)
+                Ok(TransactionState::Failed)
             }
             (Err(error), _) | (_, Err(error)) => Err(error.into()),
         }
@@ -130,15 +130,18 @@ mod tests {
     }
 
     #[test]
-    fn tells_an_open_transaction_even_aborted() {
+    fn tells_an_open_transaction_then_failed() {
         let mut session = session();
-        assert!(!session.transaction_state().unwrap());
+        assert_eq!(session.transaction_state().unwrap(), TransactionState::None);
         session.run_to_end("BEGIN").unwrap();
-        assert!(session.transaction_state().unwrap());
+        assert_eq!(session.transaction_state().unwrap(), TransactionState::Open);
         session.run_to_end("SELECT * FROM missing").unwrap_err();
-        assert!(session.transaction_state().unwrap());
+        assert_eq!(
+            session.transaction_state().unwrap(),
+            TransactionState::Failed
+        );
         session.run_to_end("ROLLBACK").unwrap();
-        assert!(!session.transaction_state().unwrap());
+        assert_eq!(session.transaction_state().unwrap(), TransactionState::None);
     }
 
     #[test]

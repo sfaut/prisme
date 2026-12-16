@@ -1,7 +1,9 @@
 //! Messages of the query session, as JSON text: what the client sends, and
 //! what the session answers. The types are exported to the interface by `ts-rs`.
 
-use prisme_connectors::api::{AttachedDatabase, ExecutionProgress, Namespace, SourceInfo};
+use prisme_connectors::api::{
+    AttachedDatabase, ExecutionProgress, Namespace, SourceInfo, TransactionState,
+};
 use prisme_connectors::columns::{Cell, ColumnTypeInfo};
 use prisme_connectors::location::Location;
 use prisme_connectors::outcome::StatementOutcome;
@@ -178,9 +180,10 @@ pub(crate) enum ServerMessage {
         server: SourceInfo,
         /// Current namespace of the session, empty if none.
         namespace: Namespace,
-        /// Is a transaction open on the session's connection? Always false
-        /// when it opens; true for a WebSocket that reattaches during one.
-        transaction: bool,
+        /// State of the transaction of the session's connection: none when
+        /// it opens; open or failed for a WebSocket that reattaches during
+        /// one.
+        transaction: TransactionState,
     },
     /// Queries about to run.
     Batch { queries: Vec<BatchQuery> },
@@ -249,9 +252,10 @@ pub(crate) enum ServerMessage {
     /// `location`, after a `backup` request; a failure comes as a session
     /// `error`.
     BackedUp { alias: String, location: Location },
-    /// A transaction opened (`open`) or ended on the session's connection,
-    /// at the end of a request, before `batch_done`.
-    Transaction { open: bool },
+    /// The transaction of the session's connection opened, failed (a
+    /// statement of it failed) or ended, at the end of a request, before
+    /// `batch_done`.
+    Transaction { state: TransactionState },
     /// The databases attached to the session's connection, right after
     /// `ready` for an engine that attaches databases, then once they
     /// changed, after a batch that attached or detached one, before

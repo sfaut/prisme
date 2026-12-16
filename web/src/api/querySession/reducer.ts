@@ -191,7 +191,7 @@ export function applyMessage(
       state.namespace = message.namespace
       break
     case 'transaction':
-      state.transaction = message.open
+      state.transaction = message.state
       break
     case 'databases':
       state.databases = message.databases

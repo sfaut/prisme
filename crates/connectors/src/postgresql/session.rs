@@ -19,6 +19,7 @@ use super::wire::{BackendKey, TransactionStatus, Wire, cancel};
 use crate::api::{
     Attachments, Canceller, CatalogReader, ConnectorError, ExtensionReader, FileReader, Namespace,
     NoAttachments, NoFiles, NoProgress, ProgressReader, Rows, Session, SourceInfo,
+    TransactionState,
 };
 use crate::outcome::Notice;
 use crate::server::ServerTarget;
@@ -128,14 +129,21 @@ impl Session for PostgresqlSession {
         })
     }
 
-    /// From the last `ReadyForQuery`, a failed transaction counting as
-    /// open; with `check`, from that of a `Sync` sent alone.
-    fn transaction_state(&mut self, check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
+    /// From the last `ReadyForQuery`; with `check`, from that of a `Sync`
+    /// sent alone.
+    fn transaction_state(
+        &mut self,
+        check: bool,
+    ) -> BoxFuture<'_, Result<TransactionState, ConnectorError>> {
         Box::pin(async move {
             if check || self.wire.is_broken() {
                 self.wire.ping().await?;
             }
-            Ok(self.wire.status != TransactionStatus::Idle)
+            Ok(match self.wire.status {
+                TransactionStatus::Idle => TransactionState::None,
+                TransactionStatus::InTransaction => TransactionState::Open,
+                TransactionStatus::Failed => TransactionState::Failed,
+            })
         })
     }
 

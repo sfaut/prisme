@@ -205,7 +205,7 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 - ✅ Icons of the new `ObjectKind` variants of the v1 (decision 50) and of the `TypeFamily` variants
 - ✅ Position of an error in the editor (decision 49): the word where the engine places it underlined as a syntax error, with the message of the engine, as long as the text of its query stays as it ran; the answer quotes its line with a caret, then `DETAIL:` and `HINT:` (decision 52)
 - ✅ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change: one component, `UiMessage`, with a tone for a banner, and a message that keeps the answer of the server apart, shown preformatted
-- ⬜ State of a failed transaction
+- ✅ State of a failed transaction (decision 51): `TransactionState` (none, open, failed) in the contract of the sessions and in the `transaction` and `ready` messages, failed for PostgreSQL (`ReadyForQuery` `E`) and DuckDB (aborted transaction); the red badge "Transaction en échec"
 - ⬜ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index
 - ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`
 

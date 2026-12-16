@@ -13,7 +13,7 @@ use super::databases;
 use super::failure::cause;
 use super::outcome::Ending;
 use super::statement;
-use crate::api::{ConnectorError, Namespace, NoProgress, ProgressReader};
+use crate::api::{ConnectorError, Namespace, NoProgress, ProgressReader, TransactionState};
 use crate::blocking::{HeadSender, Interrupt, RowSender};
 use crate::failure::FailureCause;
 use crate::files::{BlockingSession, KnownDatabases};
@@ -62,8 +62,10 @@ impl BlockingSession for Connection {
         statement::run(self, sql, head, rows);
     }
 
-    fn transaction_state(&mut self) -> Result<bool, ConnectorError> {
-        Ok(!self.is_autocommit())
+    /// A failed statement leaves the transaction open and usable, as in
+    /// MySQL: SQLite rolls back the statement alone.
+    fn transaction_state(&mut self) -> Result<TransactionState, ConnectorError> {
+        Ok(TransactionState::open_if(!self.is_autocommit()))
     }
 
     /// Never read: SQLite does not change namespaces.

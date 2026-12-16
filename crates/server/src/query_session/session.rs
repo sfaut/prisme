@@ -16,11 +16,11 @@
 //! `COMMIT RELEASE`, a `COMMIT` with `completion_type = 2`, a `KILL`...)
 //! ends the session.
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use prisme_connectors::api::{
     self, ConnectorError, DatabaseState, DatabaseStatus, FileDatabase, FilesRules, Namespace,
+    TransactionState,
 };
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
@@ -61,7 +61,7 @@ pub(super) async fn serve(
 ) {
     let namespace = Mutex::new(Namespace::default());
     let temporary = Mutex::new(TemporaryTables::default());
-    let transaction = AtomicBool::new(false);
+    let transaction = Mutex::new(TransactionState::None);
     let session = Session {
         outbox: &outbox,
         source: &source,
@@ -191,9 +191,9 @@ pub(super) struct Session<'a> {
     pub(super) namespace: &'a Mutex<Namespace>,
     /// Temporary tables of the session's connection.
     pub(super) temporary: &'a Mutex<TemporaryTables>,
-    /// Is a transaction open on the session's connection, as last told to
-    /// the client?
-    pub(super) transaction: &'a AtomicBool,
+    /// State of the transaction of the session's connection, as last told
+    /// to the client.
+    pub(super) transaction: &'a Mutex<TransactionState>,
 }
 
 /// Summary of a result read to the end.
@@ -213,6 +213,22 @@ impl Session<'_> {
         self.namespace
             .lock()
             .map_or_else(|_| Namespace::default(), |namespace| namespace.clone())
+    }
+
+    /// Is a transaction open on the session's connection, failed or not, as
+    /// last told to the client?
+    fn transaction_open(&self) -> bool {
+        self.transaction
+            .lock()
+            .is_ok_and(|transaction| transaction.is_open())
+    }
+
+    /// Remembers the state of the transaction, just read from the
+    /// connection; tells whether it changed.
+    fn remember_transaction(&self, state: TransactionState) -> bool {
+        self.transaction
+            .lock()
+            .is_ok_and(|mut transaction| std::mem::replace(&mut *transaction, state) != state)
     }
 
     /// Remembers the current namespace, just read from the server.
@@ -293,14 +309,14 @@ impl Session<'_> {
             .send(ServerMessage::Ready {
                 server: info,
                 namespace,
-                transaction: false,
+                transaction: TransactionState::None,
             })
             .await?;
         Ok(language)
     }
 
-    /// Tells the client when a transaction opened or ended on the session's
-    /// connection since the last request; `check` makes sure the connection
+    /// Tells the client when a transaction opened, failed or ended on the
+    /// session's connection since the last request; `check` makes sure the connection
     /// is still open (after a `COMMIT` or a `ROLLBACK`). A connection lost
     /// (the server closed it) ends the session, with an error for the client.
     async fn follow_transaction(
@@ -308,16 +324,16 @@ impl Session<'_> {
         connection: &mut dyn api::Session,
         check: bool,
     ) -> Result<(), SessionStopped> {
-        let Ok(open) = connection.transaction_state(check).await else {
+        let Ok(state) = connection.transaction_state(check).await else {
             self.outbox
                 .error(None, ErrorDetail::ConnectionClosedByServer)
                 .await?;
             return Err(SessionStopped);
         };
-        if self.transaction.swap(open, Ordering::Relaxed) == open {
+        if !self.remember_transaction(state) {
             return Ok(());
         }
-        self.outbox.send(ServerMessage::Transaction { open }).await
+        self.outbox.send(ServerMessage::Transaction { state }).await
     }
 
     /// Changes the session's current namespace and announces the new one to
@@ -374,7 +390,7 @@ impl Session<'_> {
         language: Language,
         namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
-        if self.transaction.load(Ordering::Relaxed) {
+        if self.transaction_open() {
             return self
                 .outbox
                 .error(None, ErrorDetail::DatabaseChangeInTransaction)
@@ -634,7 +650,7 @@ impl Session<'_> {
     /// attach.
     fn parallel(&self, connection: &dyn api::Session) -> bool {
         connection.info().capabilities.parallel_sessions
-            && !self.transaction.load(Ordering::Relaxed)
+            && !self.transaction_open()
             && !self.source.shared.private()
     }
 

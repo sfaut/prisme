@@ -72,7 +72,7 @@ function readyState() {
       capabilities: MYSQL_CAPABILITIES,
     },
     namespace: ['xlist'],
-    transaction: false,
+    transaction: 'none',
   })
   return state
 }
@@ -220,13 +220,15 @@ describe('applyMessage', () => {
     expect(state.status).toBe('ready')
   })
 
-  it('follows the transaction open on the session', () => {
+  it('follows the transaction of the session, open then failed', () => {
     const state = readyState()
-    expect(state.transaction).toBe(false)
-    applyMessage(state, { type: 'transaction', open: true })
-    expect(state.transaction).toBe(true)
-    applyMessage(state, { type: 'transaction', open: false })
-    expect(state.transaction).toBe(false)
+    expect(state.transaction).toBe('none')
+    applyMessage(state, { type: 'transaction', state: 'open' })
+    expect(state.transaction).toBe('open')
+    applyMessage(state, { type: 'transaction', state: 'failed' })
+    expect(state.transaction).toBe('failed')
+    applyMessage(state, { type: 'transaction', state: 'none' })
+    expect(state.transaction).toBe('none')
     // A page that comes back during a transaction.
     applyMessage(state, {
       type: 'ready',
@@ -239,9 +241,9 @@ describe('applyMessage', () => {
         capabilities: MYSQL_CAPABILITIES,
       },
       namespace: [],
-      transaction: true,
+      transaction: 'open',
     })
-    expect(state.transaction).toBe(true)
+    expect(state.transaction).toBe('open')
   })
 
   it('keeps the session open after a session error', () => {
@@ -1531,7 +1533,7 @@ const READY: ServerMessage = {
     capabilities: MYSQL_CAPABILITIES,
   },
   namespace: ['shop'],
-  transaction: false,
+  transaction: 'none',
 }
 
 describe('useQuerySession', () => {
@@ -1722,11 +1724,11 @@ describe('schemaChangeSettled', () => {
 
   it('waits for the end of an open transaction', () => {
     const state = readyState()
-    applyMessage(state, { type: 'transaction', open: true })
+    applyMessage(state, { type: 'transaction', state: 'open' })
     runStatement(state, 'schema')
     applyMessage(state, { type: 'batch_done' })
     expect(schemaChangeSettled(state)).toBe(false)
-    applyMessage(state, { type: 'transaction', open: false })
+    applyMessage(state, { type: 'transaction', state: 'none' })
     expect(schemaChangeSettled(state)).toBe(true)
   })
 

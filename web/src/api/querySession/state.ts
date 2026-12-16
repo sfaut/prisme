@@ -13,6 +13,7 @@ import type { Namespace } from '../generated/Namespace'
 import type { SelectionRange } from '../generated/SelectionRange'
 import type { ServerMessage } from '../generated/ServerMessage'
 import type { SourceInfo } from '../generated/SourceInfo'
+import type { TransactionState } from '../generated/TransactionState'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { StatementVerb } from '../generated/StatementVerb'
 import type { TabPivot } from '../generated/TabPivot'
@@ -368,11 +369,12 @@ export interface SessionState {
    */
   namespace: Namespace
   /**
-   * Is a transaction open on the session's connection? Told by the server
-   * at the end of each batch; false once the WebSocket closes, until a
+   * State of the transaction of the session's connection: none, open, or
+   * failed (`docs/ROADMAP-POSTGRESQL.md`, decision 51). Told by the server
+   * at the end of each batch; none once the WebSocket closes, until a
    * `ready` tells it again.
    */
-  transaction: boolean
+  transaction: TransactionState
   /**
    * Databases attached to the session's connection, told by the server
    * each time a request changes them; `null` until then.
@@ -458,7 +460,7 @@ export function initialState(): SessionState {
     status: 'connecting',
     server: null,
     namespace: [],
-    transaction: false,
+    transaction: 'none',
     databases: null,
     backedUp: null,
     tabs: [],
@@ -480,5 +482,5 @@ export function initialState(): SessionState {
  * @param state State of the session.
  */
 export function schemaChangeSettled(state: SessionState): boolean {
-  return state.schemaChanged && state.status === 'ready' && !state.transaction
+  return state.schemaChanged && state.status === 'ready' && state.transaction === 'none'
 }

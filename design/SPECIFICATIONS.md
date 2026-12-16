@@ -196,7 +196,7 @@ An editor without a connection shows, centered: a round `bg-surface-raised p-4` 
   - while queries run, the button that started them becomes a stop button (`Square`, error tone) and the other two wait, inactive;
   - **Enjoliver** (Beautify, `WandSparkles`, outline): rewrites the SQL in a consistent style, active once the catalog is loaded;
   - row limit list, 43 steps wide: **1 000 lignes**, **2 000 lignes**, **5 000 lignes**, **10 000 lignes**, **50 000 lignes**;
-  - at the end (`ms-auto`), while a transaction is open: badge **Transaction ouverte** (Transaction open), `rounded-full px-4`, `text-base` medium, `text-info` on `bg-info/14`, as tall as the buttons.
+  - at the end (`ms-auto`), while a transaction is open: badge **Transaction ouverte** (Transaction open), `rounded-full px-4`, `text-base` medium, `text-info` on `bg-info/14`, as tall as the buttons; **Transaction en échec** (Transaction failed) in `text-error` on `bg-error/15` once a statement of the transaction failed (PostgreSQL, DuckDB).
 - SQL editor (CodeMirror 6): `rounded-control border-line`, `font-mono`, text `text-lg`, takes the remaining height. Gutter of line numbers only (`bg-surface-sunken`, `fg-faint`, `text-sm`, right-aligned, room for 4 digits, a `line` border on its right). Highlights of section 4: query that Ctrl+Enter would run, cursor line, selection, brackets. Syntax errors underlined in red, with their message on hover. Completion list of names (databases, tables, columns, functions).
 
 ### 7.5 Results
