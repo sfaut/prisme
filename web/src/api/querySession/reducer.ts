@@ -6,7 +6,8 @@
  */
 
 import type { ResumedQuery } from '../generated/ResumedQuery'
-import { describe } from '../messages'
+import type { ErrorDetail } from '../generated/ErrorDetail'
+import { type Message, describe } from '../messages'
 import { savedTab } from './saved'
 import {
   type Cell,
@@ -68,8 +69,10 @@ export function applyMessage(
             // A session that does not save its results numbers nothing.
             number: query.ordinal > 0 ? query.ordinal : query.query + 1,
             sql: query.sql,
+            start: query.start,
             result: null,
             error: null,
+            errorAt: null,
             done: false,
             interrupted: false,
             startedAt: null,
@@ -154,20 +157,22 @@ export function applyMessage(
       break
     }
     case 'error': {
-      const text = describe(message.detail)
       if (message.query !== null) {
         const tab = tabOf(state, message.query)
+        const text = describe(message.detail, tab?.sql)
+        const at = errorPosition(message.detail)
         if (tab?.previous) {
-          endRefresh(tab, text)
+          endRefresh(tab, text, at)
         } else if (tab) {
           tab.error = text
+          tab.errorAt = at
           tab.done = true
           tab.interrupted = message.detail.code === 'query_interrupted'
           tab.endedAt = now
         }
         break
       }
-      state.error = text
+      state.error = describe(message.detail)
       // The session refused the request: a refresh in it did not run.
       for (const tab of state.tabs) {
         if (tab.batch === state.batch) {
@@ -186,7 +191,7 @@ export function applyMessage(
       state.namespace = message.namespace
       break
     case 'transaction':
-      state.transaction = message.open
+      state.transaction = message.state
       break
     case 'databases':
       state.databases = message.databases
@@ -274,8 +279,13 @@ function resumeBatch(
  *
  * @param tab Refreshed tab.
  * @param error Failure message, `null` for none.
+ * @param errorAt Character of the query where the engine places the error.
  */
-export function endRefresh(tab: QueryTab, error: string | null): void {
+export function endRefresh(
+  tab: QueryTab,
+  error: Message | null,
+  errorAt: number | null = null,
+): void {
   if (tab.previous === null) {
     return
   }
@@ -283,6 +293,7 @@ export function endRefresh(tab: QueryTab, error: string | null): void {
   Object.assign(tab, run)
   if (!stopped && error !== null) {
     tab.error = error
+    tab.errorAt = errorAt
   }
   tab.previous = null
 }
@@ -293,9 +304,20 @@ export function endRefresh(tab: QueryTab, error: string | null): void {
  * @param tab Tab of the query.
  */
 export function runOf(tab: QueryTab): TabRun {
-  const { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes } =
-    tab
-  return { result, error, done, interrupted, startedAt, engineProgress, columnsAt, endedAt, bytes }
+  const { result, error, errorAt, done, interrupted } = tab
+  const { startedAt, engineProgress, columnsAt, endedAt, bytes } = tab
+  return {
+    result,
+    error,
+    errorAt,
+    done,
+    interrupted,
+    startedAt,
+    engineProgress,
+    columnsAt,
+    endedAt,
+    bytes,
+  }
 }
 
 /**
@@ -340,6 +362,7 @@ export function startRefresh(state: SessionState, tab: QueryTab): void {
     query: 0,
     result: null,
     error: null,
+    errorAt: null,
     done: false,
     interrupted: false,
     startedAt: null,
@@ -348,6 +371,18 @@ export function startRefresh(state: SessionState, tab: QueryTab): void {
     endedAt: null,
     bytes: 0,
   })
+}
+
+/**
+ * Character of its query where the engine places an error, counted from 1;
+ * `null` when the engine gives none.
+ *
+ * @param detail What went wrong.
+ */
+function errorPosition(detail: ErrorDetail): number | null {
+  return detail.code === 'query_failed' && detail.cause.source === 'engine'
+    ? (detail.cause.position ?? null)
+    : null
 }
 
 /**

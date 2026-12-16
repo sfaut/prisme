@@ -10,7 +10,8 @@
  * except the main one, without which no session opens.
  */
 import type { DatabaseState } from '@/api/generated/DatabaseState'
-import { connectMessage } from '@/api/messages'
+import { type Message, connectMessage } from '@/api/messages'
+import type { Tone } from '@/components/ui/tones'
 import { formatBytes } from '@/utils/format'
 
 import type { DatabaseInput } from './connectionForm'
@@ -26,13 +27,13 @@ export type DatabaseFix = 'create' | 'open' | 'remove'
  */
 export interface DatabaseCheck {
   /**
-   * Tone, that of the banners (`UiAlert`).
+   * Tone, that of the messages (`tones.ts`).
    */
-  tone: 'info' | 'success' | 'warning' | 'error'
+  tone: Tone
   /**
-   * Sentence that says the state.
+   * Sentence that says the state, with the answer that explains a failure.
    */
-  text: string
+  text: Message | string
   /**
    * Fixes offered, in the order shown.
    */
@@ -120,9 +121,10 @@ export function checkOf(
       fixes: [...creatable, ...removable],
     }
   }
+  const message = connectMessage(failure)
   return {
     tone: main ? 'error' : 'warning',
-    text: `${connectMessage(failure)}\n${without}`,
+    text: { ...message, text: message.text === '' ? without : `${message.text}\n${without}` },
     fixes: removable,
   }
 }

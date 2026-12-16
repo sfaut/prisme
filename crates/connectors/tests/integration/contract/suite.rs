@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use prisme_connectors::api::{
     AttachedDatabase, ConnectorError, DatabaseStatus, ExtensionState, FileDatabase, FileFormat,
-    Namespace, OpenOptions, Session, Settings, Target,
+    Namespace, OpenOptions, Session, Settings, Target, TransactionState,
 };
 use prisme_connectors::catalog::ObjectKind;
 use prisme_connectors::drivers;
@@ -233,12 +233,15 @@ pub(super) async fn follows_the_transaction(fixture: &impl Fixture) {
             }
             let mut session = open(&target, OpenOptions::default()).await;
             fill(session.as_mut()).await;
-            assert!(!session.transaction_state(false).await.unwrap());
+            let state = async |session: &mut dyn Session, check| {
+                session.transaction_state(check).await.unwrap()
+            };
+            assert_eq!(state(session.as_mut(), false).await, TransactionState::None);
             run(session.as_mut(), "BEGIN", StatementVerb::Other).await;
             run(session.as_mut(), "DELETE FROM t", StatementVerb::Delete).await;
-            assert!(session.transaction_state(false).await.unwrap());
+            assert_eq!(state(session.as_mut(), false).await, TransactionState::Open);
             run(session.as_mut(), "ROLLBACK", StatementVerb::Other).await;
-            assert!(!session.transaction_state(true).await.unwrap());
+            assert_eq!(state(session.as_mut(), true).await, TransactionState::None);
             assert_eq!(
                 rows_of(session.as_mut(), "SELECT COUNT(*) FROM t").await,
                 [[Some("2".to_string())]]

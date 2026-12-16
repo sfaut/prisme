@@ -12,7 +12,9 @@
 use prisme_dialects::verb::StatementVerb;
 
 use super::driver::{DRIVER, connect};
-use crate::api::{ConnectorError, Driver, Namespace, OpenOptions, Session, TlsMode};
+use crate::api::{
+    ConnectorError, Driver, Namespace, OpenOptions, Session, TlsMode, TransactionState,
+};
 use crate::catalog::{Deferral, ObjectKind, ObjectSubkind, PRIMARY, RowSecurity};
 use crate::columns::TypeFamily;
 use crate::failure::ConnectFailure;
@@ -407,8 +409,9 @@ async fn tells_a_failed_transaction_until_its_rollback() {
                 Err(error) => panic!("{}: {error}", server.name),
             }
         }
-        assert!(
+        assert_eq!(
             session.transaction_state(true).await.unwrap(),
+            TransactionState::Failed,
             "{}",
             server.name
         );
@@ -421,8 +424,9 @@ async fn tells_a_failed_transaction_until_its_rollback() {
         );
         let _ = rolled_back.outcome(StatementVerb::Other);
         rolled_back.discard().await;
-        assert!(
-            !session.transaction_state(true).await.unwrap(),
+        assert_eq!(
+            session.transaction_state(true).await.unwrap(),
+            TransactionState::None,
             "{}",
             server.name
         );

@@ -42,6 +42,7 @@ import { errorMessage } from '@/api/errorMessage'
 import { ACTION_LABELS, LEVEL_LABELS, SOURCE_LABELS } from '@/components/console/consoleFormat'
 
 import { useUserDisplayStore } from '@/stores/userDisplay'
+import { type Message } from '@/api/messages'
 
 /**
  * Most elements kept by the interface, per list.
@@ -117,7 +118,7 @@ export interface PagedList<T> {
   /**
    * Failure of the last read, `null` if none.
    */
-  error: string | null
+  error: Message | null
   /**
    * Number of changes of the filter so far: each one shows the list again
    * from its most recent elements.
@@ -171,7 +172,7 @@ export function pagedList<T extends { id: number }>(
 ): PagedList<T> {
   const entries = shallowRef<T[]>([])
   const hasOlder = ref(false)
-  const error = ref<string | null>(null)
+  const error = ref<Message | null>(null)
   const refilters = ref(0)
 
   async function read(before: number | undefined, merge: (page: T[]) => T[]): Promise<void> {

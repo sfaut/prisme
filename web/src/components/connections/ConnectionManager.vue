@@ -48,6 +48,7 @@ import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { probeConnection, probeMessage, probeSettings } from '@/api/connections'
+import { serverRules } from '@/api/engines'
 import { errorMessage } from '@/api/errorMessage'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { DatabaseState } from '@/api/generated/DatabaseState'
@@ -80,9 +81,10 @@ import ConnectionManagerSteps from './ConnectionManagerSteps.vue'
 import ConnectionManagerTypes from './ConnectionManagerTypes.vue'
 import ConnectionNewFileDialog from './ConnectionNewFileDialog.vue'
 import ConnectionRemoveDialog from './ConnectionRemoveDialog.vue'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
+import { type Message, plain } from '@/api/messages'
 
 const connections = useConnectionsStore()
 const editors = useEditorsStore()
@@ -129,7 +131,7 @@ const creation = ref<Creation | null>(null)
 /**
  * Message of the server after a refusal or a failed test, `null` if none.
  */
-const error = ref<string | null>(null)
+const error = ref<Message | null>(null)
 
 /**
  * Message of the last successful test (flavor and version of the server, and
@@ -156,7 +158,10 @@ const shownProbed = computed(() => {
   const review = reviewText(input.databases, checked.value)
   return review === null
     ? message
-    : { tone: 'warning' as const, title: `${message.title}\n${review}` }
+    : {
+        tone: 'warning' as const,
+        title: { ...message.title, text: `${message.title.text}\n${review}` },
+      }
 })
 
 /**
@@ -284,7 +289,9 @@ async function importInto(alias: string, path: string): Promise<void> {
     }
     probed.value = {
       tone: 'success',
-      title: `Base « ${alias} » importée dans ${path} : elle se lit et s’écrit désormais dans ce fichier.`,
+      title: plain(
+        `Base « ${alias} » importée dans ${path} : elle se lit et s’écrit désormais dans ce fichier.`,
+      ),
     }
   } catch (failure) {
     error.value = errorMessage(failure)
@@ -615,7 +622,16 @@ async function next(): Promise<void> {
   }
   clearMessages()
   if (current.step === 1) {
-    current.form.engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
+    const engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
+    // The port of the engine, unless one was typed for the same engine.
+    if (engine !== current.form.engine || current.form.port === 0) {
+      try {
+        current.form.port = (await serverRules(engine))?.default_port ?? 0
+      } catch (failure) {
+        error.value = errorMessage(failure)
+      }
+    }
+    current.form.engine = engine
     current.step = 2
     return
   }
@@ -744,12 +760,12 @@ function onRemoved(id: number): void {
             </div>
           </template>
 
-          <ui-alert v-if="error" tone="error" :title="error" />
-          <ui-alert v-if="shownProbed" :tone="shownProbed.tone" :title="shownProbed.title" />
-          <ui-alert
+          <ui-message v-if="error" tone="error" :message="error" />
+          <ui-message v-if="shownProbed" :tone="shownProbed.tone" :message="shownProbed.title" />
+          <ui-message
             v-if="shownChanged && transactionCount > 0"
             tone="warning"
-            :title="openTransactionsNotice(transactionCount, 'enregistrer')"
+            :message="openTransactionsNotice(transactionCount, 'enregistrer')"
           />
 
           <connection-manager-types

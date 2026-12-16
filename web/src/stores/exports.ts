@@ -36,7 +36,7 @@ import type { ExportEvent } from '@/api/generated/ExportEvent'
 import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportRequest } from '@/api/generated/ExportRequest'
 import type { FolderUsage } from '@/api/generated/FolderUsage'
-import { describe } from '@/api/messages'
+import { after, describe, type Message } from '@/api/messages'
 import { formatRowCount } from '@/api/querySession/labels'
 import { saveUrl } from '@/utils/download'
 import { notify } from '@/components/ui/toasts'
@@ -73,7 +73,7 @@ export const useExportsStore = defineStore('exports', () => {
   /**
    * Failure of the last reading of the list, `null` if it succeeded.
    */
-  const error = ref<string | null>(null)
+  const error = ref<Message | null>(null)
 
   /**
    * Number of running exports.
@@ -160,8 +160,8 @@ export const useExportsStore = defineStore('exports', () => {
         run: () => download(entry.id),
       })
     } else if (entry.state === 'failed') {
-      const cause = entry.error === null ? '' : `\n${describe(entry.error)}`
-      notify(`Export échoué : ${entry.name}.${cause}`, 'error')
+      const failed = `Export échoué : ${entry.name}.`
+      notify(entry.error === null ? failed : after(failed, describe(entry.error)), 'error')
     }
   }
 

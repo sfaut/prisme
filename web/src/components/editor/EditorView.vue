@@ -90,6 +90,7 @@ import { resultLabel } from '@/api/querySession/labels'
 import {
   type BatchProgress,
   batchProgress,
+  errorOffset,
   stoppable,
   refreshState,
 } from '@/api/querySession/selectors'
@@ -101,7 +102,7 @@ import {
 } from '@/api/querySession/state'
 import { useQuerySession } from '@/api/querySession'
 import { innerLevel } from '@/api/namespaceLevels'
-import { useCatalogStore } from '@/stores/catalog'
+import { sameNamespace, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -122,17 +123,19 @@ import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
+import type { EngineError } from './engineErrors'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
 import { type Appending, appendBlock, appendQueries } from './queryAppend'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { notify } from '@/components/ui/toasts'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+import { after } from '@/api/messages'
 
 const props = defineProps<{
   /**
@@ -166,7 +169,8 @@ const emit = defineEmits<{
    */
   status: [status: SessionStatus]
   /**
-   * A transaction opened (`true`) or ended on the session.
+   * A transaction opened (`true`) or ended on the session; a failed one is
+   * still open.
    */
   transaction: [open: boolean]
   /**
@@ -331,12 +335,7 @@ watch(
  * @param failure Received error.
  */
 function reportFailure(failure: unknown): void {
-  notify(
-    `Enregistrement refusé.
-
-${errorMessage(failure)}`,
-    'error',
-  )
+  notify(after('Enregistrement refusé.', errorMessage(failure)), 'error')
 }
 
 /**
@@ -429,6 +428,20 @@ const versionNotice = computed(() => {
  * could not be opened, `null` otherwise.
  */
 const databasesNotice = computed(() => (state.server ? unavailableWarning(state.server) : null))
+
+/**
+ * Errors that the engine placed in the queries of the last batch, where
+ * they still are in the text: its message, the first line of its answer.
+ */
+const engineErrors = computed<EngineError[]>(() =>
+  state.tabs
+    .filter((tab) => tab.batch === state.batch)
+    .flatMap((tab) => {
+      const at = errorOffset(tab, sql.value)
+      const answer = tab.error?.answer?.text.split('\n')[0]
+      return at === null || answer === undefined ? [] : [{ at, message: answer }]
+    }),
+)
 
 /**
  * Run button that started the running queries: "Exécuter" (`one`),
@@ -551,15 +564,54 @@ function runWhenReady(cursor?: number): void {
 }
 
 /**
- * Shows the content of a table as soon as the session is ready. The names
- * are quoted according to the session's `ANSI_QUOTES` mode, known only once
- * it is ready.
+ * Acts on an object of the navigator as soon as the session is ready, in
+ * its database. An engine that binds its database to its connection
+ * (PostgreSQL, `Capabilities::reopened_levels`) reads no object of another
+ * database: the session first makes the database of the object its current
+ * one, as "Utiliser cette base" does, and the statements name the object
+ * without its database. A change the session refuses (open transaction)
+ * does nothing more, its error shown.
+ *
+ * @param namespace Path of the object's namespace.
+ * @param action
+ *     What to do once the session is in its database, given the path that
+ *     names the object from there.
+ */
+function whenReadyIn(namespace: Namespace, action: (path: Namespace) => void): void {
+  whenReady(() => {
+    const levels = catalog.catalogOf(props.connection.id)?.source?.capabilities.reopened_levels ?? 0
+    const outer = namespace.slice(0, levels)
+    const inner = namespace.slice(levels)
+    if (sameNamespace(state.namespace.slice(0, levels), outer)) {
+      action(inner)
+      return
+    }
+    state.error = null
+    const stop = watch(
+      () => [state.namespace, state.error, state.status] as const,
+      ([current, error, status]) => {
+        if (sameNamespace(current.slice(0, levels), outer)) {
+          stop()
+          action(inner)
+        } else if (error !== null || status === 'closed') {
+          stop()
+        }
+      },
+    )
+    session.changeNamespace(outer)
+  })
+}
+
+/**
+ * Shows the content of a table as soon as the session is ready, in its
+ * database (`whenReadyIn`). The names are quoted according to the session's
+ * `ANSI_QUOTES` mode, known only once it is ready.
  *
  * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
 function showTableWhenReady(namespace: Namespace, table: string): void {
-  whenReady(() => void showTable(namespace, table))
+  whenReadyIn(namespace, (path) => void showTable(path, table))
 }
 
 /**
@@ -648,15 +700,15 @@ function showFile(file: NavigatorFile): Promise<void> {
 }
 
 /**
- * Writes the operations on an index as soon as the session is ready: its
- * server gives their syntax.
+ * Writes the operations on an index as soon as the session is ready, in its
+ * database (`whenReadyIn`): its server gives their syntax.
  *
  * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
 function writeIndexOperationsWhenReady(namespace: Namespace, table: string, index: string): void {
-  whenReady(() => void writeIndexOperations(namespace, table, index))
+  whenReadyIn(namespace, (path) => void writeIndexOperations(path, table, index))
 }
 
 /**
@@ -828,7 +880,7 @@ watch(
 )
 
 watch(
-  () => state.transaction,
+  () => state.transaction !== 'none',
   (open) => emit('transaction', open),
   { immediate: true },
 )
@@ -1048,19 +1100,19 @@ defineExpose({
             </div>
           </template>
           <!-- State of the session, at the height of the buttons. -->
-          <template v-if="state.transaction" #actions>
+          <template v-if="state.transaction !== 'none'" #actions>
             <span class="flex items-center pe-3">
-              <editor-transaction-badge />
+              <editor-transaction-badge :failed="state.transaction === 'failed'" />
             </span>
           </template>
         </panel-header>
 
-        <ui-alert v-if="state.status === 'closed'" tone="warning" title="Session fermée.">
+        <ui-message v-if="state.status === 'closed'" tone="warning" message="Session fermée.">
           <ui-button label="Reconnecter" @click="session.reopen()" />
-        </ui-alert>
-        <ui-alert v-if="versionNotice" tone="warning" :title="versionNotice" />
-        <ui-alert v-if="databasesNotice" tone="warning" :title="databasesNotice" />
-        <ui-alert v-if="state.error" tone="error" :title="state.error" />
+        </ui-message>
+        <ui-message v-if="versionNotice" tone="warning" :message="versionNotice" />
+        <ui-message v-if="databasesNotice" tone="warning" :message="databasesNotice" />
+        <ui-message v-if="state.error" tone="error" :message="state.error" />
 
         <sql-editor
           ref="editor"
@@ -1073,6 +1125,7 @@ defineExpose({
           :level="innerLevel(state.server?.capabilities)"
           :default-schema="currentName"
           :indent-size="indentSize"
+          :engine-errors="engineErrors"
           @run="run"
           @run-all="runAll"
           @selection="(selected) => (textSelected = selected)"

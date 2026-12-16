@@ -172,6 +172,7 @@ mod tests {
     use prisme_dialects::sqlite::files::file_uri;
 
     use super::*;
+    use crate::api::TransactionState;
     use crate::api::{
         AttachedDatabase, DatabaseStatus, Driver, FileDatabase, FilesSettings, Session,
     };
@@ -777,9 +778,15 @@ mod tests {
             .open(&target(vec![memory("main")], &[]), OpenOptions::default())
             .await
             .unwrap();
-        assert!(!session.transaction_state(false).await.unwrap());
+        assert_eq!(
+            session.transaction_state(false).await.unwrap(),
+            TransactionState::None
+        );
         rows_of(session.as_mut(), "BEGIN").await.unwrap();
-        assert!(session.transaction_state(true).await.unwrap());
+        assert_eq!(
+            session.transaction_state(true).await.unwrap(),
+            TransactionState::Open
+        );
         assert_eq!(
             session.current_namespace().await.unwrap(),
             Some(Namespace::single("main"))

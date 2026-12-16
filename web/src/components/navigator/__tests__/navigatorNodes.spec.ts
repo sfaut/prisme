@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { after, quoted } from '@/api/messages'
+
 import { MYSQL_CAPABILITIES, MYSQL_SOURCE } from '@/api/__tests__/capabilities'
 import type { ForeignKeyInfo } from '@/api/generated/ForeignKeyInfo'
 import { event, routine, schema, table, view } from '@/stores/__tests__/catalogFixtures'
@@ -12,6 +14,7 @@ import {
 
 import {
   catalogNodes,
+  databaseOfKey,
   displayedType,
   foreignKeyLabel,
   indexLabel,
@@ -101,6 +104,7 @@ describe('sourceNodes', () => {
           source: null,
           done: true,
           errors: [],
+          levelObjects: {},
         },
         receiving: false,
         chosen: true,
@@ -108,19 +112,21 @@ describe('sourceNodes', () => {
         flavor: 'mariadb',
         version: '10.11.11-MariaDB',
         showSystemSchemas: true,
+        databases: {},
       },
       {
         connectionId: 2,
         name: 'Origen 2',
         engine: 'mysql' as const,
         locations: null,
-        catalog: { schemas: catalog, source: null, done: true, errors: [] },
+        catalog: { schemas: catalog, source: null, done: true, errors: [], levelObjects: {} },
         receiving: false,
         chosen: false,
         currentNamespace: null,
         flavor: 'mysql',
         version: null,
         showSystemSchemas: true,
+        databases: {},
       },
       {
         connectionId: 3,
@@ -134,6 +140,7 @@ describe('sourceNodes', () => {
         flavor: null,
         version: null,
         showSystemSchemas: true,
+        databases: {},
       },
     ])
     expect([first?.label, second?.label, never?.label]).toEqual([
@@ -171,13 +178,14 @@ describe('system databases', () => {
       name: 'Origen 2',
       engine: 'mysql' as const,
       locations: null,
-      catalog: { schemas, source: null, done: true, errors: [] },
+      catalog: { schemas, source: null, done: true, errors: [], levelObjects: {} },
       receiving: false,
       chosen: false,
       currentNamespace: null,
       flavor: null,
       version: null,
       showSystemSchemas,
+      databases: {},
     })
     expect(labels(sourceNodes([source(false)])[0])).toEqual(['shop'])
     expect(labels(sourceNodes([source(true)])[0])).toEqual([
@@ -203,6 +211,7 @@ describe('receiving', () => {
       flavor: null,
       version: null,
       showSystemSchemas: true,
+      databases: {},
     })
     expect(sourceNodes([source(true)])[0]?.receiving).toBe(true)
     expect(sourceNodes([source(true)])[0]?.note).toBeUndefined()
@@ -315,6 +324,111 @@ describe('catalogNodes', () => {
     const clients = crm?.children?.[0]?.children?.[0]
     expect(labels(clients?.children?.find((node) => node.label.startsWith('Références')))).toEqual([
       'id ← main.orders.client_id',
+    ])
+  })
+
+  it('shows the databases of PostgreSQL, the folders of each level after its children', () => {
+    const postgresql = {
+      ...MYSQL_CAPABILITIES,
+      reopened_levels: 1,
+      namespace_levels: ['database' as const, 'schema' as const],
+    }
+    const object = (name: string, kind: CatalogObject['kind'], more = {}): CatalogObject => ({
+      name,
+      kind,
+      rows: null,
+      enabled: null,
+      comment: '',
+      details: null,
+      ...more,
+    })
+    const details = (name: string) => ({
+      table: name,
+      columns: [],
+      indexes: [],
+      foreign_keys: [],
+      triggers: [],
+    })
+    const sales = {
+      ...schema('public', [
+        { ...object('sales', 'partitioned_table'), details: details('sales') },
+        {
+          ...object('sales_2025', 'table', { parent: 'sales', rows: 10 }),
+          details: details('sales_2025'),
+        },
+        {
+          ...object('sales_2026', 'partitioned_table', { parent: 'sales' }),
+          details: details('sales_2026'),
+        },
+        {
+          ...object('sales_2026_q1', 'table', { parent: 'sales_2026', rows: 3 }),
+          details: details('sales_2026_q1'),
+        },
+        { ...table('clients', 5), details: details('clients') },
+        object('v_totals', 'materialized_view', { rows: 2 }),
+      ]),
+      namespace: ['shop', 'public'],
+    }
+    const [archive, shop, roles, tablespaces] = catalogNodes(
+      1,
+      [sales],
+      ['shop', 'public'],
+      new Set(),
+      postgresql,
+      null,
+      {
+        '': [
+          object('archive', 'database', { comment: 'Old years' }),
+          object('shop', 'database'),
+          object('reader', 'role'),
+          object('fast', 'tablespace'),
+        ],
+        shop: [
+          object('plpgsql', 'extension', { extension: undefined }),
+          object('audit', 'event_trigger', { enabled: false }),
+        ],
+      },
+    )
+    // The databases in the order of the server, then the folders of the server.
+    expect([archive?.label, shop?.label, roles?.label, tablespaces?.label]).toEqual([
+      'archive',
+      'shop',
+      'Rôles (1)',
+      'Tablespaces (1)',
+    ])
+    expect(labels(roles)).toEqual(['reader'])
+    expect(roles?.children?.[0]?.entry).toBe('role')
+    // A database not read yet waits for its opening, its key telling which.
+    expect([archive?.comment, labels(archive), archive?.key]).toEqual([
+      'Old years',
+      ['chargement…'],
+      'schema:1/archive',
+    ])
+    expect(databaseOfKey(archive?.key ?? '')).toEqual({ connectionId: 1, database: 'archive' })
+    expect(databaseOfKey('schema:1/shop/public')).toBeNull()
+    // The schemas of a database, then the folders of the database.
+    expect(labels(shop)).toEqual(['public', 'Extensions (1)', 'Déclencheurs d’événement (1)'])
+    expect(labels(shop?.children?.[2])).toEqual(['audit · désactivé'])
+    // A partition shows under its table only, on as many levels as it has.
+    const publicNode = shop?.children?.[0]
+    const tables = publicNode?.children?.find((node) => node.label.startsWith('Tables'))
+    expect(labels(tables)).toEqual(['sales', 'clients'])
+    expect(tables?.label).toBe('Tables (2)')
+    const salesNode = tables?.children?.[0]
+    expect(salesNode?.entry).toBe('partitioned-table')
+    const partitions = salesNode?.children?.find((node) => node.label.startsWith('Partitions'))
+    expect(labels(partitions)).toEqual(['sales_2025', 'sales_2026'])
+    expect(partitions?.children?.[0]?.note).toBe('10')
+    const deeper = partitions?.children?.[1]?.children?.find((node) =>
+      node.label.startsWith('Partitions'),
+    )
+    expect(labels(deeper)).toEqual(['sales_2026_q1'])
+    // A partitioned table has the folders of a table; a materialized view its estimate.
+    expect(labels(salesNode).slice(0, 2)).toEqual(['Colonnes (0)', 'Index (0)'])
+    const views = publicNode?.children?.find((node) => node.label.startsWith('Vues'))
+    expect([views?.children?.[0]?.entry, views?.children?.[0]?.note]).toEqual([
+      'materialized-view',
+      '2',
     ])
   })
 
@@ -630,6 +744,24 @@ describe('catalogNodes', () => {
 })
 
 describe('applyCatalogEvent', () => {
+  it('keeps the objects of the server and of a database apart from the schemas', () => {
+    const state = emptyCatalog()
+    applyCatalogEvent(state, {
+      type: 'namespaces',
+      source: MYSQL_SOURCE,
+      namespaces: [{ namespace: ['shop', 'public'], system: false, comment: '' }],
+    })
+    const role = { name: 'reader', kind: 'role' as const, rows: null, enabled: null, comment: '' }
+    const extension = { ...role, name: 'plpgsql', kind: 'extension' as const }
+    applyCatalogEvent(state, { type: 'objects', namespace: [], objects: [role] })
+    applyCatalogEvent(state, { type: 'objects', namespace: ['shop'], objects: [extension] })
+    expect(state.levelObjects).toEqual({
+      '': [{ ...role, details: null }],
+      shop: [{ ...extension, details: null }],
+    })
+    expect(state.schemas[0]?.objects).toBeNull()
+  })
+
   it('fills the catalog message by message', () => {
     const state = emptyCatalog()
     applyCatalogEvent(state, {
@@ -694,8 +826,10 @@ describe('applyCatalogEvent', () => {
     })
     applyCatalogEvent(state, { type: 'done' })
     expect(state.errors).toEqual([
-      'Lecture du catalogue impossible (base « shop »).\n\n' +
-        'Le serveur MySQL a répondu (erreur 1142, SQLSTATE 42000) :\n\nSELECT command denied',
+      after(
+        'Lecture du catalogue impossible (base « shop »).',
+        quoted('Le serveur MySQL a répondu (erreur 1142, SQLSTATE 42000)', 'SELECT command denied'),
+      ),
     ])
     expect(state.done).toBe(true)
   })

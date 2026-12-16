@@ -142,14 +142,17 @@ pub(super) fn capabilities() -> Capabilities {
         object_kinds: OBJECT_KINDS.to_vec(),
         object_depths: vec![0, 1, 2],
         // ATTACH, the secrets and DuckDB's settings belong to the engines in
-        // files; PostgreSQL has no events, and ends a session or stops the
-        // server through functions, never through statements of their own.
+        // files; PostgreSQL has no events nor `RENAME TABLE` (a table is
+        // renamed by `ALTER TABLE`), and ends a session or stops the server
+        // through functions, never through statements of their own.
         write_kinds: WriteKind::ALL
             .into_iter()
             .filter(|kind| {
                 !matches!(
                     kind,
-                    WriteKind::Attach
+                    WriteKind::RenameTable
+                        | WriteKind::RenameTemporaryTable
+                        | WriteKind::Attach
                         | WriteKind::PersistentSecrets
                         | WriteKind::SecuritySettings
                         | WriteKind::CreateEvent

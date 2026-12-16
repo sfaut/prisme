@@ -5,7 +5,16 @@
  * The catalog of a connection fills as the server's messages arrive: the
  * namespaces first (databases of MySQL), then their objects (tables, views,
  * routines, events... as the engine declares them), then the details of the
- * tables and views. A part not received yet is `null`. Going
+ * tables and views. An engine that defines objects outside its namespaces
+ * sends them first (`Capabilities::object_depths`): those of the server
+ * (databases, roles of PostgreSQL), then those of its database
+ * (extensions). A part not received yet is `null`.
+ *
+ * An engine that binds its database to its connection (PostgreSQL,
+ * `Capabilities::reopened_levels`) sends the schemas of one database: each
+ * other database of the server has its own catalog, read when its line
+ * opens in the navigator (`loadDatabase`), and read again with that of its
+ * connection. Going
  * back to a connection already explored reuses its catalog; "Rafraîchir"
  * (refresh) reads it again, as does a schema change made by a query
  * (`refresh`): the new catalog is built aside and replaces the old one at
@@ -31,12 +40,19 @@ import type { ObjectInfo } from '@/api/generated/ObjectInfo'
 import type { ObjectKind } from '@/api/generated/ObjectKind'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import type { TableDetails } from '@/api/generated/TableDetails'
-import { describe } from '@/api/messages'
+import { type Message, describe } from '@/api/messages'
 
 /**
  * Kinds of objects that have columns, and so details: tables and views.
  */
-export const RELATION_KINDS: readonly ObjectKind[] = ['table', 'view', 'system_table']
+export const RELATION_KINDS: readonly ObjectKind[] = [
+  'table',
+  'view',
+  'system_table',
+  'partitioned_table',
+  'materialized_view',
+  'foreign_table',
+]
 
 /**
  * Object of the catalog: what the source sent of it (name, kind, estimated
@@ -82,6 +98,12 @@ export interface CatalogSchema {
 export interface Catalog {
   schemas: CatalogSchema[]
   /**
+   * Objects of the levels above the namespaces, by path joined with `/`
+   * (`levelKey`): those of the server under `''`, those of a database
+   * under its name; none for an engine that defines no object there.
+   */
+  levelObjects: Record<string, CatalogObject[]>
+  /**
    * Identity of the source (flavor, version, capabilities), announced with
    * the namespaces; `null` before.
    */
@@ -93,14 +115,14 @@ export interface Catalog {
   /**
    * Reading errors reported by the server.
    */
-  errors: string[]
+  errors: Message[]
 }
 
 /**
  * Empty catalog, waiting for the first message.
  */
 export function emptyCatalog(): Catalog {
-  return { schemas: [], source: null, done: false, errors: [] }
+  return { schemas: [], levelObjects: {}, source: null, done: false, errors: [] }
 }
 
 /**
@@ -122,12 +144,22 @@ export function relationsOf(schema: CatalogSchema): CatalogObject[] {
 }
 
 /**
+ * Key of a level above the namespaces in `Catalog.levelObjects`: its path
+ * joined with `/`, `''` for the server.
+ *
+ * @param namespace Path of the level.
+ */
+export function levelKey(namespace: Namespace): string {
+  return namespace.join('/')
+}
+
+/**
  * Do two paths name the same namespace?
  *
  * @param a First path.
  * @param b Second path.
  */
-function sameNamespace(a: Namespace, b: Namespace): boolean {
+export function sameNamespace(a: Namespace, b: Namespace): boolean {
   return a.length === b.length && a.every((name, index) => name === b[index])
 }
 
@@ -182,8 +214,12 @@ export function applyCatalogEvent(catalog: Catalog, event: CatalogEvent): void {
       const schema = catalog.schemas.find((candidate) =>
         sameNamespace(candidate.namespace, event.namespace),
       )
+      const objects = event.objects.map((object) => ({ ...object, details: null }))
       if (schema) {
-        schema.objects = event.objects.map((object) => ({ ...object, details: null }))
+        schema.objects = objects
+      } else {
+        // The server or a database, above the namespaces.
+        catalog.levelObjects[levelKey(event.namespace)] = objects
       }
       break
     }
@@ -238,6 +274,22 @@ export const useCatalogStore = defineStore('catalog', () => {
   const rereading = ref<number[]>([])
 
   /**
+   * Catalogs of the other databases of a server, by connection id then by
+   * database, for an engine that binds its database to its connection; raw
+   * as `catalogs`, their changes counted in the revision of their connection.
+   */
+  const databases = shallowRef<Record<number, Record<string, Catalog>>>({})
+
+  /**
+   * Signals new parts of the catalogs of a connection.
+   *
+   * @param connectionId Id of the connection.
+   */
+  function bump(connectionId: number): void {
+    revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
+  }
+
+  /**
    * Reads the catalog of a connection progressively, unless it is already in memory.
    *
    * @param connectionId Id of the connection.
@@ -261,7 +313,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     if (previous === undefined) {
       catalogs.value[connectionId] = catalog
       triggerRef(catalogs)
-      revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
+      bump(connectionId)
     }
 
     /**
@@ -270,7 +322,7 @@ export const useCatalogStore = defineStore('catalog', () => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const signal = () => {
       timer = undefined
-      revisions.value[connectionId] = (revisions.value[connectionId] ?? 0) + 1
+      bump(connectionId)
     }
     if (previous !== undefined) {
       rereading.value.push(connectionId)
@@ -290,6 +342,12 @@ export const useCatalogStore = defineStore('catalog', () => {
         catalogs.value[connectionId] = catalog
         triggerRef(catalogs)
       }
+      // The other databases already read are read again with it.
+      await Promise.all(
+        Object.keys(databases.value[connectionId] ?? {}).map((database) =>
+          loadDatabase(connectionId, database, editorId, true).catch(() => {}),
+        ),
+      )
     } catch (failure) {
       // Nothing readable: the next opening of the navigator will try again.
       // A catalog already in memory stays as it was.
@@ -305,6 +363,85 @@ export const useCatalogStore = defineStore('catalog', () => {
       clearTimeout(timer)
       signal()
     }
+  }
+
+  /**
+   * Reads the catalog of another database of a server than the one its
+   * connection opens, progressively, unless it is already in memory. A
+   * new reading keeps the old one on screen until it is complete.
+   *
+   * @param connectionId Id of the connection.
+   * @param database Name of the database.
+   * @param editorId Editor that asks for it, whose console receives the
+   *     queries; `null`, outside the editors.
+   * @param refresh Reads the catalog again even if it is in memory.
+   * @throws {ApiError} If the target server is unreachable.
+   */
+  async function loadDatabase(
+    connectionId: number,
+    database: string,
+    editorId: number | null = null,
+    refresh = false,
+  ): Promise<void> {
+    const previous = databases.value[connectionId]?.[database]
+    if (!refresh && previous !== undefined) {
+      return
+    }
+    const catalog = markRaw(emptyCatalog())
+    const store = (value: Catalog | undefined) => {
+      const read = { ...databases.value[connectionId] }
+      if (value === undefined) {
+        delete read[database]
+      } else {
+        read[database] = value
+      }
+      databases.value = { ...databases.value, [connectionId]: read }
+      bump(connectionId)
+    }
+    if (previous === undefined) {
+      store(catalog)
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const signal = () => {
+      timer = undefined
+      bump(connectionId)
+    }
+    try {
+      await streamCatalog(
+        connectionId,
+        (event) => {
+          applyCatalogEvent(catalog, event)
+          if (previous === undefined) {
+            timer ??= setTimeout(signal, REVISION_DELAY)
+          }
+        },
+        editorId,
+        database,
+      )
+      if (previous !== undefined) {
+        store(catalog)
+      }
+    } catch (failure) {
+      if (previous === undefined) {
+        store(undefined)
+      }
+      throw failure
+    } finally {
+      clearTimeout(timer)
+      signal()
+    }
+  }
+
+  /**
+   * Catalogs of the other databases of a connection read so far, by name.
+   * Calling this function in a `computed` makes it recompute on each
+   * revision.
+   *
+   * @param connectionId Id of the connection.
+   */
+  function databasesOf(connectionId: number): Record<string, Catalog> {
+    void revisions.value[connectionId]
+    return databases.value[connectionId] ?? {}
   }
 
   /**
@@ -379,5 +516,15 @@ export const useCatalogStore = defineStore('catalog', () => {
     }
   }
 
-  return { catalogs, revisions, rereading, load, refresh, catalogOf, catalogNames }
+  return {
+    catalogs,
+    revisions,
+    rereading,
+    load,
+    loadDatabase,
+    refresh,
+    catalogOf,
+    databasesOf,
+    catalogNames,
+  }
 })

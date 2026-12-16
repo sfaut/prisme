@@ -20,6 +20,7 @@ import { LEVEL_NAMES, innerLevel } from '@/api/namespaceLevels'
 import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import type { ConnectionNamespaces } from '@/stores/namespaces'
+import { flatText } from '@/api/messages'
 
 /**
  * What the choices need from the page.
@@ -85,7 +86,7 @@ function namespaceChoices(
         items: [
           {
             label: 'Connexion impossible',
-            description: read.error,
+            description: flatText(read.error),
             icon: CircleAlert,
             tone: 'error',
             disabled: true,

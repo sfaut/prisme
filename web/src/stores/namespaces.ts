@@ -15,6 +15,7 @@ import { ref } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import type { NamespaceInfo } from '@/api/generated/NamespaceInfo'
 import { fetchNamespaces } from '@/api/navigator'
+import { type Message } from '@/api/messages'
 
 /**
  * Namespaces of a connection, as far as they are read.
@@ -29,9 +30,9 @@ export interface ConnectionNamespaces {
    */
   loading: boolean
   /**
-   * Message of the last reading if it failed, `''` otherwise.
+   * Message of the last reading if it failed, `null` otherwise.
    */
-  error: string
+  error: Message | null
 }
 
 export const useNamespacesStore = defineStore('namespaces', () => {
@@ -47,7 +48,7 @@ export const useNamespacesStore = defineStore('namespaces', () => {
    * @param connectionId Id of the connection.
    */
   async function load(connectionId: number): Promise<void> {
-    byConnection.value[connectionId] ??= { list: null, loading: false, error: '' }
+    byConnection.value[connectionId] ??= { list: null, loading: false, error: null }
     // Read back through the reactive record, so that the changes below show.
     const entry = byConnection.value[connectionId]!
     if (entry.loading) {
@@ -56,7 +57,7 @@ export const useNamespacesStore = defineStore('namespaces', () => {
     entry.loading = true
     try {
       entry.list = (await fetchNamespaces(connectionId)).namespaces
-      entry.error = ''
+      entry.error = null
     } catch (failure) {
       entry.error = errorMessage(failure)
     } finally {

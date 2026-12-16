@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  describe as describeError,
+  after,
+  describe as describeMessage,
+  flatText,
   locationMessage,
   megabytes,
-  messageParts,
+  plain,
+  prefixed,
   quoted,
 } from '../messages'
 import type { ConnectFailure } from '../generated/ConnectFailure'
+import type { ErrorDetail } from '../generated/ErrorDetail'
+
+/**
+ * Message of an error, in one text: its sentences, then the author of its
+ * answer and the answer.
+ *
+ * @param detail What went wrong.
+ */
+function describeError(detail: ErrorDetail): string {
+  return flatText(describeMessage(detail))
+}
 
 describe('messages of the errors', () => {
   it('writes the messages of Prisme in French, with their parameters', () => {
@@ -192,7 +206,7 @@ describe('messages of the errors', () => {
         error: { code: 'already_exists', address: '/srv/v.db' },
       }),
     ).toBe(
-      `Schéma « ventes » : ${locationMessage({ code: 'already_exists', address: '/srv/v.db' })}`,
+      `Schéma « ventes » : ${flatText(locationMessage({ code: 'already_exists', address: '/srv/v.db' }))}`,
     )
     expect(
       describeError({ code: 'field_length', field: 'alias', min: 1, max: 64, length: 0 }),
@@ -240,35 +254,86 @@ describe('messages of the errors', () => {
   })
 })
 
+describe('answer of PostgreSQL', () => {
+  it('quotes the line of the error with its caret, then the detail and the hint, as psql', () => {
+    const statement = 'SELECT 1\n\tFROM t\n\tWHERE nope = 1'
+    expect(
+      describeMessage(
+        {
+          code: 'query_failed',
+          flavor: 'postgresql',
+          cause: {
+            source: 'engine',
+            code: '42703',
+            name: 'undefined_column',
+            message: 'column "nope" does not exist',
+            position: statement.indexOf('nope') + 1,
+            detail: 'There is no column nope.',
+            hint: 'Perhaps you meant to reference the column "t.note".',
+          },
+        },
+        statement,
+      ).answer?.text,
+    ).toBe(
+      [
+        'column "nope" does not exist',
+        'LINE 3: \tWHERE nope = 1',
+        '        \t      ^',
+        'DETAIL:  There is no column nope.',
+        'HINT:  Perhaps you meant to reference the column "t.note".',
+      ].join('\n'),
+    )
+  })
+
+  it('counts the position in characters, and quotes no line without the statement', () => {
+    const cause = {
+      source: 'engine' as const,
+      code: '42601',
+      name: 'syntax_error',
+      message: 'syntax error at or near "FORM"',
+      position: 12,
+    }
+    expect(
+      describeMessage({ code: 'query_failed', flavor: 'postgresql', cause }, 'SELECT ’é’ FORM t')
+        .answer?.text,
+    ).toBe('syntax error at or near "FORM"\nLINE 1: SELECT ’é’ FORM t\n                   ^')
+    expect(
+      describeMessage({ code: 'query_failed', flavor: 'postgresql', cause }).answer?.text,
+    ).toBe('syntax error at or near "FORM"')
+  })
+})
+
 describe('parts of a message', () => {
-  it('tells the sentences of Prisme, the author of a quote and its text', () => {
-    const message = describeError({
-      code: 'query_failed',
-      flavor: 'duckdb',
-      cause: {
-        source: 'engine',
-        code: 'DatabaseCatalog',
-        name: 'Catalog Error',
-        message:
-          'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
-      },
-    })
-    expect(messageParts(message)).toEqual({
-      lead: '',
-      quote: {
+  it('keeps the answer of another program apart from the text of Prisme', () => {
+    expect(
+      describeMessage({
+        code: 'query_failed',
+        flavor: 'duckdb',
+        cause: {
+          source: 'engine',
+          code: 'DatabaseCatalog',
+          name: 'Catalog Error',
+          message:
+            'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
+        },
+      }),
+    ).toEqual({
+      text: '',
+      answer: {
         author: 'DuckDB a répondu (Catalog Error)',
         // The spaces of the engine kept, the caret under its word.
         text: 'Table with name t does not exist!\n\nLINE 1: SELECT * FROM t\n                      ^',
       },
     })
-    expect(messageParts(quoted('Le système a signalé', 'denied')).quote?.author).toBe(
-      'Le système a signalé',
-    )
-    const withLead = `Prisme refuse.\n\nAutre phrase.\n\n${quoted('Le pilote a signalé', 'x : y')}`
-    expect(messageParts(withLead)).toEqual({
-      lead: 'Prisme refuse.\n\nAutre phrase.',
-      quote: { author: 'Le pilote a signalé', text: 'x : y' },
+    expect(after('Prisme refuse.', quoted('Le pilote a signalé', 'x : y'))).toEqual({
+      text: 'Prisme refuse.',
+      answer: { author: 'Le pilote a signalé', text: 'x : y' },
     })
-    expect(messageParts('Fichier exporté.')).toEqual({ lead: 'Fichier exporté.', quote: null })
+    expect(after('Prisme refuse.', plain('Autre phrase.'))).toEqual(
+      plain('Prisme refuse.\n\nAutre phrase.'),
+    )
+    expect(prefixed('Origen : ', plain('base illisible.'))).toEqual(
+      plain('Origen : base illisible.'),
+    )
   })
 })

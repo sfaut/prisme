@@ -9,15 +9,7 @@
   the state of the file stays the one tested.
 -->
 <script setup lang="ts">
-import {
-  CircleAlert,
-  CircleCheckBig,
-  CircleX,
-  FileCheck,
-  FilePlus,
-  Info,
-  Trash2,
-} from '@lucide/vue'
+import { FileCheck, FilePlus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
 
 import type { DatabaseState } from '@/api/generated/DatabaseState'
@@ -29,6 +21,7 @@ import ConnectionSchemeBadge from './ConnectionSchemeBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
+import { TONES } from '@/components/ui/tones'
 
 const props = defineProps<{
   /**
@@ -41,16 +34,6 @@ const props = defineProps<{
  * Input, changed in place by the fixes.
  */
 const form = defineModel<ConnectionForm>('form', { required: true })
-
-/**
- * Icon and color of each tone, those of the banners (`UiAlert`).
- */
-const TONES = {
-  info: { classes: 'text-primary', icon: Info },
-  success: { classes: 'text-success', icon: CircleCheckBig },
-  warning: { classes: 'text-warning', icon: CircleAlert },
-  error: { classes: 'text-error', icon: CircleX },
-} as const
 
 /**
  * Label and icon of each fix.
@@ -101,7 +84,7 @@ function apply(index: number, fix: DatabaseFix): void {
       <component
         :is="TONES[check.tone].icon"
         class="size-5 shrink-0"
-        :class="TONES[check.tone].classes"
+        :class="TONES[check.tone].color"
         aria-hidden="true"
       />
       <div class="flex min-w-0 flex-1 flex-col gap-1">
@@ -115,7 +98,7 @@ function apply(index: number, fix: DatabaseFix): void {
             {{ database.location }}
           </span>
         </div>
-        <ui-message :text="check.text" class="text-sm text-fg-secondary" />
+        <ui-message :message="check.text" class="text-sm text-fg-secondary" />
       </div>
       <div v-if="check.fixes.length > 0" class="flex shrink-0 items-center gap-2">
         <ui-button

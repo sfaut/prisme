@@ -122,7 +122,7 @@ import ResultGrid from './ResultGrid.vue'
 import { keepGridLayout, scheduleGridSave } from './gridDisplay'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import { notify } from '@/components/ui/toasts'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
@@ -587,6 +587,7 @@ async function cteOf(flavor: Flavor): Promise<{ query: string; rows: number } | 
   const { lexical } = keywords
   const query = await cteText(frame, result.rows, result.columns, result.columnTypes, {
     flavor,
+    source: server.flavor,
     ansiQuotes: own ? server.ansi_quotes : !lexical.double_quoted_strings,
     backslashEscapes: own ? !server.no_backslash_escapes : lexical.backslash_escapes,
     reserved: new Set(keywords.reserved),
@@ -668,6 +669,7 @@ async function inOf(): Promise<string | null> {
   const frame = await grid.value.exportFrame()
   const clause = await inClause(frame, result.rows, result.columnTypes, {
     flavor: server.flavor,
+    source: server.flavor,
     backslashEscapes: !server.no_backslash_escapes,
     indentSize: props.indentSize,
   })
@@ -751,8 +753,12 @@ defineExpose({ exportGroups })
     instead of scrolling in its own area.
   -->
   <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3">
-    <ui-alert v-if="shownError" tone="error" :title="shownError" />
-    <ui-alert v-else-if="tab.interrupted && !showsGrid(tab)" tone="info" title="Requête arrêtée." />
+    <ui-message v-if="shownError" tone="error" :message="shownError" />
+    <ui-message
+      v-else-if="tab.interrupted && !showsGrid(tab)"
+      tone="info"
+      message="Requête arrêtée."
+    />
     <result-filter
       v-if="shown && showsGrid(tab) && tab.filterOpen"
       v-model="filter"

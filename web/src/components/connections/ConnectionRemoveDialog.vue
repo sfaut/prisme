@@ -19,9 +19,10 @@ import { useNavigatorStore } from '@/stores/navigator'
 
 import { openTransactionsNotice } from './transactionNotice'
 
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
+import { type Message } from '@/api/messages'
 
 /**
  * Connection whose deletion waits for confirmation, `null` if none: the
@@ -37,7 +38,7 @@ const emit = defineEmits<{
   /**
    * The deletion failed, with the message of the error.
    */
-  failed: [connectionId: number, message: string]
+  failed: [connectionId: number, message: Message]
 }>()
 
 const connections = useConnectionsStore()
@@ -94,10 +95,10 @@ async function confirm(): Promise<void> {
       retirés, le serveur et ses bases ne sont pas touchés. La connexion pourra être recréée
       ultérieurement.
     </p>
-    <ui-alert
+    <ui-message
       v-if="transactionCount > 0"
       tone="warning"
-      :title="openTransactionsNotice(transactionCount, 'supprimer la connexion')"
+      :message="openTransactionsNotice(transactionCount, 'supprimer la connexion')"
     />
     <template #footer>
       <div class="flex w-full justify-end gap-3">

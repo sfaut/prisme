@@ -13,6 +13,7 @@
 import { ref } from 'vue'
 
 import { logNotification } from '@/api/console'
+import { type Message, flatText, plain } from '@/api/messages'
 
 /**
  * Action offered by a message: a button beside its text.
@@ -43,9 +44,9 @@ export interface Toast {
    */
   id: number
   /**
-   * Text of the message.
+   * Message.
    */
-  title: string
+  message: Message
   /**
    * Tone: success or error.
    */
@@ -88,11 +89,16 @@ export function showEditor(editorId: number | null): void {
  * @param tone Tone of the message.
  * @param action Action offered: the message then stays until closed.
  */
-export function notify(title: string, tone: Toast['tone'] = 'success', action?: ToastAction): void {
-  toasts.value = [...toasts.value, { id: nextId++, title, tone, action }]
+export function notify(
+  said: Message | string,
+  tone: Toast['tone'] = 'success',
+  action?: ToastAction,
+): void {
+  const message = typeof said === 'string' ? plain(said) : said
+  toasts.value = [...toasts.value, { id: nextId++, message, tone, action }]
   logNotification({
     level: tone === 'error' ? 'error' : 'info',
-    message: title,
+    message: flatText(message),
     editor_id: editorOnScreen ?? undefined,
   })
 }

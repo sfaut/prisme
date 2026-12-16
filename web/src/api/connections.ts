@@ -3,9 +3,10 @@
  */
 
 import { serverName } from './flavors'
-import { connectMessage } from './messages'
+import { type Message, connectMessage, flatText, plain, prefixed } from './messages'
 import { request } from './http'
 import type { ConnectionSummary } from './generated/ConnectionSummary'
+import type { ConnectionUrlFields } from './generated/ConnectionUrlFields'
 import type { Created } from './generated/Created'
 import type { ImportRequest } from './generated/ImportRequest'
 import type { NewConnection } from './generated/NewConnection'
@@ -94,6 +95,16 @@ export function probeSettings(probe: ProbeRequest): Promise<SourceInfo> {
 }
 
 /**
+ * Fields of a connection URL pasted into the form (`postgresql://…`), read
+ * by the server with the rules of each engine; nothing is saved.
+ *
+ * @param url URL, as pasted.
+ */
+export function readConnectionUrl(url: string): Promise<ConnectionUrlFields> {
+  return request('POST', '/api/connections/url', { url }, { sync: false })
+}
+
+/**
  * Flavor and version of the server, as displayed (`MariaDB 11.4.2-MariaDB`).
  *
  * @param info Identity of the server.
@@ -122,7 +133,7 @@ export function versionWarning(info: SourceInfo): string | null {
  *
  * @param info Identity of the source, with the state of its databases.
  */
-export function unavailableWarning(info: SourceInfo): string | null {
+export function unavailableWarning(info: SourceInfo): Message | null {
   const unavailable = (info.databases ?? []).flatMap((database) =>
     database.status === 'unavailable'
       ? [{ schema: database.alias, why: connectMessage(database.failure) }]
@@ -133,13 +144,19 @@ export function unavailableWarning(info: SourceInfo): string | null {
   }
   if (unavailable.length === 1) {
     const [{ schema, why }] = unavailable as [(typeof unavailable)[number]]
-    return `La base « ${schema} » ne s’ouvre pas : les sessions s’ouvrent sans elle.\n${why}`
+    return prefixed(
+      `La base « ${schema} » ne s’ouvre pas : les sessions s’ouvrent sans elle.\n`,
+      why,
+    )
   }
-  const lines = unavailable.map(({ schema, why }) => `« ${schema} » : ${why}`)
-  return [
-    `${unavailable.length} bases ne s’ouvrent pas : les sessions s’ouvrent sans elles.`,
-    ...lines,
-  ].join('\n')
+  // Several answers in one list: each one on its lines, in the text.
+  const lines = unavailable.map(({ schema, why }) => `« ${schema} » : ${flatText(why)}`)
+  return plain(
+    [
+      `${unavailable.length} bases ne s’ouvrent pas : les sessions s’ouvrent sans elles.`,
+      ...lines,
+    ].join('\n'),
+  )
 }
 
 /**
@@ -156,11 +173,15 @@ export function unavailableWarning(info: SourceInfo): string | null {
 export function probeMessage(
   info: SourceInfo,
   databases = true,
-): { tone: 'success' | 'warning'; title: string } {
-  const warnings = [versionWarning(info), databases ? unavailableWarning(info) : null].filter(
-    (warning) => warning !== null,
-  )
-  return warnings.length === 0
-    ? { tone: 'success', title: serverLabel(info) }
-    : { tone: 'warning', title: [serverLabel(info), ...warnings].join('\n') }
+): { tone: 'success' | 'warning'; title: Message } {
+  const version = versionWarning(info)
+  const unavailable = databases ? unavailableWarning(info) : null
+  if (version === null && unavailable === null) {
+    return { tone: 'success', title: plain(serverLabel(info)) }
+  }
+  const lead = [serverLabel(info), ...(version === null ? [] : [version])].join('\n')
+  return {
+    tone: 'warning',
+    title: unavailable === null ? plain(lead) : prefixed(`${lead}\n`, unavailable),
+  }
 }

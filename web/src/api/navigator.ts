@@ -29,15 +29,26 @@ export async function fetchNamespaces(connectionId: number): Promise<NamespaceLi
  * @param onEvent Called for each message received.
  * @param editorId Editor that reads the catalog, whose console receives its
  *     queries; `null`, outside the editors.
+ * @param database Another database of the server to read than the one the
+ *     connection opens, for an engine that binds it to its connection;
+ *     `null` for that one.
  * @throws {ApiError} If the connection to the target server fails.
  */
 export async function streamCatalog(
   connectionId: number,
   onEvent: (event: CatalogEvent) => void,
   editorId: number | null = null,
+  database: string | null = null,
 ): Promise<void> {
-  const editor = editorId === null ? '' : `?editor=${editorId}`
-  const response = await fetchApi(`/api/connections/${connectionId}/catalog${editor}`)
+  const query = new URLSearchParams()
+  if (editorId !== null) {
+    query.set('editor', String(editorId))
+  }
+  if (database !== null) {
+    query.set('database', database)
+  }
+  const search = query.size === 0 ? '' : `?${query}`
+  const response = await fetchApi(`/api/connections/${connectionId}/catalog${search}`)
   if (!response.ok || response.body === null) {
     throw await toApiError(response)
   }

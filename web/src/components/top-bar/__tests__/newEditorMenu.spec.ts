@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { plain } from '@/api/messages'
+
 import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { NamespaceInfo } from '@/api/generated/NamespaceInfo'
@@ -98,7 +100,7 @@ describe('choices of "Nouveau ▸ Éditeur"', () => {
       1: {
         list: [info(['information_schema'], true), info(['shop']), info(['stock'])],
         loading: false,
-        error: '',
+        error: null,
       },
     })
     const [mysql] = newEditorItems([connection(1, 'Production', 'mysql')], page)
@@ -118,7 +120,7 @@ describe('choices of "Nouveau ▸ Éditeur"', () => {
           info(['system', 'main'], true),
         ],
         loading: false,
-        error: '',
+        error: null,
       },
     })
     const [duckdb] = newEditorItems([connection(3, 'Lac', 'duckdb')], page)
@@ -137,7 +139,7 @@ describe('choices of "Nouveau ▸ Éditeur"', () => {
     const failed = newEditorItems(
       [connection(1, 'Production', 'mysql')],
       actions({
-        1: { list: null, loading: false, error: 'Connexion refusée' },
+        1: { list: null, loading: false, error: plain('Connexion refusée') },
       }),
     )[0]!
     expect(failed.items?.map((item) => [item.label, item.description, item.tone])).toEqual([
@@ -147,7 +149,7 @@ describe('choices of "Nouveau ▸ Éditeur"', () => {
     const empty = newEditorItems(
       [connection(1, 'Production', 'mysql')],
       actions({
-        1: { list: [info(['mysql'], true)], loading: false, error: '' },
+        1: { list: [info(['mysql'], true)], loading: false, error: null },
       }),
     )[0]!
     expect(empty.items?.map((item) => [item.label, item.disabled])).toEqual([['Aucune base', true]])

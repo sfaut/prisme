@@ -51,7 +51,7 @@ import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
 import { DEFAULT_SAVE_DELAY_MS } from '@/stores/editors'
 import { DEFAULT_REFRESH_MS } from '@/components/pivot/pivotClient'
 import { DEFAULT_CONCAT_MAX_BYTES } from '@/components/pivot/pivotEngine'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -59,6 +59,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
+import { type Message } from '@/api/messages'
 
 /**
  * Window open or closed.
@@ -278,7 +279,7 @@ const refreshSeconds = ref(DEFAULT_REFRESH_MS / 1000)
 /**
  * Error of the last load or save, `null` if none.
  */
-const error = ref<string | null>(null)
+const error = ref<Message | null>(null)
 
 /**
  * A save is running.
@@ -706,7 +707,7 @@ async function save(): Promise<void> {
               <span class="w-18 text-fg-secondary">jours</span>
             </ui-setting-row>
           </ui-setting-list>
-          <ui-alert v-if="error" tone="error" :title="error" />
+          <ui-message v-if="error" tone="error" :message="error" />
         </tabs-content>
       </tabs-root>
     </form>

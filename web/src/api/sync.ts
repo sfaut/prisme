@@ -13,6 +13,7 @@
 import { computed, reactive, ref } from 'vue'
 
 import { errorMessage } from './errorMessage'
+import type { Message } from './messages'
 
 /**
  * `idle` before any exchange with the internal database, `reading` while a
@@ -39,7 +40,7 @@ const exchanged = ref(false)
 /**
  * Cause of the refusal of the last write, `null` if it was accepted.
  */
-const refused = ref<string | null>(null)
+const refused = ref<Message | null>(null)
 
 /**
  * Cause of the refusal of the last write, as the interface writes it,

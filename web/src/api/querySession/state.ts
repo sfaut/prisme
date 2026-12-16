@@ -13,9 +13,11 @@ import type { Namespace } from '../generated/Namespace'
 import type { SelectionRange } from '../generated/SelectionRange'
 import type { ServerMessage } from '../generated/ServerMessage'
 import type { SourceInfo } from '../generated/SourceInfo'
+import type { TransactionState } from '../generated/TransactionState'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { StatementVerb } from '../generated/StatementVerb'
 import type { TabPivot } from '../generated/TabPivot'
+import type { Message } from '@/api/messages'
 
 /**
  * Result cell: text, or `null` for NULL.
@@ -223,13 +225,23 @@ export interface QueryTab {
    */
   sql: string
   /**
+   * Start of the query in the editor's text when it ran, in UTF-16 units;
+   * `null` for a tab read from the saved ones, whose text may have changed.
+   */
+  start: number | null
+  /**
    * Result, `null` as long as the columns are not received.
    */
   result: QueryResult | null
   /**
    * Error of the query.
    */
-  error: string | null
+  error: Message | null
+  /**
+   * Character of the query where the engine places its error, counted from
+   * 1; `null` without an error or a position.
+   */
+  errorAt: number | null
   /**
    * Has the query ended (successfully or in error)?
    */
@@ -317,6 +329,7 @@ export type TabRun = Pick<
   QueryTab,
   | 'result'
   | 'error'
+  | 'errorAt'
   | 'done'
   | 'interrupted'
   | 'startedAt'
@@ -356,11 +369,12 @@ export interface SessionState {
    */
   namespace: Namespace
   /**
-   * Is a transaction open on the session's connection? Told by the server
-   * at the end of each batch; false once the WebSocket closes, until a
+   * State of the transaction of the session's connection: none, open, or
+   * failed (`docs/ROADMAP-POSTGRESQL.md`, decision 51). Told by the server
+   * at the end of each batch; none once the WebSocket closes, until a
    * `ready` tells it again.
    */
-  transaction: boolean
+  transaction: TransactionState
   /**
    * Databases attached to the session's connection, told by the server
    * each time a request changes them; `null` until then.
@@ -386,7 +400,7 @@ export interface SessionState {
   /**
    * Last error of the session itself (connection, invalid request).
    */
-  error: string | null
+  error: Message | null
   /**
    * Is the list of the editor's saved tabs being read? The interface then
    * shows a loading indicator in their place; their rows are read after,
@@ -446,7 +460,7 @@ export function initialState(): SessionState {
     status: 'connecting',
     server: null,
     namespace: [],
-    transaction: false,
+    transaction: 'none',
     databases: null,
     backedUp: null,
     tabs: [],
@@ -468,5 +482,5 @@ export function initialState(): SessionState {
  * @param state State of the session.
  */
 export function schemaChangeSettled(state: SessionState): boolean {
-  return state.schemaChanged && state.status === 'ready' && !state.transaction
+  return state.schemaChanged && state.status === 'ready' && state.transaction === 'none'
 }

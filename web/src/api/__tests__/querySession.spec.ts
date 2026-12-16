@@ -6,6 +6,7 @@ import { applyMessage, startRefresh, removeTab, startBatch } from '../querySessi
 import { awaitingTab, nextReading, savedTab } from '../querySession/saved'
 import {
   batchProgress,
+  errorOffset,
   executionDuration,
   failed as hasFailed,
   stoppable,
@@ -36,7 +37,7 @@ import type { OutcomeCounts } from '../generated/OutcomeCounts'
 import type { ServerMessage } from '../generated/ServerMessage'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { TabPivot } from '../generated/TabPivot'
-import { describe as describeError } from '../messages'
+import { describe as describeError, plain } from '../messages'
 import { MYSQL_CAPABILITIES } from './capabilities'
 
 /**
@@ -71,7 +72,7 @@ function readyState() {
       capabilities: MYSQL_CAPABILITIES,
     },
     namespace: ['xlist'],
-    transaction: false,
+    transaction: 'none',
   })
   return state
 }
@@ -163,7 +164,7 @@ describe('applyMessage', () => {
 
     const [video, person] = state.tabs
     expect(video?.result?.rows).toEqual([['1', 'a']])
-    expect(video?.error).toBe('Requête interrompue par l’utilisateur.')
+    expect(video?.error).toEqual(plain('Requête interrompue par l’utilisateur.'))
     expect(video?.done).toBe(true)
     expect(person?.result?.rows).toEqual([['7'], ['8']])
     expect(person?.result?.elapsedMs).toBe(5)
@@ -219,13 +220,15 @@ describe('applyMessage', () => {
     expect(state.status).toBe('ready')
   })
 
-  it('follows the transaction open on the session', () => {
+  it('follows the transaction of the session, open then failed', () => {
     const state = readyState()
-    expect(state.transaction).toBe(false)
-    applyMessage(state, { type: 'transaction', open: true })
-    expect(state.transaction).toBe(true)
-    applyMessage(state, { type: 'transaction', open: false })
-    expect(state.transaction).toBe(false)
+    expect(state.transaction).toBe('none')
+    applyMessage(state, { type: 'transaction', state: 'open' })
+    expect(state.transaction).toBe('open')
+    applyMessage(state, { type: 'transaction', state: 'failed' })
+    expect(state.transaction).toBe('failed')
+    applyMessage(state, { type: 'transaction', state: 'none' })
+    expect(state.transaction).toBe('none')
     // A page that comes back during a transaction.
     applyMessage(state, {
       type: 'ready',
@@ -238,9 +241,9 @@ describe('applyMessage', () => {
         capabilities: MYSQL_CAPABILITIES,
       },
       namespace: [],
-      transaction: true,
+      transaction: 'open',
     })
-    expect(state.transaction).toBe(true)
+    expect(state.transaction).toBe('open')
   })
 
   it('keeps the session open after a session error', () => {
@@ -248,7 +251,7 @@ describe('applyMessage', () => {
     startBatch(state)
     applyMessage(state, failed(null, { code: 'no_query' }))
     expect(state.status).toBe('ready')
-    expect(state.error).toBe('Aucune requête à exécuter.')
+    expect(state.error).toEqual(plain('Aucune requête à exécuter.'))
   })
 
   it('closes the session if the connection to the target server fails', () => {
@@ -268,7 +271,7 @@ describe('applyMessage', () => {
       ],
     })
     state.tabs[1]!.pinned = true
-    state.error = 'ancienne erreur'
+    state.error = plain('ancienne erreur')
 
     startBatch(state)
     expect(state.error).toBeNull()
@@ -351,6 +354,62 @@ describe('tabProgress', () => {
 
     applyMessage(state, failed(1, { code: 'write_read_only' }))
     expect(tabProgress(second!)).toBe('error')
+  })
+})
+
+describe('errorOffset', () => {
+  /**
+   * State after a batch of two queries whose second one fails at `position`.
+   *
+   * @param position Character of the query where the engine places its error.
+   */
+  function failedAt(position: number) {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [
+        { query: 0, tab: 0, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 },
+        { query: 1, tab: 0, ordinal: 2, sql: 'SELECT ’é’, nope', start: 10, end: 26 },
+      ],
+    })
+    applyMessage(
+      state,
+      failed(1, {
+        code: 'query_failed',
+        flavor: 'postgresql',
+        cause: {
+          source: 'engine',
+          code: '42703',
+          name: 'undefined_column',
+          message: 'column "nope" does not exist',
+          position,
+        },
+      }),
+    )
+    return state.tabs[1]!
+  }
+
+  const text = 'SELECT 1;\nSELECT ’é’, nope;'
+
+  it('places the error of the engine in the text of the editor', () => {
+    const tab = failedAt(13)
+    expect(tab.errorAt).toBe(13)
+    expect(errorOffset(tab, text)).toBe(text.indexOf('nope'))
+    // At the end of the query: its last character.
+    expect(errorOffset(failedAt(17), text)).toBe(text.indexOf('nope') + 3)
+  })
+
+  it('places nothing once the query changed in the editor, or without a position', () => {
+    expect(errorOffset(failedAt(13), 'SELECT 1;\nSELECT 2')).toBeNull()
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 0, ordinal: 1, sql: 'a', start: 0, end: 1 }],
+    })
+    applyMessage(state, failed(0, { code: 'write_read_only' }))
+    expect(errorOffset(state.tabs[0]!, 'a')).toBeNull()
   })
 })
 
@@ -1474,7 +1533,7 @@ const READY: ServerMessage = {
     capabilities: MYSQL_CAPABILITIES,
   },
   namespace: ['shop'],
-  transaction: false,
+  transaction: 'none',
 }
 
 describe('useQuerySession', () => {
@@ -1503,8 +1562,8 @@ describe('useQuerySession', () => {
     session.run('-'.repeat(MESSAGE_MAX_BYTES))
     expect(socket.sent).toEqual([])
     expect(session.state.status).toBe('ready')
-    expect(session.state.error).toBe(
-      'Texte trop volumineux pour être exécuté : 64 Mo, 64 Mo au plus.',
+    expect(session.state.error).toEqual(
+      plain('Texte trop volumineux pour être exécuté : 64 Mo, 64 Mo au plus.'),
     )
 
     session.run('SELECT 1')
@@ -1665,11 +1724,11 @@ describe('schemaChangeSettled', () => {
 
   it('waits for the end of an open transaction', () => {
     const state = readyState()
-    applyMessage(state, { type: 'transaction', open: true })
+    applyMessage(state, { type: 'transaction', state: 'open' })
     runStatement(state, 'schema')
     applyMessage(state, { type: 'batch_done' })
     expect(schemaChangeSettled(state)).toBe(false)
-    applyMessage(state, { type: 'transaction', open: false })
+    applyMessage(state, { type: 'transaction', state: 'none' })
     expect(schemaChangeSettled(state)).toBe(true)
   })
 

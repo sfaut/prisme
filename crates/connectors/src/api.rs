@@ -697,6 +697,37 @@ pub trait Driver: Send + Sync {
     ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>>;
 }
 
+/// State of the transaction of a session (`docs/ROADMAP-POSTGRESQL.md`,
+/// decision 51).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum TransactionState {
+    /// No transaction open: each statement commits by itself.
+    #[default]
+    None,
+    /// A transaction is open, until its `COMMIT` or its `ROLLBACK`.
+    Open,
+    /// A statement of the open transaction failed: the engine refuses the
+    /// next ones until its `ROLLBACK` (PostgreSQL, DuckDB). MySQL and
+    /// MariaDB have no such state, InnoDB rolling back the failed
+    /// statement alone, or the whole transaction on a deadlock.
+    Failed,
+}
+
+impl TransactionState {
+    /// State of a session whose transaction is open or not, for an engine
+    /// whose transactions never fail as a whole.
+    pub fn open_if(open: bool) -> Self {
+        if open { Self::Open } else { Self::None }
+    }
+
+    /// Is a transaction open, failed or not?
+    pub fn is_open(self) -> bool {
+        self != Self::None
+    }
+}
+
 /// Connection open on a source.
 pub trait Session: Send {
     /// Identity of the source, read when the session opened.
@@ -719,14 +750,17 @@ pub trait Session: Send {
         namespace: &'a Namespace,
     ) -> BoxFuture<'a, Result<(), ConnectorError>>;
 
-    /// Is a transaction open on the session? With `check`, the connector
-    /// makes sure the connection is still open (after a `COMMIT` or a
-    /// `ROLLBACK`, which can close it).
+    /// State of the transaction of the session. With `check`, the
+    /// connector makes sure the connection is still open (after a `COMMIT`
+    /// or a `ROLLBACK`, which can close it).
     ///
     /// # Errors
     ///
     /// Fails if the connection is lost.
-    fn transaction_state(&mut self, check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>>;
+    fn transaction_state(
+        &mut self,
+        check: bool,
+    ) -> BoxFuture<'_, Result<TransactionState, ConnectorError>>;
 
     /// Notices (warnings, notes) of the last statement, which its outcome
     /// only counts: to read before the next statement, which clears them.

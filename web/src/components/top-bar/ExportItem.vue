@@ -218,6 +218,6 @@ const rows = computed(() => {
     <p v-if="entry.rows > EXCEL_MAX_ROWS" class="text-sm text-warning">
       Excel n’en ouvre que les {{ EXCEL_MAX_ROWS.toLocaleString('fr-FR') }} premières lignes.
     </p>
-    <ui-message v-if="entry.error" :text="describe(entry.error)" class="text-sm text-error" />
+    <ui-message v-if="entry.error" :message="describe(entry.error)" tone="error" small />
   </li>
 </template>

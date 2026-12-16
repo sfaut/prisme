@@ -2,12 +2,10 @@
  * Kinds of data sources that a connection can reach, as the connections
  * manager offers them, grouped in families (database servers, files).
  *
- * The list states where Prisme is going: MySQL / MariaDB, SQLite and DuckDB
- * are supported today (`ready`), each served by its engine. The other kinds
- * show greyed out, marked "à venir", in the choice of the type of a new
- * connection; PostgreSQL among them, its engine ready, its connections
- * offered once the interface knows it (`docs/ROADMAP-POSTGRESQL.md`, step
- * 6).
+ * The list states where Prisme is going: MySQL / MariaDB, PostgreSQL,
+ * SQLite and DuckDB are supported today (`ready`), each served by its
+ * engine. The other kinds show greyed out, marked "à venir", in the choice
+ * of the type of a new connection.
  */
 
 import {
@@ -83,6 +81,10 @@ export interface ConnectionTexts {
    */
   locationPlaceholder: string | null
   /**
+   * Example of a connection URL of the engine, `null` for files.
+   */
+  urlPlaceholder: string | null
+  /**
    * What the switch of the allowed folders limits: the statements of the
    * engine that reach files; `null` for a server.
    */
@@ -139,6 +141,7 @@ const MYSQL_TEXTS: ConnectionTexts = {
   systemNamespaces: 'information_schema, mysql, performance_schema, sys.',
   statistics: null,
   locationPlaceholder: null,
+  urlPlaceholder: 'mysql://compte@hôte/base?ssl-mode=REQUIRED',
   filesAccess: null,
 }
 
@@ -165,7 +168,7 @@ export const POSTGRESQL: ReadySourceType = {
   label: 'PostgreSQL',
   description: 'Serveur PostgreSQL.',
   icon: Server,
-  ready: false,
+  ready: true,
   engine: 'postgresql',
   connection: {
     initDescription:
@@ -174,6 +177,7 @@ export const POSTGRESQL: ReadySourceType = {
     systemNamespaces: 'information_schema, pg_catalog, pg_toast.',
     statistics: null,
     locationPlaceholder: null,
+    urlPlaceholder: 'postgresql://compte@hôte/base?sslmode=require',
     filesAccess: null,
   },
 }
@@ -197,6 +201,7 @@ export const SQLITE: ReadySourceType = {
     statistics:
       'À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes.',
     locationPlaceholder: 'D:\\data\\ventes.db',
+    urlPlaceholder: null,
     filesAccess:
       'Les tables CSV (CREATE VIRTUAL TABLE … USING csv) et les ATTACH, écrits en SQL ou demandés au navigateur, n’atteignent que les fichiers de ces dossiers et les bases de la connexion.',
   },
@@ -221,6 +226,7 @@ export const DUCKDB: ReadySourceType = {
       'system, temp : les catalogues du moteur ; information_schema, pg_catalog : les schémas du système.',
     statistics: null,
     locationPlaceholder: 'D:\\data\\ventes.duckdb',
+    urlPlaceholder: null,
     filesAccess:
       'Les lectures et écritures de fichiers (read_csv, read_parquet, COPY … TO, ATTACH…) n’atteignent que les fichiers de ces dossiers et les bases de la connexion. DuckDB fige ce réglage à son ouverture : un changement ferme les sessions de la connexion.',
   },

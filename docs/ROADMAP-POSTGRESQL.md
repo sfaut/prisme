@@ -111,8 +111,13 @@ Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section
 44. **Types and origins of the columns** (step 4, 2026-12-15): all of `pg_type` is read when a session opens (its name by `format_type`, `typtype`, `typcategory`); a type created later and the relations of the origins (`RowDescription`) are read through a connection of the session's own, opened on the first need, the connection of the session streaming the rows of the statement; the relations read are forgotten after a statement whose tag is `ALTER`, `DROP`, `COMMIT` or `ROLLBACK`. A column of a domain is described by its base type, as `RowDescription` gives it (decision 35).
 45. **A statement without rows** (step 4, 2026-12-15) is read to its end by `execute`, so that its error is that of `execute`, as for the other engines (contract suite, read-only session). `COPY ... FROM STDIN` is refused by the connector (`CopyFail`): the data of a `COPY` come from a file of the server only.
 46. **Built-in extension** (step 4, 2026-12-15): PL/pgSQL, which the server creates in every database (`initdb` puts it in `template1`); every other extension is in the files of the server.
-47. **CTE of a result** (step 4, 2026-12-15): not written for PostgreSQL until its literals are measured (step 6), `X'…'` being a bit string there: `FlavorSpec.cte` is `null` for it, and the menus offer the dialects whose CTE the interface writes.
+47. **CTE of a result** (step 4, 2026-12-15): not written for PostgreSQL until its literals are measured (step 6), `X'…'` being a bit string there: `FlavorSpec.cte` is `null` for it, and the menus offer the dialects whose CTE the interface writes. Measured at step 6 (2026-12-16, `docs/SQL-COMPARISON.md`, section 8, "CTE of a result"): each value of a PostgreSQL result is cast from its text to the type of its column (`'12.50'::numeric(10,2)`), bytes from their hexadecimal text (`'\x616263'::bytea`), which gives back the same values and types on 12.0 and 19.0; a result of another engine casts its floats, temporals, JSON, bytes and bits to the type of their family. The name of a type is cast to in the dialect of its own engine only (`LiteralOptions.source`).
 48. **Schemes of the connection URLs** (validated on 2026-12-15): `postgresql://` alone for PostgreSQL, the full name of the engine; the short `postgres://`, which libpq reads too, is refused as a scheme of no engine. `mysql://` and `mariadb://` for MySQL and MariaDB.
+49. **Underline of an error** (2026-12-16): when the answer of the engine gives a position (`EngineAnswer::position`), the editor underlines the word that starts there; without a position, nothing is underlined.
+50. **Kinds of objects of the v1** (2026-12-16, decision 18): the roles and tablespaces of the server; the extensions and event triggers of a database; in a schema, the tables (partitioned, foreign), their partitions under their table alone (the folder "Tables" counts the tables of the first level), the views (materialized), the functions (aggregates, window functions), the procedures, the sequences and the types. The folders of a level come after its children (databases, schemas), as "Fichiers" for DuckDB. An event trigger shows for the engines that have them. The other kinds wait for a later version (`docs/QUESTIONS.md`, section 3).
+51. **Failed transaction** (2026-12-16): a transaction where a statement failed (PostgreSQL, DuckDB) shows a red badge "Transaction en échec" in place of "Transaction ouverte", until its end. MySQL and MariaDB have no such state: InnoDB rolls back the failed statement, or the whole transaction on a deadlock (https://dev.mysql.com/doc/refman/8.4/en/innodb-error-handling.html).
+52. **Text of an answer of PostgreSQL** (2026-12-16): the quote of the message holds what `psql` writes after it: the line of the statement where the error is with its caret (`LINE 1: …` then `^`, from `position`), then `DETAIL:` and `HINT:` when the engine gives them, so that it reads as the carets of DuckDB in `UiMessage`.
+53. **Object of another database** (validated on 2026-12-16): showing a table, or writing the operations on an index, of another database than the current one of the session first makes that database the current one, as "Utiliser cette base" does (the session opened again on it, refused while a transaction is open: nothing runs then, the refusal shown), then names the object without its database, which PostgreSQL refuses in a name (`cross-database references are not implemented`).
 
 Out of scope, listed in `docs/QUESTIONS.md`: `LISTEN` / `NOTIFY` received live, `COPY` in a stream for the exports, the settings of `pg_settings` (`docs/IDEAS-SETTINGS.md`), the management of row security, replication, SSH tunnels, Kerberos / GSSAPI.
 
@@ -194,14 +199,15 @@ Nothing visible changes; the contract suite stays green.
 
 Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in both modes at a real 150 % scale. Mockups of the structure first, published as an artifact and validated before the code: form with TLS and URL, navigator of databases then schemas, partitions, error underlined.
 
-- ⬜ `FLAVORS`, badge of PostgreSQL
-- ⬜ Form of the server family with TLS
-- ⬜ Navigator of several databases
-- ⬜ Icons of the new `ObjectKind` and `TypeFamily` variants
-- ⬜ Position of an error in the editor
-- ⬜ State of a failed transaction
-- ⬜ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index
-- ⬜ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`
+- ✅ `FLAVORS`, badge of PostgreSQL
+- ✅ Form of the server family with TLS (step 2), the connection URL pasted at the head of "Accès", read by `POST /api/connections/url`, its parameters not held named in a small banner
+- ✅ Navigator of several databases: the databases the server lists (objects of the server), each one other than that of the connection read when its line opens (`?database=`) and again with the catalog of its connection; the roles and tablespaces after the databases, the extensions and event triggers of a database after its schemas, the partitions under their table only
+- ✅ Icons of the new `ObjectKind` variants of the v1 (decision 50) and of the `TypeFamily` variants
+- ✅ Position of an error in the editor (decision 49): the word where the engine places it underlined as a syntax error, with the message of the engine, as long as the text of its query stays as it ran; the answer quotes its line with a caret, then `DETAIL:` and `HINT:` (decision 52)
+- ✅ `UiMessage` and `UiAlert`, which overlap, reviewed together before the error banners change: one component, `UiMessage`, with a tone for a banner, and a message that keeps the answer of the server apart, shown preformatted
+- ✅ State of a failed transaction (decision 51): `TransactionState` (none, open, failed) in the contract of the sessions and in the `transaction` and `ready` messages, failed for PostgreSQL (`ReadyForQuery` `E`) and DuckDB (aborted transaction); the red badge "Transaction en échec"
+- ✅ `CTE_HINTS`, `FALLBACK_DIALECTS`, operations on an index; the CTE of a result written for PostgreSQL (decision 47)
+- ✅ `WRITE_KIND_STATEMENTS`, `WRITE_KIND_GROUPS`; the notes of the switches name the statements of PostgreSQL each one covers, and `RENAME TABLE`, which PostgreSQL does not know, leaves its kinds
 
 ## 7. Possibilities of PostgreSQL
 

@@ -12,20 +12,23 @@ describe('kinds of write', () => {
   it('tells in the tooltip what else a kind allows', () => {
     expect(writeKindTooltip('create_view')).toEqual({
       title: 'CREATE [OR REPLACE] VIEW',
-      description: 'Aussi ALTER VIEW',
+      description: 'Aussi ALTER VIEW, et les vues matérialisées (PostgreSQL)',
     })
-    expect(writeKindTooltip('drop_view')).toEqual({ title: 'DROP VIEW', description: undefined })
+    expect(writeKindTooltip('rename_table')).toEqual({
+      title: 'RENAME TABLE',
+      description: undefined,
+    })
     expect(writeKindTooltip('rename_temporary_table').title).toBe(
       'RENAME TABLE sur des tables temporaires',
     )
   })
 
   it('names in the tooltip the engines a kind concerns', () => {
-    expect(writeKindTooltip('drop_view', ['mysql', 'mariadb', 'sqlite']).description).toBe(
-      'Pour MySQL, MariaDB et SQLite',
+    expect(writeKindTooltip('rename_table', ['mysql', 'mariadb']).description).toBe(
+      'Pour MySQL et MariaDB',
     )
-    expect(writeKindTooltip('create_view', ['mysql', 'mariadb']).description).toBe(
-      'Aussi ALTER VIEW\nPour MySQL et MariaDB',
+    expect(writeKindTooltip('drop_view', ['mysql', 'sqlite', 'postgresql']).description).toBe(
+      'Aussi DROP MATERIALIZED VIEW (PostgreSQL)\nPour MySQL, SQLite et PostgreSQL',
     )
     expect(writeKindTooltip('attach', ['sqlite']).description?.split('\n')[1]).toBe('Pour SQLite')
   })

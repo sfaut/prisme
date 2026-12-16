@@ -152,6 +152,7 @@ import PanelHeader from '@/components/panel/PanelHeader.vue'
 import { type FilesKeyTarget, filesFolder, filesKeyTarget } from './fileNodes'
 import {
   type DatabaseLocations,
+  databaseOfKey,
   locationsByName,
   type NavigatorFile,
   type NavigatorNode,
@@ -159,10 +160,11 @@ import {
   sourceNodes,
 } from './navigatorNodes'
 import { pinnedRows, visibleRows } from './stickyRows'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 import type { MenuItem } from '@/components/ui/menuItem'
+import { after, type Message, prefixed } from '@/api/messages'
 
 const props = defineProps<{
   /**
@@ -258,7 +260,7 @@ const loadingIds = ref<number[]>([])
 /**
  * Error reading the list of connections, `null` if none.
  */
-const listError = ref<string | null>(null)
+const listError = ref<Message | null>(null)
 
 /**
  * Was the list of connections received? Until then, an empty list does not
@@ -275,7 +277,7 @@ const probed = ref<ReturnType<typeof probeMessage> | null>(null)
 /**
  * Last reading error of each connection, by id.
  */
-const failures = ref<Record<number, string>>({})
+const failures = ref<Record<number, Message>>({})
 
 /**
  * Connection whose deletion waits for confirmation, `null` if none.
@@ -433,8 +435,12 @@ const nodes = computed(() => {
           engine: connection.engine,
           locations: locationsOf(connection),
           catalog: read,
+          databases: catalog.databasesOf(connection.id),
           receiving:
-            read !== undefined && (!read.done || catalog.rereading.includes(connection.id)),
+            read !== undefined &&
+            (!read.done ||
+              catalog.rereading.includes(connection.id) ||
+              Object.values(catalog.databasesOf(connection.id)).some((other) => !other.done)),
           chosen: connection.id === props.selectedId,
           currentNamespace: connection.id === props.selectedId ? props.currentNamespace : null,
           flavor: read?.source?.flavor ?? connection.probe?.flavor ?? null,
@@ -501,8 +507,8 @@ const messages = computed(() =>
   connections.connections.flatMap((connection) => {
     const failure = failures.value[connection.id]
     const errors = catalog.catalogOf(connection.id)?.errors ?? []
-    return [...(failure === undefined ? [] : [failure]), ...errors].map(
-      (message) => `${connection.name} : ${message}`,
+    return [...(failure === undefined ? [] : [failure]), ...errors].map((message) =>
+      prefixed(`${connection.name} : `, message),
     )
   }),
 )
@@ -521,6 +527,7 @@ async function load(connectionId: number, refresh: boolean): Promise<void> {
   delete failures.value[connectionId]
   try {
     await catalog.load(connectionId, refresh, props.editorId)
+    openDatabases(expandedKeys.value)
     if (readsFiles(connectionId)) {
       await folderFiles.loadRoot(connectionId, refresh, props.editorId)
       openFiles(expandedKeys.value, connectionId)
@@ -593,7 +600,9 @@ function refreshAll(): void {
 }
 
 /**
- * Follows the opening and closing of the nodes: opening a source reads its catalog.
+ * Follows the opening and closing of the nodes: opening a source reads its
+ * catalog, opening another database of a server that binds its database to
+ * its connection reads the catalog of that database.
  *
  * @param keys Keys of the nodes now open.
  */
@@ -604,7 +613,37 @@ function expand(keys: string[]): void {
       void load(connection.id, false)
     }
   }
+  openDatabases(keys)
   openFiles(keys)
+}
+
+/**
+ * Reads the catalogs of the databases whose lines are open and that the
+ * catalog of their connection did not read: those of a server that binds
+ * its database to its connection (`Capabilities::reopened_levels`). A
+ * reading that fails closes its line, which reads again when it opens
+ * again.
+ *
+ * @param keys Keys of the open nodes.
+ */
+function openDatabases(keys: string[]): void {
+  for (const key of keys) {
+    const target = databaseOfKey(key)
+    const read = target === null ? undefined : catalog.catalogOf(target.connectionId)
+    if (
+      target === null ||
+      read === undefined ||
+      (read.source?.capabilities.reopened_levels ?? 0) === 0 ||
+      read.schemas.some((schema) => schema.namespace[0] === target.database) ||
+      catalog.databasesOf(target.connectionId)[target.database] !== undefined
+    ) {
+      continue
+    }
+    catalog.loadDatabase(target.connectionId, target.database, props.editorId).catch((failure) => {
+      failures.value[target.connectionId] = errorMessage(failure)
+      expandedKeys.value = expandedKeys.value.filter((open) => open !== key)
+    })
+  }
 }
 
 /**
@@ -776,7 +815,7 @@ async function probe(connectionId: number): Promise<void> {
   delete failures.value[connectionId]
   try {
     const message = probeMessage(await probeConnection(connectionId))
-    probed.value = { ...message, title: `${name} : ${message.title}` }
+    probed.value = { ...message, title: prefixed(`${name} : `, message.title) }
   } catch (failure) {
     failures.value[connectionId] = errorMessage(failure)
   }
@@ -950,9 +989,7 @@ onMounted(async () => {
     await connections.ensureLoaded()
     listed.value = true
   } catch (failure) {
-    listError.value = `Connexions illisibles.
-
-${errorMessage(failure)}`
+    listError.value = after('Connexions illisibles.', errorMessage(failure))
   }
 })
 
@@ -1059,10 +1096,15 @@ watch(() => visible.value.rows.length, retryScroll)
         />
       </template>
     </panel-header>
-    <ui-alert v-if="probed" :tone="probed.tone" :title="probed.title" @close="probed = null" />
-    <ui-alert v-if="listError" tone="error" :title="listError" />
+    <ui-message v-if="probed" :tone="probed.tone" :message="probed.title" @close="probed = null" />
+    <ui-message v-if="listError" tone="error" :message="listError" />
     <!-- Index as key: the same message can come twice, from two errors of one source. -->
-    <ui-alert v-for="(message, index) in messages" :key="index" tone="warning" :title="message" />
+    <ui-message
+      v-for="(message, index) in messages"
+      :key="index"
+      tone="warning"
+      :message="message"
+    />
 
     <p v-if="listed && connections.connections.length === 0" class="text-fg-secondary">
       Aucune connexion.

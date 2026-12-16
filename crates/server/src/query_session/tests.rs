@@ -199,7 +199,7 @@ async fn run_transaction(socket: &mut ClientSocket, sql: &str) -> (Vec<Value>, V
         let message = next_json(socket).await;
         match message["type"].as_str().unwrap() {
             "batch_done" => return (transactions, error),
-            "transaction" => transactions.push(message["open"].clone()),
+            "transaction" => transactions.push(message["state"].clone()),
             "error" => error = message["detail"]["code"].clone(),
             _ => {}
         }
@@ -1030,16 +1030,21 @@ async fn a_postgresql_session_opens_again_on_another_database() {
                 // Refused while a transaction is open, which stays open.
                 assert_eq!(
                     run_transaction(&mut socket, "BEGIN").await,
-                    (vec![json!(true)], Value::Null)
+                    (vec![json!("open")], Value::Null)
                 );
                 let refusal = use_namespace(&mut socket, &[&database, "public"]).await;
                 assert_eq!(
                     refusal["detail"]["code"], "database_change_in_transaction",
                     "{refusal}"
                 );
+                // A statement that fails leaves the transaction failed.
+                assert_eq!(
+                    run_transaction(&mut socket, "SELECT nope").await,
+                    (vec![json!("failed")], json!("query_failed"))
+                );
                 assert_eq!(
                     run_transaction(&mut socket, "ROLLBACK").await,
-                    (vec![json!(false)], Value::Null)
+                    (vec![json!("none")], Value::Null)
                 );
                 // An unknown database keeps the connection open.
                 let refusal = use_namespace(&mut socket, &["missing", "public"]).await;
@@ -1134,7 +1139,7 @@ async fn editor_session_tells_its_open_transaction() {
                 let (address, _, editor_id) = start(&target).await;
                 let url = format!("ws://{address}/api/editors/{editor_id}/session");
                 let (mut socket, _) = connect_async(&url).await.unwrap();
-                assert_eq!(next_json(&mut socket).await["transaction"], false);
+                assert_eq!(next_json(&mut socket).await["transaction"], "none");
 
                 // What would lift the read-only mode is refused, and opens nothing.
                 assert_eq!(
@@ -1143,7 +1148,7 @@ async fn editor_session_tells_its_open_transaction() {
                 );
                 assert_eq!(
                     run_transaction(&mut socket, "START TRANSACTION").await,
-                    (vec![json!(true)], Value::Null)
+                    (vec![json!("open")], Value::Null)
                 );
                 // Told on a change only.
                 assert_eq!(
@@ -1153,10 +1158,10 @@ async fn editor_session_tells_its_open_transaction() {
                 // The page comes back during the transaction.
                 drop(socket);
                 let (mut socket, _) = connect_async(&url).await.unwrap();
-                assert_eq!(next_json(&mut socket).await["transaction"], true);
+                assert_eq!(next_json(&mut socket).await["transaction"], "open");
                 assert_eq!(
                     run_transaction(&mut socket, "COMMIT").await,
-                    (vec![json!(false)], Value::Null)
+                    (vec![json!("none")], Value::Null)
                 );
             })
             .await;

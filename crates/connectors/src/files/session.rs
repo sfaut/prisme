@@ -25,7 +25,7 @@ use crate::api::{
     AttachedDatabase, Attachments, Canceller, Capabilities, CatalogReader, ConnectorError,
     DatabaseState, Driver, Engine, ExtensionInfo, ExtensionReader, FileDatabase, FileFormat,
     FileReader, Namespace, OpenOptions, ProgressReader, Rows, Session, Settings, SourceInfo,
-    Target,
+    Target, TransactionState,
 };
 use crate::blocking::{BlockingCanceller, Guarded, Worker};
 use crate::catalog::{ColumnInfo, NamespaceInfo, ObjectInfo, TableDetails};
@@ -356,7 +356,10 @@ impl<E: FileEngine> Session for FilesSession<E> {
         Box::pin(self.run(move |connection| connection.switch_namespace(&namespace)))
     }
 
-    fn transaction_state(&mut self, _check: bool) -> BoxFuture<'_, Result<bool, ConnectorError>> {
+    fn transaction_state(
+        &mut self,
+        _check: bool,
+    ) -> BoxFuture<'_, Result<TransactionState, ConnectorError>> {
         Box::pin(self.run(|connection| connection.transaction_state()))
     }
 

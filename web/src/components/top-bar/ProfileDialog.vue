@@ -13,12 +13,13 @@ import { computed, reactive, ref, watch } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import { initialsOf, useProfileStore } from '@/stores/profile'
 
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
+import { type Message } from '@/api/messages'
 
 /**
  * Window open or closed.
@@ -43,7 +44,7 @@ const email = ref('')
 /**
  * Error of the last load or save, `null` if none.
  */
-const error = ref<string | null>(null)
+const error = ref<Message | null>(null)
 
 /**
  * A save is running.
@@ -139,7 +140,7 @@ async function save(): Promise<void> {
           <span class="text-fg-strong">{{ email }}</span>
         </ui-setting-row>
       </ui-setting-list>
-      <ui-alert v-if="error" tone="error" :title="error" />
+      <ui-message v-if="error" tone="error" :message="error" />
     </form>
     <template #footer>
       <div class="flex w-full justify-end gap-3">

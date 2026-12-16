@@ -4,8 +4,11 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
+import type { ConnectionUrlFields } from '@/api/generated/ConnectionUrlFields'
+import type { Engine } from '@/api/generated/Engine'
 import type { NewConnection } from '@/api/generated/NewConnection'
 import type { ProbeRequest } from '@/api/generated/ProbeRequest'
+import type { ServerRules } from '@/api/generated/ServerRules'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import { useConnectionsStore } from '@/stores/connections'
 
@@ -36,10 +39,25 @@ const api = vi.hoisted(() => ({
   deleteConnection: vi.fn<(id: number) => Promise<void>>(),
   probeConnection: vi.fn<(id: number) => Promise<SourceInfo>>(),
   probeSettings: vi.fn<(probe: ProbeRequest) => Promise<SourceInfo>>(),
+  readConnectionUrl: vi.fn<(url: string) => Promise<ConnectionUrlFields>>(),
 }))
 vi.mock('@/api/connections', async (original) => ({
   ...(await original<typeof import('@/api/connections')>()),
   ...api,
+}))
+
+/**
+ * Default port of each server engine, as the server gives it.
+ */
+const PORTS: Partial<Record<Engine, number>> = { mysql: 3306, postgresql: 5432 }
+
+vi.mock('@/api/engines', async (original) => ({
+  ...(await original<typeof import('@/api/engines')>()),
+  serverRules: vi.fn<(engine: Engine) => Promise<ServerRules | null>>(async (engine) =>
+    PORTS[engine] === undefined
+      ? null
+      : { ...MYSQL_CAPABILITIES.server!, default_port: PORTS[engine] },
+  ),
 }))
 
 /**
@@ -237,7 +255,7 @@ describe('ConnectionManager', () => {
     await openManager('new')
     expect(document.body.textContent).toContain('Quel type de source ?')
     // The kinds not supported yet cannot be chosen.
-    expect(card('PostgreSQL').disabled).toBe(true)
+    expect(card('ClickHouse').disabled).toBe(true)
     expect(card('MySQL / MariaDB').getAttribute('aria-pressed')).toBe('true')
 
     await click('Suivant')
@@ -259,6 +277,68 @@ describe('ConnectionManager', () => {
     expect(api.createConnection).toHaveBeenCalledWith(expect.objectContaining({ name: 'recette' }))
     expect(field('Nom').value).toBe('recette')
     expect(listText()).not.toContain('création en cours')
+  })
+
+  it('takes the port of the engine chosen, unless one was typed for it', async () => {
+    await openManager('new')
+    await click('Suivant')
+    expect(field('Port').value).toBe('3306')
+    await type('Port', '3307')
+    await click('Retour')
+    await click('Suivant')
+    expect(field('Port').value).toBe('3307')
+
+    await click('Retour')
+    card('PostgreSQL').click()
+    await click('Suivant')
+    expect(document.body.textContent).toContain('Réglages · PostgreSQL')
+    expect(field('Port').value).toBe('5432')
+  })
+
+  it('fills the fields of access with the parts of a connection URL pasted', async () => {
+    api.readConnectionUrl.mockResolvedValue({
+      engine: 'mysql',
+      host: 'db.example.com',
+      port: 3307,
+      username: 'app',
+      password: 's3cret',
+      database_name: 'shop',
+      tls_mode: 'require',
+      ignored: ['connect_timeout'],
+    })
+    await openManager('new')
+    await click('Suivant')
+    const url = field('URL de connexion')
+    url.value = 'mysql://app:s3cret@db.example.com:3307/shop?ssl-mode=REQUIRED&connect_timeout=5'
+    url.dispatchEvent(new Event('input'))
+    url.dispatchEvent(new Event('paste'))
+    await flushPromises()
+
+    expect(api.readConnectionUrl).toHaveBeenCalledWith(url.value)
+    expect(
+      ['Hôte', 'Port', 'Compte', 'Mot de passe', 'Base'].map((label) => field(label).value),
+    ).toEqual(['db.example.com', '3307', 'app', 's3cret', 'shop'])
+    expect(document.body.textContent).toContain('Non repris : connect_timeout')
+
+    // A URL of another engine fills nothing.
+    api.readConnectionUrl.mockResolvedValue({
+      engine: 'postgresql',
+      host: 'other',
+      port: 5432,
+      username: '',
+      password: '',
+      database_name: '',
+      tls_mode: 'prefer',
+      ignored: [],
+    })
+    url.value = 'postgresql://other'
+    url.dispatchEvent(new Event('input'))
+    url.dispatchEvent(new Event('paste'))
+    await flushPromises()
+    expect(field('Hôte').value).toBe('db.example.com')
+    expect(document.body.textContent).toContain(
+      'URL d’un serveur PostgreSQL : cette connexion est de type MySQL / MariaDB.',
+    )
   })
 
   it('copies a connection with the password of the copied one', async () => {

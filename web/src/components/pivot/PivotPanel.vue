@@ -97,8 +97,9 @@ import { isForeignKey, useCatalogStore } from '@/stores/catalog'
 import { useSettingsStore } from '@/stores/settings'
 import { delayedFlag } from '@/utils/delayedFlag'
 import { columnIcon } from '@/components/result/typeIcons'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
+import { type Message, plain } from '@/api/messages'
 
 const props = defineProps<{
   /**
@@ -413,7 +414,7 @@ watch(shownTable, (shown) => {
 /**
  * Message of the last refusal of the engine, `null` without one.
  */
-const failure = ref<string | null>(null)
+const failure = ref<Message | null>(null)
 
 /**
  * Number of the last computation asked: the answers of the earlier ones
@@ -587,7 +588,7 @@ async function compute(current: PivotClient): Promise<void> {
   } catch (error) {
     if (computation === computations && current === client) {
       failure.value =
-        error instanceof PivotError ? refusalText(error.failure, named) : errorMessage(error)
+        error instanceof PivotError ? plain(refusalText(error.failure, named)) : errorMessage(error)
       if (error instanceof PivotError && CALCULATION_ERRORS.includes(error.failure.kind)) {
         shownTable.value = null
       }
@@ -801,7 +802,7 @@ const groupsText = computed(() => {
       :receiving="receiving"
     >
       <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <ui-alert v-if="failure" tone="error" :title="failure" />
+        <ui-message v-if="failure" tone="error" :message="failure" />
         <pivot-grid
           v-if="shownTable"
           :table="shownTable.table.id"

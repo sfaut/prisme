@@ -23,7 +23,7 @@ import { useExportsStore } from '@/stores/exports'
 
 import ExportItem from './ExportItem.vue'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
-import UiAlert from '@/components/ui/UiAlert.vue'
+import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
@@ -92,10 +92,10 @@ function formatUsage(usage: FolderUsage): string {
             {{ formatUsage(store.usage) }}
           </span>
         </div>
-        <ui-alert
+        <ui-message
           v-if="store.error"
           tone="error"
-          :title="store.error"
+          :message="store.error"
           @close="store.error = null"
         />
         <div

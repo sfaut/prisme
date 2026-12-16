@@ -111,8 +111,10 @@ describe('databaseCheck', () => {
     }
     const check = checkOf(input('ref', 'existing'), false, state)
     expect(check.tone).toBe('warning')
-    expect(check.text).toContain('D:\\data\\v.db n’est pas une base de données.')
-    expect(check.text).toMatch(/Les sessions s’ouvriront sans elle\.$/)
+    expect(check.text).toEqual({
+      text: 'D:\\data\\v.db n’est pas une base de données.\nLes sessions s’ouvriront sans elle.',
+      answer: { author: 'Le pilote de connexion a signalé', text: 'file is not a database' },
+    })
     expect(check.fixes).toEqual(['remove'])
   })
 

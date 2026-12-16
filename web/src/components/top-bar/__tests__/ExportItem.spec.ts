@@ -154,6 +154,6 @@ describe('ExportItem', () => {
     const failed = mountItem(entry({ state: 'failed', error: { code: 'export_not_read' } }))
     expect(failed.text()).toContain('échoué')
     expect(failed.text()).toContain('Export refusé : seule une lecture')
-    expect(buttons(failed)).toEqual(['Télécharger', 'Retirer'])
+    expect(buttons(failed)).toEqual(['Télécharger', 'Retirer', 'Fermer'])
   })
 })

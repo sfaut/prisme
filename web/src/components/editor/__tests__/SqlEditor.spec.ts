@@ -31,6 +31,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELEC 1',
       },
       attachTo: document.body,
@@ -38,6 +39,36 @@ describe('SqlEditor', () => {
     await vi.waitFor(() => expect(wrapper.find('.cm-lintRange-error').text()).toBe('SELEC'), {
       timeout: 2000,
     })
+    wrapper.unmount()
+  })
+
+  it('underlines the word where the engine placed its error, with the syntax errors', async () => {
+    const wrapper = mount(SqlEditor, {
+      props: {
+        flavor: 'mysql',
+        schemas: [],
+        version: null,
+        dialectOptions: { ansi_quotes: false, no_backslash_escapes: false },
+        defaultSchema: null,
+        level: 'database',
+        indentSize: 4,
+        engineErrors: [],
+        modelValue: 'SELEC 1;\nSELECT nope FROM t',
+      },
+      attachTo: document.body,
+    })
+    await vi.waitFor(() => expect(wrapper.find('.cm-lintRange-error').text()).toBe('SELEC'), {
+      timeout: 2000,
+    })
+    await wrapper.setProps({ engineErrors: [{ at: 16, message: 'column "nope" does not exist' }] })
+    expect(wrapper.findAll('.cm-lintRange-error').map((mark) => mark.text())).toEqual([
+      'SELEC',
+      'nope',
+    ])
+    expect(wrapper.find('.cm-engine-error').text()).toBe('nope')
+    await wrapper.setProps({ engineErrors: [] })
+    expect(wrapper.find('.cm-engine-error').exists()).toBe(false)
+    expect(wrapper.find('.cm-lintRange-error').text()).toBe('SELEC')
     wrapper.unmount()
   })
 
@@ -51,6 +82,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1',
       },
       attachTo: document.body,
@@ -69,6 +101,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1;\nSELECT 2;',
       },
       attachTo: document.body,
@@ -90,6 +123,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT * FROM t WHERE id ;',
       },
       attachTo: document.body,
@@ -120,6 +154,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1;\nSELECT 2;',
       },
       attachTo: document.body,
@@ -144,6 +179,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1;',
       },
       attachTo: document.body,
@@ -166,6 +202,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: '',
       },
       attachTo: document.body,
@@ -190,6 +227,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: '',
       },
       attachTo: document.body,
@@ -221,6 +259,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: '',
       },
       attachTo: document.body,
@@ -247,6 +286,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: '',
       },
       attachTo: document.body,
@@ -285,6 +325,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1;\nSELECT 2;\nSELECT 3;',
       },
       attachTo: document.body,
@@ -318,6 +359,7 @@ describe('SqlEditor', () => {
         defaultSchema: null,
         level: 'database',
         indentSize: 4,
+        engineErrors: [],
         modelValue: 'SELECT 1',
       },
       attachTo: document.body,

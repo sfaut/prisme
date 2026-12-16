@@ -120,8 +120,9 @@ export const LENGTHS = {
 export const SESSION_TIMEOUT_MAX = 1440
 
 /**
- * Empty input, with MySQL's default port, and a main database to open from
- * an existing file, which its engine names.
+ * Empty input, and a main database to open from an existing file, which its
+ * engine names. The port, 0, is that of the engine once its type is chosen
+ * (`ServerRules::default_port`).
  *
  * @param engine Engine of the connection.
  */
@@ -130,7 +131,7 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     name: '',
     engine,
     host: '127.0.0.1',
-    port: 3306,
+    port: 0,
     username: '',
     password: '',
     database_name: '',

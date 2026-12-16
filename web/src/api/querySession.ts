@@ -49,7 +49,7 @@
  */
 
 import { errorMessage } from './errorMessage'
-import { MEGABYTE, megabytes } from './messages'
+import { MEGABYTE, megabytes, plain } from './messages'
 import type { ClientMessage } from './generated/ClientMessage'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
@@ -275,7 +275,7 @@ export function useQuerySession(
     socket.addEventListener('message', (event: MessageEvent<string>) => {
       const message = parseMessage(event.data)
       if (message === null) {
-        state.error = 'Message illisible reçu du serveur.'
+        state.error = plain('Message illisible reçu du serveur.')
         return
       }
       receive(message, utf8Length(event.data))
@@ -284,7 +284,7 @@ export function useQuerySession(
       clearTimeout(flushTimer)
       flush()
       state.status = 'closed'
-      state.transaction = false
+      state.transaction = 'none'
       // The refreshes will not end: the tabs get their result back. A run
       // waiting for a reopened session that failed to open is dropped.
       state.refreshQueue = []
@@ -401,7 +401,9 @@ export function useQuerySession(
     } satisfies ClientMessage)
     const bytes = utf8Length(request)
     if (bytes > MESSAGE_MAX_BYTES) {
-      state.error = `Texte trop volumineux pour être exécuté : ${megabytes(bytes)}, ${megabytes(MESSAGE_MAX_BYTES)} au plus.`
+      state.error = plain(
+        `Texte trop volumineux pour être exécuté : ${megabytes(bytes)}, ${megabytes(MESSAGE_MAX_BYTES)} au plus.`,
+      )
       return
     }
     startBatch(state)

@@ -1373,3 +1373,19 @@ The other way, `sqlparser` accepts keywords the server refuses (a reserved word 
 
 - `tokio-postgres` names its statements from one counter of the program (`s0`, `s1`...; the third `prepare` of a session gave `s5`). Before the series started on new server processes, a second run of the program, its counter starting again, found the statement `s3` left on a server process by the first run and ran it: with `max_prepared_statements = 0`, a named statement of one client can meet the same name from another client on a shared process.
 - The image writes no `auth_file` when no password is given, and PgBouncer refuses then `trust` ("no such user"); the server is reached by the IPv4 address of its container, the resolver of PgBouncer failing on `host.docker.internal`, which Docker Desktop resolves in IPv6 only ("server DNS lookup failed").
+
+### CTE of a result
+
+Literals of the rows of a result that the interface writes for PostgreSQL (a CTE of `VALUES`, the `IN` clause of a selection, `web/src/components/result/cte.ts`), measured on 2026-12-16 on PostgreSQL 12.0 and 19.0 (`postgresql-oldest`, `postgresql-latest` of `compose.yaml`) by the test `postgresql_reads_back_the_cte` (`crates/connectors/tests/integration/cte.rs`), on the reference `tests/fixtures/export/cte/input-postgresql.json`: 22 columns of the types `integer`, `bigint`, `numeric(10,2)`, `double precision`, `real`, `timestamp with time zone`, `timestamp without time zone`, `date`, `time without time zone`, `interval`, `text`, `character varying(20)`, `jsonb`, `bytea`, `bit(3)`, `bit varying(8)`, `boolean`, `uuid`, `integer[]`, `text[]`, `int4range` and `inet`, with `NaN`, `Infinity`, `empty`, empty bytes and bits, arrays with NULL and quotes, `::1`.
+
+| Text | PostgreSQL 12.0 and 19.0 |
+|---|---|
+| each value cast from the text the connector gives to the type of its column, `format_type` writing it (`'12.50'::numeric(10,2)`, `'{1,2,NULL}'::integer[]`, `NULL::date`, `'t'::boolean`) | the same text back, and the same type, modifier included (`numeric(10,2)`, `character varying(20)`, `bit(3)`), in the CTE alone and in the table it fills |
+| bytes cast from their hexadecimal text (`'\xff001a'::bytea`, `'\x'::bytea`) | the same bytes (`0xFF001A`, `0x`) |
+
+A column whose values are all cast to one type keeps it, modifier included, on both versions. Two literals are no help there (https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS):
+
+- `X'…'` is a bit string, not bytes;
+- a number with a decimal point or an exponent is first a `numeric` (`1.5E0` is no `double precision`).
+
+The CTE therefore casts every value; a result of another engine casts its floats, temporals, JSON, bytes and bits to the type of their family (`double precision`, `date`, `timestamp`, `time`, `json`, `bytea`, `bit varying`), and writes its integers and decimals as numbers and its other values as strings.

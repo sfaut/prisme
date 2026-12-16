@@ -5,7 +5,7 @@
   and stays until one of them is used. To mount only once, in `App.vue`.
 -->
 <script setup lang="ts">
-import { CircleCheckBig, CircleX, X } from '@lucide/vue'
+import { X } from '@lucide/vue'
 import {
   ToastAction,
   ToastClose,
@@ -18,6 +18,7 @@ import {
 import UiButton from './UiButton.vue'
 import UiMessage from './UiMessage.vue'
 import { dismiss, toasts } from './toasts'
+import { TONES } from './tones'
 
 /**
  * Display duration of a message, in milliseconds.
@@ -40,10 +41,14 @@ const UNTIL_CLOSED = Number.POSITIVE_INFINITY
       class="flex items-center gap-3 rounded-overlay border border-line bg-surface px-4 py-3 text-base text-fg-strong shadow-lg"
       @update:open="(open: boolean) => open || dismiss(toast.id)"
     >
-      <CircleCheckBig v-if="toast.tone === 'success'" class="size-5 shrink-0 text-success" />
-      <CircleX v-else class="size-5 shrink-0 text-error" />
+      <component
+        :is="TONES[toast.tone].icon"
+        class="size-5 shrink-0"
+        :class="TONES[toast.tone].color"
+        aria-hidden="true"
+      />
       <toast-title as-child>
-        <ui-message :text="toast.title" class="flex-1 text-trim" />
+        <ui-message :message="toast.message" class="flex-1 text-trim" />
       </toast-title>
       <template v-if="toast.action">
         <toast-action :alt-text="toast.action.alternative" as-child>
