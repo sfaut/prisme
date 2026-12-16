@@ -195,11 +195,11 @@ pub enum WriteKind {
     AlterReplication,
     /// `DROP PUBLICATION`, `DROP SUBSCRIPTION` (PostgreSQL).
     DropReplication,
-    /// `CREATE TABLESPACE` (PostgreSQL).
+    /// `CREATE TABLESPACE` (MySQL, PostgreSQL).
     CreateTablespace,
-    /// `ALTER TABLESPACE` (PostgreSQL).
+    /// `ALTER TABLESPACE` (MySQL, PostgreSQL).
     AlterTablespace,
-    /// `DROP TABLESPACE` (PostgreSQL).
+    /// `DROP TABLESPACE` (MySQL, PostgreSQL).
     DropTablespace,
     /// `ATTACH` and `DETACH` of SQLite, for the session.
     Attach,
