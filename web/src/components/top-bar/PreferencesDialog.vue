@@ -496,10 +496,6 @@ async function save(): Promise<void> {
                 />
               </ui-setting-row>
             </ui-setting-list>
-            <p class="text-sm text-fg-secondary">
-              REPLACE demande INSERT et DELETE ; CREATE INDEX et DROP INDEX demandent ALTER des
-              tables ; ALTER VIEW demande CREATE des vues.
-            </p>
           </template>
 
           <ui-setting-list v-else-if="item.value === 'editor'">

@@ -6,6 +6,7 @@
 //! |-------------------------------------|---------------------------------------------------------------|
 //! | `GET /api/health`                   | Checks that the server answers.                               |
 //! | `GET /api/engines`                  | Engines of Prisme: their flavors and capabilities.            |
+//! | `GET /api/write-kinds`              | Statements under each write switch, with their flavors.       |
 //! | `GET /api/connections`              | Lists the user's connections, without passwords.              |
 //! | `POST /api/connections`             | Saves a connection, password encrypted.                       |
 //! | `POST /api/connections/probe`       | Tests typed settings, before saving them.                     |
@@ -47,7 +48,9 @@ use prisme_connectors::flavor::Flavor;
 use prisme_dialects::Dialect;
 use prisme_dialects::analysis::CatalogNames;
 use prisme_dialects::beautify::{BeautifyOptions, DEFAULT_INDENT_SIZE, beautify_with};
+use prisme_dialects::classify::WriteKind;
 use prisme_dialects::keywords::keywords;
+use prisme_dialects::write_kinds::catalog;
 use prisme_splitter::LexicalRules;
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
@@ -209,12 +212,28 @@ struct EngineInfo {
     capabilities: Capabilities,
 }
 
+/// Statement under write switches, as the settings show it in the tooltip
+/// of each switch (`crates/dialects/write_kinds.yaml`).
+#[derive(Serialize, TS)]
+#[ts(export)]
+struct WriteKindStatement {
+    /// Statement (`COPY … FROM`).
+    statement: String,
+    /// Switches it needs, all of them.
+    kinds: Vec<WriteKind>,
+    /// Flavors that have it, in the order of `Flavor::ALL`.
+    flavors: Vec<Flavor>,
+    /// Is it named by the title of its switch already?
+    title: bool,
+}
+
 /// Builds the router of the API.
 pub(crate) fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/health", get(health))
         .route("/api/version", get(version))
         .route("/api/engines", get(engines))
+        .route("/api/write-kinds", get(write_kinds))
         .route(
             "/api/connections",
             get(list_connections).post(create_connection),
@@ -277,6 +296,25 @@ async fn engines() -> Json<Vec<EngineInfo>> {
                     .filter(|flavor| flavor.engine() == engine)
                     .collect(),
                 capabilities: drivers::of(engine).capabilities(),
+            })
+            .collect(),
+    )
+}
+
+/// `GET /api/write-kinds`: the statements of the catalog of the write
+/// switches, in its order.
+async fn write_kinds() -> Json<Vec<WriteKindStatement>> {
+    Json(
+        catalog()
+            .iter()
+            .map(|entry| WriteKindStatement {
+                statement: entry.statement.clone(),
+                kinds: entry.kinds.clone(),
+                flavors: Flavor::ALL
+                    .into_iter()
+                    .filter(|flavor| entry.dialects.contains(&flavor.dialect()))
+                    .collect(),
+                title: entry.title,
             })
             .collect(),
     )
@@ -883,6 +921,24 @@ mod tests {
         let kinds = body[2]["capabilities"]["write_kinds"].as_array().unwrap();
         assert!(kinds.contains(&serde_json::json!("attach")));
         assert!(!kinds.contains(&serde_json::json!("truncate_table")));
+    }
+
+    #[tokio::test]
+    async fn answers_the_statements_of_the_write_switches() {
+        let (status, body) = send(&test_app(), "GET", "/api/write-kinds", None).await;
+        assert_eq!(status, StatusCode::OK);
+        let tablespace = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["statement"] == "CREATE UNDO TABLESPACE")
+            .unwrap();
+        assert_eq!(
+            tablespace["kinds"],
+            serde_json::json!(["create_tablespace"])
+        );
+        assert_eq!(tablespace["flavors"], serde_json::json!(["mysql"]));
+        assert_eq!(tablespace["title"], false);
     }
 
     #[tokio::test]

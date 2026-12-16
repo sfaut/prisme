@@ -4,9 +4,9 @@ import { mount } from '@vue/test-utils'
 
 import PreferencesWrites from '../PreferencesWrites.vue'
 
-vi.mock('@/api/engines', async (original) => ({
-  ...(await original<typeof import('@/api/engines')>()),
-  fetchEngines: async () => [],
+vi.mock('@/api/writeKinds', async (original) => ({
+  ...(await original<typeof import('@/api/writeKinds')>()),
+  fetchWriteKindStatements: async () => [],
 }))
 
 /**

@@ -1,12 +1,17 @@
 /**
  * Kinds of write that the settings allow or not (`WriteKind`, classified by
  * the server in `crates/dialects/src/classify.rs`): their statement, for the
- * messages and the settings, and their groups in the settings.
+ * messages and the settings, their groups in the settings, and the tooltip
+ * of each switch, built from the catalog of the statements under the
+ * switches (`crates/dialects/write_kinds.yaml`, `GET /api/write-kinds`),
+ * whose queries the server checks against its classification.
  */
 
 import { FLAVORS } from './flavors'
 import type { Flavor } from './generated/Flavor'
 import type { WriteKind } from './generated/WriteKind'
+import type { WriteKindStatement } from './generated/WriteKindStatement'
+import { request } from './http'
 
 /**
  * Statement of each kind, as the messages and the settings show it.
@@ -72,73 +77,36 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
 export const READ_ONLY_KINDS: readonly WriteKind[] = ['attach']
 
 /**
- * Other statements that a kind allows, alone or with another kind.
+ * What the statements of a switch do not tell of it: its scope, its limits.
+ * The statements it covers come from the catalog (`writeKindTooltip`).
  */
-export const WRITE_KIND_NOTES: Partial<Record<WriteKind, string>> = {
-  insert:
-    'Tables temporaires comprises. Aussi COPY … FROM (DuckDB, PostgreSQL), LOAD DATA et LOAD XML (MySQL, MariaDB). Avec DELETE : REPLACE, INSERT OR REPLACE. Avec UPDATE : INSERT … ON DUPLICATE KEY UPDATE, INSERT … ON CONFLICT DO UPDATE, UPDATE … FOR PORTION OF (MariaDB).',
-  update:
-    'Sur une table ou plusieurs (jointure), tables temporaires comprises. Avec DELETE : UPDATE OR REPLACE.',
-  delete:
-    'Sur une table ou plusieurs (jointure), tables temporaires comprises. Aussi DELETE HISTORY (MariaDB). Avec INSERT : REPLACE, INSERT OR REPLACE, DELETE … FOR PORTION OF (MariaDB). Avec UPDATE : UPDATE OR REPLACE.',
+export const WRITE_KIND_REMARKS: Partial<Record<WriteKind, string>> = {
+  insert: 'Tables temporaires comprises',
+  update: 'Tables temporaires comprises',
+  delete: 'Tables temporaires comprises',
   truncate_table: 'Tables temporaires comprises',
   create_table:
-    'Aussi CREATE VIRTUAL TABLE (SQLite), CREATE SEQUENCE (MariaDB, PostgreSQL), CREATE SPATIAL REFERENCE SYSTEM et IMPORT TABLE (MySQL), CREATE TABLE … AS, SELECT … INTO, les tables étrangères, IMPORT FOREIGN SCHEMA, les types, domaines, collations, conversions et objets de la recherche plein texte (PostgreSQL), qui suivent les interrupteurs des tables pour leur modification et leur suppression',
-  alter_table:
-    'Aussi CREATE INDEX et DROP INDEX, ALTER SEQUENCE (MariaDB, PostgreSQL), les colonnes, contraintes, statistiques étendues et politiques (PostgreSQL)',
-  drop_table: 'Aussi DROP SEQUENCE (MariaDB, PostgreSQL) et DROP SPATIAL REFERENCE SYSTEM (MySQL)',
-  create_function:
-    'Aussi ALTER FUNCTION, les agrégats, opérateurs, conversions de type et transformations (PostgreSQL), et avec CREATE PROCEDURE : CREATE PACKAGE (MariaDB), ALTER ROUTINE (PostgreSQL)',
-  create_procedure:
-    'Aussi ALTER PROCEDURE, et avec CREATE FUNCTION : CREATE PACKAGE (MariaDB), ALTER ROUTINE (PostgreSQL)',
-  drop_function:
-    'Aussi les agrégats, opérateurs, conversions de type et transformations (PostgreSQL). Avec DROP PROCEDURE : DROP PACKAGE (MariaDB), DROP ROUTINE (PostgreSQL)',
+    'Les séquences, types, domaines, collations, conversions et objets de la recherche plein texte suivent les interrupteurs des tables, pour leur modification et leur suppression aussi',
   create_temporary_table:
     'Prisme suit les tables temporaires créées par la session, et celles du schéma temp de SQLite : les changements qui ne portent que sur elles relèvent de ce groupe, leurs données du groupe Données',
-  alter_temporary_table: 'Aussi CREATE INDEX et DROP INDEX',
-  drop_temporary_table: 'Aussi DROP TABLE, quand toutes les tables nommées sont temporaires',
-  create_view: 'Aussi ALTER VIEW, et les vues matérialisées (PostgreSQL)',
-  drop_view: 'Aussi DROP MATERIALIZED VIEW (PostgreSQL)',
-  call: 'Une procédure (MySQL, MariaDB, PostgreSQL), une fonction de table (DuckDB) ou un bloc DO (PostgreSQL), qui peut tout faire',
-  create_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
-  alter_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
-  drop_trigger: "Aussi les déclencheurs d'événement et les règles (PostgreSQL)",
-  create_schema:
-    'Aussi CREATE DATABASE (MySQL, MariaDB, dont les bases sont les schémas, et PostgreSQL)',
-  alter_schema:
-    'Aussi ALTER DATABASE (MySQL, MariaDB, PostgreSQL) et COMMENT ON SCHEMA (DuckDB, PostgreSQL)',
-  drop_schema:
-    'Aussi DROP DATABASE (MySQL, MariaDB, PostgreSQL). Supprime aussi tout ce que le schéma contient.',
-  create_role: 'Aussi CREATE GROUP (PostgreSQL)',
-  alter_role:
-    'Aussi RENAME USER, SET PASSWORD, SET DEFAULT ROLE (MySQL, MariaDB) et ALTER GROUP (PostgreSQL)',
-  grant:
-    "Aussi ALTER DEFAULT PRIVILEGES, REASSIGN OWNED et le propriétaire d'un grand objet (PostgreSQL). Avec les DROP de chaque objet : DROP OWNED.",
-  drop_role: 'Aussi DROP GROUP (PostgreSQL)',
-  create_server:
-    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
-  alter_server:
-    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
-  drop_server:
-    "Aussi les wrappers de données étrangères et les correspondances d'utilisateurs (PostgreSQL)",
-  server_settings:
-    "Réglages du serveur, pour toutes ses sessions : SET GLOBAL, SET PERSIST, RESET PERSIST (MySQL, MariaDB), SET GLOBAL et RESET GLOBAL de l'instance (DuckDB), ALTER SYSTEM (PostgreSQL)",
+  drop_temporary_table: 'DROP TABLE quand toutes les tables nommées sont temporaires',
+  call: 'Une procédure, ou une fonction de table (DuckDB), qui peut tout faire',
+  create_schema: 'Les bases de MySQL et MariaDB sont leurs schémas',
+  drop_schema: 'Supprime aussi tout ce que le schéma contient',
+  grant: 'DROP OWNED (PostgreSQL) demande aussi le DROP de chaque sorte d’objet',
+  server_settings: 'Réglages du serveur, pour toutes ses sessions',
   attach:
-    'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste. Aussi USE et CONNECT (DuckDB).',
-  maintenance:
-    'Aussi ANALYZE, OPTIMIZE, REPAIR et CHECK TABLE, FLUSH, CACHE INDEX, LOAD INDEX (MySQL, MariaDB), CLUSTER, REPACK et REFRESH MATERIALIZED VIEW (PostgreSQL), et les pragmas qui écrivent dans le fichier : optimize, wal_checkpoint, incremental_vacuum (SQLite), force_checkpoint (DuckDB), et les fonctions checkpoint et force_checkpoint. VACUUM INTO reste refusé.',
+    'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste.',
+  maintenance: 'VACUUM INTO reste refusé',
   file_write:
-    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB : SELECT … INTO OUTFILE, INTO DUMPFILE), et CLONE LOCAL DATA DIRECTORY (MySQL) ; COPY … TO un fichier du serveur (PostgreSQL), COPY … TO STDOUT et TO PROGRAM restant refusés',
+    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB) ; COPY … TO STDOUT et TO PROGRAM restent refusés (PostgreSQL)',
   extensions:
-    "Les plugins et composants : INSTALL PLUGIN, INSTALL COMPONENT, CREATE FUNCTION … SONAME (MySQL, MariaDB). CREATE, ALTER et DROP EXTENSION, les langages procéduraux, les méthodes d'accès et LOAD (PostgreSQL). Pour DuckDB, depuis le dépôt officiel core. Aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
+    "Pour DuckDB, depuis le dépôt officiel core ; aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
   persistent_secrets:
     'Secrets gardés en clair par DuckDB dans le dossier de données. Les secrets temporaires restent libres.',
   security_settings:
     'Accès externe, dossiers autorisés, extensions, secrets, journaux, proxy. SET GLOBAL reste refusé.',
-  sessions:
-    'Requêtes et sessions du serveur arrêtées : KILL, KILL QUERY, KILL USER (MySQL, MariaDB)',
-  server_control:
-    'Aussi ALTER INSTANCE, CLONE INSTANCE, LOCK INSTANCE FOR BACKUP (MySQL), BACKUP STAGE et BACKUP LOCK (MariaDB)',
+  sessions: 'Requêtes et sessions du serveur arrêtées',
 }
 
 /**
@@ -299,6 +267,25 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
 ]
 
 /**
+ * Statements of the catalog read, kept for the page: they change only with
+ * the executable. A failed reading is forgotten, to be tried again.
+ */
+let read: Promise<WriteKindStatement[]> | null = null
+
+/**
+ * Reads the statements under the write switches, once for the page.
+ */
+export async function fetchWriteKindStatements(): Promise<WriteKindStatement[]> {
+  read ??= request<WriteKindStatement[]>('GET', '/api/write-kinds', undefined, {
+    sync: false,
+  }).catch((failure: unknown) => {
+    read = null
+    throw failure
+  })
+  return read
+}
+
+/**
  * Names of flavors as a French list: `MySQL`, `MySQL et MariaDB`,
  * `MySQL, MariaDB et SQLite`.
  *
@@ -311,23 +298,85 @@ function flavorList(flavors: Flavor[]): string {
 }
 
 /**
- * Tooltip of a kind in the settings: its statement, then what else it allows
- * and the engines it concerns.
+ * Flavors of statements, in the order of `FLAVORS`, each once.
+ *
+ * @param statements Statements of the catalog.
+ */
+function flavorsOf(statements: WriteKindStatement[]): Flavor[] {
+  const flavors = new Set(statements.flatMap((statement) => statement.flavors))
+  return (Object.keys(FLAVORS) as Flavor[]).filter((flavor) => flavors.has(flavor))
+}
+
+/**
+ * Statements as a list: each one once, followed by its engines when they
+ * are not all those of the switch (`COPY … FROM (PostgreSQL, DuckDB)`).
+ *
+ * @param statements Statements of the catalog, of one switch.
+ * @param all Flavors of the switch.
+ */
+function statementList(statements: WriteKindStatement[], all: Flavor[]): string {
+  const names = [...new Set(statements.map((statement) => statement.statement))]
+  return names
+    .map((name) => {
+      const flavors = flavorsOf(statements.filter((statement) => statement.statement === name))
+      return flavors.length === all.length
+        ? name
+        : `${name} (${flavors.map((flavor) => FLAVORS[flavor].name).join(', ')})`
+    })
+    .join(', ')
+}
+
+/**
+ * Other switches a statement needs beside `kind`, by their statements:
+ * `DELETE`, `CREATE FUNCTION et CREATE PROCEDURE`.
+ *
+ * @param statement Statement of the catalog.
+ * @param kind Kind of write the tooltip is of.
+ */
+function companions(statement: WriteKindStatement, kind: WriteKind): string {
+  return statement.kinds
+    .filter((other) => other !== kind)
+    .map((other) => WRITE_KIND_STATEMENTS[other])
+    .join(' et ')
+}
+
+/**
+ * Tooltip of a kind in the settings: its statement as title; as
+ * description, its remark, the other statements it covers alone, those it
+ * covers with other switches, then the engines it concerns, each on its
+ * line.
  *
  * @param kind Kind of write.
- * @param flavors
- *     Flavors whose engine knows the kind (`flavorsOfWriteKind`); `null`
- *     while unknown.
- * @returns
- *     The statement as title; its note, then the engines it concerns, each
- *     on its line, as description.
+ * @param catalog
+ *     Statements of the catalog (`fetchWriteKindStatements`); `null` while
+ *     unknown: the tooltip then gives the remark alone.
  */
 export function writeKindTooltip(
   kind: WriteKind,
-  flavors: Flavor[] | null = null,
+  catalog: WriteKindStatement[] | null = null,
 ): { title: string; description?: string } {
-  const engines = flavors === null || flavors.length === 0 ? null : `Pour ${flavorList(flavors)}`
-  const lines = [WRITE_KIND_NOTES[kind], engines].filter((line) => line != null)
+  const lines: string[] = []
+  const remark = WRITE_KIND_REMARKS[kind]
+  if (remark !== undefined) {
+    lines.push(remark)
+  }
+  const statements = (catalog ?? []).filter((statement) => statement.kinds.includes(kind))
+  const all = flavorsOf(statements)
+  const alone = statements.filter((statement) => statement.kinds.length === 1 && !statement.title)
+  if (alone.length > 0) {
+    lines.push(`Aussi : ${statementList(alone, all)}`)
+  }
+  const shared = new Map<string, WriteKindStatement[]>()
+  for (const statement of statements.filter((each) => each.kinds.length > 1)) {
+    const key = companions(statement, kind)
+    shared.set(key, [...(shared.get(key) ?? []), statement])
+  }
+  for (const [other, group] of shared) {
+    lines.push(`Avec ${other} : ${statementList(group, all)}`)
+  }
+  if (all.length > 0) {
+    lines.push(`Pour ${flavorList(all)}`)
+  }
   return {
     title: WRITE_KIND_STATEMENTS[kind],
     description: lines.length === 0 ? undefined : lines.join('\n'),
