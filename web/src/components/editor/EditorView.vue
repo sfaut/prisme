@@ -101,7 +101,7 @@ import {
 } from '@/api/querySession/state'
 import { useQuerySession } from '@/api/querySession'
 import { innerLevel } from '@/api/namespaceLevels'
-import { useCatalogStore } from '@/stores/catalog'
+import { sameNamespace, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -551,15 +551,54 @@ function runWhenReady(cursor?: number): void {
 }
 
 /**
- * Shows the content of a table as soon as the session is ready. The names
- * are quoted according to the session's `ANSI_QUOTES` mode, known only once
- * it is ready.
+ * Acts on an object of the navigator as soon as the session is ready, in
+ * its database. An engine that binds its database to its connection
+ * (PostgreSQL, `Capabilities::reopened_levels`) reads no object of another
+ * database: the session first makes the database of the object its current
+ * one, as "Utiliser cette base" does, and the statements name the object
+ * without its database. A change the session refuses (open transaction)
+ * does nothing more, its error shown.
+ *
+ * @param namespace Path of the object's namespace.
+ * @param action
+ *     What to do once the session is in its database, given the path that
+ *     names the object from there.
+ */
+function whenReadyIn(namespace: Namespace, action: (path: Namespace) => void): void {
+  whenReady(() => {
+    const levels = catalog.catalogOf(props.connection.id)?.source?.capabilities.reopened_levels ?? 0
+    const outer = namespace.slice(0, levels)
+    const inner = namespace.slice(levels)
+    if (sameNamespace(state.namespace.slice(0, levels), outer)) {
+      action(inner)
+      return
+    }
+    state.error = null
+    const stop = watch(
+      () => [state.namespace, state.error, state.status] as const,
+      ([current, error, status]) => {
+        if (sameNamespace(current.slice(0, levels), outer)) {
+          stop()
+          action(inner)
+        } else if (error !== null || status === 'closed') {
+          stop()
+        }
+      },
+    )
+    session.changeNamespace(outer)
+  })
+}
+
+/**
+ * Shows the content of a table as soon as the session is ready, in its
+ * database (`whenReadyIn`). The names are quoted according to the session's
+ * `ANSI_QUOTES` mode, known only once it is ready.
  *
  * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  */
 function showTableWhenReady(namespace: Namespace, table: string): void {
-  whenReady(() => void showTable(namespace, table))
+  whenReadyIn(namespace, (path) => void showTable(path, table))
 }
 
 /**
@@ -648,15 +687,15 @@ function showFile(file: NavigatorFile): Promise<void> {
 }
 
 /**
- * Writes the operations on an index as soon as the session is ready: its
- * server gives their syntax.
+ * Writes the operations on an index as soon as the session is ready, in its
+ * database (`whenReadyIn`): its server gives their syntax.
  *
  * @param namespace Path of the table's namespace.
  * @param table Name of the table.
  * @param index Name of the index.
  */
 function writeIndexOperationsWhenReady(namespace: Namespace, table: string, index: string): void {
-  whenReady(() => void writeIndexOperations(namespace, table, index))
+  whenReadyIn(namespace, (path) => void writeIndexOperations(path, table, index))
 }
 
 /**

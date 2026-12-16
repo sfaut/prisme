@@ -159,7 +159,7 @@ export function levelKey(namespace: Namespace): string {
  * @param a First path.
  * @param b Second path.
  */
-function sameNamespace(a: Namespace, b: Namespace): boolean {
+export function sameNamespace(a: Namespace, b: Namespace): boolean {
   return a.length === b.length && a.every((name, index) => name === b[index])
 }
 
