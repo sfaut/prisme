@@ -181,7 +181,6 @@ Rules:
 | `FastForward` | Run all the queries ("Exécuter tout") | editor's buttons |
 | `Square` | Stop the running queries (the run button, while they run); stop the query of a result tab | editor's buttons; result tab, while its query can be stopped (`ResultTab`) |
 | `WandSparkles` | Rewrite as "beautiful SQL" ("Enjoliver") | editor's buttons |
-| `RefreshCw` / `RefreshCwOff` | Run the result's query again / stop that refresh | bar of the result tabs (`ResultTabActions`) |
 | `Funnel` | Show / hide the filter of a list; in the data explorer, keep only the search results | bar of the result tabs (`ResultTabActions`), console's header, data explorer's search |
 | `Search` | Mark of a search or filter field; open the search | result's filter field (`ResultFilter`); data explorer; filter of the connections manager |
 | `ChevronUp` / `ChevronDown` | Previous / next search result | data explorer |
@@ -1270,7 +1269,7 @@ A message of the client holds 64 MB at most (`query_session::MESSAGE_MAX_BYTES`)
 
 Prisme answers `{"type":"ready",...}` once connected to the target server. Then each line typed is a JSON message:
 
-- `run` runs `sql`, one or more queries. With `cursor` (a position in the text), only the query under the cursor runs. Without it, the queries touched by the passages of `selection` (`start` and `end` positions, `end` excluded) run in parallel; without either, all of them. With `exact` set to `true`, only the selected text runs: of each query the passages touch, the part inside them; without a selection, nothing runs. `row_limit` overrides the default limit for this run. In the session of an editor, `tab` refreshes a saved result tab: `sql` is its query, run alone, and the tab is kept; only a complete result replaces the saved one.
+- `run` runs `sql`, one or more queries. With `cursor` (a position in the text), only the query under the cursor runs. Without it, the queries touched by the passages of `selection` (`start` and `end` positions, `end` excluded) run in parallel; without either, all of them. With `exact` set to `true`, only the selected text runs: of each query the passages touch, the part inside them; without a selection, nothing runs. `row_limit` overrides the default limit for this run.
 - `cancel` stops every running query; `cancel_query` stops one, given its number in the batch.
 
 ```

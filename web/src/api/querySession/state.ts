@@ -211,13 +211,13 @@ export interface QueryTab {
   batch: number
   /**
    * Number of the query in the batch that runs it, repeated by the server's
-   * messages (0 for a refresh).
+   * messages.
    */
   query: number
   /**
    * Number of the tab in its default label ("Résultat No 3"), from 1, given
    * by the server when the batch creates the tab: the largest number among
-   * the tabs open before, plus 1. A refresh keeps it.
+   * the tabs open before, plus 1.
    */
   number: number
   /**
@@ -288,11 +288,6 @@ export interface QueryTab {
    */
   name: string | null
   /**
-   * State of the tab before its refresh, while the refresh runs: given back
-   * if it fails or is stopped. `null` outside a refresh.
-   */
-  previous: PreviousRun | null
-  /**
    * User filter of the tab's grid, replaced as a whole on each change.
    */
   filter: UserFilter
@@ -320,34 +315,6 @@ export interface QueryTab {
    * wait for them.
    */
   awaitedRows: number | null
-}
-
-/**
- * State of a tab's run: what a refresh replaces.
- */
-export type TabRun = Pick<
-  QueryTab,
-  | 'result'
-  | 'error'
-  | 'errorAt'
-  | 'done'
-  | 'interrupted'
-  | 'startedAt'
-  | 'engineProgress'
-  | 'columnsAt'
-  | 'endedAt'
-  | 'bytes'
->
-
-/**
- * State of a tab before its refresh.
- */
-export interface PreviousRun extends TabRun {
-  /**
-   * Has the user stopped the refresh? Its failure then leaves the tab
-   * exactly as it was, without an error.
-   */
-  stopped: boolean
 }
 
 /**
@@ -408,11 +375,6 @@ export interface SessionState {
    */
   loading: boolean
   /**
-   * Ids of the tabs whose refresh waits for the end of the running batch, in
-   * the order they were asked for.
-   */
-  refreshQueue: number[]
-  /**
    * Did a schema statement (`CREATE`, `ALTER`, `DROP`, `RENAME`...) succeed
    * since the object navigator last read the catalog? `schemaChangeSettled`
    * tells when to read it again.
@@ -468,7 +430,6 @@ export function initialState(): SessionState {
     nextTabId: 1,
     error: null,
     loading: false,
-    refreshQueue: [],
     schemaChanged: false,
   }
 }

@@ -2,14 +2,14 @@
  * Changes of the state of a query session: by each message of the server
  * (`applyMessage`), the further results of a statement in tabs of their
  * own and the tabs of a session taken back where it stands included
- * (`resumedTab`), and by the actions of the user (a batch, a
- * refresh, a tab closed). It depends neither on Vue nor on the WebSocket.
+ * (`resumedTab`), and by the actions of the user (a batch, a tab
+ * closed). It depends neither on Vue nor on the WebSocket.
  */
 
 import type { BatchQuery } from '../generated/BatchQuery'
 import type { ResumedQuery } from '../generated/ResumedQuery'
 import type { ErrorDetail } from '../generated/ErrorDetail'
-import { type Message, describe } from '../messages'
+import { describe } from '../messages'
 import { savedTab } from './saved'
 import {
   type Cell,
@@ -19,7 +19,6 @@ import {
   type QueryTab,
   type SessionMessage,
   type SessionState,
-  type TabRun,
   savedGrid,
 } from './state'
 
@@ -56,7 +55,6 @@ function newTab(
     bytes: 0,
     pinned: false,
     name: null,
-    previous: null,
     ...savedGrid(query.grid),
     pivot: query.pivot ?? NO_PIVOT,
     awaitedRows: null,
@@ -96,19 +94,14 @@ export function applyMessage(
       state.namespace = message.namespace
       state.transaction = message.transaction
       break
-    case 'batch': {
-      // A refreshed tab is already in the batch.
-      const fresh = message.queries.filter((query) => !tabOf(state, query.query))
-      if (fresh.length > 0) {
-        // The tabs of the previous batches leave with the arrival of the new
-        // ones, except the pinned ones and those of this batch (refreshed).
-        state.tabs = [
-          ...state.tabs.filter((tab) => tab.pinned || tab.batch === state.batch),
-          ...fresh.map((query) => newTab(state, query)),
-        ]
-      }
+    case 'batch':
+      // The tabs of the previous batches leave with the arrival of the new
+      // ones, except the pinned ones.
+      state.tabs = [
+        ...state.tabs.filter((tab) => tab.pinned),
+        ...message.queries.map((query) => newTab(state, query)),
+      ]
       break
-    }
     case 'next_result': {
       // A further result of a statement: a tab of its own, after the others.
       const statement = tabOf(state, message.statement)
@@ -176,7 +169,6 @@ export function applyMessage(
       if (tab) {
         tab.done = true
         tab.endedAt = now
-        tab.previous = null
         if (tab.result) {
           tab.result.truncated = message.truncated
           tab.result.verb = message.verb
@@ -195,9 +187,7 @@ export function applyMessage(
         const tab = tabOf(state, message.query)
         const text = describe(message.detail, tab?.sql)
         const at = errorPosition(message.detail)
-        if (tab?.previous) {
-          endRefresh(tab, text, at)
-        } else if (tab) {
+        if (tab) {
           tab.error = text
           tab.errorAt = at
           tab.done = true
@@ -207,12 +197,6 @@ export function applyMessage(
         break
       }
       state.error = describe(message.detail)
-      // The session refused the request: a refresh in it did not run.
-      for (const tab of state.tabs) {
-        if (tab.batch === state.batch) {
-          endRefresh(tab, null)
-        }
-      }
       // Before `ready`, the error is that of the connection to the target
       // server: the server then closes the session.
       state.status = state.status === 'connecting' ? 'closed' : 'ready'
@@ -307,54 +291,6 @@ function resumeBatch(
 }
 
 /**
- * Ends a failed refresh: the tab gets back its state from before the refresh,
- * with the error above its result, unless the user stopped it. Without effect
- * outside a refresh.
- *
- * @param tab Refreshed tab.
- * @param error Failure message, `null` for none.
- * @param errorAt Character of the query where the engine places the error.
- */
-export function endRefresh(
-  tab: QueryTab,
-  error: Message | null,
-  errorAt: number | null = null,
-): void {
-  if (tab.previous === null) {
-    return
-  }
-  const { stopped, ...run } = tab.previous
-  Object.assign(tab, run)
-  if (!stopped && error !== null) {
-    tab.error = error
-    tab.errorAt = errorAt
-  }
-  tab.previous = null
-}
-
-/**
- * State of a tab's run, to keep before its refresh.
- *
- * @param tab Tab of the query.
- */
-export function runOf(tab: QueryTab): TabRun {
-  const { result, error, errorAt, done, interrupted } = tab
-  const { startedAt, engineProgress, columnsAt, endedAt, bytes } = tab
-  return {
-    result,
-    error,
-    errorAt,
-    done,
-    interrupted,
-    startedAt,
-    engineProgress,
-    columnsAt,
-    endedAt,
-    bytes,
-  }
-}
-
-/**
  * Tab of the query number `query` of the current batch.
  *
  * @param state State of the session.
@@ -379,35 +315,6 @@ export function startBatch(state: SessionState): void {
 }
 
 /**
- * Records the start of a tab's refresh in the state: a batch of its own, in
- * which the tab, kept, runs its query again. Its current state is kept until
- * the refresh succeeds.
- *
- * @param state State of the session.
- * @param tab Refreshed tab.
- */
-export function startRefresh(state: SessionState, tab: QueryTab): void {
-  state.status = 'running'
-  state.batch++
-  state.error = null
-  tab.previous = { ...(tab.previous ?? runOf(tab)), stopped: false }
-  Object.assign(tab, {
-    batch: state.batch,
-    query: 0,
-    result: null,
-    error: null,
-    errorAt: null,
-    done: false,
-    interrupted: false,
-    startedAt: null,
-    engineProgress: null,
-    columnsAt: null,
-    endedAt: null,
-    bytes: 0,
-  })
-}
-
-/**
  * Character of its query where the engine places an error, counted from 1;
  * `null` when the engine gives none.
  *
@@ -420,7 +327,7 @@ function errorPosition(detail: ErrorDetail): number | null {
 }
 
 /**
- * Removes a tab from the state, and from the refresh queue.
+ * Removes a tab from the state.
  *
  * @param state State of the session.
  * @param id Id of the tab.
@@ -429,7 +336,6 @@ function errorPosition(detail: ErrorDetail): number | null {
 export function removeTab(state: SessionState, id: number): QueryTab | undefined {
   const tab = state.tabs.find((item) => item.id === id)
   state.tabs = state.tabs.filter((item) => item.id !== id)
-  state.refreshQueue = state.refreshQueue.filter((item) => item !== id)
   return tab
 }
 
@@ -439,8 +345,7 @@ export function removeTab(state: SessionState, id: number): QueryTab | undefined
  * starting with the rows received so far (`resumed_rows`); an ended query
  * waits for them before counting as ended. For an unfinished query, its
  * start and the reception of its columns are placed from the elapsed time
- * measured by the server. A refresh keeps the state of the tab already shown,
- * until it succeeds.
+ * measured by the server.
  *
  * @param query Resumed query.
  * @param batch Number of the current batch.
@@ -481,17 +386,7 @@ export function resumedTab(
     tab.startedAt = since(query.started_us_ago)
     tab.columnsAt = since(query.columns_us_ago)
   }
-  if (query.refresh && existing) {
-    tab.previous = existing.previous ?? { ...runOf(existing), stopped: false }
-    if (tab.done) {
-      if (tab.error === null) {
-        tab.previous = null
-      } else {
-        endRefresh(tab, tab.error)
-      }
-    }
-  }
-  if (tab.done && tab.previous === null && tab.result !== null && query.resumed_rows > 0) {
+  if (tab.done && tab.result !== null && query.resumed_rows > 0) {
     tab.done = false
     tab.awaitedRows = query.resumed_rows
   }

@@ -1,10 +1,10 @@
 /**
  * What a tab and a batch show of their state: their progress, their
  * durations, the stage they are at, the result shown, and whether they can be
- * stopped or refreshed.
+ * stopped.
  */
 
-import { type QueryResult, type QueryTab, type SessionState } from './state'
+import { type QueryTab, type SessionState } from './state'
 import { mostAdvanced, shareOf } from '@/utils/progress'
 
 /**
@@ -206,50 +206,12 @@ export function batchProgress(
 }
 
 /**
- * Refresh of a tab, for its button:
- *
- * - `running`: the refresh runs, it can be stopped;
- * - `queued`: it waits for the end of the running batch, it can be cancelled;
- * - `idle`: the tab can be refreshed;
- * - `unavailable`: no refresh (query still running, session opening).
- *
- * A tab of a closed session can be refreshed: the refresh reopens it.
- */
-export type RefreshState = 'running' | 'queued' | 'idle' | 'unavailable'
-
-/**
- * Refresh state of a tab.
- *
- * @param state State of the session.
- * @param tab Tab of the query.
- */
-export function refreshState(state: SessionState, tab: QueryTab): RefreshState {
-  if (tab.previous !== null) {
-    return 'running'
-  }
-  if (state.refreshQueue.includes(tab.id)) {
-    return 'queued'
-  }
-  return state.status !== 'connecting' && tab.done ? 'idle' : 'unavailable'
-}
-
-/**
- * Result shown by a tab: that of its query, or, during a refresh, the
- * previous one until the new columns arrive.
- *
- * @param tab Tab of the query.
- */
-export function shownResult(tab: QueryTab): QueryResult | null {
-  return tab.result ?? tab.previous?.result ?? null
-}
-
-/**
  * Does a tab show a grid, that is a result with columns?
  *
  * @param tab Tab of the query.
  */
 export function showsGrid(tab: QueryTab): boolean {
-  return (shownResult(tab)?.columns.length ?? 0) > 0
+  return (tab.result?.columns.length ?? 0) > 0
 }
 
 /**
