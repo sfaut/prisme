@@ -1,13 +1,17 @@
 <!--
-  Data explorer: panel on the right of the screen that shows the JSON or XML
-  values selected in the result grid of its editor (`explorer` store), in a
-  read-only CodeMirror editor.
+  Data explorer: panel on the right of the screen that shows the values
+  selected in the result grid of its editor (`explorer` store): those of a
+  JSON or XML column in a read-only CodeMirror editor, the others as text
+  (`ExplorerRecords.vue`).
 
-  - Values: one cell, cells of a column, a range or several ranges of one
-    column. A single value shows alone; several are gathered into one
-    document, `[…]` for JSON, `<data>…</data>` for XML (`dataFormat.ts`).
-    A selection over several columns, or a column that holds neither JSON
-    nor XML, shows a message instead.
+  - JSON or XML values: one cell, cells of a column, a range or several
+    ranges of one column. A single value shows alone; several are gathered
+    into one document, `[…]` for JSON, `<data>…</data>` for XML
+    (`dataFormat.ts`).
+  - Other values (a selection over several columns, or a column that holds
+    neither JSON nor XML): each row under its number, one paragraph per
+    cell under the name of its column; the copy button gives this text,
+    each row under a separator that names it (`dataRecords.ts`).
   - Reading: indented with four spaces, highlighted, everything unfolded at
     first. Each node folds by its arrow in the gutter; the buttons fold or
     unfold everything, or the level of the cursor (`dataFolding.ts`).
@@ -19,8 +23,9 @@
     shows only them, the current one highlighted. In both modes, Enter and
     Shift+Enter go from one result to the next. While the expression is invalid, the previous
     results stay.
-  - Copy: the text is that of the document shown, without the folding
-    marks: Ctrl+A then Ctrl+C, or the copy button, give valid JSON or XML.
+  - Copy: for JSON or XML, the text is that of the document shown, without
+    the folding marks: Ctrl+A then Ctrl+C, or the copy button, give valid
+    JSON or XML.
   - Each editor has its own explorer, in its tab, which follows the
     selection of the editor's grid on screen and keeps its own search;
     its layout (open or closed, its width) is kept for the editor.
@@ -56,8 +61,10 @@ import {
 
 import { useExplorerStore } from '@/stores/explorer'
 
+import ExplorerRecords from './ExplorerRecords.vue'
 import { dataDocument } from './dataFormat'
 import { cursorLevel, foldableNodes, foldingEffects } from './dataFolding'
+import { recordsText } from './dataRecords'
 import { type MatchHighlight, matchHighlight, revealEffects, setMatches } from './dataMatches'
 import { type SearchRange, type SearchResult, searchData } from './dataSearch'
 import { editorTheme } from '@/components/editor/editorTheme'
@@ -111,6 +118,14 @@ const formatted = computed(() => {
 })
 
 /**
+ * Selected rows shown as text, `null` for JSON or XML values.
+ */
+const records = computed(() => {
+  const content = explorer.contentOf(props.editorId)
+  return content.state === 'records' ? content.records : null
+})
+
+/**
  * Text of the editor, `null` when a message replaces it.
  */
 const text = computed(() =>
@@ -124,26 +139,40 @@ const message = computed(() => {
   const content = explorer.contentOf(props.editorId)
   switch (content.state) {
     case 'none':
-      return 'Sélectionnez des valeurs JSON ou XML d’une colonne de la grille.'
-    case 'several':
-      return 'La sélection couvre plusieurs colonnes : sélectionnez des valeurs d’une seule colonne.'
-    case 'scalar':
-      return `La colonne « ${content.column} » ne contient ni JSON ni XML.`
+      return 'Sélectionnez des valeurs dans la grille.'
+    case 'records':
+      return ''
     default:
       return formatted.value !== null && 'message' in formatted.value ? formatted.value.message : ''
   }
 })
 
 /**
- * Column and number of the shown values, under the title.
+ * Number of a thing, with its name in the singular or the plural.
+ *
+ * @param count Number.
+ * @param one Name in the singular.
+ * @param many Name in the plural.
+ */
+function counted(count: number, one: string, many: string): string {
+  return `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`
+}
+
+/**
+ * What the shown values are, under the title: the column, the format and
+ * the number of JSON or XML values; the number of rows and columns of the
+ * others.
  */
 const subtitle = computed(() => {
   const content = explorer.contentOf(props.editorId)
-  if (content.state !== 'values') {
-    return ''
+  switch (content.state) {
+    case 'values':
+      return `${content.column} · ${content.kind.toUpperCase()} · ${counted(content.cells.length, 'valeur', 'valeurs')}`
+    case 'records':
+      return `${counted(content.records.length, 'ligne', 'lignes')} · ${counted(content.columns, 'colonne', 'colonnes')}`
+    default:
+      return ''
   }
-  const count = content.cells.length
-  return `${content.column} · ${content.kind.toUpperCase()} · ${count.toLocaleString('fr-FR')} ${count > 1 ? 'valeurs' : 'valeur'}`
 })
 
 /**
@@ -362,15 +391,17 @@ function applyFolding(fold: boolean, level: 'cursor' | 'all'): void {
 }
 
 /**
- * Copies the whole document shown, without the folding marks.
+ * Copies the whole document shown, without the folding marks, or the text
+ * of the selected rows.
  */
 async function copy(): Promise<void> {
-  if (shown.value === null) {
+  const copied = records.value !== null ? recordsText(records.value) : shown.value
+  if (copied === null) {
     return
   }
   try {
-    await navigator.clipboard.writeText(shown.value)
-    notify('Document copié.')
+    await navigator.clipboard.writeText(copied)
+    notify(records.value !== null ? 'Valeurs copiées.' : 'Document copié.')
   } catch {
     notify('Copie refusée par le navigateur.', 'error')
   }
@@ -457,83 +488,96 @@ watch(
         }}</span>
       </template>
       <template #actions>
+        <template v-if="records === null">
+          <ui-button
+            :icon="ChevronsDownUp"
+            variant="ghost"
+            small
+            aria-label="Tout replier"
+            v-tooltip="'Tout replier'"
+            :disabled="text === null"
+            @click="applyFolding(true, 'all')"
+          />
+          <ui-button
+            :icon="ChevronsUpDown"
+            variant="ghost"
+            small
+            aria-label="Tout déplier"
+            v-tooltip="'Tout déplier'"
+            :disabled="text === null"
+            @click="applyFolding(false, 'all')"
+          />
+          <ui-button
+            :icon="FoldVertical"
+            variant="ghost"
+            small
+            aria-label="Replier le niveau du curseur"
+            v-tooltip="{
+              title: 'Replier le niveau du curseur',
+              description: 'Tous les nœuds de même profondeur',
+            }"
+            :disabled="text === null || !levelFoldable"
+            @click="applyFolding(true, 'cursor')"
+          />
+          <ui-button
+            :icon="UnfoldVertical"
+            variant="ghost"
+            small
+            aria-label="Déplier le niveau du curseur"
+            v-tooltip="{
+              title: 'Déplier le niveau du curseur',
+              description: 'Tous les nœuds de même profondeur',
+            }"
+            :disabled="text === null || !levelFoldable"
+            @click="applyFolding(false, 'cursor')"
+          />
+          <ui-button
+            :icon="Search"
+            variant="ghost"
+            :tone="searchOpen ? 'primary' : 'neutral'"
+            small
+            :aria-pressed="searchOpen"
+            aria-label="Rechercher"
+            v-tooltip="{
+              title: 'Rechercher',
+              description: 'JSONPath pour le JSON, XPath pour le XML',
+            }"
+            :disabled="text === null"
+            @click="toggleSearch"
+          />
+          <ui-button
+            :icon="TextWrap"
+            variant="ghost"
+            :tone="explorer.wrap ? 'primary' : 'neutral'"
+            small
+            :aria-pressed="explorer.wrap"
+            aria-label="Retour à la ligne"
+            v-tooltip="{
+              title: 'Couper les lignes longues',
+              description: 'À la largeur du panneau',
+            }"
+            :disabled="text === null"
+            @click="explorer.wrap = !explorer.wrap"
+          />
+          <ui-button
+            :icon="Copy"
+            variant="ghost"
+            small
+            aria-label="Copier le document"
+            v-tooltip="{
+              title: 'Copier le document affiché',
+              description: 'JSON ou XML valide, sans les replis',
+            }"
+            :disabled="text === null"
+            @click="copy"
+          />
+        </template>
         <ui-button
-          :icon="ChevronsDownUp"
-          variant="ghost"
-          small
-          aria-label="Tout replier"
-          v-tooltip="'Tout replier'"
-          :disabled="text === null"
-          @click="applyFolding(true, 'all')"
-        />
-        <ui-button
-          :icon="ChevronsUpDown"
-          variant="ghost"
-          small
-          aria-label="Tout déplier"
-          v-tooltip="'Tout déplier'"
-          :disabled="text === null"
-          @click="applyFolding(false, 'all')"
-        />
-        <ui-button
-          :icon="FoldVertical"
-          variant="ghost"
-          small
-          aria-label="Replier le niveau du curseur"
-          v-tooltip="{
-            title: 'Replier le niveau du curseur',
-            description: 'Tous les nœuds de même profondeur',
-          }"
-          :disabled="text === null || !levelFoldable"
-          @click="applyFolding(true, 'cursor')"
-        />
-        <ui-button
-          :icon="UnfoldVertical"
-          variant="ghost"
-          small
-          aria-label="Déplier le niveau du curseur"
-          v-tooltip="{
-            title: 'Déplier le niveau du curseur',
-            description: 'Tous les nœuds de même profondeur',
-          }"
-          :disabled="text === null || !levelFoldable"
-          @click="applyFolding(false, 'cursor')"
-        />
-        <ui-button
-          :icon="Search"
-          variant="ghost"
-          :tone="searchOpen ? 'primary' : 'neutral'"
-          small
-          :aria-pressed="searchOpen"
-          aria-label="Rechercher"
-          v-tooltip="{
-            title: 'Rechercher',
-            description: 'JSONPath pour le JSON, XPath pour le XML',
-          }"
-          :disabled="text === null"
-          @click="toggleSearch"
-        />
-        <ui-button
-          :icon="TextWrap"
-          variant="ghost"
-          :tone="explorer.wrap ? 'primary' : 'neutral'"
-          small
-          :aria-pressed="explorer.wrap"
-          aria-label="Retour à la ligne"
-          v-tooltip="{ title: 'Couper les lignes longues', description: 'À la largeur du panneau' }"
-          :disabled="text === null"
-          @click="explorer.wrap = !explorer.wrap"
-        />
-        <ui-button
+          v-else
           :icon="Copy"
           variant="ghost"
           small
-          aria-label="Copier le document"
-          v-tooltip="{
-            title: 'Copier le document affiché',
-            description: 'JSON ou XML valide, sans les replis',
-          }"
-          :disabled="text === null"
+          aria-label="Copier les valeurs"
           @click="copy"
         />
       </template>
@@ -593,7 +637,8 @@ watch(
       </div>
       <p v-if="searchError !== ''" class="data-explorer-search-error">{{ searchError }}</p>
     </div>
-    <p v-if="text === null" class="data-explorer-message">{{ message }}</p>
+    <explorer-records v-if="records !== null" :records="records" />
+    <p v-else-if="text === null" class="data-explorer-message">{{ message }}</p>
     <div v-show="text !== null" ref="host" class="data-explorer-editor" />
   </div>
 </template>

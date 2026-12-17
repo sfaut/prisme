@@ -110,6 +110,7 @@ import {
   selectionIsFull,
   selectionToText,
   selectedColumnCells,
+  selectedRecords,
   createViewMemory,
   drawnRange,
   sameColumns,
@@ -842,17 +843,21 @@ function explorerContent(): ExplorerContent {
   if (selected === null) {
     return { state: 'none' }
   }
-  if (selected === 'several') {
-    return { state: 'several' }
+  if (selected !== 'several') {
+    const kind =
+      props.columnTypes[selected.column]?.family === 'json'
+        ? 'json'
+        : contentKinds.value[selected.column]
+    if (kind === 'json' || kind === 'xml') {
+      const column = props.columns[selected.column] ?? ''
+      return { state: 'values', column, kind, cells: selected.cells }
+    }
   }
-  const column = props.columns[selected.column] ?? ''
-  const kind =
-    props.columnTypes[selected.column]?.family === 'json'
-      ? 'json'
-      : contentKinds.value[selected.column]
-  return kind === 'json' || kind === 'xml'
-    ? { state: 'values', column, kind, cells: selected.cells }
-    : { state: 'scalar', column }
+  return {
+    state: 'records',
+    columns: selected === 'several' ? (selectionSize(selection.value)?.columns ?? 0) : 1,
+    records: selectedRecords(selection.value, view.value, props.rows, order.value, props.columns),
+  }
 }
 
 // The grid on screen keeps the open explorer of its editor up to date:

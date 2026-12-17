@@ -30,6 +30,7 @@ import {
   selectionToText,
   splitLines,
   selectedColumnCells,
+  selectedRecords,
   createViewMemory,
   drawnRange,
   sameColumns,
@@ -415,6 +416,49 @@ describe('frames', () => {
     selection = selectCell(emptySelection(), 0, 0, 'replace')
     selection = selectCell(selection, 1, 1, 'add')
     expect(frameIsFull(selectionFrame(selection, [0, 1, 2], [0, 1, 2]))).toBe(false)
+  })
+})
+
+describe('rows of a selection', () => {
+  it('lists each row with its selected cells, in the displayed order', () => {
+    // Rows 1 and 3 on two columns, then the third cell of row 2 alone;
+    // columns moved: the displayed ones are city, id, name.
+    let selection = selectCell(emptySelection(), 0, 0, 'replace')
+    selection = selectCell(selection, 2, 1, 'extend')
+    selection = selectCell(selection, 1, 0, 'remove')
+    selection = selectCell(selection, 1, 1, 'remove')
+    selection = selectCell(selection, 1, 2, 'add')
+    expect(selectedRecords(selection, [0, 1, 2], rows, [2, 0, 1], columns)).toEqual([
+      {
+        row: 1,
+        fields: [
+          { column: 'city', value: 'Lyon' },
+          { column: 'id', value: '10' },
+        ],
+      },
+      { row: 2, fields: [{ column: 'name', value: 'adam' }] },
+      {
+        row: 3,
+        fields: [
+          { column: 'city', value: 'Paris' },
+          { column: 'id', value: '1' },
+        ],
+      },
+    ])
+  })
+
+  it('follows the sorted view, NULL included', () => {
+    const sorted = visibleRows(rows, noFilter, { column: 0, direction: 'asc' })
+    const selection = selectColumn(emptySelection(), 2, 3, 'replace')
+    expect(selectedRecords(selection, sorted, rows, [0, 1, 2], columns)).toEqual([
+      { row: 1, fields: [{ column: 'city', value: 'Paris' }] },
+      { row: 2, fields: [{ column: 'city', value: null }] },
+      { row: 3, fields: [{ column: 'city', value: 'Lyon' }] },
+    ])
+  })
+
+  it('is empty without a selection', () => {
+    expect(selectedRecords(emptySelection(), [0, 1, 2], rows, [0, 1, 2], columns)).toEqual([])
   })
 })
 
