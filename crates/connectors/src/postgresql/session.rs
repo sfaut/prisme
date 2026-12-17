@@ -13,13 +13,13 @@ use super::catalog::PostgresqlCatalog;
 use super::driver::{connect, rows, search_path};
 use super::extensions::PostgresqlExtensions;
 use super::failure;
+use super::progress::PostgresqlProgress;
 use super::statement::{Context, Lookup, PostgresqlRows, execute};
 use super::values::{Relations, Types};
 use super::wire::{BackendKey, TransactionStatus, Wire, cancel};
 use crate::api::{
     Attachments, Canceller, CatalogReader, ConnectorError, ExtensionReader, FileReader, Namespace,
-    NoAttachments, NoFiles, NoProgress, ProgressReader, Rows, Session, SourceInfo,
-    TransactionState,
+    NoAttachments, NoFiles, ProgressReader, Rows, Session, SourceInfo, TransactionState,
 };
 use crate::outcome::Notice;
 use crate::server::ServerTarget;
@@ -159,7 +159,12 @@ impl Session for PostgresqlSession {
     }
 
     fn progress_reader(&self) -> Arc<dyn ProgressReader> {
-        Arc::new(NoProgress)
+        let major = super::driver::version_numbers(&self.info.version)[0];
+        Arc::new(PostgresqlProgress::new(
+            &self.target,
+            self.wire.key.process,
+            major,
+        ))
     }
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {

@@ -53,6 +53,7 @@ The progress of a running statement (section 3.19), measured by two connections 
 
 ```
 node bench/sql/progress.mjs
+node bench/sql/progress-postgresql.mjs
 ```
 
 ## 3. Comparison by subject
@@ -446,6 +447,23 @@ What a second connection of the same account reads of the progress of a statemen
 - MySQL: `PROCESSLIST` has no progress column. `performance_schema.events_stages_current` (`WORK_COMPLETED`, `WORK_ESTIMATED`) is refused to the account (1142, "SELECT command denied"), and its consumer is off by default (`setup_consumers`: `events_stages_current=NO`); MariaDB starts with `performance_schema` off.
 - On every server, `STATE` names what the statement does, in the words of the server.
 - MariaDB 10.6.3, an index added to a table of 3,000,000 rows (measured on 2026-12-04, a reading every 0.7 s by a second client): `STAGE`, `MAX_STAGE` and `PROGRESS` stay 0 for about two thirds of the statement, then tell stage 1 of 1 until its end; Prisme keeps the last share told (`crates/server/src/progress.rs`).
+
+PostgreSQL, measured on 2026-12-17 by `bench/sql/progress-postgresql.mjs` on 12.0 and 19.0 (`postgresql-oldest`, `postgresql-latest`), through an account that owns its own database only, a table of 2,000,000 rows, a reading every 300 ms. The account reads `pg_stat_activity` and the views `pg_stat_progress_*` of its own sessions; the commands that have such a view are listed in [section 27.4 of the documentation](https://www.postgresql.org/docs/devel/progress-reporting.html), and no view tells the progress of a read.
+
+| Statement | 12.0 | 19.0 |
+|---|---|---|
+| `CREATE INDEX` | `pg_stat_progress_create_index`: `building index: scanning table`, `blocks_done` / `blocks_total` from 0 to 18692 / 18692; then `building index: loading tuples in tree`, `tuples_done` / `tuples_total` from 46201 to 2000000 / 2000000 | the same, and `building index: sorting live tuples` between them, without counters (`blocks_done` stays at `blocks_total`) |
+| `VACUUM` | `pg_stat_progress_vacuum`: `scanning heap`, `heap_blks_scanned` / `heap_blks_total` | the same |
+| `VACUUM FULL`, `CLUSTER` | `pg_stat_progress_cluster`: `seq scanning heap` (`VACUUM FULL`), `heap_blks_scanned` / `heap_blks_total`; `index scanning heap` (`CLUSTER`), `heap_tuples_scanned` without a total (`heap_blks_total` 0); then `rebuilding index`, without counters | the same, and the same line in `pg_stat_progress_repack` |
+| `ANALYZE` | no view: the wait alone (`IO: DataFileRead`) | `pg_stat_progress_analyze`: `acquiring sample rows`, `sample_blks_scanned` / `sample_blks_total` |
+| `COPY t TO STDOUT` | no view: the wait alone | `pg_stat_progress_copy`: `command` `COPY TO`, `tuples_processed` and `bytes_processed`, `bytes_total` 0 (it is known when a file is read) |
+| `CREATE TABLE u AS SELECT ...`, long `SELECT` | the wait alone, now and then (`IO: DataFileExtend`, `LWLock: WALWriteLock`, `IO: WALSync`); nothing while it computes | the same (`IO: WalSync`, `LWLock: WALWrite`) |
+| `SELECT * FROM t ORDER BY b` | the workers of the parallel plan (same text, other processes) wait on `IPC: MessageQueueSend`; then `idle`, `Client: ClientRead`, while the client reads the rows | the same, and `Client: ClientWrite` when the client reads slower than the server writes |
+| `SELECT count(*) FROM t`, the table locked by another session | `Lock: relation` until the lock is released | the same |
+
+- `state` is `active` while the statement runs; the wait (`wait_event_type`, `wait_event`) is empty when the process computes without waiting.
+- The counters of a view count the work of its current phase, from 0 again at each phase; some phases count nothing (`sorting live tuples`, `rebuilding index`).
+- Prisme reads the process of the session only (`pg_backend_pid()` of its connection, from `BackendKeyData`), not the workers of a parallel plan: the phase and the share of the phase come first, else the wait, written `Lock: relation` (`crates/connectors/src/postgresql/progress.rs`); a share told at a phase is kept while the stage stays the same, not into the next phase.
 
 ### 3.20 Summary of a table
 

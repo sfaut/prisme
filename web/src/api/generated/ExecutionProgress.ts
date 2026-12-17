@@ -7,8 +7,9 @@
  */
 export type ExecutionProgress = {
   /**
-   * Share of the statement done, from 0 to 1, when the engine estimates
-   * it.
+   * Share done, from 0 to 1, when the engine estimates it: of the
+   * statement, or of its stage when the engine counts the work of each
+   * stage apart (PostgreSQL).
    */
   fraction: number | null;
   /**
