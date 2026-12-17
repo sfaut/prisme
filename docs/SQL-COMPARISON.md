@@ -463,6 +463,7 @@ PostgreSQL, measured on 2026-12-17 by `bench/sql/progress-postgresql.mjs` on 12.
 
 - `state` is `active` while the statement runs; the wait (`wait_event_type`, `wait_event`) is empty when the process computes without waiting.
 - The counters of a view count the work of its current phase, from 0 again at each phase; some phases count nothing (`sorting live tuples`, `rebuilding index`).
+- Prisme reads the process of the session only (`pg_backend_pid()` of its connection, from `BackendKeyData`), not the workers of a parallel plan: the phase and the share of the phase come first, else the wait, written `Lock: relation` (`crates/connectors/src/postgresql/progress.rs`); a share told at a phase is kept while the stage stays the same, not into the next phase.
 
 ### 3.20 Summary of a table
 

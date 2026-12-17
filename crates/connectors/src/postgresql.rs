@@ -25,6 +25,7 @@ mod driver;
 mod extensions;
 mod failure;
 mod outcome;
+mod progress;
 mod session;
 mod sqlstate;
 mod statement;

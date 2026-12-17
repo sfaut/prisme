@@ -538,3 +538,93 @@ async fn changes_the_schema_in_place() {
         session.close().await;
     }
 }
+
+/// Readings of `reader` every 100 ms, as long as `running` is on.
+async fn readings_while(
+    reader: std::sync::Arc<dyn crate::api::ProgressReader>,
+    running: std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Vec<crate::api::ExecutionProgress> {
+    let mut readings = Vec::new();
+    while running.load(std::sync::atomic::Ordering::Relaxed) {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        readings.extend(reader.read().await);
+    }
+    readings
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn tells_the_phase_of_an_index_built_and_its_share() {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    for server in POSTGRESQL_SERVERS {
+        let mut session = open(&server, DEMO).await;
+        let filled = "CREATE TEMPORARY TABLE big AS \
+                      SELECT n, md5(n::text) AS b FROM generate_series(1, 2000000) n";
+        session.execute(filled).await.unwrap().discard().await;
+        let running = Arc::new(AtomicBool::new(true));
+        let watching = tokio::spawn(readings_while(session.progress_reader(), running.clone()));
+        session
+            .execute("CREATE INDEX ON big (b)")
+            .await
+            .unwrap()
+            .discard()
+            .await;
+        running.store(false, Ordering::Relaxed);
+        let readings = watching.await.unwrap();
+        assert!(
+            readings.iter().any(|progress| {
+                progress
+                    .stage
+                    .as_deref()
+                    .is_some_and(|stage| stage.starts_with("building index"))
+                    && progress.fraction.is_some()
+            }),
+            "{}: {readings:?}",
+            server.name
+        );
+        session.close().await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn tells_a_statement_waits_for_the_lock_of_another_session() {
+    use std::time::Duration;
+
+    for server in POSTGRESQL_SERVERS {
+        let mut locker = open(&server, DEMO).await;
+        for statement in [
+            "CREATE TABLE IF NOT EXISTS progress_locked (n int)",
+            "BEGIN",
+            "LOCK TABLE progress_locked IN ACCESS EXCLUSIVE MODE",
+        ] {
+            locker.execute(statement).await.unwrap().discard().await;
+        }
+        let mut session = open(&server, DEMO).await;
+        let reader = session.progress_reader();
+        let watching = tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let reading = reader.read().await;
+            locker.execute("ROLLBACK").await.unwrap().discard().await;
+            locker
+                .execute("DROP TABLE progress_locked")
+                .await
+                .unwrap()
+                .discard()
+                .await;
+            locker.close().await;
+            reading
+        });
+        rows_of(session.as_mut(), "SELECT count(*) FROM progress_locked").await;
+        let reading = watching.await.unwrap();
+        assert_eq!(
+            reading.and_then(|progress| progress.stage).as_deref(),
+            Some("Lock: relation"),
+            "{}",
+            server.name
+        );
+        session.close().await;
+    }
+}

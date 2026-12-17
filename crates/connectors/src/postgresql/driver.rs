@@ -147,8 +147,9 @@ pub(super) fn capabilities() -> Capabilities {
         write_kinds: kinds_of(&[Dialect::Postgresql]),
         notices: true,
         rows_estimate: true,
-        // `pg_stat_progress_*`: step 7 of docs/ROADMAP-POSTGRESQL.md.
-        execution_progress: false,
+        // `pg_stat_progress_*` and the waits of `pg_stat_activity`
+        // (`progress.rs`).
+        execution_progress: true,
         files: None,
         // The server cuts a longer name of a database or of an account
         // without an error (`ProcessStartupPacket`, `backend_startup.c`).
