@@ -152,6 +152,8 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 35. **Warnings of a query that returns rows.** The warnings of a statement without rows (`INSERT`, `UPDATE`...) are read right after it (`SHOW WARNINGS` for MySQL and MariaDB) and listed in its tab. Those of a `SELECT` (a value truncated by a `CAST`, a division by zero) are only counted at the end of its stream, after all its rows; a result cut by the limit of Prisme interrupts the query, and its count is then unknown. Decision: left out for now, to see later.
 
+37. **Session of PostgreSQL behind a pooler in transaction mode** (PgBouncer). The statements of Prisme have no name, so a session works through it (`docs/ROADMAP-POSTGRESQL.md`, decision 43), but what the session sets itself (the `search_path` of **Utiliser ce schéma**, its `TimeZone`, its read-only mode) and the `SET`s of **À la connexion** stay on a process of the server that other clients get, and the next statement may run on another one. Set them again in each transaction, or a setting of the connection that names the pooler? Left open when the work on PostgreSQL closed (2026-12-17); the README says so meanwhile.
+
 ### Security
 
 23. **Master encryption key**: settled, `prisme.key` key file in the data folder (see `docs/V1.md`, section 2.8).
