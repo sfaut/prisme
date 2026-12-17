@@ -666,6 +666,12 @@ It prints the table of the values, one column per server, and writes the values,
 node bench/sql/progress.mjs
 ```
 
+`bench/sql/progress-postgresql.mjs` does the same on the two PostgreSQL servers: it reads `pg_stat_activity` (what the statement waits for) and each view `pg_stat_progress_*` of the server (its phase and its counters).
+
+```
+node bench/sql/progress-postgresql.mjs
+```
+
 ### PostgreSQL through Prisme
 
 `bench/postgresql/` measures PostgreSQL through `tokio-postgres`, and through a first client over `postgres-protocol` (`src/protocol.rs`), the way its connector took (`docs/ROADMAP-POSTGRESQL.md`, step 0, decision 3), on the containers of the version research `prisme-probe-postgresql-<version>` of the versions it names (`SERVERS`), started first: the identity and the settings of each server, the text of each type through the simple protocol, the columns a `prepare` describes, the transaction state, the cancellation and the end of a session, the counts of the writes, the notices, the fields of the errors, a read-only session. It prints one Markdown table per measure, one column per version; its results are in `docs/SQL-COMPARISON.md`, section 8. From the root of the repository:
