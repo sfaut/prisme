@@ -3,10 +3,10 @@
 //! namespace being a schema of that database: a session changes its schema
 //! in place, not its database (`docs/ROADMAP-POSTGRESQL.md`, decision 8).
 
-use prisme_connectors::api::{Driver, FileDatabase, Namespace, OpenOptions, Session, Target};
+use prisme_connectors::api::{Engine, FileDatabase, Namespace, OpenOptions, Session, Target};
+use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Scheme};
-use prisme_connectors::postgresql::DRIVER;
 use prisme_connectors::test_servers::{POSTGRESQL_SERVERS, Server};
 
 use super::suite::Fixture;
@@ -34,7 +34,10 @@ impl Fixture for Postgresql {
             .with_database(name, async |target| {
                 let database = target.settings.database_name.clone();
                 let source = self.0.source(&database);
-                let mut session = DRIVER.open(&source, OpenOptions::default()).await.unwrap();
+                let mut session = drivers::of(Engine::Postgresql)
+                    .open(&source, OpenOptions::default())
+                    .await
+                    .unwrap();
                 run(session.as_mut(), &format!("CREATE SCHEMA {other}")).await;
                 session.close().await;
                 test(source, Namespace(vec![database, other])).await;

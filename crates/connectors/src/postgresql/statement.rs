@@ -20,14 +20,13 @@ use futures_util::future::BoxFuture;
 use postgres_protocol::message::backend::Message;
 use prisme_dialects::verb::StatementVerb;
 
-use super::driver::{connect, rows};
 use super::outcome;
 use super::values::{CellForm, Relations, Types, cell, relations_query, types_query};
 use super::wire::{ServerError, Wire, WireError, cancel, server_error};
 use crate::api::{ColumnMeta, ConnectorError, Rows};
 use crate::columns::{Cell, ColumnTypeInfo};
 use crate::outcome::{Notice, StatementOutcome};
-use crate::server::ServerTarget;
+use crate::server::SideConnection;
 
 /// Verbs of the tags after which the names and the columns of the
 /// relations known may have changed, or been rolled back.
@@ -48,40 +47,9 @@ pub(super) struct Context<'a> {
 }
 
 /// Connection of a session that reads the types and the relations its
-/// statements name, opened the first time it is needed.
-pub(super) struct Lookup {
-    /// Settings of the connections of the session.
-    target: ServerTarget,
-    /// The connection, once opened.
-    wire: Option<Wire>,
-}
-
-impl Lookup {
-    /// Lookups on the server of `target`, without a connection yet.
-    pub(super) fn new(target: &ServerTarget) -> Self {
-        Self {
-            target: target.bare(),
-            wire: None,
-        }
-    }
-
-    /// Rows of `sql`, on the connection of the lookups; `None` when it
-    /// cannot open or the query fails: a type or an origin is then left
-    /// unknown, as a detail of the result.
-    async fn rows(&mut self, sql: &str) -> Option<Vec<Vec<Option<String>>>> {
-        if self.wire.as_ref().is_none_or(Wire::is_broken) {
-            self.wire = Some(connect(&self.target, &[]).await.ok()?);
-        }
-        rows(self.wire.as_mut()?, sql).await.ok()
-    }
-
-    /// Closes its connection.
-    pub(super) async fn close(self) {
-        if let Some(wire) = self.wire {
-            wire.close().await;
-        }
-    }
-}
+/// statements name, opened the first time it is needed. A lookup that
+/// fails leaves a type or an origin unknown, as a detail of the result.
+pub(super) type Lookup = SideConnection<Wire>;
 
 /// A column as `RowDescription` describes it.
 struct Field {
@@ -183,7 +151,7 @@ impl<'a> ResultStream<'a> {
         types.sort_unstable();
         types.dedup();
         if !types.is_empty()
-            && let Some(rows) = self.context.lookup.rows(&types_query(&types)).await
+            && let Some(rows) = self.context.lookup.traced_rows(&types_query(&types)).await
         {
             self.context.types.add(rows);
         }
@@ -195,7 +163,11 @@ impl<'a> ResultStream<'a> {
         relations.sort_unstable();
         relations.dedup();
         if !relations.is_empty()
-            && let Some(rows) = self.context.lookup.rows(&relations_query(&relations)).await
+            && let Some(rows) = self
+                .context
+                .lookup
+                .traced_rows(&relations_query(&relations))
+                .await
         {
             self.context.relations.add(&relations, rows);
         }
@@ -295,7 +267,7 @@ impl<'a> ResultStream<'a> {
             return;
         }
         let key = self.wire.key;
-        let target = self.context.lookup.target.clone();
+        let target = self.context.lookup.target().clone();
         // A cancellation that arrives once the statement has ended finds the
         // connection waiting for the next one, and is ignored by the server.
         let _ = cancel(&target.settings, key).await;

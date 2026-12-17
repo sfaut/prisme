@@ -13,7 +13,7 @@
 
 use secrecy::SecretString;
 
-use crate::api::{Engine, ServerSettings, Settings, Target, TlsSettings};
+use crate::api::{Engine, ServerSettings, Settings, Target, TlsMode, TlsSettings};
 use crate::flavor::Flavor;
 use crate::mysql::{Connection, connect, execute};
 use crate::postgresql;
@@ -122,6 +122,14 @@ impl Server {
             database_name: database.to_string(),
             tls: TlsSettings::default(),
         })
+    }
+
+    /// Settings of a connection to `database` (empty: none) with the TLS
+    /// mode `mode`.
+    pub fn target_with_tls(&self, database: &str, mode: TlsMode) -> ServerTarget {
+        let mut target = self.target(database);
+        target.settings.tls.mode = mode;
+        target
     }
 
     /// The source of the server, in the form of the contracts

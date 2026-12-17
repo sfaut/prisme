@@ -43,7 +43,7 @@ use crate::server::CLIENT_NAME;
 use crate::tls::AuthorityError;
 
 /// SQLSTATE of a statement stopped by a cancel request.
-pub(super) const QUERY_CANCELED: &str = "57014";
+pub(crate) const QUERY_CANCELED: &str = "57014";
 
 /// Socket of a connection, with or without TLS.
 enum Stream {
@@ -95,7 +95,7 @@ impl AsyncWrite for Stream {
 
 /// Answer of the server to a failure (`ErrorResponse`), by its fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub(super) struct ServerError {
+pub(crate) struct ServerError {
     /// Severity, not translated (`ERROR`, `FATAL`).
     pub severity: String,
     /// SQLSTATE code (`42P01`).
@@ -137,7 +137,7 @@ impl ServerError {
     }
 
     /// The answer as Prisme shows it: its code, named, and its fields.
-    pub(super) fn cause(&self) -> FailureCause {
+    pub(crate) fn cause(&self) -> FailureCause {
         FailureCause::Engine(Box::new(EngineAnswer {
             code: self.code.clone(),
             name: sqlstate::name(&self.code).to_string(),
@@ -164,7 +164,7 @@ impl ServerError {
 
 /// Failure of a connection that is open, or opening.
 #[derive(Debug)]
-pub(super) enum WireError {
+pub(crate) enum WireError {
     /// The network, or TLS on it.
     Io(io::Error),
     /// The server answered by an error.
@@ -177,7 +177,7 @@ pub(super) enum WireError {
 
 impl WireError {
     /// Text written outside Prisme that explains the failure.
-    pub(super) fn cause(&self) -> FailureCause {
+    pub(crate) fn cause(&self) -> FailureCause {
         match self {
             Self::Server(error) => error.cause(),
             Self::Io(error) => FailureCause::System {
@@ -217,7 +217,7 @@ impl crate::failure::DriverError for WireError {
 
 /// Why a connection could not open.
 #[derive(Debug)]
-pub(super) enum OpenError {
+pub(crate) enum OpenError {
     /// The network, TLS, or the server refused it.
     Wire(WireError),
     /// The server does not offer TLS, which the mode requires.
@@ -243,7 +243,7 @@ impl From<io::Error> for OpenError {
 
 /// Transaction state of a connection, as `ReadyForQuery` tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum TransactionStatus {
+pub(crate) enum TransactionStatus {
     /// Outside a transaction (`I`).
     Idle,
     /// In a transaction (`T`).
@@ -265,7 +265,7 @@ impl TransactionStatus {
 
 /// Key of a connection on its server, that a cancel request gives.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(super) struct BackendKey {
+pub(crate) struct BackendKey {
     /// Process of the server (`pg_backend_pid()`).
     pub process: i32,
     /// Secret of the connection.
@@ -273,7 +273,7 @@ pub(super) struct BackendKey {
 }
 
 /// A connection to a server of PostgreSQL.
-pub(super) struct Wire {
+pub(crate) struct Wire {
     /// Socket to the server.
     stream: Stream,
     /// Bytes received and not read yet.
@@ -337,7 +337,7 @@ impl Wire {
     /// `database` (`None`: that of the account), through the authentication
     /// the server asks for; named by its `application_name`
     /// (`server::CLIENT_NAME`), its values in UTF-8.
-    pub(super) async fn open(
+    pub(crate) async fn open(
         settings: &ServerSettings,
         database: Option<&str>,
     ) -> Result<Self, OpenError> {
@@ -453,7 +453,7 @@ impl Wire {
     }
 
     /// Sends the messages written in `sent`.
-    pub(super) async fn flush(&mut self) -> Result<(), WireError> {
+    pub(crate) async fn flush(&mut self) -> Result<(), WireError> {
         if self.broken {
             return Err(WireError::Closed);
         }
@@ -469,7 +469,7 @@ impl Wire {
     }
 
     /// Has the connection failed for good?
-    pub(super) fn is_broken(&self) -> bool {
+    pub(crate) fn is_broken(&self) -> bool {
         self.broken
     }
 
@@ -478,7 +478,7 @@ impl Wire {
     /// others, the transaction state of a `ReadyForQuery` (`status`), and
     /// drops its notifications (`NOTIFY`). Cancel-safe: a read
     /// stopped keeps what it received.
-    pub(super) async fn next(&mut self) -> Result<Message, WireError> {
+    pub(crate) async fn next(&mut self) -> Result<Message, WireError> {
         loop {
             let parsed =
                 Message::parse(&mut self.received).map_err(|error| self.fail(error.into()))?;
@@ -527,7 +527,7 @@ impl Wire {
     /// text: `Parse`, `Bind`, `Describe` of the portal, `Execute`, `Sync`,
     /// all without a name. The notices of the previous statement are
     /// dropped.
-    pub(super) async fn send(&mut self, sql: &str) -> Result<(), WireError> {
+    pub(crate) async fn send(&mut self, sql: &str) -> Result<(), WireError> {
         self.notices.clear();
         frontend::parse("", sql, [], &mut self.sent)?;
         frontend::bind(
@@ -549,14 +549,14 @@ impl Wire {
     /// Answers a `COPY ... FROM STDIN` by a failure, Prisme sending no rows:
     /// the server answers by an error, then waits for a `Sync`, the first
     /// one having arrived during the copy, which ignores it.
-    pub(super) async fn refuse_copy(&mut self) -> Result<(), WireError> {
+    pub(crate) async fn refuse_copy(&mut self) -> Result<(), WireError> {
         frontend::copy_fail("COPY FROM STDIN is not supported by Prisme", &mut self.sent)?;
         frontend::sync(&mut self.sent);
         self.flush().await
     }
 
     /// Reads the messages up to `ReadyForQuery`, the end of a statement.
-    pub(super) async fn drain(&mut self) -> Result<(), WireError> {
+    pub(crate) async fn drain(&mut self) -> Result<(), WireError> {
         loop {
             if let Message::ReadyForQuery(_) = self.next().await? {
                 return Ok(());
@@ -566,7 +566,7 @@ impl Wire {
 
     /// Checks that the connection is open, by a `Sync` alone, whose
     /// `ReadyForQuery` also tells the transaction state.
-    pub(super) async fn ping(&mut self) -> Result<(), WireError> {
+    pub(crate) async fn ping(&mut self) -> Result<(), WireError> {
         frontend::sync(&mut self.sent);
         self.flush().await?;
         self.drain().await
@@ -575,7 +575,7 @@ impl Wire {
     /// Runs `sql` and reads all its rows, each value as text (`None` for
     /// `NULL`): the queries of Prisme itself (identity, catalog), whose
     /// results are small.
-    pub(super) async fn query(&mut self, sql: &str) -> Result<Vec<Vec<Option<String>>>, WireError> {
+    pub(crate) async fn query(&mut self, sql: &str) -> Result<Vec<Vec<Option<String>>>, WireError> {
         self.send(sql).await?;
         let mut rows = Vec::new();
         let mut failure = None;
@@ -610,7 +610,7 @@ impl Wire {
 
     /// Ends the connection: `Terminate`, then the socket closed; a failure
     /// changes nothing.
-    pub(super) async fn close(mut self) {
+    pub(crate) async fn close(mut self) {
         if !self.broken {
             frontend::terminate(&mut self.sent);
             let _ = self.flush().await;
@@ -625,14 +625,14 @@ fn unexpected(context: &str) -> WireError {
 }
 
 /// Error of the server in an `ErrorResponse`.
-pub(super) fn server_error(body: &backend::ErrorResponseBody) -> ServerError {
+pub(crate) fn server_error(body: &backend::ErrorResponseBody) -> ServerError {
     ServerError::read(body.fields())
 }
 
 /// Asks the server of `settings` to cancel the running statement of the
 /// connection of key `key`, through a connection of its own, with TLS as
 /// the settings ask for it.
-pub(super) async fn cancel(settings: &ServerSettings, key: BackendKey) -> Result<(), OpenError> {
+pub(crate) async fn cancel(settings: &ServerSettings, key: BackendKey) -> Result<(), OpenError> {
     let mut stream = open_stream(settings).await?;
     let mut request = BytesMut::new();
     frontend::cancel_request(key.process, key.secret, &mut request);

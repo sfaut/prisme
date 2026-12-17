@@ -14,7 +14,7 @@ use prisme_dialects::Dialect;
 use prisme_dialects::classify::classify;
 
 use super::catalog;
-use super::driver::{DRIVER, connect, probe};
+use super::driver::{DRIVER, connect};
 use super::session::{in_transaction, kill_query, read_warnings};
 use super::statement::execute;
 use crate::api::{ConnectorError, Driver, OpenOptions, TlsMode};
@@ -32,7 +32,7 @@ type Connection = mysql_async::Conn;
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn probe_detects_the_flavor_of_supported_servers() {
     for server in SERVERS {
-        let info = probe(&server.target("")).await.unwrap();
+        let info = DRIVER.probe(&server.source("")).await.unwrap();
 
         assert_eq!(info.flavor, server.flavor, "{}", server.name);
         assert_eq!(info.oldest_supported, None, "{}", server.name);
@@ -113,7 +113,9 @@ async fn names_prisme_in_the_attributes_of_its_connections() {
     // default. Over TLS, mysql_async does not send them
     // (docs/upstream/mysql-async-connect-attributes-over-tls.md).
     for server in crate::test_servers::of(Flavor::MySql) {
-        let mut connection = connect(&with_tls(&server, TlsMode::Disable)).await.unwrap();
+        let mut connection = connect(&server.target_with_tls("", TlsMode::Disable))
+            .await
+            .unwrap();
         let mut stream = execute(
             &mut connection,
             "SELECT ATTR_VALUE FROM performance_schema.session_connect_attrs \
@@ -142,19 +144,12 @@ async fn cipher(connection: &mut Connection) -> String {
     row[1].clone().unwrap_or_default()
 }
 
-/// Settings of a connection to `server` with the TLS mode `mode`.
-fn with_tls(server: &crate::test_servers::Server, mode: TlsMode) -> crate::server::ServerTarget {
-    let mut target = server.target("");
-    target.settings.tls.mode = mode;
-    target
-}
-
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn goes_over_tls_when_the_mode_asks_and_the_server_offers_it() {
     for server in SERVERS {
         for mode in [TlsMode::Disable, TlsMode::Prefer, TlsMode::Require] {
-            let opened = connect(&with_tls(&server, mode)).await;
+            let opened = connect(&server.target_with_tls("", mode)).await;
             if mode == TlsMode::Require && !server.tls {
                 assert!(
                     matches!(
@@ -188,7 +183,7 @@ async fn refuses_a_certificate_signed_by_an_unknown_authority() {
             (TlsMode::VerifyCa, ""),
             (TlsMode::VerifyCa, authority),
         ] {
-            let mut target = with_tls(&server, mode);
+            let mut target = server.target_with_tls("", mode);
             target.settings.tls.authority = authority.to_string();
             let refused = connect(&target).await;
             assert!(

@@ -434,19 +434,14 @@ async fn tells_a_failed_transaction_until_its_rollback() {
     }
 }
 
-/// Settings of a connection to `server` with the TLS mode `mode`.
-fn with_tls(server: &Server, mode: TlsMode) -> crate::server::ServerTarget {
-    let mut target = server.target("postgres");
-    target.settings.tls.mode = mode;
-    target
-}
-
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn goes_over_tls_when_the_mode_asks() {
     for server in POSTGRESQL_SERVERS {
         for mode in [TlsMode::Disable, TlsMode::Prefer, TlsMode::Require] {
-            let mut wire = connect(&with_tls(&server, mode), &[]).await.unwrap();
+            let mut wire = connect(&server.target_with_tls("postgres", mode), &[])
+                .await
+                .unwrap();
             let secured = super::driver::rows(
                 &mut wire,
                 "SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()",
@@ -464,7 +459,7 @@ async fn goes_over_tls_when_the_mode_asks() {
         }
         // The certificate of the image is signed by no authority.
         for mode in [TlsMode::VerifyCa, TlsMode::VerifyFull] {
-            let refused = connect(&with_tls(&server, mode), &[]).await;
+            let refused = connect(&server.target_with_tls("postgres", mode), &[]).await;
             assert!(
                 matches!(
                     refused,

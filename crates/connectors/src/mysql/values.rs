@@ -279,15 +279,13 @@ pub(super) fn cell(value: Value, form: CellForm) -> Cell {
 /// with the fewest digits that read back the same `FLOAT`, in plain
 /// decimal; bytes that are not whole floats in hexadecimal.
 fn vector(bytes: &[u8]) -> String {
-    if !bytes.len().is_multiple_of(4) {
+    let (chunks, []) = bytes.as_chunks::<4>() else {
         return hex(bytes);
-    }
-    let floats: Vec<String> = bytes
-        .chunks_exact(4)
-        .map(|chunk| {
-            // `Display` of an `f32` is in plain decimal, its shortest form.
-            f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]).to_string()
-        })
+    };
+    let floats: Vec<String> = chunks
+        .iter()
+        // `Display` of an `f32` is in plain decimal, its shortest form.
+        .map(|chunk| f32::from_le_bytes(*chunk).to_string())
         .collect();
     format!("[{}]", floats.join(", "))
 }

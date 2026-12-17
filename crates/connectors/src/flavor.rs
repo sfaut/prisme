@@ -89,4 +89,70 @@ impl Flavor {
             Self::Duckdb => crate::duckdb::version(),
         }
     }
+
+    /// Is `version`, as the server reports it, at least the oldest version
+    /// of the flavor that Prisme supports?
+    pub fn is_supported(self, version: &str) -> bool {
+        version_numbers(version) >= version_numbers(self.oldest_supported())
+    }
+
+    /// The oldest version supported, for the warning of a source whose
+    /// `version` is older (`SourceInfo::oldest_supported`); `None` for a
+    /// supported one.
+    pub fn oldest_warning(self, version: &str) -> Option<String> {
+        (!self.is_supported(version)).then(|| self.oldest_supported().to_string())
+    }
+}
+
+/// Numbers of a version, as a server reports it (`10.11.11-MariaDB` gives
+/// `[10, 11, 11]`, `19.0 (Debian 19.0-1.pgdg13+1)` gives `[19, 0, 0]`), to
+/// compare two versions; missing numbers count as 0.
+pub fn version_numbers(version: &str) -> [u32; 3] {
+    let mut parts = version
+        .split(|character: char| !character.is_ascii_digit())
+        .take_while(|part| !part.is_empty())
+        .map(|part| part.parse().unwrap_or(0));
+    [
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn supports_the_versions_from_the_oldest_supported_one() {
+        assert!(Flavor::MySql.is_supported("8.0.11"));
+        assert!(Flavor::MySql.is_supported("8.4.11-log"));
+        assert!(!Flavor::MySql.is_supported("8.0.4-rc"));
+        assert!(!Flavor::MySql.is_supported("5.7.44"));
+        assert!(Flavor::MariaDb.is_supported("10.6.3-MariaDB-1:10.6.3+maria~focal"));
+        assert!(Flavor::MariaDb.is_supported("11.4.2-MariaDB"));
+        assert!(!Flavor::MariaDb.is_supported("10.6.2-MariaDB"));
+        assert!(!Flavor::MariaDb.is_supported("10.5.29-MariaDB"));
+        assert!(Flavor::Postgresql.is_supported("12.0"));
+        assert!(Flavor::Postgresql.is_supported("12.22"));
+        assert!(Flavor::Postgresql.is_supported("19.0 (Debian 19.0-1.pgdg13+1)"));
+        assert!(!Flavor::Postgresql.is_supported("11.22"));
+        assert!(!Flavor::Postgresql.is_supported("9.6.24"));
+    }
+
+    #[test]
+    fn warns_of_a_version_older_than_the_oldest_supported_one() {
+        assert_eq!(Flavor::MySql.oldest_warning("8.0.11"), None);
+        assert_eq!(
+            Flavor::MariaDb.oldest_warning("10.5.29-MariaDB"),
+            Some("10.6.3".to_string())
+        );
+    }
+
+    #[test]
+    fn reads_the_numbers_of_a_version() {
+        assert_eq!(version_numbers("10.11.11-MariaDB"), [10, 11, 11]);
+        assert_eq!(version_numbers("12.22"), [12, 22, 0]);
+        assert_eq!(version_numbers("19beta1"), [19, 0, 0]);
+    }
 }

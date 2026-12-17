@@ -35,7 +35,7 @@ mod tls;
 mod values;
 mod wire;
 
-pub use driver::DRIVER;
+pub(crate) use driver::DRIVER;
 
 /// Runs `sql` on a connection of the development server of `target`, to
 /// prepare or end a test: a database created, dropped.

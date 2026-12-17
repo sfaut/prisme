@@ -111,7 +111,7 @@ pub(super) struct PgType {
 
 /// Types of a database, by OID.
 #[derive(Debug, Default)]
-pub(super) struct Types {
+pub(crate) struct Types {
     /// Each type known.
     types: HashMap<u32, PgType>,
 }

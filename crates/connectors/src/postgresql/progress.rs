@@ -7,30 +7,24 @@
 //! held by another session, a read of the disk), any statement included.
 //!
 //! The connection of the statement is busy with it: the readings go through
-//! a second connection of the same account, which sees its own sessions. It
-//! opens at the first reading, so that a statement that ends before costs
-//! nothing, without the initialisation queries of the session, and stays
-//! open for the next ones. Its readings stay out of the history of the
-//! queries (`sql_log`): Prisme sends them, not the user.
+//! a side connection of the same account (`server::SideConnection`), which
+//! sees its own sessions, opened at the first reading. Its readings stay
+//! out of the history of the queries (`sql_log`): Prisme sends them, not
+//! the user.
 
 use futures_util::future::BoxFuture;
-use tokio::sync::Mutex;
 
-use super::driver::connect;
 use super::wire::Wire;
 use crate::api::{ExecutionProgress, ProgressReader};
-use crate::server::ServerTarget;
+use crate::server::{ServerTarget, SideConnection};
 
 /// Reader of the progress of the statements of a connection.
 pub(super) struct PostgresqlProgress {
-    /// Settings of the readings' connection: those of the session, without
-    /// its initialisation queries nor its read-only mode.
-    target: ServerTarget,
     /// Query of a reading, for the process of the session and the views of
     /// its server.
     reading: String,
-    /// Connection of the readings, opened at the first one.
-    reader: Mutex<Option<Wire>>,
+    /// Connection of the readings.
+    reader: SideConnection<Wire>,
 }
 
 impl PostgresqlProgress {
@@ -38,9 +32,8 @@ impl PostgresqlProgress {
     /// opened with `target`, on a server of major version `major`.
     pub(super) fn new(target: &ServerTarget, process: i32, major: u32) -> Self {
         Self {
-            target: target.bare(),
             reading: reading(process, major),
-            reader: Mutex::new(None),
+            reader: SideConnection::new(target),
         }
     }
 }
@@ -114,38 +107,13 @@ type Line = [Option<String>; 5];
 
 impl ProgressReader for PostgresqlProgress {
     /// The phase or the wait, and the share, of the running statement;
-    /// `None` while the connection runs nothing, or when the reading fails,
-    /// which closes the connection of the readings: the next one opens it
-    /// again.
+    /// `None` while the connection runs nothing, or when the reading fails.
     fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>> {
         Box::pin(async move {
-            let mut reader = self.reader.lock().await;
-            if reader.is_none() {
-                *reader = Some(connect(&self.target, &[]).await.ok()?);
-            }
-            let connection = reader.as_mut()?;
-            let rows = match connection.query(&self.reading).await {
-                Ok(rows) => rows,
-                Err(_) => {
-                    if let Some(connection) = reader.take() {
-                        connection.close().await;
-                    }
-                    return None;
-                }
-            };
+            let rows = self.reader.rows(&self.reading).await?;
             let line: Line = rows.into_iter().next()?.try_into().ok()?;
             progress_of(line)
         })
-    }
-}
-
-impl Drop for PostgresqlProgress {
-    /// Closes the connection of the readings, in the background.
-    fn drop(&mut self) {
-        let reader = self.reader.get_mut().take();
-        if let (Some(connection), Ok(runtime)) = (reader, tokio::runtime::Handle::try_current()) {
-            runtime.spawn(connection.close());
-        }
     }
 }
 

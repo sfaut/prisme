@@ -30,7 +30,7 @@ mod values;
 #[cfg(all(test, feature = "test-servers"))]
 mod tests;
 
-pub use driver::DRIVER;
+pub(crate) use driver::DRIVER;
 #[cfg(feature = "test-servers")]
 pub(crate) use driver::connect;
 #[cfg(feature = "test-servers")]
