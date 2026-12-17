@@ -1,6 +1,6 @@
-//! Engines whose driver blocks (SQLite, later DuckDB): each connection lives
-//! on a thread of its own, which owns it, and runs the orders that the async
-//! side sends it, one after the other.
+//! Engines whose driver blocks (SQLite, DuckDB): each connection lives on a
+//! thread of its own, which owns it, and runs the orders that the async side
+//! sends it, one after the other.
 //!
 //! The server is asynchronous (`tokio`): a call that blocks would hold one
 //! of its threads. A `Worker` moves the connection to a dedicated thread
@@ -13,8 +13,8 @@
 //! bounded channel (`tokio::sync::mpsc`), which holds the thread while the
 //! reader is behind (back-pressure), and ends the order when the reader is
 //! gone. Stopping a running order goes through the interruption of the
-//! engine, which can be called from any thread (`InterruptHandle` of
-//! SQLite).
+//! engine, which can be called from any thread (the `InterruptHandle` of
+//! SQLite and of DuckDB).
 //!
 //! An order runs in the `tracing` span of the task that sent it: the
 //! statements it traces (`sql_log`) keep the context the server gives them

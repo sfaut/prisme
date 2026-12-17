@@ -1,5 +1,5 @@
-//! Sources held in files (SQLite, later DuckDB): what their connectors share
-//! above their library.
+//! Sources held in files (SQLite, DuckDB): what their connectors share above
+//! their library.
 //!
 //! A source of the family is a main database and the databases attached to
 //! it, each at a location. Before a connection opens, each database takes
