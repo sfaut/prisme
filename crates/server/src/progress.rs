@@ -33,8 +33,10 @@ impl Drop for Following {
 /// `PROGRESS_INTERVAL`, and calls `changed` with each reading that differs
 /// from the previous one; a reading that tells nothing (`None`) is left
 /// out, the last one told standing, and one without a share keeps the last
-/// share told: an engine may tell it only part of the time (MariaDB), and a
-/// progress bar does not go back. The reading stops when `changed`
+/// share told at the same stage: an engine may tell it only part of the
+/// time (MariaDB), and a progress bar does not go back; a share of another
+/// stage tells nothing of this one (PostgreSQL counts the work of each
+/// phase apart, and not that of some). The reading stops when `changed`
 /// answers false (its receiver is gone), or when the `Following` is
 /// dropped. `None` for an engine that tells nothing of its statements.
 pub(crate) fn follow<F, Fut>(session: &dyn Session, mut changed: F) -> Option<Following>
@@ -66,12 +68,14 @@ where
     Some(Following { task })
 }
 
-/// A reading, with the share of the last one told when it has none.
+/// A reading, with the share of the last one told when it has none and the
+/// stage has not changed.
 fn kept(told: Option<&ExecutionProgress>, reading: ExecutionProgress) -> ExecutionProgress {
+    let same_stage = told.filter(|told| told.stage == reading.stage);
     ExecutionProgress {
         fraction: reading
             .fraction
-            .or_else(|| told.and_then(|told| told.fraction)),
+            .or_else(|| same_stage.and_then(|told| told.fraction)),
         ..reading
     }
 }
@@ -102,6 +106,18 @@ mod tests {
         assert_eq!(
             kept(None, reading(None, "User sleep")),
             reading(None, "User sleep")
+        );
+    }
+
+    #[test]
+    fn leaves_the_share_of_a_stage_to_that_stage() {
+        let scanned = reading(Some(1.0), "building index: scanning table");
+        assert_eq!(
+            kept(
+                Some(&scanned),
+                reading(None, "building index: sorting live tuples")
+            ),
+            reading(None, "building index: sorting live tuples")
         );
     }
 }
