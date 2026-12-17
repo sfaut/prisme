@@ -1,6 +1,6 @@
 # Prisme
 
-Multi-database web client: several sources, one view. Prisme is a SQL notebook that queries MySQL, MariaDB, SQLite and DuckDB (PostgreSQL next), in their native dialect or in another dialect that Prisme translates. Eventually, a federated engine joins several sources (databases, CSV) in a single query.
+Multi-database web client: several sources, one view. Prisme is a SQL notebook that queries MySQL, MariaDB, PostgreSQL, SQLite and DuckDB, in their native dialect or in another dialect that Prisme translates. Eventually, a federated engine joins several sources (databases, CSV) in a single query.
 
 This file is short. Detailed decisions are in `docs/`:
 
