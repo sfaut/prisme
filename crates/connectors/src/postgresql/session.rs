@@ -10,7 +10,7 @@ use std::sync::Arc;
 use futures_util::future::BoxFuture;
 
 use super::catalog::PostgresqlCatalog;
-use super::driver::{connect, rows, search_path};
+use super::driver::{rows, search_path};
 use super::extensions::PostgresqlExtensions;
 use super::failure;
 use super::progress::PostgresqlProgress;
@@ -22,7 +22,7 @@ use crate::api::{
     NoAttachments, NoFiles, ProgressReader, Rows, Session, SourceInfo, TransactionState,
 };
 use crate::outcome::Notice;
-use crate::server::ServerTarget;
+use crate::server::{ServerTarget, SideConnection};
 
 /// Query of the current namespace of a session.
 const NAMESPACE_QUERY: &str = "SELECT current_database(), current_schema()";
@@ -217,11 +217,10 @@ impl Canceller for PostgresqlCanceller {
     /// it, whether a statement runs or not.
     fn terminate(&self) -> BoxFuture<'_, Result<(), ConnectorError>> {
         Box::pin(async move {
-            let mut wire = connect(&self.target, &[]).await?;
             let sql = format!("SELECT pg_terminate_backend({})", self.key.process);
-            let ended = rows(&mut wire, &sql).await;
-            wire.close().await;
-            ended.map(|_| ())
+            SideConnection::<Wire>::once(&self.target, &sql)
+                .await
+                .map(drop)
         })
     }
 }

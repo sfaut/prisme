@@ -11,7 +11,6 @@ use mysql_async::consts::StatusFlags;
 use mysql_async::prelude::Queryable;
 
 use super::catalog::MysqlCatalog;
-use super::driver::connect;
 use super::outcome;
 use super::progress::MysqlProgress;
 use super::statement::{MysqlRows, columns_of, execute};
@@ -22,7 +21,7 @@ use crate::api::{
 };
 use crate::flavor::Flavor;
 use crate::outcome::Notice;
-use crate::server::ServerTarget;
+use crate::server::{ServerTarget, SideConnection};
 use crate::sql_log;
 
 /// Session on a MySQL or MariaDB server: one connection.
@@ -233,11 +232,8 @@ pub(super) async fn kill_connection(
 /// Runs `KILL <what> <connection_id>` (`QUERY` or `CONNECTION`) on a
 /// connection of its own to the server of `target`, then closes it.
 async fn kill(target: &ServerTarget, what: &str, connection_id: u32) -> Result<(), ConnectorError> {
-    let mut connection = connect(target).await?;
     let sql = format!("KILL {what} {connection_id}");
-    sql_log::traced(&sql, connection.query_drop(&sql), |_| None).await?;
-    connection.disconnect().await?;
-    Ok(())
+    SideConnection::<Conn>::once(target, &sql).await.map(drop)
 }
 
 /// Number of rows of a `query_first` result: 1 or 0.

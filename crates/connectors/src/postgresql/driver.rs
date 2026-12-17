@@ -6,6 +6,7 @@
 //! read-only mode, then the identity of the server and the types of the
 //! database (`values::TYPES_QUERY`).
 
+use std::future::Future;
 use std::path::Path;
 
 use futures_util::future::BoxFuture;
@@ -24,7 +25,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::flavor::{Flavor, version_numbers};
 use crate::quoting::{literal, quoted_name};
-use crate::server::{ServerTarget, within_timeout};
+use crate::server::{ServerTarget, SideLink, TextRows, within_timeout};
 use crate::sql_log;
 
 pub static DRIVER: PostgresqlDriver = PostgresqlDriver;
@@ -283,6 +284,26 @@ pub(super) async fn connect(
         }
     }
     Ok(wire)
+}
+
+impl SideLink for Wire {
+    type Error = super::wire::WireError;
+
+    fn open(target: &ServerTarget) -> impl Future<Output = Result<Self, ConnectorError>> + Send {
+        connect(target, &[])
+    }
+
+    fn rows(&mut self, sql: &str) -> impl Future<Output = Result<TextRows, Self::Error>> + Send {
+        self.query(sql)
+    }
+
+    fn is_broken(&self) -> bool {
+        Wire::is_broken(self)
+    }
+
+    fn close(self) -> impl Future<Output = ()> + Send {
+        Wire::close(self)
+    }
 }
 
 /// Runs `sql`, a query of Prisme, traced, and reads its rows.

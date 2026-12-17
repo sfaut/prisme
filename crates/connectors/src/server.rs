@@ -15,6 +15,10 @@ use std::time::Duration;
 use crate::api::{ConnectorError, Namespace, OpenOptions, ServerSettings, Settings, Target};
 use crate::failure::{ConnectFailure, FailureCause};
 
+mod side;
+
+pub(crate) use side::{SideConnection, SideLink, TextRows};
+
 /// Maximum delay to open a connection to a server.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 

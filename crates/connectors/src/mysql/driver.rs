@@ -4,12 +4,12 @@
 //! of the server, whose flavor comes from `SELECT VERSION()`.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::Path;
 
 use futures_util::future::BoxFuture;
-use mysql_async::Conn;
 use mysql_async::prelude::Queryable;
-use mysql_async::{DriverError, OptsBuilder, SslOpts};
+use mysql_async::{Conn, DriverError, OptsBuilder, Row, SslOpts, Value};
 use prisme_dialects::Dialect;
 use prisme_dialects::write_kinds::kinds_of;
 use secrecy::ExposeSecret;
@@ -24,7 +24,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::server::{CLIENT_NAME, ServerTarget, within_timeout};
+use crate::server::{CLIENT_NAME, ServerTarget, SideLink, TextRows, within_timeout};
 use crate::sql_log;
 
 /// Identity of a server, obtained on connection; the server and the
@@ -275,6 +275,38 @@ pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorErro
         }
     }
     Ok(connection)
+}
+
+impl SideLink for Conn {
+    type Error = mysql_async::Error;
+
+    fn open(target: &ServerTarget) -> impl Future<Output = Result<Self, ConnectorError>> + Send {
+        connect(target)
+    }
+
+    async fn rows(&mut self, sql: &str) -> Result<TextRows, Self::Error> {
+        let rows: Vec<Row> = self.query(sql).await?;
+        Ok(rows
+            .into_iter()
+            .map(|row| row.unwrap().into_iter().map(text_of).collect())
+            .collect())
+    }
+
+    async fn close(self) {
+        // The connection is given up: a failure to disconnect changes
+        // nothing.
+        let _ = self.disconnect().await;
+    }
+}
+
+/// Text of a value of the text protocol, which sends every value as its
+/// bytes; `None` for `NULL`.
+fn text_of(value: Value) -> Option<String> {
+    match value {
+        Value::NULL => None,
+        Value::Bytes(bytes) => Some(String::from_utf8_lossy(&bytes).into_owned()),
+        other => Some(other.as_sql(true)),
+    }
 }
 
 /// Reads the server's identity on an open connection.

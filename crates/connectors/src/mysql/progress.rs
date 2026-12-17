@@ -7,32 +7,25 @@
 //! (`docs/SQL-COMPARISON.md`, section 3.19).
 //!
 //! The connection of the statement is busy with it: the readings go through
-//! a second connection of the same account, which sees its own threads. It
-//! opens at the first reading, so that a statement that ends before costs
-//! nothing, without the initialisation queries of the session, and stays
-//! open for the next ones. Its readings stay out of the history of the
-//! queries (`sql_log`): Prisme sends them, not the user.
+//! a side connection of the same account (`server::SideConnection`), which
+//! sees its own threads, opened at the first reading. Its readings stay out
+//! of the history of the queries (`sql_log`): Prisme sends them, not the
+//! user.
 
 use futures_util::future::BoxFuture;
 use mysql_async::Conn;
-use mysql_async::prelude::Queryable;
-use tokio::sync::Mutex;
 
-use super::driver::connect;
 use crate::api::{ExecutionProgress, ProgressReader};
-use crate::server::ServerTarget;
+use crate::server::{ServerTarget, SideConnection};
 
 /// Reader of the progress of the statements of a connection.
 pub(super) struct MysqlProgress {
-    /// Settings of the readings' connection: those of the session, without
-    /// its initialisation queries nor its read-only mode.
-    target: ServerTarget,
     /// Id of the session's connection on the server (`Conn::id()`).
     connection_id: u32,
     /// Is the server MariaDB, which tells the share of some statements?
     mariadb: bool,
-    /// Connection of the readings, opened at the first one.
-    reader: Mutex<Option<Conn>>,
+    /// Connection of the readings.
+    reader: SideConnection<Conn>,
 }
 
 impl MysqlProgress {
@@ -40,10 +33,9 @@ impl MysqlProgress {
     /// session opened with `target`.
     pub(super) fn new(target: &ServerTarget, connection_id: u32, mariadb: bool) -> Self {
         Self {
-            target: target.bare(),
             connection_id,
             mariadb,
-            reader: Mutex::new(None),
+            reader: SideConnection::new(target),
         }
     }
 
@@ -64,53 +56,23 @@ impl MysqlProgress {
 
 /// A line of `PROCESSLIST`, each value as text: command, stage, current
 /// stage, number of stages, share of the current stage in percent.
-type Line = (
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
+type Line = [Option<String>; 5];
 
 impl ProgressReader for MysqlProgress {
     /// The stage and the share of the running statement; `None` while the
-    /// connection runs nothing, or when the reading fails, which closes the
-    /// connection of the readings: the next one opens it again.
+    /// connection runs nothing, or when the reading fails.
     fn read(&self) -> BoxFuture<'_, Option<ExecutionProgress>> {
         Box::pin(async move {
-            let mut reader = self.reader.lock().await;
-            if reader.is_none() {
-                *reader = Some(connect(&self.target).await.ok()?);
-            }
-            let connection = reader.as_mut()?;
-            let line = match connection.query_first::<Line, _>(self.reading()).await {
-                Ok(line) => line?,
-                Err(_) => {
-                    *reader = None;
-                    return None;
-                }
-            };
+            let rows = self.reader.rows(&self.reading()).await?;
+            let line: Line = rows.into_iter().next()?.try_into().ok()?;
             progress_of(line)
         })
     }
 }
 
-impl Drop for MysqlProgress {
-    /// Closes the connection of the readings, in the background.
-    fn drop(&mut self) {
-        let reader = self.reader.get_mut().take();
-        if let (Some(connection), Ok(runtime)) = (reader, tokio::runtime::Handle::try_current()) {
-            runtime.spawn(async move {
-                // The reading ends: a failure to disconnect changes nothing.
-                let _ = connection.disconnect().await;
-            });
-        }
-    }
-}
-
 /// Progress told by a line of `PROCESSLIST`; `None` for a connection that
 /// runs nothing (`Sleep`), or a line that tells nothing.
-fn progress_of((command, state, stage, max_stage, share): Line) -> Option<ExecutionProgress> {
+fn progress_of([command, state, stage, max_stage, share]: Line) -> Option<ExecutionProgress> {
     if command.as_deref() == Some("Sleep") {
         return None;
     }
@@ -137,8 +99,7 @@ mod tests {
 
     /// A line of `PROCESSLIST`.
     fn line(values: [Option<&str>; 5]) -> Line {
-        let [command, state, stage, max_stage, share] = values.map(|value| value.map(String::from));
-        (command, state, stage, max_stage, share)
+        values.map(|value| value.map(String::from))
     }
 
     #[test]
