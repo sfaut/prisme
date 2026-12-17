@@ -8,6 +8,7 @@
 //! connector stays that of `api`: a server engine opens its connections
 //! with its own driver, and reads its rows with its own protocol.
 
+use std::future::Future;
 use std::io;
 use std::time::Duration;
 
@@ -121,6 +122,21 @@ pub fn timeout(settings: &ServerSettings, timeout: Duration) -> ConnectFailure {
         address: settings.address(),
         seconds: timeout.as_secs(),
     }
+}
+
+/// What `opening` gives, the opening of a connection to the server of
+/// `settings`, if it ends within `CONNECT_TIMEOUT`.
+///
+/// # Errors
+///
+/// `Connect` with `ConnectFailure::Timeout` past that delay.
+pub async fn within_timeout<T>(
+    settings: &ServerSettings,
+    opening: impl Future<Output = T>,
+) -> Result<T, ConnectorError> {
+    tokio::time::timeout(CONNECT_TIMEOUT, opening)
+        .await
+        .map_err(|_| ConnectorError::Connect(timeout(settings, CONNECT_TIMEOUT)))
 }
 
 /// Failure of a connection to the server of `settings`, from the error of

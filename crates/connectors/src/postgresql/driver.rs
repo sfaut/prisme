@@ -24,7 +24,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::flavor::{Flavor, version_numbers};
 use crate::quoting::{literal, quoted_name};
-use crate::server::{self, CONNECT_TIMEOUT, ServerTarget};
+use crate::server::{ServerTarget, within_timeout};
 use crate::sql_log;
 
 pub static DRIVER: PostgresqlDriver = PostgresqlDriver;
@@ -256,8 +256,9 @@ pub(super) fn search_path(schema: &str) -> String {
     }
 }
 
-/// Opens a connection to the server of `target`, within `CONNECT_TIMEOUT`
-/// at most, on the database of its namespace, then runs its statements
+/// Opens a connection to the server of `target`, within
+/// `server::CONNECT_TIMEOUT` at most (`server::within_timeout`), on the
+/// database of its namespace, then runs its statements
 /// (`connection_statements`), in order.
 ///
 /// On failure, the message says what is wrong (server unreachable, access
@@ -268,9 +269,7 @@ pub(super) async fn connect(
     session: &[String],
 ) -> Result<Wire, ConnectorError> {
     let settings = &target.settings;
-    let opened = tokio::time::timeout(CONNECT_TIMEOUT, Wire::open(settings, target.database()))
-        .await
-        .map_err(|_| ConnectorError::Connect(server::timeout(settings, CONNECT_TIMEOUT)))?;
+    let opened = within_timeout(settings, Wire::open(settings, target.database())).await?;
     let mut wire =
         opened.map_err(|error| ConnectorError::Connect(failure::describe(target, error)))?;
     for statement in connection_statements(target, session) {

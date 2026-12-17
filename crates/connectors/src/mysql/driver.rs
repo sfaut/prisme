@@ -24,7 +24,7 @@ use crate::api::{
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::server::{self, CLIENT_NAME, CONNECT_TIMEOUT, ServerTarget};
+use crate::server::{CLIENT_NAME, ServerTarget, within_timeout};
 use crate::sql_log;
 
 /// Identity of a server, obtained on connection; the server and the
@@ -228,10 +228,11 @@ fn ssl_opts(tls: &TlsSettings) -> Option<SslOpts> {
     )
 }
 
-/// Opens a connection to the server, within `CONNECT_TIMEOUT` at most, named
-/// by its attribute `program_name` (`server::CLIENT_NAME`), then runs the
-/// target's initialisation queries on it, in order, and the
-/// statement of the read-only mode last (`connection_statements`).
+/// Opens a connection to the server, within `server::CONNECT_TIMEOUT` at
+/// most (`server::within_timeout`), named by its attribute `program_name`
+/// (`server::CLIENT_NAME`), then runs the target's initialisation queries
+/// on it, in order, and the statement of the read-only mode last
+/// (`connection_statements`).
 ///
 /// On failure, the message says what is wrong (server unreachable, access
 /// denied, unknown database, initialisation query refused...) and what to
@@ -251,18 +252,13 @@ pub(crate) async fn connect(target: &ServerTarget) -> Result<Conn, ConnectorErro
             )]))
             .ssl_opts(tls)
     };
-    let timeout = || ConnectorError::Connect(server::timeout(settings, CONNECT_TIMEOUT));
-    let opened = tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options(ssl_opts(&settings.tls))))
-        .await
-        .map_err(|_| timeout())?;
+    let opened = within_timeout(settings, Conn::new(options(ssl_opts(&settings.tls)))).await?;
     // `prefer` goes in clear when the server does not offer TLS.
     let opened = match opened {
         Err(mysql_async::Error::Driver(DriverError::NoClientSslFlagFromServer))
             if settings.tls.mode == TlsMode::Prefer =>
         {
-            tokio::time::timeout(CONNECT_TIMEOUT, Conn::new(options(None)))
-                .await
-                .map_err(|_| timeout())?
+            within_timeout(settings, Conn::new(options(None))).await?
         }
         opened => opened,
     };
