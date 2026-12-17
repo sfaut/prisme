@@ -1,7 +1,8 @@
 /**
  * Data explorers: the panels on the right of the editors (`ExplorerPanel.vue`)
- * that show the JSON or XML values selected in a result grid, indented and
- * foldable. Each editor has its own.
+ * that show the values selected in a result grid: those of a JSON or XML
+ * column indented and foldable, the others as text, one paragraph per cell.
+ * Each editor has its own.
  *
  * The explorer of an editor follows its grid on screen, that of its active
  * result tab while the editor is active: this grid publishes its selection
@@ -22,6 +23,7 @@ import { computed, shallowReactive } from 'vue'
 
 import type { Panel } from '@/api/generated/Panel'
 import type { DataCell } from '@/components/explorer/dataFormat'
+import { type DataRecord, sameRecords } from '@/components/explorer/dataRecords'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
@@ -29,15 +31,14 @@ import { useUserDisplayStore } from '@/stores/userDisplay'
  * What the grid on screen gives the explorer.
  *
  * - `none`: nothing selected (or no grid on screen);
- * - `several`: a selection over several columns;
- * - `scalar`: values of a column that holds neither JSON nor XML;
- * - `values`: the selected cells of a JSON or XML column, from top to bottom.
+ * - `values`: the selected cells of a JSON or XML column, from top to bottom;
+ * - `records`: any other selection, its rows from top to bottom, with the
+ *   number of columns it touches.
  */
 export type ExplorerContent =
   | { state: 'none' }
-  | { state: 'several' }
-  | { state: 'scalar'; column: string }
   | { state: 'values'; column: string; kind: 'json' | 'xml'; cells: DataCell[] }
+  | { state: 'records'; columns: number; records: DataRecord[] }
 
 /**
  * Tells whether two contents are the same, cell by cell: a grid publishes
@@ -57,10 +58,10 @@ export function sameContent(a: ExplorerContent, b: ExplorerContent): boolean {
       )
     )
   }
-  if (a.state === 'scalar' && b.state === 'scalar') {
-    return a.column === b.column
+  if (a.state === 'records' && b.state === 'records') {
+    return a.columns === b.columns && sameRecords(a.records, b.records)
   }
-  return a.state === b.state && a.state !== 'values' && a.state !== 'scalar'
+  return a.state === 'none' && b.state === 'none'
 }
 
 /**

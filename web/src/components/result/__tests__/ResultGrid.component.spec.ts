@@ -295,8 +295,9 @@ describe('ResultGrid and the data explorer', () => {
         { row: 2, value: '{"b":2}' },
       ],
     })
+    // Every column: the rows, as text.
     await wrapper.find('.grid-corner').trigger('mousedown')
-    expect(explorer.contentOf(0)).toEqual({ state: 'several' })
+    expect(explorer.contentOf(0)).toMatchObject({ state: 'records', columns: 2 })
     // Off screen (another tab, another editor): the explorer no longer shows it.
     await wrapper.setProps({ displayed: false })
     expect(explorer.contentOf(0)).toEqual({ state: 'none' })

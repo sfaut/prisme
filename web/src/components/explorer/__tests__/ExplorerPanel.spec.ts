@@ -1,11 +1,11 @@
 import { EditorView } from '@codemirror/view'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import { mount } from '@vue/test-utils'
 
-import { useExplorerStore } from '@/stores/explorer'
+import { type ExplorerContent, useExplorerStore } from '@/stores/explorer'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
 import ExplorerPanel from '../ExplorerPanel.vue'
@@ -14,6 +14,30 @@ beforeEach(() => {
   localStorage.clear()
   setActivePinia(createPinia())
 })
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+/**
+ * Rows 3 and 4 of a selection over two columns, a value on two lines and a
+ * NULL.
+ */
+const RECORDS: ExplorerContent = {
+  state: 'records',
+  columns: 2,
+  records: [
+    {
+      row: 3,
+      fields: [
+        { column: 'note', value: '5' },
+        { column: 'comment', value: 'Fast delivery.\nAs described.' },
+      ],
+    },
+    { row: 4, fields: [{ column: 'note', value: null }] },
+  ],
+}
 
 /**
  * Mounts the explorer of editor 1, open.
@@ -49,26 +73,85 @@ function cursor(wrapper: ReturnType<typeof mountExplorer>['wrapper']): number {
 describe('ExplorerPanel', () => {
   it('shows only what the grid of its own editor publishes', async () => {
     const { explorer, wrapper } = mountExplorer()
-    explorer.show(2, Symbol('grid'), { state: 'several' })
+    explorer.show(2, Symbol('grid'), RECORDS)
     await nextTick()
-    expect(wrapper.find('.data-explorer-message').text()).toContain('Sélectionnez des valeurs')
-    explorer.show(1, Symbol('grid'), { state: 'several' })
+    expect(wrapper.find('.data-explorer-message').text()).toBe(
+      'Sélectionnez des valeurs dans la grille.',
+    )
+    explorer.show(1, Symbol('grid'), RECORDS)
     await nextTick()
-    expect(wrapper.find('.data-explorer-message').text()).not.toContain('Sélectionnez des valeurs')
+    expect(wrapper.find('.data-explorer-message').exists()).toBe(false)
+    expect(wrapper.find('.data-records').exists()).toBe(true)
     wrapper.unmount()
   })
 
-  it('asks for a selection, then for a single column', async () => {
+  it('shows the selected rows as text, one paragraph per cell', async () => {
     const { explorer, wrapper } = mountExplorer()
-    expect(wrapper.find('.data-explorer-message').text()).toContain('Sélectionnez des valeurs')
-    explorer.show(1, Symbol('grid'), { state: 'several' })
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('.data-explorer-message').text()).toContain('plusieurs colonnes')
-    explorer.show(1, Symbol('grid'), { state: 'scalar', column: 'name' })
-    await wrapper.vm.$nextTick()
-    expect(wrapper.find('.data-explorer-message').text()).toBe(
-      'La colonne « name » ne contient ni JSON ni XML.',
+    explorer.show(1, Symbol('grid'), RECORDS)
+    await nextTick()
+    expect(wrapper.text()).toContain('2 lignes · 2 colonnes')
+    const rows = wrapper.findAll('.data-record')
+    expect(rows.map((row) => row.find('.data-record-row').text())).toEqual(['3', '4'])
+    expect(rows[0]!.findAll('.data-record-column').map((name) => name.text())).toEqual([
+      'note',
+      'comment',
+    ])
+    // The line break of the value is kept, NULL is marked as in the grid.
+    expect(rows[0]!.findAll('.data-record-text')[1]!.element.textContent).toBe(
+      'Fast delivery.\nAs described.',
     )
+    expect(rows[1]!.find('.data-record-null').text()).toBe('NULL')
+    // The buttons of JSON and XML have nothing to do on text.
+    expect(wrapper.find('[aria-label="Rechercher"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('copies the rows as text, each under its separator', async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(async () => {})
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const { explorer, wrapper } = mountExplorer()
+    explorer.show(1, Symbol('grid'), RECORDS)
+    await nextTick()
+    await wrapper.find('[aria-label="Copier les valeurs"]').trigger('click')
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        '******** Ligne No 3 ********',
+        'note: 5',
+        'comment: Fast delivery.',
+        'As described.',
+        '******** Ligne No 4 ********',
+        'note: NULL',
+      ].join('\n'),
+    )
+    wrapper.unmount()
+  })
+
+  it('cuts a long value, shown whole by « Voir plus »', async () => {
+    // Every paragraph goes past its six lines, measured as soon as observed.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(100)
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: ResizeObserverCallback) {}
+        observe(target: Element): void {
+          this.callback([{ target } as ResizeObserverEntry], this as unknown as ResizeObserver)
+        }
+        unobserve(): void {}
+        disconnect(): void {}
+      },
+    )
+    const { explorer, wrapper } = mountExplorer()
+    explorer.show(1, Symbol('grid'), RECORDS)
+    await nextTick()
+    await nextTick()
+    const text = () => wrapper.findAll('.data-record-text')[1]!
+    const more = () => wrapper.findAll('.data-record-more')[1]!
+    expect(text().classes()).toContain('cut')
+    expect(more().text()).toBe('Voir plus')
+    await more().trigger('click')
+    expect(text().classes()).not.toContain('cut')
+    expect(more().text()).toBe('Voir moins')
+    expect(more().attributes('aria-expanded')).toBe('true')
     wrapper.unmount()
   })
 

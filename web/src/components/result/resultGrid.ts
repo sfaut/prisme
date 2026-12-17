@@ -15,6 +15,7 @@ import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Cell, UserFilter } from '@/api/querySession/state'
 
 import type { DataCell } from '@/components/explorer/dataFormat'
+import type { DataRecord } from '@/components/explorer/dataRecords'
 
 /**
  * Direction of the sort.
@@ -1098,6 +1099,49 @@ export function selectedColumnCells(
     return { row: row + 1, value: source === undefined ? null : (rows[source]?.[column] ?? null) }
   })
   return { column, cells }
+}
+
+/**
+ * Rows of a selection, for the data explorer: from top to bottom, each with
+ * the number of its row in the grid (from 1) and its selected cells, in the
+ * displayed order of the columns.
+ *
+ * @param selection Selection.
+ * @param view View: indexes of the source rows.
+ * @param rows Rows of the result.
+ * @param order Index in the `SELECT` of each displayed column.
+ * @param columns Names of the columns, in the order of the `SELECT`.
+ */
+export function selectedRecords(
+  selection: GridSelection,
+  view: number[],
+  rows: Cell[][],
+  order: number[],
+  columns: string[],
+): DataRecord[] {
+  const blocks = selectedBlocks(selection.ranges)
+  const positions = coveredIndexes(blocks, 'left', 'right')
+  return coveredIndexes(blocks, 'top', 'bottom').map((row) => {
+    const source = view[row]
+    const fields = positions
+      .filter((position) =>
+        blocks.some(
+          (block) =>
+            block.top <= row &&
+            row <= block.bottom &&
+            block.left <= position &&
+            position <= block.right,
+        ),
+      )
+      .map((position) => {
+        const column = order[position] ?? position
+        return {
+          column: columns[column] ?? '',
+          value: source === undefined ? null : (rows[source]?.[column] ?? null),
+        }
+      })
+    return { row: row + 1, fields }
+  })
 }
 
 /**
