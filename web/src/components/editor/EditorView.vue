@@ -321,8 +321,8 @@ watch(
   () => state.tabs,
   (tabs, previous) => {
     selectedTab.value = nextShownTab(
-      tabs.map((tab) => tab.id),
-      previous?.map((tab) => tab.id),
+      tabs.map(({ id, batch }) => ({ id, batch })),
+      previous?.map(({ id, batch }) => ({ id, batch })),
       typeof selectedTab.value === 'number' ? selectedTab.value : 0,
     )
   },
