@@ -66,6 +66,16 @@ describe('deferredSave', () => {
     expect(syncState.value).not.toBe('pending')
   })
 
+  it('waits for the delay its owner gives', () => {
+    const send = vi.fn<(key: number, keepalive: boolean) => Promise<void>>(async () => {})
+    const saves = deferredSave(send, () => 2000)
+    saves.schedule(1)
+    vi.advanceTimersByTime(1999)
+    expect(send).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(send).toHaveBeenCalledOnce()
+  })
+
   it('drops a cancelled save', () => {
     const send = vi.fn<(key: number, keepalive: boolean) => Promise<void>>(async () => {})
     const saves = deferredSave(send)

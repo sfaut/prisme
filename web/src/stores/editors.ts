@@ -70,12 +70,6 @@ export interface EditorEntry {
 }
 
 /**
- * Delay between the last change of the text and its save, in milliseconds,
- * until the settings of the user are read: the default of the server.
- */
-export const DEFAULT_SAVE_DELAY_MS = 1000
-
-/**
  * Name of an editor's pending text save, for the synchronisation state.
  *
  * @param id Id of the editor.
@@ -279,7 +273,7 @@ export const useEditorsStore = defineStore('editors', () => {
           save(id).catch(() => {
             // The failure shows in the synchronisation state (`syncState`).
           }),
-        useSettingsStore().settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS,
+        useSettingsStore().editorSaveMs,
       ),
     )
   }

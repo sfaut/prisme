@@ -2,7 +2,9 @@
  * Deferred save of the documents of the display saved on the server side
  * (the display of an editor, of the user, of a result tab): a change is sent
  * shortly after the last one (a scroll moves at every frame), the whole
- * document at once. A save waiting for its delay goes out at once when the
+ * document at once. The display of an editor waits as long as its text
+ * (`editor_save_ms`): it holds the position of the cursor, which moves at
+ * every key typed. A save waiting for its delay goes out at once when the
  * page is hidden or closed, which would lose it, and on demand (`flush`),
  * before its owner closes for example.
  *
@@ -16,7 +18,8 @@
 import { clearPending, markPending } from '@/api/sync'
 
 /**
- * Delay between the last change of a document and its save, in milliseconds.
+ * Delay between the last change of a document and its save, in
+ * milliseconds, unless its owner gives another one.
  */
 export const SAVE_DELAY = 300
 
@@ -50,9 +53,13 @@ export interface DeferredSave<Key> {
  *     Sends the document of a key; `keepalive` lets the request outlive the
  *     page, for a save made as it closes. A failure is left to the
  *     synchronisation state of the page: the next change saves again.
+ * @param delay
+ *     Delay between the last change and the save, in milliseconds, read at
+ *     each change: `SAVE_DELAY` by default.
  */
 export function deferredSave<Key>(
   send: (key: Key, keepalive: boolean) => Promise<void>,
+  delay: () => number = () => SAVE_DELAY,
 ): DeferredSave<Key> {
   const timers = new Map<Key, ReturnType<typeof setTimeout>>()
 
@@ -102,7 +109,7 @@ export function deferredSave<Key>(
     clearTimeout(timers.get(key))
     timers.set(
       key,
-      setTimeout(() => void save(key, false), SAVE_DELAY),
+      setTimeout(() => void save(key, false), delay()),
     )
   }
 

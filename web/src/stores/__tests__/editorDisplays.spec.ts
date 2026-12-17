@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 
 import type { EditorDisplay } from '@/api/generated/EditorDisplay'
-import { SAVE_DELAY } from '@/utils/deferredSave'
+import type { Settings } from '@/api/generated/Settings'
+import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
 
 import { defaultEditorDisplay, useEditorDisplaysStore } from '../editorDisplays'
 
@@ -74,10 +75,29 @@ describe('display of an editor', () => {
     await nextTick()
     expect(saveEditorDisplay).not.toHaveBeenCalled()
 
-    vi.advanceTimersByTime(SAVE_DELAY)
+    vi.advanceTimersByTime(DEFAULT_SAVE_DELAY_MS)
 
     expect(saveEditorDisplay).toHaveBeenCalledTimes(1)
     expect(saveEditorDisplay).toHaveBeenCalledWith(1, saved(), { keepalive: false })
+  })
+
+  it('waits for the delay of the text of the editor, read at each change', async () => {
+    const settings = useSettingsStore()
+    settings.settings = { editor_save_ms: 2000 } as Settings
+    const displays = useEditorDisplaysStore()
+    displays.displayOf(1).sql = { anchor: 5, head: 5, top: 0, folds: [] }
+    await nextTick()
+
+    vi.advanceTimersByTime(1999)
+    expect(saveEditorDisplay).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(saveEditorDisplay).toHaveBeenCalledTimes(1)
+
+    settings.settings = { editor_save_ms: 100 } as Settings
+    displays.displayOf(1).sql.head = 6
+    await nextTick()
+    vi.advanceTimersByTime(100)
+    expect(saveEditorDisplay).toHaveBeenCalledTimes(2)
   })
 
   it('saves a waiting display at once before its editor closes, then leaves it', async () => {
@@ -88,7 +108,7 @@ describe('display of an editor', () => {
     await displays.flush(1)
     expect(saveEditorDisplay).toHaveBeenCalledTimes(1)
     displays.forget(1)
-    vi.advanceTimersByTime(SAVE_DELAY)
+    vi.advanceTimersByTime(DEFAULT_SAVE_DELAY_MS)
     expect(saveEditorDisplay).toHaveBeenCalledTimes(1)
 
     // Reopened, the editor hands over its saved display again.

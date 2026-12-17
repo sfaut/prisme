@@ -8,7 +8,8 @@
  *
  * The display of each editor is saved on the server side, with its editor
  * (`PUT /api/editors/{id}/display`, `crates/server/src/editor_display.rs`),
- * shortly after its last change (`utils/deferredSave.ts`): it survives a page
+ * after its last change, with the delay of the text of the editor
+ * (`editor_save_ms`, `utils/deferredSave.ts`): it survives a page
  * reload, and the closing of the editor followed by its reopening. The
  * editors store hands over the display received with each editor (`seed`);
  * an editor without a saved display, a new one for example, starts from the
@@ -30,6 +31,7 @@ import type { EditorDisplay } from '@/api/generated/EditorDisplay'
 import type { Panels } from '@/api/generated/Panels'
 import { startPosition } from '@/components/editor/editorPosition'
 import { sourceKey } from '@/components/navigator/navigatorNodes'
+import { useSettingsStore } from '@/stores/settings'
 import { deferredSave, removeStoredKeys } from '@/utils/deferredSave'
 
 /**
@@ -93,12 +95,19 @@ export const useEditorDisplaysStore = defineStore('editorDisplays', () => {
    */
   const seeds = new Map<number, EditorDisplay | null>()
 
-  const saves = deferredSave<number>(async (editorId, keepalive) => {
-    const entry = entries.get(editorId)
-    if (entry) {
-      await saveEditorDisplay(editorId, entry.display, { keepalive })
-    }
-  })
+  const settings = useSettingsStore()
+
+  // The display holds the position of the cursor, which moves at every key
+  // typed: it waits as long as the text, saved with the delay of the settings.
+  const saves = deferredSave<number>(
+    async (editorId, keepalive) => {
+      const entry = entries.get(editorId)
+      if (entry) {
+        await saveEditorDisplay(editorId, entry.display, { keepalive })
+      }
+    },
+    () => settings.editorSaveMs,
+  )
 
   /**
    * Hands over the display of an editor, as received with the editor; it is
