@@ -2,9 +2,13 @@
 //! connection, or the queries of a batch in parallel, each on its own
 //! connection, opened on the session's current database, with their rows
 //! streamed to the client in batches that follow their arrival
-//! (`RowBatches`): a row received does not wait for others to show.
+//! (`RowBatches`): a row received does not wait for others to show. A
+//! statement that gives several results (`CALL` of a procedure, compound
+//! statement of MariaDB) shows each one as a query of its own, announced as
+//! it comes (`ServerMessage::NextResult`).
 
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::task::Poll;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -12,6 +16,7 @@ use futures_util::future::join_all;
 use prisme_connectors::api::{self, ConnectorError, Namespace, OpenOptions};
 use prisme_connectors::columns::Cell;
 use prisme_connectors::drivers;
+use prisme_connectors::outcome::StatementOutcome;
 use prisme_connectors::sql_log::{self, Sent};
 use prisme_dialects::classify::{StatementKind, changes_database, classify, classify_with};
 use prisme_dialects::limit::{LimitOutcome, LimitedQuery, apply_default_limit, written_limit};
@@ -55,6 +60,10 @@ enum RowsRead {
         row_count: usize,
         /// Did rows remain beyond the limit?
         truncated: bool,
+        /// Wait of the last read, which found the end of the rows: for a
+        /// statement that gives several results, the time its next result
+        /// took to come.
+        last_read: Duration,
     },
     /// Reading stopped before the end: a failure of the source, or a stop
     /// asked.
@@ -149,14 +158,14 @@ impl Session<'_> {
                 }
                 Err(error) => {
                     let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
-                    self.outbox.error(Some(query), detail).await?;
+                    self.outbox.error(Some(summary.query), detail).await?;
                     return Ok(false);
                 }
             }
         } else {
             self.current_namespace()
         };
-        self.done(query, summary, namespace).await?;
+        self.done(summary, namespace).await?;
         Ok(true)
     }
 
@@ -265,7 +274,7 @@ impl Session<'_> {
             .run_query(connection.as_mut(), language, query, sql, limits)
             .await
         {
-            Ok(Some(summary)) => self.done(query, summary, namespace.clone()).await,
+            Ok(Some(summary)) => self.done(summary, namespace.clone()).await,
             Ok(None) => Ok(()),
             Err(stopped) => Err(stopped),
         };
@@ -275,10 +284,11 @@ impl Session<'_> {
 
     /// Runs a query and streams its columns and its rows, then traces it for
     /// the history of the queries (`sql_log`): its execution time, until the
-    /// columns, and the transfer time of its rows.
+    /// columns, and the transfer time of its rows. Each further result of
+    /// the statement becomes a query of its own (`next_result`).
     ///
-    /// Returns the summary of the result, or `None` if the query failed (the
-    /// error has then already gone to the client).
+    /// Returns the summary of the last result, or `None` if the query failed
+    /// (the error has then already gone to the client).
     pub(super) async fn run_query(
         &self,
         connection: &mut dyn api::Session,
@@ -366,43 +376,99 @@ impl Session<'_> {
             LimitOutcome::UserLimit => written_limit(sql, language.dialect),
             outcome => outcome.set_by_prisme().then_some(max_rows as u64),
         };
-        self.outbox
-            .send(columns_message(
-                query,
-                stream.columns(),
-                &limited,
-                expected_rows,
-                execution,
-            ))
-            .await?;
-
-        let read = self
-            .stream_rows(
-                query,
-                language,
-                stream.as_mut(),
-                &*canceller,
-                &limited,
-                max_rows,
-            )
-            .await?;
-        let (row_count, truncated) = match read {
-            RowsRead::All {
+        let verb = kind.verb();
+        // Query of the result being read, and the guards of the further
+        // results, which a stop of their own interrupts too.
+        let mut current = query;
+        let mut tracked = Vec::new();
+        let mut execution = execution;
+        let mut result_started = started;
+        let mut read_rows = 0;
+        let (row_count, truncated) = loop {
+            self.outbox
+                .send(columns_message(
+                    current,
+                    stream.columns(),
+                    &limited,
+                    expected_rows,
+                    execution,
+                ))
+                .await?;
+            let read = self
+                .stream_rows(
+                    [query, current],
+                    language,
+                    stream.as_mut(),
+                    &*canceller,
+                    &limited,
+                    max_rows,
+                )
+                .await?;
+            let (row_count, truncated, last_read) = match read {
+                RowsRead::All {
+                    row_count,
+                    truncated,
+                    last_read,
+                } => (row_count, truncated, last_read),
+                RowsRead::Stopped { row_count, detail } => {
+                    stream.discard().await;
+                    trace(read_rows + row_count, false, 0, Some(&detail));
+                    self.outbox.error(Some(current), detail).await?;
+                    return Ok(None);
+                }
+            };
+            read_rows += row_count;
+            // Reading stopped at the limit leaves the rest of the statement unread.
+            let next = if truncated {
+                Ok(false)
+            } else {
+                stream.next_result().await
+            };
+            if next.as_ref().is_ok_and(|more| !more) {
+                break (row_count, truncated);
+            }
+            let ended = Summary {
+                query: current,
                 row_count,
                 truncated,
-            } => (row_count, truncated),
-            RowsRead::Stopped { row_count, detail } => {
+                verb,
+                outcome: StatementOutcome::default(),
+                elapsed_ms: result_started.elapsed().as_millis(),
+            };
+            self.done(ended, self.current_namespace()).await?;
+            current = self.queries.fetch_add(1, Ordering::SeqCst);
+            tracked.push(
+                self.cancellation
+                    .track(self.batch, current, Arc::clone(&canceller)),
+            );
+            self.outbox
+                .send(ServerMessage::NextResult {
+                    statement: query,
+                    query: current,
+                    tab: 0,
+                    ordinal: 0,
+                })
+                .await?;
+            self.outbox
+                .send(ServerMessage::Started { query: current })
+                .await?;
+            // The query of the next result failed: its result tells it.
+            if let Err(error) = next {
+                let detail = self.failure(current, language, &error);
                 stream.discard().await;
-                trace(row_count, false, 0, Some(&detail));
-                self.outbox.error(Some(query), detail).await?;
+                trace(read_rows, false, 0, Some(&detail));
+                self.outbox.error(Some(current), detail).await?;
                 return Ok(None);
             }
+            execution = last_read;
+            result_started = Instant::now()
+                .checked_sub(last_read)
+                .unwrap_or_else(Instant::now);
         };
 
-        let verb = kind.verb();
         let mut outcome = stream.outcome(verb);
         stream.discard().await;
-        trace(row_count, truncated, outcome.affected.unwrap_or(0), None);
+        trace(read_rows, truncated, outcome.affected.unwrap_or(0), None);
         if notices && !returns_rows && outcome.lacks_notices() {
             // The next statement would clear them: they are read at once.
             let reading = connection
@@ -414,21 +480,26 @@ impl Session<'_> {
             }
         }
         Ok(Some(Summary {
+            query: current,
             row_count,
             truncated,
             verb,
             outcome,
-            elapsed_ms: started.elapsed().as_millis(),
+            elapsed_ms: result_started.elapsed().as_millis(),
         }))
     }
 
-    /// Reads the rows of the query `query` from `stream` and sends them to
-    /// the client in batches, until the last one, the first beyond a limit
-    /// Prisme set on `limited` (the source is then interrupted through
-    /// `canceller` if the query has no limit), a failure or a stop asked.
+    /// Reads the rows of a result from `stream` and sends them to the client
+    /// in batches, until the last one, the first beyond a limit Prisme set
+    /// on `limited` (the source is then interrupted through `canceller` if
+    /// the query has no limit), a failure or a stop asked.
+    ///
+    /// `[statement, query]`: the query of the statement, and that of the
+    /// result, which its messages carry; a stop of either one stops the
+    /// reading.
     async fn stream_rows(
         &self,
-        query: u32,
+        [statement, query]: [u32; 2],
         language: Language,
         stream: &mut (dyn api::Rows<'_> + '_),
         canceller: &dyn api::Canceller,
@@ -439,7 +510,9 @@ impl Session<'_> {
         let mut batches = RowBatches::new();
         let mut row_count = 0;
         let mut truncated = false;
+        let mut last_read = Duration::ZERO;
         loop {
+            let reading = Instant::now();
             let read = {
                 let next = stream.next_row();
                 tokio::pin!(next);
@@ -461,13 +534,16 @@ impl Session<'_> {
             };
             let row = match read {
                 Ok(Some(row)) => row,
-                Ok(None) => break,
+                Ok(None) => {
+                    last_read = reading.elapsed();
+                    break;
+                }
                 Err(error) => {
                     let detail = self.failure(query, language, &error);
                     return Ok(RowsRead::Stopped { row_count, detail });
                 }
             };
-            if self.is_cancelled(query) {
+            if self.is_cancelled(query) || self.is_cancelled(statement) {
                 // The server has already received KILL QUERY: reading stops.
                 let detail = ErrorDetail::QueryInterrupted;
                 return Ok(RowsRead::Stopped { row_count, detail });
@@ -501,6 +577,7 @@ impl Session<'_> {
         Ok(RowsRead::All {
             row_count,
             truncated,
+            last_read,
         })
     }
 
@@ -527,13 +604,12 @@ impl Session<'_> {
     /// Announces the end of a result.
     pub(super) async fn done(
         &self,
-        query: u32,
         summary: Summary,
         namespace: Namespace,
     ) -> Result<(), SessionStopped> {
         self.outbox
             .send(ServerMessage::Done {
-                query,
+                query: summary.query,
                 row_count: summary.row_count,
                 truncated: summary.truncated,
                 verb: summary.verb,

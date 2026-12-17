@@ -154,6 +154,9 @@ impl fmt::Display for Sent<'_> {
             ServerMessage::Batch { queries } => {
                 write!(f, "batch, {}", Count(queries.len(), "query", "queries"))
             }
+            ServerMessage::NextResult {
+                statement, query, ..
+            } => write!(f, "next result, query {query} of query {statement}"),
             ServerMessage::Started { query } => write!(f, "started, query {query}"),
             ServerMessage::Columns {
                 query,

@@ -833,6 +833,21 @@ pub trait Rows<'a>: Send {
     /// once the rows are read.
     fn outcome(&self, verb: StatementVerb) -> StatementOutcome;
 
+    /// Moves to the next result of the statement, once every row of the
+    /// current one is read (`next_row` gave `None`): `true` if there is one
+    /// with columns, whose rows `next_row` then reads (`columns` gives them).
+    /// A statement gives several results when it runs several queries
+    /// (`CALL` of a procedure, compound statement of MariaDB); one result by
+    /// default.
+    ///
+    /// # Errors
+    ///
+    /// The failure of the query of the next result: the results before it
+    /// are complete.
+    fn next_result(&mut self) -> BoxFuture<'_, Result<bool, ConnectorError>> {
+        Box::pin(async { Ok(false) })
+    }
+
     /// Gives up reading: the rest of the result is read and dropped, so that
     /// the session becomes usable again. After a stop, the error of the stop
     /// is ignored.

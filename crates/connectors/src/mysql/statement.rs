@@ -1,7 +1,9 @@
 //! Statements of a MySQL or MariaDB session, read row by row (`execute`,
 //! then `ResultStream`), never loading the whole result in memory; their
 //! columns (`values`) and their outcome (`outcome`), read from the OK packet
-//! that ends them.
+//! that ends them. A statement that runs several queries (`CALL` of a
+//! procedure, compound statement of MariaDB) gives a result for each of its
+//! `SELECT`s, one after the other (`next_result`).
 
 use futures_util::future::BoxFuture;
 use mysql_async::prelude::Queryable;
@@ -82,6 +84,22 @@ impl ResultStream<'_> {
         Ok(Some(cells))
     }
 
+    /// Moves to the next result, once every row of the current one is read:
+    /// the driver, at the end of the rows, has already read the start of
+    /// the next one. `false` if it has no columns: the OK packet that ends
+    /// the statement, or the error of its next query, which the driver
+    /// keeps for its next read.
+    pub(crate) async fn next_result(&mut self) -> Result<bool, ConnectorError> {
+        let columns = self.result.columns_ref();
+        if columns.is_empty() {
+            // Gives the error kept, or nothing at the end of the statement.
+            self.result.next().await?;
+            return Ok(false);
+        }
+        self.forms = columns.iter().map(values::form).collect();
+        Ok(true)
+    }
+
     /// Outcome of the statement of verb `verb`, in its neutral form, from
     /// the OK packet that ends it (`outcome` module): to read once the rows
     /// are read.
@@ -139,6 +157,16 @@ impl<'a> Rows<'a> for MysqlRows<'a> {
 
     fn outcome(&self, verb: StatementVerb) -> StatementOutcome {
         self.stream.outcome(verb)
+    }
+
+    fn next_result(&mut self) -> BoxFuture<'_, Result<bool, ConnectorError>> {
+        Box::pin(async move {
+            if !self.stream.next_result().await? {
+                return Ok(false);
+            }
+            self.columns = columns_of(&self.stream);
+            Ok(true)
+        })
     }
 
     fn discard(self: Box<Self>) -> BoxFuture<'a, ()> {

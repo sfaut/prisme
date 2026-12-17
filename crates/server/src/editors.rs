@@ -831,6 +831,37 @@ pub(crate) fn start_batch(
     Ok(tabs)
 }
 
+/// Tab of a further result of a statement of the running batch of editor
+/// `editor_id` (`ServerMessage::NextResult`), for its query `query` and
+/// its text `sql`: after the tabs open, numbered after them, with the
+/// default configuration of the Pivoteur. Returns its id and its number.
+pub(crate) fn add_tab(
+    db: &Connection,
+    editor_id: i64,
+    query: u32,
+    sql: &str,
+) -> Result<(i64, u32), EditorsError> {
+    let (position, ordinal): (i64, u32) = db.query_row(
+        "SELECT COALESCE(MAX(position) + 1, 0), COALESCE(MAX(ordinal), 0) + 1
+         FROM result_tabs WHERE editor_id = ?1",
+        params![editor_id],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    db.execute(
+        "INSERT INTO result_tabs (editor_id, position, query, ordinal, sql, pivot, grid)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, '')",
+        params![
+            editor_id,
+            position,
+            query,
+            ordinal,
+            sql,
+            serde_json::to_string(&TabPivot::default())?
+        ],
+    )?;
+    Ok((db.last_insert_rowid(), ordinal))
+}
+
 /// Starts the refresh of the result tab `tab_id`, if it belongs to editor
 /// `editor_id` (a refresh only runs again a tab of its own editor). Returns
 /// the run whose chunks the refresh writes, the one after the saved run,
@@ -1377,6 +1408,30 @@ mod tests {
         let tab = run(1)[0];
         assert_eq!(tab.1, 2);
         assert_eq!(start_refresh(&db, editor.id, tab.0).unwrap(), Some((1, 2)));
+    }
+
+    #[test]
+    fn adds_the_tab_of_a_further_result_after_the_tabs_open() {
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let queries = [(0, "CALL p()".into()), (1, "SELECT 2".into())];
+        start_batch(&db, editor.id, &queries).unwrap();
+
+        let (id, ordinal) = add_tab(&db, editor.id, 2, "CALL p()").unwrap();
+        assert_eq!(ordinal, 3);
+        let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
+        assert_eq!(
+            tabs.iter()
+                .map(|tab| (tab.ordinal, tab.sql.as_str()))
+                .collect::<Vec<_>>(),
+            [(1, "CALL p()"), (2, "SELECT 2"), (3, "CALL p()")]
+        );
+        assert_eq!(tabs[2].id, id);
+
+        // The next batch replaces it, as the other tabs.
+        start_batch(&db, editor.id, &[(0, "SELECT 1".into())]).unwrap();
+        let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
+        assert_eq!(tabs.len(), 1);
     }
 
     #[test]

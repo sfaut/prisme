@@ -32,6 +32,21 @@ export type ServerMessage =
     transaction: TransactionState;
   }
   | { "type": "batch"; queries: Array<BatchQuery> }
+  | {
+    "type": "next_result";
+    statement: number;
+    query: number;
+    /**
+     * Saved result tab of the result, 0 if the session does not save
+     * its results (`BatchQuery::tab`).
+     */
+    tab: number;
+    /**
+     * Number of its tab in its default label, after those open, 0 if
+     * the session does not save its results (`BatchQuery::ordinal`).
+     */
+    ordinal: number;
+  }
   | { "type": "started"; query: number }
   | {
     "type": "columns";
