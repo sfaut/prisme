@@ -187,6 +187,22 @@ pub(crate) enum ServerMessage {
     },
     /// Queries about to run.
     Batch { queries: Vec<BatchQuery> },
+    /// A further result of the statement of the query `statement`, beyond
+    /// its first (`CALL` of a procedure, compound statement of MariaDB): it
+    /// becomes the query `query` of the batch, numbered after the others,
+    /// with the text and the place in the editor of the statement, and its
+    /// own tab (`tab`, `ordinal`, as in `batch`). Its `started` and
+    /// `columns` follow; the statement ends with its last result.
+    NextResult {
+        statement: u32,
+        query: u32,
+        /// Saved result tab of the result, 0 if the session does not save
+        /// its results (`BatchQuery::tab`).
+        tab: i64,
+        /// Number of its tab in its default label, after those open, 0 if
+        /// the session does not save its results (`BatchQuery::ordinal`).
+        ordinal: u32,
+    },
     /// A query of the batch starts. In parallel, the queries beyond
     /// `MAX_PARALLEL` wait for their turn before this message.
     Started { query: u32 },

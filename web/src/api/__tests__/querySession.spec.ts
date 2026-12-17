@@ -172,6 +172,31 @@ describe('applyMessage', () => {
     expect(state.status).toBe('ready')
   })
 
+  it('shows each further result of a statement in a tab of its own, after the others', () => {
+    const state = readyState()
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [
+        { query: 0, tab: 11, ordinal: 1, sql: 'CALL report()', start: 0, end: 13 },
+        { query: 1, tab: 12, ordinal: 2, sql: 'SELECT 1', start: 15, end: 23 },
+      ],
+    })
+    applyMessage(state, { type: 'next_result', statement: 0, query: 2, tab: 13, ordinal: 3 })
+    // A further result of an unknown statement, or announced twice, adds nothing.
+    applyMessage(state, { type: 'next_result', statement: 7, query: 3, tab: 14, ordinal: 4 })
+    applyMessage(state, { type: 'next_result', statement: 0, query: 2, tab: 13, ordinal: 3 })
+    applyMessage(state, { type: 'rows', query: 2, rows: [] })
+
+    expect(
+      state.tabs.map((tab) => [tab.id, tab.query, tab.number, tab.sql, tab.start, tab.batch]),
+    ).toEqual([
+      [11, 0, 1, 'CALL report()', 0, state.batch],
+      [12, 1, 2, 'SELECT 1', 15, state.batch],
+      [13, 2, 3, 'CALL report()', 0, state.batch],
+    ])
+  })
+
   it('follows the current namespace at the end of each query', () => {
     const state = readyState()
     startBatch(state)

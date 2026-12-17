@@ -139,6 +139,11 @@ struct Received {
     end: Value,
     /// Has the `started` message arrived?
     started: bool,
+    /// Rows received, in order.
+    cells: Vec<Value>,
+    /// `next_result` message that announced the query, or Null for a
+    /// statement of the batch.
+    next_result: Value,
 }
 
 /// Sends a request, then reads the messages until `batch_done`.
@@ -170,15 +175,22 @@ async fn run(socket: &mut ClientSocket, mut request: Value) -> (Value, Vec<Recei
             batch = message;
             continue;
         }
-        let result = &mut results[message["query"].as_u64().unwrap() as usize];
+        let query = message["query"].as_u64().unwrap() as usize;
+        if kind == "next_result" {
+            results.resize_with(results.len().max(query + 1), Received::default);
+            results[query].next_result = message;
+            continue;
+        }
+        let result = &mut results[query];
         match kind.as_str() {
             "started" => result.started = true,
             "columns" => result.columns = message,
             "progress" => result.progress.push(message),
             "rows" => {
-                let size = message["rows"].as_array().unwrap().len();
-                result.rows += size;
-                result.batch_sizes.push(size);
+                let rows = message["rows"].as_array().unwrap();
+                result.rows += rows.len();
+                result.batch_sizes.push(rows.len());
+                result.cells.extend(rows.iter().cloned());
             }
             _ => result.end = message,
         }
@@ -633,6 +645,51 @@ async fn runs_the_writes_the_settings_allow() {
             result.end
         );
         assert_eq!(result.end["outcome"]["notices"][0]["code"], "1366", "{:?}", result.end);
+
+        // Each result of a compound statement becomes a query of its own,
+        // announced as it comes, numbered after the statements of the batch.
+        let text = "DELIMITER ;;\nBEGIN NOT ATOMIC\n    DECLARE v INT DEFAULT 1;\n    \
+                    WHILE v <= 3 DO\n        SELECT v;\n        SET v = v + 1;\n    \
+                    END WHILE;\nEND;;\nDELIMITER ;\n";
+        let (batch, results) = run(&mut socket, json!({ "sql": text, "cursor": 20 })).await;
+        assert_eq!(batch["queries"].as_array().unwrap().len(), 1, "{batch}");
+        let values: Vec<&Value> = results
+            .iter()
+            .map(|result| &result.cells[0][0])
+            .collect();
+        assert_eq!(values, [&json!("1"), &json!("2"), &json!("3")]);
+        for result in &results {
+            assert!(result.started, "{:?}", result.end);
+            assert_eq!(result.end["type"], "done", "{:?}", result.end);
+        }
+        let announced: Vec<(Value, Value)> = results
+            .iter()
+            .map(|result| (result.next_result["statement"].clone(), result.next_result["query"].clone()))
+            .collect();
+        assert_eq!(
+            announced,
+            [
+                (Value::Null, Value::Null),
+                (json!(0), json!(1)),
+                (json!(0), json!(2))
+            ]
+        );
+        // A query of the statement that fails gives a result of its own,
+        // after the complete ones.
+        let text = "DELIMITER //\nBEGIN NOT ATOMIC SELECT 1; SELECT 2; \
+                    SELECT * FROM missing; SELECT 3; END//";
+        let (_, results) = run(&mut socket, json!({ "sql": text, "cursor": 20 })).await;
+        let ends: Vec<&str> = results
+            .iter()
+            .map(|result| result.end["type"].as_str().unwrap_or_default())
+            .collect();
+        assert_eq!(ends, ["done", "done", "error"]);
+        assert_eq!(results[1].cells, [json!(["2"])]);
+        assert_eq!(results[2].end["detail"]["cause"]["number"], 1146, "{:?}", results[2].end);
+
+        // The session goes on after it.
+        let result = run_one(&mut socket, "SELECT 4", None).await;
+        assert_eq!(result.end["type"], "done", "{:?}", result.end);
 
         // A procedure created after DELIMITER, its body kept whole.
         let text =

@@ -6,6 +6,8 @@
 //! - `batch`: the editor's unpinned tabs disappear, one tab per query is
 //!   created; its id goes to the client with the query. A refresh keeps
 //!   the tabs: its query runs again in its own tab, as its next run;
+//! - `next_result`: a further result of a statement gets a tab of its own,
+//!   after the tabs open;
 //! - `started`, `columns`: the state of each query is noted in memory;
 //! - `rows`: the rows are written to the internal database as they arrive,
 //!   in chunks of about `CHUNK_ROWS` rows: only the chunk being filled and
@@ -186,6 +188,16 @@ impl Recorder {
                 match queries.as_mut_slice() {
                     [query] if query.tab > 0 => self.refresh(&mut records, query).await,
                     _ => self.create_tabs(&mut records, queries).await,
+                }
+            }
+            ServerMessage::NextResult {
+                statement,
+                query,
+                tab,
+                ordinal,
+            } => {
+                if let Some(sql) = records.get(statement).map(|record| record.sql.clone()) {
+                    self.add_tab(&mut records, *query, sql, tab, ordinal).await;
                 }
             }
             ServerMessage::Started { query } => {
@@ -403,6 +415,32 @@ impl Recorder {
                 }
             }
             Err(_) => tracing::warn!("result tabs not created, editor {editor_id}"),
+        }
+    }
+
+    /// Further result of a statement: a tab of its own, after the tabs open,
+    /// whose id and number go to the client (`tab`, `ordinal`); without a
+    /// tab created, the result is not recorded.
+    async fn add_tab(
+        &self,
+        records: &mut HashMap<u32, Record>,
+        query: u32,
+        sql: String,
+        tab: &mut i64,
+        ordinal: &mut u32,
+    ) {
+        let editor_id = self.editor_id;
+        let text = sql.clone();
+        let created = self
+            .state
+            .with_db(move |db, _| editors::add_tab(db, editor_id, query, &text))
+            .await;
+        match created {
+            Ok((tab_id, number)) => {
+                (*tab, *ordinal) = (tab_id, number);
+                records.insert(query, Record::new(tab_id, number, &sql, 0, false));
+            }
+            Err(_) => tracing::warn!("result tab not created, editor {editor_id}"),
         }
     }
 
@@ -751,6 +789,99 @@ mod tests {
         assert_eq!(
             tabs[1].result.error.as_deref(),
             Some("session closed before the end of the query")
+        );
+    }
+
+    #[tokio::test]
+    async fn records_a_further_result_of_a_statement_in_a_tab_of_its_own() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+        let editor = editors::create(&db, user_id, &NewEditor::default()).unwrap();
+        let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
+        let recorder = Recorder::new(state.clone(), editor.id);
+
+        let mut batch = ServerMessage::Batch {
+            queries: vec![BatchQuery {
+                query: 0,
+                tab: 0,
+                ordinal: 0,
+                sql: "CALL p()".to_string(),
+                start: 0,
+                end: 8,
+                pivot: None,
+                grid: None,
+            }],
+        };
+        recorder.observe(&mut batch).await;
+        for mut message in [
+            ServerMessage::Started { query: 0 },
+            columns(),
+            rows(0, 1),
+            done(),
+        ] {
+            recorder.observe(&mut message).await;
+        }
+        let mut next = ServerMessage::NextResult {
+            statement: 0,
+            query: 1,
+            tab: 0,
+            ordinal: 0,
+        };
+        recorder.observe(&mut next).await;
+        let ServerMessage::NextResult { tab, ordinal, .. } = next else {
+            unreachable!()
+        };
+        assert!(tab > 0);
+        assert_eq!(ordinal, 2);
+        let further = |message: ServerMessage| match message {
+            ServerMessage::Columns { columns, .. } => ServerMessage::Columns {
+                query: 1,
+                columns,
+                right_aligned: vec![true],
+                types: Vec::new(),
+                sql: "CALL p()".to_string(),
+                limit: LimitReport::NotApplicable,
+                expected_rows: None,
+                execution_us: 0,
+                executed_at: 0,
+            },
+            ServerMessage::Rows { rows, .. } => ServerMessage::Rows { query: 1, rows },
+            _ => ServerMessage::Done {
+                query: 1,
+                row_count: 2,
+                truncated: false,
+                verb: StatementVerb::Other,
+                outcome: StatementOutcome::default(),
+                elapsed_ms: 1,
+                namespace: Namespace::default(),
+            },
+        };
+        for mut message in [
+            ServerMessage::Started { query: 1 },
+            further(columns()),
+            further(rows(5, 7)),
+            further(done()),
+        ] {
+            recorder.observe(&mut message).await;
+        }
+
+        let editor_id = editor.id;
+        let tabs = state
+            .with_db(move |db, _| editors::results_of(db, user_id, editor_id))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            tabs.iter()
+                .map(|tab| (tab.ordinal, tab.sql.as_str(), tab.result.done))
+                .collect::<Vec<_>>(),
+            [(1, "CALL p()", true), (2, "CALL p()", true)]
+        );
+        assert_eq!(tabs[1].id, tab);
+        let saved = saved_rows(&state, user_id, editor_id).await;
+        assert_eq!(
+            saved[1].1,
+            [vec![Some("5".to_string())], vec![Some("6".to_string())]]
         );
     }
 

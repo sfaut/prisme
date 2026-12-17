@@ -393,6 +393,8 @@ The editor, the results and the Pivoteur each stand under a header, its title on
 
 ### Result tabs
 
+A query that gives several results, a `CALL` of a procedure or a compound statement of MariaDB (`BEGIN NOT ATOMIC ... END`), shows each `SELECT` it runs in a tab of its own, after the others, as it comes. When one of its queries fails, the error shows in one more tab, after the results already received.
+
 Each query gets its own tab:
 
 - Its **label**, without a name of yours, is **Résultat No 1**, **Résultat No 2**...: a run numbers its tabs after the largest number among the tabs still open (pinned ones included), so successive runs count up, and once every tab is closed the count starts again at 1. A refresh keeps the number of its tab. The downloaded and exported files of a tab take its label.

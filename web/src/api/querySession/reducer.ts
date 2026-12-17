@@ -1,10 +1,12 @@
 /**
  * Changes of the state of a query session: by each message of the server
- * (`applyMessage`), the tabs of a session taken back where it stands
- * included (`resumedTab`), and by the actions of the user (a batch, a
+ * (`applyMessage`), the further results of a statement in tabs of their
+ * own and the tabs of a session taken back where it stands included
+ * (`resumedTab`), and by the actions of the user (a batch, a
  * refresh, a tab closed). It depends neither on Vue nor on the WebSocket.
  */
 
+import type { BatchQuery } from '../generated/BatchQuery'
 import type { ResumedQuery } from '../generated/ResumedQuery'
 import type { ErrorDetail } from '../generated/ErrorDetail'
 import { type Message, describe } from '../messages'
@@ -20,6 +22,46 @@ import {
   type TabRun,
   savedGrid,
 } from './state'
+
+/**
+ * Tab of a query of the last batch, before its first message: a query of
+ * `batch`, or a further result of a statement (`next_result`).
+ *
+ * @param state State of the session, which numbers the tabs of a session
+ *     that does not save its results.
+ * @param query Query, as the server announced it.
+ */
+function newTab(
+  state: SessionState,
+  query: Pick<BatchQuery, 'query' | 'tab' | 'ordinal' | 'sql' | 'grid' | 'pivot'> &
+    Pick<QueryTab, 'start'>,
+): QueryTab {
+  return {
+    id: query.tab > 0 ? query.tab : state.nextTabId++,
+    batch: state.batch,
+    query: query.query,
+    // A session that does not save its results numbers nothing.
+    number: query.ordinal > 0 ? query.ordinal : query.query + 1,
+    sql: query.sql,
+    start: query.start,
+    result: null,
+    error: null,
+    errorAt: null,
+    done: false,
+    interrupted: false,
+    startedAt: null,
+    engineProgress: null,
+    columnsAt: null,
+    endedAt: null,
+    bytes: 0,
+    pinned: false,
+    name: null,
+    previous: null,
+    ...savedGrid(query.grid),
+    pivot: query.pivot ?? NO_PIVOT,
+    awaitedRows: null,
+  }
+}
 
 /**
  * Updates the state with a message of the server, or with rows of a saved
@@ -62,32 +104,24 @@ export function applyMessage(
         // ones, except the pinned ones and those of this batch (refreshed).
         state.tabs = [
           ...state.tabs.filter((tab) => tab.pinned || tab.batch === state.batch),
-          ...fresh.map((query) => ({
-            id: query.tab > 0 ? query.tab : state.nextTabId++,
-            batch: state.batch,
-            query: query.query,
-            // A session that does not save its results numbers nothing.
-            number: query.ordinal > 0 ? query.ordinal : query.query + 1,
-            sql: query.sql,
-            start: query.start,
-            result: null,
-            error: null,
-            errorAt: null,
-            done: false,
-            interrupted: false,
-            startedAt: null,
-            engineProgress: null,
-            columnsAt: null,
-            endedAt: null,
-            bytes: 0,
-            pinned: false,
-            name: null,
-            previous: null,
-            ...savedGrid(query.grid),
-            pivot: query.pivot ?? NO_PIVOT,
-            awaitedRows: null,
-          })),
+          ...fresh.map((query) => newTab(state, query)),
         ]
+      }
+      break
+    }
+    case 'next_result': {
+      // A further result of a statement: a tab of its own, after the others.
+      const statement = tabOf(state, message.statement)
+      if (statement && !tabOf(state, message.query)) {
+        state.tabs.push(
+          newTab(state, {
+            query: message.query,
+            tab: message.tab,
+            ordinal: message.ordinal,
+            sql: statement.sql,
+            start: statement.start,
+          }),
+        )
       }
       break
     }

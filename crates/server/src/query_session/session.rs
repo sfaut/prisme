@@ -16,6 +16,7 @@
 //! `COMMIT RELEASE`, a `COMMIT` with `completion_type = 2`, a `KILL`...)
 //! ends the session.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use prisme_connectors::api::{
@@ -62,6 +63,7 @@ pub(super) async fn serve(
     let namespace = Mutex::new(Namespace::default());
     let temporary = Mutex::new(TemporaryTables::default());
     let transaction = Mutex::new(TransactionState::None);
+    let queries = AtomicU32::new(0);
     let session = Session {
         outbox: &outbox,
         source: &source,
@@ -71,6 +73,7 @@ pub(super) async fn serve(
         namespace: &namespace,
         temporary: &temporary,
         transaction: &transaction,
+        queries: &queries,
         batch: 0,
     };
     let opening = console::action_span(Action::Session);
@@ -194,10 +197,16 @@ pub(super) struct Session<'a> {
     /// State of the transaction of the session's connection, as last told
     /// to the client.
     pub(super) transaction: &'a Mutex<TransactionState>,
+    /// Number of the next query of the batch beyond its statements: the
+    /// further results of a statement (`ServerMessage::NextResult`).
+    pub(super) queries: &'a AtomicU32,
 }
 
 /// Summary of a result read to the end.
 pub(super) struct Summary {
+    /// Query of the result: that of its statement, or of its last result
+    /// when the statement gives several.
+    pub(super) query: u32,
     pub(super) row_count: usize,
     pub(super) truncated: bool,
     /// What the statement does to the data, from its AST.
@@ -612,6 +621,8 @@ impl Session<'_> {
             })
             .collect();
         self.outbox.send(ServerMessage::Batch { queries }).await?;
+        let statements = u32::try_from(chosen.len()).unwrap_or(u32::MAX);
+        self.queries.store(statements, Ordering::SeqCst);
 
         if cursor.is_some() {
             self.run_on_session(connection, language, 0, &chosen[0].sql, &limits)
