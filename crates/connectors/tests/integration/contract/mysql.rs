@@ -1,10 +1,10 @@
 //! Fixture of MySQL and MariaDB: each development server of `compose.yaml`
 //! (`test_servers`), in a database of its own per test.
 
-use prisme_connectors::api::{Driver, FileDatabase, Namespace, OpenOptions, Session, Target};
+use prisme_connectors::api::{Engine, FileDatabase, Namespace, OpenOptions, Session, Target};
+use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::{Location, Scheme};
-use prisme_connectors::mysql::DRIVER;
 use prisme_connectors::test_servers::{SERVERS, Server};
 
 use super::suite::Fixture;
@@ -27,7 +27,10 @@ impl Fixture for Server {
         let other = format!("test_{name}_other");
         self.with_database(name, async |target| {
             let source = self.source(&target.settings.database_name);
-            let mut session = DRIVER.open(&source, OpenOptions::default()).await.unwrap();
+            let mut session = drivers::of(Engine::Mysql)
+                .open(&source, OpenOptions::default())
+                .await
+                .unwrap();
             for sql in [
                 format!("DROP DATABASE IF EXISTS {other}"),
                 format!("CREATE DATABASE {other}"),

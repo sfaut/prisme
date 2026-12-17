@@ -14,7 +14,7 @@ use prisme_dialects::Dialect;
 use prisme_dialects::classify::classify;
 
 use super::catalog;
-use super::driver::{DRIVER, connect, probe};
+use super::driver::{DRIVER, connect};
 use super::session::{in_transaction, kill_query, read_warnings};
 use super::statement::execute;
 use crate::api::{ConnectorError, Driver, OpenOptions, TlsMode};
@@ -32,7 +32,7 @@ type Connection = mysql_async::Conn;
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn probe_detects_the_flavor_of_supported_servers() {
     for server in SERVERS {
-        let info = probe(&server.target("")).await.unwrap();
+        let info = DRIVER.probe(&server.source("")).await.unwrap();
 
         assert_eq!(info.flavor, server.flavor, "{}", server.name);
         assert_eq!(info.oldest_supported, None, "{}", server.name);

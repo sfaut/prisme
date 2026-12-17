@@ -1,13 +1,12 @@
 //! MySQL and MariaDB as an engine of Prisme: what they can do, and how a
-//! session opens on a server (`Driver`): the connection, within
+//! session opens on a server (`ServerEngine`, under the driver of the
+//! family, `server::ServerDriver`): the connection, within
 //! `server::CONNECT_TIMEOUT`, its initialisation queries, then the identity
 //! of the server, whose flavor comes from `SELECT VERSION()`.
 
 use std::collections::HashMap;
 use std::future::Future;
-use std::path::Path;
 
-use futures_util::future::BoxFuture;
 use mysql_async::prelude::Queryable;
 use mysql_async::{Conn, DriverError, OptsBuilder, Row, SslOpts, Value};
 use prisme_dialects::Dialect;
@@ -17,38 +16,71 @@ use secrecy::ExposeSecret;
 use super::failure;
 use super::session::{MysqlSession, first_row};
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
-    NamespaceLevel, OpenOptions, ServerRules, Session, Settings, SourceInfo, Target, TlsMode,
-    TlsSettings, UrlTlsValue,
+    Capabilities, ConnectorError, DialectOptions, Engine, Namespace, NamespaceLevel, OpenOptions,
+    ServerRules, ServerSettings, Session, SourceInfo, TlsMode, TlsSettings, UrlTlsValue,
 };
 use crate::catalog::ObjectKind;
 use crate::failure::FailureCause;
 use crate::flavor::Flavor;
-use crate::server::{CLIENT_NAME, ServerTarget, SideLink, TextRows, within_timeout};
+use crate::server::{
+    CLIENT_NAME, ServerDriver, ServerEngine, ServerTarget, SideLink, TextRows, within_timeout,
+};
 use crate::sql_log;
 
-/// Identity of a server, obtained on connection; the server and the
-/// interface see it as a `SourceInfo` (`driver::source_info`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ServerInfo {
-    /// MySQL or MariaDB.
-    pub flavor: Flavor,
-    /// Raw result of `SELECT VERSION()`, for example `8.1.0` or `11.3.2-MariaDB-1:11.3.2+maria~ubu2204`.
-    pub version: String,
-    /// Is the `ANSI_QUOTES` mode active on the session (directly, or through
-    /// the `ANSI` mode)? Double quotes then delimit identifiers, no longer
-    /// strings.
-    pub ansi_quotes: bool,
-    /// Is the `NO_BACKSLASH_ESCAPES` mode active on the session? The backslash
-    /// is then an ordinary character in strings, no longer an escape.
-    pub no_backslash_escapes: bool,
-    /// Oldest version of the flavor that Prisme supports
-    /// (`Flavor::oldest_supported`), only when the server is older: it then
-    /// gets a warning. `None` for a supported server.
-    pub oldest_supported: Option<String>,
-}
+/// Driver of MySQL and MariaDB, through `mysql_async`.
+pub(crate) static DRIVER: MysqlDriver = ServerDriver::new();
 
-pub static DRIVER: MysqlDriver = MysqlDriver;
+/// Driver of MySQL and MariaDB.
+pub(crate) type MysqlDriver = ServerDriver<MysqlServer>;
+
+/// MySQL and MariaDB as an engine reached over the network.
+pub(crate) struct MysqlServer;
+
+impl ServerEngine for MysqlServer {
+    type Link = Conn;
+    type Prepared = ();
+
+    const ENGINE: Engine = Engine::Mysql;
+
+    fn capabilities() -> Capabilities {
+        capabilities()
+    }
+
+    /// The database of the settings, if they name one.
+    fn namespace(settings: &ServerSettings) -> Option<Namespace> {
+        (!settings.database_name.is_empty()).then(|| Namespace::single(&settings.database_name))
+    }
+
+    fn connect(
+        target: &ServerTarget,
+        _options: &OpenOptions,
+    ) -> impl Future<Output = Result<Conn, ConnectorError>> + Send {
+        connect(target)
+    }
+
+    fn identity(
+        connection: &mut Conn,
+    ) -> impl Future<Output = Result<SourceInfo, ConnectorError>> + Send {
+        server_info(connection)
+    }
+
+    async fn prepare(_connection: &mut Conn) -> Result<(), ConnectorError> {
+        Ok(())
+    }
+
+    fn session(
+        connection: Conn,
+        target: ServerTarget,
+        info: SourceInfo,
+        (): (),
+    ) -> Box<dyn Session> {
+        Box::new(MysqlSession {
+            connection,
+            target,
+            info,
+        })
+    }
+}
 
 /// Statement that puts a connection in read-only mode: the server then
 /// refuses the writes of its transactions (`docs/V1.md`, section 2.4).
@@ -58,72 +90,6 @@ pub static DRIVER: MysqlDriver = MysqlDriver;
 /// MariaDB 11.1 only, `tx_read_only` before: `SET SESSION
 /// transaction_read_only = ON` fails on MariaDB 10.x and 11.0 (error 1193).
 const READ_ONLY_STATEMENT: &str = "SET SESSION TRANSACTION READ ONLY";
-
-/// Driver of MySQL and MariaDB, through `mysql_async`.
-pub struct MysqlDriver;
-
-impl Driver for MysqlDriver {
-    fn engine(&self) -> Engine {
-        Engine::Mysql
-    }
-
-    fn namespace(&self, target: &Target) -> Option<Namespace> {
-        match &target.settings {
-            Settings::Server(server) => {
-                (!server.database_name.is_empty()).then(|| Namespace::single(&server.database_name))
-            }
-            Settings::Files(_) => None,
-        }
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        capabilities()
-    }
-
-    fn file_reading(
-        &self,
-        _path: &Path,
-        _format: FileFormat,
-    ) -> Result<Vec<String>, ConnectorError> {
-        Err(ConnectorError::Unsupported(
-            "the reading of a file, on an engine that reads none,",
-        ))
-    }
-
-    fn probe<'a>(
-        &'a self,
-        target: &'a Target,
-    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
-        Box::pin(async move {
-            let target = ServerTarget::of(target, &OpenOptions::default())?;
-            Ok(source_info(probe(&target).await?))
-        })
-    }
-
-    fn open<'a>(
-        &'a self,
-        target: &'a Target,
-        options: OpenOptions,
-    ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
-        Box::pin(async move {
-            let target = ServerTarget::of(target, &options)?;
-            let mut connection = connect(&target).await?;
-            let info = match server_info(&mut connection).await {
-                Ok(info) => source_info(info),
-                Err(error) => {
-                    let _ = connection.disconnect().await;
-                    return Err(error);
-                }
-            };
-            let session = MysqlSession {
-                connection,
-                target,
-                info,
-            };
-            Ok(Box::new(session) as Box<dyn Session>)
-        })
-    }
-}
 
 /// What MySQL and MariaDB can do.
 pub(super) fn capabilities() -> Capabilities {
@@ -168,21 +134,6 @@ pub(super) fn capabilities() -> Capabilities {
         }),
         extensions: false,
         session_settings: Vec::new(),
-    }
-}
-
-/// Identity of a server in its neutral form.
-pub(super) fn source_info(info: ServerInfo) -> SourceInfo {
-    SourceInfo {
-        flavor: info.flavor,
-        version: info.version,
-        dialect_options: DialectOptions {
-            ansi_quotes: info.ansi_quotes,
-            no_backslash_escapes: info.no_backslash_escapes,
-        },
-        oldest_supported: info.oldest_supported,
-        capabilities: capabilities(),
-        databases: Vec::new(),
     }
 }
 
@@ -309,19 +260,27 @@ fn text_of(value: Value) -> Option<String> {
     }
 }
 
-/// Reads the server's identity on an open connection.
-pub(super) async fn server_info(connection: &mut Conn) -> Result<ServerInfo, ConnectorError> {
+/// Reads the server's identity on an open connection: its flavor, which
+/// `SELECT VERSION()` tells, and the lexical modes of its session.
+pub(super) async fn server_info(connection: &mut Conn) -> Result<SourceInfo, ConnectorError> {
     let sql = "SELECT VERSION(), @@SESSION.sql_mode";
     let row: Option<(String, String)> =
         sql_log::traced(sql, connection.query_first(sql), first_row).await?;
     let (version, sql_mode) = row.ok_or(ConnectorError::MissingVersion)?;
     let flavor = detect_flavor(&version);
-    Ok(ServerInfo {
+    Ok(SourceInfo {
         flavor,
-        ansi_quotes: has_mode(&sql_mode, "ANSI_QUOTES"),
-        no_backslash_escapes: has_mode(&sql_mode, "NO_BACKSLASH_ESCAPES"),
         oldest_supported: flavor.oldest_warning(&version),
         version,
+        // `ANSI_QUOTES` (directly, or through `ANSI`) makes double quotes
+        // delimit identifiers; `NO_BACKSLASH_ESCAPES` makes the backslash an
+        // ordinary character in strings.
+        dialect_options: DialectOptions {
+            ansi_quotes: has_mode(&sql_mode, "ANSI_QUOTES"),
+            no_backslash_escapes: has_mode(&sql_mode, "NO_BACKSLASH_ESCAPES"),
+        },
+        capabilities: capabilities(),
+        databases: Vec::new(),
     })
 }
 
@@ -334,21 +293,12 @@ fn has_mode(sql_mode: &str, name: &str) -> bool {
         .any(|mode| mode.trim().eq_ignore_ascii_case(name))
 }
 
-/// Connects to the server, reads its identity, then disconnects; once the
-/// identity is read, a failure to disconnect changes nothing.
-pub(super) async fn probe(target: &ServerTarget) -> Result<ServerInfo, ConnectorError> {
-    let mut connection = connect(target).await?;
-    let info = server_info(&mut connection).await;
-    let _ = connection.disconnect().await;
-    info
-}
-
 #[cfg(test)]
 mod tests {
     use secrecy::SecretString;
 
     use super::*;
-    use crate::api::ServerSettings;
+    use crate::api::{Settings, Target};
 
     #[test]
     fn detects_ansi_quotes_in_sql_mode() {

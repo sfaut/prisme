@@ -1,5 +1,6 @@
 //! PostgreSQL as an engine of Prisme: what it can do, and how a session
-//! opens on a server (`Driver`): the connection, within
+//! opens on a server (`ServerEngine`, under the driver of the family,
+//! `server::ServerDriver`): the connection, within
 //! `server::CONNECT_TIMEOUT`, on the database of its namespace
 //! (`docs/ROADMAP-POSTGRESQL.md`, decision 8), then its initialisation
 //! statements, the schema of its namespace, its time zone and its
@@ -7,9 +8,7 @@
 //! database (`values::TYPES_QUERY`).
 
 use std::future::Future;
-use std::path::Path;
 
-use futures_util::future::BoxFuture;
 use prisme_dialects::Dialect;
 use prisme_dialects::write_kinds::kinds_of;
 
@@ -18,17 +17,86 @@ use super::session::PostgresqlSession;
 use super::values::{TYPES_QUERY, Types};
 use super::wire::Wire;
 use crate::api::{
-    Capabilities, ConnectorError, DialectOptions, Driver, Engine, FileFormat, Namespace,
-    NamespaceLevel, OpenOptions, ServerRules, Session, Settings, SourceInfo, Target, UrlTlsValue,
-    ZonedText,
+    Capabilities, ConnectorError, DialectOptions, Engine, Namespace, NamespaceLevel, OpenOptions,
+    ServerRules, ServerSettings, Session, SourceInfo, UrlTlsValue, ZonedText,
 };
 use crate::catalog::ObjectKind;
 use crate::flavor::{Flavor, version_numbers};
 use crate::quoting::{literal, quoted_name};
-use crate::server::{ServerTarget, SideLink, TextRows, within_timeout};
+use crate::server::{ServerDriver, ServerEngine, ServerTarget, SideLink, TextRows, within_timeout};
 use crate::sql_log;
 
-pub static DRIVER: PostgresqlDriver = PostgresqlDriver;
+/// Driver of PostgreSQL, through Prisme's client of its protocol
+/// (`wire.rs`).
+pub(crate) static DRIVER: PostgresqlDriver = ServerDriver::new();
+
+/// Driver of PostgreSQL.
+pub(crate) type PostgresqlDriver = ServerDriver<PostgresqlServer>;
+
+/// PostgreSQL as an engine reached over the network.
+pub(crate) struct PostgresqlServer;
+
+impl ServerEngine for PostgresqlServer {
+    type Link = Wire;
+    /// The digits of the currency of the session after its point, and the
+    /// types of the database.
+    type Prepared = (usize, Types);
+
+    const ENGINE: Engine = Engine::Postgresql;
+
+    fn capabilities() -> Capabilities {
+        capabilities()
+    }
+
+    /// The database of the settings, else that of the account, as the
+    /// server takes it; and its schema `public`.
+    fn namespace(settings: &ServerSettings) -> Option<Namespace> {
+        let database = if settings.database_name.is_empty() {
+            &settings.username
+        } else {
+            &settings.database_name
+        };
+        Some(Namespace(vec![
+            database.clone(),
+            DEFAULT_SCHEMA.to_string(),
+        ]))
+    }
+
+    async fn connect(target: &ServerTarget, options: &OpenOptions) -> Result<Wire, ConnectorError> {
+        connect(target, &session_statements(options)).await
+    }
+
+    async fn identity(wire: &mut Wire) -> Result<SourceInfo, ConnectorError> {
+        server_info(wire)
+    }
+
+    async fn prepare(wire: &mut Wire) -> Result<(usize, Types), ConnectorError> {
+        let scale = rows(wire, MONEY_SCALE_QUERY)
+            .await?
+            .first()
+            .and_then(|row| row.first().cloned().flatten())
+            .and_then(|scale| scale.parse().ok())
+            .unwrap_or(2);
+        let mut types = Types::default();
+        types.add(rows(wire, TYPES_QUERY).await?);
+        Ok((scale, types))
+    }
+
+    fn session(
+        wire: Wire,
+        target: ServerTarget,
+        info: SourceInfo,
+        (money_scale, types): (usize, Types),
+    ) -> Box<dyn Session> {
+        Box::new(PostgresqlSession::new(
+            wire,
+            target,
+            info,
+            money_scale,
+            types,
+        ))
+    }
+}
 
 /// Statement that puts a connection in read-only mode: its transactions
 /// then refuse the writes, temporary tables and `nextval()` included
@@ -42,93 +110,6 @@ const MONEY_SCALE_QUERY: &str = "SELECT scale(1::money::numeric)";
 /// Schema a namespace of a settings without one opens on: the first of the
 /// default `search_path` (`"$user", public`) that exists in a new database.
 pub(super) const DEFAULT_SCHEMA: &str = "public";
-
-/// Driver of PostgreSQL, through Prisme's client of its protocol
-/// (`wire.rs`).
-pub struct PostgresqlDriver;
-
-impl Driver for PostgresqlDriver {
-    fn engine(&self) -> Engine {
-        Engine::Postgresql
-    }
-
-    /// The database of the settings, else that of the account, as the
-    /// server takes it; and its schema `public`.
-    fn namespace(&self, target: &Target) -> Option<Namespace> {
-        match &target.settings {
-            Settings::Server(server) => {
-                let database = if server.database_name.is_empty() {
-                    &server.username
-                } else {
-                    &server.database_name
-                };
-                Some(Namespace(vec![
-                    database.clone(),
-                    DEFAULT_SCHEMA.to_string(),
-                ]))
-            }
-            Settings::Files(_) => None,
-        }
-    }
-
-    fn capabilities(&self) -> Capabilities {
-        capabilities()
-    }
-
-    fn file_reading(
-        &self,
-        _path: &Path,
-        _format: FileFormat,
-    ) -> Result<Vec<String>, ConnectorError> {
-        Err(ConnectorError::Unsupported(
-            "the reading of a file, on an engine that reads none,",
-        ))
-    }
-
-    fn probe<'a>(
-        &'a self,
-        target: &'a Target,
-    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
-        Box::pin(async move {
-            let target = ServerTarget::of(target, &OpenOptions::default())?;
-            let mut wire = connect(&target, &[]).await?;
-            let info = server_info(&mut wire).await;
-            wire.close().await;
-            Ok(info?.0)
-        })
-    }
-
-    fn open<'a>(
-        &'a self,
-        target: &'a Target,
-        options: OpenOptions,
-    ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>> {
-        Box::pin(async move {
-            let target = ServerTarget::of(target, &options)?;
-            let mut wire = connect(&target, &session_statements(&options)).await?;
-            let opened = async {
-                let (info, money_scale) = server_info(&mut wire).await?;
-                let mut types = Types::default();
-                types.add(rows(&mut wire, TYPES_QUERY).await?);
-                Ok::<_, ConnectorError>((info, money_scale, types))
-            };
-            let (info, money_scale, types) = match opened.await {
-                Ok(opened) => opened,
-                Err(error) => {
-                    wire.close().await;
-                    return Err(error);
-                }
-            };
-            Ok(Box::new(PostgresqlSession::new(
-                wire,
-                target,
-                info,
-                money_scale,
-                types,
-            )) as Box<dyn Session>)
-        })
-    }
-}
 
 /// What PostgreSQL can do.
 pub(super) fn capabilities() -> Capabilities {
@@ -315,10 +296,10 @@ pub(super) async fn rows(
     Ok(sql_log::traced(sql, query, |rows: &Vec<_>| Some(rows.len() as u64)).await?)
 }
 
-/// Identity of the server on an open connection, and the digits of the
-/// currency of its session: its version as it reports it at connection
-/// (`server_version`), the lexical settings of its strings.
-pub(super) async fn server_info(wire: &mut Wire) -> Result<(SourceInfo, usize), ConnectorError> {
+/// Identity of the server on an open connection: its version as it
+/// reports it at connection (`server_version`), the lexical settings of
+/// its strings.
+pub(super) fn server_info(wire: &Wire) -> Result<SourceInfo, ConnectorError> {
     let version = wire
         .parameters
         .get("server_version")
@@ -328,14 +309,8 @@ pub(super) async fn server_info(wire: &mut Wire) -> Result<(SourceInfo, usize), 
         .parameters
         .get("standard_conforming_strings")
         .is_none_or(|value| value == "on");
-    let scale = rows(wire, MONEY_SCALE_QUERY)
-        .await?
-        .first()
-        .and_then(|row| row.first().cloned().flatten())
-        .and_then(|scale| scale.parse().ok())
-        .unwrap_or(2);
     let flavor = Flavor::Postgresql;
-    let info = SourceInfo {
+    Ok(SourceInfo {
         flavor,
         oldest_supported: flavor.oldest_warning(&version),
         version,
@@ -345,8 +320,7 @@ pub(super) async fn server_info(wire: &mut Wire) -> Result<(SourceInfo, usize), 
         },
         capabilities: capabilities(),
         databases: Vec::new(),
-    };
-    Ok((info, scale))
+    })
 }
 
 /// Major version of the server, from its version as it reports it
@@ -361,7 +335,7 @@ mod tests {
     use secrecy::SecretString;
 
     use super::*;
-    use crate::api::{ServerSettings, TlsSettings};
+    use crate::api::{Driver, Settings, Target, TlsSettings};
 
     fn target(database: &str) -> Target {
         Target {
