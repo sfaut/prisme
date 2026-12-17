@@ -22,7 +22,7 @@ use crate::api::{
     ZonedText,
 };
 use crate::catalog::ObjectKind;
-use crate::flavor::Flavor;
+use crate::flavor::{Flavor, version_numbers};
 use crate::quoting::{literal, quoted_name};
 use crate::server::{self, CONNECT_TIMEOUT, ServerTarget};
 use crate::sql_log;
@@ -317,7 +317,7 @@ pub(super) async fn server_info(wire: &mut Wire) -> Result<(SourceInfo, usize), 
     let flavor = Flavor::Postgresql;
     let info = SourceInfo {
         flavor,
-        oldest_supported: (!is_supported(&version)).then(|| flavor.oldest_supported().to_string()),
+        oldest_supported: flavor.oldest_warning(&version),
         version,
         dialect_options: DialectOptions {
             ansi_quotes: true,
@@ -329,20 +329,11 @@ pub(super) async fn server_info(wire: &mut Wire) -> Result<(SourceInfo, usize), 
     Ok((info, scale))
 }
 
-/// Is `version`, as the server reports it (`12.22`, `19.0 (Debian
-/// 19.0-1.pgdg13+1)`), at least the oldest version Prisme supports?
-pub(super) fn is_supported(version: &str) -> bool {
-    version_numbers(version) >= version_numbers(Flavor::Postgresql.oldest_supported())
-}
-
-/// Numbers of a version (`12.22` gives `[12, 22]`), to compare two
-/// versions; missing numbers count as 0.
-pub(super) fn version_numbers(version: &str) -> [u32; 2] {
-    let mut parts = version
-        .split(|character: char| !character.is_ascii_digit())
-        .take_while(|part| !part.is_empty())
-        .map(|part| part.parse().unwrap_or(0));
-    [parts.next().unwrap_or(0), parts.next().unwrap_or(0)]
+/// Major version of the server, from its version as it reports it
+/// (`12.22` gives 12): the catalog and the views of the progress change
+/// with it.
+pub(super) fn major(version: &str) -> u32 {
+    version_numbers(version)[0]
 }
 
 #[cfg(test)]
@@ -420,12 +411,8 @@ mod tests {
     }
 
     #[test]
-    fn supports_the_versions_from_the_oldest_supported_one() {
-        assert!(is_supported("12.0"));
-        assert!(is_supported("12.22"));
-        assert!(is_supported("19.0 (Debian 19.0-1.pgdg13+1)"));
-        assert!(!is_supported("11.22"));
-        assert!(!is_supported("9.6.24"));
-        assert_eq!(version_numbers("19beta1"), [19, 0]);
+    fn reads_the_major_version() {
+        assert_eq!(major("19.0 (Debian 19.0-1.pgdg13+1)"), 19);
+        assert_eq!(major("19beta1"), 19);
     }
 }

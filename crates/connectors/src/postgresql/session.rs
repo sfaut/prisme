@@ -159,17 +159,16 @@ impl Session for PostgresqlSession {
     }
 
     fn progress_reader(&self) -> Arc<dyn ProgressReader> {
-        let major = super::driver::version_numbers(&self.info.version)[0];
         Arc::new(PostgresqlProgress::new(
             &self.target,
             self.wire.key.process,
-            major,
+            super::driver::major(&self.info.version),
         ))
     }
 
     fn catalog(&mut self) -> Box<dyn CatalogReader + '_> {
-        let version = super::driver::version_numbers(&self.info.version);
-        Box::new(PostgresqlCatalog::new(&mut self.wire, version[0]))
+        let major = super::driver::major(&self.info.version);
+        Box::new(PostgresqlCatalog::new(&mut self.wire, major))
     }
 
     fn attachments(&mut self) -> Box<dyn Attachments + '_> {

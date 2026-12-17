@@ -292,30 +292,9 @@ pub(super) async fn server_info(connection: &mut Conn) -> Result<ServerInfo, Con
         flavor,
         ansi_quotes: has_mode(&sql_mode, "ANSI_QUOTES"),
         no_backslash_escapes: has_mode(&sql_mode, "NO_BACKSLASH_ESCAPES"),
-        oldest_supported: (!is_supported(flavor, &version))
-            .then(|| flavor.oldest_supported().to_string()),
+        oldest_supported: flavor.oldest_warning(&version),
         version,
     })
-}
-
-/// Is `version`, as `SELECT VERSION()` gives it, at least the oldest version
-/// of `flavor` that Prisme supports?
-pub(super) fn is_supported(flavor: Flavor, version: &str) -> bool {
-    version_numbers(version) >= version_numbers(flavor.oldest_supported())
-}
-
-/// Numbers of a version (`10.11.11-MariaDB` gives `[10, 11, 11]`), to compare
-/// two versions; missing numbers count as 0.
-fn version_numbers(version: &str) -> [u32; 3] {
-    let mut parts = version
-        .split(|character: char| !character.is_ascii_digit())
-        .take_while(|part| !part.is_empty())
-        .map(|part| part.parse().unwrap_or(0));
-    [
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-        parts.next().unwrap_or(0),
-    ]
 }
 
 /// Does `sql_mode` contain the mode `name`? The server expands the combined
@@ -382,21 +361,6 @@ mod tests {
     fn detects_mysql() {
         assert_eq!(detect_flavor("8.1.0"), Flavor::MySql);
         assert_eq!(detect_flavor("5.7.44-log"), Flavor::MySql);
-    }
-
-    #[test]
-    fn supports_the_versions_from_the_oldest_supported_one() {
-        assert!(is_supported(Flavor::MySql, "8.0.11"));
-        assert!(is_supported(Flavor::MySql, "8.4.11-log"));
-        assert!(!is_supported(Flavor::MySql, "8.0.4-rc"));
-        assert!(!is_supported(Flavor::MySql, "5.7.44"));
-        assert!(is_supported(
-            Flavor::MariaDb,
-            "10.6.3-MariaDB-1:10.6.3+maria~focal"
-        ));
-        assert!(is_supported(Flavor::MariaDb, "11.4.2-MariaDB"));
-        assert!(!is_supported(Flavor::MariaDb, "10.6.2-MariaDB"));
-        assert!(!is_supported(Flavor::MariaDb, "10.5.29-MariaDB"));
     }
 
     fn target() -> Target {
