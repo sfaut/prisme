@@ -6,8 +6,10 @@
  * refuses a write, the state is `failed` until a later write is accepted,
  * its cause in `syncFailure`; a refused read leaves the state alone, its
  * error shows where it was asked.
- * The text of the editors is saved with a delay: its changes are declared
- * here (`markPending`) until their save ends.
+ * The saves made with a delay (text of the editors, displays) declare their
+ * changes here (`markPending`) until their save ends: the state tells a
+ * change waiting for its delay (`pending`) from a save under way
+ * (`writing`).
  */
 
 import { computed, reactive, ref } from 'vue'
@@ -17,10 +19,11 @@ import type { Message } from './messages'
 
 /**
  * `idle` before any exchange with the internal database, `reading` while a
- * read runs, `writing` while a save runs or waits, `failed` after a refused
- * write, `synced` when everything is read and saved.
+ * read runs, `pending` while a change waits for the delay of its save,
+ * `writing` while a save runs, `failed` after a refused write, `synced` when
+ * everything is read and saved.
  */
-export type SyncState = 'idle' | 'reading' | 'writing' | 'failed' | 'synced'
+export type SyncState = 'idle' | 'reading' | 'pending' | 'writing' | 'failed' | 'synced'
 
 /**
  * Reads running.
@@ -55,14 +58,18 @@ const pending = reactive(new Set<string>())
 
 /**
  * Synchronisation state, shown in the top bar. A refused write comes first,
- * then the saves, which matter more than the reads.
+ * then the saves running, then the changes waiting, which matter more than
+ * the reads.
  */
 export const syncState = computed<SyncState>(() => {
   if (refused.value !== null) {
     return 'failed'
   }
-  if (writing.value > 0 || pending.size > 0) {
+  if (writing.value > 0) {
     return 'writing'
+  }
+  if (pending.size > 0) {
+    return 'pending'
   }
   if (reading.value > 0) {
     return 'reading'

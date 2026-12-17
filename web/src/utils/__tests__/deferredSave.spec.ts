@@ -43,26 +43,27 @@ describe('deferredSave', () => {
     expect(send.mock.calls).toEqual([[1, false]])
   })
 
-  it('shows a change as being saved from its change to the end of its save', async () => {
+  it('shows a change as waiting until its save, then as being saved until its end', async () => {
     let answer = () => {}
     const send = vi.fn<(key: number, keepalive: boolean) => Promise<void>>(
       () => new Promise<void>((resolve) => (answer = resolve)),
     )
     const saves = deferredSave(send)
     saves.schedule(1)
-    expect(syncState.value).toBe('writing')
+    expect(syncState.value).toBe('pending')
     vi.advanceTimersByTime(SAVE_DELAY)
-    expect(syncState.value).toBe('writing')
+    expect(send).toHaveBeenCalledOnce()
+    expect(syncState.value).toBe('pending')
 
     // A change made during the save stays declared after it.
     saves.schedule(1)
     answer()
-    await vi.waitFor(() => expect(send).toHaveBeenCalledOnce())
     await Promise.resolve()
-    expect(syncState.value).toBe('writing')
+    await Promise.resolve()
+    expect(syncState.value).toBe('pending')
 
     saves.cancel(1)
-    expect(syncState.value).not.toBe('writing')
+    expect(syncState.value).not.toBe('pending')
   })
 
   it('drops a cancelled save', () => {

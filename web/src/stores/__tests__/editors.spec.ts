@@ -61,13 +61,13 @@ describe('synchronisation state of the editors', () => {
     useSettingsStore().settings = { editor_save_ms: 100 } as Settings
   })
 
-  it('is writing after a change, then synced once the server has saved it', async () => {
+  it('is pending after a change, then synced once the server has saved it', async () => {
     const editors = useEditorsStore()
     await editors.create(null)
     expect(syncState.value).toBe('synced')
 
     editors.setSql(1, 'SELECT 1')
-    expect(syncState.value).toBe('writing')
+    expect(syncState.value).toBe('pending')
 
     await vi.waitFor(() => expect(syncState.value).toBe('synced'))
   })
