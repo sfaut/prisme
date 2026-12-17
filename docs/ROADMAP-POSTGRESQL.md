@@ -1,5 +1,7 @@
 # PostgreSQL: progress
 
+**Closed on 2026-12-17.** Steps 0 to 8 are done, and merged into `master`. Two possibilities of step 7 leave this roadmap for later, as features common to the engines: the display of the extensions (`docs/IDEAS-EXTENSIONS.md`) and the plans of a query (`docs/IDEAS-EXPLAIN.md`). The last open point, the settings of a session behind a pooler, goes to `docs/QUESTIONS.md` (question 37). What the connector is and does is described in `docs/DEVELOPER.md`, section "PostgreSQL engine", and for the user in the README, section "PostgreSQL databases"; this file stays as the record of the decisions and of the steps.
+
 Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
@@ -21,7 +23,7 @@ Driver and protocol:
     - the **text of each value** as PostgreSQL writes it (the simple protocol sends every value as text, the types of the extensions included, and works through PgBouncer in transaction mode);
     - the **type and origin of each column** (its type OID, `table_oid`, `column_id`), which `SimpleColumn` may lack (<https://docs.rs/tokio-postgres>).
 
-    If neither covers both, the fallback is `postgres-protocol`: the extended protocol, its results asked as text.
+    If neither covers both, the fallback is `postgres-protocol`: the extended protocol, its results asked as text. **Settled at step 0 (2026-12-13): the fallback, a client of Prisme over `postgres-protocol`** (`crates/connectors/src/postgresql/wire.rs`).
 4. **Transaction state** read from `ReadyForQuery` (`I` idle, `T` in a transaction, `E` in a failed transaction), without a query of its own. The state `E` shows as the invalidation of DuckDB 2.0 (`docs/ROADMAP-DUCKDB.md`, decision 17). `tokio-postgres` does not seem to expose it (to check at step 0 on its latest version): step 0 compares a change proposed upstream (draft in `docs/upstream/`) with a query as a fallback.
 5. **Cancellation**: `interrupt` through `CancelToken` (a connection of its own, TLS included); `terminate` through `pg_terminate_backend(pid)` from a second connection, closing the socket as a fallback.
 6. **Reading in a stream**: the rows come from the socket as they arrive, the default limit `LIMIT N+1` applying as for every engine. `discard` cancels the statement, then drains the stream. No server-side cursor.
@@ -94,13 +96,13 @@ Others:
 30. **Data explorer**: `jsonb`, `json`, arrays and composites open in the explorer, as the structures of DuckDB.
 31. **Contract suite and comparison**: PostgreSQL enters the contract suite (step 4); it is measured already by `bench/sql/cases.mjs` (18.6). The translation between dialects stays paused.
 
-Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 8), to validate with the maintainer:
+Amendments proposed by the measures of step 0 (`docs/SQL-COMPARISON.md`, section 8), each validated or settled at its step:
 
 32. **`money`** (validated on 2026-12-13): written in plain decimal by the connector (`1234.50`, `-5.00`), family `Decimal`, as every number (`docs/V1.md`, section 2.11). PostgreSQL writes it in the currency of `lc_monetary` (`$1,234.50`, `-$5.00`, with `en_US.utf8` and with `C`), its symbol and separators coming from the session, not from the value; written so, the grid sorts it wrong (`$1,234.50` before `$9.00`), while PostgreSQL sorts it by value (measured on 18.7). The number of decimals of the currency is read when a session opens (`scale(1::money::numeric)`); how the connector reads the value depends on the protocol (decision 3). Amends decision 16.
-33. **Read-only**: a read-only transaction refuses `CREATE TEMPORARY TABLE` too, and `nextval()`; decision 23 loses "temporary tables stay writable". `BEGIN READ WRITE`, `SET default_transaction_read_only = off` and `set_config(...)` lift the mode without an error, hence their refusal by the classification (decision 23).
-34. **Transaction state**: the fallback of decision 4 works on every version measured: `SELECT now() <> statement_timestamp()` answers `t` in a transaction, `f` outside, and fails with 25P02 in a failed transaction.
-35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box.
-36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor.
+33. **Read-only**: a read-only transaction refuses `CREATE TEMPORARY TABLE` too, and `nextval()`; decision 23 loses "temporary tables stay writable". `BEGIN READ WRITE`, `SET default_transaction_read_only = off` and `set_config(...)` lift the mode without an error, hence their refusal by the classification (decision 23). Applied at step 4: the server refuses these in a read-only session, and the classification refuses what lifts the mode.
+34. **Transaction state**: the fallback of decision 4 works on every version measured: `SELECT now() <> statement_timestamp()` answers `t` in a transaction, `f` outside, and fails with 25P02 in a failed transaction. Not needed: the transaction state comes from `ReadyForQuery` (decision 4, open points).
+35. **Columns**: `prepare` before the simple protocol gives the type and origin of each column (decision 3): a column of a domain has the base type, an enumeration its own OID to read in `pg_type`, a column of a view its view as origin. It costs a round trip per statement: measured with the protocols at the next box. Superseded by the way (c) of decision 3: `Describe` of the portal gives the columns in the same round trip.
+36. **Position of an error**: a count of characters from 1, line breaks included; an error inside a function gives an internal position in the query of the function, not to underline in the editor. Applied at step 6: the editor underlines from the position only an error of the query itself (decision 49).
 37. **Booleans** (validated on 2026-12-13): written as each engine writes them, `t` and `f` for PostgreSQL, `true` and `false` for DuckDB.
 38. **Statements `sqlparser` does not read** (decision 20; 30 of a corpus of 168, `docs/SQL-COMPARISON.md`, section 8): `postgresql/statements.rs` reads the whole statements it does not know (`TABLE`, `DO`, `MOVE`, `CLUSTER`, `REINDEX`, `CHECKPOINT`, `VACUUM (...)`, `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `CREATE RECURSIVE VIEW`, `CREATE OPERATOR`, `ALTER SYSTEM`, `DROP INDEX CONCURRENTLY`, `ALTER TABLE ... SET SCHEMA`, `CREATE DATABASE` with options, `BEGIN ... DEFERRABLE`), as `duckdb/statements.rs` does for DuckDB; `PREPARE TRANSACTION` is refused as an XA transaction is. A clause inside a statement it reads otherwise (`FOR NO KEY UPDATE`, `EXCLUDE` of a window, `ROWS FROM`, `SEARCH` / `CYCLE`, `GROUP BY DISTINCT`, `AT LOCAL`, `xmlelement(name ...)`, `VIRTUAL`, `LIKE ... INCLUDING`, `WITH CHECK OPTION`, `WITH NO DATA`, the elements of `CREATE SCHEMA`, `NOT NULL` of a domain) and the keywords it refuses as names (`exists`, `interval`, `trim` as columns, 19 labels without `AS`) go into drafts of tickets for `sqlparser` (`docs/upstream/`); until they are fixed, such a statement is refused as today, its message naming the clause that `sqlparser` stopped at.
 39. **Catalog queries** (`docs/SQL-COMPARISON.md`, section 8, "Catalog"): one query per kind, valid from 12, a column `"char"` always cast to `text` (from 15, `name || "char"` is ambiguous). Version branches: `reltuples = -1` means unknown from 14; before 14, `0` is shown as unknown, as an empty table and a table of rows never analyzed both give `0` (and `relpages = 0`); the columns of 15 and 18 (`indnullsnotdistinct`, `conenforced`, `conperiod`, `datlocale`...) read only on the versions that have them.
@@ -214,8 +216,10 @@ Coded with the `frontend-design` skill, in Prisme's theme and rules, checked in 
 Each one proposed and validated on its own before it starts.
 
 - ✅ Progress (`pg_stat_progress_*` and the waits of `pg_stat_activity`, decision 24), moved from step 4: measured by `bench/sql/progress-postgresql.mjs`, read by `crates/connectors/src/postgresql/progress.rs`
-- ⬜ Extensions: their display waits for a place common to the engines (`docs/IDEAS-EXTENSIONS.md`)
-- ⬜ `EXPLAIN (ANALYZE, FORMAT JSON)`, towards `docs/IDEAS-EXPLAIN.md`
+Left for later on 2026-12-17, the facts gathered here recorded with the ideas:
+
+- Extensions: read by the connector since step 4 (decision 25) and shown as objects of a database in the navigator; their display common to the engines waits (`docs/IDEAS-EXTENSIONS.md`, questions 5 and 6).
+- `EXPLAIN (ANALYZE, FORMAT JSON)`: a plan stays a result of the grid; the readable view common to the engines waits (`docs/IDEAS-EXPLAIN.md`).
 
 ## 8. Documentation
 
@@ -234,11 +238,12 @@ Each one proposed and validated on its own before it starts.
 | Errors with SQLSTATE, position, detail and hint; notices | 0, 1, 4, 6 |
 | Transactions (failed transaction), cancellation, progress | 0, 4, 7 |
 | `VACUUM`, `ANALYZE`, `REFRESH MATERIALIZED VIEW`, `COPY`, `DO`, `MERGE` | 3 |
-| Extensions | 4, 7 |
+| Extensions | 4, then `docs/IDEAS-EXTENSIONS.md` |
+| Plans of a query (`EXPLAIN`) | `docs/IDEAS-EXPLAIN.md` |
 
 ## Open points, settled at their step
 
 - Simple or extended protocol: settled at step 0 (decision 3), a layer of Prisme over `postgres-protocol`, validated on 2026-12-13 (step 0, "Protocol of the connector").
 - Transaction state, change upstream or query: settled at step 0 with the protocol (decision 4), the state read from `ReadyForQuery`; the query of decision 34 is no longer needed.
 - Oldest supported version: settled at step 0 (decision 1), 12.0, validated on 2026-12-13.
-- Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43).
+- Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43). Not settled: moved to `docs/QUESTIONS.md`, question 37, on 2026-12-17.
