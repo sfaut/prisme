@@ -2,7 +2,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { mount } from '@vue/test-utils'
+import type { Settings } from '@/api/generated/Settings'
 import App from '../App.vue'
+import { useSettingsStore } from '../stores/settings'
 import { useUserDisplayStore } from '../stores/userDisplay'
 
 vi.mock('@/api/connections', () => ({
@@ -65,6 +67,9 @@ beforeEach(() => {
   editorIds.next = 1
   saveEditorDisplay.mockClear()
   setActivePinia(createPinia())
+  // The shortest delay of the settings: the displays of the editors, saved
+  // with the delay of their text, come within the wait of `vi.waitFor`.
+  useSettingsStore().settings = { editor_save_ms: 100 } as Settings
   // The navigator's tree (virtual scrolling) queries the media queries, missing
   // from jsdom. Without layout, it shows no node anyway.
   vi.stubGlobal('matchMedia', () => ({

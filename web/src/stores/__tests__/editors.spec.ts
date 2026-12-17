@@ -8,9 +8,9 @@ import { nextTick } from 'vue'
 import type { Settings } from '@/api/generated/Settings'
 import { syncFailure, syncState } from '@/api/sync'
 import { toasts } from '@/components/ui/toasts'
-import { DEFAULT_SAVE_DELAY_MS, useEditorsStore } from '../editors'
+import { useEditorsStore } from '../editors'
 import { useEditorDisplaysStore } from '../editorDisplays'
-import { useSettingsStore } from '../settings'
+import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '../settings'
 
 /**
  * Answers the next save with `status` (204 accepted, 500 refused).
@@ -61,13 +61,13 @@ describe('synchronisation state of the editors', () => {
     useSettingsStore().settings = { editor_save_ms: 100 } as Settings
   })
 
-  it('is writing after a change, then synced once the server has saved it', async () => {
+  it('is pending after a change, then synced once the server has saved it', async () => {
     const editors = useEditorsStore()
     await editors.create(null)
     expect(syncState.value).toBe('synced')
 
     editors.setSql(1, 'SELECT 1')
-    expect(syncState.value).toBe('writing')
+    expect(syncState.value).toBe('pending')
 
     await vi.waitFor(() => expect(syncState.value).toBe('synced'))
   })

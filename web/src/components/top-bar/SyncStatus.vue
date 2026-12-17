@@ -2,11 +2,19 @@
   State of the synchronisation with the internal database, in the top bar:
   every change (editors, connections, settings, profile) is saved there, and
   read back from it. An icon per state, explained by its tooltip: nothing
-  exchanged yet, reading, writing (a save running or waiting), refused write
-  (its cause under the text), everything synchronised.
+  exchanged yet, reading, changes waiting for the delay of their save,
+  writing (a save running), refused write (its cause under the text),
+  everything synchronised.
 -->
 <script setup lang="ts">
-import { Database, DatabaseArrowDown, DatabaseArrowUp, DatabaseCheck, DatabaseX } from '@lucide/vue'
+import {
+  Database,
+  DatabaseArrowDown,
+  DatabaseArrowUp,
+  DatabaseBackup,
+  DatabaseCheck,
+  DatabaseX,
+} from '@lucide/vue'
 import { computed } from 'vue'
 
 import { syncFailure, syncState } from '@/api/sync'
@@ -21,6 +29,11 @@ const STATES = {
   reading: {
     text: 'Lecture de la base locale…',
     icon: DatabaseArrowDown,
+    tone: 'text-fg-secondary',
+  },
+  pending: {
+    text: 'Modifications en attente d’enregistrement',
+    icon: DatabaseBackup,
     tone: 'text-fg-secondary',
   },
   writing: {

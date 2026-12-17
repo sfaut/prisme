@@ -45,9 +45,13 @@ describe('synchronisation state', () => {
     expect(syncState.value).toBe('synced')
   })
 
-  it('is writing while a change waits to be saved', () => {
+  it('is pending while a change waits to be saved, writing while its save runs', async () => {
     markPending('test:change')
+    expect(syncState.value).toBe('pending')
+    const write = trackWrite(Promise.resolve(undefined))
     expect(syncState.value).toBe('writing')
+    await write
+    expect(syncState.value).toBe('pending')
     clearPending('test:change')
     expect(syncState.value).toBe('synced')
   })

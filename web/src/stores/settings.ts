@@ -7,17 +7,31 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { Settings } from '@/api/generated/Settings'
 import type { SettingsUpdate } from '@/api/generated/SettingsUpdate'
 import { getSettings, updateSettings } from '@/api/settings'
+
+/**
+ * Delay between the last change of the text of an editor and its save, in
+ * milliseconds, until the settings of the user are read: the default of the
+ * server.
+ */
+export const DEFAULT_SAVE_DELAY_MS = 1000
 
 export const useSettingsStore = defineStore('settings', () => {
   /**
    * Settings read from the server, `null` before the first load.
    */
   const settings = ref<Settings | null>(null)
+
+  /**
+   * Delay between the last change of the text of an editor and its save, in
+   * milliseconds (`editor_save_ms`); the display of the editor, which holds
+   * the position of the cursor in the text, waits as long.
+   */
+  const editorSaveMs = computed(() => settings.value?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS)
 
   /**
    * Loads the settings from the server.
@@ -61,5 +75,5 @@ export const useSettingsStore = defineStore('settings', () => {
     })
   }
 
-  return { settings, load, update }
+  return { settings, editorSaveMs, load, update }
 })
