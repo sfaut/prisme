@@ -219,7 +219,7 @@ Each one proposed and validated on its own before it starts.
 
 ## 8. Documentation
 
-- ⬜ `docs/DEVELOPER.md`: "PostgreSQL engine", development servers
+- ✅ `docs/DEVELOPER.md`: "PostgreSQL engine", development servers
 - ⬜ `docs/V1.md` (sections 2.4, 2.5, 2.10, 3.2 with `tokio-postgres` and `tokio-postgres-rustls`), `README.md`, `docs/QUESTIONS.md` (out of scope)
 - ✅ CI (`.github/workflows/ci.yaml`): the PostgreSQL servers of `compose.yaml` start with the others, their tests run (with step 4)
 
