@@ -4,11 +4,11 @@
 [![Release](https://img.shields.io/github/v/release/sfaut/prisme)](https://github.com/sfaut/prisme/releases/latest)
 [![License](https://img.shields.io/github/license/sfaut/prisme)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-informational)
-![Databases](https://img.shields.io/badge/databases-MySQL%20%7C%20MariaDB%20%7C%20SQLite%20%7C%20DuckDB-informational)
+![Databases](https://img.shields.io/badge/databases-MySQL%20%7C%20MariaDB%20%7C%20PostgreSQL%20%7C%20SQLite%20%7C%20DuckDB-informational)
 
 Prisme is a multi-database web client shaped like a SQL notebook: several sources, one view. It runs on your computer as a single executable and opens in your browser.
 
-Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB**, **SQLite** and **DuckDB**, read-only by default: each kind of write is allowed by its own switch of the preferences. PostgreSQL and translation between SQL dialects come next.
+Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite** and **DuckDB**, read-only by default: each kind of write is allowed by its own switch of the preferences. Translation between SQL dialects comes next.
 
 > The interface is currently in French. This guide quotes its labels as they appear on screen, with a translation, for example **Exécuter** (Run).
 
@@ -23,6 +23,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
   - [Connections](#connections)
   - [SQLite databases](#sqlite-databases)
   - [DuckDB databases](#duckdb-databases)
+  - [PostgreSQL databases](#postgresql-databases)
   - [Object navigator](#object-navigator)
   - [Editors](#editors)
   - [Editors library](#editors-library)
@@ -145,13 +146,13 @@ Connections are managed in the **Connexions** (Connections) window, opened from 
 
 - **List**: your connections on the left, grouped by kind of source (database servers, database files), with a filter on their names and addresses. A green dot marks a connection that has connected at least once.
 - **Edit**: the connection shown has its card at the top, with its server, its version and its last connection, and the buttons **Tester** (Test), **Dupliquer** (Duplicate) and **Supprimer** (Delete, after confirmation); then all its settings, on one page. A blank password keeps the current one. A connection changed and not saved keeps its changes while you look at another one: the list marks it in amber, **modifiée, non enregistrée** (changed, not saved). **Enregistrer** (Save) saves the connection shown, **Annuler les modifications** (Discard the changes) goes back to its saved settings. Closing the window drops the changes not saved.
-- **Create**: **Nouvelle connexion** (New connection) goes in three steps: the kind of source (MySQL / MariaDB or SQLite; the kinds to come show greyed out), the settings, then the result of their test, before saving; a failed test does not prevent saving, for a server not reachable yet. The creation in progress waits under the button while you look at other connections.
+- **Create**: **Nouvelle connexion** (New connection) goes in three steps: the kind of source (MySQL / MariaDB, PostgreSQL, SQLite or DuckDB; the kinds to come show greyed out), the settings, then the result of their test, before saving; a failed test does not prevent saving, for a server not reachable yet. The creation in progress waits under the button while you look at other connections.
 - **Duplicate**: starts a creation from the settings of the connection shown, at its settings step, under the name followed by `-copie`; left blank, its password is that of the copied connection.
 - **Refresh, test, delete**: also in the **⋮** menu of each source.
 - **Encryption**: the **TLS** setting of a server connection says how it uses TLS: **Désactivé** (Off, in clear), **Si le serveur l’offre** (When the server offers it, the default: encrypted when the server offers TLS, in clear otherwise), **Exigé** (Required: always encrypted, the certificate of the server not checked), **Autorité vérifiée** (Authority checked: the certificate must be signed by a trusted authority) and **Autorité et nom vérifiés** (Authority and name checked: issued for the name of the host too). The last two trust the public authorities known to Prisme, or the certificates pasted in **Certificat d’autorité** (Certificate of authority, PEM text), such as that of an internal server. For MySQL and MariaDB, **Autorité vérifiée** checks the name of the host too, which refuses the certificates MySQL makes for itself: a defect of the driver, reported to its authors.
 - **Session settings**: the **À la connexion** (On connect) field runs queries each time a connection opens, separated by `;`, for example `SET NAMES utf8mb4; SET SESSION sql_mode = ...`. Only session settings are allowed: for SQLite, the pragmas of the connection (see [SQLite databases](#sqlite-databases)).
-- **System databases** (`information_schema`, `mysql`, `performance_schema`, `sys`; the schema `temp` of SQLite) can be hidden per source.
-- **Supported versions**: MySQL from 8.0.11, MariaDB from 10.6.3. An older server still works, without guarantee: the connection test and the editor connected to it show a warning. SQLite is built into Prisme (version 3.54.1): nothing to install.
+- **System databases** (`information_schema`, `mysql`, `performance_schema`, `sys`; the schemas `information_schema`, `pg_catalog`, `pg_toast` of PostgreSQL; the schema `temp` of SQLite) can be hidden per source.
+- **Supported versions**: MySQL from 8.0.11, MariaDB from 10.6.3, PostgreSQL from 12.0. An older server still works, without guarantee: the connection test and the editor connected to it show a warning. SQLite is built into Prisme (version 3.54.1): nothing to install.
 
 Passwords are encrypted on disk and never sent back to the browser.
 
@@ -258,6 +259,27 @@ By default, DuckDB may use up to 80 % of the memory of the computer and all its 
 **Errors** name their kind, as DuckDB gives it: **DuckDB a répondu (Catalog Error)** (DuckDB answered), with the place of the error in the query.
 
 **Queries Prisme cannot read** are refused, as for the other engines: Prisme reads each query to check it is allowed (see [Running queries](#running-queries)), and a statement it does not know yet is not run.
+
+### PostgreSQL databases
+
+A PostgreSQL connection is a server, as for MySQL and MariaDB: choose **PostgreSQL** as the kind of source, then its host, its port (5432 by default), its account, its password and, optionally, the database it opens (**Base**; left empty, the database named after the account, as PostgreSQL does). PostgreSQL from 12.0 is supported; an older server still works, with a warning.
+
+- **URL de connexion** (Connection URL): a URL pasted there (`postgresql://account@host:5432/shop?sslmode=require`) fills the fields of the form; the URL itself is not kept. Only the scheme `postgresql://` is read.
+- **TLS**: the modes of the [connections](#connections); `sslmode` of a URL gives one of them.
+- **À la connexion** (On connect): the settings of the session, for example `SET statement_timeout = '5min'`. Prisme sets no delay of its own: those of the server apply, and their error shows as PostgreSQL gives it.
+- **PgBouncer** in transaction mode works: Prisme names no prepared statement. A session through it is not a session of the server, though: a `SET` outside a transaction, or a temporary table, stays on a connection that other clients get.
+
+**Databases and schemas.** A connection of PostgreSQL is bound to one database, which holds schemas. The navigator shows every database of the server you may open, then its schemas (`public` first), then their tables (partitioned, foreign, a partitioned table holding its partitions), views (materialized), functions (aggregates, window functions), procedures, sequences and types; a database shows its extensions and event triggers, the server its roles and tablespaces, after their children. **Utiliser ce schéma** (Use this schema) makes a schema the current one of the editor (`SET search_path TO "s", public`), as a `SET search_path` written in SQL does. **Utiliser cette base** (Use this database) opens the session again on another database, refused while a transaction is open; showing a table of another database does the same first, as PostgreSQL reads no object of another database.
+
+**Transactions.** `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`. As in DuckDB, **an error inside a transaction makes it fail**: every following statement is refused until a `ROLLBACK` (a `COMMIT` then rolls back too), and the editor shows a red **Transaction en échec** (Failed transaction) badge until then. The changes of the structure (`CREATE`, `ALTER`, `DROP`) are part of the transaction, as everything in PostgreSQL. A read-only session runs `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`: the server refuses every write, temporary tables included, and Prisme refuses what would lift it (`BEGIN READ WRITE`, `SET default_transaction_read_only`).
+
+**Writes.** The switches of [Running queries](#running-queries), with the forms of PostgreSQL: `TRUNCATE` under **TRUNCATE TABLE**; `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX` and `CHECKPOINT` under **Maintenance**; `DO` under **CALL**; `CREATE EXTENSION` and `DROP EXTENSION` under **Extensions**; `COPY ... FROM 'file'` (a file of the server) under **INSERT**, `COPY ... TO 'file'` under **Écriture de fichiers**; `MERGE` under the switches of its actions. Sequences, types, domains and the other objects of a schema take the switches of the tables, aggregates and operators those of the functions; roles and rights, triggers, foreign servers, replication and tablespaces have their own switches, and `ALTER SYSTEM` needs **GLOBAL**. `COPY ... TO STDOUT` and `COPY ... FROM STDIN` are refused, as are the prepared transactions (`PREPARE TRANSACTION`) and the commands of `psql` (`\d`, `\c`), which are not SQL.
+
+**Values.** Each value is shown as PostgreSQL writes it: booleans `t` and `f`, arrays `{1,2,3}`, ranges `[1,10)`, network addresses, JSON, the geometries of PostGIS in hexadecimal. Numbers are in plain decimal (`100000000000000000000`, where PostgreSQL writes `1e+20`), `money` without its currency (`1234.50`, sorted by value), `bytea` in hexadecimal (`0x616263`). The time zone of a `timestamptz` is that of your preferences. A column of a table names its schema, table and column; JSON and XML values open in the data explorer.
+
+**Messages.** An error shows **PostgreSQL a répondu (23505 unique_violation)** (PostgreSQL answered), its message, the line of the query with a caret under the place of the error, which the editor underlines, then its `DETAIL` and its `HINT`. The notices of a statement (`RAISE NOTICE`, the warnings) show under its result. While a statement runs, its tab shows its phase and the share of it done for `CREATE INDEX`, `VACUUM`, `CLUSTER`, `ANALYZE` and `COPY`, and, for any statement, what it waits for: `Lock: relation` is a table locked by another session.
+
+**Queries Prisme cannot read** are refused, as for the other engines (see [Running queries](#running-queries)).
 
 ### Object navigator
 
