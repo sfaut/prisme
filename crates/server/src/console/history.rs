@@ -41,7 +41,8 @@ pub(crate) enum Action {
     RunAll,
     /// Selected text of an editor only ("Exécuter précisément").
     RunExact,
-    /// Refresh of a result tab.
+    /// Refresh of a result tab, a feature removed (`docs/QUESTIONS.md`,
+    /// section 3): kept to name the history written before.
     Refresh,
     /// Change of the current database (`USE`), from the navigator.
     Use,

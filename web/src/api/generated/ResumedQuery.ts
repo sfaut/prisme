@@ -27,8 +27,7 @@ export type ResumedQuery = {
   result: SavedResult;
   /**
    * Number of rows received so far, sent after `resume` by `resumed_rows`
-   * messages; 0 for a refresh that failed, whose tab keeps its saved
-   * result.
+   * messages.
    */
   resumed_rows: number;
   /**
@@ -41,9 +40,4 @@ export type ResumedQuery = {
    * before.
    */
   columns_us_ago: number | null;
-  /**
-   * Does the query refresh its tab? The saved result of the tab then
-   * stays until the query ends successfully.
-   */
-  refresh: boolean;
 };

@@ -16,14 +16,7 @@
  * Each query has its tab. A new batch replaces the tabs of the previous one,
  * except those the user pinned; a tab can also be renamed or closed (its
  * query is then stopped if it is running). A tab also carries the user filter
- * of its grid (`filter`), which a refresh and a resumed session keep.
- *
- * A tab can be refreshed: its query runs again alone, as a batch of its own
- * (`run` with the tab's id), and the other tabs stay. While a batch runs, the
- * refresh waits for its end (`refreshQueue`). The previous result stays
- * displayed until the new columns arrive; if the refresh is stopped, the tab
- * gets its previous result back as it was, and if it fails, with the error
- * above it (`previous`).
+ * of its grid (`filter`), which a resumed session keeps.
  *
  * The session is that of an editor: the server saves its results as they
  * run, and gives each tab the id of its record. On opening, the session
@@ -54,16 +47,9 @@ import type { ClientMessage } from './generated/ClientMessage'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ServerMessage } from './generated/ServerMessage'
-import {
-  applyMessage,
-  endRefresh,
-  removeTab,
-  startBatch,
-  startRefresh,
-  tabOf,
-} from './querySession/reducer'
+import { applyMessage, removeTab, startBatch, tabOf } from './querySession/reducer'
 import { type ChunkReading, awaitingTab, nextReading } from './querySession/saved'
-import { refreshState, stoppable } from './querySession/selectors'
+import { stoppable } from './querySession/selectors'
 import {
   type Cell,
   type QueryTab,
@@ -174,8 +160,8 @@ export function sessionUrl(editorId: number, location: Location, namespace?: Nam
  *
  * The WebSocket closes when the component that opened it disappears; the
  * server's session stays open for the delay set on the connection. A
- * closed session opens again on demand (`reopen`), and when a query runs or
- * a tab is refreshed: the run waits for the new session to be ready.
+ * closed session opens again on demand (`reopen`), and when a query runs:
+ * the run waits for the new session to be ready.
  *
  * @param editorId Id of the editor.
  * @param loadSaved Reading of the editor's saved result tabs, without their rows.
@@ -249,7 +235,6 @@ export function useQuerySession(
       }
     }
     startWaitingRun()
-    startQueuedRefresh()
   }
 
   /**
@@ -285,13 +270,8 @@ export function useQuerySession(
       flush()
       state.status = 'closed'
       state.transaction = 'none'
-      // The refreshes will not end: the tabs get their result back. A run
-      // waiting for a reopened session that failed to open is dropped.
-      state.refreshQueue = []
+      // A run waiting for a reopened session that failed to open is dropped.
       waitingRun = null
-      for (const tab of state.tabs) {
-        endRefresh(tab, null)
-      }
     })
   }
 
@@ -465,62 +445,12 @@ export function useQuerySession(
 
   /**
    * Stops all the running queries: they end with a "query interrupted"
-   * error, and those waiting for their turn do not start. A stopped refresh
-   * gives its tab back as it was; the waiting refreshes are cancelled.
+   * error, and those waiting for their turn do not start.
    */
   function cancel(): void {
     if (state.status === 'running') {
-      state.refreshQueue = []
-      for (const tab of state.tabs) {
-        if (tab.previous) {
-          tab.previous.stopped = true
-        }
-      }
       send({ type: 'cancel' })
     }
-  }
-
-  /**
-   * Refreshes a tab: its query runs again, right away if the session is
-   * ready, otherwise at the end of the running batch, or once a closed
-   * session, which opens again, is ready.
-   *
-   * @param tab Tab to refresh.
-   */
-  function refresh(tab: QueryTab): void {
-    if (refreshState(state, tab) !== 'idle') {
-      return
-    }
-    if (state.status === 'ready') {
-      runRefresh(tab)
-      return
-    }
-    state.refreshQueue.push(tab.id)
-    reopen()
-  }
-
-  /**
-   * Stops a tab's refresh, or cancels it while it waits: the tab keeps its
-   * result as it was.
-   *
-   * @param tab Refreshed tab.
-   */
-  function stopRefresh(tab: QueryTab): void {
-    state.refreshQueue = state.refreshQueue.filter((id) => id !== tab.id)
-    if (tab.previous && tab.batch === state.batch && state.status === 'running') {
-      tab.previous.stopped = true
-      send({ type: 'cancel_query', query: tab.query })
-    }
-  }
-
-  /**
-   * Sends the refresh of a tab: its query alone, in the tab.
-   *
-   * @param tab Tab to refresh.
-   */
-  function runRefresh(tab: QueryTab): void {
-    startRefresh(state, tab)
-    send({ type: 'run', sql: tab.sql, tab: tab.id })
   }
 
   /**
@@ -536,30 +466,14 @@ export function useQuerySession(
   }
 
   /**
-   * Starts the next waiting refresh, once the session is ready again.
-   */
-  function startQueuedRefresh(): void {
-    while (state.status === 'ready' && state.refreshQueue.length > 0) {
-      const id = state.refreshQueue.shift()
-      const tab = state.tabs.find((item) => item.id === id)
-      if (tab) {
-        runRefresh(tab)
-      }
-    }
-  }
-
-  /**
    * Stops the query of a tab, while it runs or waits for its turn: it ends
    * stopped (`interrupted`), with the rows received so far; the other
-   * queries of a read batch go on. A refreshed tab takes back its result,
-   * as `stopRefresh` does.
+   * queries of a read batch go on.
    *
    * @param tab Tab of the query.
    */
   function stopQuery(tab: QueryTab): void {
-    if (tab.previous) {
-      stopRefresh(tab)
-    } else if (stoppable(state, tab)) {
+    if (stoppable(state, tab)) {
       send({ type: 'cancel_query', query: tab.query })
     }
   }
@@ -605,8 +519,6 @@ export function useQuerySession(
     attachDatabase,
     detachDatabase,
     cancel,
-    refresh,
-    stopRefresh,
     stopQuery,
     closeTab,
     close,

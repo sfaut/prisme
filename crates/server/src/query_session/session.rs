@@ -152,15 +152,13 @@ pub(super) async fn serve(
     connection.close().await;
 }
 
-/// Action of a request, for the history of the queries: a refresh, the
-/// query under the cursor, the selected text only, or the queries run in
-/// parallel.
+/// Action of a request, for the history of the queries: the query under the
+/// cursor, the selected text only, or the queries run in parallel.
 fn action_of(request: &QueryRequest) -> Action {
-    match (request.tab, request.cursor) {
-        (Some(_), _) => Action::Refresh,
-        (None, Some(_)) => Action::Run,
-        (None, None) if request.exact == Some(true) => Action::RunExact,
-        (None, None) => Action::RunAll,
+    match request.cursor {
+        Some(_) => Action::Run,
+        None if request.exact == Some(true) => Action::RunExact,
+        None => Action::RunAll,
     }
 }
 
@@ -577,8 +575,7 @@ impl Session<'_> {
     /// under the cursor, or the queries of the selection (or only their
     /// selected text), or all of them: in parallel when they only read and no
     /// transaction is open, otherwise one after the other on the session's
-    /// connection, where the transaction lives. A refresh runs its query
-    /// alone, like a cursor at the start.
+    /// connection, where the transaction lives.
     async fn handle(
         &self,
         connection: &mut dyn api::Session,
@@ -590,7 +587,7 @@ impl Session<'_> {
             Err(detail) => return self.outbox.error(None, detail).await,
         };
         let statements = split(&request.sql, &language.dialect.lexical_rules());
-        let cursor = request.tab.map_or(request.cursor, |_| Some(0));
+        let cursor = request.cursor;
         let selection = request.selection.as_deref().unwrap_or_default();
         let exact = request.exact == Some(true) && cursor.is_none();
         let pieces = if exact {
@@ -611,7 +608,7 @@ impl Session<'_> {
             .zip(chosen.iter())
             .map(|(query, statement)| BatchQuery {
                 query,
-                tab: request.tab.unwrap_or(0),
+                tab: 0,
                 ordinal: 0,
                 sql: statement.sql.clone(),
                 start: statement.start,

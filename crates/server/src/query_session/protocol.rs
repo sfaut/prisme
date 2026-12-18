@@ -103,11 +103,6 @@ pub(crate) struct QueryRequest {
     /// Row limit for these queries only, among the allowed choices.
     #[ts(optional)]
     pub(crate) row_limit: Option<u32>,
-    /// Saved result tab to refresh: `sql` is then its query, run alone on the
-    /// session's connection (`cursor` and `selection` are ignored). The tab
-    /// stays, and only a complete result replaces its saved one.
-    #[ts(optional)]
-    pub(crate) tab: Option<i64>,
 }
 
 /// Passage of the editor's text selected by the user.
@@ -130,8 +125,7 @@ pub(crate) struct BatchQuery {
     /// does not save its results.
     pub(crate) tab: i64,
     /// Number of its new tab in its default label ("Résultat No 3"), from 1
-    /// (`editors::start_batch`); 0 for a refresh, which keeps its tab, or if
-    /// the session does not save its results.
+    /// (`editors::start_batch`); 0 if the session does not save its results.
     pub(crate) ordinal: u32,
     /// Text of the query, without a separator.
     pub(crate) sql: String,
@@ -140,8 +134,8 @@ pub(crate) struct BatchQuery {
     /// End of the query in the editor's text, in UTF-16 units.
     pub(crate) end: usize,
     /// Configuration of the Pivoteur its new tab takes from the tab it replaces
-    /// (session of an editor); absent for a refresh, which keeps its tab, or
-    /// if the session does not save its results.
+    /// (session of an editor); absent if the session does not save its
+    /// results.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub(crate) pivot: Option<TabPivot>,

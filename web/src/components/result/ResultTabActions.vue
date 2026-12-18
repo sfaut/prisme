@@ -2,8 +2,6 @@
   Buttons of the result tab shown, right of the result tabs, side by side
   with the fold button of the results, as in the console's header:
 
-  - Refresh: runs the query again in the tab; during the refresh, or while it
-    waits for the running batch, it stops it.
   - User filter, when the tab shows a grid: a funnel, as in the console,
     expands or collapses the filter's form. Collapsed, the filter stays
     applied; the button shows it in the primary color.
@@ -14,11 +12,11 @@
     an `IN` clause.
 -->
 <script setup lang="ts">
-import { Funnel, RefreshCw, RefreshCwOff, Share } from '@lucide/vue'
+import { Funnel, Share } from '@lucide/vue'
 import { computed } from 'vue'
 
 import { type QueryTab } from '@/api/querySession/state'
-import { type RefreshState, showsGrid } from '@/api/querySession/selectors'
+import { showsGrid } from '@/api/querySession/selectors'
 
 import type { MenuGroup } from '@/components/ui/menuItem'
 import UiButton from '@/components/ui/UiButton.vue'
@@ -31,10 +29,6 @@ const props = defineProps<{
    */
   tab: QueryTab
   /**
-   * Refresh of the tab: running, waiting, possible or not.
-   */
-  refresh: RefreshState
-  /**
    * Choices of the export menu, by destination, given by the view of the
    * tab; absent until that view is mounted.
    */
@@ -43,40 +37,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /**
-   * The user asks to run the query again.
-   */
-  refresh: []
-  /**
-   * The user stops the refresh, or cancels it while it waits.
-   */
-  'stop-refresh': []
-  /**
    * The user expands or collapses the form of the user filter.
    */
   'toggle-filter': []
 }>()
-
-/**
- * Is a refresh running or waiting? Its button then stops it.
- */
-const refreshing = computed(() => props.refresh === 'running' || props.refresh === 'queued')
-
-/**
- * Tooltip of the refresh button: what a click does, by the state of the refresh.
- */
-const refreshTooltip = computed(() => {
-  switch (props.refresh) {
-    case 'running':
-      return { title: 'Arrêter le rafraîchissement', description: 'Le résultat actuel est gardé' }
-    case 'queued':
-      return {
-        title: 'Annuler le rafraîchissement',
-        description: 'En attente de la fin des requêtes en cours',
-      }
-    default:
-      return { title: 'Rafraîchir', description: 'Relance la requête' }
-  }
-})
 
 /**
  * Label of the user filter button: what a click does, and whether the
@@ -89,16 +53,6 @@ const filterLabel = computed(
 </script>
 
 <template>
-  <ui-button
-    :icon="refreshing ? RefreshCwOff : RefreshCw"
-    variant="ghost"
-    :tone="refreshing ? 'primary' : 'neutral'"
-    small
-    :disabled="refresh === 'unavailable'"
-    :aria-label="refreshing ? 'Arrêter le rafraîchissement' : 'Rafraîchir'"
-    v-tooltip="refreshTooltip"
-    @click="refreshing ? emit('stop-refresh') : emit('refresh')"
-  />
   <ui-button
     v-if="showsGrid(tab)"
     :icon="Funnel"

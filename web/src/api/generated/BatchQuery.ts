@@ -17,8 +17,7 @@ export type BatchQuery = {
   tab: number;
   /**
    * Number of its new tab in its default label ("Résultat No 3"), from 1
-   * (`editors::start_batch`); 0 for a refresh, which keeps its tab, or if
-   * the session does not save its results.
+   * (`editors::start_batch`); 0 if the session does not save its results.
    */
   ordinal: number;
   /**
@@ -35,8 +34,8 @@ export type BatchQuery = {
   end: number;
   /**
    * Configuration of the Pivoteur its new tab takes from the tab it replaces
-   * (session of an editor); absent for a refresh, which keeps its tab, or
-   * if the session does not save its results.
+   * (session of an editor); absent if the session does not save its
+   * results.
    */
   pivot?: TabPivot;
   /**

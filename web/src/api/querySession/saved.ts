@@ -63,7 +63,6 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     bytes: result.bytes,
     pinned: saved.pinned,
     name: saved.name === '' ? null : saved.name,
-    previous: null,
     ...savedGrid(saved.grid),
     pivot: saved.pivot,
     awaitedRows: null,
