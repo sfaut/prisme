@@ -1,8 +1,8 @@
 <!--
   Selected rows of the data explorer, as text: each row with its number in
-  the grid in a gutter, then its selected cells, one paragraph per cell
+  the grid in a gutter drawn as that of the grid, then its selected cells, one paragraph per cell
   under the name of its column, the line breaks of the values kept and NULL
-  marked as in the grid.
+  marked as in the grid, the names of the columns in bold.
 
   - Long values: a value is cut at six lines at the width of the panel; a
     "Voir plus" button shows it whole, "Voir moins" cuts it again.
@@ -38,6 +38,12 @@ const count = ref(PAGE)
  * Rows drawn.
  */
 const shown = computed(() => props.records.slice(0, count.value))
+
+/**
+ * Digits of the largest row number, for the width of the gutter, as in the
+ * grid.
+ */
+const rowDigits = computed(() => String(props.records.at(-1)?.row ?? 0).length)
 
 /**
  * Values shown whole, by key (`fieldKey`).
@@ -148,7 +154,12 @@ onBeforeUnmount(() => sizes.disconnect())
 </script>
 
 <template>
-  <div ref="scroller" class="data-records" @scroll.passive="fill">
+  <div
+    ref="scroller"
+    class="data-records"
+    :style="{ '--row-digits': rowDigits }"
+    @scroll.passive="fill"
+  >
     <section
       v-for="record in shown"
       :key="record.row"
@@ -198,19 +209,28 @@ onBeforeUnmount(() => sizes.disconnect())
 
 .data-record {
   display: flex;
-  align-items: baseline;
-  gap: --spacing(3);
-  padding-block: --spacing(3);
-  padding-inline-end: --spacing(4);
   border-block-end: var(--line-width) solid var(--color-line);
 }
 
+/* Row number, as in the gutter of the grid (`ResultGrid.vue`): code font, its
+   size, one unit on each side, on the right, on the raised background, as
+   wide as the largest number and room for `--gutter-digits` digits at
+   least. The band runs down the whole row; its number stands on the line of
+   the first value. */
 .data-record-row {
   flex: none;
-  inline-size: --spacing(12);
-  color: var(--color-fg-secondary);
+  box-sizing: border-box;
+  inline-size: calc(
+    max(var(--gutter-digits), var(--row-digits)) * 1ch + --spacing(3) + var(--line-width)
+  );
+  padding-block: --spacing(3);
+  padding-inline: --spacing(1);
+  border-inline-end: var(--line-width) solid var(--color-line);
+  background: var(--color-surface-raised);
+  color: var(--color-fg-faint);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--gutter-font-size);
+  line-height: calc(var(--text-base) * var(--text-base--line-height));
   text-align: end;
 }
 
@@ -220,11 +240,15 @@ onBeforeUnmount(() => sizes.disconnect())
   grid-template-columns: max-content minmax(0, 1fr);
   gap: --spacing(2) --spacing(4);
   min-inline-size: 0;
+  padding-block: --spacing(3);
+  padding-inline: --spacing(3) --spacing(4);
 }
 
+/* Name of a column, in bold as in the headers of the grid. */
 .data-record-column {
   color: var(--color-fg-secondary);
   font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .data-record-value {
