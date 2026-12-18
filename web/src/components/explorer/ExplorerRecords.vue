@@ -2,7 +2,7 @@
   Selected rows of the data explorer, as text: each row with its number in
   the grid in a gutter drawn as that of the grid, then its selected cells, one paragraph per cell
   under the name of its column, the line breaks of the values kept and NULL
-  marked as in the grid.
+  marked as in the grid, the names of the columns in bold.
 
   - Long values: a value is cut at six lines at the width of the panel; a
     "Voir plus" button shows it whole, "Voir moins" cuts it again.
@@ -244,9 +244,11 @@ onBeforeUnmount(() => sizes.disconnect())
   padding-inline: --spacing(3) --spacing(4);
 }
 
+/* Name of a column, in bold as in the headers of the grid. */
 .data-record-column {
   color: var(--color-fg-secondary);
   font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .data-record-value {
