@@ -2,6 +2,45 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.20.0 (2026-12-18)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.20.0. PostgreSQL joins MySQL, MariaDB, SQLite and DuckDB: its servers from 12.0, their databases and schemas in the navigator, its errors quoted as `psql` writes them, its failed transactions and the progress of its long statements. Server connections choose their encryption, and read a pasted connection URL. Every result of a statement now has a tab of its own, so a MariaDB block or a `CALL` shows all of its results, and the data explorer shows the selected rows as text. The refresh of a result tab goes: running the query again from the editor replaces it.
+
+### ✨ New features
+
+- PostgreSQL: **PostgreSQL** is offered among the kinds of source, on port 5432, for servers from 12.0 (an older one works with a warning). Prisme speaks the protocol itself, with SCRAM authentication and the cancellation of a statement. The navigator shows the databases of the server, then their schemas, tables (partitioned and foreign, partitions under their table, in a **Partitions** folder), materialized views, functions, procedures, sequences and types, the extensions and event triggers of a database, the roles and tablespaces of the server. **Utiliser ce schéma** (Use this schema) sets the `search_path`, **Utiliser cette base** (Use this database) opens the session again on another database, as showing one of its tables does. Values are shown as PostgreSQL writes them, numbers in plain decimal, `money` without its currency, `bytea` in hexadecimal; the CTE of a result is written for PostgreSQL, each value cast to the type of its column. The user guide has a section "PostgreSQL databases".
+- Engine errors: an error that the engine places in the statement quotes its line with a caret under the character, then its `DETAIL` and `HINT`, as `psql` writes them, and the editor underlines the word while the text of the query stays as it ran. The answer of a server shows apart from Prisme's own text, preformatted.
+- Failed transactions: on PostgreSQL and DuckDB, a query that fails inside a transaction turns the badge into a red **Transaction en échec** (Transaction failed), until the `ROLLBACK`.
+- Progress of PostgreSQL: while a statement runs, its tab shows the phase of `CREATE INDEX`, `VACUUM`, `CLUSTER`, `ANALYZE` and `COPY` with the share done, and for any statement what it waits for (`Lock: relation` for a table locked by another session).
+- Encryption: a server connection has a **Chiffrement** (Encryption) section, with the TLS modes of `libpq` (disable, prefer, require, verify-ca, verify-full) and the certificates of the authorities that check the server. MySQL and MariaDB connect over TLS too; a saved connection keeps `prefer`, which stays in clear when the server offers no TLS.
+- Connection URL: a URL pasted at the head of **Accès** (Access) fills the fields of the server form and its TLS mode; a banner names the parameters the settings cannot hold. Choosing a kind of server sets its default port.
+- Several results per statement: a `CALL` of a procedure or a compound statement of MariaDB (`BEGIN NOT ATOMIC ... END`) gives one result tab for each `SELECT` it runs, where only the first one showed, and a query that fails after the first result gets a tab with its error ([#63](https://github.com/sfaut/prisme/issues/63)).
+- Data explorer: a selection over several columns, or in a column that holds neither JSON nor XML, shows its rows as text, each one under its number, in a gutter as in the grid, then each cell under the name of its column, its line breaks kept. A value longer than six lines folds with **Voir plus** / **Voir moins** (See more / See less), and the copy button copies the rows, each under a separator `******** Ligne No N ********` ([#61](https://github.com/sfaut/prisme/issues/61)).
+- Write switches: every command of MySQL, MariaDB and PostgreSQL is now parsed and classified. Triggers, accounts and privileges, remote servers, replication and tablespaces get switches of their own, and `KILL` and `SHUTDOWN` too, where they were refused; `SET GLOBAL`, `SET PERSIST` and `ALTER SYSTEM` need **GLOBAL**, `LOAD DATA` and `LOAD XML` need **INSERT**, `SELECT ... INTO OUTFILE` needs **Écriture de fichiers** (Writing files). The tooltip of each switch lists the statements it covers, for each engine.
+- MySQL vectors: a `VECTOR(n)` column reads as a list of floats in plain decimal, `[1, 2.5, -3.1]`, where it showed hexadecimal bytes.
+- SQLite types: a column declared `BOOLEAN`, `UUID`, `JSONB`, `ENUM`, `INTERVAL`, `BIT` or a geometry takes the family its type names, for its CTE, its CSV, the Pivoteur and its icon, where it took that of its affinity.
+
+### 🗑️ Removed features
+
+- Refresh of the result tabs: since a statement can give several results, a refresh no longer matched one tab. Running the query again from the editor does the same work, and its new tab takes the Pivoteur and the display of the grid (filter, sort, widths) of the tab it replaces. Lost: a newer result in place for a pinned tab, or for a tab whose text is no longer in the editor ([#63](https://github.com/sfaut/prisme/issues/63)).
+
+### 🐞 Bug fixes
+
+- Synchronisation indicator: changes waiting for the delay of **Enregistrement du texte** (Saving the text) show as **Modifications en attente d'enregistrement** (Changes waiting to be saved), and the save only while it runs, where every key typed showed a save; the display of an editor (cursor, panels) is saved with the same delay as its text, where it was saved 300 ms after each key ([#62](https://github.com/sfaut/prisme/issues/62)).
+- Result tabs: a new run that replaces its tabs shows its first tab, where it could show the second or the last one ([#63](https://github.com/sfaut/prisme/issues/63)).
+- SQLite: a boolean held as 1 or 0 is written bare in a CTE, where it gave back a text.
+
+### ⚙️ Internal improvements
+
+- Engines: the drivers of the server engines share their opening, their timeout, their connection beside the session (progress, stop of a statement) and the comparison of their versions; the dialects share the rewriting of tokens. A catalog of the statements under each write switch is checked by a test, and an inventory of the types of every engine and of their families is written to `docs/TYPE-FAMILIES.md`.
+- Dependencies: `postgres-protocol` 0.6.13 added, for Prisme's own PostgreSQL client, with `bytes` 1.12.2, `fallible-iterator` 0.2.0, `tokio-rustls` 0.26.6 and `webpki-roots` 1.0.12; `rustls` 0.23.49 and `percent-encoding` 2.3.2 become direct dependencies; `mysql_async` 0.37.1 now does TLS through `rustls`; `indoc` 2.0.9 and `toml` 1.2.3 added for the tests; `tracing` 0.1.44 → 0.1.45, `tracing-subscriber` 0.3.23 → 0.3.24, `httpdate` 1.0.3 → 1.0.4, `vue` 3.5.47 → 3.5.48, `pinia` 4.1.0 → 4.1.1, `@lucide/vue` 1.91.0 → 1.94.0, `vite` 8.4.2 → 8.4.4, `@vitejs/plugin-vue` 6.1.1 → 6.1.2, `vue-tsc` 3.4.1 → 3.4.3, `oxlint` and `eslint-plugin-oxlint` 1.97.0 → 1.98.0, `prettier` 3.10.2 → 3.10.3.
+
+### 📝 Documentation
+
+- The dependencies have a document of their own, `docs/DEPENDENCIES.md`, checked against the manifests by `cargo test`. The developer guide describes the PostgreSQL engine, and the roadmap of PostgreSQL is closed.
+
 ## v0.19.0 (2026-12-13)
 
 ### 🚀 Launch
