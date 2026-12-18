@@ -17,4 +17,6 @@
 mod capabilities;
 mod contract;
 mod cte;
+// Reads the types of DuckDB through its driver: built with it only.
+#[cfg(feature = "duckdb")]
 mod type_families;
