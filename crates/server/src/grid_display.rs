@@ -1,6 +1,6 @@
 //! Display of the result grid of a tab, saved with the tab: the widths given
 //! to its columns, their order, the sort, the user filter and its form, the
-//! scroll. It survives a page reload and a new run of
+//! scroll. It survives a page reload, a refresh of the tab, and a new run of
 //! the queries, which carries it over to the tab that replaces this one
 //! (`tab_pivot::carry_over`).
 //!

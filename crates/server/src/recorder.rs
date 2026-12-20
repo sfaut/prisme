@@ -4,7 +4,8 @@
 //! Each message sent to the client first goes through the recorder:
 //!
 //! - `batch`: the editor's unpinned tabs disappear, one tab per query is
-//!   created; its id goes to the client with the query;
+//!   created; its id goes to the client with the query. A refresh keeps
+//!   the tabs: its query runs again in its own tab, as its next run;
 //! - `next_result`: a further result of a statement gets a tab of its own,
 //!   after the tabs open;
 //! - `started`, `columns`: the state of each query is noted in memory;
@@ -15,7 +16,9 @@
 //!   messages go on to the client during the write, which waits only if the
 //!   previous chunk is still being written;
 //! - `done`, `error`: the last chunk, then the state of the result, are
-//!   written.
+//!   written. A refresh writes the chunks of its run beside the saved result,
+//!   which they replace only once it succeeds: on failure, they are deleted
+//!   and the saved result stays as it was.
 //!
 //! The browser therefore never sends the results back: after a reload, it
 //! reads them again as the server received them, chunk by chunk. At the end
@@ -33,6 +36,7 @@
 //! chunks, even if a query ended between the page reading the saved tabs and
 //! reattaching.
 
+use prisme_dialects::refresh::RefreshRefusal;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -77,7 +81,8 @@ pub(crate) struct ResumedQuery {
     /// State of the result.
     result: SavedResult,
     /// Number of rows received so far, sent after `resume` by `resumed_rows`
-    /// messages.
+    /// messages; 0 for a refresh that failed, whose tab keeps its saved
+    /// result.
     resumed_rows: usize,
     /// Time elapsed since the query started, in microseconds; absent while
     /// it waits for its turn.
@@ -85,6 +90,11 @@ pub(crate) struct ResumedQuery {
     /// Time elapsed since its columns were received, in microseconds; absent
     /// before.
     columns_us_ago: Option<u64>,
+    /// Does the query refresh its tab? The saved result of the tab then
+    /// stays until the query ends successfully.
+    refresh: bool,
+    /// Why its tab cannot run the query again, `null` when it can.
+    refresh_refusal: Option<RefreshRefusal>,
 }
 
 /// Rows a query of the last batch has received so far, where they are: in
@@ -94,6 +104,8 @@ pub(crate) struct ReceivedRows {
     pub(crate) query: u32,
     /// Result tab of the query.
     pub(crate) tab_id: i64,
+    /// Run of the tab whose chunks hold its rows.
+    pub(crate) run: i64,
     /// Number of chunks written, from position 0.
     pub(crate) chunks: u32,
     /// Rows received since the last chunk.
@@ -131,6 +143,9 @@ struct Record {
     sql: String,
     /// State of the result.
     result: SavedResult,
+    /// Run of the tab whose chunks the query writes: 0 for a new tab, the
+    /// one after the saved run for a refresh.
+    run: i64,
     /// Number of chunks written.
     chunks: u32,
     /// Number of rows of the chunks written.
@@ -149,6 +164,10 @@ struct Record {
     started_at: Option<Instant>,
     /// Instant the columns were received, for the transfer time.
     columns_at: Option<Instant>,
+    /// Does the query refresh its tab? Only a complete result is then saved.
+    refresh: bool,
+    /// Why its tab cannot run the query again, `None` when it can.
+    refresh_refusal: Option<RefreshRefusal>,
 }
 
 impl Recorder {
@@ -171,7 +190,10 @@ impl Recorder {
         match message {
             ServerMessage::Batch { queries } => {
                 records.clear();
-                self.create_tabs(&mut records, queries).await;
+                match queries.as_mut_slice() {
+                    [query] if query.tab > 0 => self.refresh(&mut records, query).await,
+                    _ => self.create_tabs(&mut records, queries).await,
+                }
             }
             ServerMessage::NextResult {
                 statement,
@@ -179,8 +201,16 @@ impl Recorder {
                 tab,
                 ordinal,
             } => {
-                if let Some(sql) = records.get(statement).map(|record| record.sql.clone()) {
+                // The tab of a further result has the text of its statement,
+                // and its refusal of a refresh.
+                if let Some((sql, refusal)) = records
+                    .get(statement)
+                    .map(|record| (record.sql.clone(), record.refresh_refusal))
+                {
                     self.add_tab(&mut records, *query, sql, tab, ordinal).await;
+                    if let Some(record) = records.get_mut(query) {
+                        record.refresh_refusal = refusal;
+                    }
                 }
             }
             ServerMessage::Started { query } => {
@@ -330,6 +360,8 @@ impl Recorder {
                 resumed_rows: record.written_rows + record.pending.len(),
                 started_us_ago: record.started_at.map(micros_since),
                 columns_us_ago: record.columns_at.map(micros_since),
+                refresh: record.refresh,
+                refresh_refusal: record.refresh_refusal,
             })
             .collect();
         queries.sort_by_key(|query| query.query);
@@ -339,6 +371,7 @@ impl Recorder {
             .map(|(&query, record)| ReceivedRows {
                 query,
                 tab_id: record.tab_id,
+                run: record.run,
                 chunks: record.chunks,
                 pending: record.pending.clone(),
             })
@@ -347,19 +380,21 @@ impl Recorder {
         Snapshot { queries, rows }
     }
 
-    /// Chunk `position` of the result tab `tab_id`, as saved: the JSON text
-    /// of its rows. `None` if it does not exist.
+    /// Chunk `position` of run `run` of the result tab `tab_id`, as saved:
+    /// the JSON text of its rows. `None` if it does not exist.
     pub(crate) async fn chunk(
         &self,
         tab_id: i64,
+        run: i64,
         position: u32,
     ) -> Result<Option<String>, ApiError> {
         self.state
-            .with_db(move |db, _| editors::chunk(db, tab_id, position))
+            .with_db(move |db, _| editors::chunk(db, tab_id, run, position))
             .await
     }
 
-    /// End of the session: unfinished queries are saved as failed.
+    /// End of the session: unfinished queries are saved as failed, except a
+    /// refresh, whose tab keeps its saved result.
     pub(crate) async fn finish(&self) {
         let mut records = self.records.lock().await;
         for record in records.values_mut().filter(|record| !record.result.done) {
@@ -389,7 +424,8 @@ impl Recorder {
                     query.ordinal = tab.ordinal;
                     query.pivot = Some(tab.pivot);
                     query.grid = tab.grid;
-                    let record = Record::new(tab.id, tab.ordinal, &query.sql);
+                    let mut record = Record::new(tab.id, tab.ordinal, &query.sql, 0, false);
+                    record.refresh_refusal = query.refresh_refusal;
                     records.insert(query.query, record);
                 }
             }
@@ -417,9 +453,29 @@ impl Recorder {
         match created {
             Ok((tab_id, number)) => {
                 (*tab, *ordinal) = (tab_id, number);
-                records.insert(query, Record::new(tab_id, number, &sql));
+                records.insert(query, Record::new(tab_id, number, &sql, 0, false));
             }
             Err(_) => tracing::warn!("result tab not created, editor {editor_id}"),
+        }
+    }
+
+    /// Refresh of a tab: the query runs again in it, as its next run, the
+    /// other tabs stay. A tab that is not the editor's (closed in the
+    /// meantime, or another editor's) loses its id: the result is then not
+    /// recorded.
+    async fn refresh(&self, records: &mut HashMap<u32, Record>, query: &mut BatchQuery) {
+        let editor_id = self.editor_id;
+        let tab_id = query.tab;
+        let started = self
+            .state
+            .with_db(move |db, _| editors::start_refresh(db, editor_id, tab_id))
+            .await;
+        if let Ok(Some((run, ordinal))) = started {
+            let mut record = Record::new(tab_id, ordinal, &query.sql, run, true);
+            record.refresh_refusal = query.refresh_refusal;
+            records.insert(query.query, record);
+        } else {
+            query.tab = 0;
         }
     }
 
@@ -433,8 +489,8 @@ impl Recorder {
         }
         let rows = std::mem::take(&mut record.pending);
         let bytes = std::mem::take(&mut record.pending_bytes);
-        let (tab_id, position) = (record.tab_id, record.chunks);
-        let task = tokio::spawn(write(self.state.clone(), tab_id, position, rows));
+        let (tab_id, run, position) = (record.tab_id, record.run, record.chunks);
+        let task = tokio::spawn(write(self.state.clone(), tab_id, run, position, rows));
         record.writing = Some(Writing { bytes, task });
     }
 
@@ -446,21 +502,46 @@ impl Recorder {
     }
 
     /// End of a query that failed or that the end of the session interrupted:
-    /// its rows received so far are saved with its state.
+    /// its rows received so far are saved with its state; a refresh deletes
+    /// the chunks of its run, and its tab keeps its saved result.
     async fn end_failed(&self, record: &mut Record) {
-        self.flush(record).await;
-        self.save(record).await;
+        if record.refresh {
+            // A chunk still being written would land after the deletion.
+            settle(record).await;
+            let (tab_id, run) = (record.tab_id, record.run);
+            let discarded = self
+                .state
+                .with_db(move |db, _| editors::discard_run(db, tab_id, run))
+                .await;
+            if discarded.is_err() {
+                tracing::warn!("rows of a failed refresh not deleted, tab {tab_id}");
+            }
+            record.chunks = 0;
+            record.written_rows = 0;
+            record.pending.clear();
+            record.pending_bytes = 0;
+        } else {
+            self.flush(record).await;
+            self.save(record).await;
+        }
     }
 
     /// Writes the state of the result of a query to the internal database,
-    /// its rows being already in their chunks. A failure is logged, without
+    /// its rows being already in their chunks; for a refresh, that succeeded,
+    /// its run then replaces the saved one. A failure is logged, without
     /// interrupting the session.
     async fn save(&self, record: &Record) {
-        let tab_id = record.tab_id;
+        let (tab_id, run, refresh) = (record.tab_id, record.run, record.refresh);
         let result = record.result.clone();
         let saved = self
             .state
-            .with_db(move |db, _| editors::save_result(db, tab_id, &result))
+            .with_db(move |db, _| {
+                if refresh {
+                    editors::finish_refresh(db, tab_id, run, &result)
+                } else {
+                    editors::save_result(db, tab_id, &result)
+                }
+            })
             .await;
         if saved.is_err() {
             tracing::warn!("result not saved, tab {tab_id}");
@@ -497,13 +578,15 @@ async fn settle(record: &mut Record) {
 }
 
 impl Record {
-    /// Empty result of tab `tab_id`, for the query `sql`.
-    fn new(tab_id: i64, ordinal: u32, sql: &str) -> Self {
+    /// Empty result of tab `tab_id`, for the query `sql`, which writes the
+    /// chunks of run `run` and `refresh`es the tab or not.
+    fn new(tab_id: i64, ordinal: u32, sql: &str, run: i64, refresh: bool) -> Self {
         Self {
             tab_id,
             ordinal,
             sql: sql.to_string(),
             result: SavedResult::default(),
+            run,
             chunks: 0,
             written_rows: 0,
             pending: Vec::new(),
@@ -512,6 +595,8 @@ impl Record {
             write_failed: false,
             started_at: None,
             columns_at: None,
+            refresh,
+            refresh_refusal: None,
         }
     }
 }
@@ -525,11 +610,12 @@ struct Writing {
     task: JoinHandle<Result<usize, Vec<Vec<Cell>>>>,
 }
 
-/// Writes `rows` as chunk `position` of the result tab `tab_id`, and returns
-/// their number, or the rows themselves if the write failed.
+/// Writes `rows` as chunk `position` of run `run` of the result tab `tab_id`,
+/// and returns their number, or the rows themselves if the write failed.
 async fn write(
     state: AppState,
     tab_id: i64,
+    run: i64,
     position: u32,
     rows: Vec<Vec<Cell>>,
 ) -> Result<usize, Vec<Vec<Cell>>> {
@@ -541,7 +627,7 @@ async fn write(
         }
     };
     let written = state
-        .with_db(move |db, _| editors::save_chunk(db, tab_id, position, &text))
+        .with_db(move |db, _| editors::save_chunk(db, tab_id, run, position, &text))
         .await;
     match written {
         Ok(()) => Ok(rows.len()),
@@ -646,6 +732,7 @@ mod tests {
                     end: 8,
                     pivot: None,
                     grid: None,
+                    refresh_refusal: None,
                 })
                 .collect(),
         };
@@ -739,6 +826,7 @@ mod tests {
                 end: 8,
                 pivot: None,
                 grid: None,
+                refresh_refusal: None,
             }],
         };
         recorder.observe(&mut batch).await;
@@ -821,7 +909,7 @@ mod tests {
         let editor = create_editor(&db, user_id);
         let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
         let recorder = Recorder::new(state.clone(), editor);
-        recorder.observe(&mut single_query()).await;
+        recorder.observe(&mut single_query(0)).await;
         recorder.observe(&mut columns()).await;
 
         // A chunk is written at the end of the message that fills it.
@@ -836,7 +924,11 @@ mod tests {
         let received = &snapshot.rows[0];
         assert_eq!(received.chunks, 2);
         assert_eq!(received.pending.len(), 700);
-        let first = recorder.chunk(received.tab_id, 0).await.unwrap().unwrap();
+        let first = recorder
+            .chunk(received.tab_id, received.run, 0)
+            .await
+            .unwrap()
+            .unwrap();
         assert_eq!(
             serde_json::from_str::<Vec<Vec<Cell>>>(&first)
                 .unwrap()
@@ -859,7 +951,7 @@ mod tests {
         let editor = create_editor(&db, user_id);
         let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
         let recorder = Recorder::new(state.clone(), editor);
-        recorder.observe(&mut single_query()).await;
+        recorder.observe(&mut single_query(0)).await;
         recorder.observe(&mut columns()).await;
         let rename = |from: &'static str, to: &'static str| {
             state.with_db(move |db, _| {
@@ -890,20 +982,98 @@ mod tests {
         assert_eq!(recorder.snapshot().await.rows[0].chunks, 1);
     }
 
-    /// Batch of a single query.
-    fn single_query() -> ServerMessage {
+    /// Batch of a single query, refreshing tab `tab` (0 for a new tab).
+    fn single_query(tab: i64) -> ServerMessage {
         ServerMessage::Batch {
             queries: vec![BatchQuery {
                 query: 0,
-                tab: 0,
+                tab,
                 ordinal: 0,
                 sql: "SELECT 1".to_string(),
                 start: 0,
                 end: 8,
                 pivot: None,
                 grid: None,
+                refresh_refusal: None,
             }],
         }
+    }
+
+    /// Tab id given by a batch message.
+    fn tab_of(batch: &ServerMessage) -> i64 {
+        let ServerMessage::Batch { queries } = batch else {
+            unreachable!()
+        };
+        queries[0].tab
+    }
+
+    #[tokio::test]
+    async fn a_refresh_keeps_the_tabs_and_saves_only_a_complete_result() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+        let editor = create_editor(&db, user_id);
+        let other = create_editor(&db, user_id);
+        let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
+        let recorder = Recorder::new(state.clone(), editor);
+        let saved = |row: &str| -> [ServerMessage; 4] {
+            [
+                ServerMessage::Started { query: 0 },
+                columns(),
+                ServerMessage::Rows {
+                    query: 0,
+                    rows: vec![vec![Some(row.to_string())]],
+                },
+                done(),
+            ]
+        };
+
+        let mut batch = single_query(0);
+        recorder.observe(&mut batch).await;
+        let tab = tab_of(&batch);
+        for mut message in saved("first") {
+            recorder.observe(&mut message).await;
+        }
+
+        // A failed refresh leaves the saved result as it was, and resends no rows.
+        let mut refresh = single_query(tab);
+        recorder.observe(&mut refresh).await;
+        assert_eq!(tab_of(&refresh), tab);
+        assert!(recorder.snapshot().await.queries[0].refresh);
+        let [mut started, mut columns, mut rows, _] = saved("second");
+        recorder.observe(&mut started).await;
+        recorder.observe(&mut columns).await;
+        recorder.observe(&mut rows).await;
+        recorder
+            .observe(&mut ServerMessage::Error {
+                query: Some(0),
+                message: "query interrupted by the user".to_string(),
+                detail: ErrorDetail::QueryInterrupted,
+            })
+            .await;
+        let snapshot = recorder.snapshot().await;
+        assert_eq!(snapshot.queries[0].resumed_rows, 0);
+        assert!(snapshot.rows.is_empty());
+        let first = vec![vec![Some("first".to_string())]];
+        assert_eq!(saved_rows(&state, user_id, editor).await, [(tab, first)]);
+
+        // A complete refresh replaces it, in the same tab.
+        recorder.observe(&mut single_query(tab)).await;
+        for mut message in saved("second") {
+            recorder.observe(&mut message).await;
+        }
+        let second = vec![vec![Some("second".to_string())]];
+        assert_eq!(saved_rows(&state, user_id, editor).await, [(tab, second)]);
+
+        // The tab of another editor is not refreshed.
+        let foreign = state
+            .with_db(move |db, _| editors::start_batch(db, other, &[(0, "SELECT 2".into())]))
+            .await
+            .unwrap()[0]
+            .id;
+        let mut refresh = single_query(foreign);
+        recorder.observe(&mut refresh).await;
+        assert_eq!(tab_of(&refresh), 0);
+        assert!(recorder.snapshot().await.queries.is_empty());
     }
 
     #[tokio::test]

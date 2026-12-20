@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 
 import type { QueryTab } from '@/api/querySession/state'
+import type { RefreshState } from '@/api/querySession/selectors'
 
 import ResultTabActions from '../ResultTabActions.vue'
 import type { MenuGroup } from '@/components/ui/menuItem'
@@ -14,15 +15,42 @@ import { finishedTab } from './resultTabs'
  * Mounts the buttons of a tab.
  *
  * @param tab Tab shown.
+ * @param refresh Refresh state of the tab.
  * @param exportGroups Choices of the export menu.
  */
-function mountActions(tab: QueryTab, exportGroups?: MenuGroup[]) {
-  return mount(ResultTabActions, { props: { tab, exportGroups } })
+function mountActions(tab: QueryTab, refresh: RefreshState = 'idle', exportGroups?: MenuGroup[]) {
+  return mount(ResultTabActions, { props: { tab, refresh, exportGroups } })
 }
 
 describe('ResultTabActions', () => {
-  it('has no button for a tab without a grid', () => {
-    expect(mountActions(finishedTab([])).find('button').exists()).toBe(false)
+  it('refreshes the tab, or stops its refresh', async () => {
+    const tab = finishedTab(['id'], [['1']])
+    const idle = mountActions(tab)
+    await idle.find('[aria-label="Rafraîchir"]').trigger('click')
+    expect(idle.emitted('refresh')).toHaveLength(1)
+
+    const running = mountActions(tab, 'running')
+    await running.find('[aria-label="Arrêter le rafraîchissement"]').trigger('click')
+    expect(running.emitted('stop-refresh')).toHaveLength(1)
+
+    const unavailable = mountActions(tab, 'unavailable')
+    expect(unavailable.find('[aria-label="Rafraîchir"]').attributes('disabled')).toBeDefined()
+  })
+
+  it('keeps the refresh of a refused query, disabled, saying why', () => {
+    const tab = { ...finishedTab(['id'], [['1']]), refreshRefusal: 'write' as const }
+    const button = mountActions(tab, 'refused').find('[aria-label="Rafraîchir"]')
+    expect(button.attributes('disabled')).toBeDefined()
+    expect(button.attributes('data-tooltip')).toBe('Rafraîchissement indisponible')
+    expect(button.attributes('data-tooltip-description')).toBe(
+      'Cette requête modifie la base : réexécutez-la depuis l’éditeur',
+    )
+  })
+
+  it('refreshes a tab without a grid, which has no filter button', () => {
+    const wrapper = mountActions(finishedTab([]))
+    expect(wrapper.find('[aria-label="Rafraîchir"]').exists()).toBe(true)
+    expect(wrapper.find('[aria-pressed]').exists()).toBe(false)
   })
 
   it('expands the filter, and shows it pressed, then active', async () => {
@@ -45,11 +73,11 @@ describe('ResultTabActions', () => {
     const groups: MenuGroup[] = [
       { label: 'Fichier', items: [{ label: 'Résultat affiché en CSV (1 ligne)', icon: Download }] },
     ]
-    const grid = mountActions(finishedTab(['id'], [['1']]), groups)
+    const grid = mountActions(finishedTab(['id'], [['1']]), 'idle', groups)
     expect(grid.findComponent(UiDropdownMenu).props('groups')).toEqual(groups)
     expect(grid.find('[aria-label="Exporter"]').exists()).toBe(true)
 
-    const empty = mountActions(finishedTab([]), groups)
+    const empty = mountActions(finishedTab([]), 'idle', groups)
     expect(empty.findComponent(UiDropdownMenu).exists()).toBe(false)
   })
 })

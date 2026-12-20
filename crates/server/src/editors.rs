@@ -41,7 +41,9 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use prisme_connectors::api::Namespace;
 use prisme_connectors::columns::ColumnTypeInfo;
+use prisme_connectors::flavor::Flavor;
 use prisme_connectors::outcome::StatementOutcome;
+use prisme_dialects::refresh::{RefreshRefusal, refresh_refusal};
 use prisme_dialects::verb::StatementVerb;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -134,6 +136,11 @@ pub(crate) struct ResultTab {
     /// Number of chunks of its saved rows, read one by one
     /// (`GET /api/results/{id}/chunks/{position}`).
     pub chunks: u32,
+    /// Why the tab cannot run its query again (refresh), `null` when it can:
+    /// its text read in the dialect of the flavor last detected on the
+    /// connection of the editor. Without a flavor detected, `null`: the
+    /// session checks a refresh again before it runs.
+    pub refresh_refusal: Option<RefreshRefusal>,
 }
 
 /// Columns of a result and what comes with them (`columns` message).
@@ -336,11 +343,25 @@ pub(crate) fn results_of(
 }
 
 /// Result tabs of an editor, in display order, with the number of chunks of
-/// their saved result.
+/// their saved run and whether they can run their query again.
 fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, EditorsError> {
+    let flavor: Option<String> = db
+        .query_row(
+            "SELECT probes.flavor FROM editors
+             JOIN connection_probes AS probes ON probes.connection_id = editors.connection_id
+             WHERE editors.id = ?1",
+            params![editor_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    let dialect = flavor
+        .as_deref()
+        .and_then(Flavor::from_key)
+        .map(Flavor::dialect);
     let mut statement = db.prepare(
         "SELECT id, query, sql, name, pinned, pivot, result,
-             (SELECT COUNT(*) FROM result_chunks WHERE tab_id = result_tabs.id),
+             (SELECT COUNT(*) FROM result_chunks
+              WHERE tab_id = result_tabs.id AND run = result_tabs.run),
              grid, ordinal
          FROM result_tabs
          WHERE editor_id = ?1 ORDER BY position, id",
@@ -362,6 +383,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Editor
     let mut tabs = Vec::new();
     for row in rows {
         let (id, query, sql, name, pinned, pivot, result, chunks, grid, ordinal) = row?;
+        let refresh_refusal = dialect.and_then(|dialect| refresh_refusal(&sql, dialect));
         tabs.push(ResultTab {
             id,
             query,
@@ -373,6 +395,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Editor
             grid: read_grid(&grid)?,
             result: serde_json::from_str(&result)?,
             chunks,
+            refresh_refusal,
         });
     }
     Ok(tabs)
@@ -391,6 +414,7 @@ pub(crate) fn saved_chunk(
         .query_row(
             "SELECT result_chunks.rows FROM result_chunks
              JOIN result_tabs ON result_tabs.id = result_chunks.tab_id
+                 AND result_tabs.run = result_chunks.run
              WHERE result_chunks.tab_id = ?1 AND result_chunks.position = ?3
                AND result_tabs.editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
             params![id, user_id, position],
@@ -399,17 +423,18 @@ pub(crate) fn saved_chunk(
         .optional()?)
 }
 
-/// Chunk `position` of the rows of the result tab `tab_id`: the JSON text of
-/// its rows, as saved. `None` if it does not exist.
+/// Chunk `position` of the rows of run `run` of the result tab `tab_id`: the
+/// JSON text of its rows, as saved. `None` if it does not exist.
 pub(crate) fn chunk(
     db: &Connection,
     tab_id: i64,
+    run: i64,
     position: u32,
 ) -> Result<Option<String>, EditorsError> {
     Ok(db
         .query_row(
-            "SELECT rows FROM result_chunks WHERE tab_id = ?1 AND position = ?2",
-            params![tab_id, position],
+            "SELECT rows FROM result_chunks WHERE tab_id = ?1 AND run = ?2 AND position = ?3",
+            params![tab_id, run, position],
             |row| row.get(0),
         )
         .optional()?)
@@ -859,19 +884,48 @@ pub(crate) fn add_tab(
     Ok((db.last_insert_rowid(), ordinal))
 }
 
-/// Saves the chunk `position` of the rows of the result tab `tab_id`; `rows`
-/// is their JSON text. Without effect if the tab was deleted in the meantime
-/// (closed by the user).
+/// Starts the refresh of the result tab `tab_id`, if it belongs to editor
+/// `editor_id` (a refresh only runs again a tab of its own editor). Returns
+/// the run whose chunks the refresh writes, the one after the saved run,
+/// and the number of the tab, which it keeps; `None` if the tab is not the
+/// editor's. The chunks of a refresh that never
+/// ended, Prisme stopped during it, are deleted.
+pub(crate) fn start_refresh(
+    db: &Connection,
+    editor_id: i64,
+    tab_id: i64,
+) -> Result<Option<(i64, u32)>, EditorsError> {
+    let saved: Option<(i64, u32)> = db
+        .query_row(
+            "SELECT run, ordinal FROM result_tabs WHERE id = ?1 AND editor_id = ?2",
+            params![tab_id, editor_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((run, ordinal)) = saved else {
+        return Ok(None);
+    };
+    db.execute(
+        "DELETE FROM result_chunks WHERE tab_id = ?1 AND run <> ?2",
+        params![tab_id, run],
+    )?;
+    Ok(Some((run + 1, ordinal)))
+}
+
+/// Saves the chunk `position` of the rows of run `run` of the result tab
+/// `tab_id`; `rows` is their JSON text. Without effect if the tab was deleted
+/// in the meantime (closed by the user).
 pub(crate) fn save_chunk(
     db: &Connection,
     tab_id: i64,
+    run: i64,
     position: u32,
     rows: &str,
 ) -> Result<(), EditorsError> {
     db.execute(
-        "INSERT INTO result_chunks (tab_id, position, rows)
-         SELECT id, ?2, ?3 FROM result_tabs WHERE id = ?1",
-        params![tab_id, position, rows],
+        "INSERT INTO result_chunks (tab_id, run, position, rows)
+         SELECT id, ?2, ?3, ?4 FROM result_tabs WHERE id = ?1",
+        params![tab_id, run, position, rows],
     )?;
     Ok(())
 }
@@ -886,6 +940,39 @@ pub(crate) fn save_result(
     db.execute(
         "UPDATE result_tabs SET result = ?2 WHERE id = ?1",
         params![tab_id, serde_json::to_string(result)?],
+    )?;
+    Ok(())
+}
+
+/// Ends the refresh of the result tab `tab_id`, which succeeded: its state
+/// and the chunks of its run `run` replace the saved result, whose chunks are
+/// deleted. Without effect if the tab was deleted in the meantime.
+pub(crate) fn finish_refresh(
+    db: &Connection,
+    tab_id: i64,
+    run: i64,
+    result: &SavedResult,
+) -> Result<(), EditorsError> {
+    let transaction = db.unchecked_transaction()?;
+    transaction.execute(
+        "UPDATE result_tabs SET result = ?2, run = ?3 WHERE id = ?1",
+        params![tab_id, serde_json::to_string(result)?, run],
+    )?;
+    transaction.execute(
+        "DELETE FROM result_chunks WHERE tab_id = ?1 AND run <> ?2",
+        params![tab_id, run],
+    )?;
+    transaction.commit()?;
+    Ok(())
+}
+
+/// Deletes the chunks of run `run` of the result tab `tab_id`: those of a
+/// refresh that failed, or that the end of the session interrupted. The tab
+/// keeps its saved result.
+pub(crate) fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), EditorsError> {
+    db.execute(
+        "DELETE FROM result_chunks WHERE tab_id = ?1 AND run = ?2",
+        params![tab_id, run],
     )?;
     Ok(())
 }
@@ -1338,6 +1425,11 @@ mod tests {
             assert!(delete_result_tab(&db, user_id, *id).unwrap());
         }
         assert_eq!(ordinals(&run(1)), [1]);
+
+        // A refresh keeps the number of its tab.
+        let tab = run(1)[0];
+        assert_eq!(tab.1, 2);
+        assert_eq!(start_refresh(&db, editor.id, tab.0).unwrap(), Some((1, 2)));
     }
 
     #[test]
@@ -1383,7 +1475,7 @@ mod tests {
             row_count: 1,
             ..SavedResult::default()
         };
-        save_chunk(&db, first[0], 0, r#"[["1"]]"#).unwrap();
+        save_chunk(&db, first[0], 0, 0, r#"[["1"]]"#).unwrap();
         save_result(&db, first[0], &result).unwrap();
         let pin = ResultTabUpdate {
             name: "Kept".to_string(),
@@ -1392,6 +1484,9 @@ mod tests {
         assert!(update_result_tab(&db, user_id, first[0], &pin).unwrap());
 
         let second = start_batch(&db, editor.id, &[(0, "SELECT 3".into())]).unwrap()[0].id;
+        assert_eq!(start_refresh(&db, editor.id, second).unwrap(), Some((1, 3)));
+        assert_eq!(start_refresh(&db, editor.id, second + 1).unwrap(), None);
+        assert_eq!(start_refresh(&db, editor.id + 1, second).unwrap(), None);
         let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
         assert_eq!(
             tabs.iter().map(|t| (t.id, t.chunks)).collect::<Vec<_>>(),
@@ -1415,25 +1510,41 @@ mod tests {
     }
 
     #[test]
-    fn saves_the_chunks_of_a_tab_which_leave_with_it() {
+    fn a_refresh_replaces_the_saved_chunks_only_once_it_succeeds() {
         let (db, user_id) = setup();
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
         let tab = start_batch(&db, editor.id, &[(0, "SELECT x".into())]).unwrap()[0].id;
-        save_chunk(&db, tab, 0, r#"[["first"]]"#).unwrap();
-        save_chunk(&db, tab, 1, r#"[["second"]]"#).unwrap();
-        assert_eq!(
-            chunk(&db, tab, 1).unwrap().as_deref(),
-            Some(r#"[["second"]]"#)
-        );
-        assert!(chunk(&db, tab, 2).unwrap().is_none());
-        assert_eq!(
-            results_of(&db, user_id, editor.id).unwrap().unwrap()[0].chunks,
-            2
-        );
+        let result = SavedResult {
+            done: true,
+            ..SavedResult::default()
+        };
+        save_chunk(&db, tab, 0, 0, r#"[["old"]]"#).unwrap();
+        save_result(&db, tab, &result).unwrap();
+        let saved = |db: &Connection| saved_chunk(db, user_id, tab, 0).unwrap();
+
+        // A failed refresh leaves the saved chunks as they were.
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((1, 1)));
+        save_chunk(&db, tab, 1, 0, r#"[["new"]]"#).unwrap();
+        assert_eq!(saved(&db).as_deref(), Some(r#"[["old"]]"#));
+        discard_run(&db, tab, 1).unwrap();
+        assert!(chunk(&db, tab, 1, 0).unwrap().is_none());
+        assert_eq!(saved(&db).as_deref(), Some(r#"[["old"]]"#));
+
+        // A complete refresh replaces them.
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((1, 1)));
+        save_chunk(&db, tab, 1, 0, r#"[["new"]]"#).unwrap();
+        finish_refresh(&db, tab, 1, &result).unwrap();
+        assert_eq!(saved(&db).as_deref(), Some(r#"[["new"]]"#));
+        assert!(chunk(&db, tab, 0, 0).unwrap().is_none());
+
+        // The chunks of a refresh that never ended go at the next one.
+        save_chunk(&db, tab, 2, 0, r#"[["lost"]]"#).unwrap();
+        assert_eq!(start_refresh(&db, editor.id, tab).unwrap(), Some((2, 1)));
+        assert!(chunk(&db, tab, 2, 0).unwrap().is_none());
 
         // The chunks leave with their tab, and a closed tab receives no more.
         assert!(delete_result_tab(&db, user_id, tab).unwrap());
-        save_chunk(&db, tab, 2, r#"[["late"]]"#).unwrap();
+        save_chunk(&db, tab, 1, 1, r#"[["late"]]"#).unwrap();
         let left: i64 = db
             .query_row("SELECT COUNT(*) FROM result_chunks", [], |row| row.get(0))
             .unwrap();
@@ -1564,6 +1675,51 @@ mod tests {
             |row| row.get(0),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn tells_which_saved_tabs_can_run_their_query_again() {
+        let (db, user_id) = setup();
+        let server = create_connection(&db, user_id, "server");
+        let editor = create(
+            &db,
+            user_id,
+            &NewEditor {
+                connection_id: Some(server),
+                ..NewEditor::default()
+            },
+        )
+        .unwrap();
+        let queries = [
+            (0, "SELECT 1".to_string()),
+            (1, "UPDATE t SET a = 1".to_string()),
+            (2, "BEGIN NOT ATOMIC SELECT 1; END".to_string()),
+        ];
+        start_batch(&db, editor.id, &queries).unwrap();
+        let refusals = |db: &Connection| -> Vec<Option<RefreshRefusal>> {
+            results_of(db, user_id, editor.id)
+                .unwrap()
+                .unwrap()
+                .iter()
+                .map(|tab| tab.refresh_refusal)
+                .collect()
+        };
+        // Without a flavor detected, the session checks the refresh alone.
+        assert_eq!(refusals(&db), [None, None, None]);
+
+        db.execute(
+            "INSERT INTO connection_probes (connection_id, flavor, version) VALUES (?1, 'mariadb', '11.8.2-MariaDB')",
+            params![server],
+        )
+        .unwrap();
+        assert_eq!(
+            refusals(&db),
+            [
+                None,
+                Some(RefreshRefusal::Write),
+                Some(RefreshRefusal::Block)
+            ]
+        );
     }
 
     #[test]

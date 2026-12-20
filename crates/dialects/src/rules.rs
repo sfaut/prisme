@@ -5,6 +5,7 @@
 //! method is the rule the dialects share, which a dialect only writes again
 //! where it differs.
 
+use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::TokenWithSpan;
 
@@ -49,6 +50,13 @@ pub(crate) trait DialectRules: Sync {
         Some(Vec::new())
     }
 
+    /// Does the statement run statements beside itself, whose results and
+    /// writes its text does not tell: an `EXECUTE` of a statement prepared,
+    /// by default, and the compound statements of a dialect that has them.
+    fn runs_other_statements(&self, statement: &Parsed) -> bool {
+        executes_prepared(statement)
+    }
+
     /// What the statement needs in `dialect`, `None` when the rules shared
     /// by the dialects apply, as by default; `temporary` tells the
     /// temporary tables of the connection.
@@ -60,4 +68,10 @@ pub(crate) trait DialectRules: Sync {
     ) -> Option<Need> {
         None
     }
+}
+
+/// Is the statement an `EXECUTE` of a statement prepared, which runs the text
+/// of its `PREPARE`?
+pub(crate) fn executes_prepared(statement: &Parsed) -> bool {
+    matches!(statement, Parsed::Sql(Statement::Execute { .. }))
 }

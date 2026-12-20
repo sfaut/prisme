@@ -18,9 +18,10 @@
   Each query has its result tab (`ResultTab.vue`), with its progress bar. A
   tab can be renamed, pinned (it stays when the query is run again), closed
   (its query is stopped if it is running) or moved by dragging it, like a
-  column of the grid. Right of the tabs stand the grid's filter and export
-  buttons. Its rows can also be written as a CTE after the last query of
-  the editor, without running it.
+  column of the grid. Its result can be refreshed (button right of the
+  tabs, with the grid's filter and export buttons): the query runs
+  again in the tab, after the running batch if any. Its rows can also be
+  written as a CTE after the last query of the editor, without running it.
   The row limit chosen here becomes the user's default limit.
   While a transaction is open on the session's connection, a status badge
   says so at the right end of the editor's header, until
@@ -29,8 +30,8 @@
   The session can be closed from the object navigator ("Déconnecter",
   `disconnect`), or by the server: the view then shows it closed, with
   "Reconnecter", which opens a new one in place, on the last current
-  database of the editor. Running a query on the closed session opens it
-  again the same way, then runs. A
+  database of the editor. Running a query or refreshing a tab on the
+  closed session opens it again the same way, then runs. A
   session opened on a server older than the oldest version Prisme supports
   shows a warning, as one opened without databases of its source that could
   not be opened, each with why.
@@ -91,6 +92,7 @@ import {
   batchProgress,
   errorOffset,
   stoppable,
+  refreshState,
 } from '@/api/querySession/selectors'
 import {
   type QueryTab,
@@ -293,7 +295,7 @@ function panelId(panel: ViewPanel): string {
 const fillPanel = computed(() => fillingPanel(panels))
 
 /**
- * Tab shown, whose buttons (filter, export) stand right of the
+ * Tab shown, whose buttons (refresh, filter, export) stand right of the
  * result tabs.
  */
 const shownTab = computed(() => state.tabs.find((tab) => tab.id === selectedTab.value))
@@ -445,7 +447,7 @@ const engineErrors = computed<EngineError[]>(() =>
  * Run button that started the running queries: "Exécuter" (`one`),
  * "Exécuter précisément" (`exact`) or "Exécuter tout" (`all`). It changes
  * only when a run really starts (a request while queries run is ignored). A
- * run started elsewhere (a table opened from the navigator, a
+ * run started elsewhere (a table opened from the navigator, a refreshed tab, a
  * batch found again after a reload) counts as "Exécuter".
  */
 const launcher = ref<'one' | 'exact' | 'all'>('one')
@@ -513,6 +515,19 @@ function run(cursor?: number): void {
   if (sql.value.trim() !== '' && canRun.value) {
     launch('one', sql.value, { cursor: cursor ?? editor.value?.cursor() ?? 0 })
   }
+}
+
+/**
+ * Refreshes a tab. While a batch runs, the refresh waits for its end, and
+ * the batch keeps its stop button.
+ *
+ * @param tab Tab to refresh.
+ */
+function refresh(tab: QueryTab): void {
+  if (!running.value) {
+    launcher.value = 'one'
+  }
+  session.refresh(tab)
 }
 
 /**
@@ -1173,12 +1188,15 @@ defineExpose({
               />
             </tabs-list>
           </div>
-          <!-- Buttons of the tab shown: filter, export. -->
+          <!-- Buttons of the tab shown: refresh, filter, export. -->
           <div class="flex items-center">
             <result-tab-actions
               v-if="shownTab"
               :tab="shownTab"
+              :refresh="refreshState(state, shownTab)"
               :export-groups="tabViews.get(shownTab.id)?.exportGroups"
+              @refresh="refresh(shownTab)"
+              @stop-refresh="session.stopRefresh(shownTab)"
               @toggle-filter="toggleFilter(shownTab)"
             />
           </div>

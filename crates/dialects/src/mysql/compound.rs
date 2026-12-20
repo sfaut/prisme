@@ -29,6 +29,7 @@ use crate::mysql::commands::Command;
 use crate::mysql::parser::MySqlParserDialect;
 use crate::mysql::statements::{MySqlStatement, statement_tokens};
 use crate::parse::{Parsed, parse_statements};
+use crate::rules::executes_prepared;
 use crate::words::{
     expect_end, expect_word, expect_words, expected, parse_word, parse_words, skip_to_end, word_is,
 };
@@ -37,9 +38,10 @@ use crate::{Dialect, DialectOptions};
 /// How a statement held runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Wrap {
-    /// Now, as written: `ANALYZE`, `SET STATEMENT ... FOR`,
-    /// `EXECUTE IMMEDIATE`.
+    /// Now, as written: `ANALYZE`, `SET STATEMENT ... FOR`.
     Runs,
+    /// Now, from the text given as a string: `EXECUTE IMMEDIATE`.
+    Immediate,
     /// Later, at each `EXECUTE`: `PREPARE`, a setting of the session for a
     /// read.
     Prepared,
@@ -284,7 +286,7 @@ pub(crate) fn parse_wrapping(
     if word_is(parser, 0, "EXECUTE") && word_is(parser, 1, "IMMEDIATE") {
         parser.advance_token();
         parser.advance_token();
-        return Some(text_statement(parser, dialect, Wrap::Runs, &["USING"]));
+        return Some(text_statement(parser, dialect, Wrap::Immediate, &["USING"]));
     }
     if word_is(parser, 0, "PREPARE") && word_is(parser, 2, "FROM") {
         parser.advance_token();
@@ -439,4 +441,24 @@ fn without_portion(mut tokens: Vec<TokenWithSpan>) -> Option<Vec<TokenWithSpan>>
         .unwrap_or(tokens.len());
     tokens.drain(significant[start]..end);
     Some(tokens)
+}
+
+/// Does the statement run statements beside itself
+/// (`DialectRules::runs_other_statements`): a compound statement, an
+/// `EXECUTE IMMEDIATE`, an `EXECUTE` of a statement prepared, or a statement
+/// that holds one of them?
+pub(crate) fn runs_other_statements(statement: &Parsed) -> bool {
+    match statement {
+        Parsed::MySql(
+            MySqlStatement::Compound { .. }
+            | MySqlStatement::Wrapped {
+                wrap: Wrap::Immediate,
+                ..
+            },
+        ) => true,
+        Parsed::MySql(MySqlStatement::Wrapped { statement, .. }) => {
+            runs_other_statements(statement)
+        }
+        statement => executes_prepared(statement),
+    }
 }

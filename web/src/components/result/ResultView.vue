@@ -43,8 +43,11 @@
   place of its frame's top border; the error, the filter's form or the
   durations, when they come first, keep a little room under that line.
 
+  During a refresh, the previous result stays displayed until the new
+  columns arrive.
+
   The tab gives the menu of its export button (`exportGroups`), which the
-  editor view draws right of the result tabs, beside the filter button
+  editor view draws right of the result tabs, beside the refresh and filter buttons
   (`ResultTabActions.vue`), its choices grouped by destination: file,
   clipboard, editor. It downloads the result as CSV for Excel in
   French (`csv.ts`): the selection of the grid, or the whole displayed
@@ -91,6 +94,7 @@ import {
   executionDuration,
   runningStage,
   failed,
+  shownResult,
   showsGrid,
   transferDuration,
 } from '@/api/querySession/selectors'
@@ -176,9 +180,9 @@ const filter = defineModel<UserFilter>('filter', { required: true })
 const clock = useClock()
 
 /**
- * Displayed result.
+ * Displayed result (see `shownResult`).
  */
-const shown = computed(() => props.tab.result)
+const shown = computed(() => shownResult(props.tab))
 
 /**
  * Error shown in a banner: none for a query stopped by the user, whose rows

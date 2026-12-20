@@ -377,6 +377,11 @@ pub(crate) enum ErrorDetail {
         "query refused: Prisme does not support distributed transactions (XA, PREPARE TRANSACTION)"
     )]
     XaTransactionUnsupported,
+    /// The refresh of a result tab whose query cannot run again that way
+    /// (`prisme_dialects::refresh`): a write, a setting of the session, a
+    /// statement that runs others.
+    #[error("refresh refused: this query only runs again from the editor")]
+    RefreshRefused,
     /// A query that Prisme cannot parse, so cannot prove to be a read.
     #[error("query refused: Prisme cannot parse it, so it cannot check that it is a read")]
     UnparsedQueryRefused,

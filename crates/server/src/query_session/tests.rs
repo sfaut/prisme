@@ -1313,6 +1313,37 @@ async fn the_queries_of_a_sqlite_session_share_its_databases_in_memory() {
 }
 
 #[tokio::test]
+async fn refuses_the_refresh_of_a_query_that_only_runs_again_from_the_editor() {
+    let writes = [WriteKind::CreateTable, WriteKind::Insert];
+    let (address, _, editor_id) = start_connection(&memory_connection(), Some(&writes)).await;
+    let url = format!("ws://{address}/api/editors/{editor_id}/session");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    opened(&mut socket).await;
+    run_one(&mut socket, "CREATE TABLE t (x INTEGER)", None).await;
+
+    // The batch tells which tabs can run their query again.
+    let (batch, _) = run(
+        &mut socket,
+        json!({ "sql": "INSERT INTO t VALUES (1); SELECT x FROM t" }),
+    )
+    .await;
+    let queries = batch["queries"].as_array().unwrap();
+    assert_eq!(queries[0]["refresh_refusal"], "write");
+    assert!(queries[1].get("refresh_refusal").is_none(), "{batch}");
+
+    // The refresh of the insertion is refused, and runs nothing.
+    let tab = queries[0]["tab"].clone();
+    let (refused, _) = run(
+        &mut socket,
+        json!({ "sql": "INSERT INTO t VALUES (1)", "tab": tab }),
+    )
+    .await;
+    assert_eq!(refused["detail"]["code"], "refresh_refused", "{refused}");
+    let count = run_one(&mut socket, "SELECT COUNT(*) FROM t", None).await;
+    assert_eq!(count.cells, [json!(["1"])]);
+}
+
+#[tokio::test]
 async fn the_parallel_queries_of_a_sqlite_session_see_its_attached_databases() {
     let folder = tempfile::tempdir().unwrap();
     let [main, other] = ["main", "other"].map(|name| folder.path().join(format!("{name}.db")));

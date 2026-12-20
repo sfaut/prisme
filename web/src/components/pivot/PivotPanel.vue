@@ -1,9 +1,9 @@
 <!--
   Panel of the Pivoteur, under the results of an editor (`EditorView.vue`,
-  F-01): a pivot table of the result of the tab shown, after the filter
+  F-01): a pivot table of the result shown (`shownResult`), after the filter
   of its grid (C-01). It follows the result tab shown, each tab keeping its
-  own configuration (F-04), saved with the tab: it survives a page reload
-  and a new run of the queries, which carries it over on the server
+  own configuration (F-04), saved with the tab: it survives a page reload, a
+  refresh, and a new run of the queries, which carries it over on the server
   (`tab_pivot.rs`). When the columns of the result change, the configuration
   follows them by name, and the elements of a lost column leave it
   (`fittedConfig`), which also drops the precision of a column that holds no
@@ -47,7 +47,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
 import { updateResultPivot } from '@/api/editors'
 import { errorMessage } from '@/api/errorMessage'
 import { type Cell, type QueryResult, type QueryTab } from '@/api/querySession/state'
-import { failed } from '@/api/querySession/selectors'
+import { failed, shownResult } from '@/api/querySession/selectors'
 import { formatRowCount } from '@/api/querySession/labels'
 import { formatDuration } from '@/utils/format'
 
@@ -123,7 +123,7 @@ const props = defineProps<{
 /**
  * Result shown in the tab.
  */
-const result = computed(() => props.tab?.result ?? null)
+const result = computed(() => (props.tab ? shownResult(props.tab) : null))
 
 /**
  * Has the result columns to analyse? Not without columns, nor in error
@@ -135,7 +135,7 @@ const analysable = computed(
 
 /**
  * Are the rows of the result still being received? The table follows them
- * (F-07).
+ * (F-07); the result kept during a refresh is whole.
  */
 const receiving = computed(() => props.tab?.result === result.value && !props.tab?.done)
 
