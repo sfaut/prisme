@@ -15,9 +15,10 @@
 import { FileDown } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { FolderUsage } from '@/api/generated/FolderUsage'
-import { formatBytes } from '@/utils/format'
+import { formatBytes, formatNumber } from '@/utils/format'
 import { cssPixels } from '@/utils/cssLength'
 import { useExportsStore } from '@/stores/exports'
 
@@ -36,6 +37,7 @@ import { vTooltip } from '@/components/ui/tooltip'
 const OFFSET = cssPixels('--popup-offset', 4)
 
 const store = useExportsStore()
+const { t } = useI18n()
 
 onMounted(() => store.start())
 onUnmounted(() => store.dispose())
@@ -44,7 +46,9 @@ onUnmounted(() => store.dispose())
  * Label of the button, with the number of running exports.
  */
 const title = computed(() =>
-  store.runningCount === 0 ? 'Exports' : `Exports : ${store.runningCount} en cours`,
+  store.runningCount === 0
+    ? t('top-bar.exports.title')
+    : t('top-bar.exports.title_running', { count: store.runningCount }),
 )
 
 /**
@@ -53,7 +57,8 @@ const title = computed(() =>
  * @param usage Files and their total size.
  */
 function formatUsage(usage: FolderUsage): string {
-  return `${usage.count.toLocaleString('fr-FR')} ${usage.count > 1 ? 'fichiers' : 'fichier'} · ${formatBytes(usage.bytes)}`
+  const files = t('top-bar.exports.files', { count: formatNumber(usage.count) }, usage.count)
+  return `${files} · ${formatBytes(usage.bytes)}`
 }
 </script>
 
@@ -66,8 +71,11 @@ function formatUsage(usage: FolderUsage): string {
         :class="store.runningCount === 0 ? 'w-8' : 'px-2'"
         :aria-label="title"
         v-tooltip="{
-          title: 'Afficher les exports',
-          description: store.runningCount > 0 ? `${store.runningCount} en cours` : '',
+          title: $t('top-bar.exports.show'),
+          description:
+            store.runningCount > 0
+              ? $t('top-bar.exports.running', { count: store.runningCount })
+              : '',
         }"
       >
         <ui-progress-dot v-if="store.runningCount > 0" progress="loading" />
@@ -81,12 +89,12 @@ function formatUsage(usage: FolderUsage): string {
         class="z-50 flex max-h-(--reka-popover-content-available-height) w-120 flex-col gap-3 rounded-overlay border border-line bg-surface p-4 text-base shadow-lg"
       >
         <div class="flex items-center justify-between gap-3">
-          <h2 class="font-semibold text-fg-strong">Exports</h2>
+          <h2 class="font-semibold text-fg-strong">{{ $t('top-bar.exports.title') }}</h2>
           <span
             class="text-sm text-fg-secondary"
             v-tooltip="{
-              title: 'Fichiers des exports',
-              description: 'Ils restent dans le dossier des exports jusqu’à leur retrait',
+              title: $t('top-bar.exports.usage.title'),
+              description: $t('top-bar.exports.usage.description'),
             }"
           >
             {{ formatUsage(store.usage) }}
@@ -104,18 +112,17 @@ function formatUsage(usage: FolderUsage): string {
         >
           <span
             v-tooltip="{
-              title: 'Fichiers non référencés',
-              description:
-                'Fichiers de Prisme du dossier des exports qu’aucun export ne référence : copiés dans le dossier, ou base interne remplacée',
+              title: $t('top-bar.exports.orphans.title'),
+              description: $t('top-bar.exports.orphans.description'),
             }"
           >
-            Non référencés : {{ formatUsage(store.orphans) }}
+            {{ $t('top-bar.exports.orphans.label', { usage: formatUsage(store.orphans) }) }}
           </span>
           <ui-button
-            label="Retirer"
+            :label="$t('top-bar.exports.orphans.remove')"
             tone="error"
             small
-            v-tooltip="'Supprimer les fichiers non référencés'"
+            v-tooltip="$t('top-bar.exports.orphans.remove_title')"
             @click="store.clearOrphans()"
           />
         </div>
@@ -126,8 +133,7 @@ function formatUsage(usage: FolderUsage): string {
           <export-item v-for="entry in store.exports" :key="entry.id" :entry="entry" />
         </ul>
         <p v-else class="text-fg-secondary">
-          Aucun export : « Résultat complet en CSV », dans le menu « Exporter » d’un résultat, en
-          lance un.
+          {{ $t('top-bar.exports.empty') }}
         </p>
       </popover-content>
     </popover-portal>

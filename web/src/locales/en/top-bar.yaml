@@ -1,5 +1,179 @@
 preferences:
   language:
     label: 'Interface language'
-    description: 'Automatic: the language of the browser when Prisme has it, English otherwise.'
+    description: 'Automatic: the language of the browser if Prisme offers it, English otherwise.'
     automatic: 'Automatic'
+  title: 'Preferences'
+  sections: 'Sections of the preferences'
+  section:
+    language:
+      label: 'Language'
+      description: 'The language of the menus, the buttons and the messages.'
+    queries:
+      label: 'Queries'
+      description: 'How many rows a query shows, and the time of its timestamps.'
+    writes:
+      label: 'Protections'
+      description: 'The safeguards against a change made by mistake: what the queries may change, and how.'
+    editor:
+      label: 'SQL editor'
+      description: 'The formatting of the text of the queries.'
+    pivot:
+      label: 'Pivoteur'
+      description: 'The computation of the pivot tables.'
+    console:
+      label: 'Console'
+      description: 'How long the console keeps what it shows.'
+    remote:
+      label: 'Remote databases'
+      description: 'How Prisme reads the databases on a web server (http, https).'
+  group:
+    results: 'Results'
+    dates: 'Dates and times'
+  time_zone:
+    placeholder: 'system'
+  zoned:
+    session: 'Time zone of the session'
+    utc: 'UTC'
+  writes:
+    read_only: 'No effect while the sessions are read-only, except ATTACH / DETACH: the database would refuse them.'
+    none: 'None: Prisme refuses every write.'
+    count: '{count} of {total}. Prisme refuses those that are not checked.'
+  unit:
+    spaces: 'spaces'
+    seconds: 'seconds'
+    minutes: 'minutes'
+    days: 'days'
+    bytes: 'bytes'
+    megabytes: 'MB'
+    mebibytes: 'MiB'
+  row:
+    row_limit:
+      label: 'Default row limit'
+      description: 'A query without LIMIT stops there, and the result is reported as truncated. Each SQL cell can change this limit.'
+    time_zone:
+      label: 'Time zone of the sessions'
+      description: 'Time zone of the DuckDB sessions, which keep one per session: a name such as Europe/Paris or UTC. Empty, that of the system. A change applies to the sessions opened afterwards.'
+    zoned_text:
+      label: 'Timestamps with time zone'
+      description: 'Text of a TIMESTAMPTZ in the results and the exports: in the time zone of the session, as CAST (… AS VARCHAR) writes it, or in UTC.'
+    read_only:
+      label: 'Read-only sessions'
+      description: 'The database refuses every write, on top of the check by Prisme; only ATTACH and DETACH remain possible, the attached database being read-only too. Turn it off to allow the writes checked below.'
+    qualified:
+      label: 'Database name required'
+      description: 'Prisme refuses a DROP or a TRUNCATE whose object is named without its database (my_db.my_table): the current database of the session would resolve it unnoticed. Uncheck a statement to accept it without a database name. Temporary tables do not need one.'
+    writes:
+      label: 'Writes allowed'
+    indent:
+      label: 'Indentation'
+      description: 'One level of indentation, with Tab and Shift-Tab in the editor and for Beautify. From 1 to 8 spaces.'
+    save:
+      label: 'Saving the text'
+      description: 'Delay between the last change of the text and its saving. From 0.1 to 10 seconds.'
+    size:
+      label: 'Size of the text'
+      description: 'A larger text is not saved. A text of more than 64 MB cannot be run. From 1 to 50 MB.'
+    purge:
+      label: 'Purge of closed editors'
+      description: 'A closed editor can be reopened for this time, then it is deleted with its results. From 1 to 3,650 days.'
+    concat:
+      label: 'Length of a GROUP_CONCAT'
+      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MiB.'
+    refresh:
+      label: 'Update during the reception'
+      description: 'While the rows arrive, the shortest delay between two computations of the table. From 0.2 to 60 seconds.'
+    history:
+      label: 'History of the queries'
+      description: 'The queries run stay in the console for this time. From 1 to 3,650 days.'
+    debug:
+      label: 'Debug messages'
+      description: 'The debug messages stay in the console for this time. From 1 to 3,650 days.'
+    connect:
+      label: 'Connection timeout'
+      description: 'Longest wait for the connection to the web server. From 1 to 300 seconds.'
+    download:
+      label: 'Duration of a download'
+      description: 'Beyond it, the download of a database stops. From 1 to 1,440 minutes.'
+    largest:
+      label: 'Largest size'
+      description: 'A larger database is not downloaded. From 1 MiB to 100 GiB.'
+    cache:
+      label: 'Unused copies'
+      description: 'Prisme keeps a copy of each remote database, and deletes it when no session has opened it for this time. From 1 to 3,650 days.'
+cancel: 'Cancel'
+save: 'Save'
+qualified:
+  kind: 'Database name required for {statement}'
+profile:
+  title: 'Profile'
+  description: 'The name Prisme shows in the top bar.'
+  first_name: 'First name'
+  last_name: 'Last name'
+  email: 'Email address'
+  email_description: 'It identifies your account, and is changed when launching Prisme:'
+sync:
+  idle: 'Local database: no exchange'
+  reading: 'Reading the local database…'
+  pending: 'Changes waiting to be saved'
+  writing: 'Saving to the local database…'
+  failed: 'Saving to the local database failed'
+  synced: 'Synchronized with the local database'
+exports:
+  title: 'Exports'
+  title_running: 'Exports: {count} running'
+  show: 'Show the exports'
+  running: '{count} running'
+  files: '{count} file | {count} files'
+  usage:
+    title: 'Files of the exports'
+    description: 'They stay in the exports folder until they are removed'
+  orphans:
+    title: 'Unreferenced files'
+    description: 'Prisme files of the exports folder that no export references: copied into the folder, or internal database replaced'
+    label: 'Unreferenced: {usage}'
+    remove: 'Remove'
+    remove_title: 'Delete the unreferenced files'
+  empty: 'No export: “Full result as CSV”, in the “Export” menu of a result, starts one.'
+  state:
+    running: 'running'
+    running_tip: 'Writing the file'
+    ready: 'ready'
+    ready_tip: 'Complete file'
+    failed: 'failed'
+    partial: 'Partial file'
+    failed_tip: 'The export failed'
+    cancelled: 'stopped'
+    cancelled_tip: 'The export was stopped'
+    interrupted: 'interrupted'
+    interrupted_tip: 'Prisme stopped during the export'
+    missing: 'file missing'
+    missing_tip: 'File missing'
+    missing_description: 'Deleted or moved outside Prisme'
+  stop: 'Stop the export'
+  stop_description: 'The partial file stays'
+  download: 'Download'
+  download_partial: 'Download the partial file'
+  remove: 'Remove'
+  remove_title: 'Remove the export'
+  remove_running: 'Stops the export and deletes the file'
+  remove_ended: 'Deletes the file'
+  rate: '{size}/s'
+  excel: 'Excel only opens the first {rows} rows.'
+bar:
+  theme: 'Theme'
+  light: 'Light'
+  system: 'System'
+  dark: 'Dark'
+  new: 'New'
+  new_choose: 'Choose what to create'
+  new_editor: 'Editor'
+  new_connection: 'Connection'
+  account: 'Account'
+  profile: 'Profile'
+  connections: 'Connections'
+  library: 'Editor library'
+  preferences: 'Preferences'
+new_editor:
+  failed: 'Connection impossible'
+  loading: 'Loading…'

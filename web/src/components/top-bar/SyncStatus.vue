@@ -16,38 +16,41 @@ import {
   DatabaseX,
 } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { syncFailure, syncState } from '@/api/sync'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 import { flatText } from '@/api/messages'
 
+const { t } = useI18n()
+
 /**
  * Text, icon and tone of each state.
  */
 const STATES = {
-  idle: { text: 'Base locale : aucun échange', icon: Database, tone: 'text-fg-secondary' },
+  idle: { text: () => t('top-bar.sync.idle'), icon: Database, tone: 'text-fg-secondary' },
   reading: {
-    text: 'Lecture de la base locale…',
+    text: () => t('top-bar.sync.reading'),
     icon: DatabaseArrowDown,
     tone: 'text-fg-secondary',
   },
   pending: {
-    text: 'Modifications en attente d’enregistrement',
+    text: () => t('top-bar.sync.pending'),
     icon: DatabaseBackup,
     tone: 'text-fg-secondary',
   },
   writing: {
-    text: 'Enregistrement dans la base locale…',
+    text: () => t('top-bar.sync.writing'),
     icon: DatabaseArrowUp,
     tone: 'text-fg-secondary',
   },
   failed: {
-    text: 'Échec de l’enregistrement dans la base locale',
+    text: () => t('top-bar.sync.failed'),
     icon: DatabaseX,
     tone: 'text-error',
   },
   synced: {
-    text: 'Synchronisé avec la base locale',
+    text: () => t('top-bar.sync.synced'),
     icon: DatabaseCheck,
     tone: 'text-fg-secondary',
   },
@@ -63,8 +66,8 @@ const current = computed(() => STATES[syncState.value])
  */
 const tooltip = computed<Tooltip>(() =>
   syncState.value === 'failed' && syncFailure.value !== null
-    ? { title: current.value.text, description: flatText(syncFailure.value) }
-    : { title: current.value.text },
+    ? { title: current.value.text(), description: flatText(syncFailure.value) }
+    : { title: current.value.text() },
 )
 </script>
 
@@ -72,7 +75,7 @@ const tooltip = computed<Tooltip>(() =>
   <span
     v-tooltip="tooltip"
     role="status"
-    :aria-label="current.text"
+    :aria-label="current.text()"
     class="inline-flex"
     :class="current.tone"
   >

@@ -122,7 +122,7 @@ describe('database name required', () => {
    * @param statement Statement of the kind (`DROP TABLE`...).
    */
   function guardBox(statement: string): HTMLInputElement {
-    return find<HTMLInputElement>(`input[aria-label="Nom de base obligatoire pour ${statement}"]`)
+    return find<HTMLInputElement>(`input[aria-label="Database name required for ${statement}"]`)
   }
 
   it('shows the guards on, then saves those chosen', async () => {

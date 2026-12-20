@@ -18,12 +18,13 @@
 <script setup lang="ts">
 import { CircleStop, Download, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportState } from '@/api/generated/ExportState'
 import { describe } from '@/api/messages'
 import { formatRowCount } from '@/api/querySession/labels'
-import { formatBytes, formatDuration } from '@/utils/format'
+import { formatBytes, formatDuration, formatNumber } from '@/utils/format'
 import { EXCEL_MAX_ROWS, useExportsStore } from '@/stores/exports'
 
 import { useClock } from '@/utils/clock'
@@ -43,12 +44,17 @@ const props = defineProps<{
 }>()
 
 const store = useExportsStore()
+const { t } = useI18n()
 const clock = useClock()
 
 /**
  * Badge of the export.
  */
 interface Badge {
+  /**
+   * State it stands for, or `missing` for a file gone.
+   */
+  key: ExportState | 'missing'
   /**
    * Text of the badge.
    */
@@ -66,49 +72,67 @@ interface Badge {
 /**
  * Badge of each state.
  */
-const STATES = {
-  running: {
-    label: 'en cours',
+const STATES: Record<ExportState, () => Badge> = {
+  running: () => ({
+    key: 'running',
+    label: t('top-bar.exports.state.running'),
     tone: 'primary',
-    tooltip: { title: 'Écriture du fichier en cours' },
-  },
-  ready: {
-    label: 'prêt',
+    tooltip: { title: t('top-bar.exports.state.running_tip') },
+  }),
+  ready: () => ({
+    key: 'ready',
+    label: t('top-bar.exports.state.ready'),
     tone: 'success',
-    tooltip: { title: 'Fichier complet' },
-  },
-  failed: {
-    label: 'échoué',
+    tooltip: { title: t('top-bar.exports.state.ready_tip') },
+  }),
+  failed: () => ({
+    key: 'failed',
+    label: t('top-bar.exports.state.failed'),
     tone: 'error',
-    tooltip: { title: 'Fichier partiel', description: 'L’export a échoué' },
-  },
-  cancelled: {
-    label: 'arrêté',
+    tooltip: {
+      title: t('top-bar.exports.state.partial'),
+      description: t('top-bar.exports.state.failed_tip'),
+    },
+  }),
+  cancelled: () => ({
+    key: 'cancelled',
+    label: t('top-bar.exports.state.cancelled'),
     tone: 'neutral',
-    tooltip: { title: 'Fichier partiel', description: 'L’export a été arrêté' },
-  },
-  interrupted: {
-    label: 'interrompu',
+    tooltip: {
+      title: t('top-bar.exports.state.partial'),
+      description: t('top-bar.exports.state.cancelled_tip'),
+    },
+  }),
+  interrupted: () => ({
+    key: 'interrupted',
+    label: t('top-bar.exports.state.interrupted'),
     tone: 'warning',
-    tooltip: { title: 'Fichier partiel', description: 'Prisme s’est arrêté pendant l’export' },
-  },
-} as const satisfies Record<ExportState, Badge>
+    tooltip: {
+      title: t('top-bar.exports.state.partial'),
+      description: t('top-bar.exports.state.interrupted_tip'),
+    },
+  }),
+}
 
 /**
  * Badge of a file gone from the folder.
  */
-const MISSING: Badge = {
-  label: 'fichier manquant',
+const missing = (): Badge => ({
+  key: 'missing',
+  label: t('top-bar.exports.state.missing'),
   tone: 'error',
-  tooltip: { title: 'Fichier manquant', description: 'Supprimé ou déplacé hors de Prisme' },
-}
+  tooltip: {
+    title: t('top-bar.exports.state.missing_tip'),
+    description: t('top-bar.exports.state.missing_description'),
+  },
+})
 
 /**
  * Badges of the export: its state, then its file if missing.
  */
 const badges = computed<Badge[]>(() => [
-  STATES[props.entry.state],
-  ...(props.entry.file_missing ? [MISSING] : []),
+  STATES[props.entry.state](),
+  ...(props.entry.file_missing ? [missing()] : []),
 ])
 
 /**
@@ -165,12 +189,12 @@ const rows = computed(() => {
       </span>
       <ui-badge
         v-for="badge in badges"
-        :key="badge.label"
+        :key="badge.key"
         :tone="badge.tone"
         class="text-sm"
         v-tooltip="badge.tooltip"
       >
-        <template v-if="badge === STATES.running" #icon>
+        <template v-if="badge.key === 'running'" #icon>
           <ui-progress-dot progress="loading" />
         </template>
         {{ badge.label }}
@@ -180,8 +204,11 @@ const rows = computed(() => {
         :icon="CircleStop"
         variant="ghost"
         small
-        aria-label="Arrêter l’export"
-        v-tooltip="{ title: 'Arrêter l’export', description: 'Le fichier partiel reste' }"
+        :aria-label="$t('top-bar.exports.stop')"
+        v-tooltip="{
+          title: $t('top-bar.exports.stop'),
+          description: $t('top-bar.exports.stop_description'),
+        }"
         @click="store.cancel(entry.id)"
       />
       <ui-button
@@ -190,8 +217,12 @@ const rows = computed(() => {
         variant="ghost"
         small
         :disabled="entry.file_missing || entry.bytes === 0"
-        aria-label="Télécharger"
-        v-tooltip="entry.state === 'ready' ? 'Télécharger' : 'Télécharger le fichier partiel'"
+        :aria-label="$t('top-bar.exports.download')"
+        v-tooltip="
+          entry.state === 'ready'
+            ? $t('top-bar.exports.download')
+            : $t('top-bar.exports.download_partial')
+        "
         @click="store.download(entry.id)"
       />
       <ui-button
@@ -199,11 +230,17 @@ const rows = computed(() => {
         variant="ghost"
         tone="error"
         small
-        aria-label="Retirer"
+        :aria-label="$t('top-bar.exports.remove')"
         v-tooltip="
           entry.state === 'running'
-            ? { title: 'Retirer l’export', description: 'Arrête l’export et supprime le fichier' }
-            : { title: 'Retirer l’export', description: 'Supprime le fichier' }
+            ? {
+                title: $t('top-bar.exports.remove_title'),
+                description: $t('top-bar.exports.remove_running'),
+              }
+            : {
+                title: $t('top-bar.exports.remove_title'),
+                description: $t('top-bar.exports.remove_ended'),
+              }
         "
         @click="store.remove(entry.id)"
       />
@@ -213,10 +250,12 @@ const rows = computed(() => {
       <span>{{ rows }}</span>
       <span>{{ formatBytes(entry.bytes) }}</span>
       <span>{{ formatDuration(duration) }}</span>
-      <span v-if="rate !== null">{{ formatBytes(rate) }}/s</span>
+      <span v-if="rate !== null">{{
+        $t('top-bar.exports.rate', { size: formatBytes(rate) })
+      }}</span>
     </ui-status-bar>
     <p v-if="entry.rows > EXCEL_MAX_ROWS" class="text-sm text-warning">
-      Excel n’en ouvre que les {{ EXCEL_MAX_ROWS.toLocaleString('fr-FR') }} premières lignes.
+      {{ $t('top-bar.exports.excel', { rows: formatNumber(EXCEL_MAX_ROWS) }) }}
     </p>
     <ui-message v-if="entry.error" :message="describe(entry.error)" tone="error" small />
   </li>

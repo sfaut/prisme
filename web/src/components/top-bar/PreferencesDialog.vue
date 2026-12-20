@@ -43,6 +43,7 @@ import { errorMessage } from '@/api/errorMessage'
 import type { QualifiedKind } from '@/api/generated/QualifiedKind'
 import type { ZonedText } from '@/api/generated/ZonedText'
 import type { WriteKind } from '@/api/generated/WriteKind'
+import { formatRowCount } from '@/api/querySession/labels'
 import { WRITE_KIND_COUNT } from '@/api/writeKinds'
 import { LANGUAGES } from '@/i18n'
 import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
@@ -79,51 +80,52 @@ type Section = 'language' | 'queries' | 'writes' | 'editor' | 'pivot' | 'console
 /**
  * Sections in the list, with their name, icon and description.
  */
-const SECTIONS: { value: Section; label: string; icon: Component; description: string }[] = [
+const SECTIONS = computed<
+  { value: Section; label: string; icon: Component; description: string }[]
+>(() => [
   {
     value: 'language',
-    label: 'Langue',
+    label: t('top-bar.preferences.section.language.label'),
     icon: Languages,
-    description: 'La langue des menus, des boutons et des messages.',
+    description: t('top-bar.preferences.section.language.description'),
   },
   {
     value: 'queries',
-    label: 'Requêtes',
+    label: t('top-bar.preferences.section.queries.label'),
     icon: Database,
-    description: 'Combien de lignes une requête affiche, et l’heure de ses horodatages.',
+    description: t('top-bar.preferences.section.queries.description'),
   },
   {
     value: 'writes',
-    label: 'Protections',
+    label: t('top-bar.preferences.section.writes.label'),
     icon: ShieldCheck,
-    description:
-      'Les garde-fous contre une modification par mégarde : ce que les requêtes ont le droit de modifier, et comment.',
+    description: t('top-bar.preferences.section.writes.description'),
   },
   {
     value: 'editor',
-    label: 'Éditeur SQL',
+    label: t('top-bar.preferences.section.editor.label'),
     icon: Code,
-    description: 'La mise en forme du texte des requêtes.',
+    description: t('top-bar.preferences.section.editor.description'),
   },
   {
     value: 'pivot',
-    label: 'Pivoteur',
+    label: t('top-bar.preferences.section.pivot.label'),
     icon: Grid2x2,
-    description: 'Le calcul des tableaux croisés.',
+    description: t('top-bar.preferences.section.pivot.description'),
   },
   {
     value: 'console',
-    label: 'Console',
+    label: t('top-bar.preferences.section.console.label'),
     icon: SquareTerminal,
-    description: 'Combien de temps la console garde ce qu’elle affiche.',
+    description: t('top-bar.preferences.section.console.description'),
   },
   {
     value: 'remote',
-    label: 'Bases distantes',
+    label: t('top-bar.preferences.section.remote.label'),
     icon: Globe,
-    description: 'Comment Prisme lit les bases sur un serveur web (http, https).',
+    description: t('top-bar.preferences.section.remote.description'),
   },
-]
+])
 
 /**
  * Section shown: the first at the first opening, then the last one chosen.
@@ -238,10 +240,10 @@ const TIME_ZONES = Intl.supportedValuesOf('timeZone')
 /**
  * Texts of a timestamp with time zone, with their labels.
  */
-const ZONED_TEXT_ITEMS: { label: string; value: ZonedText }[] = [
-  { label: 'Fuseau de la session', value: 'session' },
-  { label: 'UTC', value: 'utc' },
-]
+const ZONED_TEXT_ITEMS = computed<{ label: string; value: ZonedText }[]>(() => [
+  { label: t('top-bar.preferences.zoned.session'), value: 'session' },
+  { label: t('top-bar.preferences.zoned.utc'), value: 'utc' },
+])
 
 /**
  * Current input of the settings: the row limit, the read-only mode, the
@@ -295,7 +297,7 @@ const saving = ref(false)
  */
 const rowLimitItems = computed(() =>
   (settings.settings?.row_limit_choices ?? []).map((value) => ({
-    label: `${value.toLocaleString('fr-FR')} lignes`,
+    label: formatRowCount(value, null),
     value,
   })),
 )
@@ -306,12 +308,12 @@ const rowLimitItems = computed(() =>
  */
 const writesDescription = computed(() => {
   if (form.read_only_session) {
-    return 'Sans effet tant que les sessions sont en lecture seule, sauf ATTACH / DETACH : la base les refuserait.'
+    return t('top-bar.preferences.writes.read_only')
   }
   const count = form.allowed_writes.length
   return count === 0
-    ? 'Aucune : Prisme refuse toute écriture.'
-    : `${count} sur ${WRITE_KIND_COUNT}. Prisme refuse celles qui ne sont pas cochées.`
+    ? t('top-bar.preferences.writes.none')
+    : t('top-bar.preferences.writes.count', { count, total: WRITE_KIND_COUNT })
 })
 
 /**
@@ -380,12 +382,12 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <ui-dialog v-model:open="open" title="Préférences" wide>
+  <ui-dialog v-model:open="open" :title="$t('top-bar.preferences.title')" wide>
     <form id="preferences-form" class="flex min-h-0 flex-1" @submit.prevent="save">
       <tabs-root v-model="section" orientation="vertical" class="flex min-h-0 flex-1">
         <tabs-list
           class="flex w-60 shrink-0 flex-col gap-1 border-e border-line bg-surface-sunken p-3"
-          aria-label="Sections des préférences"
+          :aria-label="$t('top-bar.preferences.sections')"
         >
           <tabs-trigger
             v-for="item in SECTIONS"
@@ -430,32 +432,32 @@ async function save(): Promise<void> {
           </ui-setting-list>
 
           <template v-else-if="item.value === 'queries'">
-            <ui-setting-list title="Résultats">
+            <ui-setting-list :title="$t('top-bar.preferences.group.results')">
               <ui-setting-row
-                label="Limite de lignes par défaut"
-                description="Une requête sans LIMIT s’arrête là, et le résultat se signale comme tronqué. Chaque cellule SQL peut changer cette limite."
+                :label="$t('top-bar.preferences.row.row_limit.label')"
+                :description="$t('top-bar.preferences.row.row_limit.description')"
                 for="preferences-row-limit"
               >
                 <ui-select
                   id="preferences-row-limit"
                   v-model="form.row_limit"
                   :items="rowLimitItems"
-                  label="Limite de lignes par défaut"
+                  :label="$t('top-bar.preferences.row.row_limit.label')"
                   class="w-53"
                 />
               </ui-setting-row>
             </ui-setting-list>
-            <ui-setting-list title="Dates et heures">
+            <ui-setting-list :title="$t('top-bar.preferences.group.dates')">
               <ui-setting-row
-                label="Fuseau horaire des sessions"
-                description="Fuseau des sessions de DuckDB, qui en gardent un par session : un nom comme Europe/Paris ou UTC. Vide, celui du système. Un changement vaut pour les sessions ouvertes ensuite."
+                :label="$t('top-bar.preferences.row.time_zone.label')"
+                :description="$t('top-bar.preferences.row.time_zone.description')"
                 for="preferences-time-zone"
               >
                 <ui-input
                   id="preferences-time-zone"
                   v-model="form.time_zone"
                   :maxlength="TIME_ZONE_MAX"
-                  placeholder="système"
+                  :placeholder="$t('top-bar.preferences.time_zone.placeholder')"
                   list="preferences-time-zones"
                   spellcheck="false"
                   class="w-53"
@@ -465,15 +467,15 @@ async function save(): Promise<void> {
                 </datalist>
               </ui-setting-row>
               <ui-setting-row
-                label="Horodatages avec fuseau"
-                description="Texte d’un TIMESTAMPTZ dans les résultats et les exports : dans le fuseau de la session, comme l’écrit CAST (… AS VARCHAR), ou en UTC."
+                :label="$t('top-bar.preferences.row.zoned_text.label')"
+                :description="$t('top-bar.preferences.row.zoned_text.description')"
                 for="preferences-zoned-text"
               >
                 <ui-select
                   id="preferences-zoned-text"
                   v-model="form.zoned_text"
                   :items="ZONED_TEXT_ITEMS"
-                  label="Horodatages avec fuseau"
+                  :label="$t('top-bar.preferences.row.zoned_text.label')"
                   class="w-53"
                 />
               </ui-setting-row>
@@ -483,20 +485,24 @@ async function save(): Promise<void> {
           <template v-else-if="item.value === 'writes'">
             <ui-setting-list>
               <ui-setting-row
-                label="Sessions en lecture seule"
-                description="La base refuse toute écriture, en plus du contrôle de Prisme ; seuls ATTACH et DETACH restent possibles, la base attachée étant elle aussi en lecture seule. Désactivez-la pour autoriser les écritures cochées ci-dessous."
+                :label="$t('top-bar.preferences.row.read_only.label')"
+                :description="$t('top-bar.preferences.row.read_only.description')"
                 for="preferences-read-only"
               >
                 <ui-switch id="preferences-read-only" v-model="form.read_only_session" />
               </ui-setting-row>
               <ui-setting-row
-                label="Nom de base obligatoire"
-                description="Prisme refuse un DROP ou un TRUNCATE dont l’objet est nommé sans sa base (ma_base.ma_table) : la base courante de la session le résoudrait sans qu’on s’en aperçoive. Décochez une instruction pour l’accepter sans nom de base. Les tables temporaires n’en ont pas besoin."
+                :label="$t('top-bar.preferences.row.qualified.label')"
+                :description="$t('top-bar.preferences.row.qualified.description')"
                 stacked
               >
                 <preferences-qualified-names v-model="form.qualified_names" />
               </ui-setting-row>
-              <ui-setting-row label="Écritures autorisées" :description="writesDescription" stacked>
+              <ui-setting-row
+                :label="$t('top-bar.preferences.row.writes.label')"
+                :description="writesDescription"
+                stacked
+              >
                 <preferences-writes
                   v-model="form.allowed_writes"
                   :read-only="form.read_only_session"
@@ -507,8 +513,8 @@ async function save(): Promise<void> {
 
           <ui-setting-list v-else-if="item.value === 'editor'">
             <ui-setting-row
-              label="Indentation"
-              description="Un niveau d’indentation, avec Tab et Maj-Tab dans l’éditeur et pour Enjoliver. De 1 à 8 espaces."
+              :label="$t('top-bar.preferences.row.indent.label')"
+              :description="$t('top-bar.preferences.row.indent.description')"
               for="preferences-indent"
             >
               <ui-input
@@ -520,11 +526,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">espaces</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.spaces')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Enregistrement du texte"
-              description="Délai entre la dernière modification du texte et son enregistrement. De 0,1 à 10 secondes."
+              :label="$t('top-bar.preferences.row.save.label')"
+              :description="$t('top-bar.preferences.row.save.description')"
               for="preferences-save"
             >
               <ui-input
@@ -537,11 +545,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">secondes</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.seconds')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Taille du texte"
-              description="Un texte plus grand n’est pas enregistré. Un texte de plus de 64 Mo ne peut pas être exécuté. De 1 à 50 Mo."
+              :label="$t('top-bar.preferences.row.size.label')"
+              :description="$t('top-bar.preferences.row.size.description')"
               for="preferences-editor-size"
             >
               <ui-input
@@ -553,11 +563,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">Mo</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.megabytes')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Purge des éditeurs fermés"
-              description="Un éditeur fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours."
+              :label="$t('top-bar.preferences.row.purge.label')"
+              :description="$t('top-bar.preferences.row.purge.description')"
               for="preferences-closed-editors"
             >
               <ui-input
@@ -569,14 +581,14 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">jours</span>
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
             </ui-setting-row>
           </ui-setting-list>
 
           <ui-setting-list v-else-if="item.value === 'pivot'">
             <ui-setting-row
-              label="Longueur d’un GROUP_CONCAT"
-              description="Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mio."
+              :label="$t('top-bar.preferences.row.concat.label')"
+              :description="$t('top-bar.preferences.row.concat.description')"
               for="preferences-concat"
             >
               <ui-input
@@ -588,11 +600,11 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">octets</span>
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.bytes') }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Mise à jour pendant la réception"
-              description="Pendant que les lignes arrivent, délai le plus court entre deux calculs du tableau. De 0,2 à 60 secondes."
+              :label="$t('top-bar.preferences.row.refresh.label')"
+              :description="$t('top-bar.preferences.row.refresh.description')"
               for="preferences-refresh"
             >
               <ui-input
@@ -605,14 +617,16 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">secondes</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.seconds')
+              }}</span>
             </ui-setting-row>
           </ui-setting-list>
 
           <ui-setting-list v-else-if="item.value === 'console'">
             <ui-setting-row
-              label="Historique des requêtes"
-              description="Les requêtes exécutées restent dans la console pendant ce temps. De 1 à 3 650 jours."
+              :label="$t('top-bar.preferences.row.history.label')"
+              :description="$t('top-bar.preferences.row.history.description')"
               for="preferences-history"
             >
               <ui-input
@@ -624,11 +638,11 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">jours</span>
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Messages de débogage"
-              description="Les messages de débogage restent dans la console pendant ce temps. De 1 à 3 650 jours."
+              :label="$t('top-bar.preferences.row.debug.label')"
+              :description="$t('top-bar.preferences.row.debug.description')"
               for="preferences-debug"
             >
               <ui-input
@@ -640,14 +654,14 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">jours</span>
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
             </ui-setting-row>
           </ui-setting-list>
 
           <ui-setting-list v-else-if="item.value === 'remote'">
             <ui-setting-row
-              label="Délai de connexion"
-              description="Attente la plus longue de la connexion au serveur web. De 1 à 300 secondes."
+              :label="$t('top-bar.preferences.row.connect.label')"
+              :description="$t('top-bar.preferences.row.connect.description')"
               for="preferences-remote-connect"
             >
               <ui-input
@@ -659,11 +673,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">secondes</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.seconds')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Durée d’un téléchargement"
-              description="Au-delà, le téléchargement d’une base s’arrête. De 1 à 1 440 minutes."
+              :label="$t('top-bar.preferences.row.download.label')"
+              :description="$t('top-bar.preferences.row.download.description')"
               for="preferences-remote-download"
             >
               <ui-input
@@ -675,11 +691,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">minutes</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.minutes')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Taille la plus grande"
-              description="Une base plus grande n’est pas téléchargée. De 1 Mio à 100 Gio."
+              :label="$t('top-bar.preferences.row.largest.label')"
+              :description="$t('top-bar.preferences.row.largest.description')"
               for="preferences-remote-size"
             >
               <ui-input
@@ -691,11 +709,13 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">Mio</span>
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.mebibytes')
+              }}</span>
             </ui-setting-row>
             <ui-setting-row
-              label="Copies inutilisées"
-              description="Prisme garde une copie de chaque base distante, et la supprime quand aucune session ne l’a ouverte pendant ce temps. De 1 à 3 650 jours."
+              :label="$t('top-bar.preferences.row.cache.label')"
+              :description="$t('top-bar.preferences.row.cache.description')"
               for="preferences-remote-cache"
             >
               <ui-input
@@ -707,7 +727,7 @@ async function save(): Promise<void> {
                 required
                 class="w-27"
               />
-              <span class="w-18 text-fg-secondary">jours</span>
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
             </ui-setting-row>
           </ui-setting-list>
           <ui-message v-if="error" tone="error" :message="error" />
@@ -715,11 +735,11 @@ async function save(): Promise<void> {
       </tabs-root>
     </form>
     <template #footer>
-      <ui-button label="Annuler" @click="open = false" />
+      <ui-button :label="$t('top-bar.cancel')" @click="open = false" />
       <ui-button
         type="submit"
         form="preferences-form"
-        label="Enregistrer"
+        :label="$t('top-bar.save')"
         variant="solid"
         tone="primary"
         :loading="saving"

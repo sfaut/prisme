@@ -3,3 +3,177 @@ preferences:
     label: 'Sprache der Oberfläche'
     description: 'Automatisch: die Sprache des Browsers, wenn Prisme sie anbietet, sonst Englisch.'
     automatic: 'Automatisch'
+  title: 'Einstellungen'
+  sections: 'Abschnitte der Einstellungen'
+  section:
+    language:
+      label: 'Sprache'
+      description: 'Die Sprache der Menüs, Schaltflächen und Meldungen.'
+    queries:
+      label: 'Abfragen'
+      description: 'Wie viele Zeilen eine Abfrage anzeigt und die Zeit ihrer Zeitstempel.'
+    writes:
+      label: 'Schutzmaßnahmen'
+      description: 'Die Schutzvorkehrungen gegen versehentliche Änderungen: was Abfragen ändern dürfen und wie.'
+    editor:
+      label: 'SQL-Editor'
+      description: 'Die Formatierung des Abfragetextes.'
+    pivot:
+      label: 'Pivoteur'
+      description: 'Die Berechnung der Pivot-Tabellen.'
+    console:
+      label: 'Konsole'
+      description: 'Wie lange die Konsole das Angezeigte behält.'
+    remote:
+      label: 'Entfernte Datenbanken'
+      description: 'Wie Prisme Datenbanken auf einem Webserver liest (http, https).'
+  group:
+    results: 'Ergebnisse'
+    dates: 'Datum und Uhrzeit'
+  time_zone:
+    placeholder: 'System'
+  zoned:
+    session: 'Zeitzone der Sitzung'
+    utc: 'UTC'
+  writes:
+    read_only: 'Ohne Wirkung, solange die Sitzungen schreibgeschützt sind, außer ATTACH / DETACH: Die Datenbank würde sie ablehnen.'
+    none: 'Keine: Prisme lehnt jede Schreiboperation ab.'
+    count: '{count} von {total}. Prisme lehnt die nicht angekreuzten ab.'
+  unit:
+    spaces: 'Leerzeichen'
+    seconds: 'Sekunden'
+    minutes: 'Minuten'
+    days: 'Tage'
+    bytes: 'Bytes'
+    megabytes: 'MB'
+    mebibytes: 'MiB'
+  row:
+    row_limit:
+      label: 'Standardzeilenlimit'
+      description: 'Eine Abfrage ohne LIMIT endet dort, und das Ergebnis wird als abgeschnitten gemeldet. Jede SQL-Zelle kann dieses Limit ändern.'
+    time_zone:
+      label: 'Zeitzone der Sitzungen'
+      description: 'Zeitzone der DuckDB-Sitzungen, die je Sitzung eine behalten: ein Name wie Europe/Paris oder UTC. Leer gilt die des Systems. Eine Änderung gilt für die danach geöffneten Sitzungen.'
+    zoned_text:
+      label: 'Zeitstempel mit Zeitzone'
+      description: 'Text eines TIMESTAMPTZ in den Ergebnissen und Exporten: in der Zeitzone der Sitzung, wie CAST (… AS VARCHAR) ihn schreibt, oder in UTC.'
+    read_only:
+      label: 'Schreibgeschützte Sitzungen'
+      description: 'Die Datenbank lehnt jede Schreiboperation ab, zusätzlich zur Prüfung durch Prisme; nur ATTACH und DETACH bleiben möglich, wobei die angehängte Datenbank ebenfalls schreibgeschützt ist. Ausschalten, um die unten angekreuzten Schreiboperationen zu erlauben.'
+    qualified:
+      label: 'Datenbankname erforderlich'
+      description: 'Prisme lehnt ein DROP oder TRUNCATE ab, dessen Objekt ohne Datenbank benannt ist (meine_db.meine_tabelle): Die aktuelle Datenbank der Sitzung würde es unbemerkt auflösen. Eine Anweisung abwählen, um sie ohne Datenbankname zu akzeptieren. Temporäre Tabellen brauchen keinen.'
+    writes:
+      label: 'Erlaubte Schreiboperationen'
+    indent:
+      label: 'Einrückung'
+      description: 'Eine Einrückungsebene, mit Tab und Umschalt-Tab im Editor und für Verschönern. Von 1 bis 8 Leerzeichen.'
+    save:
+      label: 'Speichern des Textes'
+      description: 'Zeit zwischen der letzten Änderung des Textes und seinem Speichern. Von 0,1 bis 10 Sekunden.'
+    size:
+      label: 'Textgröße'
+      description: 'Ein größerer Text wird nicht gespeichert. Ein Text von mehr als 64 MB kann nicht ausgeführt werden. Von 1 bis 50 MB.'
+    purge:
+      label: 'Bereinigung geschlossener Editoren'
+      description: 'Ein geschlossener Editor bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
+    concat:
+      label: 'Länge eines GROUP_CONCAT'
+      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MiB.'
+    refresh:
+      label: 'Aktualisierung während des Empfangs'
+      description: 'Während die Zeilen eintreffen, die kürzeste Zeit zwischen zwei Berechnungen der Tabelle. Von 0,2 bis 60 Sekunden.'
+    history:
+      label: 'Abfrageverlauf'
+      description: 'Die ausgeführten Abfragen bleiben während dieser Zeit in der Konsole. Von 1 bis 3.650 Tage.'
+    debug:
+      label: 'Debug-Meldungen'
+      description: 'Die Debug-Meldungen bleiben während dieser Zeit in der Konsole. Von 1 bis 3.650 Tage.'
+    connect:
+      label: 'Verbindungszeitlimit'
+      description: 'Längste Wartezeit der Verbindung zum Webserver. Von 1 bis 300 Sekunden.'
+    download:
+      label: 'Dauer eines Downloads'
+      description: 'Darüber hinaus wird der Download einer Datenbank abgebrochen. Von 1 bis 1.440 Minuten.'
+    largest:
+      label: 'Größte Größe'
+      description: 'Eine größere Datenbank wird nicht heruntergeladen. Von 1 MiB bis 100 GiB.'
+    cache:
+      label: 'Ungenutzte Kopien'
+      description: 'Prisme behält eine Kopie jeder entfernten Datenbank und löscht sie, wenn keine Sitzung sie in dieser Zeit geöffnet hat. Von 1 bis 3.650 Tage.'
+cancel: 'Abbrechen'
+save: 'Speichern'
+qualified:
+  kind: 'Datenbankname erforderlich für {statement}'
+profile:
+  title: 'Profil'
+  description: 'Der Name, den Prisme in der oberen Leiste anzeigt.'
+  first_name: 'Vorname'
+  last_name: 'Nachname'
+  email: 'E-Mail-Adresse'
+  email_description: 'Sie identifiziert Ihr Konto und wird beim Start von Prisme geändert:'
+sync:
+  idle: 'Lokale Datenbank: kein Austausch'
+  reading: 'Lokale Datenbank wird gelesen …'
+  pending: 'Änderungen warten auf das Speichern'
+  writing: 'Speichern in der lokalen Datenbank …'
+  failed: 'Speichern in der lokalen Datenbank fehlgeschlagen'
+  synced: 'Mit der lokalen Datenbank synchronisiert'
+exports:
+  title: 'Exporte'
+  title_running: 'Exporte: {count} laufen'
+  show: 'Exporte anzeigen'
+  running: '{count} laufen'
+  files: '{count} Datei | {count} Dateien'
+  usage:
+    title: 'Dateien der Exporte'
+    description: 'Sie bleiben im Exportordner, bis sie entfernt werden'
+  orphans:
+    title: 'Nicht referenzierte Dateien'
+    description: 'Prisme-Dateien im Exportordner, auf die kein Export verweist: in den Ordner kopiert oder interne Datenbank ersetzt'
+    label: 'Nicht referenziert: {usage}'
+    remove: 'Entfernen'
+    remove_title: 'Nicht referenzierte Dateien löschen'
+  empty: 'Kein Export: „Vollständiges Ergebnis als CSV“ im Menü „Exportieren“ eines Ergebnisses startet einen.'
+  state:
+    running: 'läuft'
+    running_tip: 'Datei wird geschrieben'
+    ready: 'fertig'
+    ready_tip: 'Vollständige Datei'
+    failed: 'fehlgeschlagen'
+    partial: 'Teilweise Datei'
+    failed_tip: 'Der Export ist fehlgeschlagen'
+    cancelled: 'angehalten'
+    cancelled_tip: 'Der Export wurde angehalten'
+    interrupted: 'unterbrochen'
+    interrupted_tip: 'Prisme wurde während des Exports beendet'
+    missing: 'Datei fehlt'
+    missing_tip: 'Datei fehlt'
+    missing_description: 'Außerhalb von Prisme gelöscht oder verschoben'
+  stop: 'Export anhalten'
+  stop_description: 'Die Teildatei bleibt erhalten'
+  download: 'Herunterladen'
+  download_partial: 'Teildatei herunterladen'
+  remove: 'Entfernen'
+  remove_title: 'Export entfernen'
+  remove_running: 'Hält den Export an und löscht die Datei'
+  remove_ended: 'Löscht die Datei'
+  rate: '{size}/s'
+  excel: 'Excel öffnet nur die ersten {rows} Zeilen.'
+bar:
+  theme: 'Design'
+  light: 'Hell'
+  system: 'System'
+  dark: 'Dunkel'
+  new: 'Neu'
+  new_choose: 'Auswählen, was erstellt wird'
+  new_editor: 'Editor'
+  new_connection: 'Verbindung'
+  account: 'Konto'
+  profile: 'Profil'
+  connections: 'Verbindungen'
+  library: 'Editor-Bibliothek'
+  preferences: 'Einstellungen'
+new_editor:
+  failed: 'Verbindung nicht möglich'
+  loading: 'Wird geladen …'

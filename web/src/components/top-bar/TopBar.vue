@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { Code, Library, Monitor, Moon, Plus, Server, Settings, Sun, User } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
@@ -77,14 +78,21 @@ onMounted(async () => {
   }
 })
 
+const { t } = useI18n()
+
+/**
+ * Name of the application, the only proper name of the interface.
+ */
+const NAME = 'Prisme'
+
 /**
  * Choice of the theme, "system" between the two forced ones.
  */
-const COLOR_MODES: { label: string; value: ColorMode; icon: typeof Monitor }[] = [
-  { label: 'Clair', value: 'light', icon: Sun },
-  { label: 'Système', value: 'system', icon: Monitor },
-  { label: 'Sombre', value: 'dark', icon: Moon },
-]
+const COLOR_MODES = computed<{ label: string; value: ColorMode; icon: typeof Monitor }[]>(() => [
+  { label: t('top-bar.bar.light'), value: 'light', icon: Sun },
+  { label: t('top-bar.bar.system'), value: 'system', icon: Monitor },
+  { label: t('top-bar.bar.dark'), value: 'dark', icon: Moon },
+])
 
 /**
  * Profile window open or closed.
@@ -115,54 +123,62 @@ const newItems = computed<MenuItem[]>(() => {
   })
   return [
     {
-      label: 'Éditeur',
+      label: t('top-bar.bar.new_editor'),
       icon: Code,
       onSelect: newEditor,
       ...(onConnections.length > 0 && { items: onConnections }),
     },
-    { label: 'Connexion', icon: Server, onSelect: () => connections.openManager('new') },
+    {
+      label: t('top-bar.bar.new_connection'),
+      icon: Server,
+      onSelect: () => connections.openManager('new'),
+    },
   ]
 })
 
 /**
  * Choices of the account menu, opened from the avatar.
  */
-const menuItems: MenuItem[] = [
-  { label: 'Profil', icon: User, onSelect: () => (profileOpen.value = true) },
-  { label: 'Connexions', icon: Server, onSelect: () => connections.openManager() },
+const menuItems = computed<MenuItem[]>(() => [
+  { label: t('top-bar.bar.profile'), icon: User, onSelect: () => (profileOpen.value = true) },
+  { label: t('top-bar.bar.connections'), icon: Server, onSelect: () => connections.openManager() },
   {
-    label: 'Bibliothèque des éditeurs',
+    label: t('top-bar.bar.library'),
     icon: Library,
     onSelect: () => void attempt(() => library.show()),
   },
-  { label: 'Préférences', icon: Settings, onSelect: () => (preferencesOpen.value = true) },
-]
+  {
+    label: t('top-bar.bar.preferences'),
+    icon: Settings,
+    onSelect: () => (preferencesOpen.value = true),
+  },
+])
 </script>
 
 <template>
   <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
     <!-- Name, then version in smaller type, on the same baseline. -->
     <div class="flex items-baseline gap-3">
-      <h1 class="text-2xl leading-none font-semibold text-fg-strong">Prisme</h1>
+      <h1 class="text-2xl leading-none font-semibold text-fg-strong">{{ NAME }}</h1>
       <span v-if="version" class="text-xs leading-none text-fg-faint">{{ version }}</span>
     </div>
     <div class="flex items-center gap-3">
       <ui-split-button
         :icon="Plus"
-        label="Nouveau"
+        :label="$t('top-bar.bar.new')"
         :items="newItems"
-        menu-label="Choisir quoi créer"
+        :menu-label="$t('top-bar.bar.new_choose')"
         @click="newEditor"
       />
       <export-manager />
       <sync-status />
-      <ui-choice-switch v-model="colorMode" :items="COLOR_MODES" label="Thème" />
+      <ui-choice-switch v-model="colorMode" :items="COLOR_MODES" :label="$t('top-bar.bar.theme')" />
       <ui-dropdown-menu :items="menuItems">
         <!-- Round avatar with the user's initials, the user icon before they are known. -->
         <button
           type="button"
           class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-full bg-primary/15 text-sm leading-none font-semibold text-primary select-none hover:bg-primary hover:text-on-primary data-[state=open]:bg-primary data-[state=open]:text-on-primary"
-          aria-label="Compte"
+          :aria-label="$t('top-bar.bar.account')"
         >
           <template v-if="profile.initials">{{ profile.initials }}</template>
           <user v-else class="size-4" />

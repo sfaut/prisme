@@ -22,7 +22,10 @@ const KINDS = Object.keys(QUALIFIED_KIND_STATEMENTS) as QualifiedKind[]
 </script>
 
 <template>
-  <fieldset class="flex flex-wrap gap-2" aria-label="Nom de base obligatoire">
+  <fieldset
+    class="flex flex-wrap gap-2"
+    :aria-label="$t('top-bar.preferences.row.qualified.label')"
+  >
     <label
       v-for="kind in KINDS"
       :key="kind"
@@ -32,7 +35,7 @@ const KINDS = Object.keys(QUALIFIED_KIND_STATEMENTS) as QualifiedKind[]
         v-model="model"
         type="checkbox"
         :value="kind"
-        :aria-label="`Nom de base obligatoire pour ${QUALIFIED_KIND_STATEMENTS[kind]}`"
+        :aria-label="$t('top-bar.qualified.kind', { statement: QUALIFIED_KIND_STATEMENTS[kind] })"
         class="size-5 shrink-0 accent-primary"
       />
       {{ QUALIFIED_KIND_STATEMENTS[kind] }}
