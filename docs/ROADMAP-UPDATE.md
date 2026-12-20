@@ -38,7 +38,7 @@ Decided on 2026-12-20.
 
 ### 3. Download and installation (server)
 
-- ⬜ `SHA256SUMS` attached by the job `release` of the CI.
+- ✅ `SHA256SUMS` attached by the job `release` of the CI.
 - ⬜ Download as a stream into a temporary file of the data folder, with a progress reported like the exports; check of the digest.
 - ⬜ Detection of Docker and of a managed installation.
 - ⬜ Copy of the internal database and of the executable before the installation.

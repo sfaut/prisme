@@ -262,8 +262,9 @@ jobs:
           if-no-files-found: error
 
   # Published release: the executables are added to it, renamed with the
-  # version and the platform, once the interface and the backend are checked
-  # too. The release notes stay untouched.
+  # version and the platform, with the file of their digests (SHA256SUMS),
+  # once the interface and the backend are checked too. The release notes
+  # stay untouched.
   release:
     name: Release
     if: github.event_name == 'release'
@@ -286,4 +287,7 @@ jobs:
           cp artifacts/prisme-linux-x86_64/prisme "dist/prisme-$TAG-linux-x86_64"
           cp artifacts/prisme-macos-universal/prisme "dist/prisme-$TAG-macos-universal"
           chmod +x dist/prisme-*
+          # Digests of the executables: the update of Prisme checks the file it
+          # downloads against this one (docs/ROADMAP-UPDATE.md, decision 4).
+          (cd dist && sha256sum prisme-* > SHA256SUMS)
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
