@@ -34,7 +34,17 @@
   (`UiSettingRow`). One save for the whole window. Window, fields and buttons of Prisme (`ui/`).
 -->
 <script setup lang="ts">
-import { Code, Database, Globe, Grid2x2, Languages, ShieldCheck, SquareTerminal } from '@lucide/vue'
+import {
+  Code,
+  Database,
+  Globe,
+  Grid2x2,
+  History,
+  Languages,
+  RefreshCw,
+  ShieldCheck,
+  SquareTerminal,
+} from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { type Component, computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -47,9 +57,13 @@ import { formatRowCount } from '@/api/querySession/labels'
 import { WRITE_KIND_COUNT } from '@/api/writeKinds'
 import { LANGUAGES } from '@/i18n'
 import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
+import { useUpdateStore } from '@/stores/update'
+import type { UpdateSettings } from '@/api/generated/UpdateSettings'
 
 import PreferencesQualifiedNames from './PreferencesQualifiedNames.vue'
 import PreferencesWrites from './PreferencesWrites.vue'
+import PreferencesUpdates from '@/components/update/PreferencesUpdates.vue'
+import PreferencesVersions from '@/components/update/PreferencesVersions.vue'
 import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
 import { DEFAULT_REFRESH_MS } from '@/components/pivot/pivotClient'
 import { DEFAULT_CONCAT_MAX_BYTES } from '@/components/pivot/pivotEngine'
@@ -70,12 +84,22 @@ import { type Message } from '@/api/messages'
 const open = defineModel<boolean>('open', { required: true })
 
 const settings = useSettingsStore()
+const update = useUpdateStore()
 const { t } = useI18n()
 
 /**
  * Sections of the window.
  */
-type Section = 'language' | 'queries' | 'writes' | 'editor' | 'pivot' | 'console' | 'remote'
+type Section =
+  | 'language'
+  | 'queries'
+  | 'writes'
+  | 'editor'
+  | 'pivot'
+  | 'console'
+  | 'remote'
+  | 'updates'
+  | 'versions'
 
 /**
  * Sections in the list, with their name, icon and description.
@@ -124,6 +148,18 @@ const SECTIONS = computed<
     label: t('top-bar.preferences.section.remote.label'),
     icon: Globe,
     description: t('top-bar.preferences.section.remote.description'),
+  },
+  {
+    value: 'updates',
+    label: t('update.section.updates.label'),
+    icon: RefreshCw,
+    description: t('update.section.updates.description'),
+  },
+  {
+    value: 'versions',
+    label: t('update.section.versions.label'),
+    icon: History,
+    description: t('update.section.versions.description'),
   },
 ])
 
@@ -283,6 +319,11 @@ const saveSeconds = ref(DEFAULT_SAVE_DELAY_MS / 1000)
 const refreshSeconds = ref(DEFAULT_REFRESH_MS / 1000)
 
 /**
+ * Settings of the update being edited, `null` until they are read.
+ */
+const updateForm = ref<UpdateSettings | null>(null)
+
+/**
  * Error of the last load or save, `null` if none.
  */
 const error = ref<Message | null>(null)
@@ -325,12 +366,18 @@ watch(open, async (isOpen) => {
     return
   }
   error.value = null
+  if (update.versionsRequested) {
+    section.value = 'versions'
+    update.versionsRequested = false
+  }
   try {
     await settings.load()
+    await update.loadSettings()
   } catch (failure) {
     error.value = errorMessage(failure)
     return
   }
+  updateForm.value = update.settings === null ? null : { ...update.settings }
   form.row_limit = settings.settings?.row_limit ?? DEFAULT_ROW_LIMIT
   form.read_only_session = settings.settings?.read_only_session ?? true
   form.allowed_writes = [...(settings.settings?.allowed_writes ?? [])]
@@ -372,6 +419,9 @@ async function save(): Promise<void> {
       editor_save_ms: Math.round(saveSeconds.value * 1000),
       pivot_refresh_ms: Math.round(refreshSeconds.value * 1000),
     })
+    if (updateForm.value !== null) {
+      await update.saveSettings(updateForm.value)
+    }
     open.value = false
   } catch (failure) {
     error.value = errorMessage(failure)
@@ -730,6 +780,11 @@ async function save(): Promise<void> {
               <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
             </ui-setting-row>
           </ui-setting-list>
+          <preferences-updates
+            v-else-if="item.value === 'updates' && updateForm"
+            v-model="updateForm"
+          />
+          <preferences-versions v-else-if="item.value === 'versions'" />
           <ui-message v-if="error" tone="error" :message="error" />
         </tabs-content>
       </tabs-root>
