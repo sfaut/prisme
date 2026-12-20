@@ -62,6 +62,7 @@
 -->
 <script setup lang="ts">
 import { ExternalLink } from '@lucide/vue'
+import { useI18n } from 'vue-i18n'
 import {
   computed,
   onBeforeUnmount,
@@ -344,11 +345,13 @@ const columnMarks = computed(() =>
 /**
  * Label of the recognized content of a column, for hovering its header.
  */
-const CONTENT_LABELS: Record<ContentKind, string> = {
-  json: 'contenu JSON',
-  xml: 'contenu XML',
-  url: 'adresses web',
+const CONTENT_LABELS: Record<ContentKind, () => string> = {
+  json: () => t('result.grid.content.json'),
+  xml: () => t('result.grid.content.xml'),
+  url: () => t('result.grid.content.url'),
 }
+
+const { t } = useI18n()
 
 /**
  * Hover text of a column header: name, native type and recognized content.
@@ -358,13 +361,13 @@ const CONTENT_LABELS: Record<ContentKind, string> = {
 function headerTitle(column: number): Tooltip {
   const type = props.columnTypes[column]
   const content = contentKinds.value[column]
-  const details = [type?.name, content ? CONTENT_LABELS[content] : undefined].filter(Boolean)
+  const details = [type?.name, content ? CONTENT_LABELS[content]() : undefined].filter(Boolean)
   return {
     title: props.columns[column] ?? '',
     description:
       details.length > 0
-        ? `${details.join(', ')} · glisser pour déplacer`
-        : 'Glisser pour déplacer',
+        ? t('result.grid.drag_with', { details: details.join(', ') })
+        : t('result.grid.drag'),
   }
 }
 
@@ -776,9 +779,9 @@ async function copy(withHeaders: boolean): Promise<void> {
   )
   try {
     await navigator.clipboard.writeText(text)
-    notify('Sélection copiée.')
+    notify(t('result.grid.copied'))
   } catch {
-    notify('Copie refusée par le navigateur.', 'error')
+    notify(t('result.grid.copy_refused'), 'error')
   }
 }
 
@@ -934,7 +937,10 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
     <div class="grid-row grid-header" :style="{ gridTemplateColumns: template }">
       <div
         class="grid-corner"
-        v-tooltip="{ title: 'Tout sélectionner', description: 'Alt-clic : inverser la sélection' }"
+        v-tooltip="{
+          title: $t('result.grid.select_all.title'),
+          description: $t('result.grid.select_all.description'),
+        }"
         @mousedown.prevent="onCornerDown"
       />
       <div
@@ -970,7 +976,7 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
         <button
           class="grid-sort"
           type="button"
-          v-tooltip="`Trier par ${columns[column]}`"
+          v-tooltip="$t('result.grid.sort', { column: columns[column] })"
           @click="toggleSort(column)"
         >
           {{ sort?.column === column ? (sort.direction === 'asc' ? '▲' : '▼') : '⇅' }}
@@ -978,9 +984,8 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
         <div
           class="grid-resizer"
           v-tooltip="{
-            title: 'Changer la largeur',
-            description:
-              'Glisser ; double clic : ajuster au contenu ou revenir à la largeur estimée',
+            title: $t('result.grid.resize.title'),
+            description: $t('result.grid.resize.description'),
           }"
           @pointerdown.stop.prevent="onResizeStart($event, column)"
           @pointermove="onResizeMove"
