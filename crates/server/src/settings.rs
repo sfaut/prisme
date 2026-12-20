@@ -1,6 +1,6 @@
 //! Settings of the user: the default row limit, added to the queries that do
-//! not write one (see `docs/V1.md`, section 2.3), the read-only mode of the
-//! query sessions and the writes they allow (`docs/V1.md`, section 2.4), the
+//! not write one (see `docs/ROADMAP-V1.md`, section 2.3), the read-only mode of the
+//! query sessions and the writes they allow (`docs/ROADMAP-V1.md`, section 2.4), the
 //! retention of the console's history and debug log, the retention of the
 //! closed editors, the indentation of the SQL editor, the delay before the
 //! save of the text of an SQL editor, the largest text of an SQL editor that

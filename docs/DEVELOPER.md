@@ -464,7 +464,7 @@ The C++ of DuckDB weighs on every build: what keeps it compiled once, measured i
 
 ## Development servers
 
-`compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [V1.md](V1.md)), the latest LTS and the latest version; for PostgreSQL, which has no LTS, the oldest version and the latest one. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
+`compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [ROADMAP-V1.md](ROADMAP-V1.md)), the latest LTS and the latest version; for PostgreSQL, which has no LTS, the oldest version and the latest one. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
 
 | Service | Port | Version |
 |---|---|---|
@@ -708,7 +708,7 @@ SQLite is the library that Prisme embeds (`rusqlite` 0.43.0, `bundled`: SQLite 3
 
 ### Version
 
-The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`. It is compiled without its memory statistics (`SQLITE_DEFAULT_MEMSTATUS=0`, set by `LIBSQLITE3_FLAGS` in `.cargo/config.toml`), as SQLite recommends: they take a global mutex on every allocation (`docs/PERFORMANCES.md`, section 19). The heap limits of SQLite, which need them, are only read by the pragmas `soft_heap_limit` and `hard_heap_limit`, never set.
+The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/ROADMAP-V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`. It is compiled without its memory statistics (`SQLITE_DEFAULT_MEMSTATUS=0`, set by `LIBSQLITE3_FLAGS` in `.cargo/config.toml`), as SQLite recommends: they take a global mutex on every allocation (`docs/PERFORMANCES.md`, section 19). The heap limits of SQLite, which need them, are only read by the pragmas `soft_heap_limit` and `hard_heap_limit`, never set.
 
 ### Source and locations
 
@@ -792,7 +792,7 @@ An error of the library is an answer of the engine (`FailureCause::Engine`, `cra
 
 ### Writes and pragmas
 
-The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/V1.md`, section 2.4). What SQLite adds:
+The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/ROADMAP-V1.md`, section 2.4). What SQLite adds:
 
 - two switches of its own: **ATTACH / DETACH** (an `ATTACH` or `DETACH` written in SQL, for the session, read-only sessions included; the file within the restrictions of "SQLite databases in memory") and **Maintenance** (`VACUUM`, `REINDEX`, `ANALYZE`, and the pragmas that write in the file: `optimize`, `wal_checkpoint`, `incremental_vacuum`, and the function `pragma_optimize()`);
 - the switches SQLite does not need: `TRUNCATE`, `RENAME` of the tables, the functions, procedures and events. The settings show every switch for every engine, and the tooltip of each one names the engines it concerns (`GET /api/write-kinds`);
@@ -944,7 +944,7 @@ The files of the allowed folders are listed in the navigator under **Fichiers**,
 
 ### Writes, pragmas and functions
 
-The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/V1.md`, section 2.4). DuckDB brings its rules through two methods of `DialectRules` (`crates/dialects/src/rules.rs`), whose defaults are the rules shared by the dialects: `need` (`crates/dialects/src/duckdb/classify.rs`), what a statement needs when DuckDB differs from the shared rules, and `function_kinds`, the switches of the functions a statement calls. What DuckDB adds:
+The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/ROADMAP-V1.md`, section 2.4). DuckDB brings its rules through two methods of `DialectRules` (`crates/dialects/src/rules.rs`), whose defaults are the rules shared by the dialects: `need` (`crates/dialects/src/duckdb/classify.rs`), what a statement needs when DuckDB differs from the shared rules, and `function_kinds`, the switches of the functions a statement calls. What DuckDB adds:
 
 - switches of its own: **Écriture de fichiers**, **Extensions**, **Secrets enregistrés**, **Réglages de sécurité**; `USE`, `ATTACH`, `DETACH`, `CONNECT` under **ATTACH / DETACH**, `CHECKPOINT`, `VACUUM`, `ANALYZE` under **Maintenance**. `CALL` has its switch for every engine;
 - pragmas (`crates/dialects/src/duckdb/pragmas.rs`): `PRAGMA name = value` sets the setting `name`, as `SET`; `PRAGMA name` and `PRAGMA name(arguments)` call a pragma function, whose role a closed list gives (the 38 of the library, measured by `duckdb-measures pragmas`, and three of the extensions); a pragma out of the list is refused;
@@ -991,7 +991,7 @@ From 12.0 (`docs/ROADMAP-POSTGRESQL.md`, decision 1), tested on the development 
 
 ### Values and types
 
-`crates/connectors/src/postgresql/values.rs`. Every value is asked as text (`Bind`), and written as PostgreSQL writes it (`docs/V1.md`, section 2.11), but for the families Prisme writes the same for every engine: `bytea` in hexadecimal (`columns::hex`), a floating-point number in plain decimal (`number_text`), `money` in plain decimal (decision 32), and bytes that are not UTF-8 in hexadecimal (`columns::text_or_hex`). Booleans stay `t` and `f`, the geometries of PostGIS their hexadecimal EWKB.
+`crates/connectors/src/postgresql/values.rs`. Every value is asked as text (`Bind`), and written as PostgreSQL writes it (`docs/ROADMAP-V1.md`, section 2.11), but for the families Prisme writes the same for every engine: `bytea` in hexadecimal (`columns::hex`), a floating-point number in plain decimal (`number_text`), `money` in plain decimal (decision 32), and bytes that are not UTF-8 in hexadecimal (`columns::text_or_hex`). Booleans stay `t` and `f`, the geometries of PostGIS their hexadecimal EWKB.
 
 - **Type of a column**: its OID, named by the types of the database and its modifier written as `format_type` writes it (`varchar(20)`, `numeric(10,2)`); its family from its category (`typcategory`), its OID and its name: arrays in `List`, composites in `Struct`, ranges and multiranges in `Range`, `inet`, `cidr` and `macaddr` in `Network`, `hstore` in `Map`, the text types of the extensions in `Text`, a domain in the family of its base type ([TYPE-FAMILIES.md](TYPE-FAMILIES.md)). The types of an extension are known by their name and schema, their OIDs changing from one database to the next.
 - **Origin of a column**: `table_oid` and `column_id` of `RowDescription`, resolved into its schema, table and column (`RELATIONS_QUERY`); the relations read are forgotten after a statement whose tag is `ALTER`, `DROP`, `COMMIT` or `ROLLBACK`.
@@ -1152,7 +1152,7 @@ Interface (`web/`), where the compiler names each missing entry (`Record<Flavor,
 
 Documentation:
 
-17. A section of this guide on the specifics of the engine, as "SQLite engine" and "DuckDB engine"; `docs/V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/SQL-COMPARISON.md`.
+17. A section of this guide on the specifics of the engine, as "SQLite engine" and "DuckDB engine"; `docs/ROADMAP-V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/SQL-COMPARISON.md`.
 
 ## Adding a protocol
 
@@ -1307,7 +1307,7 @@ The session of an editor (`ws://127.0.0.1:10000/api/editors/{id}/session`) outli
 
 On opening, the page reads the list of the saved tabs (`GET /api/editors/{id}/results`) and shows them at once, then opens the WebSocket without waiting for their rows. These are read in the background, a chunk at a time (`GET /api/results/{id}/chunks/{position}`), the tab shown first, and go through the same grouping as the messages of the WebSocket (`saved_rows`, `web/src/api/querySession.ts`): an ended query counts as running until its last row (`awaitedRows`), as after `resume`, so that the grid and the Pivoteur follow them. A tab taken back by `resume` is no longer read from its chunks: its rows come by `resumed_rows`.
 
-Reads always pass: `SELECT`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `USE`, and the pragmas of SQLite that read. A write passes when the settings of the user allow each of its switches, and the session is not read-only (`docs/V1.md`, section 2.4); otherwise, like a query Prisme cannot analyse, it gets an `error` that names the switches missing, and does not run.
+Reads always pass: `SELECT`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `USE`, and the pragmas of SQLite that read. A write passes when the settings of the user allow each of its switches, and the session is not read-only (`docs/ROADMAP-V1.md`, section 2.4); otherwise, like a query Prisme cannot analyse, it gets an `error` that names the switches missing, and does not run.
 
 ### Database servers
 
@@ -1317,7 +1317,7 @@ To look at the internal database, open `./tmp/prisme.db` with any SQLite client 
 
 ## SQL keywords
 
-Syntax highlighting and the beautifier share the keywords of each dialect, one file per dialect, edited directly: `crates/dialects/keywords/mysql.yaml`, `mariadb.yaml`, `sqlite.yaml`, `duckdb.yaml` and `postgresql.yaml` (the keywords of `pg_get_keywords()` from PostgreSQL 12 to 19, with the version that adds or drops each, and the types of `pg_catalog`; a test checks it, version by version, against the lists of the servers kept in `tests/fixtures/postgresql/keywords.tsv`, as another checks `sqlite.yaml` against the library). They list reserved words, non-reserved keywords, types and values, with, when needed, the version a word appeared in (`since`). The editor only highlights the words of the server's version. The beautifier rules are described in section 2.9 of [V1.md](V1.md). A non-reserved word added there (`COMMENT`) goes to capitals in the word-by-word reading of the beautifier, unless it is also the name of a table or a column of the catalog.
+Syntax highlighting and the beautifier share the keywords of each dialect, one file per dialect, edited directly: `crates/dialects/keywords/mysql.yaml`, `mariadb.yaml`, `sqlite.yaml`, `duckdb.yaml` and `postgresql.yaml` (the keywords of `pg_get_keywords()` from PostgreSQL 12 to 19, with the version that adds or drops each, and the types of `pg_catalog`; a test checks it, version by version, against the lists of the servers kept in `tests/fixtures/postgresql/keywords.tsv`, as another checks `sqlite.yaml` against the library). They list reserved words, non-reserved keywords, types and values, with, when needed, the version a word appeared in (`since`). The editor only highlights the words of the server's version. The beautifier rules are described in section 2.9 of [ROADMAP-V1.md](ROADMAP-V1.md). A non-reserved word added there (`COMMENT`) goes to capitals in the word-by-word reading of the beautifier, unless it is also the name of a table or a column of the catalog.
 
 ## Continuous integration and releases
 
@@ -1442,7 +1442,7 @@ servers/           data of the development servers (compose.yaml)
 
 ## Design documents
 
-- [V1.md](V1.md): scope, decisions, detailed Rust stack, development order of the v1.
+- [ROADMAP-V1.md](ROADMAP-V1.md): scope, decisions, detailed Rust stack, development order of the v1.
 - [FEDERATED.md](FEDERATED.md): the federated engine, after the v1.
 - [QUESTIONS.md](QUESTIONS.md): ideas kept or dropped, open questions.
 - [PERFORMANCES.md](PERFORMANCES.md): performance problems met, their cause and fix.

@@ -8,7 +8,7 @@
 //! (`setup.rs`), marks the exports left running by the last stop as
 //! interrupted (`exports.rs`), then starts the console's writer and its
 //! purge, and the web server: the API and the interface (`web_assets.rs`).
-//! See `docs/V1.md`, section 2.8.
+//! See `docs/ROADMAP-V1.md`, section 2.8.
 
 mod analyze;
 mod api;

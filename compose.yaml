@@ -1,5 +1,5 @@
 # Development database servers: for MySQL and MariaDB, the oldest version
-# Prisme supports (docs/V1.md, section 2.10), the latest LTS and the latest
+# Prisme supports (docs/ROADMAP-V1.md, section 2.10), the latest LTS and the latest
 # version; for PostgreSQL, which has no LTS, the oldest version and the
 # latest one. The tests on real servers and the CI connect to them, the
 # screenshots of design/ and the checks by hand use them too.

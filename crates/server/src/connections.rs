@@ -1,7 +1,7 @@
 //! Saved connections to the sources.
 //!
 //! The password is encrypted with the master key before being stored, the
-//! rest is in clear (see `docs/V1.md`, section 2.8). Each connection belongs
+//! rest is in clear (see `docs/ROADMAP-V1.md`, section 2.8). Each connection belongs
 //! to a user: all the functions filter on their id. Synchronous functions
 //! (`rusqlite`), called from blocking tasks.
 //!

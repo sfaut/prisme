@@ -1,5 +1,5 @@
 //! Row limit and write refusal of the queries, as the client sees them. The
-//! rules are those of `docs/V1.md`, sections 2.3 and 2.4.
+//! rules are those of `docs/ROADMAP-V1.md`, sections 2.3 and 2.4.
 
 use std::collections::BTreeSet;
 

@@ -21,7 +21,7 @@ INSERT INTO write_kinds (key) VALUES
     ('create_procedure'), ('drop_procedure'),
     ('create_event'), ('alter_event'), ('drop_event');
 
--- Writes allowed to the query sessions of a user (docs/V1.md, section 2.4):
+-- Writes allowed to the query sessions of a user (docs/ROADMAP-V1.md, section 2.4):
 -- one row per switch turned on in the settings, none by default. Read-only
 -- sessions (users.read_only_session) refuse every write, whatever is
 -- allowed here.

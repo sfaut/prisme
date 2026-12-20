@@ -1,4 +1,4 @@
--- Writes allowed to the query sessions of a user (see docs/V1.md, section
+-- Writes allowed to the query sessions of a user (see docs/ROADMAP-V1.md, section
 -- 2.4): one row per switch turned on in the settings, none by default.
 -- Read-only sessions (users.read_only_session) refuse every write, whatever
 -- is allowed here. The kinds are those of WriteKind (crates/dialects/src/classify.rs).

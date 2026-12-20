@@ -21,7 +21,7 @@
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
-//! `docs/V1.md`, section 2.4) to tell them apart. They are parsed with the
+//! `docs/ROADMAP-V1.md`, section 2.4) to tell them apart. They are parsed with the
 //! primitives of `sqlparser` (names, data types, expressions), on its tokens.
 //!
 //! The header of a routine or an event is parsed to the end: definer, name,

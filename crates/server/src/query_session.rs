@@ -67,9 +67,9 @@
 //! frames of `tungstenite` hold 16,777,216 bytes by default, which would
 //! close the session on the run of a larger text.
 //!
-//! The row limit follows `docs/V1.md`, section 2.3: the request's
+//! The row limit follows `docs/ROADMAP-V1.md`, section 2.3: the request's
 //! `row_limit`, otherwise the user's setting. Until the write switches exist,
-//! writes and queries that cannot be parsed are refused (`docs/V1.md`,
+//! writes and queries that cannot be parsed are refused (`docs/ROADMAP-V1.md`,
 //! section 2.4).
 
 mod cancellation;

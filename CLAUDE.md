@@ -4,7 +4,7 @@ Multi-database web client: several sources, one view. Prisme is a SQL notebook t
 
 This file is short. Detailed decisions are in `docs/`:
 
-- `docs/V1.md`: scope, technical decisions and development order of the v1 (read first).
+- `docs/ROADMAP-V1.md`: scope, technical decisions and development order of the v1 (read first).
 - `docs/FEDERATED.md`: vision after the v1 (logical plan, optimizer, languages, NULL, CSV, workspace).
 - `docs/QUESTIONS.md`: ideas kept, dropped or postponed, and questions still open.
 - `docs/PERFORMANCES.md`: performance problems met, with their cause, their fix and how they were measured, and every measure made to compare options (benchmarks), with its numbers and its decision.
@@ -33,7 +33,7 @@ This file is short. Detailed decisions are in `docs/`:
 - Small, named modules, short functions, no needless abstraction.
 - A module comment at the top of each important file, saying what the module does and why it exists.
 - Tests per module, plus the conformance suite (see below).
-- In prose (documents, comments, messages), a version is written in lowercase: "v1", "v2". File names keep their form (`docs/V1.md`).
+- In prose (documents, comments, messages), a version is written in lowercase: "v1", "v2". File names keep their form (`docs/ROADMAP-V1.md`).
 
 ## Languages
 
@@ -155,4 +155,4 @@ More detailed logs: `$env:RUST_LOG="debug"` (PowerShell) before `cargo run`. Tes
 5. PostgreSQL and SQLite, then translation between dialects with the conformance suite.
 6. Metrics, DuckDB, then Tutorial D (subset first).
 
-Details and risks of each stage in `docs/V1.md`.
+Details and risks of each stage in `docs/ROADMAP-V1.md`.
