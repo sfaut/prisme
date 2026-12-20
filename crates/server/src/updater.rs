@@ -8,6 +8,7 @@
 //! reported, never raised: the update is never needed to work.
 
 mod activity;
+mod download;
 mod github;
 mod notes;
 mod platform;
