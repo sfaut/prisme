@@ -6,6 +6,7 @@ import { type Plugin, defineConfig, normalizePath, searchForWorkspaceRoot } from
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import vueI18n from '@intlify/unplugin-vue-i18n/vite'
 
 // Address of the Prisme server (cargo run) to which Vite's development server
 // forwards the API and the WebSockets.
@@ -126,6 +127,14 @@ export default defineConfig({
   plugins: [
     pivotEngine(),
     vue(),
+    // Messages of the languages (`src/locales/<language>/<area>.yaml`), precompiled: the page ships
+    // `vue-i18n` without its compiler (`docs/ROADMAP-I18N.md`, decision 11).
+    vueI18n({
+      include: [fileURLToPath(new URL('./src/locales/*/*.yaml', import.meta.url))],
+      runtimeOnly: true,
+      compositionOnly: true,
+      fullInstall: false,
+    }),
     buildTime(),
     tailwindcss(),
     vueDevTools(),
