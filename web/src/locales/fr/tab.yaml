@@ -1,0 +1,4 @@
+rename:
+  label: 'Nom de l’onglet'
+  title: 'Renommer'
+  description: 'Double clic sur le nom'

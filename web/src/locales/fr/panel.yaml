@@ -1,0 +1,15 @@
+bar:
+  label: 'Volets'
+panel:
+  navigator: 'Navigateur d’objets'
+  editor: 'Éditeur'
+  result: 'Résultat'
+  pivot: 'Pivoteur'
+  explorer: 'Explorateur de données'
+  console: 'Console'
+reset:
+  title: 'Réinitialiser l’affichage'
+  description: 'Volets, navigateur, grilles et Pivoteur de cet éditeur reviennent à leur état par défaut'
+distribute:
+  title: 'Répartir les volets'
+  description: 'Hauteurs égales pour les volets ouverts, taille par défaut pour les côtés et la console'

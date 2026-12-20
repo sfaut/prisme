@@ -121,7 +121,7 @@ function focusFirst(event: Event): void {
             </dialog-description>
           </div>
           <dialog-close as-child>
-            <ui-button :icon="X" variant="ghost" small aria-label="Fermer" />
+            <ui-button :icon="X" variant="ghost" small :aria-label="$t('ui.close')" />
           </dialog-close>
         </header>
         <slot />

@@ -1,0 +1,15 @@
+bar:
+  label: 'Panels'
+panel:
+  navigator: 'Object navigator'
+  editor: 'Editor'
+  result: 'Result'
+  pivot: 'Pivoter'
+  explorer: 'Data explorer'
+  console: 'Console'
+reset:
+  title: 'Reset the display'
+  description: 'Panels, navigator, grids and Pivoter of this editor go back to their default state'
+distribute:
+  title: 'Distribute the panels'
+  description: 'Equal heights for the open panels, default size for the sides and the console'

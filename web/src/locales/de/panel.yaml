@@ -1,0 +1,15 @@
+bar:
+  label: 'Bereiche'
+panel:
+  navigator: 'Objektnavigator'
+  editor: 'Editor'
+  result: 'Ergebnis'
+  pivot: 'Pivotierer'
+  explorer: 'Datenexplorer'
+  console: 'Konsole'
+reset:
+  title: 'Anzeige zurücksetzen'
+  description: 'Bereiche, Navigator, Tabellen und Pivotierer dieses Editors kehren in ihren Standardzustand zurück'
+distribute:
+  title: 'Bereiche verteilen'
+  description: 'Gleiche Höhen für die offenen Bereiche, Standardgröße für die Seiten und die Konsole'

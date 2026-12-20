@@ -1,0 +1,4 @@
+rename:
+  label: 'Name des Tabs'
+  title: 'Umbenennen'
+  description: 'Doppelklick auf den Namen'

@@ -90,7 +90,7 @@ function close(): void {
       <p v-if="said.text !== ''" class="wrap-break-word whitespace-pre-line">{{ said.text }}</p>
       <figure v-if="said.answer" class="flex min-w-0 flex-col gap-1">
         <figcaption class="text-sm font-medium wrap-break-word">
-          {{ said.answer.author }} :
+          {{ $t('ui.answer', { author: said.answer.author }) }}
         </figcaption>
         <!-- v-text: no space of the template around the text, which keeps its own. -->
         <pre
@@ -105,7 +105,7 @@ function close(): void {
       :icon="X"
       variant="ghost"
       small
-      aria-label="Fermer"
+      :aria-label="$t('ui.close')"
       class="text-current"
       @click="close"
     />

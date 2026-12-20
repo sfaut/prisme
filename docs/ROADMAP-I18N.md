@@ -51,7 +51,8 @@ Technical:
 ## 3. Extraction, area by area (`fr` and `en`, then `es`, `de`, `it`)
 
 - ✅ `api/`: errors and labels of the fields (`messages.ts`), results (`querySession/labels.ts`), write kinds, levels of namespaces, failures of the page; keys `errors.*`, `results.*`, `levels.*`, `write-kinds.*`
-- ⬜ One box per area of `components/`, with the completeness test green before the next
+- ✅ `components/ui`, `panel`, `split`, `tab`
+- ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components
 
