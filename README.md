@@ -39,6 +39,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
   - [Pivoteur](#pivoteur)
   - [Console](#console)
   - [Top bar](#top-bar)
+  - [Updates](#updates)
 - [Your data](#your-data)
 - [Translating Prisme](#translating-prisme)
 - [Developers](#developers)
@@ -104,6 +105,7 @@ The answers are saved, and later launches start without asking. To change them, 
 | `--data-dir <folder>` | Data folder (see [Your data](#your-data)). |
 | `--user-email <email>` | User for this launch only, created if needed. |
 | `--setup` | Asks the first-launch questions again and saves the answers. |
+| `--no-update-check` | Never looks for a newer version of Prisme during this launch (see [Updates](#updates)), whatever the preferences say. |
 | `--verbose` | Writes the use of the API in the log: each request (method, path, status, duration) and each message of the query sessions, summed up by its type and counts. SQL texts, values and passwords stay out of it. |
 | `-v`, `--version` | Prints the version. Prisme also writes it on the first line of its log at each launch. |
 
@@ -636,6 +638,12 @@ Both tabs are kept in the internal database, 30 days by default: the **Historiqu
     - **Pivoteur**: the longest text of a `GROUP_CONCAT` of the [Pivoteur](#pivoteur), from 100 to 1,048,576 bytes (1,000 by default); **Mise à jour pendant la réception** (Update during the reception), the shortest delay between two computations of its table while the rows arrive, from 0.2 to 60 seconds (1 by default);
     - **Console**: how many days the [console](#console) keeps its history and its debug log;
     - **Bases distantes** (Remote databases): the reading of the databases held on a web server (`http`, `https`): **Délai de connexion** (Connection timeout), from 1 to 300 seconds (10 by default); **Durée d’un téléchargement** (Download duration), from 1 to 1,440 minutes (5 by default); **Taille la plus grande** (Largest size), from 1 MiB to 100 GiB (1,024 MiB by default); **Copies inutilisées** (Unused copies), the days after which Prisme deletes its copy of a remote database no session opened, from 1 to 3,650 (30 by default).
+
+### Updates
+
+Prisme looks for a newer version on GitHub when it starts, then once a day, and tells you with a blue pill after its version in the top bar (**v0.21.0 disponible**). The pill opens the notes of the release, its size, and the **important changes** (lines `Breaking:`) of the versions you skipped; **Télécharger** (Download) then **Installer et redémarrer** (Install and restart) update Prisme, which waits for your running statements, transactions and exports (**Installer quand même**, Install anyway, cuts them), keeps a copy of its database and of the previous executable, and goes back to the previous version by itself if the new one does not start. **Plus tard** (Later) closes the pill, **Ignorer cette version** (Ignore this version) hides it until a newer one is published. The files of the downloaded executables are checked against the `SHA256SUMS` of the release. In a container, or in a folder Prisme cannot write, it only warns.
+
+The account menu has **Rechercher une mise à jour** (Check for updates). In the preferences, **Mises à jour** (Updates) chooses what Prisme does with a new version (warn only, download and offer, or install by itself when nothing runs), shows the last check, lets you stop ignoring a version and go back to the previous version; **Versions** shows the installed version and platform (with a **Copier** button for a report of a problem) and the history of the versions on a timeline. After an update, the preferences open once on **Versions**. `--no-update-check` turns the search off for a launch.
 
 ## Your data
 
