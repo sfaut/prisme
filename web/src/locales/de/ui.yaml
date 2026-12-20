@@ -1,0 +1,10 @@
+close: 'Schließen'
+progress:
+  idle: 'Keine Abfrage'
+  waiting: 'Wartend'
+  executing: 'Ausführung'
+  loading: 'Zeilen werden geladen'
+  done: 'Beendet'
+  stopped: 'Angehalten'
+  error: 'Fehlgeschlagen'
+answer: '{author}:'

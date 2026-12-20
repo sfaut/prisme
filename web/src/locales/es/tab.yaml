@@ -1,0 +1,4 @@
+rename:
+  label: 'Nombre de la pestaña'
+  title: 'Renombrar'
+  description: 'Doble clic en el nombre'

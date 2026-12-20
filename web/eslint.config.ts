@@ -16,7 +16,9 @@ import skipFormatting from 'eslint-config-prettier/flat'
  * written in one of them, in a template or an attribute, is refused. The list grows with each area
  * extracted, until it is `src/**`.
  */
-const EXTRACTED_FILES: string[] = []
+const EXTRACTED_FILES: string[] = [
+  'src/components/{ui,panel,split,tab}/**/*.vue',
+]
 
 export default defineConfigWithVueTs(
   {

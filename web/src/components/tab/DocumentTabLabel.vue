@@ -70,7 +70,7 @@ function commit(): void {
     v-if="editing"
     ref="input"
     v-model="draft"
-    aria-label="Nom de l'onglet"
+    :aria-label="$t('tab.rename.label')"
     class="field-sizing-content h-5 max-w-full min-w-24 rounded-tab border border-line bg-surface px-2 text-base text-fg-strong focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-(--focus-offset) focus-visible:outline-primary"
     @blur="commit"
     @keydown.stop
@@ -81,7 +81,7 @@ function commit(): void {
   <span
     v-else
     class="truncate text-trim"
-    v-tooltip="{ title: 'Renommer', description: 'Double clic sur le nom' }"
+    v-tooltip="{ title: $t('tab.rename.title'), description: $t('tab.rename.description') }"
     @dblclick="startEditing"
   >
     {{ name ?? defaultLabel }}

@@ -1,0 +1,10 @@
+close: 'Chiudi'
+progress:
+  idle: 'Nessuna query'
+  waiting: 'In attesa'
+  executing: 'Esecuzione'
+  loading: 'Caricamento delle righe'
+  done: 'Terminato'
+  stopped: 'Interrotto'
+  error: 'Non riuscito'
+answer: '{author}:'

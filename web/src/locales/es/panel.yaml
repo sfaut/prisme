@@ -1,0 +1,15 @@
+bar:
+  label: 'Paneles'
+panel:
+  navigator: 'Navegador de objetos'
+  editor: 'Editor'
+  result: 'Resultado'
+  pivot: 'Pivotador'
+  explorer: 'Explorador de datos'
+  console: 'Consola'
+reset:
+  title: 'Restablecer la visualización'
+  description: 'Los paneles, el navegador, las cuadrículas y el Pivotador de este editor vuelven a su estado por defecto'
+distribute:
+  title: 'Repartir los paneles'
+  description: 'Alturas iguales para los paneles abiertos, tamaño por defecto para los lados y la consola'

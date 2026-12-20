@@ -1,0 +1,10 @@
+close: 'Close'
+progress:
+  idle: 'No query'
+  waiting: 'Waiting'
+  executing: 'Running'
+  loading: 'Loading rows'
+  done: 'Done'
+  stopped: 'Stopped'
+  error: 'Failed'
+answer: '{author}:'

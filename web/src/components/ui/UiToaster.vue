@@ -61,7 +61,7 @@ const UNTIL_CLOSED = Number.POSITIVE_INFINITY
           />
         </toast-action>
         <toast-close as-child>
-          <ui-button :icon="X" variant="ghost" small aria-label="Fermer" />
+          <ui-button :icon="X" variant="ghost" small :aria-label="$t('ui.close')" />
         </toast-close>
       </template>
     </toast-root>

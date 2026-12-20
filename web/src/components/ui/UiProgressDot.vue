@@ -8,6 +8,8 @@
   failure.
 -->
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
+
 import type { TabProgress } from '@/api/querySession/selectors'
 
 defineProps<{
@@ -20,19 +22,21 @@ defineProps<{
 /**
  * Label of each progress, for screen readers.
  */
+const { t } = useI18n()
+
 const LABELS = {
-  idle: 'Aucune requête',
-  waiting: 'En attente',
-  executing: 'Exécution',
-  loading: 'Chargement des lignes',
-  done: 'Terminé',
-  stopped: 'Arrêté',
-  error: 'Échec',
-} as const satisfies Record<TabProgress, string>
+  idle: () => t('ui.progress.idle'),
+  waiting: () => t('ui.progress.waiting'),
+  executing: () => t('ui.progress.executing'),
+  loading: () => t('ui.progress.loading'),
+  done: () => t('ui.progress.done'),
+  stopped: () => t('ui.progress.stopped'),
+  error: () => t('ui.progress.error'),
+} as const satisfies Record<TabProgress, () => string>
 </script>
 
 <template>
-  <span class="progress-dot" :class="progress" role="img" :aria-label="LABELS[progress]" />
+  <span class="progress-dot" :class="progress" role="img" :aria-label="LABELS[progress]()" />
 </template>
 
 <style scoped>

@@ -33,6 +33,7 @@ import {
   TableProperties,
 } from '@lucide/vue'
 import { type Component, computed, watchEffect } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { Panels } from '@/api/generated/Panels'
 
@@ -63,6 +64,7 @@ const emit = defineEmits<{
   close: []
 }>()
 
+const { t } = useI18n()
 const displays = useEditorDisplaysStore()
 const editors = useEditorsStore()
 
@@ -101,7 +103,7 @@ const groups = computed<PanelButton[][]>(() => {
   return [
     [
       {
-        label: 'Navigateur d’objets',
+        label: t('panel.panel.navigator'),
         icon: ListTree,
         key: 'n',
         open: panels.navigator.open,
@@ -110,21 +112,21 @@ const groups = computed<PanelButton[][]>(() => {
     ],
     [
       {
-        label: 'Éditeur',
+        label: t('panel.panel.editor'),
         icon: Code,
         key: 'e',
         open: panels.editor.open,
         toggle: toggle('editor'),
       },
       {
-        label: 'Résultat',
+        label: t('panel.panel.result'),
         icon: Table,
         key: 'r',
         open: panels.results.open,
         toggle: toggle('results'),
       },
       {
-        label: 'Pivoteur',
+        label: t('panel.panel.pivot'),
         icon: TableProperties,
         key: 'p',
         open: panels.pivot.open,
@@ -133,14 +135,14 @@ const groups = computed<PanelButton[][]>(() => {
     ],
     [
       {
-        label: 'Explorateur de données',
+        label: t('panel.panel.explorer'),
         icon: Braces,
         key: 'x',
         open: panels.explorer.open,
         toggle: toggle('explorer'),
       },
       {
-        label: 'Console',
+        label: t('panel.panel.console'),
         icon: SquareTerminal,
         key: 'c',
         open: panels.console.open,
@@ -238,7 +240,7 @@ const BUTTON =
 <template>
   <nav
     class="flex w-12 shrink-0 flex-col items-center justify-between bg-activity py-2"
-    aria-label="Volets"
+    :aria-label="$t('panel.bar.label')"
   >
     <div class="flex flex-col items-center gap-2">
       <template v-for="(group, index) in groups" :key="index">
@@ -263,11 +265,10 @@ const BUTTON =
       <button
         type="button"
         :class="BUTTON"
-        aria-label="Réinitialiser l’affichage"
+        :aria-label="$t('panel.reset.title')"
         v-tooltip:right="{
-          title: 'Réinitialiser l’affichage',
-          description:
-            'Volets, navigateur, grilles et Pivoteur de cet éditeur reviennent à leur état par défaut',
+          title: $t('panel.reset.title'),
+          description: $t('panel.reset.description'),
           shortcut: chordLabel(RESET_KEY),
         }"
         @click="reset"
@@ -277,11 +278,10 @@ const BUTTON =
       <button
         type="button"
         :class="BUTTON"
-        aria-label="Répartir les volets"
+        :aria-label="$t('panel.distribute.title')"
         v-tooltip:right="{
-          title: 'Répartir les volets',
-          description:
-            'Hauteurs égales pour les volets ouverts, taille par défaut pour les côtés et la console',
+          title: $t('panel.distribute.title'),
+          description: $t('panel.distribute.description'),
           shortcut: chordLabel(DISTRIBUTE_KEY),
         }"
         @click="distribute"
