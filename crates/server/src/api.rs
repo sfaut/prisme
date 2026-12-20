@@ -954,6 +954,53 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn answers_the_state_of_the_updates_before_any_check() {
+        let (status, body) = send(&test_app(), "GET", "/api/update", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["current"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(body["enabled"], true);
+        assert_eq!(body["checked_at"], 0);
+        assert_eq!(body["available"], serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_settings_of_the_update() {
+        let app = test_app();
+        let (_, body) = send(&app, "GET", "/api/update/settings", None).await;
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "check": true,
+                "mode": "offer",
+                "ignored_version": "",
+                "seen_version": ""
+            })
+        );
+        let changed = serde_json::json!({
+            "check": false,
+            "mode": "auto",
+            "ignored_version": "0.21.0",
+            "seen_version": "0.20.0"
+        });
+        let (status, _) = send(&app, "PUT", "/api/update/settings", Some(changed.clone())).await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, body) = send(&app, "GET", "/api/update/settings", None).await;
+        assert_eq!(body, changed);
+    }
+
+    #[tokio::test]
+    async fn refuses_an_ignored_version_that_is_no_version() {
+        let refused = serde_json::json!({
+            "check": true,
+            "mode": "offer",
+            "ignored_version": "latest",
+            "seen_version": ""
+        });
+        let (status, _) = send(&test_app(), "PUT", "/api/update/settings", Some(refused)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
     async fn unknown_api_path_is_not_found() {
         // The fallback to the interface's files does not hide a missing route.
         let (status, _) = send(&test_app(), "GET", "/api/absent", None).await;

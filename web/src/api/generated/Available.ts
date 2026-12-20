@@ -21,4 +21,8 @@ export type Available = {
    * file of the digests that checks it.
    */
   installable: boolean;
+  /**
+   * Has the user chosen to ignore this version?
+   */
+  ignored: boolean;
 };

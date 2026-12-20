@@ -8,6 +8,7 @@
 //! reported, never raised: the update is never needed to work.
 
 mod github;
+mod settings;
 mod version;
 
 use std::sync::Mutex;
@@ -21,7 +22,11 @@ use serde::Serialize;
 use ts_rs::TS;
 
 use crate::api::AppState;
+use crate::api_error::ApiError;
+use crate::auth::CurrentUser;
 use github::Release;
+pub(crate) use settings::UpdateSettingsError;
+use settings::{UpdateSettings, load as load_settings, update as save_settings};
 use version::Version;
 
 /// Result of the last check.
@@ -133,6 +138,16 @@ pub(crate) struct UpdateInfo {
     pub available: Option<Available>,
 }
 
+impl UpdateInfo {
+    /// The state for a user: the version they ignore is marked as such.
+    fn for_user(mut self, settings: &UpdateSettings) -> Self {
+        if let Some(available) = &mut self.available {
+            available.ignored = available.version == settings.ignored_version;
+        }
+        self
+    }
+}
+
 /// A newer version of Prisme.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[ts(export)]
@@ -146,6 +161,8 @@ pub(crate) struct Available {
     /// Can Prisme install it? It needs the executable of this platform and the
     /// file of the digests that checks it.
     pub installable: bool,
+    /// Has the user chosen to ignore this version?
+    pub ignored: bool,
 }
 
 impl Available {
@@ -157,6 +174,7 @@ impl Available {
             published_at: release.published_at.clone(),
             size: executable.map_or(0, |asset| asset.size),
             installable: executable.is_some() && release.checksums().is_some(),
+            ignored: false,
         }
     }
 }
@@ -166,17 +184,60 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/update", get(get_update))
         .route("/api/update/check", post(check_update))
+        .route("/api/update/settings", get(get_settings).put(put_settings))
 }
 
 /// `GET /api/update`: state of the updates, from the last check.
-async fn get_update(State(state): State<AppState>) -> Json<UpdateInfo> {
-    Json(state.updates.info())
+async fn get_update(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<UpdateInfo>, ApiError> {
+    let settings = state
+        .with_db(move |db, _| load_settings(db, user.id))
+        .await?;
+    Ok(Json(state.updates.info().for_user(&settings)))
 }
 
 /// `POST /api/update/check`: checks for a newer version now, returns the state.
-async fn check_update(State(state): State<AppState>) -> Json<UpdateInfo> {
+async fn check_update(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<UpdateInfo>, ApiError> {
     state.updates.check().await;
-    Json(state.updates.info())
+    get_update(State(state), user).await
+}
+
+/// `GET /api/update/settings`: settings of the update of the current user.
+async fn get_settings(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<UpdateSettings>, ApiError> {
+    let settings = state
+        .with_db(move |db, _| load_settings(db, user.id))
+        .await?;
+    Ok(Json(settings))
+}
+
+/// `PUT /api/update/settings`: saves the settings of the update of the
+/// current user, returns them. Turning the check on makes one now.
+async fn put_settings(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Json(settings): Json<UpdateSettings>,
+) -> Result<Json<UpdateSettings>, ApiError> {
+    let saved = settings.clone();
+    let before = state
+        .with_db(move |db, _| {
+            let before = load_settings(db, user.id)?;
+            save_settings(db, user.id, &settings)?;
+            Ok::<_, UpdateSettingsError>(before)
+        })
+        .await?;
+    if saved.check && !before.check {
+        let updates = state.updates.clone();
+        tokio::spawn(async move { updates.check().await });
+    }
+    Ok(Json(saved))
 }
 
 #[cfg(test)]
