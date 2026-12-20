@@ -467,6 +467,8 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       )
     case 'invalid_time_zone':
       return plain(`« ${detail.value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).`)
+    case 'invalid_language':
+      return plain(`« ${detail.value} » n’est pas un code de langue (fr, en…).`)
     case 'relative_folder':
       return plain(`Le dossier autorisé « ${detail.folder} » doit être un chemin absolu.`)
     case 'duplicate_folder':

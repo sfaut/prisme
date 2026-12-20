@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { FALLBACK_LANGUAGE, LANGUAGES, resolveLanguage } from '../languages'
+import { FALLBACK_LANGUAGE, FLAGS, LANGUAGES, resolveLanguage } from '../languages'
 import { languageFolders, readMeta } from './localeFiles'
 
 const SUPPORTED = ['de', 'en', 'es', 'fr', 'it']
@@ -32,13 +32,16 @@ describe('the languages of Prisme', () => {
     expect(LANGUAGES.every((language) => language.status === 'complete')).toBe(true)
   })
 
-  it('have a meta.json that names their folder, their country and their direction', () => {
+  it('have a flag', () => {
+    expect(LANGUAGES.filter((language) => !FLAGS[language.code])).toEqual([])
+  })
+
+  it('have a meta.json that names their folder and their direction', () => {
     const faulty = languageFolders().filter((code) => {
       const meta = readMeta(code)
       return !(
         meta.code === code &&
         meta.name.length > 0 &&
-        /^[A-Z]{2}$/.test(meta.country) &&
         ['ltr', 'rtl'].includes(meta.direction) &&
         ['complete', 'partial'].includes(meta.status)
       )

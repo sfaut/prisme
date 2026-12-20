@@ -1,0 +1,5 @@
+preferences:
+  language:
+    label: 'Interface language'
+    description: 'Automatic: the language of the browser when Prisme has it, English otherwise.'
+    automatic: 'Automatic'

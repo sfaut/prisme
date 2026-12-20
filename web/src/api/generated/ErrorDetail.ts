@@ -162,6 +162,13 @@ export type ErrorDetail =
     value: string;
   }
   | {
+    "code": "invalid_language";
+    /**
+     * Language refused.
+     */
+    value: string;
+  }
+  | {
     "code": "invalid_tls_authority";
     /**
      * Why it cannot be read, in English.

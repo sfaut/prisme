@@ -1324,6 +1324,7 @@ mod tests {
         assert_eq!(settings["concat_max_bytes"], 1000);
         assert_eq!(settings["pivot_refresh_ms"], 1000);
         assert_eq!(settings["remote_max_mebibytes"], 1024);
+        assert_eq!(settings["language"], "");
 
         let update = |row_limit: u32, history_retention_days: u16| {
             json!({
@@ -1345,6 +1346,7 @@ mod tests {
                 "remote_cache_days": 30,
                 "time_zone": "Europe/Paris",
                 "zoned_text": "utc",
+                "language": "es",
             })
         };
         let (status, settings) = send(&app, "PUT", "/api/settings", Some(update(10000, 90))).await;
@@ -1353,6 +1355,7 @@ mod tests {
         assert_eq!(settings["read_only_session"], false);
         assert_eq!(settings["time_zone"], "Europe/Paris");
         assert_eq!(settings["zoned_text"], "utc");
+        assert_eq!(settings["language"], "es");
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         // In the order of the kinds, the others switched off.
         assert_eq!(
@@ -1383,6 +1386,10 @@ mod tests {
         let mut short = update(1000, 90);
         short["concat_max_bytes"] = json!(99);
         let (status, _) = send(&app, "PUT", "/api/settings", Some(short)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        let mut foreign = update(1000, 90);
+        foreign["language"] = json!("fr-CA");
+        let (status, _) = send(&app, "PUT", "/api/settings", Some(foreign)).await;
         assert_eq!(status, StatusCode::BAD_REQUEST);
         let mut fast = update(1000, 90);
         fast["pivot_refresh_ms"] = json!(199);

@@ -30,6 +30,7 @@ const SAVED: Settings = {
   remote_cache_days: 30,
   time_zone: '',
   zoned_text: 'session',
+  language: '',
 }
 
 const settingsApi = vi.hoisted(() => ({
@@ -141,6 +142,50 @@ describe('database name required', () => {
     expect(settingsApi.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ qualified_names: ['truncate_table', 'drop_view'] }),
     )
+  })
+})
+
+describe('language', () => {
+  /**
+   * Text of the language select, once the language of the window (loaded on demand) is shown.
+   *
+   * @param expected Text expected.
+   */
+  async function selectShows(expected: string): Promise<HTMLElement> {
+    const select = find<HTMLElement>('#preferences-language')
+    await vi.waitFor(() => expect(select.textContent?.trim()).toBe(expected))
+    return select
+  }
+
+  beforeEach(() => {
+    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR'])
+  })
+
+  it('shows the automatic choice by default, then saves it as no language', async () => {
+    await openWindow()
+    await selectShows('Automatique')
+
+    await submit()
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ language: '' }),
+    )
+  })
+
+  it('shows the saved language with its name and its flag, and saves its code', async () => {
+    await openWindow({ ...SAVED, language: 'de' })
+    const select = await selectShows('Deutsch')
+    expect(select.querySelector('img')?.getAttribute('src')).toContain('svg')
+
+    await submit()
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ language: 'de' }),
+    )
+  })
+
+  it('shows the automatic choice for a language that Prisme does not have', async () => {
+    await openWindow({ ...SAVED, language: 'xx' })
+    const select = await selectShows('Automatique')
+    expect(select.querySelector('img')).toBeNull()
   })
 })
 

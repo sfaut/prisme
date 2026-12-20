@@ -16,6 +16,17 @@
  * draws the margins of its virtual scrolling only.
  */
 
+import { config } from '@vue/test-utils'
+
+import { i18n, setLanguage } from '@/i18n'
+
+// The texts of the interface that are translated show in French, as the tests expect them: the
+// language of jsdom's browser is English. The tests run in Node (no page) have nothing to show.
+if (typeof document !== 'undefined') {
+  config.global.plugins = [i18n]
+  await setLanguage('fr')
+}
+
 if (typeof Range !== 'undefined') {
   Range.prototype.getClientRects ??= function (): DOMRectList {
     const rects: DOMRect[] = []

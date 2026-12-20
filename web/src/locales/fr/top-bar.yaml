@@ -1,0 +1,5 @@
+preferences:
+  language:
+    label: 'Langue de l’interface'
+    description: 'Automatique : la langue du navigateur si Prisme la propose, l’anglais sinon.'
+    automatic: 'Automatique'

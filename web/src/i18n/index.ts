@@ -14,7 +14,7 @@ import { createI18n } from 'vue-i18n'
 
 import { FALLBACK_LANGUAGE, LANGUAGES, resolveLanguage } from './languages'
 
-export { FALLBACK_LANGUAGE, LANGUAGES, resolveLanguage } from './languages'
+export { FALLBACK_LANGUAGE, FLAGS, LANGUAGES, resolveLanguage } from './languages'
 export type { LanguageMeta } from './languages'
 
 const areaModules = import.meta.glob<Record<string, unknown>>('../locales/*/*.yaml', {

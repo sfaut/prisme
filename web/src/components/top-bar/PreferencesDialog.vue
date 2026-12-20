@@ -37,12 +37,14 @@
 import { Code, Database, Globe, Grid2x2, Languages, ShieldCheck, SquareTerminal } from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { type Component, computed, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { errorMessage } from '@/api/errorMessage'
 import type { QualifiedKind } from '@/api/generated/QualifiedKind'
 import type { ZonedText } from '@/api/generated/ZonedText'
 import type { WriteKind } from '@/api/generated/WriteKind'
 import { WRITE_KIND_STATEMENTS } from '@/api/writeKinds'
+import { LANGUAGES } from '@/i18n'
 import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
 
 import PreferencesQualifiedNames from './PreferencesQualifiedNames.vue'
@@ -51,6 +53,7 @@ import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
 import { DEFAULT_REFRESH_MS } from '@/components/pivot/pivotClient'
 import { DEFAULT_CONCAT_MAX_BYTES } from '@/components/pivot/pivotEngine'
 import UiMessage from '@/components/ui/UiMessage.vue'
+import { flagIcon } from '@/components/ui/flagIcon'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
@@ -66,6 +69,7 @@ import { type Message } from '@/api/messages'
 const open = defineModel<boolean>('open', { required: true })
 
 const settings = useSettingsStore()
+const { t } = useI18n()
 
 /**
  * Sections of the window.
@@ -127,26 +131,32 @@ const SECTIONS: { value: Section; label: string; icon: Component; description: s
 const section = ref<Section>('language')
 
 /**
- * Language codes of the interface.
+ * Choice of the language that stands for the language of the browser: the select cannot take an
+ * empty value, the setting does (`language` is empty).
  */
-type Language = 'fr' | 'en' | 'es' | 'de' | 'it'
+const AUTOMATIC_LANGUAGE = 'automatic'
 
 /**
- * Language of the interface: French only for now. The other languages are
- * listed as planned, and cannot be chosen until they are translated.
+ * Language chosen: a code of `LANGUAGES`, or `AUTOMATIC_LANGUAGE`.
  */
-const language = ref<Language>('fr')
+const language = ref<string>(AUTOMATIC_LANGUAGE)
 
 /**
- * Choices of the language, the planned ones inactive.
+ * Choices of the language: the automatic one, then each language of Prisme by its name, with its
+ * flag.
  */
-const LANGUAGE_ITEMS: { label: string; value: Language; disabled?: boolean }[] = [
-  { label: 'Français', value: 'fr' },
-  { label: 'English', value: 'en', disabled: true },
-  { label: 'Español', value: 'es', disabled: true },
-  { label: 'Deutsch', value: 'de', disabled: true },
-  { label: 'Italiano', value: 'it', disabled: true },
-]
+const languageItems = computed(() => [
+  {
+    label: t('top-bar.preferences.language.automatic'),
+    value: AUTOMATIC_LANGUAGE,
+    icon: Languages,
+  },
+  ...LANGUAGES.map((item) => ({
+    label: item.name,
+    value: item.code,
+    icon: flagIcon(item.code),
+  })),
+])
 
 /**
  * Default row limit and retention of the console, in days.
@@ -342,6 +352,8 @@ watch(open, async (isOpen) => {
   form.remote_max_mebibytes = settings.settings?.remote_max_mebibytes ?? REMOTE.size.default
   form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
   form.time_zone = settings.settings?.time_zone ?? ''
+  const saved = settings.settings?.language ?? ''
+  language.value = LANGUAGES.some((item) => item.code === saved) ? saved : AUTOMATIC_LANGUAGE
   form.zoned_text = settings.settings?.zoned_text ?? 'session'
   saveSeconds.value = (settings.settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS) / 1000
   refreshSeconds.value = (settings.settings?.pivot_refresh_ms ?? DEFAULT_REFRESH_MS) / 1000
@@ -357,6 +369,7 @@ async function save(): Promise<void> {
     await settings.update({
       ...form,
       time_zone: form.time_zone.trim(),
+      language: language.value === AUTOMATIC_LANGUAGE ? '' : language.value,
       allowed_writes: [...form.allowed_writes],
       qualified_names: [...form.qualified_names],
       editor_save_ms: Math.round(saveSeconds.value * 1000),
@@ -407,15 +420,15 @@ async function save(): Promise<void> {
 
           <ui-setting-list v-if="item.value === 'language'">
             <ui-setting-row
-              label="Langue de l’interface"
-              description="Les autres langues arriveront avec la traduction de l’interface."
+              :label="t('top-bar.preferences.language.label')"
+              :description="t('top-bar.preferences.language.description')"
               for="preferences-language"
             >
               <ui-select
                 id="preferences-language"
                 v-model="language"
-                :items="LANGUAGE_ITEMS"
-                label="Langue de l’interface"
+                :items="languageItems"
+                :label="t('top-bar.preferences.language.label')"
                 class="w-53"
               />
             </ui-setting-row>

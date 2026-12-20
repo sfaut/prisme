@@ -98,4 +98,10 @@ export type Settings = {
    * zone of the session by default.
    */
   zoned_text: ZonedText;
+  /**
+   * Language of the interface, the code of one of its languages (`fr`);
+   * empty, the first language of the browser that Prisme has, English
+   * otherwise (default).
+   */
+  language: string;
 };
