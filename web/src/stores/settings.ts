@@ -12,7 +12,7 @@ import { computed, ref } from 'vue'
 import type { Settings } from '@/api/generated/Settings'
 import type { SettingsUpdate } from '@/api/generated/SettingsUpdate'
 import { getSettings, updateSettings } from '@/api/settings'
-import { setupLanguage } from '@/i18n'
+import { i18n, setupLanguage } from '@/i18n'
 
 /**
  * Delay between the last change of the text of an editor and its save, in
@@ -60,7 +60,7 @@ export const useSettingsStore = defineStore('settings', () => {
   async function update(change: Partial<SettingsUpdate>): Promise<void> {
     const current = settings.value
     if (current === null) {
-      throw new Error('Paramètres non chargés.')
+      throw new Error(i18n.global.t('app.settings_not_loaded'))
     }
     settings.value = await updateSettings({
       row_limit: current.row_limit,

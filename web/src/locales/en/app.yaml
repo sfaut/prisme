@@ -1,0 +1,31 @@
+ending:
+  disconnect:
+    title: 'Disconnect the session'
+    confirm: 'Disconnect and roll back'
+  close:
+    title: 'Close the editor'
+    confirm: 'Close and roll back'
+  change:
+    title: 'Change the source'
+    confirm: 'Change and roll back'
+  description: 'A transaction is open on the session.'
+  text: 'The session closes, which rolls the transaction back (ROLLBACK): its uncommitted changes are lost. To keep them, run COMMIT first.'
+  cancel: 'Cancel'
+resize:
+  navigator:
+    title: 'Resize the object navigator'
+    description: 'Drag; below its minimum width, it closes'
+  explorer:
+    title: 'Resize the data explorer'
+    description: 'Drag; below its minimum width, it closes'
+  console:
+    title: 'Resize the console'
+    description: 'Drag; below its minimum height, it closes'
+no_source: 'Ctrl+click (Cmd+click on macOS) a data source to choose it for this editor, or add a connection from the “New” menu'
+editor_save_failed: 'Failed to save the editor “{name}” in the local database.'
+export:
+  ready: 'Export ready: {name}, {rows}.'
+  download: 'Download'
+  download_alternative: 'Download from the export manager, at the top of the page'
+  failed: 'Export failed: {name}.'
+settings_not_loaded: 'Settings not loaded.'

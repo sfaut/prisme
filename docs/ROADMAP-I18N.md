@@ -61,6 +61,7 @@ Technical:
 - ✅ `components/top-bar`
 - ✅ `components/pivot`
 - ✅ `components/connections`
+- ✅ `App.vue` and the stores
 - ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components
