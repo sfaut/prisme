@@ -10,6 +10,7 @@
 mod activity;
 mod github;
 mod notes;
+mod platform;
 mod settings;
 mod version;
 
