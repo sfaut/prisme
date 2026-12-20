@@ -95,6 +95,17 @@ async fn main() -> anyhow::Result<()> {
 
     // At startup, nothing else runs: synchronous access to SQLite is safe here.
     let db_path = data_dir.join(store::FILE_NAME);
+    // After an update that went back, the database may be newer than this
+    // executable: the copy made before the update takes its place.
+    if let Ok(executable) = updater::executable() {
+        updater::clean_leftovers(&executable);
+    }
+    let updates_dir = data_dir.join(updater::FOLDER_NAME);
+    if updater::restore_if_newer(&db_path, &updates_dir)? == updater::Restoration::Restored {
+        tracing::warn!(
+            "the internal database came from a newer version of Prisme: the copy made before the update was restored"
+        );
+    }
     let first_launch = !db_path.exists();
     let db = store::open(&db_path)?;
     tracing::info!("internal database: {}", db_path.display());

@@ -44,7 +44,7 @@ Decided on 2026-12-20.
 - ✅ Copy of the internal database and of the executable before the installation.
 - ✅ Waiting for the end of the queries, transactions and exports; list and confirmation when the user installs.
 - ✅ Replacement of the executable and restart with the same arguments.
-- ⬜ Rollback; restoration of the database at the start when it is newer than the executable.
+- ✅ Rollback; restoration of the database at the start when it is newer than the executable.
 - ⬜ Test of a database of the oldest published version raised to the current schema.
 
 ### 4. Interface
