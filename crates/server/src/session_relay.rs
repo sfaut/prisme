@@ -243,7 +243,10 @@ impl Relay {
             for position in 0..received.chunks {
                 // The page counts the rows announced: a chunk that cannot be
                 // read fails the attachment, and the page reconnects.
-                let Ok(Some(rows)) = recorder.chunk(received.tab_id, position).await else {
+                let Ok(Some(rows)) = recorder
+                    .chunk(received.tab_id, received.run, position)
+                    .await
+                else {
                     let tab = received.tab_id;
                     return Err(axum::Error::new(format!(
                         "chunk {position} of tab {tab} unreadable"

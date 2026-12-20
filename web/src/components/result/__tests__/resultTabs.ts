@@ -48,6 +48,7 @@ export function finishedTab(columns: string[], rows: string[][] = []): QueryTab 
         bytes: 120,
       },
       chunks: rows.length === 0 ? 0 : 1,
+      refresh_refusal: null,
     },
     rows,
   )

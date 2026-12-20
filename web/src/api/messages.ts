@@ -546,6 +546,8 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       return plain(
         'Transactions distribuées non prises en charge par Prisme (XA START, XA PREPARE, XA COMMIT… ; PREPARE TRANSACTION, COMMIT PREPARED…).',
       )
+    case 'refresh_refused':
+      return plain('Rafraîchissement refusé : cette requête ne se réexécute que depuis l’éditeur.')
     case 'unparsed_query_refused':
       return plain(
         'Requête refusée : Prisme ne sait pas l’analyser, il ne peut donc pas vérifier qu’elle est une lecture.',

@@ -1,5 +1,5 @@
 //! Configuration of the Pivoteur of a result tab, saved with the tab: it
-//! survives a page reload and a new run of the queries.
+//! survives a page reload, a refresh and a new run of the queries.
 //!
 //! The page makes the configuration, computes its table and fits it to the
 //! columns of a new result (`web/src/components/pivot/pivotConfig.ts`). The server

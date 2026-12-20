@@ -137,6 +137,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0065_result_chunks_single_run.sql"
         )),
+        M::up(include_str!("../migrations/0066_result_chunks_runs.sql")),
     ])
 });
 
@@ -508,31 +509,37 @@ mod tests {
 
         prepare(&mut connection).unwrap();
         let mut statement = connection
-            .prepare("SELECT position, rows FROM result_chunks WHERE tab_id = ?1 ORDER BY position")
+            .prepare(
+                "SELECT run, position, rows FROM result_chunks WHERE tab_id = ?1 ORDER BY position",
+            )
             .unwrap();
-        let chunks: Vec<(i64, String)> = statement
-            .query_map(params![tab], |row| Ok((row.get(0)?, row.get(1)?)))
+        let chunks: Vec<(i64, i64, String)> = statement
+            .query_map(params![tab], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(
             chunks
                 .iter()
-                .map(|(position, _)| *position)
+                .map(|(run, position, _)| (*run, *position))
                 .collect::<Vec<_>>(),
-            [0, 1, 2]
+            [(0, 0), (0, 1), (0, 2)]
         );
         let read: Vec<Vec<Option<String>>> = chunks
             .iter()
-            .flat_map(|(_, text)| serde_json::from_str::<Vec<Vec<Option<String>>>>(text).unwrap())
+            .flat_map(|(_, _, text)| {
+                serde_json::from_str::<Vec<Vec<Option<String>>>>(text).unwrap()
+            })
             .collect();
         assert_eq!(read, rows);
     }
 
     #[test]
-    fn keeps_the_chunks_of_the_saved_run_only() {
-        // Schema before the runs of the chunks went (migration 0065): tab 1
-        // saved its run 1, a refresh of run 2 never ended.
+    fn keeps_the_saved_run_through_its_single_run_and_back() {
+        // Schema before the runs of the chunks went (migration 0065) and came
+        // back (0066): tab 1 saved its run 1, a refresh of run 2 never ended.
         let mut connection = at_version(64);
         let user = ensure_user(&connection, "owner@example.com").unwrap();
         connection
@@ -559,17 +566,29 @@ mod tests {
         }
 
         prepare(&mut connection).unwrap();
-        let mut statement = connection
-            .prepare("SELECT position, rows FROM result_chunks WHERE tab_id = ?1 ORDER BY position")
+        let run: i64 = connection
+            .query_row(
+                "SELECT run FROM result_tabs WHERE id = ?1",
+                params![tab],
+                |row| row.get(0),
+            )
             .unwrap();
-        let chunks: Vec<(i64, String)> = statement
-            .query_map(params![tab], |row| Ok((row.get(0)?, row.get(1)?)))
+        assert_eq!(run, 0);
+        let mut statement = connection
+            .prepare(
+                "SELECT run, position, rows FROM result_chunks WHERE tab_id = ?1 ORDER BY position",
+            )
+            .unwrap();
+        let chunks: Vec<(i64, i64, String)> = statement
+            .query_map(params![tab], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            })
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(
             chunks,
-            [(0, "saved 0".to_string()), (1, "saved 1".to_string())]
+            [(0, 0, "saved 0".to_string()), (0, 1, "saved 1".to_string())]
         );
     }
 

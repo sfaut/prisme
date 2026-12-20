@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
 
 import { NO_PIVOT, initialState, schemaChangeSettled } from '../querySession/state'
-import { applyMessage, removeTab, startBatch } from '../querySession/reducer'
+import { applyMessage, startRefresh, removeTab, startBatch } from '../querySession/reducer'
 import { awaitingTab, nextReading, savedTab } from '../querySession/saved'
 import {
   batchProgress,
@@ -10,6 +10,7 @@ import {
   executionDuration,
   failed as hasFailed,
   stoppable,
+  refreshState,
   runningStage,
   tabFraction,
   tabProgress,
@@ -36,7 +37,7 @@ import type { OutcomeCounts } from '../generated/OutcomeCounts'
 import type { ServerMessage } from '../generated/ServerMessage'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { TabPivot } from '../generated/TabPivot'
-import { plain } from '../messages'
+import { describe as describeError, plain } from '../messages'
 import { MYSQL_CAPABILITIES } from './capabilities'
 
 /**
@@ -177,7 +178,15 @@ describe('applyMessage', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 11, ordinal: 1, sql: 'CALL report()', start: 0, end: 13 },
+        {
+          query: 0,
+          tab: 11,
+          ordinal: 1,
+          sql: 'CALL report()',
+          start: 0,
+          end: 13,
+          refresh_refusal: 'write',
+        },
         { query: 1, tab: 12, ordinal: 2, sql: 'SELECT 1', start: 15, end: 23 },
       ],
     })
@@ -194,6 +203,8 @@ describe('applyMessage', () => {
       [12, 1, 2, 'SELECT 1', 15, state.batch],
       [13, 2, 3, 'CALL report()', 0, state.batch],
     ])
+    // The tab of a further result refuses the refresh as its statement does.
+    expect(state.tabs.map((tab) => tab.refreshRefusal)).toEqual(['write', null, 'write'])
   })
 
   it('follows the current namespace at the end of each query', () => {
@@ -634,6 +645,7 @@ describe('stop of a query', () => {
           bytes: 0,
         },
         chunks: 0,
+        refresh_refusal: null,
       },
       [],
     )
@@ -952,6 +964,7 @@ describe('savedTab', () => {
           bytes: 120,
         },
         chunks: 1,
+        refresh_refusal: null,
       },
       [['1'], ['2']],
     )
@@ -994,6 +1007,7 @@ describe('resume', () => {
             bytes: 0,
           },
           chunks: 0,
+          refresh_refusal: null,
         },
         [],
       ),
@@ -1037,6 +1051,8 @@ describe('resume', () => {
             resumed_rows: 1,
             started_us_ago: 5_000_000,
             columns_us_ago: 3_000_000,
+            refresh: false,
+            refresh_refusal: null,
           },
           {
             query: 1,
@@ -1047,6 +1063,8 @@ describe('resume', () => {
             resumed_rows: 0,
             started_us_ago: null,
             columns_us_ago: null,
+            refresh: false,
+            refresh_refusal: null,
           },
         ],
       },
@@ -1109,6 +1127,8 @@ describe('resume', () => {
           resumed_rows: 3,
           started_us_ago: null,
           columns_us_ago: null,
+          refresh: false,
+          refresh_refusal: null,
         },
       ],
     })
@@ -1124,6 +1144,24 @@ describe('resume', () => {
 })
 
 /**
+ * Columns message of the query number `query`, executed at `executedAt`.
+ */
+function columns(query: number, executedAt: number): ServerMessage {
+  return {
+    type: 'columns',
+    query,
+    columns: ['x'],
+    right_aligned: [true],
+    types: [],
+    sql: 'SELECT x FROM t',
+    limit: 'added',
+    expected_rows: null,
+    execution_us: 0,
+    executed_at: executedAt,
+  }
+}
+
+/**
  * Done message of the query number `query`.
  */
 function done(query: number): ServerMessage {
@@ -1137,6 +1175,29 @@ function done(query: number): ServerMessage {
     elapsed_ms: 1,
     namespace: [],
   }
+}
+
+/**
+ * Ready session with two ended tabs, ids 7 and 8: its second query's tab,
+ * with a row executed at 1000.
+ */
+function stateWithResult() {
+  const state = readyState()
+  startBatch(state)
+  applyMessage(state, {
+    type: 'batch',
+    queries: [
+      { query: 0, tab: 7, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 },
+      { query: 1, tab: 8, ordinal: 2, sql: 'SELECT x FROM t', start: 9, end: 24 },
+    ],
+  })
+  for (const query of [0, 1]) {
+    applyMessage(state, columns(query, 1000))
+    applyMessage(state, { type: 'rows', query, rows: [['old']] })
+    applyMessage(state, done(query))
+  }
+  applyMessage(state, { type: 'batch_done' })
+  return { state, tab: state.tabs[1]! }
 }
 
 describe('numbers of the tabs', () => {
@@ -1170,6 +1231,8 @@ describe('numbers of the tabs', () => {
           resumed_rows: 0,
           started_us_ago: null,
           columns_us_ago: null,
+          refresh: false,
+          refresh_refusal: null,
         },
       ],
     })
@@ -1178,6 +1241,128 @@ describe('numbers of the tabs', () => {
 
   it('numbers a saved tab with its saved number', () => {
     expect(savedTab({ ...saved(3, 0, 0), query: 0, ordinal: 12 }, []).number).toBe(12)
+  })
+})
+
+describe('refresh', () => {
+  it('refuses the refresh of a query that only runs again from the editor', () => {
+    const { state, tab } = stateWithResult()
+    tab.refreshRefusal = 'block'
+    expect(refreshState(state, tab)).toBe('refused')
+  })
+
+  it('runs the query again in its tab, the other tabs and its number kept', () => {
+    const { state, tab } = stateWithResult()
+    expect(refreshState(state, tab)).toBe('idle')
+
+    startRefresh(state, tab)
+    expect(state.status).toBe('running')
+    expect(refreshState(state, tab)).toBe('running')
+    expect(refreshState(state, state.tabs[0]!)).toBe('idle')
+    // The previous result stays until the new columns arrive.
+    expect(tab.result).toBeNull()
+    expect(tab.previous?.result?.rows).toEqual([['old']])
+
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 8, ordinal: 0, sql: 'SELECT x FROM t', start: 0, end: 15 }],
+    })
+    expect(state.tabs.map((item) => item.id)).toEqual([7, 8])
+    applyMessage(state, columns(0, 2000))
+    applyMessage(state, { type: 'rows', query: 0, rows: [['new']] })
+    applyMessage(state, done(0))
+    applyMessage(state, { type: 'batch_done' })
+
+    expect(tab.result?.rows).toEqual([['new']])
+    expect(tab.result?.executedAt).toBe(2000)
+    expect([tab.previous, tab.number]).toEqual([null, 2])
+    expect(refreshState(state, tab)).toBe('idle')
+  })
+
+  it('gives the tab back as it was when stopped, with the error when it fails', () => {
+    const { state, tab } = stateWithResult()
+    const before = { ...tab }
+
+    startRefresh(state, tab)
+    applyMessage(state, columns(0, 2000))
+    applyMessage(state, { type: 'rows', query: 0, rows: [['new']] })
+    tab.previous!.stopped = true
+    applyMessage(state, failed(0, { code: 'query_interrupted' }))
+    expect(tab.result?.rows).toEqual([['old']])
+    expect([tab.error, tab.done, tab.previous]).toEqual([null, true, null])
+    expect({ ...tab, batch: before.batch, query: before.query }).toEqual(before)
+    applyMessage(state, { type: 'batch_done' })
+
+    startRefresh(state, tab)
+    applyMessage(state, failed(0, LOST))
+    expect(tab.result?.rows).toEqual([['old']])
+    expect([tab.error, tab.previous]).toEqual([describeError(LOST), null])
+    applyMessage(state, { type: 'batch_done' })
+    expect(refreshState(state, tab)).toBe('idle')
+  })
+
+  it('waits in the queue during a batch, and is not offered for a running query', () => {
+    const { state, tab } = stateWithResult()
+    state.refreshQueue.push(tab.id)
+    expect(refreshState(state, tab)).toBe('queued')
+    removeTab(state, tab.id)
+    expect(state.refreshQueue).toEqual([])
+
+    startBatch(state)
+    applyMessage(state, {
+      type: 'batch',
+      queries: [{ query: 0, tab: 9, ordinal: 1, sql: 'SELECT 1', start: 0, end: 8 }],
+    })
+    const running = state.tabs[0]!
+    expect(refreshState(state, running)).toBe('unavailable')
+    applyMessage(state, done(0))
+    expect(refreshState(state, running)).toBe('idle')
+    // A closed session opens again for the refresh.
+    state.status = 'closed'
+    expect(refreshState(state, running)).toBe('idle')
+    state.status = 'connecting'
+    expect(refreshState(state, running)).toBe('unavailable')
+  })
+
+  it('keeps the previous result of a refresh resumed after a reconnection', () => {
+    const { state, tab } = stateWithResult()
+    const running = {
+      started: true,
+      done: false,
+      error: null,
+      error_detail: null,
+      columns: null,
+      row_count: 0,
+      truncated: false,
+      verb: 'other' as const,
+      outcome: reported(0),
+      transfer_us: 0,
+      bytes: 0,
+    }
+    applyMessage(state, {
+      type: 'resume',
+      running: true,
+      queries: [
+        {
+          query: 0,
+          tab: 8,
+          ordinal: 1,
+          sql: 'SELECT x FROM t',
+          result: running,
+          resumed_rows: 0,
+          started_us_ago: 1000,
+          columns_us_ago: null,
+          refresh: true,
+          refresh_refusal: null,
+        },
+      ],
+    })
+    const resumed = state.tabs[1]!
+    expect([resumed.id, resumed.number, resumed.result]).toEqual([8, 2, null])
+    expect(resumed.previous?.result?.rows).toEqual(tab.result?.rows)
+
+    applyMessage(state, failed(0, { code: 'query_interrupted' }))
+    expect(resumed.result?.rows).toEqual([['old']])
   })
 })
 
@@ -1249,6 +1434,7 @@ function saved(id: number, rows: number, chunks: number): ResultTab {
       bytes: 90,
     },
     chunks,
+    refresh_refusal: null,
   }
 }
 
@@ -1315,6 +1501,8 @@ describe('saved tabs read in the background', () => {
           resumed_rows: 3,
           started_us_ago: null,
           columns_us_ago: null,
+          refresh: false,
+          refresh_refusal: null,
         },
       ],
     })
