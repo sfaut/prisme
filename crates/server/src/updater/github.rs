@@ -158,7 +158,7 @@ pub(crate) fn parse_releases(body: &[u8]) -> Result<Vec<Release>, GithubError> {
             })
         })
         .collect();
-    releases.sort_by(|left, right| right.version.cmp(&left.version));
+    releases.sort_by_key(|release| std::cmp::Reverse(release.version));
     Ok(releases)
 }
 
