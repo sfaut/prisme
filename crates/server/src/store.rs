@@ -178,6 +178,17 @@ fn prepare(connection: &mut Connection) -> Result<(), StoreError> {
     Ok(())
 }
 
+/// Was the database `connection` written by a version of Prisme newer than
+/// this one: its schema is beyond the last migration this executable knows?
+/// Such a database is not opened (`open` fails): the update restores its copy
+/// (`updater/recovery.rs`).
+pub(crate) fn is_newer_than_known(connection: &Connection) -> Result<bool, StoreError> {
+    Ok(matches!(
+        MIGRATIONS.current_version(connection)?,
+        rusqlite_migration::SchemaVersion::Outside(_)
+    ))
+}
+
 /// Creates the user `email` if it does not exist yet, and returns its id.
 pub(crate) fn ensure_user(connection: &Connection, email: &str) -> Result<i64, StoreError> {
     connection.execute(

@@ -9,6 +9,7 @@
 
 mod activity;
 mod download;
+mod files;
 mod github;
 mod notes;
 mod platform;
