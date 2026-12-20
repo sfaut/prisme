@@ -23,6 +23,7 @@
 import type { ColumnInfo } from '@/api/generated/ColumnInfo'
 import type { FileFormat } from '@/api/generated/FileFormat'
 import type { FolderEntry } from '@/api/generated/FolderEntry'
+import { i18n } from '@/i18n'
 import { formatBytes } from '@/utils/format'
 import type { ConnectionFiles } from '@/stores/folderFiles'
 
@@ -31,12 +32,16 @@ import { type NavigatorNode, type Place, columnDetails, loadingNode } from './na
 /**
  * Tooltip of the folder **Fichiers** of a connection that lists no folder.
  */
-const FORBIDDEN = {
+const t = i18n.global.t
+
+/**
+ * Marker of the folder **Fichiers** of a connection that lists no folder.
+ */
+const forbidden = () => ({
   kind: 'forbidden' as const,
-  title: 'Dossiers autorisés désactivés',
-  description:
-    'Les requêtes atteignent tous les fichiers : activez « Dossiers autorisés » dans la connexion pour lister ici ses dossiers',
-}
+  title: t('navigator.forbidden.title'),
+  description: t('navigator.forbidden.description'),
+})
 
 /**
  * Folder or file whose line opens, read back from its key.
@@ -84,18 +89,18 @@ export function filesFolder(
 ): NavigatorNode {
   const place: Place = { connectionId, namespace: [] }
   const key = `folder:files:${connectionId}/`
-  const node = { key, label: 'Fichiers', entry: 'folder' as const, ...place }
+  const node = { key, label: t('navigator.folder.files'), entry: 'folder' as const, ...place }
   const root = files?.root ?? null
   if (root === null) {
     return { ...node, isLeaf: false, children: [loadingNode(key, place)] }
   }
   if (root.folders === null) {
-    return { ...node, isLeaf: true, marker: FORBIDDEN }
+    return { ...node, isLeaf: true, marker: forbidden() }
   }
   const missing = new Map(root.missing_extensions.map((item) => [item.format, item.extension]))
   return {
     ...node,
-    label: `Fichiers (${root.folders.length})`,
+    label: `${t('navigator.folder.files')} (${root.folders.length})`,
     isLeaf: root.folders.length === 0,
     children: root.folders.map((path) => dirNode(place, path, path, files!, missing)),
   }
@@ -166,8 +171,8 @@ function entryNode(
   if (missingExtension !== null) {
     node.marker = {
       kind: 'missing',
-      title: `Extension ${missingExtension} non chargée`,
-      description: `Activez le switch Extensions : Prisme l’installe et la charge à l’ouverture de la connexion`,
+      title: t('navigator.missing.title', { extension: missingExtension }),
+      description: t('navigator.missing.description'),
     }
   }
   if (entry.format !== 'database') {
