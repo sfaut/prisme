@@ -23,6 +23,9 @@ import type { PivotFilter } from '@/api/generated/PivotFilter'
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { PivotTest } from '@/api/generated/PivotTest'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 
 /**
  * Expression of a measure: `SUM(montant)`, `COUNT(DISTINCT ville)`, `MIN(ville)`, `COUNT(*)`, and
@@ -131,27 +134,31 @@ const PERIOD_FAMILIES: Record<Exclude<DatePrecision, 'none'>, TypeFamily> = {
  */
 export const INSTANT_FORMS: Record<
   'hour' | 'minute' | 'second' | 'millisecond' | 'microsecond',
-  { time: RegExp; unit: string; example: string }
+  { time: RegExp; refusal: (example: string) => string; example: string }
 > = {
-  hour: { time: /^([01]\d|2[0-3]):00:00$/, unit: 'à l’heure', example: '2026-01-15 10:00:00' },
+  hour: {
+    time: /^([01]\d|2[0-3]):00:00$/,
+    refusal: (example) => t('pivot.form.hour', { example }),
+    example: '2026-01-15 10:00:00',
+  },
   minute: {
     time: /^([01]\d|2[0-3]):[0-5]\d:00$/,
-    unit: 'à la minute',
+    refusal: (example) => t('pivot.form.minute', { example }),
     example: '2026-01-15 10:30:00',
   },
   second: {
     time: /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/,
-    unit: 'à la seconde',
+    refusal: (example) => t('pivot.form.second', { example }),
     example: '2026-01-15 10:30:15',
   },
   millisecond: {
     time: /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}$/,
-    unit: 'à la milliseconde',
+    refusal: (example) => t('pivot.form.millisecond', { example }),
     example: '2026-01-15 10:30:15.123',
   },
   microsecond: {
     time: /^([01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{6}$/,
-    unit: 'à la microseconde',
+    refusal: (example) => t('pivot.form.microsecond', { example }),
     example: '2026-01-15 10:30:15.123456',
   },
 }
@@ -209,12 +216,12 @@ export function measureFamily(
  * Label of a precision of the time in the name of an element: its unit, by its SI symbol. The
  * menus write its whole form, `Horodatage (hh:mm:ss.µs)`.
  */
-const TIME_UNIT_LABELS: Partial<Record<DatePrecision, string>> = {
-  hour: 'Horodatage (h)',
-  minute: 'Horodatage (min)',
-  second: 'Horodatage (s)',
-  millisecond: 'Horodatage (ms)',
-  microsecond: 'Horodatage (µs)',
+const TIME_UNIT_LABELS: Partial<Record<DatePrecision, () => string>> = {
+  hour: () => t('pivot.precision.short.hour'),
+  minute: () => t('pivot.precision.short.minute'),
+  second: () => t('pivot.precision.short.second'),
+  millisecond: () => t('pivot.precision.short.millisecond'),
+  microsecond: () => t('pivot.precision.short.microsecond'),
 }
 
 /**
@@ -228,7 +235,7 @@ function withPrecisionLabel(name: string, precision: DatePrecision): string {
     return name
   }
   const label =
-    TIME_UNIT_LABELS[precision] ??
+    TIME_UNIT_LABELS[precision]?.() ??
     precisionChoices('datetime').find((item) => item.precision === precision)?.label
   return `${name} (${label})`
 }
@@ -301,9 +308,9 @@ function filterExpression(filter: PivotFilter, names: string[], types: ColumnTyp
  * What the expression of a measure shown as a share ends with, after its total: `SUM(montant)
  * (% ligne)`.
  */
-export const SHARE_LABELS: Record<PivotShare['of'], string> = {
-  row: '% ligne',
-  column: '% colonne',
+export const SHARE_LABELS: Record<PivotShare['of'], () => string> = {
+  row: () => t('pivot.share.row'),
+  column: () => t('pivot.share.column'),
 }
 
 /**
@@ -329,7 +336,7 @@ export function elementExpression(
     }
     const share = shareOf(measure)
     const expression = measureExpression(measure, names)
-    return share === undefined ? expression : `${expression} (${SHARE_LABELS[share.of]})`
+    return share === undefined ? expression : `${expression} (${SHARE_LABELS[share.of]()})`
   }
   if (place.zone === 'filters') {
     const filter = config.filters[place.index]

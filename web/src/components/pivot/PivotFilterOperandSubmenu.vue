@@ -8,6 +8,7 @@
 -->
 <script setup lang="ts">
 import { computed, reactive, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 
@@ -25,6 +26,8 @@ const VALUE_FIELDS = ['operand', 'upper'] as const
  * Field of a value of a test.
  */
 type ValueField = (typeof VALUE_FIELDS)[number]
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -50,10 +53,10 @@ const emit = defineEmits<{
 const fields = computed<{ name: ValueField; label: string }[]>(() =>
   operandCount(props.filter.condition) === 2
     ? [
-        { name: 'operand', label: 'De' },
-        { name: 'upper', label: 'À' },
+        { name: 'operand', label: t('pivot.operand.from') },
+        { name: 'upper', label: t('pivot.operand.to') },
       ]
-    : [{ name: 'operand', label: 'Valeur' }],
+    : [{ name: 'operand', label: t('pivot.operand.one') }],
 )
 
 /**

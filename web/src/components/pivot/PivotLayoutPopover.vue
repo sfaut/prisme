@@ -12,6 +12,7 @@
 import { ListIndentIncrease, ListTree, SlidersHorizontal, Table2 } from '@lucide/vue'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { PivotForm } from '@/api/generated/PivotForm'
 import { cssPixels } from '@/utils/cssLength'
@@ -39,22 +40,24 @@ import { vTooltip } from '@/components/ui/tooltip'
  */
 const OFFSET = cssPixels('--popup-offset', 4)
 
+const { t } = useI18n()
+
 /**
  * Forms of the lines, with their icon.
  */
-const FORMS = [
-  { value: 'compact' as const, label: 'Compact', icon: ListTree },
-  { value: 'outline' as const, label: 'Plan', icon: ListIndentIncrease },
-  { value: 'tabular' as const, label: 'Tabulaire', icon: Table2 },
-]
+const FORMS = computed(() => [
+  { value: 'compact' as const, label: t('pivot.layout.compact'), icon: ListTree },
+  { value: 'outline' as const, label: t('pivot.layout.outline'), icon: ListIndentIncrease },
+  { value: 'tabular' as const, label: t('pivot.layout.tabular'), icon: Table2 },
+])
 
 /**
  * Axes of the table, with the name of their zone.
  */
-const AXES: { axis: PivotAxis; title: string }[] = [
-  { axis: 'rows', title: 'Lignes' },
-  { axis: 'columns', title: 'Colonnes' },
-]
+const AXES = computed<{ axis: PivotAxis; title: string }[]>(() => [
+  { axis: 'rows', title: t('pivot.zone.rows') },
+  { axis: 'columns', title: t('pivot.zone.columns') },
+])
 
 const props = defineProps<{
   /**
@@ -85,11 +88,13 @@ function chooseForm(chosen: PivotForm | undefined): void {
  * Axes that have levels, each with the labels of the levels that have a subtotal.
  */
 const axes = computed(() =>
-  AXES.filter(({ axis }) => config.value[axis].length > 0).map(({ axis, title }) => ({
-    axis,
-    title,
-    subtotals: zoneLabels(config.value, axis, props.names).slice(0, -1),
-  })),
+  AXES.value
+    .filter(({ axis }) => config.value[axis].length > 0)
+    .map(({ axis, title }) => ({
+      axis,
+      title,
+      subtotals: zoneLabels(config.value, axis, props.names).slice(0, -1),
+    })),
 )
 
 /**
@@ -105,7 +110,12 @@ function ticked(event: Event): boolean {
 <template>
   <popover-root>
     <popover-trigger as-child>
-      <ui-button label="Disposition" :icon="SlidersHorizontal" variant="ghost" small />
+      <ui-button
+        :label="$t('pivot.layout.button')"
+        :icon="SlidersHorizontal"
+        variant="ghost"
+        small
+      />
     </popover-trigger>
     <popover-portal>
       <popover-content
@@ -116,14 +126,16 @@ function ticked(event: Event): boolean {
           MENU_PANEL,
           'flex max-h-(--reka-popover-content-available-height) w-80 flex-col gap-3 overflow-y-auto p-3',
         ]"
-        aria-label="Disposition du tableau"
+        :aria-label="$t('pivot.layout.label')"
       >
         <div class="flex flex-col gap-1">
-          <span class="text-sm font-medium text-fg-secondary" aria-hidden="true">Mode</span>
+          <span class="text-sm font-medium text-fg-secondary" aria-hidden="true">
+            {{ $t('pivot.layout.mode') }}
+          </span>
           <ui-select
             :model-value="form"
             :items="FORMS"
-            label="Mode"
+            :label="$t('pivot.layout.mode')"
             class="w-full"
             @update:model-value="chooseForm"
           />
@@ -134,8 +146,8 @@ function ticked(event: Event): boolean {
           v-tooltip="
             form === 'compact'
               ? {
-                  title: 'Sans effet en mode compact',
-                  description: 'Une seule colonne de libellés, rien à répéter',
+                  title: $t('pivot.layout.no_effect'),
+                  description: $t('pivot.layout.no_effect_description'),
                 }
               : null
           "
@@ -147,7 +159,7 @@ function ticked(event: Event): boolean {
             :disabled="form === 'compact'"
             @change="config = withRepeatedLabels(config, ticked($event))"
           />
-          Répéter les libellés
+          {{ $t('pivot.layout.repeat') }}
         </label>
         <section
           v-for="{ axis, title, subtotals } in axes"
@@ -163,20 +175,22 @@ function ticked(event: Event): boolean {
               :checked="hasGrandTotal(config, axis)"
               @change="config = withGrandTotal(config, axis, ticked($event))"
             />
-            Total général
+            {{ $t('pivot.layout.grand_total') }}
           </label>
           <template v-if="subtotals.length > 0">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-medium text-fg-secondary">Sous-totaux</span>
+              <span class="text-sm font-medium text-fg-secondary">
+                {{ $t('pivot.layout.subtotals') }}
+              </span>
               <span class="flex gap-1">
                 <ui-button
-                  label="Tout"
+                  :label="$t('pivot.common.all')"
                   variant="ghost"
                   small
                   @click="config = withAllSubtotals(config, axis, true)"
                 />
                 <ui-button
-                  label="Aucun"
+                  :label="$t('pivot.common.none')"
                   variant="ghost"
                   small
                   @click="config = withAllSubtotals(config, axis, false)"

@@ -15,7 +15,11 @@ import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Cell } from '@/api/querySession/state'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 
+import { i18n } from '@/i18n'
+import { formatNumber } from '@/utils/format'
 import { AGGREGATES, CONDITIONS, PRECISION_ICONS } from './pivotChoices'
+
+const t = i18n.global.t
 import {
   type DatePrecision,
   type PivotColumnFilter,
@@ -93,9 +97,12 @@ function operandKind(condition: PivotCondition): 'list' | 'one' | 'two' | 'none'
  * @param filter Filter.
  */
 export function operandLine(filter: PivotFilter): string | undefined {
-  return { list: 'Valeurs cochées', one: 'Valeur', two: 'Bornes', none: undefined }[
-    operandKind(filter.condition)
-  ]
+  return {
+    list: t('pivot.operand.list'),
+    one: t('pivot.operand.one'),
+    two: t('pivot.operand.two'),
+    none: undefined,
+  }[operandKind(filter.condition)]
 }
 
 /**
@@ -108,14 +115,14 @@ export function operandText(filter: PivotFilter): string {
   switch (operandKind(filter.condition)) {
     case 'list': {
       const count = filter.kind === 'column' ? filter.values.length : 0
-      return count === 0 ? 'Aucune' : count.toLocaleString('fr-FR')
+      return count === 0 ? t('pivot.operand.none') : formatNumber(count)
     }
     case 'two':
       return filter.operand === '' && filter.upper === ''
-        ? 'À saisir'
+        ? t('pivot.operand.to_enter')
         : `${filter.operand || '…'} – ${filter.upper || '…'}`
     default:
-      return filter.operand || 'À saisir'
+      return filter.operand || t('pivot.operand.to_enter')
   }
 }
 
@@ -154,7 +161,7 @@ function measureGroup(
         icon,
         checked: aggregate === filter.aggregate,
         disabled: refused,
-        hint: refused ? 'Demande une colonne de nombres' : undefined,
+        hint: refused ? t('pivot.menu.numbers') : undefined,
         // The precision of the dates appears with the aggregate.
         keepOpen: dates && takesPrecision(aggregate) && !takesPrecision(filter.aggregate),
         onSelect: () =>
@@ -166,7 +173,7 @@ function measureGroup(
   const seen = new Set<string>()
   const levels: MenuItem[] = [
     {
-      label: 'Le niveau le plus fin',
+      label: t('pivot.menu.finest'),
       icon: Layers,
       checked: chosen === undefined,
       onSelect: () => change({ level: undefined, level_precision: 'none' }),
@@ -191,19 +198,19 @@ function measureGroup(
   }
   const current = AGGREGATES.find(({ aggregate }) => aggregate === filter.aggregate)
   return {
-    label: 'Filtre',
+    label: t('pivot.menu.filter'),
     items: [
       {
-        label: 'Agrégat',
+        label: t('pivot.menu.aggregate'),
         icon: current?.icon ?? Layers,
         value: measureExpression(filter, names),
-        groups: [{ label: 'Agrégat', items: aggregates }],
+        groups: [{ label: t('pivot.menu.aggregate'), items: aggregates }],
       },
       {
-        label: 'Niveau',
+        label: t('pivot.menu.level'),
         icon: Layers,
         value: levels.find((item) => item.checked)?.label,
-        groups: [{ label: 'Niveau', items: levels }],
+        groups: [{ label: t('pivot.menu.level'), items: levels }],
       },
     ],
   }
@@ -227,9 +234,9 @@ function precisionItems(
     return []
   }
   const current = filter.kind === 'column' ? filter.precision : measurePrecision(filter)
-  return precisionChoices(types[filter.column]?.family).map(({ precision, label }) => ({
+  return precisionChoices(types[filter.column]?.family).map(({ precision, key, label }) => ({
     label,
-    icon: PRECISION_ICONS[label],
+    icon: PRECISION_ICONS[key],
     checked: precision === current,
     onSelect: () => {
       if (precision !== current) {
@@ -311,15 +318,15 @@ export function filterGroups(
   }
   const precisions = precisionItems(filter, context.types, change)
   if (precisions.length > 0) {
-    groups.push({ label: 'Précision', items: precisions })
+    groups.push({ label: t('pivot.menu.precision'), items: precisions })
   }
   const current = operandKind(filter.condition)
   groups.push({
-    label: 'Condition',
+    label: t('pivot.menu.condition'),
     items: CONDITIONS.filter(
       ({ condition }) => filter.kind === 'column' || operandKind(condition) !== 'list',
     ).map(({ condition, label, icon }) => ({
-      label,
+      label: label(),
       icon,
       checked: condition === filter.condition,
       // A condition that compares to something else shows its line at once.

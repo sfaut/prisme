@@ -96,12 +96,14 @@ function removeKey(position: number): void {
 
 <template>
   <div class="flex w-80 flex-col gap-1">
-    <p v-if="order.length === 0" class="text-sm text-fg-secondary">Ordre des lignes du résultat</p>
+    <p v-if="order.length === 0" class="text-sm text-fg-secondary">
+      {{ $t('pivot.order.empty') }}
+    </p>
     <div v-for="(key, position) in order" :key="position" class="flex items-center gap-1">
       <ui-select
         :model-value="key.column"
         :items="columns"
-        :label="`Colonne de la clef ${position + 1}`"
+        :label="$t('pivot.order.column', { position: position + 1 })"
         class="min-w-0 flex-1"
         @update:model-value="chooseColumn(position, $event)"
       />
@@ -111,23 +113,23 @@ function removeKey(position: number): void {
         small
         :aria-label="
           key.descending
-            ? `Clef ${position + 1} décroissante (DESC)`
-            : `Clef ${position + 1} croissante (ASC)`
+            ? $t('pivot.order.descending_key', { position: position + 1 })
+            : $t('pivot.order.ascending_key', { position: position + 1 })
         "
-        v-tooltip="key.descending ? 'Décroissant (DESC)' : 'Croissant (ASC)'"
+        v-tooltip="key.descending ? $t('pivot.order.descending') : $t('pivot.order.ascending')"
         @click="turnKey(position)"
       />
       <ui-button
         :icon="X"
         variant="ghost"
         small
-        :aria-label="`Retirer la clef ${position + 1}`"
+        :aria-label="$t('pivot.order.remove', { position: position + 1 })"
         @click="removeKey(position)"
       />
     </div>
     <div class="flex">
       <ui-button
-        label="Ajouter une clef"
+        :label="$t('pivot.order.add')"
         :icon="Plus"
         variant="ghost"
         small

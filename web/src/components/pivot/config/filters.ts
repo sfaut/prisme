@@ -11,7 +11,10 @@ import {
   chosenLevel,
 } from '../pivotConfig'
 import type { PivotMeasure } from '../pivotEngine'
+import { i18n } from '@/i18n'
 import { INSTANT_FORMS, measureFamily } from './labels'
+
+const t = i18n.global.t
 import { summable, valuePrecision } from './measures'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
@@ -162,38 +165,38 @@ function familyForm(family: TypeFamily | undefined): ValueForm | null {
     case 'decimal':
       return {
         accepts: (text) => EXACT_NUMBER.test(text),
-        refusal: 'Un nombre est attendu, comme 100 ou 12.5',
+        refusal: t('pivot.form.number'),
         example: '100',
       }
     case 'float':
       return {
         accepts: (text) => FLOAT_NUMBER.test(text),
-        refusal: 'Un nombre est attendu, comme 100 ou 1.5e3',
+        refusal: t('pivot.form.float'),
         example: '100',
       }
     case 'date':
       return {
         accepts: isCalendarDate,
-        refusal: 'Une date est attendue, comme 2026-01-15',
+        refusal: t('pivot.form.date'),
         example: '2026-01-15',
       }
     case 'datetime':
       return {
         accepts: (text) =>
           isCalendarDate(text.slice(0, 10)) && text[10] === ' ' && HOUR.test(text.slice(11)),
-        refusal: 'Un instant est attendu, comme 2026-01-15 10:30:00',
+        refusal: t('pivot.form.instant'),
         example: '2026-01-15 10:30:00',
       }
     case 'time':
       return {
         accepts: (text) => HOUR.test(text),
-        refusal: 'Une heure est attendue, comme 10:30:00',
+        refusal: t('pivot.form.time'),
         example: '10:30:00',
       }
     case 'year':
       return {
         accepts: (text) => /^\d{4}$/.test(text),
-        refusal: 'Une année est attendue, comme 2026',
+        refusal: t('pivot.form.year'),
         example: '2026',
       }
     default:
@@ -211,39 +214,39 @@ function periodForm(precision: Exclude<DatePrecision, 'none'>): ValueForm {
     case 'year':
       return {
         accepts: (text) => /^(?!0000)\d{4}$/.test(text),
-        refusal: 'Une année est attendue, comme 2026',
+        refusal: t('pivot.form.year'),
         example: '2026',
       }
     case 'quarter':
       return {
         accepts: (text) => /^(?!0000)\d{4}-T[1-4]$/.test(text),
-        refusal: 'Un trimestre est attendu, comme 2026-T1',
+        refusal: t('pivot.form.quarter'),
         example: '2026-T1',
       }
     case 'month':
       return {
         accepts: (text) => /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(text),
-        refusal: 'Un mois est attendu, comme 2026-01',
+        refusal: t('pivot.form.month'),
         example: '2026-01',
       }
     case 'week':
       return {
         accepts: (text) => /^(?!0000)\d{4}-S(0[1-9]|[1-4]\d|5[0-3])$/.test(text),
-        refusal: 'Une semaine est attendue, comme 2026-S03',
+        refusal: t('pivot.form.week'),
         example: '2026-S03',
       }
     case 'date':
       return {
         accepts: isCalendarDate,
-        refusal: 'Une date est attendue, comme 2026-01-15',
+        refusal: t('pivot.form.date'),
         example: '2026-01-15',
       }
     default: {
-      const { time, unit, example } = INSTANT_FORMS[precision]
+      const { time, refusal, example } = INSTANT_FORMS[precision]
       return {
         accepts: (text) =>
           isCalendarDate(text.slice(0, 10)) && text[10] === ' ' && time.test(text.slice(11)),
-        refusal: `Un horodatage ${unit} est attendu, comme ${example}`,
+        refusal: refusal(example),
         example,
       }
     }

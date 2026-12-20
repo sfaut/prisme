@@ -59,6 +59,7 @@ Technical:
 - ✅ `components/result`
 - ✅ `components/navigator`
 - ✅ `components/top-bar`
+- ✅ `components/pivot`
 - ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components

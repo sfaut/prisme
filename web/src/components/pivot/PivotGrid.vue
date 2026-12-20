@@ -45,6 +45,7 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { PivotColumnWidth } from '@/api/generated/PivotColumnWidth'
 import { cssPixels } from '@/utils/cssLength'
@@ -89,6 +90,8 @@ import {
 } from './pivotWidths'
 import { NULL_TEXT, drawnRange } from '@/components/result/resultGrid'
 import { vTooltip } from '@/components/ui/tooltip'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -226,10 +229,10 @@ const ESTIMATE_BOUNDS: WidthBounds = {
 /**
  * Tooltip of a resize handle.
  */
-const RESIZE_TIP = {
-  title: 'Changer la largeur',
-  description: 'Glisser ; double clic : ajuster au contenu ou revenir à la largeur par défaut',
-}
+const resizeTip = computed(() => ({
+  title: t('pivot.grid.resize'),
+  description: t('pivot.grid.resize_description'),
+}))
 
 /**
  * Lines and columns drawn beyond each edge of the visible area.
@@ -847,8 +850,8 @@ function showsValues(line: PivotLine): boolean {
                 class="pivot-sort"
                 :class="{ active: order.rows.descending[level] && order.rows.values === null }"
                 type="button"
-                :aria-label="`Trier par ${name}`"
-                v-tooltip="`Trier par ${name}`"
+                :aria-label="$t('pivot.grid.sort_by', { name })"
+                v-tooltip="$t('pivot.grid.sort_by', { name })"
                 @click="emit('sortLevel', 'rows', level)"
               >
                 {{ levelMark('rows', level) }}
@@ -863,8 +866,8 @@ function showsValues(line: PivotLine): boolean {
                 active: order.columns.descending[row.column.level] && order.columns.values === null,
               }"
               type="button"
-              :aria-label="`Trier par ${row.column.name}`"
-              v-tooltip="`Trier par ${row.column.name}`"
+              :aria-label="$t('pivot.grid.sort_by', { name: row.column.name })"
+              v-tooltip="$t('pivot.grid.sort_by', { name: row.column.name })"
               @click="emit('sortLevel', 'columns', row.column!.level)"
             >
               {{ levelMark('columns', row.column.level) }}
@@ -876,7 +879,7 @@ function showsValues(line: PivotLine): boolean {
           :key="`resizer ${column}`"
           class="pivot-resizer"
           :style="{ insetInlineStart: edge }"
-          v-tooltip="RESIZE_TIP"
+          v-tooltip="resizeTip"
           @pointerdown.stop.prevent="onResizeStart($event, { kind: 'labels', column })"
           @pointermove="onResizeMove"
           @pointerup="onResizeEnd"
@@ -901,8 +904,8 @@ function showsValues(line: PivotLine): boolean {
           class="pivot-sort"
           :class="{ active: valueDirection('rows', cell.target) !== null }"
           type="button"
-          aria-label="Trier les lignes par cette colonne"
-          v-tooltip="'Trier les lignes par cette colonne'"
+          :aria-label="$t('pivot.grid.sort_rows')"
+          v-tooltip="$t('pivot.grid.sort_rows')"
           @click="emit('sortValues', 'rows', cell.target!)"
         >
           {{ sortMark(valueDirection('rows', cell.target)) }}
@@ -910,7 +913,7 @@ function showsValues(line: PivotLine): boolean {
         <div
           v-if="cell.resized"
           class="pivot-resizer"
-          v-tooltip="RESIZE_TIP"
+          v-tooltip="resizeTip"
           @pointerdown.stop.prevent="onResizeStart($event, cell.resized)"
           @pointermove="onResizeMove"
           @pointerup="onResizeEnd"
@@ -954,8 +957,8 @@ function showsValues(line: PivotLine): boolean {
             class="pivot-sort"
             :class="{ active: valueDirection('columns', lineTarget(line)) !== null }"
             type="button"
-            aria-label="Trier les colonnes par cette ligne"
-            v-tooltip="'Trier les colonnes par cette ligne'"
+            :aria-label="$t('pivot.grid.sort_columns')"
+            v-tooltip="$t('pivot.grid.sort_columns')"
             @click="emit('sortValues', 'columns', lineTarget(line))"
           >
             {{ sortMark(valueDirection('columns', lineTarget(line))) }}
