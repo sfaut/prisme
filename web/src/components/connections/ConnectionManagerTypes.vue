@@ -48,7 +48,9 @@ const type = defineModel<SourceTypeKey>('type', { required: true })
         <span class="flex min-w-0 flex-col gap-1">
           <span class="flex items-center gap-2 font-semibold text-fg-strong">
             <span class="text-trim">{{ item.label }}</span>
-            <ui-badge v-if="!item.ready" tone="neutral" class="text-xs">à venir</ui-badge>
+            <ui-badge v-if="!item.ready" tone="neutral" class="text-xs">
+              {{ $t('connections.soon') }}
+            </ui-badge>
           </span>
           <span class="text-sm text-fg-secondary">{{ item.description }}</span>
         </span>

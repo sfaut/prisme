@@ -7,7 +7,7 @@
 <script setup lang="ts">
 import { Check } from '@lucide/vue'
 
-import { CREATION_STEPS, type CreationStep } from './connectionManager'
+import { creationSteps, type CreationStep } from './connectionManager'
 
 defineProps<{
   /**
@@ -18,8 +18,8 @@ defineProps<{
 </script>
 
 <template>
-  <ol class="flex items-center gap-3" aria-label="Étapes de la création">
-    <template v-for="(label, index) in CREATION_STEPS" :key="label">
+  <ol class="flex items-center gap-3" :aria-label="$t('connections.steps.label')">
+    <template v-for="(label, index) in creationSteps()" :key="index">
       <li
         class="flex items-center gap-2 whitespace-nowrap"
         :class="index + 1 === step ? 'font-medium text-fg-strong' : 'text-fg-secondary'"
@@ -35,13 +35,17 @@ defineProps<{
                 : 'border-line'
           "
         >
-          <check v-if="index + 1 < step" class="size-4" aria-label="faite" />
+          <check
+            v-if="index + 1 < step"
+            class="size-4"
+            :aria-label="$t('connections.steps.done')"
+          />
           <span v-else class="text-trim">{{ index + 1 }}</span>
         </span>
         {{ label }}
       </li>
       <li
-        v-if="index < CREATION_STEPS.length - 1"
+        v-if="index < creationSteps().length - 1"
         class="flex-1 border-t border-line"
         aria-hidden="true"
       />

@@ -94,7 +94,7 @@ function confirm(): void {
 <template>
   <ui-dialog v-model:open="open" :title="title" :description="description">
     <form class="flex flex-col gap-3" @submit.prevent="confirm">
-      <ui-field label="Fichier">
+      <ui-field :label="$t('connections.new_file.file')">
         <ui-input
           v-model="location"
           :maxlength="LENGTHS.location"
@@ -103,12 +103,12 @@ function confirm(): void {
         />
       </ui-field>
       <p class="text-sm text-fg-secondary">
-        Chemin absolu sur la machine du serveur de Prisme. Un fichier qui existe déjà est refusé.
+        {{ $t('connections.new_file.hint') }}
       </p>
     </form>
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <ui-button label="Annuler" @click="database = null" />
+        <ui-button :label="$t('connections.cancel')" @click="database = null" />
         <ui-button
           :label="confirmLabel"
           variant="solid"

@@ -69,7 +69,7 @@ const files = computed(() => filesOf(props.connection.settings))
     </span>
     <div class="flex min-w-0 flex-1 flex-col gap-1">
       <h3 class="flex min-w-0 items-center gap-2 text-lg font-semibold text-fg-strong">
-        <span class="truncate text-trim">{{ name || '(sans nom)' }}</span>
+        <span class="truncate text-trim">{{ name || $t('connections.unnamed') }}</span>
         <connection-flavor-badge
           v-if="connection.probe"
           :flavor="connection.probe.flavor"
@@ -88,7 +88,7 @@ const files = computed(() => filesOf(props.connection.settings))
             "
             aria-hidden="true"
           />
-          {{ changed ? 'Modifiée, non enregistrée' : connectedText(connection) }}
+          {{ changed ? $t('connections.card.changed') : connectedText(connection) }}
         </span>
       </div>
       <div v-if="files" class="flex min-w-0 items-center gap-2 text-sm text-fg-secondary">
@@ -100,23 +100,28 @@ const files = computed(() => filesOf(props.connection.settings))
       </div>
     </div>
     <div class="flex shrink-0 items-center gap-3">
-      <ui-button :icon="PlugZap" label="Tester" :loading="probing" @click="$emit('probe')" />
+      <ui-button
+        :icon="PlugZap"
+        :label="$t('connections.card.test')"
+        :loading="probing"
+        @click="$emit('probe')"
+      />
       <ui-button
         :icon="CopyPlus"
-        aria-label="Dupliquer"
+        :aria-label="$t('connections.card.duplicate')"
         v-tooltip="{
-          title: 'Dupliquer',
-          description: 'Nouvelle connexion avec ces réglages',
+          title: $t('connections.card.duplicate'),
+          description: $t('connections.card.duplicate_description'),
         }"
         @click="$emit('duplicate')"
       />
       <ui-button
         :icon="Trash2"
         tone="error"
-        aria-label="Supprimer"
+        :aria-label="$t('connections.card.remove')"
         v-tooltip="{
-          title: 'Supprimer',
-          description: 'Supprime la connexion, après confirmation',
+          title: $t('connections.card.remove'),
+          description: $t('connections.card.remove_description'),
         }"
         @click="$emit('remove')"
       />

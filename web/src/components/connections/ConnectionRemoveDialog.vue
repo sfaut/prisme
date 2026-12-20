@@ -87,24 +87,26 @@ async function confirm(): Promise<void> {
 <template>
   <ui-dialog
     v-model:open="open"
-    title="Supprimer la connexion"
-    :description="`Supprimer la connexion « ${connection?.name} » ?`"
+    :title="$t('connections.remove.title')"
+    :description="$t('connections.remove.description', { name: connection?.name })"
   >
     <p class="text-fg-secondary">
-      Aucune donnée n'est perdue : seuls les paramètres de connexion enregistrés dans Prisme sont
-      retirés, le serveur et ses bases ne sont pas touchés. La connexion pourra être recréée
-      ultérieurement.
+      {{ $t('connections.remove.reassurance') }}
     </p>
     <ui-message
       v-if="transactionCount > 0"
       tone="warning"
-      :message="openTransactionsNotice(transactionCount, 'supprimer la connexion')"
+      :message="openTransactionsNotice(transactionCount, 'remove')"
     />
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <ui-button label="Annuler" @click="connection = null" />
+        <ui-button :label="$t('connections.cancel')" @click="connection = null" />
         <ui-button
-          :label="transactionCount > 0 ? 'Supprimer et annuler' : 'Supprimer'"
+          :label="
+            transactionCount > 0
+              ? $t('connections.remove.and_rollback')
+              : $t('connections.remove.confirm')
+          "
           variant="solid"
           tone="error"
           @click="confirm"

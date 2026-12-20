@@ -17,7 +17,7 @@ import skipFormatting from 'eslint-config-prettier/flat'
  * extracted, until it is `src/**`.
  */
 const EXTRACTED_FILES: string[] = [
-  'src/components/{ui,panel,split,tab,console,editor,explorer,library,result,navigator,top-bar,pivot}/**/*.vue',
+  'src/components/{ui,panel,split,tab,console,editor,explorer,library,result,navigator,top-bar,pivot,connections}/**/*.vue',
 ]
 
 export default defineConfigWithVueTs(

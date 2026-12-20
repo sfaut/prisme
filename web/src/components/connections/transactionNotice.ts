@@ -5,14 +5,23 @@
  * it, and their button says that the transactions will be rolled back.
  */
 
+import { i18n } from '@/i18n'
+
+/**
+ * Action on a connection that closes its sessions.
+ */
+export type SessionClosingAction = 'save' | 'remove'
+
 /**
  * Warning of the open transactions that an action on a connection rolls back.
  *
  * @param count Editors of the connection with a transaction open (1 or more).
- * @param action What closes their sessions, as a verb ("enregistrer"...).
+ * @param action What closes their sessions: saving the connection, or removing it.
  */
-export function openTransactionsNotice(count: number, action: string): string {
-  return count === 1
-    ? `Une transaction est ouverte dans un éditeur de cette connexion : ${action} ferme sa session, ce qui l’annule (ROLLBACK).`
-    : `Des transactions sont ouvertes dans ${count} éditeurs de cette connexion : ${action} ferme leurs sessions, ce qui les annule (ROLLBACK).`
+export function openTransactionsNotice(count: number, action: SessionClosingAction): string {
+  const t = i18n.global.t
+  if (action === 'save') {
+    return t('connections.transactions.save', { count }, count)
+  }
+  return t('connections.transactions.remove', { count }, count)
 }

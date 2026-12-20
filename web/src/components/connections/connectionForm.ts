@@ -23,6 +23,9 @@ import type { NewServerSettings } from '@/api/generated/NewServerSettings'
 import type { NewSettings } from '@/api/generated/NewSettings'
 import type { SavedSettings } from '@/api/generated/SavedSettings'
 import type { Scheme } from '@/api/generated/Scheme'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 
 /**
  * Family of the settings of each engine: a new engine is forgotten nowhere.
@@ -358,11 +361,7 @@ export function filesOf(settings: SavedSettings): { scheme: Scheme; attached: nu
  * @param count Number of the databases attached.
  */
 export function attachedText(count: number): string {
-  return count === 0
-    ? 'aucune base attachée'
-    : count === 1
-      ? '1 base attachée'
-      : `${count} bases attachées`
+  return t('connections.attached', { count }, count)
 }
 
 /**
@@ -390,20 +389,20 @@ const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
 ]
 
 /**
- * Relative date, in French: "il y a 5 minutes", "hier", "à l’instant".
+ * Relative date, in the language of the interface: "5 minutes ago", "yesterday", "just now".
  *
  * @param iso Date, in ISO 8601 format.
  * @param now Current time, in milliseconds since the epoch.
  */
 export function sinceText(iso: string, now: number = Date.now()): string {
   const seconds = Math.round((Date.parse(iso) - now) / 1000)
-  const format = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+  const format = new Intl.RelativeTimeFormat(i18n.global.locale.value, { numeric: 'auto' })
   for (const [unit, length] of UNITS) {
     if (Math.abs(seconds) >= length) {
       return format.format(Math.round(seconds / length), unit)
     }
   }
-  return 'à l’instant'
+  return t('connections.just_now')
 }
 
 /**
@@ -415,6 +414,6 @@ export function sinceText(iso: string, now: number = Date.now()): string {
  */
 export function connectedText(connection: ConnectionSummary, now: number = Date.now()): string {
   return connection.probe === null
-    ? 'Jamais connectée'
-    : `Connectée ${sinceText(connection.probe.connected_at, now)}`
+    ? t('connections.never_connected')
+    : t('connections.connected', { since: sinceText(connection.probe.connected_at, now) })
 }

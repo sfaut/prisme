@@ -11,6 +11,7 @@
 <script setup lang="ts">
 import { FileCheck, FilePlus, Trash2 } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { DatabaseState } from '@/api/generated/DatabaseState'
 
@@ -22,6 +23,8 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 import { TONES } from '@/components/ui/tones'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -39,9 +42,9 @@ const form = defineModel<ConnectionForm>('form', { required: true })
  * Label and icon of each fix.
  */
 const FIXES = {
-  create: { label: 'Le créer', icon: FilePlus },
-  open: { label: 'L’ouvrir tel quel', icon: FileCheck },
-  remove: { label: 'Retirer', icon: Trash2 },
+  create: { label: () => t('connections.check.create'), icon: FilePlus },
+  open: { label: () => t('connections.check.open'), icon: FileCheck },
+  remove: { label: () => t('connections.check.remove'), icon: Trash2 },
 } as const
 
 /**
@@ -75,7 +78,7 @@ function apply(index: number, fix: DatabaseFix): void {
 </script>
 
 <template>
-  <ui-setting-list title="Bases">
+  <ui-setting-list :title="$t('connections.check.databases')">
     <div
       v-for="({ database, name, check, scheme }, index) in rows"
       :key="`${index}-${database.alias}`"
@@ -105,7 +108,7 @@ function apply(index: number, fix: DatabaseFix): void {
           v-for="fix in check.fixes"
           :key="fix"
           :icon="FIXES[fix].icon"
-          :label="FIXES[fix].label"
+          :label="FIXES[fix].label()"
           small
           @click="apply(index, fix)"
         />
