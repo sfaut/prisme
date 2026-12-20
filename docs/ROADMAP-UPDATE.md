@@ -59,4 +59,4 @@ Decided on 2026-12-20.
 
 ### 5. Close
 
-- ⬜ `docs/DEVELOPER.md`, `README.md`, `docs/CHANGELOG.md` up to date; checks of the repository.
+- ✅ `docs/DEVELOPER.md` and `README.md` up to date (`docs/CHANGELOG.md` gets its entry when the version is published); checks of the repository (`cargo fmt`, `cargo clippy` with and without `--all-targets`, `cargo test`, `npm run format`, `lint`, `type-check`, `test:unit`).
