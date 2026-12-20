@@ -162,6 +162,12 @@ export default defineConfig({
               priority: 30,
             },
             { name: 'reka-ui', test: /node_modules[\\/](reka-ui|@floating-ui)[\\/]/, priority: 25 },
+            // One file per language, not one per area: the page loads the language it shows.
+            ...['fr', 'en', 'es', 'de', 'it'].map((code) => ({
+              name: `locale-${code}`,
+              test: new RegExp(`src[\\\\/]locales[\\\\/]${code}[\\\\/]`),
+              priority: 20,
+            })),
             { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
           ],
         },
