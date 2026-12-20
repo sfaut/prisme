@@ -7,7 +7,8 @@
 //! is saved, the longest text of a `GROUP_CONCAT` of the Pivoteur,
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows, and the time zone of the sessions with the text of
-//! a timestamp with time zone (`docs/ROADMAP-DUCKDB.md`, decision 41).
+//! a timestamp with time zone (`docs/ROADMAP-DUCKDB.md`, decision 41), and the
+//! language of the interface (`docs/ROADMAP-I18N.md`, decision 3).
 //!
 //! The settings are stored in the `users` table (see `migrations/0003_users_row_limit.sql`,
 //! `migrations/0011_users_read_only_session.sql`,
@@ -20,7 +21,8 @@
 //! `migrations/0054_users_time_zone.sql`,
 //! `migrations/0056_users_editor_save_ms.sql` and
 //! `migrations/0059_users_editor_max_mebibytes.sql`, renamed by
-//! `migrations/0060_users_editor_max_megabytes.sql`), the allowed writes in the
+//! `migrations/0060_users_editor_max_megabytes.sql`) and
+//! `migrations/0067_users_language.sql`, the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -91,6 +93,10 @@ pub(crate) const REMOTE_CACHE_DAYS: std::ops::RangeInclusive<u32> = 1..=3_650;
 /// same.
 pub(crate) const TIME_ZONE_MAX_LENGTH: usize = 64;
 
+/// Longest code of a language of the interface, in characters. The database
+/// checks the same.
+pub(crate) const LANGUAGE_MAX_LENGTH: usize = 8;
+
 /// Settings of a user, as returned by the API.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
@@ -149,6 +155,10 @@ pub(crate) struct Settings {
     /// How a timestamp with time zone is written in a result: in the time
     /// zone of the session by default.
     pub zoned_text: ZonedText,
+    /// Language of the interface, the code of one of its languages (`fr`);
+    /// empty, the first language of the browser that Prisme has, English
+    /// otherwise (default).
+    pub language: String,
 }
 
 impl Settings {
@@ -210,6 +220,8 @@ pub(crate) struct SettingsUpdate {
     pub time_zone: String,
     /// New text of a timestamp with time zone.
     pub zoned_text: ZonedText,
+    /// New language of the interface; empty, that of the browser.
+    pub language: String,
 }
 
 /// Errors of settings management.
@@ -261,6 +273,10 @@ pub(crate) enum SettingsError {
     #[error("time_zone: \"{0}\" is no name of a time zone")]
     InvalidTimeZone(String),
 
+    /// A language that is no code of a language.
+    #[error("language: \"{0}\" is no code of a language")]
+    InvalidLanguage(String),
+
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -306,6 +322,9 @@ impl SettingsError {
                 max: *PIVOT_REFRESH_MS.end(),
             },
             Self::InvalidTimeZone(value) => ErrorDetail::InvalidTimeZone {
+                value: value.clone(),
+            },
+            Self::InvalidLanguage(value) => ErrorDetail::InvalidLanguage {
                 value: value.clone(),
             },
             Self::RemoteOutOfRange { field, min, max } => ErrorDetail::FieldRange {
@@ -371,6 +390,9 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
     if !is_time_zone_name(&update.time_zone) {
         return Err(SettingsError::InvalidTimeZone(update.time_zone.clone()));
     }
+    if !is_language_code(&update.language) {
+        return Err(SettingsError::InvalidLanguage(update.language.clone()));
+    }
     if !CONCAT_MAX_BYTES.contains(&update.concat_max_bytes) {
         return Err(SettingsError::ConcatMaxBytesOutOfRange);
     }
@@ -424,6 +446,14 @@ fn is_time_zone_name(name: &str) -> bool {
         && !name.contains("//")
 }
 
+/// Could `code` be the code of a language of the interface (`fr`, `pt`), or
+/// empty for that of the browser? Lowercase ASCII letters only, at most
+/// `LANGUAGE_MAX_LENGTH`. The interface knows its languages: a code it does not
+/// have is ignored there, and the browser's language is used.
+fn is_language_code(code: &str) -> bool {
+    code.chars().count() <= LANGUAGE_MAX_LENGTH && code.chars().all(|c| c.is_ascii_lowercase())
+}
+
 /// Reads the settings of user `user_id`.
 pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsError> {
     let settings = db.query_row(
@@ -431,7 +461,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
                 remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
-                editor_max_megabytes
+                editor_max_megabytes, language
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -455,6 +485,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 remote_cache_days: row.get(10)?,
                 time_zone: row.get(12)?,
                 zoned_text: ZonedText::from_key(&row.get::<_, String>(13)?).unwrap_or_default(),
+                language: row.get(16)?,
             })
         },
     )?;
@@ -519,8 +550,8 @@ pub(crate) fn update(
                 remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
-                editor_max_megabytes = ?16
-         WHERE id = ?17",
+                editor_max_megabytes = ?16, language = ?17
+         WHERE id = ?18",
         params![
             update.row_limit,
             update.read_only_session,
@@ -538,6 +569,7 @@ pub(crate) fn update(
             update.zoned_text.key(),
             update.editor_save_ms,
             update.editor_max_megabytes,
+            update.language,
             user_id
         ],
     )?;
@@ -611,6 +643,33 @@ mod tests {
             remote_cache_days: 30,
             time_zone: String::new(),
             zoned_text: ZonedText::Session,
+            language: String::new(),
+        }
+    }
+
+    #[test]
+    fn keeps_the_language_of_the_interface() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "lang@example.com").unwrap();
+        assert_eq!(load(&db, user_id).unwrap().language, "");
+
+        let mut change = update_of(1_000);
+        change.language = "de".to_string();
+        assert_eq!(update(&db, user_id, &change).unwrap().language, "de");
+        assert_eq!(load(&db, user_id).unwrap().language, "de");
+
+        change.language = String::new();
+        assert_eq!(update(&db, user_id, &change).unwrap().language, "");
+
+        for refused in ["fr-CA", "FR", "f r", "français", "abcdefghi", "fr'; --"] {
+            change.language = refused.to_string();
+            assert!(
+                matches!(
+                    update(&db, user_id, &change),
+                    Err(SettingsError::InvalidLanguage(_))
+                ),
+                "{refused}"
+            );
         }
     }
 

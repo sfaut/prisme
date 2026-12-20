@@ -3,7 +3,7 @@
  * mode of the query sessions and the writes they allow, retention of the
  * console, indentation of the SQL editor and delay before the save of its
  * text, longest text of a `GROUP_CONCAT`
- * of the Pivoteur, reading of the remote databases.
+ * of the Pivoteur, reading of the remote databases, language of the interface.
  */
 
 import { defineStore } from 'pinia'
@@ -12,6 +12,7 @@ import { computed, ref } from 'vue'
 import type { Settings } from '@/api/generated/Settings'
 import type { SettingsUpdate } from '@/api/generated/SettingsUpdate'
 import { getSettings, updateSettings } from '@/api/settings'
+import { setupLanguage } from '@/i18n'
 
 /**
  * Delay between the last change of the text of an editor and its save, in
@@ -38,6 +39,15 @@ export const useSettingsStore = defineStore('settings', () => {
    */
   async function load(): Promise<void> {
     settings.value = await getSettings()
+    await applyLanguage()
+  }
+
+  /**
+   * Shows the interface in the language of the settings: the one the user chose, otherwise the
+   * first language of the browser that Prisme has.
+   */
+  function applyLanguage(): Promise<void> {
+    return setupLanguage(settings.value?.language || null)
   }
 
   /**
@@ -71,8 +81,10 @@ export const useSettingsStore = defineStore('settings', () => {
       remote_cache_days: current.remote_cache_days,
       time_zone: current.time_zone,
       zoned_text: current.zoned_text,
+      language: current.language,
       ...change,
     })
+    await applyLanguage()
   }
 
   return { settings, editorSaveMs, load, update }

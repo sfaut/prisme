@@ -80,6 +80,7 @@ vi.mock('@/api/settings', () => ({
     remote_cache_days: 30,
     time_zone: '',
     zoned_text: 'session',
+    language: '',
   }),
   updateSettings: async (update: SettingsUpdate) => ({
     ...update,

@@ -138,6 +138,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/0065_result_chunks_single_run.sql"
         )),
         M::up(include_str!("../migrations/0066_result_chunks_runs.sql")),
+        M::up(include_str!("../migrations/0067_users_language.sql")),
     ])
 });
 

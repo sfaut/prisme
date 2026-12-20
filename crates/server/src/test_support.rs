@@ -102,6 +102,7 @@ pub(crate) fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[Wr
         remote_max_mebibytes: current.remote_max_mebibytes,
         remote_cache_days: current.remote_cache_days,
         time_zone: current.time_zone,
+        language: current.language,
         zoned_text: current.zoned_text,
     };
     settings::update(db, user_id, &update).unwrap();

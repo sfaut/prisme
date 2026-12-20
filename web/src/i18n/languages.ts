@@ -21,10 +21,6 @@ export interface LanguageMeta {
    */
   name: string
   /**
-   * Main country of the language (ISO 3166-1 alpha-2): the flag the language selector shows.
-   */
-  country: string
-  /**
    * Direction of the writing.
    */
   direction: 'ltr' | 'rtl'
@@ -34,6 +30,20 @@ export interface LanguageMeta {
    */
   status: 'complete' | 'partial'
 }
+
+/**
+ * Flag of each language, by code: the `flag.svg` of its folder, the picture the language selector
+ * shows beside its name.
+ */
+export const FLAGS: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(
+    import.meta.glob<string>('../locales/*/flag.svg', {
+      eager: true,
+      import: 'default',
+      query: '?url',
+    }),
+  ).map(([path, url]) => [path.split('/')[2] as string, url]),
+)
 
 /**
  * Language of the messages that every other falls back on.

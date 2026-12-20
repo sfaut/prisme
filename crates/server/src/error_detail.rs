@@ -232,6 +232,12 @@ pub(crate) enum ErrorDetail {
         /// Time zone refused.
         value: String,
     },
+    /// A language that is no code of a language (`fr`, `pt`).
+    #[error("language: \"{value}\" is no code of a language")]
+    InvalidLanguage {
+        /// Language refused.
+        value: String,
+    },
     /// A certificate of authority that cannot be read.
     #[error("tls_authority: {reason}")]
     InvalidTlsAuthority {

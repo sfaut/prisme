@@ -20,11 +20,11 @@ Functional:
 Technical:
 
 11. `vue-i18n` and `@intlify/unplugin-vue-i18n` (precompiled messages, no `eval`).
-12. Files `web/src/locales/<language>/<area>.yaml`, one area per folder of `components/`, plus `errors.yaml`, and `meta.json` (code, native name, main country, direction, `status`), plain data that needs no compilation.
+12. Files `web/src/locales/<language>/<area>.yaml`, one area per folder of `components/`, plus `errors.yaml`, and `meta.json` (code, native name, direction, `status`), plain data that needs no compilation, and `flag.svg`.
 13. Semantic keys (`console.run.label`), always literal in the calls `t('…')`, so that a search in the code finds each message. `vue-i18n` accepts any text as a key, so a test reads the code: a key that English lacks, a key that is not a literal and a message of English that nothing uses fail it.
 14. A language registers through `import.meta.glob`: copying a folder is enough.
 15. ESLint rule `no-raw-text`: any text written in a template or an attribute is refused, in the files whose texts are extracted (the list grows with step 3).
-16. The language selector of the **Préférences** shows, beside the name of each language, the flag of its main country (`country` of `meta.json`), as an SVG: the flag is part of the language folder of a contributor.
+16. The language selector of the **Préférences** shows, beside the name of each language, the flag of its main country: the `flag.svg` of its folder, a circle, which a contributor adds with the rest of the language. The setting is saved in the `language` column of `users` (empty: the language of the browser) and applied when the settings are read, at the start of the page, and when they are saved.
 
 ## Contracts
 
@@ -44,8 +44,8 @@ Technical:
 
 ## 2. Setting of the language
 
-- ⬜ Column and migration, detection from the browser
-- ⬜ Selector in the **Préférences**, with the flag of the main country of each language
+- ✅ Column and migration (`0067_users_language.sql`), setting `language`, detection from the browser
+- ✅ Selector in the **Préférences**, with the flag of the main country of each language
 - ✅ `<html lang>` and `dir` follow the language (done at step 1, `setLanguage`)
 
 ## 3. Extraction, area by area (`fr` and `en`, then `es`, `de`, `it`)
@@ -67,5 +67,4 @@ Technical:
 
 - Exact number of texts to extract: about 1,100 by the estimate of step 0, final at the extraction of each area.
 - Terms of the vocabulary of each language, set area by area at step 3.
-- Flag of English: `GB` for now (`meta.json`), to confirm with the maintainer, as for any language that several countries share.
-- Where the flags come from (SVG files in `web/src/assets/flags/`, drawn or from an open collection), settled at step 2.
+- Flag of English: the United Kingdom, confirmed by the maintainer on 2026-12-20; the flag of any language that several countries share is the choice of its contributor.

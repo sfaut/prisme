@@ -85,4 +85,8 @@ export type SettingsUpdate = {
    * New text of a timestamp with time zone.
    */
   zoned_text: ZonedText;
+  /**
+   * New language of the interface; empty, that of the browser.
+   */
+  language: string;
 };
