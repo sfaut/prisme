@@ -248,5 +248,6 @@ State on 2026-12-20, at v0.20.0. ✅ done, ⬜ to do.
 | 6. DuckDB | ✅ |
 | 6. Metrics | ⬜ Not defined: the list of metrics and their refresh are open (section 2.7, `docs/QUESTIONS.md`, section 5, point 5) |
 | 6. Tutorial D | ⬜ Wanted for the v1, subset first (section 4) |
+| Interface in five languages (French, English, Spanish, German, Italian) | ✅ Done (2026-12-20): `docs/ROADMAP-I18N.md`, guide for translators in `docs/TRANSLATING.md` |
 
 Write statements (`INSERT`, `UPDATE`, `DELETE`, DDL) run in the native dialect of each connection, under the write switches. Only their translation between dialects is postponed with the rest of section 2.1.
