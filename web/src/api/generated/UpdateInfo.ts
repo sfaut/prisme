@@ -15,6 +15,11 @@ export type UpdateInfo = {
    */
   current: string;
   /**
+   * Operating system and architecture of this executable
+   * (`windows-x86_64`), for the reports of a problem.
+   */
+  platform: string;
+  /**
    * End of the last check, in seconds since 1970; 0 if there has been none.
    */
   checked_at: number;

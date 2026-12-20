@@ -215,6 +215,7 @@ impl Updater {
             install,
             enabled: self.enabled.load(Ordering::Relaxed),
             current: Version::current().to_string(),
+            platform: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
             checked_at: last.checked_at,
             error: last.error.clone(),
             available: newest_after(&last.releases, Version::current()).map(|release| {
@@ -277,6 +278,9 @@ pub(crate) struct UpdateInfo {
     pub enabled: bool,
     /// Version of this executable (`0.20.0`).
     pub current: String,
+    /// Operating system and architecture of this executable
+    /// (`windows-x86_64`), for the reports of a problem.
+    pub platform: String,
     /// End of the last check, in seconds since 1970; 0 if there has been none.
     pub checked_at: u64,
     /// Why the last check failed, empty if it succeeded or has not run.

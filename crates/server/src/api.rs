@@ -961,6 +961,10 @@ mod tests {
         let (status, body) = send(&test_app(), "GET", "/api/update", None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["current"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            body["platform"],
+            format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+        );
         assert_eq!(body["enabled"], true);
         assert_eq!(body["checked_at"], 0);
         assert_eq!(body["available"], serde_json::Value::Null);
