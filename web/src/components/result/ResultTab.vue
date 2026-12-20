@@ -81,8 +81,11 @@ const emit = defineEmits<{
     :drag="drag"
     :progress="tabProgress(tab)"
     :fraction="tabFraction(tab)"
-    close-label="Fermer l’onglet"
-    :close-tooltip="{ title: 'Fermer l’onglet', description: 'Arrête sa requête si elle tourne' }"
+    :close-label="$t('result.tab.close.label')"
+    :close-tooltip="{
+      title: $t('result.tab.close.label'),
+      description: $t('result.tab.close.description'),
+    }"
     @close="emit('close')"
   >
     <document-tab-label
@@ -97,8 +100,11 @@ const emit = defineEmits<{
         variant="ghost"
         tone="error"
         small
-        aria-label="Arrêter la requête"
-        v-tooltip="{ title: 'Arrêter la requête', description: 'Les lignes reçues restent' }"
+        :aria-label="$t('result.tab.stop.title')"
+        v-tooltip="{
+          title: $t('result.tab.stop.title'),
+          description: $t('result.tab.stop.description'),
+        }"
         @mousedown.stop
         @click.stop="emit('stop')"
       />
@@ -108,14 +114,17 @@ const emit = defineEmits<{
         :tone="tab.pinned ? 'primary' : 'neutral'"
         small
         :aria-pressed="tab.pinned"
-        :aria-label="tab.pinned ? 'Désépingler l’onglet' : 'Épingler l’onglet'"
+        :aria-label="tab.pinned ? $t('result.tab.unpin.title') : $t('result.tab.pin.title')"
         v-tooltip="
           tab.pinned
             ? {
-                title: 'Désépingler l’onglet',
-                description: 'Il sera remplacé à la prochaine exécution',
+                title: $t('result.tab.unpin.title'),
+                description: $t('result.tab.unpin.description'),
               }
-            : { title: 'Épingler l’onglet', description: 'Il reste quand la requête est relancée' }
+            : {
+                title: $t('result.tab.pin.title'),
+                description: $t('result.tab.pin.description'),
+              }
         "
         :class="
           tab.pinned ? 'visible' : 'invisible group-hover:visible group-data-[state=active]:visible'

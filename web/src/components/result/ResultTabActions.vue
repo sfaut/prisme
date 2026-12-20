@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { Funnel, RefreshCw, RefreshCwOff, Share } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { RefreshRefusal } from '@/api/generated/RefreshRefusal'
 import { type QueryTab } from '@/api/querySession/state'
@@ -27,6 +28,8 @@ import type { MenuGroup } from '@/components/ui/menuItem'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import { vTooltip } from '@/components/ui/tooltip'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -67,10 +70,10 @@ const refreshing = computed(() => props.refresh === 'running' || props.refresh =
 /**
  * Why a query only runs again from the editor, by the refusal of its refresh.
  */
-const REFUSALS: Record<RefreshRefusal, string> = {
-  write: 'Cette requête modifie la base : réexécutez-la depuis l’éditeur',
-  session: 'Réglage de la session : réexécutez-le depuis l’éditeur',
-  block: 'Ce bloc peut donner plusieurs résultats : réexécutez-le depuis l’éditeur',
+const REFUSALS: Record<RefreshRefusal, () => string> = {
+  write: () => t('result.refusal.write'),
+  session: () => t('result.refusal.session'),
+  block: () => t('result.refusal.block'),
 }
 
 /**
@@ -81,18 +84,21 @@ const refreshTooltip = computed(() => {
   switch (props.refresh) {
     case 'refused':
       return {
-        title: 'Rafraîchissement indisponible',
-        description: props.tab.refreshRefusal === null ? '' : REFUSALS[props.tab.refreshRefusal],
+        title: t('result.refresh.unavailable'),
+        description: props.tab.refreshRefusal === null ? '' : REFUSALS[props.tab.refreshRefusal](),
       }
     case 'running':
-      return { title: 'Arrêter le rafraîchissement', description: 'Le résultat actuel est gardé' }
+      return {
+        title: t('result.refresh.stop'),
+        description: t('result.refresh.stop_description'),
+      }
     case 'queued':
       return {
-        title: 'Annuler le rafraîchissement',
-        description: 'En attente de la fin des requêtes en cours',
+        title: t('result.refresh.cancel'),
+        description: t('result.refresh.cancel_description'),
       }
     default:
-      return { title: 'Rafraîchir', description: 'Relance la requête' }
+      return { title: t('result.refresh.title'), description: t('result.refresh.description') }
   }
 })
 
@@ -100,10 +106,12 @@ const refreshTooltip = computed(() => {
  * Label of the user filter button: what a click does, and whether the
  * filter keeps only some rows.
  */
-const filterLabel = computed(
-  () =>
-    `${props.tab.filterOpen ? 'Masquer le filtre' : 'Filtrer'}${props.tab.filter.text === '' ? '' : ' (filtre actif)'}`,
-)
+const filterLabel = computed(() => {
+  const label = props.tab.filterOpen
+    ? t('result.filter_button.hide')
+    : t('result.filter_button.show')
+  return props.tab.filter.text === '' ? label : t('result.filter_button.with_active', { label })
+})
 </script>
 
 <template>
@@ -113,7 +121,7 @@ const filterLabel = computed(
     :tone="refreshing ? 'primary' : 'neutral'"
     small
     :disabled="refresh === 'unavailable' || refresh === 'refused'"
-    :aria-label="refreshing ? 'Arrêter le rafraîchissement' : 'Rafraîchir'"
+    :aria-label="refreshing ? $t('result.refresh.stop') : $t('result.refresh.title')"
     v-tooltip="refreshTooltip"
     @click="refreshing ? emit('stop-refresh') : emit('refresh')"
   />
@@ -127,12 +135,18 @@ const filterLabel = computed(
     :aria-pressed="tab.filterOpen"
     :aria-label="filterLabel"
     v-tooltip="{
-      title: tab.filterOpen ? 'Masquer le filtre' : 'Filtrer',
-      description: tab.filter.text === '' ? '' : 'Filtre actif',
+      title: tab.filterOpen ? $t('result.filter_button.hide') : $t('result.filter_button.show'),
+      description: tab.filter.text === '' ? '' : $t('result.filter_button.active'),
     }"
     @click="emit('toggle-filter')"
   />
   <ui-dropdown-menu v-if="showsGrid(tab) && exportGroups" :groups="exportGroups">
-    <ui-button :icon="Share" variant="ghost" small aria-label="Exporter" v-tooltip="'Exporter'" />
+    <ui-button
+      :icon="Share"
+      variant="ghost"
+      small
+      :aria-label="$t('result.export')"
+      v-tooltip="$t('result.export')"
+    />
   </ui-dropdown-menu>
 </template>

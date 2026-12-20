@@ -81,6 +81,7 @@ import {
   TriangleAlert,
 } from '@lucide/vue'
 import { computed, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { errorMessage } from '@/api/errorMessage'
 import { CTE_FLAVORS, FLAVORS } from '@/api/flavors'
@@ -125,6 +126,8 @@ import { notify } from '@/components/ui/toasts'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -360,12 +363,27 @@ const fileLabel = computed(() => props.tab.name ?? resultLabel(props.tab.number)
 /**
  * What each dialect of the CTE reads, in the tooltip of its choice.
  */
-const CTE_HINTS: Record<Flavor, Tooltip> = {
-  mysql: { title: 'Lignes en VALUES ROW (…)', description: 'Lu par MySQL 8.0.19 et suivants' },
-  mariadb: { title: 'Lignes en VALUES (…)', description: 'Lu par MariaDB' },
-  postgresql: { title: 'Lignes en VALUES (…)', description: 'Lu par PostgreSQL' },
-  sqlite: { title: 'Lignes en VALUES (…)', description: 'Lu par SQLite' },
-  duckdb: { title: 'Lignes en VALUES (…)', description: 'Lu par DuckDB' },
+const CTE_HINTS: Record<Flavor, () => Tooltip> = {
+  mysql: () => ({
+    title: t('result.cte.mysql.title'),
+    description: t('result.cte.mysql.description'),
+  }),
+  mariadb: () => valuesHint('MariaDB'),
+  postgresql: () => valuesHint('PostgreSQL'),
+  sqlite: () => valuesHint('SQLite'),
+  duckdb: () => valuesHint('DuckDB'),
+}
+
+/**
+ * Tooltip of a dialect that reads `VALUES (…)`.
+ *
+ * @param engine Name of the engine that reads it.
+ */
+function valuesHint(engine: string): Tooltip {
+  return {
+    title: t('result.cte.values.title'),
+    description: t('result.cte.read_by', { engine }),
+  }
 }
 
 /**
@@ -405,9 +423,14 @@ const exportGroups = computed<MenuGroup[]>(() => {
   const kept = grid.value?.keptCount ?? 0
   const label =
     size === null
-      ? `Résultat affiché en CSV (${formatRowCount(kept, null)})`
-      : `Sélection en CSV (${formatRowCount(size.rows, null)} × ${size.columns} ${size.columns > 1 ? 'colonnes' : 'colonne'})`
-  const scope = size === null ? 'Résultat affiché' : 'Sélection'
+      ? t('result.menu.csv_shown', { rows: formatRowCount(kept, null) })
+      : t('result.menu.csv_selection', {
+          rows: formatRowCount(size.rows, null),
+          columns: t('result.menu.columns', { count: size.columns }, size.columns),
+        })
+  const cteFileLabel =
+    size === null ? t('result.menu.cte_file_shown') : t('result.menu.cte_file_selection')
+  const cteLabel = size === null ? t('result.menu.cte_shown') : t('result.menu.cte_selection')
   const cteOff = !props.tab.done || props.server === null || (size?.rows ?? kept) === 0
   const own = props.server?.flavor
   const flavors: Flavor[] =
@@ -418,23 +441,23 @@ const exportGroups = computed<MenuGroup[]>(() => {
     flavors.map((flavor) => ({
       label: FLAVORS[flavor].name,
       icon: Database,
-      hint: CTE_HINTS[flavor],
+      hint: CTE_HINTS[flavor](),
       onSelect: () => void action(flavor),
     }))
   const server = props.server
   const inReason: Tooltip | null =
     size === null
-      ? { title: 'Sélectionnez une ou plusieurs colonnes' }
+      ? { title: t('result.menu.in_select_columns') }
       : grid.value?.selectedFull
         ? null
         : {
-            title: 'Sélection malformée',
-            description: 'Chaque ligne sélectionnée doit l’être sur les mêmes colonnes',
+            title: t('result.menu.in_malformed'),
+            description: t('result.menu.in_malformed_description'),
           }
   const inOff = inReason !== null || !writesOwnCte.value
   return [
     {
-      label: 'Fichier',
+      label: t('result.menu.file'),
       items: [
         {
           label,
@@ -443,73 +466,71 @@ const exportGroups = computed<MenuGroup[]>(() => {
           onSelect: () => void downloadCsv(),
         },
         {
-          label: `${scope} en CTE (.sql)`,
+          label: cteFileLabel,
           icon: FileCode,
           disabled: cteOff,
           items: dialects(downloadCte),
         },
         {
-          label: 'Résultat complet en CSV (requête relancée)',
+          label: t('result.menu.full_csv'),
           icon: DatabaseZap,
           hint: {
-            title: 'Relancer la requête sans la limite de Prisme',
-            description:
-              'L’export se suit dans le gestionnaire d’exports, en haut à droite. Les colonnes gardent leur ordre affiché ; le tri et le filtre de la grille ne s’appliquent pas.',
+            title: t('result.menu.full_csv_title'),
+            description: t('result.menu.full_csv_description'),
           },
           onSelect: () => void exportFull(),
         },
       ],
     },
     {
-      label: 'Presse-papiers',
+      label: t('result.menu.clipboard'),
       items: [
         {
-          label: `${scope} en CTE`,
+          label: cteLabel,
           icon: ClipboardCopy,
           disabled: cteOff,
           items: dialects(copyCte),
         },
         {
-          label: 'Sélection en clause IN',
+          label: t('result.menu.in_clause'),
           icon: ClipboardCopy,
           disabled: inOff,
           hint: inReason ?? {
-            title: 'Copier les valeurs distinctes en clause IN',
-            description:
-              'Dans le dialecte du serveur de l’éditeur ; une colonne seule omet NULL, qui ne correspond jamais',
+            title: t('result.menu.in_copy_title'),
+            description: t('result.menu.in_copy_description'),
           },
           onSelect: () => void copyIn(),
         },
       ],
     },
     {
-      label: 'Éditeur',
+      label: t('panel.panel.editor'),
       items: [
         {
-          label: `${scope} en CTE`,
+          label: cteLabel,
           icon: TextCursorInput,
           disabled: cteOff || !readsCte.value,
           hint:
             server !== null && !writesOwnCte.value
-              ? { title: `CTE ${FLAVORS[server.flavor].name} à venir` }
+              ? { title: t('result.cte.soon', { engine: FLAVORS[server.flavor].name }) }
               : server !== null && !readsCte.value
                 ? {
-                    title: `Indisponible avec MySQL ${server.version}`,
-                    description: 'VALUES ROW (…) demande MySQL 8.0.19 ou suivant',
+                    title: t('result.cte.unavailable', { version: server.version }),
+                    description: t('result.cte.unavailable_description'),
                   }
                 : {
-                    title: 'Ajouter la CTE après la dernière requête',
-                    description: 'Sans l’exécuter, dans le dialecte du serveur de l’éditeur',
+                    title: t('result.cte.insert.title'),
+                    description: t('result.cte.insert.description'),
                   },
           onSelect: () => void insertCte(),
         },
         {
-          label: 'Sélection en clause IN',
+          label: t('result.menu.in_clause'),
           icon: TextCursorInput,
           disabled: inOff,
           hint: inReason ?? {
-            title: 'Écrire les valeurs distinctes en clause IN',
-            description: 'Au curseur de l’éditeur, ou à la place du texte sélectionné',
+            title: t('result.menu.in_insert_title'),
+            description: t('result.menu.in_insert_description'),
           },
           onSelect: () => void insertIn(),
         },
@@ -541,12 +562,12 @@ async function downloadCsv(): Promise<void> {
   const frame = await grid.value.exportFrame()
   const duplicates = sharedNames(frame.fields)
   if (duplicates.length > 0) {
-    notify(`Téléchargement refusé : colonnes de même nom (${duplicates.join(', ')}).`, 'error')
+    notify(t('result.notify.download_refused', { names: duplicates.join(', ') }), 'error')
     return
   }
   const blob = await csvBlob(frame, result.rows, result.columns, result.columnTypes)
   saveBlob(blob, downloadName(fileLabel.value, 'csv'))
-  notify(`CSV téléchargé : ${formatRowCount(frame.rows.length, null)}.`)
+  notify(t('result.notify.csv_downloaded', { rows: formatRowCount(frame.rows.length, null) }))
 }
 
 /**
@@ -569,14 +590,11 @@ async function cteOf(flavor: Flavor): Promise<{ query: string; rows: number } | 
   const frame = await grid.value.exportFrame()
   const duplicates = sharedNames(frame.fields)
   if (duplicates.length > 0) {
-    notify(`CTE refusée : colonnes de même nom (${duplicates.join(', ')}).`, 'error')
+    notify(t('result.notify.cte_duplicates', { names: duplicates.join(', ') }), 'error')
     return null
   }
   if (!frameIsFull(frame)) {
-    notify(
-      'CTE refusée : la sélection est discontinue, une cellule non sélectionnée n’a pas de valeur à écrire.',
-      'error',
-    )
+    notify(t('result.notify.cte_discontinuous'), 'error')
     return null
   }
   const own = flavor === server.flavor
@@ -610,7 +628,12 @@ async function downloadCte(flavor: Flavor): Promise<void> {
     }
     const blob = new Blob([`${cteStatement(cte.query, ';')}\n`], { type: SQL_TYPE })
     saveBlob(blob, downloadName(fileLabel.value, 'sql'))
-    notify(`CTE ${FLAVORS[flavor].name} téléchargée : ${formatRowCount(cte.rows, null)}.`)
+    notify(
+      t('result.notify.cte_downloaded', {
+        engine: FLAVORS[flavor].name,
+        rows: formatRowCount(cte.rows, null),
+      }),
+    )
   } catch (failure) {
     notify(errorMessage(failure), 'error')
   }
@@ -629,7 +652,12 @@ async function copyCte(flavor: Flavor): Promise<void> {
       return
     }
     await navigator.clipboard.writeText(`${cteStatement(cte.query, ';')}\n`)
-    notify(`CTE ${FLAVORS[flavor].name} copiée : ${formatRowCount(cte.rows, null)}.`)
+    notify(
+      t('result.notify.cte_copied', {
+        engine: FLAVORS[flavor].name,
+        rows: formatRowCount(cte.rows, null),
+      }),
+    )
   } catch (failure) {
     notify(errorMessage(failure), 'error')
   }
@@ -674,7 +702,7 @@ async function inOf(): Promise<string | null> {
     indentSize: props.indentSize,
   })
   if (clause === null) {
-    notify('Clause IN refusée : la sélection ne contient que NULL.', 'error')
+    notify(t('result.notify.in_null_only'), 'error')
   }
   return clause
 }
@@ -687,7 +715,7 @@ async function copyIn(): Promise<void> {
     const clause = await inOf()
     if (clause !== null) {
       await navigator.clipboard.writeText(clause)
-      notify('Clause IN copiée.')
+      notify(t('result.notify.in_copied'))
     }
   } catch (failure) {
     notify(errorMessage(failure), 'error')
@@ -722,7 +750,7 @@ async function exportFull(): Promise<void> {
   const columns = [...grid.value.order]
   const duplicates = sharedNames(columns)
   if (duplicates.length > 0) {
-    notify(`Export refusé : colonnes de même nom (${duplicates.join(', ')}).`, 'error')
+    notify(t('result.notify.export_duplicates', { names: duplicates.join(', ') }), 'error')
     return
   }
   const complete = props.tab.done && props.tab.error === null && !result.truncated
@@ -737,7 +765,7 @@ async function exportFull(): Promise<void> {
       expected_rows: complete ? result.rowCount : undefined,
       editor_id: props.editorId,
     })
-    notify(`Export lancé : ${name}. Suivi dans le gestionnaire d’exports, en haut à droite.`)
+    notify(t('result.notify.export_started', { name }))
   } catch (failure) {
     notify(errorMessage(failure), 'error')
   }
@@ -757,7 +785,7 @@ defineExpose({ exportGroups })
     <ui-message
       v-else-if="tab.interrupted && !showsGrid(tab)"
       tone="info"
-      message="Requête arrêtée."
+      :message="$t('result.status.interrupted')"
     />
     <result-filter
       v-if="shown && showsGrid(tab) && tab.filterOpen"
@@ -788,7 +816,7 @@ defineExpose({ exportGroups })
     >
       <template v-if="!tab.done">
         <LoaderCircle class="size-5 animate-spin" aria-hidden="true" />
-        Calcul en cours…
+        {{ $t('result.status.computing') }}
       </template>
       <template v-else-if="summary !== null">
         <TriangleAlert v-if="warningCount > 0" class="size-5 text-warning" aria-hidden="true" />
@@ -805,7 +833,7 @@ defineExpose({ exportGroups })
             </li>
           </ul>
           <span v-if="dropped > 0">
-            {{ formatWarnings(dropped) }} de plus, non conservés par le serveur
+            {{ $t('result.status.dropped', { warnings: formatWarnings(dropped) }) }}
           </span>
         </div>
       </template>
@@ -815,11 +843,13 @@ defineExpose({ exportGroups })
         v-if="cut"
         class="rounded-full bg-warning/14 px-2 font-medium text-warning"
         v-tooltip="{
-          title: 'Réception arrêtée',
-          description: `${formatRowCount(shown?.rowCount ?? 0, null)} reçues`,
+          title: $t('result.status.reception_stopped'),
+          description: $t('result.status.received', {
+            rows: formatRowCount(shown?.rowCount ?? 0, null),
+          }),
         }"
       >
-        Résultat tronqué
+        {{ $t('result.status.truncated') }}
       </span>
       <span
         v-if="warningCount > 0"
@@ -830,19 +860,21 @@ defineExpose({ exportGroups })
       <span v-if="summary !== null">{{ summary }}</span>
       <template v-if="showsGrid(tab)">
         <span v-if="tab.awaitedRows !== null" class="tabular-nums">
-          Chargement : {{ formatRowCount(tab.awaitedRows, shownCount) }}
+          {{ $t('result.status.loading', { rows: formatRowCount(tab.awaitedRows, shownCount) }) }}
         </span>
         <span v-if="tab.awaitedRows === null || keptCount !== null">
           {{ formatRowCount(shownCount, keptCount) }}
         </span>
       </template>
-      <span v-if="execution !== null">exécution {{ formatDuration(execution) }}</span>
+      <span v-if="execution !== null">
+        {{ $t('result.status.execution', { duration: formatDuration(execution) }) }}
+      </span>
       <span v-if="stage !== null">{{ stage }}</span>
       <template v-if="transfer !== null">
-        <span>transfert {{ formatDuration(transfer) }}</span>
+        <span>{{ $t('result.status.transfer', { duration: formatDuration(transfer) }) }}</span>
         <span>{{ formatBytes(shownBytes) }}</span>
       </template>
-      <span v-if="rate !== null">{{ formatBytes(rate) }}/s</span>
+      <span v-if="rate !== null">{{ $t('result.status.rate', { size: formatBytes(rate) }) }}</span>
       <span v-if="shown?.executedAt">{{ formatInstant(shown.executedAt) }}</span>
     </ui-status-bar>
   </div>

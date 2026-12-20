@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { Search, X } from '@lucide/vue'
 import { computed, onMounted, useTemplateRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { UserFilter } from '@/api/querySession/state'
 
@@ -46,11 +47,13 @@ const column = computed({
   },
 })
 
+const { t } = useI18n()
+
 /**
  * Choices of the list: all the columns, then each one.
  */
 const columnOptions = computed(() => [
-  { label: 'Toutes les colonnes', value: -1 },
+  { label: t('result.filter.all_columns'), value: -1 },
   ...props.columns.map((name, index) => ({ label: name, value: index })),
 ])
 
@@ -64,8 +67,8 @@ onMounted(() => form.value?.querySelector('input')?.focus())
     <ui-input
       v-model="text"
       :icon="Search"
-      placeholder="Filtrer"
-      aria-label="Texte cherché"
+      :placeholder="$t('result.filter.placeholder')"
+      :aria-label="$t('result.filter.text')"
       class="max-w-80"
     >
       <template v-if="text !== ''" #trailing>
@@ -73,11 +76,16 @@ onMounted(() => form.value?.querySelector('input')?.focus())
           :icon="X"
           variant="ghost"
           small
-          aria-label="Vider le filtre"
+          :aria-label="$t('result.filter.clear')"
           @click="text = ''"
         />
       </template>
     </ui-input>
-    <ui-select v-model="column" :items="columnOptions" label="Colonne filtrée" class="max-w-67" />
+    <ui-select
+      v-model="column"
+      :items="columnOptions"
+      :label="$t('result.filter.column')"
+      class="max-w-67"
+    />
   </div>
 </template>
