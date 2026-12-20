@@ -231,6 +231,37 @@ mod tests {
         connection
     }
 
+    /// Number of migrations of the oldest published version, v0.1.0: an
+    /// update may start from a database that old (`docs/ROADMAP-UPDATE.md`).
+    const OLDEST_PUBLISHED_MIGRATIONS: usize = 8;
+
+    #[test]
+    fn raises_a_database_of_the_oldest_published_version_to_the_current_schema() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(FILE_NAME);
+        {
+            let mut old = Connection::open(&path).unwrap();
+            old.pragma_update(None, "journal_mode", "WAL").unwrap();
+            old.pragma_update(None, "foreign_keys", "OFF").unwrap();
+            MIGRATIONS
+                .to_version(&mut old, OLDEST_PUBLISHED_MIGRATIONS)
+                .unwrap();
+            ensure_user(&old, "owner@example.com").unwrap();
+            assert!(!is_newer_than_known(&old).unwrap());
+        }
+        let raised = open(&path).unwrap();
+        let email: String = raised
+            .query_row("SELECT email FROM users", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(email, "owner@example.com");
+        let latest = open_in_memory();
+        assert_eq!(
+            usize::from(MIGRATIONS.current_version(&raised).unwrap()),
+            usize::from(MIGRATIONS.current_version(&latest).unwrap())
+        );
+        assert!(!is_newer_than_known(&raised).unwrap());
+    }
+
     #[test]
     fn migrations_46_and_47_name_the_editors_and_rebuild_their_table() {
         let mut connection = at_version(45);
