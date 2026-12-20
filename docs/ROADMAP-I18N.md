@@ -53,6 +53,7 @@ Technical:
 - ✅ `api/`: errors and labels of the fields (`messages.ts`), results (`querySession/labels.ts`), write kinds, levels of namespaces, failures of the page; keys `errors.*`, `results.*`, `levels.*`, `write-kinds.*`
 - ✅ `components/ui`, `panel`, `split`, `tab`
 - ✅ `components/console`
+- ✅ `components/editor`
 - ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components

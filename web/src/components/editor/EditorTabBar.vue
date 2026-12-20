@@ -25,6 +25,7 @@
 <script setup lang="ts">
 import { Save } from '@lucide/vue'
 import { TabsList } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 
 import { useConnectionsStore } from '@/stores/connections'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
@@ -48,6 +49,7 @@ const emit = defineEmits<{
 const editors = useEditorsStore()
 const connections = useConnectionsStore()
 const library = useLibraryStore()
+const { t } = useI18n()
 
 /**
  * Default label of an editor: the name of its connection, or "Nouvel éditeur".
@@ -56,7 +58,7 @@ const library = useLibraryStore()
  */
 function defaultLabel(connectionId: number | null): string {
   const connection = connections.connections.find((item) => item.id === connectionId)
-  return connection?.name ?? 'Nouvel éditeur'
+  return connection?.name ?? t('editor.new_editor')
 }
 
 /**
@@ -90,7 +92,7 @@ function saveActive(): void {
 
 <template>
   <div class="flex items-center gap-3 border-b border-line px-4 py-2">
-    <tabs-list class="tab-list" aria-label="Éditeurs">
+    <tabs-list class="tab-list" :aria-label="$t('editor.tab_bar.label')">
       <document-tab
         v-for="(editor, index) in editors.editors"
         :key="editor.id"
@@ -100,12 +102,10 @@ function saveActive(): void {
         :drag="tabDrag"
         :progress="editors.progress[editor.id]?.progress ?? 'idle'"
         :fraction="editors.progress[editor.id]?.fraction"
-        close-label="Fermer l’éditeur"
+        :close-label="$t('editor.close.label')"
         :close-tooltip="{
-          title: 'Fermer l’éditeur',
-          description: editor.saved
-            ? 'Gardé dans la bibliothèque'
-            : 'Brouillon, rouvrable jusqu’à sa purge',
+          title: $t('editor.close.label'),
+          description: editor.saved ? $t('editor.close.saved') : $t('editor.close.draft'),
           shortcut: chordLabel(CLOSE_KEY),
         }"
         @close="emit('close', editor.id)"
@@ -123,8 +123,8 @@ function saveActive(): void {
         :icon="Save"
         variant="ghost"
         small
-        aria-label="Enregistrer l’éditeur dans la bibliothèque"
-        v-tooltip="{ title: 'Enregistrer dans la bibliothèque', description: chordLabel(SAVE_KEY) }"
+        :aria-label="$t('editor.save.label')"
+        v-tooltip="{ title: $t('editor.save.title'), description: chordLabel(SAVE_KEY) }"
         @click="saveActive"
       />
     </div>

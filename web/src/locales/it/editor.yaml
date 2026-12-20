@@ -1,0 +1,57 @@
+tab_bar:
+  label: 'Editor'
+new_editor: 'Nuovo editor'
+close:
+  label: 'Chiudere l’editor'
+  saved: 'Conservato nella libreria'
+  draft: 'Bozza, riapribile fino alla sua eliminazione'
+save:
+  label: 'Salvare l’editor nella libreria'
+  title: 'Salvare nella libreria'
+  refused: 'Salvataggio rifiutato.'
+transaction:
+  open:
+    badge: 'Transazione aperta'
+    title: 'Confermare con COMMIT, annullare con ROLLBACK'
+    description: 'Chiudere la sessione annulla anche la transazione'
+  failed:
+    badge: 'Transazione non riuscita'
+    title: 'Annullare con ROLLBACK'
+    description: 'Una query della transazione non è riuscita: il motore rifiuta le successive fino al ROLLBACK'
+stop:
+  title: 'Interrompere'
+  description: 'Tutte le query e i caricamenti in corso'
+run:
+  label: 'Eseguire'
+  title: 'Eseguire la query sotto il cursore'
+  shortcut: 'Ctrl-Invio'
+exact:
+  label: 'Eseguire esattamente'
+  title: 'Eseguire il testo selezionato'
+  select_first: 'Selezionare prima il testo da eseguire'
+  description: 'Così com’è: in parallelo se le query si limitano a leggere, una dopo l’altra non appena una scrive (INSERT, UPDATE, DELETE…)'
+all:
+  label: 'Eseguire tutto'
+  title: 'Eseguire tutte le query'
+  shortcut: 'Ctrl-Maiusc-Invio'
+  description: 'Oppure quelle che il testo selezionato tocca; in parallelo se si limitano a leggere, una dopo l’altra non appena una scrive (INSERT, UPDATE, DELETE…) o una transazione è aperta'
+prettify:
+  label: 'Abbellire'
+  title: 'Abbellire le query'
+  description: 'Parole chiave in maiuscolo; Ctrl-Z annulla'
+  waiting: 'Disponibile una volta caricato il catalogo della connessione'
+row_limit:
+  label: 'Limite di righe'
+session:
+  closed: 'Sessione chiusa.'
+  reconnect: 'Riconnettere'
+resize:
+  results: 'Trascinare per ridimensionare il risultato, al di sotto della sua altezza minima per chiuderlo'
+  pivot: 'Trascinare per ridimensionare il Pivotatore, al di sotto della sua altezza minima per chiuderlo'
+results:
+  loading: 'Caricamento dei risultati…'
+  none: 'Nessun risultato'
+backed_up: 'Database «{alias}» salvato in {address}'
+completion:
+  function: 'funzione'
+  procedure: 'procedura'

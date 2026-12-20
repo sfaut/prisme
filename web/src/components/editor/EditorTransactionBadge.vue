@@ -6,8 +6,13 @@
   DuckDB), shows in red (`docs/ROADMAP-POSTGRESQL.md`, decision 51).
 -->
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
+
 import UiBadge from '@/components/ui/UiBadge.vue'
 import { vTooltip } from '@/components/ui/tooltip'
+
+const { t } = useI18n()
 
 defineProps<{
   /**
@@ -19,19 +24,18 @@ defineProps<{
 /**
  * Tooltip of the badge of an open transaction.
  */
-const OPEN_TIP = {
-  title: 'Valider par COMMIT, annuler par ROLLBACK',
-  description: 'Fermer la session annule aussi la transaction',
-}
+const OPEN_TIP = computed(() => ({
+  title: t('editor.transaction.open.title'),
+  description: t('editor.transaction.open.description'),
+}))
 
 /**
  * Tooltip of the badge of a failed transaction.
  */
-const FAILED_TIP = {
-  title: 'Annuler par ROLLBACK',
-  description:
-    'Une requête de la transaction a échoué : le moteur refuse les suivantes jusqu’au ROLLBACK',
-}
+const FAILED_TIP = computed(() => ({
+  title: t('editor.transaction.failed.title'),
+  description: t('editor.transaction.failed.description'),
+}))
 </script>
 
 <template>
@@ -42,6 +46,6 @@ const FAILED_TIP = {
     large
     class="text-base"
   >
-    {{ failed ? 'Transaction en échec' : 'Transaction ouverte' }}
+    {{ failed ? $t('editor.transaction.failed.badge') : $t('editor.transaction.open.badge') }}
   </ui-badge>
 </template>

@@ -1,0 +1,57 @@
+tab_bar:
+  label: 'Editores'
+new_editor: 'Nuevo editor'
+close:
+  label: 'Cerrar el editor'
+  saved: 'Conservado en la biblioteca'
+  draft: 'Borrador, se puede reabrir hasta que se purgue'
+save:
+  label: 'Guardar el editor en la biblioteca'
+  title: 'Guardar en la biblioteca'
+  refused: 'Guardado rechazado.'
+transaction:
+  open:
+    badge: 'Transacción abierta'
+    title: 'Confirmar con COMMIT, cancelar con ROLLBACK'
+    description: 'Cerrar la sesión también cancela la transacción'
+  failed:
+    badge: 'Transacción fallida'
+    title: 'Cancelar con ROLLBACK'
+    description: 'Una consulta de la transacción falló: el motor rechaza las siguientes hasta el ROLLBACK'
+stop:
+  title: 'Detener'
+  description: 'Todas las consultas y cargas en curso'
+run:
+  label: 'Ejecutar'
+  title: 'Ejecutar la consulta bajo el cursor'
+  shortcut: 'Ctrl-Intro'
+exact:
+  label: 'Ejecutar exactamente'
+  title: 'Ejecutar el texto seleccionado'
+  select_first: 'Seleccionar primero el texto que se va a ejecutar'
+  description: 'Tal cual: en paralelo si las consultas solo leen, una tras otra en cuanto una escribe (INSERT, UPDATE, DELETE…)'
+all:
+  label: 'Ejecutar todo'
+  title: 'Ejecutar todas las consultas'
+  shortcut: 'Ctrl-Mayús-Intro'
+  description: 'O las que toca el texto seleccionado; en paralelo si solo leen, una tras otra en cuanto una escribe (INSERT, UPDATE, DELETE…) o hay una transacción abierta'
+prettify:
+  label: 'Embellecer'
+  title: 'Embellecer las consultas'
+  description: 'Palabras clave en mayúsculas; Ctrl-Z deshace'
+  waiting: 'Disponible una vez cargado el catálogo de la conexión'
+row_limit:
+  label: 'Límite de filas'
+session:
+  closed: 'Sesión cerrada.'
+  reconnect: 'Reconectar'
+resize:
+  results: 'Arrastrar para redimensionar el resultado; por debajo de su altura mínima, se cierra'
+  pivot: 'Arrastrar para redimensionar el Pivotador; por debajo de su altura mínima, se cierra'
+results:
+  loading: 'Cargando resultados…'
+  none: 'Sin resultado'
+backed_up: 'Base de datos «{alias}» guardada en {address}'
+completion:
+  function: 'función'
+  procedure: 'procedimiento'

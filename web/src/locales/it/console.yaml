@@ -4,11 +4,11 @@ tabs:
   debug: 'Debug'
 all_editors:
   label: 'Tutti gli editor'
-  title: 'Mostra tutti gli editor'
+  title: 'Mostrare tutti gli editor'
   description: 'Con gli elementi di Prisme al di fuori degli editor'
 filters:
-  show: 'Filtra'
-  hide: 'Nascondi i filtri'
+  show: 'Filtrare'
+  hide: 'Nascondere i filtri'
   with_active: '{label} (filtri attivi)'
   active: 'Filtri attivi'
 scope:
@@ -16,13 +16,13 @@ scope:
   editor: 'Dell’editor'
 clear:
   history:
-    title: 'Cancella la cronologia'
-    all: 'Cancella la cronologia di tutti gli editor'
-    editor: 'Cancella la cronologia dell’editor'
+    title: 'Cancellare la cronologia'
+    all: 'Cancellare la cronologia di tutti gli editor'
+    editor: 'Cancellare la cronologia dell’editor'
   debug:
-    title: 'Cancella il log di debug'
-    all: 'Cancella il log di debug di tutti gli editor'
-    editor: 'Cancella il log di debug dell’editor'
+    title: 'Cancellare il log di debug'
+    all: 'Cancellare il log di debug di tutti gli editor'
+    editor: 'Cancellare il log di debug dell’editor'
 filter:
   action: 'Azione'
   level: 'Livello'
@@ -52,10 +52,10 @@ failure:
   error: '— errore: {error}'
 action:
   session: 'Sessione'
-  run: 'Esegui'
-  run_all: 'Esegui tutto'
-  run_exact: 'Esegui esattamente'
-  refresh: 'Aggiorna'
+  run: 'Eseguire'
+  run_all: 'Eseguire tutto'
+  run_exact: 'Eseguire esattamente'
+  refresh: 'Aggiornare'
   use: 'Database corrente'
   cancel: 'Interruzione'
   navigator: 'Navigatore'

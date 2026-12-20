@@ -18,6 +18,7 @@ import type { Completion } from '@codemirror/autocomplete'
 import type { SQLNamespace } from '@codemirror/lang-sql'
 
 import type { NamespaceLevel } from '@/api/generated/NamespaceLevel'
+import { i18n } from '@/i18n'
 import { levelNames } from '@/api/namespaceLevels'
 
 import { type CatalogObject, type CatalogSchema, isRelation } from '@/stores/catalog'
@@ -115,7 +116,10 @@ function routineNamespace(routine: CatalogObject, quoting: Quoting): SQLNamespac
   return {
     self: nameCompletion(routine.name, quoting, {
       type: 'function',
-      detail: routine.kind === 'function' ? 'fonction' : 'procédure',
+      detail:
+        routine.kind === 'function'
+          ? i18n.global.t('editor.completion.function')
+          : i18n.global.t('editor.completion.procedure'),
     }),
     children: [],
   }

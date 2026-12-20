@@ -1,0 +1,57 @@
+tab_bar:
+  label: 'Editors'
+new_editor: 'New editor'
+close:
+  label: 'Close the editor'
+  saved: 'Kept in the library'
+  draft: 'Draft, can be reopened until it is purged'
+save:
+  label: 'Save the editor in the library'
+  title: 'Save in the library'
+  refused: 'Save refused.'
+transaction:
+  open:
+    badge: 'Open transaction'
+    title: 'Commit with COMMIT, cancel with ROLLBACK'
+    description: 'Closing the session also cancels the transaction'
+  failed:
+    badge: 'Failed transaction'
+    title: 'Cancel with ROLLBACK'
+    description: 'A query of the transaction failed: the engine refuses the next ones until the ROLLBACK'
+stop:
+  title: 'Stop'
+  description: 'All the queries and loadings in progress'
+run:
+  label: 'Run'
+  title: 'Run the query under the cursor'
+  shortcut: 'Ctrl-Enter'
+exact:
+  label: 'Run exactly'
+  title: 'Run the selected text'
+  select_first: 'First select the text to run'
+  description: 'As is: in parallel if the queries only read, one after the other as soon as one writes (INSERT, UPDATE, DELETE…)'
+all:
+  label: 'Run all'
+  title: 'Run all the queries'
+  shortcut: 'Ctrl-Shift-Enter'
+  description: 'Or those the selected text touches; in parallel if they only read, one after the other as soon as one writes (INSERT, UPDATE, DELETE…) or a transaction is open'
+prettify:
+  label: 'Beautify'
+  title: 'Beautify the queries'
+  description: 'Keywords in capitals; Ctrl-Z undoes'
+  waiting: 'Available once the catalog of the connection is loaded'
+row_limit:
+  label: 'Row limit'
+session:
+  closed: 'Session closed.'
+  reconnect: 'Reconnect'
+resize:
+  results: 'Drag to resize the result, below its minimum height to close it'
+  pivot: 'Drag to resize the Pivoter, below its minimum height to close it'
+results:
+  loading: 'Loading results…'
+  none: 'No result'
+backed_up: 'Database “{alias}” saved in {address}'
+completion:
+  function: 'function'
+  procedure: 'procedure'
