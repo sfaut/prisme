@@ -1,0 +1,18 @@
+find: 'Rechercher'
+replace: 'Remplacer'
+next: 'suivant'
+previous: 'précédent'
+all: 'tout'
+match_case: 'respecter la casse'
+regexp: 'expression régulière'
+by_word: 'mot entier'
+replace_one: 'remplacer'
+replace_all: 'tout remplacer'
+close: 'fermer'
+current_match: 'occurrence courante'
+on_line: 'à la ligne'
+go_to_line: 'Aller à la ligne'
+go: 'aller'
+replaced_match: "occurrence remplacée à la ligne {'$'}"
+replaced_matches: "{'$'} occurrences remplacées"
+completions: 'Complétions'

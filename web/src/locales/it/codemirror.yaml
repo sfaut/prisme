@@ -1,0 +1,18 @@
+find: 'Cerca'
+replace: 'Sostituisci'
+next: 'successivo'
+previous: 'precedente'
+all: 'tutti'
+match_case: 'maiuscole/minuscole'
+regexp: 'espressione regolare'
+by_word: 'parola intera'
+replace_one: 'sostituisci'
+replace_all: 'sostituisci tutto'
+close: 'chiudi'
+current_match: 'corrispondenza corrente'
+on_line: 'alla riga'
+go_to_line: 'Vai alla riga'
+go: 'vai'
+replaced_match: "corrispondenza sostituita alla riga {'$'}"
+replaced_matches: "{'$'} corrispondenze sostituite"
+completions: 'Completamenti'

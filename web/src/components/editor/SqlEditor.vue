@@ -76,6 +76,7 @@ import { editorTheme } from './editorTheme'
 import { trimTrailingBlanks } from './editorTrim'
 import { completionSchema } from './sqlCompletion'
 import { editorDialect } from './sqlDialect'
+import { editorPhrases } from './editorPhrases'
 import { sqlSetup } from './sqlSetup'
 
 const props = defineProps<{
@@ -362,6 +363,7 @@ onMounted(() => {
         ...scrollKeymap,
       ]),
       sqlSetup,
+      editorPhrases(),
       indentation.of(editorIndentation(props.indentSize)),
       // Strict completion: start of the name or initials, never scattered letters.
       autocompletion({ filterStrict: true }),
