@@ -7,6 +7,7 @@
 <script setup lang="ts">
 import { Folder } from '@lucide/vue'
 import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { LibraryFolder } from '@/api/generated/LibraryFolder'
 import { useLibraryStore } from '@/stores/library'
@@ -22,13 +23,14 @@ const props = defineProps<{
 }>()
 
 const store = useLibraryStore()
+const { t } = useI18n()
 
 /**
  * Count of its editors, in words.
  */
 const count = computed(() => {
   const editors = store.library ? folderCount(store.library, props.folder.id) : 0
-  return `${editors} éditeur${editors > 1 ? 's' : ''}`
+  return t('library.folder_count', { count: editors }, editors)
 })
 
 const drop = useFolderDrop(() => props.folder.id)

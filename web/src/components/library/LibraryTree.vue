@@ -12,7 +12,7 @@ import { useLibraryStore } from '@/stores/library'
 
 import LibraryTreeFolder from './LibraryTreeFolder.vue'
 import { useFolderDrop } from './libraryDrag'
-import { ROOT_NAME, type LibraryPlace, childFolders, folderCount } from './libraryView'
+import { type LibraryPlace, rootName, childFolders, folderCount } from './libraryView'
 
 const store = useLibraryStore()
 
@@ -68,7 +68,10 @@ const CURRENT = 'bg-surface-strong text-fg-strong'
 </script>
 
 <template>
-  <nav class="flex flex-col gap-4 overflow-y-auto border-e border-line p-3" aria-label="Rangement">
+  <nav
+    class="flex flex-col gap-4 overflow-y-auto border-e border-line p-3"
+    :aria-label="$t('library.tree.label')"
+  >
     <ul class="flex flex-col">
       <li>
         <button
@@ -77,7 +80,7 @@ const CURRENT = 'bg-surface-strong text-fg-strong'
           @click="store.goTo({ kind: 'all' })"
         >
           <library class="size-5 shrink-0 text-fg-secondary" aria-hidden="true" />
-          <span class="flex-1">Tous les éditeurs</span>
+          <span class="flex-1">{{ $t('library.all') }}</span>
           <span class="text-sm text-fg-faint">{{ counts.all }}</span>
         </button>
       </li>
@@ -88,13 +91,15 @@ const CURRENT = 'bg-surface-strong text-fg-strong'
           @click="store.goTo({ kind: 'drafts' })"
         >
           <file-pen class="size-5 shrink-0 text-fg-secondary" aria-hidden="true" />
-          <span class="flex-1">Brouillons</span>
+          <span class="flex-1">{{ $t('library.drafts') }}</span>
           <span class="text-sm text-fg-faint">{{ counts.drafts }}</span>
         </button>
       </li>
     </ul>
     <section class="flex flex-col gap-1" aria-labelledby="library-folders">
-      <h3 id="library-folders" class="px-2 text-sm text-fg-secondary">Dossiers</h3>
+      <h3 id="library-folders" class="px-2 text-sm text-fg-secondary">
+        {{ $t('library.folders') }}
+      </h3>
       <ul class="flex flex-col">
         <li>
           <button
@@ -113,7 +118,7 @@ const CURRENT = 'bg-surface-strong text-fg-strong'
               class="size-5 shrink-0 text-fg-secondary"
               aria-hidden="true"
             />
-            <span class="flex-1">{{ ROOT_NAME }}</span>
+            <span class="flex-1">{{ rootName() }}</span>
             <span class="text-sm text-fg-faint">{{ counts.root }}</span>
           </button>
         </li>
@@ -125,7 +130,9 @@ const CURRENT = 'bg-surface-strong text-fg-strong'
       class="flex flex-col gap-1"
       aria-labelledby="library-badges"
     >
-      <h3 id="library-badges" class="px-2 text-sm text-fg-secondary">Badges</h3>
+      <h3 id="library-badges" class="px-2 text-sm text-fg-secondary">
+        {{ $t('library.badges') }}
+      </h3>
       <ul class="flex flex-col">
         <li v-for="badge in store.library?.badges" :key="badge.id">
           <button

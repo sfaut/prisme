@@ -9,6 +9,17 @@
  */
 const PURGE_SOON = 0.2
 
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
+
+/**
+ * Code of the language shown, for the notation of the dates.
+ */
+function locale(): string {
+  return i18n.global.locale.value
+}
+
 /**
  * Formats an instant for the library: day, month and time, with the year when it
  * is not the current one.
@@ -19,7 +30,7 @@ const PURGE_SOON = 0.2
 export function formatMoment(iso: string, now: number): string {
   const moment = new Date(iso)
   const sameYear = moment.getFullYear() === new Date(now).getFullYear()
-  return moment.toLocaleString('fr-FR', {
+  return moment.toLocaleString(locale(), {
     day: '2-digit',
     month: '2-digit',
     ...(sameYear ? {} : { year: 'numeric' }),
@@ -37,15 +48,21 @@ export function formatMoment(iso: string, now: number): string {
 export function formatRemaining(milliseconds: number): string {
   const minutes = Math.floor(Math.max(0, milliseconds) / 60_000)
   if (minutes < 1) {
-    return 'moins d’une minute'
+    return t('library.dates.less_than_minute')
   }
   if (minutes < 60) {
-    return `${minutes} min`
+    return t('library.dates.minutes', { minutes })
   }
   if (minutes < 1440) {
-    return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`
+    return t('library.dates.hours_minutes', {
+      hours: Math.floor(minutes / 60),
+      minutes: String(minutes % 60).padStart(2, '0'),
+    })
   }
-  return `${Math.floor(minutes / 1440)} j ${Math.floor((minutes % 1440) / 60)} h`
+  return t('library.dates.days_hours', {
+    days: Math.floor(minutes / 1440),
+    hours: Math.floor((minutes % 1440) / 60),
+  })
 }
 
 /**
@@ -60,23 +77,23 @@ export function formatWhen(iso: string, now: number): string {
   const moment = new Date(iso)
   const minutes = Math.floor(Math.max(0, now - moment.getTime()) / 60_000)
   if (minutes < 1) {
-    return 'à l’instant'
+    return t('library.dates.now')
   }
   if (minutes < 60) {
-    return `il y a ${minutes} min`
+    return t('library.dates.minutes_ago', { minutes })
   }
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
   if (moment.getTime() >= today.getTime()) {
-    return `il y a ${Math.floor(minutes / 60)} h`
+    return t('library.dates.hours_ago', { hours: Math.floor(minutes / 60) })
   }
   const yesterday = new Date(today)
   yesterday.setDate(yesterday.getDate() - 1)
   if (moment.getTime() >= yesterday.getTime()) {
-    const time = moment.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-    return `hier à ${time}`
+    const time = moment.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+    return t('library.dates.yesterday', { time })
   }
-  return `le ${formatMoment(iso, now)}`
+  return t('library.dates.on', { moment: formatMoment(iso, now) })
 }
 
 /**
@@ -95,7 +112,7 @@ export function purgeNotice(
 ): { text: string; soon: boolean } {
   const left = new Date(purgeAt).getTime() - now
   return {
-    text: `purge dans ${formatRemaining(left)}`,
+    text: t('library.dates.purge', { remaining: formatRemaining(left) }),
     soon: left < retentionDays * 86_400_000 * PURGE_SOON,
   }
 }

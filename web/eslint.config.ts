@@ -17,7 +17,7 @@ import skipFormatting from 'eslint-config-prettier/flat'
  * extracted, until it is `src/**`.
  */
 const EXTRACTED_FILES: string[] = [
-  'src/components/{ui,panel,split,tab,console,editor,explorer}/**/*.vue',
+  'src/components/{ui,panel,split,tab,console,editor,explorer,library}/**/*.vue',
 ]
 
 export default defineConfigWithVueTs(
@@ -49,7 +49,10 @@ export default defineConfigWithVueTs(
           name: 'app/no-raw-text',
           files: EXTRACTED_FILES,
           plugins: { '@intlify/vue-i18n': pluginVueI18n },
-          rules: { '@intlify/vue-i18n/no-raw-text': 'error' as const },
+          // A text without a letter (a number, a separator, a symbol) has nothing to translate.
+          rules: {
+            '@intlify/vue-i18n/no-raw-text': ['error', { ignorePattern: '^[^\\p{L}]*$' }] as ['error', { ignorePattern: string }],
+          },
         },
       ]),
 

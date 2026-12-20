@@ -133,7 +133,7 @@ function change(names: string[]): void {
           <template #action>
             <tags-input-item-delete
               class="inline-flex cursor-pointer items-center"
-              :aria-label="`Retirer le badge ${badge}`"
+              :aria-label="$t('library.badge.remove', { badge })"
             >
               <x class="size-3" aria-hidden="true" />
             </tags-input-item-delete>
@@ -143,8 +143,8 @@ function change(names: string[]): void {
       <tags-input-input
         ref="input"
         :max-length="50"
-        :placeholder="badges.length === 0 ? 'Ajouter un badge' : ''"
-        aria-label="Ajouter un badge"
+        :placeholder="badges.length === 0 ? $t('library.badge.add_placeholder') : ''"
+        :aria-label="$t('library.badge.add_placeholder')"
         class="h-7 min-w-24 flex-1 bg-transparent px-2 text-base text-fg-strong outline-none placeholder:text-fg-faint"
         @input="typed = ($event.target as HTMLInputElement).value"
       />
@@ -155,7 +155,7 @@ function change(names: string[]): void {
         :key="badge.id"
         type="button"
         class="cursor-pointer rounded-full opacity-60 hover:opacity-100"
-        :aria-label="`Ajouter le badge ${badge.name}`"
+        :aria-label="$t('library.badge.add', { badge: badge.name })"
         @mousedown.prevent
         @click="choose(badge.name)"
       >

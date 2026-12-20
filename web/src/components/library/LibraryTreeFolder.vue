@@ -35,6 +35,11 @@ const expanded = ref(true)
 /**
  * Its subfolders, in the order of their names.
  */
+/**
+ * Number of editors under the folder.
+ */
+const count = computed(() => (store.library ? folderCount(store.library, props.folder.id) : 0))
+
 const children = computed(() => childFolders(store.library?.folders ?? [], props.folder.id))
 
 /**
@@ -63,7 +68,7 @@ const over = drop.over
         type="button"
         class="inline-flex size-5 shrink-0 cursor-pointer items-center justify-center text-fg-faint"
         :class="{ invisible: children.length === 0 }"
-        :aria-label="expanded ? 'Replier' : 'Déplier'"
+        :aria-label="expanded ? $t('library.collapse') : $t('library.expand')"
         :aria-expanded="expanded"
         @click="expanded = !expanded"
       >
@@ -81,9 +86,7 @@ const over = drop.over
           aria-hidden="true"
         />
         <span class="min-w-0 flex-1 break-words">{{ folder.name }}</span>
-        <span class="text-sm text-fg-faint">{{
-          store.library ? folderCount(store.library, folder.id) : 0
-        }}</span>
+        <span class="text-sm text-fg-faint">{{ count }}</span>
       </button>
     </div>
     <ul v-if="expanded && children.length > 0" class="flex flex-col">
