@@ -31,14 +31,18 @@ const history = store.history
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-1">
     <div v-if="store.filtersShown" class="flex flex-wrap items-center gap-4">
-      <console-filter v-model="store.historyFilter.action" label="Action" :labels="ACTION_LABELS" />
+      <console-filter
+        v-model="store.historyFilter.action"
+        :label="$t('console.filter.action')"
+        :labels="ACTION_LABELS"
+      />
     </div>
     <console-list
       :list="history"
       :empty="
         isFiltering(store.historyFilter)
-          ? 'Aucune requête ne correspond aux filtres'
-          : 'Aucune requête envoyée pour le moment'
+          ? $t('console.empty.history_filtered')
+          : $t('console.empty.history')
       "
     >
       <table class="console-table">
@@ -53,13 +57,15 @@ const history = store.history
         </colgroup>
         <thead>
           <tr>
-            <th class="end">#</th>
-            <th>Heure</th>
-            <th>Action</th>
-            <th>Message</th>
-            <th class="end">Lignes</th>
-            <th class="end">Exécution</th>
-            <th class="end" v-tooltip="'Délai de transmission des lignes'">Transmission</th>
+            <th class="end">{{ $t('console.column.index') }}</th>
+            <th>{{ $t('console.column.time') }}</th>
+            <th>{{ $t('console.column.action') }}</th>
+            <th>{{ $t('console.column.message') }}</th>
+            <th class="end">{{ $t('console.column.rows') }}</th>
+            <th class="end">{{ $t('console.column.execution') }}</th>
+            <th class="end" v-tooltip="$t('console.column.transfer_title')">
+              {{ $t('console.column.transfer') }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -67,7 +73,7 @@ const history = store.history
             <td class="end text-fg-faint">{{ entry.id }}</td>
             <td v-tooltip="dateTimeOf(entry.started_at)">{{ timeOf(entry.started_at) }}</td>
             <td v-tooltip="entry.connection_name || undefined">
-              {{ ACTION_LABELS[entry.action] }}
+              {{ ACTION_LABELS[entry.action]() }}
             </td>
             <td v-tooltip="entry.sql">
               <div class="message">

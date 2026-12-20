@@ -20,15 +20,23 @@ const debug = store.debug
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-1">
     <div v-if="store.filtersShown" class="flex flex-wrap items-center gap-4">
-      <console-filter v-model="store.debugFilter.level" label="Niveau" :labels="LEVEL_LABELS" />
-      <console-filter v-model="store.debugFilter.source" label="Source" :labels="SOURCE_LABELS" />
+      <console-filter
+        v-model="store.debugFilter.level"
+        :label="$t('console.filter.level')"
+        :labels="LEVEL_LABELS"
+      />
+      <console-filter
+        v-model="store.debugFilter.source"
+        :label="$t('console.filter.source')"
+        :labels="SOURCE_LABELS"
+      />
     </div>
     <console-list
       :list="debug"
       :empty="
         isFiltering(store.debugFilter)
-          ? 'Aucun message ne correspond aux filtres'
-          : 'Aucun message pour le moment'
+          ? $t('console.empty.debug_filtered')
+          : $t('console.empty.debug')
       "
     >
       <table class="console-table">
@@ -41,19 +49,19 @@ const debug = store.debug
         </colgroup>
         <thead>
           <tr>
-            <th class="end">#</th>
-            <th>Heure</th>
-            <th>Niveau</th>
-            <th>Source</th>
-            <th>Message</th>
+            <th class="end">{{ $t('console.column.index') }}</th>
+            <th>{{ $t('console.column.time') }}</th>
+            <th>{{ $t('console.column.level') }}</th>
+            <th>{{ $t('console.column.source') }}</th>
+            <th>{{ $t('console.column.message') }}</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="entry in debug.entries" :key="entry.id">
             <td class="end text-fg-faint">{{ entry.id }}</td>
             <td v-tooltip="dateTimeOf(entry.logged_at)">{{ timeOf(entry.logged_at) }}</td>
-            <td :class="LEVEL_TONES[entry.level]">{{ LEVEL_LABELS[entry.level] }}</td>
-            <td v-tooltip="entry.target || undefined">{{ SOURCE_LABELS[entry.source] }}</td>
+            <td :class="LEVEL_TONES[entry.level]">{{ LEVEL_LABELS[entry.level]() }}</td>
+            <td v-tooltip="entry.target || undefined">{{ SOURCE_LABELS[entry.source]() }}</td>
             <td class="font-mono text-fg-strong" v-tooltip="entry.message">
               {{ entry.message }}
             </td>

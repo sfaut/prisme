@@ -1,0 +1,74 @@
+title: 'Console'
+tabs:
+  history: 'History'
+  debug: 'Debug'
+all_editors:
+  label: 'All editors'
+  title: 'Show all editors'
+  description: 'With the items of Prisme outside the editors'
+filters:
+  show: 'Filter'
+  hide: 'Hide the filters'
+  with_active: '{label} (active filters)'
+  active: 'Active filters'
+scope:
+  all: 'Of all editors'
+  editor: 'Of the editor'
+clear:
+  history:
+    title: 'Clear the history'
+    all: 'Clear the history of all editors'
+    editor: 'Clear the history of the editor'
+  debug:
+    title: 'Clear the debug log'
+    all: 'Clear the debug log of all editors'
+    editor: 'Clear the debug log of the editor'
+filter:
+  action: 'Action'
+  level: 'Level'
+  source: 'Source'
+column:
+  index: '#'
+  time: 'Time'
+  action: 'Action'
+  level: 'Level'
+  source: 'Source'
+  message: 'Message'
+  rows: 'Rows'
+  execution: 'Execution'
+  transfer: 'Transfer'
+  transfer_title: 'Time to transfer the rows'
+empty:
+  history_filtered: 'No query matches the filters'
+  history: 'No query sent yet'
+  debug_filtered: 'No message matches the filters'
+  debug: 'No message yet'
+rows:
+  read_truncated: 'Rows read, truncated result'
+  read: 'Rows read'
+  changed: 'Rows changed'
+failure:
+  interrupted: '— stopped by the user'
+  error: '— error: {error}'
+action:
+  session: 'Session'
+  run: 'Run'
+  run_all: 'Run all'
+  run_exact: 'Run exactly'
+  refresh: 'Refresh'
+  use: 'Current database'
+  cancel: 'Interruption'
+  navigator: 'Navigator'
+  probe: 'Connection test'
+  export: 'Export'
+  diagnostics: 'Diagnostics'
+  databases: 'Session databases'
+level:
+  error: 'Error'
+  warn: 'Warning'
+  info: 'Info'
+  debug: 'Debug'
+  trace: 'Trace'
+source:
+  server: 'Server'
+  interface: 'Interface'

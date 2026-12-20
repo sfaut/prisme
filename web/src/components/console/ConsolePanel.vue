@@ -19,6 +19,7 @@
 <script setup lang="ts">
 import { Funnel, MessageCircleOff } from '@lucide/vue'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
+import { useI18n } from 'vue-i18n'
 import { computed, ref } from 'vue'
 
 import { type ConsoleTab, isFiltering, useConsoleStore } from '@/stores/console'
@@ -29,14 +30,15 @@ import PanelHeader from '@/components/panel/PanelHeader.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
+const { t } = useI18n()
 const store = useConsoleStore()
 
 /**
  * Tabs of the console.
  */
-const TABS: { value: ConsoleTab; label: string }[] = [
-  { value: 'history', label: 'Historique' },
-  { value: 'debug', label: 'Debug' },
+const TABS: { value: ConsoleTab; label: () => string }[] = [
+  { value: 'history', label: () => t('console.tabs.history') },
+  { value: 'debug', label: () => t('console.tabs.debug') },
 ]
 
 /**
@@ -44,20 +46,20 @@ const TABS: { value: ConsoleTab; label: string }[] = [
  * clears it.
  */
 const shown = computed(() => {
-  const whose = store.scope === null ? 'de tous les éditeurs' : 'de l’éditeur'
-  const scopeNote = store.scope === null ? 'De tous les éditeurs' : 'De l’éditeur'
+  const all = store.scope === null
+  const scopeNote = all ? t('console.scope.all') : t('console.scope.editor')
   return store.tab === 'history'
     ? {
         list: store.history,
         filter: store.historyFilter,
-        clearLabel: `Effacer l’historique ${whose}`,
-        clearTip: { title: 'Effacer l’historique', description: scopeNote },
+        clearLabel: all ? t('console.clear.history.all') : t('console.clear.history.editor'),
+        clearTip: { title: t('console.clear.history.title'), description: scopeNote },
       }
     : {
         list: store.debug,
         filter: store.debugFilter,
-        clearLabel: `Effacer le debug ${whose}`,
-        clearTip: { title: 'Effacer le debug', description: scopeNote },
+        clearLabel: all ? t('console.clear.debug.all') : t('console.clear.debug.editor'),
+        clearTip: { title: t('console.clear.debug.title'), description: scopeNote },
       }
 })
 
@@ -77,10 +79,10 @@ const nothingToClear = computed(
 /**
  * Label of the button that shows or hides the filters.
  */
-const filtersLabel = computed(
-  () =>
-    `${store.filtersShown ? 'Masquer les filtres' : 'Filtrer'}${filtering.value ? ' (filtres actifs)' : ''}`,
-)
+const filtersLabel = computed(() => {
+  const label = store.filtersShown ? t('console.filters.hide') : t('console.filters.show')
+  return filtering.value ? t('console.filters.with_active', { label }) : label
+})
 
 /**
  * Is a list being cleared?
@@ -101,18 +103,22 @@ async function clearShown(): Promise<void> {
 </script>
 
 <template>
-  <tabs-root v-model="store.tab" class="flex h-full min-h-0 flex-col gap-1" aria-label="Console">
-    <panel-header title="Console">
+  <tabs-root
+    v-model="store.tab"
+    class="flex h-full min-h-0 flex-col gap-1"
+    :aria-label="$t('console.title')"
+  >
+    <panel-header :title="$t('console.title')">
       <template #inline>
         <!-- Tabs of the look of the editor and result tabs (`tab-pill`). -->
-        <tabs-list class="flex items-center gap-2" aria-label="Console">
+        <tabs-list class="flex items-center gap-2" :aria-label="$t('console.title')">
           <tabs-trigger
             v-for="tab in TABS"
             :key="tab.value"
             :value="tab.value"
             class="tab-pill h-8 px-3 text-base"
           >
-            {{ tab.label }}
+            {{ tab.label() }}
           </tabs-trigger>
         </tabs-list>
       </template>
@@ -120,12 +126,12 @@ async function clearShown(): Promise<void> {
         <label
           class="flex items-center gap-2 text-base text-fg-secondary"
           v-tooltip="{
-            title: 'Afficher tous les éditeurs',
-            description: 'Avec les éléments de Prisme hors des éditeurs',
+            title: $t('console.all_editors.title'),
+            description: $t('console.all_editors.description'),
           }"
         >
           <input v-model="store.allEditors" type="checkbox" class="size-5 accent-primary" />
-          Tous les éditeurs
+          {{ $t('console.all_editors.label') }}
         </label>
         <ui-button
           :icon="Funnel"
@@ -136,8 +142,8 @@ async function clearShown(): Promise<void> {
           :aria-pressed="store.filtersShown"
           :aria-label="filtersLabel"
           v-tooltip="{
-            title: store.filtersShown ? 'Masquer les filtres' : 'Filtrer',
-            description: filtering ? 'Filtres actifs' : '',
+            title: store.filtersShown ? $t('console.filters.hide') : $t('console.filters.show'),
+            description: filtering ? $t('console.filters.active') : '',
           }"
           @click="store.filtersShown = !store.filtersShown"
         />
