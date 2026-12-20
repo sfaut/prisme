@@ -70,6 +70,12 @@ pub(crate) struct Config {
     /// without SQL texts, values or passwords.
     #[arg(long)]
     pub verbose: bool,
+
+    /// Never checks for a newer version of Prisme: no request is sent to
+    /// GitHub, whatever the settings of the user. For installations without
+    /// access to the network.
+    #[arg(long)]
+    pub no_update_check: bool,
 }
 
 impl Config {
@@ -132,6 +138,12 @@ mod tests {
         let widest = help.lines().map(|line| line.chars().count()).max();
         assert!(widest.is_some_and(|width| width <= HELP_WIDTH), "{help}");
         assert!(help.contains("http://prisme.localhost:<port>"));
+    }
+
+    #[test]
+    fn checks_for_updates_unless_told_not_to() {
+        assert!(!Config::parse_from(["prisme"]).no_update_check);
+        assert!(Config::parse_from(["prisme", "--no-update-check"]).no_update_check);
     }
 
     #[test]

@@ -13,6 +13,7 @@ mod version;
 
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::State;
@@ -28,6 +29,9 @@ use github::Release;
 pub(crate) use settings::UpdateSettingsError;
 use settings::{UpdateSettings, load as load_settings, update as save_settings};
 use version::Version;
+
+/// Delay between two checks while Prisme runs: a check at the start, then one a day.
+const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// Result of the last check.
 #[derive(Default)]
@@ -238,6 +242,22 @@ async fn put_settings(
         tokio::spawn(async move { updates.check().await });
     }
     Ok(Json(saved))
+}
+
+/// Checks for a newer version now, then once a day, as long as the user wants
+/// it (the settings are read again before each check).
+pub(crate) async fn check_regularly(state: AppState) {
+    loop {
+        let user_id = state.local_user_id;
+        let wanted = state
+            .with_db(move |db, _| load_settings(db, user_id))
+            .await
+            .is_ok_and(|settings| settings.check);
+        if wanted {
+            state.updates.check().await;
+        }
+        tokio::time::sleep(CHECK_INTERVAL).await;
+    }
 }
 
 #[cfg(test)]

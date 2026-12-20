@@ -123,6 +123,12 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(console::write(state.clone(), console_receiver));
     tokio::spawn(console::purge_regularly(state.clone()));
     tokio::spawn(remote_cache::purge_regularly(state.clone()));
+    if config.no_update_check {
+        state.updates.disable();
+        tracing::info!("no check for updates (--no-update-check)");
+    } else {
+        tokio::spawn(updater::check_regularly(state.clone()));
+    }
     let app = api::router(state);
 
     let listener = tokio::net::TcpListener::bind(startup.listen)
