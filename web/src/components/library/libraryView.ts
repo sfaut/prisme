@@ -7,6 +7,7 @@
  * the window (`LibraryDialog.vue`) and the store (`stores/library.ts`) hold
  * it.
  */
+import { i18n } from '@/i18n'
 import type { Library } from '@/api/generated/Library'
 import type { LibraryEditor } from '@/api/generated/LibraryEditor'
 import type { LibraryFolder } from '@/api/generated/LibraryFolder'
@@ -22,9 +23,11 @@ export type LibraryPlace =
   | { kind: 'badge'; id: number }
 
 /**
- * Name of the root of the folders.
+ * Name of the root of the folders, in the language shown.
  */
-export const ROOT_NAME = 'Mes éditeurs'
+export function rootName(): string {
+  return i18n.global.t('library.root')
+}
 
 /**
  * Folders from the root to `id`, the folder included; empty for the root.
@@ -53,7 +56,7 @@ export function folderPath(folders: LibraryFolder[], id: number | null): Library
  */
 export function folderLabel(folders: LibraryFolder[], id: number | null): string {
   const path = folderPath(folders, id)
-  return path.length === 0 ? ROOT_NAME : path.map((folder) => folder.name).join(' › ')
+  return path.length === 0 ? rootName() : path.map((folder) => folder.name).join(' › ')
 }
 
 /**

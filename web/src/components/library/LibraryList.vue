@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { FileCode, Pencil, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { LibraryEditor } from '@/api/generated/LibraryEditor'
 import { useConnectionsStore } from '@/stores/connections'
@@ -32,7 +33,7 @@ import LibraryFolderRow from './LibraryFolderRow.vue'
 import { formatWhen, purgeNotice } from './libraryDates'
 import { endDrag, startDrag } from './libraryDrag'
 import {
-  ROOT_NAME,
+  rootName,
   childFolders,
   folderLabel,
   folderPath,
@@ -55,6 +56,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useLibraryStore()
+const { t } = useI18n()
 const connections = useConnectionsStore()
 const settings = useSettingsStore()
 
@@ -104,20 +106,20 @@ const saving = computed(() =>
  */
 const crumbs = computed<{ label: string; folderId?: number | null }[]>(() => {
   if (searching.value) {
-    return [{ label: 'Recherche' }]
+    return [{ label: t('library.list.search') }]
   }
   const place = store.place
   switch (place.kind) {
     case 'all':
-      return [{ label: 'Tous les éditeurs' }]
+      return [{ label: t('library.all') }]
     case 'drafts':
-      return [{ label: 'Brouillons' }]
+      return [{ label: t('library.drafts') }]
     case 'badge':
       return [{ label: store.library?.badges.find((badge) => badge.id === place.id)?.name ?? '' }]
     default:
       // A folder, or the root.
       return [
-        { label: ROOT_NAME, folderId: null },
+        { label: rootName(), folderId: null },
         ...folderPath(store.library?.folders ?? [], place.id).map((folder) => ({
           label: folder.name,
           folderId: folder.id,
@@ -191,7 +193,7 @@ function commitName(): void {
 function stateOf(editor: LibraryEditor): { text: string; warning: boolean }[] {
   const state: { text: string; warning: boolean }[] = []
   if (editor.open) {
-    state.push({ text: 'ouvert', warning: false })
+    state.push({ text: t('library.list.open'), warning: false })
   } else if (editor.purge_at !== '') {
     const notice = purgeNotice(
       editor.purge_at,
@@ -206,7 +208,10 @@ function stateOf(editor: LibraryEditor): { text: string; warning: boolean }[] {
       warning: false,
     })
   }
-  state.push({ text: `modifié ${formatWhen(editor.updated_at, Date.now())}`, warning: false })
+  state.push({
+    text: t('library.list.modified', { when: formatWhen(editor.updated_at, Date.now()) }),
+    warning: false,
+  })
   return state
 }
 
@@ -243,7 +248,7 @@ watch(
             v-if="index === crumbs.length - 1 && folder !== null && store.renamingId === folder.id"
             v-model="typedName"
             v-select-on-mount
-            aria-label="Nom du dossier"
+            :aria-label="$t('library.list.folder_name')"
             maxlength="100"
             class="field-sizing-content h-7 min-w-24 rounded-control border border-line bg-surface px-2 font-semibold text-fg-strong focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-(--focus-offset) focus-visible:outline-primary"
             @blur="commitName"
@@ -266,21 +271,21 @@ watch(
           :icon="Pencil"
           variant="ghost"
           small
-          aria-label="Renommer le dossier"
+          :aria-label="$t('library.list.rename_folder')"
           @click="store.renamingId = folder.id"
         />
         <ui-button
           :icon="Trash2"
           variant="ghost"
           small
-          aria-label="Supprimer le dossier"
+          :aria-label="$t('library.list.delete_folder')"
           :disabled="!empty"
           @click="attempt(() => store.removeFolder(folder!.id))"
         />
       </template>
     </header>
     <div class="flex flex-1 flex-col overflow-y-auto p-2" @click.self="store.select(null)">
-      <ul class="flex flex-col" role="listbox" aria-label="Éditeurs">
+      <ul class="flex flex-col" role="listbox" :aria-label="$t('library.list.label')">
         <library-folder-row v-for="item in folders" :key="`folder-${item.id}`" :folder="item" />
         <li
           v-if="saving !== null"
@@ -356,7 +361,7 @@ watch(
         </li>
       </ul>
       <p v-if="empty && saving === null" class="px-3 py-3 text-fg-secondary">
-        {{ searching ? 'Aucun éditeur ne correspond à la recherche.' : 'Aucun éditeur ici.' }}
+        {{ searching ? $t('library.list.empty_search') : $t('library.list.empty') }}
       </p>
     </div>
   </section>

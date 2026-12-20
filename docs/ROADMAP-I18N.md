@@ -55,6 +55,7 @@ Technical:
 - ✅ `components/console`
 - ✅ `components/editor`
 - ✅ `components/explorer`
+- ✅ `components/library`
 - ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components

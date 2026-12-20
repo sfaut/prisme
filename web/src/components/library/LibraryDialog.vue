@@ -111,7 +111,7 @@ function onEscape(event: KeyboardEvent): void {
 <template>
   <ui-dialog
     v-model:open="store.open"
-    title="Bibliothèque des éditeurs"
+    :title="$t('library.title')"
     large
     @escape-key-down="onEscape"
   >
@@ -121,8 +121,8 @@ function onEscape(event: KeyboardEvent): void {
         :icon="Search"
         class="flex-1"
         type="search"
-        aria-label="Chercher un éditeur"
-        placeholder="Chercher par nom, description, badge ou connexion"
+        :aria-label="$t('library.search.label')"
+        :placeholder="$t('library.search.placeholder')"
         @keydown.down.prevent="move(1)"
         @keydown.up.prevent="move(-1)"
         @keydown.enter.prevent="store.selectedId !== null && open(store.selectedId)"
@@ -130,7 +130,7 @@ function onEscape(event: KeyboardEvent): void {
       <ui-button
         :icon="FolderPlus"
         variant="outline"
-        label="Nouveau dossier"
+        :label="$t('library.new_folder')"
         @click="attempt(() => store.addFolder())"
       />
     </div>

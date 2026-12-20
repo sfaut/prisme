@@ -16,6 +16,7 @@
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { LibraryEditor } from '@/api/generated/LibraryEditor'
 import { useConnectionsStore } from '@/stores/connections'
@@ -45,6 +46,7 @@ const emit = defineEmits<{
 }>()
 
 const store = useLibraryStore()
+const { t } = useI18n()
 const connections = useConnectionsStore()
 
 /**
@@ -101,7 +103,7 @@ const place = computed(() => {
   if (saving.value) {
     return folderLabel(folders, target.value)
   }
-  return props.editor.saved ? folderLabel(folders, props.editor.folder_id) : 'Brouillon'
+  return props.editor.saved ? folderLabel(folders, props.editor.folder_id) : t('library.draft')
 })
 
 /**
@@ -171,27 +173,27 @@ function cancel(): void {
 <template>
   <aside
     class="flex w-96 shrink-0 flex-col gap-4 overflow-y-auto border-s border-line bg-surface-raised p-4"
-    aria-label="Fiche de l’éditeur"
+    :aria-label="$t('library.card.label')"
   >
     <h3 v-if="saving" class="text-lg font-semibold text-fg-strong">
-      Enregistrer « {{ editor.name }} »
+      {{ $t('library.card.save_title', { name: editor.name }) }}
     </h3>
     <label class="flex flex-col gap-1">
-      <span class="font-medium text-fg-strong">Nom</span>
+      <span class="font-medium text-fg-strong">{{ $t('library.card.name') }}</span>
       <ui-input v-model="name" maxlength="100" @blur="commit" @keydown.enter="commit" />
     </label>
     <label class="flex flex-col gap-1">
-      <span class="font-medium text-fg-strong">Description</span>
+      <span class="font-medium text-fg-strong">{{ $t('library.card.description') }}</span>
       <textarea v-model="description" rows="3" maxlength="300" :class="TEXT_AREA" @blur="commit" />
     </label>
     <div class="flex flex-col gap-1">
-      <span class="font-medium text-fg-strong">Badges</span>
+      <span class="font-medium text-fg-strong">{{ $t('library.badges') }}</span>
       <library-badge-input v-model="badges" :known="store.library?.badges ?? []" :offered />
     </div>
     <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
-      <dt class="text-fg-secondary">Emplacement</dt>
+      <dt class="text-fg-secondary">{{ $t('library.card.place') }}</dt>
       <dd class="text-fg-strong">{{ place }}</dd>
-      <dt class="text-fg-secondary">Connexion</dt>
+      <dt class="text-fg-secondary">{{ $t('library.card.connection') }}</dt>
       <dd class="flex flex-wrap items-center gap-2 text-fg-strong">
         <template v-if="connection">
           <connection-flavor-badge
@@ -201,29 +203,34 @@ function cancel(): void {
           />
           {{ connection.name }}
         </template>
-        <template v-else>Aucune</template>
+        <template v-else>{{ $t('library.card.none') }}</template>
       </dd>
-      <dt class="text-fg-secondary">Modifié</dt>
+      <dt class="text-fg-secondary">{{ $t('library.card.modified') }}</dt>
       <dd class="text-fg-strong">{{ formatWhen(editor.updated_at, Date.now()) }}</dd>
     </dl>
     <div class="flex flex-wrap gap-2">
       <template v-if="saving">
-        <ui-button variant="solid" tone="primary" label="Enregistrer" @click="save" />
-        <ui-button variant="ghost" label="Annuler" @click="cancel" />
+        <ui-button variant="solid" tone="primary" :label="$t('library.card.save')" @click="save" />
+        <ui-button variant="ghost" :label="$t('library.card.cancel')" @click="cancel" />
       </template>
       <template v-else>
-        <ui-button variant="solid" tone="primary" label="Ouvrir" @click="emit('open', editor.id)" />
+        <ui-button
+          variant="solid"
+          tone="primary"
+          :label="$t('library.card.open')"
+          @click="emit('open', editor.id)"
+        />
         <ui-button
           v-if="editor.saved"
           variant="outline"
           tone="error"
-          label="Retirer de la bibliothèque"
+          :label="$t('library.card.remove')"
           @click="attempt(() => store.unsave(editor.id))"
         />
         <ui-button
           v-else
           variant="outline"
-          label="Enregistrer"
+          :label="$t('library.card.save')"
           @click="attempt(() => store.save(editor.id))"
         />
       </template>
