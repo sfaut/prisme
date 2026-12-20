@@ -1,0 +1,57 @@
+tab_bar:
+  label: 'Editoren'
+new_editor: 'Neuer Editor'
+close:
+  label: 'Editor schließen'
+  saved: 'In der Bibliothek behalten'
+  draft: 'Entwurf, bis zur Bereinigung wieder zu öffnen'
+save:
+  label: 'Editor in der Bibliothek speichern'
+  title: 'In der Bibliothek speichern'
+  refused: 'Speichern abgelehnt.'
+transaction:
+  open:
+    badge: 'Offene Transaktion'
+    title: 'Mit COMMIT bestätigen, mit ROLLBACK verwerfen'
+    description: 'Das Schließen der Sitzung bricht die Transaktion ebenfalls ab'
+  failed:
+    badge: 'Fehlgeschlagene Transaktion'
+    title: 'Mit ROLLBACK verwerfen'
+    description: 'Eine Abfrage der Transaktion ist fehlgeschlagen: Die Engine lehnt die folgenden bis zum ROLLBACK ab'
+stop:
+  title: 'Anhalten'
+  description: 'Alle laufenden Abfragen und Ladevorgänge'
+run:
+  label: 'Ausführen'
+  title: 'Abfrage unter dem Cursor ausführen'
+  shortcut: 'Strg-Eingabe'
+exact:
+  label: 'Genau ausführen'
+  title: 'Markierten Text ausführen'
+  select_first: 'Zuerst den auszuführenden Text markieren'
+  description: 'Unverändert: parallel, wenn die Abfragen nur lesen, nacheinander, sobald eine schreibt (INSERT, UPDATE, DELETE …)'
+all:
+  label: 'Alle ausführen'
+  title: 'Alle Abfragen ausführen'
+  shortcut: 'Strg-Umschalt-Eingabe'
+  description: 'Oder die, die der markierte Text berührt; parallel, wenn sie nur lesen, nacheinander, sobald eine schreibt (INSERT, UPDATE, DELETE …) oder eine Transaktion offen ist'
+prettify:
+  label: 'Verschönern'
+  title: 'Abfragen verschönern'
+  description: 'Schlüsselwörter in Großbuchstaben; Strg-Z macht rückgängig'
+  waiting: 'Verfügbar, sobald der Katalog der Verbindung geladen ist'
+row_limit:
+  label: 'Zeilenlimit'
+session:
+  closed: 'Sitzung geschlossen.'
+  reconnect: 'Neu verbinden'
+resize:
+  results: 'Ziehen, um das Ergebnis in der Größe zu ändern; unterhalb der Mindesthöhe wird es geschlossen'
+  pivot: 'Ziehen, um den Pivotierer in der Größe zu ändern; unterhalb der Mindesthöhe wird er geschlossen'
+results:
+  loading: 'Ergebnisse werden geladen …'
+  none: 'Kein Ergebnis'
+backed_up: 'Datenbank „{alias}“ gespeichert in {address}'
+completion:
+  function: 'Funktion'
+  procedure: 'Prozedur'

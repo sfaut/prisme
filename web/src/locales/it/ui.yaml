@@ -1,4 +1,4 @@
-close: 'Chiudi'
+close: 'Chiudere'
 progress:
   idle: 'Nessuna query'
   waiting: 'In attesa'

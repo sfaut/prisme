@@ -1,0 +1,57 @@
+tab_bar:
+  label: 'Éditeurs'
+new_editor: 'Nouvel éditeur'
+close:
+  label: 'Fermer l’éditeur'
+  saved: 'Gardé dans la bibliothèque'
+  draft: 'Brouillon, rouvrable jusqu’à sa purge'
+save:
+  label: 'Enregistrer l’éditeur dans la bibliothèque'
+  title: 'Enregistrer dans la bibliothèque'
+  refused: 'Enregistrement refusé.'
+transaction:
+  open:
+    badge: 'Transaction ouverte'
+    title: 'Valider par COMMIT, annuler par ROLLBACK'
+    description: 'Fermer la session annule aussi la transaction'
+  failed:
+    badge: 'Transaction en échec'
+    title: 'Annuler par ROLLBACK'
+    description: 'Une requête de la transaction a échoué : le moteur refuse les suivantes jusqu’au ROLLBACK'
+stop:
+  title: 'Arrêter'
+  description: 'Toutes les requêtes et tous les chargements en cours'
+run:
+  label: 'Exécuter'
+  title: 'Exécuter la requête sous le curseur'
+  shortcut: 'Ctrl-Entrée'
+exact:
+  label: 'Exécuter précisément'
+  title: 'Exécuter le texte sélectionné'
+  select_first: 'Sélectionnez d’abord le texte à exécuter'
+  description: 'Tel quel : en parallèle si les requêtes ne font que lire, l’une après l’autre dès qu’une écrit (INSERT, UPDATE, DELETE…)'
+all:
+  label: 'Exécuter tout'
+  title: 'Exécuter toutes les requêtes'
+  shortcut: 'Ctrl-Maj-Entrée'
+  description: 'Ou celles que touche le texte sélectionné ; en parallèle si elles ne font que lire, l’une après l’autre dès qu’une écrit (INSERT, UPDATE, DELETE…) ou qu’une transaction est ouverte'
+prettify:
+  label: 'Enjoliver'
+  title: 'Enjoliver les requêtes'
+  description: 'Mots-clefs en capitales ; Ctrl-Z annule'
+  waiting: 'Disponible une fois le catalogue de la connexion chargé'
+row_limit:
+  label: 'Limite de lignes'
+session:
+  closed: 'Session fermée.'
+  reconnect: 'Reconnecter'
+resize:
+  results: 'Glisser pour redimensionner le résultat, en deçà de sa hauteur minimale pour le fermer'
+  pivot: 'Glisser pour redimensionner le Pivoteur, en deçà de sa hauteur minimale pour le fermer'
+results:
+  loading: 'Chargement des résultats…'
+  none: 'Pas de résultat'
+backed_up: 'Base « {alias} » enregistrée dans {address}'
+completion:
+  function: 'fonction'
+  procedure: 'procédure'

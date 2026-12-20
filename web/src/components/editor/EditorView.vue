@@ -86,7 +86,8 @@ import type { DialectOptions } from '@/api/generated/DialectOptions'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
-import { resultLabel } from '@/api/querySession/labels'
+import { formatRowCount, resultLabel } from '@/api/querySession/labels'
+import { useI18n } from 'vue-i18n'
 import {
   type BatchProgress,
   batchProgress,
@@ -256,12 +257,14 @@ const settings = useSettingsStore()
  */
 const indentSize = computed(() => settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE)
 
+const { t } = useI18n()
+
 /**
  * Choices of the row limit, formatted for the list.
  */
 const limitOptions = computed(() =>
   (settings.settings?.row_limit_choices ?? []).map((choice) => ({
-    label: `${choice.toLocaleString('fr-FR')} lignes`,
+    label: formatRowCount(choice, null),
     value: choice,
   })),
 )
@@ -335,7 +338,7 @@ watch(
  * @param failure Received error.
  */
 function reportFailure(failure: unknown): void {
-  notify(after('Enregistrement refusé.', errorMessage(failure)), 'error')
+  notify(after(t('editor.save.refused'), errorMessage(failure)), 'error')
 }
 
 /**
@@ -399,10 +402,10 @@ function closeTab(tab: QueryTab): void {
 /**
  * Tooltip of the run buttons while queries run: a click stops them.
  */
-const STOP_TIP: Tooltip = {
-  title: 'Arrêter',
-  description: 'Toutes les requêtes et tous les chargements en cours',
-}
+const STOP_TIP = computed((): Tooltip => ({
+  title: t('editor.stop.title'),
+  description: t('editor.stop.description'),
+}))
 
 /**
  * Do queries run?
@@ -477,18 +480,17 @@ const textSelected = ref(false)
  */
 const exactTip = computed((): Tooltip => {
   if (stopsExact.value) {
-    return STOP_TIP
+    return STOP_TIP.value
   }
   if (!textSelected.value) {
     return {
-      title: 'Exécuter le texte sélectionné',
-      description: 'Sélectionnez d’abord le texte à exécuter',
+      title: t('editor.exact.title'),
+      description: t('editor.exact.select_first'),
     }
   }
   return {
-    title: 'Exécuter le texte sélectionné',
-    description:
-      'Tel quel : en parallèle si les requêtes ne font que lire, l’une après l’autre dès qu’une écrit (INSERT, UPDATE, DELETE…)',
+    title: t('editor.exact.title'),
+    description: t('editor.exact.description'),
   }
 })
 
@@ -896,7 +898,7 @@ watch(
   () => state.backedUp,
   (copy) => {
     if (copy !== null) {
-      notify(`Base « ${copy.alias} » enregistrée dans ${copy.location.address}`)
+      notify(t('editor.backed_up', { alias: copy.alias, address: copy.location.address }))
     }
   },
 )
@@ -1032,16 +1034,16 @@ defineExpose({
         class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-4 pt-3 pb-3"
         :inert="!panels.editor.open"
       >
-        <panel-header title="Éditeur">
+        <panel-header :title="$t('panel.panel.editor')">
           <template #inline>
             <div class="flex min-w-0 items-center gap-3">
               <ui-button
                 v-tooltip="
                   stopsOne
                     ? STOP_TIP
-                    : { title: 'Exécuter la requête sous le curseur', shortcut: 'Ctrl-Entrée' }
+                    : { title: $t('editor.run.title'), shortcut: $t('editor.run.shortcut') }
                 "
-                label="Exécuter"
+                :label="$t('editor.run.label')"
                 :icon="stopsOne ? Square : Play"
                 variant="solid"
                 :tone="stopsOne ? 'error' : 'primary'"
@@ -1050,7 +1052,7 @@ defineExpose({
               />
               <ui-button
                 v-tooltip="exactTip"
-                label="Exécuter précisément"
+                :label="$t('editor.exact.label')"
                 :icon="stopsExact ? Square : ScanText"
                 :tone="stopsExact ? 'error' : 'neutral'"
                 :disabled="!stopsExact && (!canRun || !textSelected)"
@@ -1061,31 +1063,30 @@ defineExpose({
                   stopsAll
                     ? STOP_TIP
                     : {
-                        title: 'Exécuter toutes les requêtes',
-                        description:
-                          'Ou celles que touche le texte sélectionné ; en parallèle si elles ne font que lire, l’une après l’autre dès qu’une écrit (INSERT, UPDATE, DELETE…) ou qu’une transaction est ouverte',
-                        shortcut: 'Ctrl-Maj-Entrée',
+                        title: $t('editor.all.title'),
+                        description: $t('editor.all.description'),
+                        shortcut: $t('editor.all.shortcut'),
                       }
                 "
-                label="Exécuter tout"
+                :label="$t('editor.all.label')"
                 :icon="stopsAll ? Square : FastForward"
                 :tone="stopsAll ? 'error' : 'neutral'"
                 :disabled="!stopsAll && !canRun"
                 @click="stopsAll ? session.cancel() : runAll(editor?.selection())"
               />
               <ui-button
-                label="Enjoliver"
+                :label="$t('editor.prettify.label')"
                 :icon="WandSparkles"
                 :disabled="sql.trim() === '' || !catalogReady"
                 v-tooltip="
                   catalogReady
                     ? {
-                        title: 'Enjoliver les requêtes',
-                        description: 'Mots-clefs en capitales ; Ctrl-Z annule',
+                        title: $t('editor.prettify.title'),
+                        description: $t('editor.prettify.description'),
                       }
                     : {
-                        title: 'Enjoliver les requêtes',
-                        description: 'Disponible une fois le catalogue de la connexion chargé',
+                        title: $t('editor.prettify.title'),
+                        description: $t('editor.prettify.waiting'),
                       }
                 "
                 @click="prettify"
@@ -1093,7 +1094,7 @@ defineExpose({
               <ui-select
                 :model-value="settings.settings?.row_limit"
                 :items="limitOptions"
-                label="Limite de lignes"
+                :label="$t('editor.row_limit.label')"
                 class="w-43"
                 @update:model-value="(limit) => limit !== undefined && changeLimit(limit)"
               />
@@ -1107,8 +1108,12 @@ defineExpose({
           </template>
         </panel-header>
 
-        <ui-message v-if="state.status === 'closed'" tone="warning" message="Session fermée.">
-          <ui-button label="Reconnecter" @click="session.reopen()" />
+        <ui-message
+          v-if="state.status === 'closed'"
+          tone="warning"
+          :message="$t('editor.session.closed')"
+        >
+          <ui-button :label="$t('editor.session.reconnect')" @click="session.reopen()" />
         </ui-message>
         <ui-message v-if="versionNotice" tone="warning" :message="versionNotice" />
         <ui-message v-if="databasesNotice" tone="warning" :message="databasesNotice" />
@@ -1140,7 +1145,7 @@ defineExpose({
     <split-handle
       v-if="panels.editor.open && panels.results.open"
       :controls="panelId('results')"
-      tooltip="Glisser pour redimensionner le résultat, en deçà de sa hauteur minimale pour le fermer"
+      :tooltip="$t('editor.resize.results')"
     />
 
     <!--
@@ -1169,7 +1174,9 @@ defineExpose({
         :inert="!panels.results.open"
       >
         <div class="flex shrink-0 items-center gap-3">
-          <h2 class="shrink-0 text-base font-semibold text-fg-strong">Résultat</h2>
+          <h2 class="shrink-0 text-base font-semibold text-fg-strong">
+            {{ $t('panel.panel.result') }}
+          </h2>
           <div class="flex min-w-0 flex-1">
             <tabs-list v-if="state.tabs.length > 0" class="tab-list">
               <result-tab
@@ -1208,13 +1215,13 @@ defineExpose({
           class="flex flex-1 items-center justify-center gap-3 text-base text-fg-secondary"
         >
           <LoaderCircle class="size-5 animate-spin" />
-          Chargement des résultats…
+          {{ $t('editor.results.loading') }}
         </div>
         <p
           v-else-if="state.tabs.length === 0"
           class="flex flex-1 items-center justify-center text-center text-fg-secondary"
         >
-          Pas de résultat
+          {{ $t('editor.results.none') }}
         </p>
 
         <tabs-content
@@ -1251,7 +1258,7 @@ defineExpose({
     <split-handle
       v-if="panels.pivot.open && fillPanel !== 'pivot'"
       :controls="panelId('pivot')"
-      tooltip="Glisser pour redimensionner le Pivoteur, en deçà de sa hauteur minimale pour le fermer"
+      :tooltip="$t('editor.resize.pivot')"
     />
 
     <!--

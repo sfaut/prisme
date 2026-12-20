@@ -8,8 +8,8 @@ panel:
   explorer: 'Esplora dati'
   console: 'Console'
 reset:
-  title: 'Reimposta la visualizzazione'
+  title: 'Reimpostare la visualizzazione'
   description: 'Pannelli, navigatore, griglie e Pivotatore di questo editor tornano al loro stato predefinito'
 distribute:
-  title: 'Distribuisci i pannelli'
+  title: 'Distribuire i pannelli'
   description: 'Altezze uguali per i pannelli aperti, dimensione predefinita per i lati e la console'
