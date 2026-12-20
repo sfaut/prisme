@@ -1,0 +1,62 @@
+# Update: progress
+
+Steps of the work on the update of Prisme from the interface: warn when a new version exists, offer to download and install it, show the history of the versions. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done). The work is done on the local branch `app-update`: a session that resumes it switches to that branch, reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, one commit per reason), never in a conversation.
+
+Prisme is a single executable. The CI attaches to each release `prisme-vX.Y.Z-windows-x86_64.exe`, `prisme-vX.Y.Z-linux-x86_64` and `prisme-vX.Y.Z-macos-universal` (`.github/workflows/ci.yaml`, job `release`). `GET /api/version` gives the current version; `reqwest` (rustls) is already a dependency of `connectors`.
+
+## Decisions
+
+Decided on 2026-12-20.
+
+1. **Source of the versions**: the GitHub API of `sfaut/prisme`, without a token (60 requests per hour and per IP address, far above one check per day).
+2. **Mode of installation**, a setting of the user with three values: warn only, download and offer the installation (default), install automatically.
+3. **Option `--no-update-check`**: it wins over the settings; no request is sent.
+4. **Integrity**: the job `release` of the CI attaches a file `SHA256SUMS`; an executable whose digest differs is refused.
+5. **Where the installation is disabled**: under Docker and in an installation managed by a package, only the warning stays (detection to settle: `/.dockerenv`, executable that cannot be written).
+6. **Safety**: before installing, a copy of the internal database (WAL flushed) and the old executable kept as `prisme.old`; the installation waits until no query, transaction or export runs; a rollback puts both back, at the request of the user or when the new version does not start; an internal database newer than the executable is restored from its copy, else Prisme refuses to start with a clear message.
+7. **Release notes** stay in English (content of the repository); only the titles and buttons of the interface are translated. The popover of an update shows the note of the release only, which reproduces the section of `docs/CHANGELOG.md` of its version; the section "Versions" of the preferences shows the changelog as a vertical timeline.
+8. **Breaking changes**: the list of the releases is read in one call; the popover shows a block "Breaking changes" built from the lines `Breaking:` of the intermediate versions not installed, if any. The user can always refuse ("Later", "Ignore this version").
+9. **Markdown**: no library exists in the project. The crate `markdown` (markdown-rs, CommonMark, raw HTML and `javascript:` links refused by default) renders on the server the body of a release and the embedded changelog; the interface receives HTML. A single `v-html`, isolated in the component `ReleaseNotes.vue`; the options by default are checked in the documentation of the crate when it is added.
+10. **Several tabs**: during the installation the other tabs show that Prisme restarts, then reconnect by themselves. The new executable restarts with the same arguments.
+11. **Offline installation** from an executable already downloaded: set aside (`docs/QUESTIONS.md`).
+
+## Steps
+
+### 1. Documents
+
+- ✅ This file, listed in `CLAUDE.md`.
+- ✅ Entry in `docs/QUESTIONS.md`: installation from an executable already downloaded.
+
+### 2. Releases and versions (server)
+
+- ⬜ Module `updater`: reads the releases of GitHub, compares the versions (semver), chooses the asset of the platform.
+- ⬜ Crate `markdown`: rendering of the notes, tests (a `<script>` and a `javascript:` link come out inert), entry in `docs/DEPENDENCIES.md`.
+- ⬜ Settings in the internal database: check enabled, mode of installation, version ignored, last version whose notes were seen, date of the last check.
+- ⬜ Check at the start then once a day at most, never blocking, silent when offline; option `--no-update-check`.
+- ⬜ Routes `GET /api/update` (available version, notes, size, breaking changes, date of the last check) and the settings.
+- ⬜ Changelog embedded in the executable, served rendered.
+
+### 3. Download and installation (server)
+
+- ⬜ `SHA256SUMS` attached by the job `release` of the CI.
+- ⬜ Download as a stream into a temporary file of the data folder, with a progress reported like the exports; check of the digest.
+- ⬜ Detection of Docker and of a managed installation.
+- ⬜ Copy of the internal database and of the executable before the installation.
+- ⬜ Waiting for the end of the queries, transactions and exports; list and confirmation when the user installs.
+- ⬜ Replacement of the executable and restart with the same arguments.
+- ⬜ Rollback; restoration of the database at the start when it is newer than the executable.
+- ⬜ Test of a database of the oldest published version raised to the current schema.
+
+### 4. Interface
+
+- ⬜ Pill of the top bar, then popover (notes, breaking changes, size, progress, buttons).
+- ⬜ Entry "Check for updates" of the account menu.
+- ⬜ Section "Updates" of the preferences (check, mode, ignored version, last check, rollback).
+- ⬜ Section "Versions" of the preferences: installed version and platform with a copy button, vertical timeline of the versions.
+- ⬜ Preferences opened once on the section "Versions" after an update.
+- ⬜ Other tabs: restart message, automatic reconnection.
+- ⬜ Texts in the five languages, light and dark modes checked at a scale of 150 %.
+
+### 5. Close
+
+- ⬜ `docs/DEVELOPER.md`, `README.md`, `docs/CHANGELOG.md` up to date; checks of the repository.
