@@ -40,6 +40,7 @@ This file is short. Detailed decisions are in `docs/`:
 - **The repository is in English**: code, comments, documents, commit messages, GitHub tickets and comments, logs, command-line messages and messages sent by the server.
 - **The interface stays in French for now**: labels and messages written by the interface itself. It will become multilingual later (see `docs/QUESTIONS.md`).
 - **Conversations with the maintainer are in French.**
+- **Wording of the interface**: a text names an action by an infinitive or a noun (`Utiliser ce schéma`, `Use this schema`) and takes the polite form (`vous`, `you`, `Sie`, `usted`, `Lei`) only when a sentence needs an address. The same tone holds in every language, and a term that names a thing (a feature, an object, a state) is chosen once per language and reused everywhere, so that the whole reads as one.
 - **Files are impersonal**: documents and comments state the decisions directly, without saying who took or requested them.
 
 ## Stack (decided)

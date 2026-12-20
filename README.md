@@ -39,6 +39,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
   - [Console](#console)
   - [Top bar](#top-bar)
 - [Your data](#your-data)
+- [Translating Prisme](#translating-prisme)
 - [Developers](#developers)
 - [License](#license)
 
@@ -654,6 +655,18 @@ The **`exports`** folder holds the files of the full exports, until you remove t
 - **Back up** both files. Without the key, saved passwords cannot be read and must be typed again; everything else is kept.
 - **Protect** the folder: whoever has both files can read the saved passwords. By default, only your user account can read it.
 - **Never edit `prisme.key`**: Prisme refuses to start with an invalid key, and never overwrites it.
+
+## Translating Prisme
+
+The interface is in French today. It is being prepared for five languages: French, English, Spanish, German and Italian, each one complete from the day it ships.
+
+Help is welcome:
+
+- **Correct a text**: a wording that reads badly, a term that is not the one your field uses, a typo. A correction is a pull request on the file of your language.
+- **Add a language**: a new language is a folder of text files, copied from English and translated. It appears in the preferences once merged, and the texts it lacks show in English meanwhile.
+- **Keep one voice**: a text names an action by an infinitive or a noun and addresses the reader only when it must; the same term names the same thing everywhere.
+
+The values of the result grids are never translated: they stay as the database holds them.
 
 ## Developers
 
