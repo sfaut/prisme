@@ -8,7 +8,7 @@
  * waiting for the end of the stream.
  */
 
-import { ApiError, UNREACHABLE, fetchApi, request, toApiError } from './http'
+import { ApiError, fetchApi, request, toApiError, unreachable } from './http'
 import type { CatalogEvent } from './generated/CatalogEvent'
 import type { NamespaceList } from './generated/NamespaceList'
 
@@ -57,7 +57,7 @@ export async function streamCatalog(
   for (;;) {
     const { value, done } = await reader.read().catch((failure: unknown) => {
       // The server stopped while it was sending the catalog.
-      throw failure instanceof TypeError ? new ApiError(0, UNREACHABLE) : failure
+      throw failure instanceof TypeError ? new ApiError(0, unreachable()) : failure
     })
     if (done) {
       break

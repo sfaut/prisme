@@ -25,9 +25,9 @@ import type { WriteKindStatement } from '@/api/generated/WriteKindStatement'
 import {
   READ_ONLY_KINDS,
   WRITE_KIND_GROUPS,
-  WRITE_KIND_STATEMENTS,
   type WriteKindGroup,
   fetchWriteKindStatements,
+  writeKindStatement,
   writeKindTooltip,
 } from '@/api/writeKinds'
 
@@ -126,8 +126,8 @@ function cellsOf(group: WriteKindGroup): { kind: WriteKind; verb: string; column
         class="grid grid-cols-[--spacing(39)_repeat(4,minmax(0,1fr))] items-center gap-2"
         :class="{ 'border-t border-line pt-3': part > 0 }"
       >
-        <template v-for="group in groups" :key="group.label">
-          <span class="col-start-1 text-fg-secondary">{{ group.label }}</span>
+        <template v-for="group in groups" :key="group.label()">
+          <span class="col-start-1 text-fg-secondary">{{ group.label() }}</span>
           <label
             v-for="{ kind, verb, column } in cellsOf(group)"
             :key="kind"
@@ -140,7 +140,7 @@ function cellsOf(group: WriteKindGroup): { kind: WriteKind; verb: string; column
               type="checkbox"
               :value="kind"
               :disabled="locked(kind)"
-              :aria-label="WRITE_KIND_STATEMENTS[kind]"
+              :aria-label="writeKindStatement(kind)"
               class="size-5 shrink-0 accent-primary"
             />
             {{ verb }}

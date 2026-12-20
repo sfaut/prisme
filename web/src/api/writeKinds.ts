@@ -7,16 +7,21 @@
  * whose queries the server checks against its classification.
  */
 
+import { i18n } from '@/i18n'
+
 import { FLAVORS } from './flavors'
 import type { Flavor } from './generated/Flavor'
 import type { WriteKind } from './generated/WriteKind'
 import type { WriteKindStatement } from './generated/WriteKindStatement'
 import { request } from './http'
 
+const t = i18n.global.t
+
 /**
- * Statement of each kind, as the messages and the settings show it.
+ * Statement of each kind, as the messages and the settings show it: the SQL
+ * itself, or a function that writes a sentence in the language shown.
  */
-export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
+const STATEMENTS: Record<WriteKind, string | (() => string)> = {
   insert: 'INSERT',
   update: 'UPDATE',
   delete: 'DELETE',
@@ -26,8 +31,8 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   rename_table: 'RENAME TABLE',
   drop_table: 'DROP TABLE',
   create_temporary_table: 'CREATE TEMPORARY TABLE',
-  alter_temporary_table: 'ALTER TABLE sur une table temporaire',
-  rename_temporary_table: 'RENAME TABLE sur des tables temporaires',
+  alter_temporary_table: () => t('write-kinds.statement.alter_temporary_table'),
+  rename_temporary_table: () => t('write-kinds.statement.rename_temporary_table'),
   drop_temporary_table: 'DROP TEMPORARY TABLE',
   create_view: 'CREATE [OR REPLACE] VIEW',
   drop_view: 'DROP VIEW',
@@ -63,10 +68,30 @@ export const WRITE_KIND_STATEMENTS: Record<WriteKind, string> = {
   file_write: 'COPY … TO, EXPORT DATABASE, SELECT … INTO OUTFILE',
   extensions: 'INSTALL, UPDATE EXTENSIONS, CREATE EXTENSION',
   persistent_secrets: 'CREATE / DROP PERSISTENT SECRET',
-  security_settings: 'SET / RESET des réglages de sécurité',
+  security_settings: () => t('write-kinds.statement.security_settings'),
   server_settings: 'SET GLOBAL, ALTER SYSTEM',
   sessions: 'KILL',
   server_control: 'SHUTDOWN, RESTART',
+}
+
+/**
+ * Kinds of write, in the order of the server.
+ */
+export const WRITE_KINDS = Object.keys(STATEMENTS) as WriteKind[]
+
+/**
+ * Number of kinds of write.
+ */
+export const WRITE_KIND_COUNT = WRITE_KINDS.length
+
+/**
+ * Statement of a kind, as the messages and the settings show it.
+ *
+ * @param kind Kind of write.
+ */
+export function writeKindStatement(kind: WriteKind): string {
+  const statement = STATEMENTS[kind]
+  return typeof statement === 'string' ? statement : statement()
 }
 
 /**
@@ -80,33 +105,26 @@ export const READ_ONLY_KINDS: readonly WriteKind[] = ['attach']
  * What the statements of a switch do not tell of it: its scope, its limits.
  * The statements it covers come from the catalog (`writeKindTooltip`).
  */
-export const WRITE_KIND_REMARKS: Partial<Record<WriteKind, string>> = {
-  insert: 'Tables temporaires comprises',
-  update: 'Tables temporaires comprises',
-  delete: 'Tables temporaires comprises',
-  truncate_table: 'Tables temporaires comprises',
-  create_table:
-    'Les séquences, types, domaines, collations, conversions et objets de la recherche plein texte suivent les interrupteurs des tables, pour leur modification et leur suppression aussi',
-  create_temporary_table:
-    'Prisme suit les tables temporaires créées par la session, et celles du schéma temp de SQLite : les changements qui ne portent que sur elles relèvent de ce groupe, leurs données du groupe Données',
-  drop_temporary_table: 'DROP TABLE quand toutes les tables nommées sont temporaires',
-  call: 'Une procédure, ou une fonction de table (DuckDB), qui peut tout faire',
-  create_schema: 'Les bases de MySQL et MariaDB sont leurs schémas',
-  drop_schema: 'Supprime aussi tout ce que le schéma contient',
-  grant: 'DROP OWNED (PostgreSQL) demande aussi le DROP de chaque sorte d’objet',
-  server_settings: 'Réglages du serveur, pour toutes ses sessions',
-  attach:
-    'Pour la session, même en lecture seule. Un fichier nommé par un chemin absolu, ou :memory: ; une base attachée en lecture seule le reste.',
-  maintenance: 'VACUUM INTO reste refusé',
-  file_write:
-    'Dans les dossiers autorisés de la connexion (DuckDB) ; sur le serveur, dans le dossier que permet secure_file_priv (MySQL, MariaDB) ; COPY … TO STDOUT et TO PROGRAM restent refusés (PostgreSQL)',
-  extensions:
-    "Pour DuckDB, depuis le dépôt officiel core ; aussi les fonctions d'extensions qui écrivent hors de DuckDB : postgres_execute, mysql_execute…",
-  persistent_secrets:
-    'Secrets gardés en clair par DuckDB dans le dossier de données. Les secrets temporaires restent libres.',
-  security_settings:
-    'Accès externe, dossiers autorisés, extensions, secrets, journaux, proxy. SET GLOBAL reste refusé.',
-  sessions: 'Requêtes et sessions du serveur arrêtées',
+export const WRITE_KIND_REMARKS: Partial<Record<WriteKind, () => string>> = {
+  insert: () => t('write-kinds.remark.temporaries_included'),
+  update: () => t('write-kinds.remark.temporaries_included'),
+  delete: () => t('write-kinds.remark.temporaries_included'),
+  truncate_table: () => t('write-kinds.remark.temporaries_included'),
+  create_table: () => t('write-kinds.remark.create_table'),
+  create_temporary_table: () => t('write-kinds.remark.create_temporary_table'),
+  drop_temporary_table: () => t('write-kinds.remark.drop_temporary_table'),
+  call: () => t('write-kinds.remark.call'),
+  create_schema: () => t('write-kinds.remark.create_schema'),
+  drop_schema: () => t('write-kinds.remark.drop_schema'),
+  grant: () => t('write-kinds.remark.grant'),
+  server_settings: () => t('write-kinds.remark.server_settings'),
+  attach: () => t('write-kinds.remark.attach'),
+  maintenance: () => t('write-kinds.remark.maintenance'),
+  file_write: () => t('write-kinds.remark.file_write'),
+  extensions: () => t('write-kinds.remark.extensions'),
+  persistent_secrets: () => t('write-kinds.remark.persistent_secrets'),
+  security_settings: () => t('write-kinds.remark.security_settings'),
+  sessions: () => t('write-kinds.remark.sessions'),
 }
 
 /**
@@ -118,7 +136,7 @@ export interface WriteKindGroup {
   /**
    * Object written: data, tables, views...
    */
-  label: string
+  label: () => string
   /**
    * Kinds of the group, with their verb (`CREATE`, `DROP`...).
    */
@@ -130,7 +148,7 @@ export interface WriteKindGroup {
  */
 export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
   {
-    label: 'Données',
+    label: () => t('write-kinds.group.data'),
     kinds: [
       { kind: 'insert', verb: 'INSERT' },
       { kind: 'update', verb: 'UPDATE' },
@@ -139,7 +157,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Tables',
+    label: () => t('write-kinds.group.tables'),
     kinds: [
       { kind: 'create_table', verb: 'CREATE' },
       { kind: 'alter_table', verb: 'ALTER' },
@@ -148,7 +166,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Tables temporaires',
+    label: () => t('write-kinds.group.temporary_tables'),
     kinds: [
       { kind: 'create_temporary_table', verb: 'CREATE' },
       { kind: 'alter_temporary_table', verb: 'ALTER' },
@@ -157,21 +175,21 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Vues',
+    label: () => t('write-kinds.group.views'),
     kinds: [
       { kind: 'create_view', verb: 'CREATE' },
       { kind: 'drop_view', verb: 'DROP' },
     ],
   },
   {
-    label: 'Fonctions',
+    label: () => t('write-kinds.group.functions'),
     kinds: [
       { kind: 'create_function', verb: 'CREATE' },
       { kind: 'drop_function', verb: 'DROP' },
     ],
   },
   {
-    label: 'Procédures',
+    label: () => t('write-kinds.group.procedures'),
     kinds: [
       { kind: 'create_procedure', verb: 'CREATE' },
       { kind: 'drop_procedure', verb: 'DROP' },
@@ -179,7 +197,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Événements',
+    label: () => t('write-kinds.group.events'),
     kinds: [
       { kind: 'create_event', verb: 'CREATE' },
       { kind: 'alter_event', verb: 'ALTER' },
@@ -187,7 +205,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Déclencheurs',
+    label: () => t('write-kinds.group.triggers'),
     kinds: [
       { kind: 'create_trigger', verb: 'CREATE' },
       { kind: 'alter_trigger', verb: 'ALTER' },
@@ -195,7 +213,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Schémas',
+    label: () => t('write-kinds.group.schemas'),
     kinds: [
       { kind: 'create_schema', verb: 'CREATE' },
       { kind: 'alter_schema', verb: 'ALTER' },
@@ -203,7 +221,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Rôles et droits',
+    label: () => t('write-kinds.group.roles'),
     kinds: [
       { kind: 'create_role', verb: 'CREATE' },
       { kind: 'alter_role', verb: 'ALTER' },
@@ -212,7 +230,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Serveurs distants',
+    label: () => t('write-kinds.group.remote_servers'),
     kinds: [
       { kind: 'create_server', verb: 'CREATE' },
       { kind: 'alter_server', verb: 'ALTER' },
@@ -220,7 +238,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Réplication',
+    label: () => t('write-kinds.group.replication'),
     kinds: [
       { kind: 'create_replication', verb: 'CREATE' },
       { kind: 'alter_replication', verb: 'ALTER' },
@@ -228,7 +246,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Tablespaces',
+    label: () => t('write-kinds.group.tablespaces'),
     kinds: [
       { kind: 'create_tablespace', verb: 'CREATE' },
       { kind: 'alter_tablespace', verb: 'ALTER' },
@@ -236,7 +254,7 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Fichiers',
+    label: () => t('write-kinds.group.files'),
     kinds: [
       { kind: 'attach', verb: 'ATTACH' },
       { kind: 'maintenance', verb: 'VACUUM' },
@@ -244,21 +262,21 @@ export const WRITE_KIND_GROUPS: WriteKindGroup[] = [
     ],
   },
   {
-    label: 'Extensions et secrets',
+    label: () => t('write-kinds.group.extensions_secrets'),
     kinds: [
       { kind: 'extensions', verb: 'INSTALL' },
       { kind: 'persistent_secrets', verb: 'SECRET' },
     ],
   },
   {
-    label: 'Réglages',
+    label: () => t('write-kinds.group.settings'),
     kinds: [
       { kind: 'security_settings', verb: 'SET' },
       { kind: 'server_settings', verb: 'GLOBAL' },
     ],
   },
   {
-    label: 'Serveur',
+    label: () => t('write-kinds.group.server'),
     kinds: [
       { kind: 'sessions', verb: 'KILL' },
       { kind: 'server_control', verb: 'SHUTDOWN' },
@@ -286,15 +304,22 @@ export async function fetchWriteKindStatements(): Promise<WriteKindStatement[]> 
 }
 
 /**
- * Names of flavors as a French list: `MySQL`, `MySQL et MariaDB`,
+ * Items as a list in the language shown: `MySQL`, `MySQL et MariaDB`,
  * `MySQL, MariaDB et SQLite`.
+ *
+ * @param items Items, at least one.
+ */
+function conjunction(items: string[]): string {
+  return new Intl.ListFormat(i18n.global.locale.value, { type: 'conjunction' }).format(items)
+}
+
+/**
+ * Names of flavors as a list.
  *
  * @param flavors Flavors, at least one.
  */
 function flavorList(flavors: Flavor[]): string {
-  const names = flavors.map((flavor) => FLAVORS[flavor].name)
-  const last = names.pop()
-  return names.length === 0 ? (last ?? '') : `${names.join(', ')} et ${last}`
+  return conjunction(flavors.map((flavor) => FLAVORS[flavor].name))
 }
 
 /**
@@ -328,16 +353,15 @@ function statementList(statements: WriteKindStatement[], all: Flavor[]): string 
 
 /**
  * Other switches a statement needs beside `kind`, by their statements:
- * `DELETE`, `CREATE FUNCTION et CREATE PROCEDURE`.
+ * `DELETE`, `CREATE FUNCTION and CREATE PROCEDURE`.
  *
  * @param statement Statement of the catalog.
  * @param kind Kind of write the tooltip is of.
  */
 function companions(statement: WriteKindStatement, kind: WriteKind): string {
-  return statement.kinds
-    .filter((other) => other !== kind)
-    .map((other) => WRITE_KIND_STATEMENTS[other])
-    .join(' et ')
+  return conjunction(
+    statement.kinds.filter((other) => other !== kind).map((other) => writeKindStatement(other)),
+  )
 }
 
 /**
@@ -358,13 +382,13 @@ export function writeKindTooltip(
   const lines: string[] = []
   const remark = WRITE_KIND_REMARKS[kind]
   if (remark !== undefined) {
-    lines.push(remark)
+    lines.push(remark())
   }
   const statements = (catalog ?? []).filter((statement) => statement.kinds.includes(kind))
   const all = flavorsOf(statements)
   const alone = statements.filter((statement) => statement.kinds.length === 1 && !statement.title)
   if (alone.length > 0) {
-    lines.push(`Aussi : ${statementList(alone, all)}`)
+    lines.push(t('write-kinds.tooltip.also', { statements: statementList(alone, all) }))
   }
   const shared = new Map<string, WriteKindStatement[]>()
   for (const statement of statements.filter((each) => each.kinds.length > 1)) {
@@ -372,13 +396,13 @@ export function writeKindTooltip(
     shared.set(key, [...(shared.get(key) ?? []), statement])
   }
   for (const [other, group] of shared) {
-    lines.push(`Avec ${other} : ${statementList(group, all)}`)
+    lines.push(t('write-kinds.tooltip.with', { other, statements: statementList(group, all) }))
   }
   if (all.length > 0) {
-    lines.push(`Pour ${flavorList(all)}`)
+    lines.push(t('write-kinds.tooltip.for', { flavors: flavorList(all) }))
   }
   return {
-    title: WRITE_KIND_STATEMENTS[kind],
+    title: writeKindStatement(kind),
     description: lines.length === 0 ? undefined : lines.join('\n'),
   }
 }

@@ -50,6 +50,7 @@
 
 import { errorMessage } from './errorMessage'
 import { MEGABYTE, megabytes, plain } from './messages'
+import { i18n } from '@/i18n'
 import type { ClientMessage } from './generated/ClientMessage'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
@@ -275,7 +276,7 @@ export function useQuerySession(
     socket.addEventListener('message', (event: MessageEvent<string>) => {
       const message = parseMessage(event.data)
       if (message === null) {
-        state.error = plain('Message illisible reçu du serveur.')
+        state.error = plain(i18n.global.t('errors.unreadable_message'))
         return
       }
       receive(message, utf8Length(event.data))
@@ -402,7 +403,10 @@ export function useQuerySession(
     const bytes = utf8Length(request)
     if (bytes > MESSAGE_MAX_BYTES) {
       state.error = plain(
-        `Texte trop volumineux pour être exécuté : ${megabytes(bytes)}, ${megabytes(MESSAGE_MAX_BYTES)} au plus.`,
+        i18n.global.t('errors.text_too_large_to_run', {
+          size: megabytes(bytes),
+          max: megabytes(MESSAGE_MAX_BYTES),
+        }),
       )
       return
     }

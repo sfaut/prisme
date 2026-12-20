@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { setLanguage } from '@/i18n'
 
 import {
   after,
@@ -24,6 +26,22 @@ function describeError(detail: ErrorDetail): string {
 }
 
 describe('messages of the errors', () => {
+  afterEach(async () => {
+    await setLanguage('fr')
+  })
+
+  it('writes the messages of Prisme in the language shown, with its plurals and its notation', async () => {
+    await setLanguage('en')
+    expect(
+      describeError({ code: 'field_length', field: 'host', min: 1, max: 253, length: 3000 }),
+    ).toBe('Host: between 1 and 253 characters, 3,000 received.')
+    expect(describeError({ code: 'write_not_allowed', kinds: ['insert', 'update'] })).toContain(
+      'are not allowed',
+    )
+    await setLanguage('de')
+    expect(describeError({ code: 'no_query' })).toBe('Keine Abfrage auszuführen.')
+  })
+
   it('writes the messages of Prisme in French, with their parameters', () => {
     expect(
       describeError({ code: 'field_length', field: 'host', min: 1, max: 253, length: 300 }),

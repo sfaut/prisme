@@ -2,6 +2,8 @@
  * Saved connections: list, creation, copy, change, deletion and test.
  */
 
+import { i18n } from '@/i18n'
+
 import { serverName } from './flavors'
 import { type Message, connectMessage, flatText, plain, prefixed } from './messages'
 import { request } from './http'
@@ -123,7 +125,9 @@ export function versionWarning(info: SourceInfo): string | null {
   if (info.oldest_supported === null) {
     return null
   }
-  return `Version antérieure à ${serverName(info.flavor, info.oldest_supported)}, la plus ancienne prise en charge par Prisme : les requêtes s’exécutent, sans garantie.`
+  return i18n.global.t('errors.version_warning', {
+    server: serverName(info.flavor, info.oldest_supported),
+  })
 }
 
 /**
@@ -144,18 +148,16 @@ export function unavailableWarning(info: SourceInfo): Message | null {
   }
   if (unavailable.length === 1) {
     const [{ schema, why }] = unavailable as [(typeof unavailable)[number]]
-    return prefixed(
-      `La base « ${schema} » ne s’ouvre pas : les sessions s’ouvrent sans elle.\n`,
-      why,
-    )
+    return prefixed(`${i18n.global.t('errors.database_unavailable', { schema })}\n`, why)
   }
   // Several answers in one list: each one on its lines, in the text.
-  const lines = unavailable.map(({ schema, why }) => `« ${schema} » : ${flatText(why)}`)
+  const lines = unavailable.map(({ schema, why }) =>
+    i18n.global.t('errors.unavailable_line', { schema, why: flatText(why) }),
+  )
   return plain(
-    [
-      `${unavailable.length} bases ne s’ouvrent pas : les sessions s’ouvrent sans elles.`,
-      ...lines,
-    ].join('\n'),
+    [i18n.global.t('errors.databases_unavailable', { count: unavailable.length }), ...lines].join(
+      '\n',
+    ),
   )
 }
 
