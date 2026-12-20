@@ -49,13 +49,13 @@ Decided on 2026-12-20.
 
 ### 4. Interface
 
-- ⬜ Pill of the top bar, then popover (notes, breaking changes, size, progress, buttons); the page reads `GET /api/update` again when its browser tab becomes visible again, at most once an hour (no request to GitHub).
-- ⬜ Entry "Check for updates" of the account menu.
-- ⬜ Section "Updates" of the preferences (check, mode, ignored version, last check, rollback).
-- ⬜ Section "Versions" of the preferences: installed version and platform with a copy button, vertical timeline of the versions.
-- ⬜ Preferences opened once on the section "Versions" after an update.
-- ⬜ Other tabs: restart message, automatic reconnection.
-- ⬜ Texts in the five languages, light and dark modes checked at a scale of 150 %.
+- ✅ Pill of the top bar, then popover (notes, breaking changes, size, progress, buttons); the page reads `GET /api/update` again as soon as its browser tab becomes visible again (the server answers from its memory: no request to GitHub), and every 10 s while visible.
+- ✅ Entry "Check for updates" of the account menu.
+- ✅ Section "Updates" of the preferences (check, mode, ignored version, last check, rollback).
+- ✅ Section "Versions" of the preferences: installed version and platform with a copy button, vertical timeline of the versions.
+- ✅ Preferences opened once on the section "Versions" after an update.
+- ✅ Other tabs: restart message, automatic reconnection.
+- ⬜ Texts in the five languages (✅ written, tested for parity), light and dark modes checked at a scale of 150 % (checked at the browser's own scale only: 150 % left to do).
 
 ### 5. Close
 
