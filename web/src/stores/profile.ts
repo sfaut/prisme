@@ -7,6 +7,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { getProfile, updateProfile } from '@/api/profile'
+import { i18n } from '@/i18n'
 import type { Profile } from '@/api/generated/Profile'
 import type { ProfileUpdate } from '@/api/generated/ProfileUpdate'
 
@@ -19,7 +20,7 @@ import type { ProfileUpdate } from '@/api/generated/ProfileUpdate'
 export function initialsOf(profile: Profile): string {
   const first = (text: string) => Array.from(text.trim())[0] ?? ''
   const names = `${first(profile.first_name)}${first(profile.last_name)}`
-  return (names === '' ? first(profile.email) : names).toLocaleUpperCase('fr-FR')
+  return (names === '' ? first(profile.email) : names).toLocaleUpperCase(i18n.global.locale.value)
 }
 
 export const useProfileStore = defineStore('profile', () => {

@@ -126,7 +126,7 @@ import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 const props = defineProps<{
   /**
@@ -240,10 +240,10 @@ const search = ref('')
  * Columns whose name holds the searched text, in their order.
  */
 const shownFields = computed(() => {
-  const needle = search.value.trim().toLocaleLowerCase('fr-FR')
+  const needle = search.value.trim().toLocaleLowerCase(locale.value)
   return props.names
     .map((_, column) => column)
-    .filter((column) => props.names[column]!.toLocaleLowerCase('fr-FR').includes(needle))
+    .filter((column) => props.names[column]!.toLocaleLowerCase(locale.value).includes(needle))
 })
 
 /**

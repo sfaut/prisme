@@ -1,0 +1,6 @@
+unit:
+  byte: 'o'
+  kilobyte: 'ko'
+  megabyte: 'Mo'
+  gigabyte: 'Go'
+  terabyte: 'To'

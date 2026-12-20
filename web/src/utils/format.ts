@@ -1,6 +1,6 @@
 /**
- * Formats of the volumes, durations and instants, in French like the rest of
- * the interface.
+ * Formats of the volumes, durations and instants, in the language of the
+ * interface.
  */
 
 import { i18n } from '@/i18n'
@@ -16,15 +16,21 @@ export function formatNumber(value: number): string {
 
 /**
  * Formats a data volume in the unit that suits it: bytes, then kB, MB, GB and
- * TB (by 1,000), with one decimal beyond the byte. Units are displayed in
- * French (o, ko, Mo, Go, To), like the rest of the interface.
+ * TB (by 1,000), with one decimal beyond the byte. Units follow the language
+ * of the interface (o, ko, Mo in French; B, kB, MB elsewhere).
  *
  * @param bytes Volume in bytes.
  */
 export function formatBytes(bytes: number): string {
-  const units = ['ko', 'Mo', 'Go', 'To']
+  const { t } = i18n.global
+  const units = [
+    t('format.unit.kilobyte'),
+    t('format.unit.megabyte'),
+    t('format.unit.gigabyte'),
+    t('format.unit.terabyte'),
+  ]
   if (bytes < 1000) {
-    return `${Math.round(Math.max(0, bytes))} o`
+    return `${Math.round(Math.max(0, bytes))} ${t('format.unit.byte')}`
   }
   let value = bytes / 1000
   let unit = 0
@@ -32,7 +38,7 @@ export function formatBytes(bytes: number): string {
     value /= 1000
     unit++
   }
-  return `${value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${units[unit]}`
+  return `${value.toLocaleString(i18n.global.locale.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} ${units[unit]}`
 }
 
 /**
@@ -52,7 +58,7 @@ export function formatDuration(milliseconds: number): string {
   }
   if (duration < 60_000) {
     const seconds = Math.floor(duration / 100) / 10
-    return `${seconds.toLocaleString('fr-FR', { minimumFractionDigits: 1 })} s`
+    return `${seconds.toLocaleString(i18n.global.locale.value, { minimumFractionDigits: 1 })} s`
   }
   const pad = (value: number) => String(value).padStart(2, '0')
   const totalSeconds = Math.floor(duration / 1000)
@@ -63,11 +69,11 @@ export function formatDuration(milliseconds: number): string {
 }
 
 /**
- * Formats an instant to the second, in local time and in French, like the rest
- * of the interface: "20/10/2026 14:32:05".
+ * Formats an instant to the second, in local time and in the language of the
+ * interface: "20/10/2026 14:32:05".
  *
  * @param milliseconds Instant, in milliseconds since the Unix epoch.
  */
 export function formatInstant(milliseconds: number): string {
-  return new Date(milliseconds).toLocaleString('fr-FR')
+  return new Date(milliseconds).toLocaleString(i18n.global.locale.value)
 }
