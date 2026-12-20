@@ -34,6 +34,11 @@ use version::Version;
 /// Delay between two checks while Prisme runs: a check at the start, then one a day.
 const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// Delay before trying again after a check that failed (no network, limit of
+/// GitHub): a machine that finds its network again learns of an update within
+/// the hour, not the next day.
+const RETRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
+
 /// Result of the last check.
 #[derive(Default)]
 struct Check {
@@ -81,17 +86,19 @@ impl Updater {
 
     /// Reads the releases and keeps them. Without effect when the checks are
     /// forbidden. A failure keeps the previous releases and records its
-    /// reason.
-    pub(crate) async fn check(&self) {
+    /// reason. Tells whether it went well: `true` too when the checks are
+    /// forbidden, there being nothing to try again.
+    pub(crate) async fn check(&self) -> bool {
         if !self.enabled.load(Ordering::Relaxed) {
-            return;
+            return true;
         }
-        self.record(github::fetch_releases(&self.api_url).await);
+        self.record(github::fetch_releases(&self.api_url).await)
     }
 
     /// Keeps the outcome of a check: its releases, or the reason it failed
-    /// with the previous releases kept.
-    fn record(&self, outcome: Result<Vec<Release>, github::GithubError>) {
+    /// with the previous releases kept. Tells whether it succeeded.
+    fn record(&self, outcome: Result<Vec<Release>, github::GithubError>) -> bool {
+        let succeeded = outcome.is_ok();
         let mut last = self.last.lock().unwrap_or_else(|error| error.into_inner());
         match outcome {
             Ok(releases) => {
@@ -106,6 +113,7 @@ impl Updater {
         last.checked_at = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |elapsed| elapsed.as_secs());
+        succeeded
     }
 
     /// State of the updates, as the interface reads it.
@@ -348,7 +356,8 @@ async fn put_settings(
 }
 
 /// Checks for a newer version now, then once a day, as long as the user wants
-/// it (the settings are read again before each check).
+/// it (the settings are read again before each check); after a failure, it
+/// tries again within the hour (`RETRY_INTERVAL`).
 pub(crate) async fn check_regularly(state: AppState) {
     loop {
         let user_id = state.local_user_id;
@@ -356,10 +365,17 @@ pub(crate) async fn check_regularly(state: AppState) {
             .with_db(move |db, _| load_settings(db, user_id))
             .await
             .is_ok_and(|settings| settings.check);
-        if wanted {
-            state.updates.check().await;
-        }
-        tokio::time::sleep(CHECK_INTERVAL).await;
+        let succeeded = !wanted || state.updates.check().await;
+        tokio::time::sleep(delay_after(succeeded)).await;
+    }
+}
+
+/// Time to wait before the next check, after one that `succeeded` or not.
+fn delay_after(succeeded: bool) -> Duration {
+    if succeeded {
+        CHECK_INTERVAL
+    } else {
+        RETRY_INTERVAL
     }
 }
 
@@ -405,6 +421,15 @@ mod tests {
         );
         assert!(newest_after(&releases[1..], current).is_none());
         assert!(newest_after(&[], current).is_none());
+    }
+
+    #[test]
+    fn tries_again_within_the_hour_after_a_failure_only() {
+        assert_eq!(delay_after(true), Duration::from_secs(24 * 60 * 60));
+        assert_eq!(delay_after(false), Duration::from_secs(60 * 60));
+        let updater = Updater::default();
+        assert!(updater.record(github::parse_releases(ANSWER.as_bytes())));
+        assert!(!updater.record(Err(github::GithubError::Status(StatusCode::FORBIDDEN))));
     }
 
     #[test]

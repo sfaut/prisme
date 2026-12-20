@@ -32,7 +32,7 @@ Decided on 2026-12-20.
 - ✅ Module `updater`: reads the releases of GitHub, compares the versions (semver), chooses the asset of the platform.
 - ✅ Crate `markdown`: rendering of the notes, tests (a `<script>` and a `javascript:` link come out inert), entry in `docs/DEPENDENCIES.md`.
 - ✅ Settings in the internal database: check enabled, mode of installation, version ignored, last version whose notes were seen.
-- ✅ Check at the start then once a day while Prisme runs, never blocking, silent when offline; option `--no-update-check`.
+- ✅ Check at the start then once a day while Prisme runs (again within the hour after a failure), never blocking, silent when offline; option `--no-update-check`.
 - ✅ Routes `GET /api/update` (available version, notes, size, breaking changes, date of the last check) and the settings.
 - ✅ Changelog embedded in the executable, served rendered.
 
