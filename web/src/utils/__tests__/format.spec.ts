@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatBytes, formatDuration, formatInstant } from '../format'
+import {
+  formatBytes,
+  formatDate,
+  formatDuration,
+  formatElapsed,
+  formatInstant,
+  formatPercent,
+} from '../format'
 
 describe('format', () => {
   it('formats the volumes', () => {
@@ -29,5 +36,25 @@ describe('format', () => {
     expect(formatInstant(new Date(2026, 9, 20, 14, 32, 5, 900).getTime())).toBe(
       '20/10/2026 14:32:05',
     )
+  })
+
+  it('formats a share as a percentage', () => {
+    expect(formatPercent(0.254)).toMatch(/^25\s%$/)
+    expect(formatPercent(1)).toMatch(/^100\s%$/)
+  })
+
+  it('formats a date in full, in UTC', () => {
+    expect(formatDate('2026-12-18')).toBe('18 décembre 2026')
+    expect(formatDate('2026-12-18T23:30:00Z')).toBe('18 décembre 2026')
+    expect(formatDate('not a date')).toBe('not a date')
+  })
+
+  it('formats the time elapsed in the largest unit', () => {
+    const now = Date.UTC(2026, 11, 20, 12, 0, 0)
+    const at = (seconds: number): number => now / 1000 - seconds
+    expect(formatElapsed(at(10), now)).toBe('maintenant')
+    expect(formatElapsed(at(5 * 60), now)).toBe('il y a 5 minutes')
+    expect(formatElapsed(at(3 * 3600 + 120), now)).toBe('il y a 3 heures')
+    expect(formatElapsed(at(2 * 86400), now)).toBe('avant-hier')
   })
 })

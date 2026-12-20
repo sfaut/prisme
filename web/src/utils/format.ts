@@ -77,3 +77,55 @@ export function formatDuration(milliseconds: number): string {
 export function formatInstant(milliseconds: number): string {
   return new Date(milliseconds).toLocaleString(i18n.global.locale.value)
 }
+
+/**
+ * Share as a percentage, in the notation of the language shown ("42 %" in French, "42%" in
+ * English).
+ *
+ * @param share Share, from 0 to 1.
+ */
+export function formatPercent(share: number): string {
+  return new Intl.NumberFormat(i18n.global.locale.value, {
+    style: 'percent',
+    maximumFractionDigits: 0,
+  }).format(share)
+}
+
+/**
+ * Date, in full, in the language of the interface ("18 décembre 2026").
+ *
+ * @param date Date written as `2026-12-18`, or as an ISO instant.
+ * @returns The date formatted; the text itself if it is not a date.
+ */
+export function formatDate(date: string): string {
+  const parsed = new Date(date)
+  if (Number.isNaN(parsed.getTime())) {
+    return date
+  }
+  return parsed.toLocaleDateString(i18n.global.locale.value, {
+    dateStyle: 'long',
+    timeZone: 'UTC',
+  })
+}
+
+/**
+ * Time elapsed since an instant, as a phrase of the language shown ("il y a 3 heures"), in the
+ * largest unit that holds it.
+ *
+ * @param seconds Instant, in seconds since the Unix epoch.
+ * @param now Current instant, in milliseconds since the Unix epoch.
+ */
+export function formatElapsed(seconds: number, now: number = Date.now()): string {
+  const elapsed = Math.max(0, Math.round(now / 1000 - seconds))
+  const format = new Intl.RelativeTimeFormat(i18n.global.locale.value, { numeric: 'auto' })
+  if (elapsed < 60) {
+    return format.format(0, 'second')
+  }
+  if (elapsed < 3600) {
+    return format.format(-Math.floor(elapsed / 60), 'minute')
+  }
+  if (elapsed < 86400) {
+    return format.format(-Math.floor(elapsed / 3600), 'hour')
+  }
+  return format.format(-Math.floor(elapsed / 86400), 'day')
+}
