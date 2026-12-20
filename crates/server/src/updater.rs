@@ -8,6 +8,7 @@
 //! reported, never raised: the update is never needed to work.
 
 mod github;
+mod notes;
 mod settings;
 mod version;
 
@@ -115,8 +116,40 @@ impl Updater {
             current: Version::current().to_string(),
             checked_at: last.checked_at,
             error: last.error.clone(),
-            available: newest_after(&last.releases, Version::current()).map(Available::of),
+            available: newest_after(&last.releases, Version::current()).map(|release| {
+                Available::of(release, newer_than(&last.releases, Version::current()))
+            }),
         }
+    }
+
+    /// The history of Prisme: the versions published after this executable
+    /// (read at the last check), then those of the embedded changelog, up to
+    /// this one and older, the most recent first.
+    pub(crate) fn versions(&self) -> Vec<VersionEntry> {
+        let current = Version::current();
+        let last = self.last.lock().unwrap_or_else(|error| error.into_inner());
+        let newer = newer_than(&last.releases, current)
+            .iter()
+            .map(|release| VersionEntry {
+                version: release.version.to_string(),
+                date: release.published_at.chars().take(10).collect(),
+                notes_html: notes::render(&release.notes),
+                status: VersionStatus::Newer,
+            });
+        let known = notes::changelog()
+            .iter()
+            .filter(|entry| entry.version <= current)
+            .map(|entry| VersionEntry {
+                version: entry.version.to_string(),
+                date: entry.date.clone(),
+                notes_html: notes::render(&entry.notes),
+                status: if entry.version == current {
+                    VersionStatus::Installed
+                } else {
+                    VersionStatus::Older
+                },
+            });
+        newer.chain(known).collect()
     }
 }
 
@@ -124,6 +157,15 @@ impl Updater {
 /// `current`.
 fn newest_after(releases: &[Release], current: Version) -> Option<&Release> {
     releases.first().filter(|release| release.version > current)
+}
+
+/// The releases of `releases` (most recent version first) newer than `current`.
+fn newer_than(releases: &[Release], current: Version) -> &[Release] {
+    let end = releases
+        .iter()
+        .position(|release| release.version <= current)
+        .unwrap_or(releases.len());
+    &releases[..end]
 }
 
 /// State of the updates.
@@ -167,11 +209,53 @@ pub(crate) struct Available {
     pub installable: bool,
     /// Has the user chosen to ignore this version?
     pub ignored: bool,
+    /// Notes of its release, as HTML (`notes::render`).
+    pub notes_html: String,
+    /// The breaking changes announced by the versions newer than this
+    /// executable, this one included, the most recent first.
+    pub breaking: Vec<BreakingChange>,
+}
+
+/// A breaking change announced by the notes of a release.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub(crate) struct BreakingChange {
+    /// Version that brings it (`0.21.0`).
+    pub version: String,
+    /// What changes, as the notes write it.
+    pub text: String,
+}
+
+/// Where a version stands relative to this executable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "lowercase")]
+#[ts(export)]
+pub(crate) enum VersionStatus {
+    /// Published, newer than this executable.
+    Newer,
+    /// The version of this executable.
+    Installed,
+    /// Older than this executable.
+    Older,
+}
+
+/// A version of the history of Prisme.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub(crate) struct VersionEntry {
+    /// Its version (`0.20.0`).
+    pub version: String,
+    /// Its date (`2026-12-18`).
+    pub date: String,
+    /// Its notes, as HTML (`notes::render`).
+    pub notes_html: String,
+    /// Where it stands relative to this executable.
+    pub status: VersionStatus,
 }
 
 impl Available {
     /// The description of `release`.
-    fn of(release: &Release) -> Self {
+    fn of(release: &Release, newer: &[Release]) -> Self {
         let executable = release.executable();
         Self {
             version: release.version.to_string(),
@@ -179,6 +263,18 @@ impl Available {
             size: executable.map_or(0, |asset| asset.size),
             installable: executable.is_some() && release.checksums().is_some(),
             ignored: false,
+            notes_html: notes::render(&release.notes),
+            breaking: newer
+                .iter()
+                .flat_map(|release| {
+                    notes::breaking_changes(&release.notes)
+                        .into_iter()
+                        .map(|text| BreakingChange {
+                            version: release.version.to_string(),
+                            text,
+                        })
+                })
+                .collect(),
         }
     }
 }
@@ -188,6 +284,7 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/update", get(get_update))
         .route("/api/update/check", post(check_update))
+        .route("/api/update/versions", get(get_versions))
         .route("/api/update/settings", get(get_settings).put(put_settings))
 }
 
@@ -209,6 +306,12 @@ async fn check_update(
 ) -> Result<Json<UpdateInfo>, ApiError> {
     state.updates.check().await;
     get_update(State(state), user).await
+}
+
+/// `GET /api/update/versions`: history of the versions, the newer ones
+/// published first, then the changelog embedded in the executable.
+async fn get_versions(State(state): State<AppState>) -> Json<Vec<VersionEntry>> {
+    Json(state.updates.versions())
 }
 
 /// `GET /api/update/settings`: settings of the update of the current user.
@@ -315,6 +418,60 @@ mod tests {
         assert_eq!(info.error, "GitHub answered 403 Forbidden");
         updater.record(github::parse_releases(ANSWER.as_bytes()));
         assert!(updater.info().error.is_empty());
+    }
+
+    /// A release newer than any real one, with `notes`.
+    fn future_release(version: &str, notes: &str) -> Release {
+        Release {
+            version: Version::parse(version).unwrap(),
+            published_at: "2099-01-02T03:04:05Z".to_string(),
+            notes: notes.to_string(),
+            assets: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn gathers_the_breaking_changes_of_every_newer_version() {
+        let updater = Updater::default();
+        updater.record(Ok(vec![
+            future_release("99.1.0", "### New\n\n- Breaking: B."),
+            future_release("99.0.0", "- Breaking: A.\n- Fix."),
+            future_release("0.0.1", "- Breaking: older, not counted."),
+        ]));
+        let available = updater.info().available.unwrap();
+        assert_eq!(available.version, "99.1.0");
+        assert!(available.notes_html.contains("<h3>New</h3>"));
+        let texts: Vec<(&str, &str)> = available
+            .breaking
+            .iter()
+            .map(|change| (change.version.as_str(), change.text.as_str()))
+            .collect();
+        assert_eq!(texts, [("99.1.0", "B."), ("99.0.0", "A.")]);
+        assert!(!available.installable);
+    }
+
+    #[test]
+    fn lists_the_newer_versions_then_the_embedded_changelog() {
+        let updater = Updater::default();
+        updater.record(Ok(vec![future_release("99.0.0", "- Added.")]));
+        let versions = updater.versions();
+        assert_eq!(versions[0].version, "99.0.0");
+        assert_eq!(versions[0].date, "2099-01-02");
+        assert_eq!(versions[0].status, VersionStatus::Newer);
+        let installed: Vec<_> = versions
+            .iter()
+            .filter(|entry| entry.status == VersionStatus::Installed)
+            .collect();
+        assert_eq!(installed.len(), 1);
+        assert_eq!(installed[0].version, Version::current().to_string());
+        assert!(installed[0].notes_html.contains("<h3>"));
+        // Without a check, only the changelog: nothing is newer.
+        assert!(
+            Updater::default()
+                .versions()
+                .iter()
+                .all(|entry| entry.status != VersionStatus::Newer)
+        );
     }
 
     #[tokio::test]

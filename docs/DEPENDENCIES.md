@@ -212,6 +212,15 @@ It also reads the releases of Prisme on the API of GitHub, for the update from t
 
 - **Features**: no default feature but `rustls`: TLS in Rust, certificates checked against the store of the system (`rustls-platform-verifier`), nothing to install for the single executable.
 
+### `markdown`
+
+[Repository](https://github.com/wooorm/markdown-rs) · update of Prisme
+
+Renders as HTML the release notes of an update and the changelog embedded in the executable (`crates/server/src/updater/notes.rs`, `docs/ROADMAP-UPDATE.md`, decision 9): CommonMark, on the server, so that the interface receives HTML ready to show in one place, the component `ReleaseNotes.vue`.
+
+- **Features**: none (`json`, `log` and `serde` are for tooling). Options by default, which are the safe ones: the raw HTML of a text is escaped (`allow_dangerous_html` off) and a link of a dangerous protocol, `javascript:`, loses its target (`allow_dangerous_protocol` off). Tests check a `<script>`, an `<img onerror>` and a `javascript:` link.
+- **Chosen over**: `pulldown-cmark`, which lets raw HTML through and would need `ammonia` to clean it; `comrak`, heavier, for the extensions of GitHub Flavored Markdown that the changelog does not use; `micromark` and a converter of the interface, which would have put the rendering on the page's side, outside `cargo test`.
+
 ### `percent-encoding`
 
 [Repository](https://github.com/servo/rust-url/tree/main/percent_encoding) · stage 5
