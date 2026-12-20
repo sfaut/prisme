@@ -67,22 +67,22 @@ function choose(separator: string): void {
     <div class="flex flex-col gap-1">
       <ui-input
         v-model="draft"
-        aria-label="Séparateur"
+        :aria-label="$t('pivot.separator.field')"
         @blur="confirm"
         @keydown.enter.prevent="confirm"
       />
       <p class="text-sm text-fg-secondary">
-        \n retour à la ligne, \r retour chariot, \t tabulation
+        {{ $t('pivot.separator.help') }}
       </p>
     </div>
     <div
       class="flex flex-col border-t border-line pt-1"
       role="group"
-      aria-label="Séparateurs courants"
+      :aria-label="$t('pivot.separator.usual')"
     >
       <button
         v-for="{ separator: usual, label, icon } in SEPARATORS"
-        :key="label"
+        :key="usual"
         type="button"
         :aria-pressed="usual === separator"
         :data-state="usual === separator ? 'checked' : 'unchecked'"
@@ -93,7 +93,7 @@ function choose(separator: string): void {
         @click="choose(usual)"
       >
         <component :is="icon" class="size-5 shrink-0" />
-        <span class="min-w-0 flex-1 truncate text-start text-trim">{{ label }}</span>
+        <span class="min-w-0 flex-1 truncate text-start text-trim">{{ label() }}</span>
         <span class="text-fg-secondary text-trim">{{ separatorLiteral(usual) }}</span>
       </button>
     </div>

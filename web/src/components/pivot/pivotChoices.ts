@@ -50,8 +50,11 @@ import type { Component } from 'vue'
 import type { PivotShare } from '@/api/generated/PivotShare'
 
 import type { PivotCondition } from './pivotConfig'
-import type { PrecisionLabel } from './config/measures'
+import { i18n } from '@/i18n'
+import type { PrecisionKey } from './config/measures'
 import type { PivotMeasure } from './pivotEngine'
+
+const t = i18n.global.t
 
 /**
  * Aggregates a measure can take, with their icon.
@@ -72,46 +75,58 @@ export const AGGREGATES: { aggregate: PivotMeasure['aggregate']; icon: Component
 /**
  * Icon of each precision.
  */
-export const PRECISION_ICONS: Record<PrecisionLabel, Component> = {
-  Année: Calendar,
-  Trimestre: CalendarRange,
-  Mois: CalendarDays,
-  Semaine: CalendarFold,
-  Date: Calendar1,
-  Horodatage: CalendarClock,
-  'Horodatage (hh)': Clock3,
-  'Horodatage (hh:mm)': Clock,
-  'Horodatage (hh:mm:ss)': Timer,
-  'Horodatage (hh:mm:ss.ms)': Hourglass,
-  'Horodatage (hh:mm:ss.µs)': Atom,
+export const PRECISION_ICONS: Record<PrecisionKey, Component> = {
+  year: Calendar,
+  quarter: CalendarRange,
+  month: CalendarDays,
+  week: CalendarFold,
+  date: Calendar1,
+  timestamp: CalendarClock,
+  hour: Clock3,
+  minute: Clock,
+  second: Timer,
+  millisecond: Hourglass,
+  microsecond: Atom,
 }
 
 /**
  * Conditions of a filter, with their icon. A filter on a measure has no list.
  */
-export const CONDITIONS: { condition: PivotCondition; label: string; icon: Component }[] = [
-  { condition: 'in_list', label: 'Dans la liste', icon: ListChecks },
-  { condition: 'not_in_list', label: 'Hors de la liste', icon: ListX },
-  { condition: 'equal', label: 'Égal à', icon: Equal },
-  { condition: 'not_equal', label: 'Différent de', icon: EqualNot },
-  { condition: 'less', label: 'Inférieur à', icon: ChevronLeft },
-  { condition: 'less_or_equal', label: 'Inférieur ou égal à', icon: ChevronsLeft },
-  { condition: 'greater', label: 'Supérieur à', icon: ChevronRight },
-  { condition: 'greater_or_equal', label: 'Supérieur ou égal à', icon: ChevronsRight },
-  { condition: 'between', label: 'Entre', icon: FoldHorizontal },
-  { condition: 'not_between', label: 'N’est pas entre', icon: UnfoldHorizontal },
-  { condition: 'is_null', label: 'Est NULL', icon: Circle },
-  { condition: 'is_not_null', label: 'N’est pas NULL', icon: CircleDot },
+export const CONDITIONS: { condition: PivotCondition; label: () => string; icon: Component }[] = [
+  { condition: 'in_list', label: () => t('pivot.condition.in_list'), icon: ListChecks },
+  { condition: 'not_in_list', label: () => t('pivot.condition.not_in_list'), icon: ListX },
+  { condition: 'equal', label: () => t('pivot.condition.equal'), icon: Equal },
+  { condition: 'not_equal', label: () => t('pivot.condition.not_equal'), icon: EqualNot },
+  { condition: 'less', label: () => t('pivot.condition.less'), icon: ChevronLeft },
+  {
+    condition: 'less_or_equal',
+    label: () => t('pivot.condition.less_or_equal'),
+    icon: ChevronsLeft,
+  },
+  { condition: 'greater', label: () => t('pivot.condition.greater'), icon: ChevronRight },
+  {
+    condition: 'greater_or_equal',
+    label: () => t('pivot.condition.greater_or_equal'),
+    icon: ChevronsRight,
+  },
+  { condition: 'between', label: () => t('pivot.condition.between'), icon: FoldHorizontal },
+  {
+    condition: 'not_between',
+    label: () => t('pivot.condition.not_between'),
+    icon: UnfoldHorizontal,
+  },
+  { condition: 'is_null', label: () => t('pivot.condition.is_null'), icon: Circle },
+  { condition: 'is_not_null', label: () => t('pivot.condition.is_not_null'), icon: CircleDot },
 ]
 
 /**
  * How a count, a sum or an average shows its values, with their icon: as they are (`null`), or as
  * the share of the total of their line or of their column.
  */
-export const SHOW_AS: { of: PivotShare['of'] | null; label: string; icon: Component }[] = [
-  { of: null, label: 'Valeur', icon: Equal },
-  { of: 'row', label: 'Part du total de la ligne', icon: Rows3 },
-  { of: 'column', label: 'Part du total de la colonne', icon: Columns3 },
+export const SHOW_AS: { of: PivotShare['of'] | null; label: () => string; icon: Component }[] = [
+  { of: null, label: () => t('pivot.show_as.value'), icon: Equal },
+  { of: 'row', label: () => t('pivot.show_as.row'), icon: Rows3 },
+  { of: 'column', label: () => t('pivot.show_as.column'), icon: Columns3 },
 ]
 
 /**
@@ -127,11 +142,11 @@ export const DECIMALS_ICON: Component = DecimalsArrowRight
 /**
  * Usual separators of a `GROUP_CONCAT`, offered beside its field, with their icon.
  */
-export const SEPARATORS: { separator: string; label: string; icon: Component }[] = [
-  { separator: ', ', label: 'Virgule', icon: TextCursorInput },
-  { separator: '; ', label: 'Point-virgule', icon: TextCursorInput },
-  { separator: ' | ', label: 'Barre', icon: TextCursorInput },
-  { separator: '\r\n', label: 'Retour à la ligne (CRLF)', icon: CornerDownLeft },
-  { separator: '\n', label: 'Retour à la ligne (LF)', icon: CornerDownLeft },
-  { separator: '\t', label: 'Tabulation', icon: ArrowRightToLine },
+export const SEPARATORS: { separator: string; label: () => string; icon: Component }[] = [
+  { separator: ', ', label: () => t('pivot.separator.comma'), icon: TextCursorInput },
+  { separator: '; ', label: () => t('pivot.separator.semicolon'), icon: TextCursorInput },
+  { separator: ' | ', label: () => t('pivot.separator.bar'), icon: TextCursorInput },
+  { separator: '\r\n', label: () => t('pivot.separator.crlf'), icon: CornerDownLeft },
+  { separator: '\n', label: () => t('pivot.separator.lf'), icon: CornerDownLeft },
+  { separator: '\t', label: () => t('pivot.separator.tab'), icon: ArrowRightToLine },
 ]

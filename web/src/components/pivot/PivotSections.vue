@@ -72,6 +72,8 @@ import {
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Cell } from '@/api/querySession/state'
+import { useI18n } from 'vue-i18n'
+
 import { cssPixels } from '@/utils/cssLength'
 
 import { AGGREGATES, PRECISION_ICONS } from './pivotChoices'
@@ -124,6 +126,8 @@ import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
+const { t } = useI18n()
+
 const props = defineProps<{
   /**
    * Names of the columns of the result.
@@ -162,12 +166,27 @@ const config = defineModel<PivotConfig>('config', { required: true })
 /**
  * Zones, in their order on screen, with their label and their icon.
  */
-const ZONES: { zone: PivotZone; label: string; icon: Component }[] = [
-  { zone: 'rows', label: 'Lignes', icon: Rows3 },
-  { zone: 'columns', label: 'Colonnes', icon: Columns3 },
-  { zone: 'measures', label: 'Mesures', icon: Sigma },
-  { zone: 'filters', label: 'Filtres', icon: Funnel },
-]
+const ZONES = computed<{ zone: PivotZone; label: string; add: string; icon: Component }[]>(() => [
+  { zone: 'rows', label: t('pivot.zone.rows'), add: t('pivot.zone.add_rows'), icon: Rows3 },
+  {
+    zone: 'columns',
+    label: t('pivot.zone.columns'),
+    add: t('pivot.zone.add_columns'),
+    icon: Columns3,
+  },
+  {
+    zone: 'measures',
+    label: t('pivot.zone.measures'),
+    add: t('pivot.zone.add_measures'),
+    icon: Sigma,
+  },
+  {
+    zone: 'filters',
+    label: t('pivot.zone.filters'),
+    add: t('pivot.zone.add_filters'),
+    icon: Funnel,
+  },
+])
 
 /**
  * Width of a step of the spacing scale, in pixels (`main.css`): that of the widths saved in steps,
@@ -300,8 +319,8 @@ function place(column: number, to: ZonePlace, from: ZonePlace | null): void {
  * @param column Index of the column.
  */
 function addItems(column: number): MenuItem[] {
-  return ZONES.map(({ zone, label, icon }) => ({
-    label: `Ajouter aux ${label.toLocaleLowerCase('fr-FR')}`,
+  return ZONES.value.map(({ zone, add, icon }) => ({
+    label: add,
     icon,
     onSelect: () => place(column, { zone, index: elements.value[zone].length }, null),
   }))
@@ -319,14 +338,14 @@ function elementItems(zone: PivotZone, index: number): MenuItem[] {
   const items: MenuItem[] = []
   const measure = zone === 'measures' ? config.value.measures[index] : undefined
   items.push({
-    label: 'Nommer…',
+    label: t('pivot.element.name'),
     icon: PenLine,
     // The field takes the focus once the menu has closed (`onMenuClosed`).
     onSelect: () => startNaming(from),
   })
   if (measure !== undefined && filterable(measure.aggregate)) {
     items.push({
-      label: 'Filtrer sur cette mesure',
+      label: t('pivot.element.filter_measure'),
       icon: Funnel,
       onSelect: () =>
         place(column, { zone: 'filters', index: elements.value.filters.length }, from),
@@ -335,19 +354,19 @@ function elementItems(zone: PivotZone, index: number): MenuItem[] {
   if (zone === 'rows' || zone === 'columns') {
     const other = zone === 'rows' ? 'columns' : 'rows'
     items.push({
-      label: other === 'rows' ? 'Passer en lignes' : 'Passer en colonnes',
+      label: other === 'rows' ? t('pivot.element.to_rows') : t('pivot.element.to_columns'),
       icon: ArrowLeftRight,
       onSelect: () => place(column, { zone: other, index: elements.value[other].length }, from),
     })
   }
   const hidden = isHidden(config.value[zone][index])
   items.push({
-    label: hidden ? 'Afficher' : 'Masquer',
+    label: hidden ? t('pivot.element.show') : t('pivot.element.hide'),
     icon: hidden ? Eye : EyeOff,
     onSelect: () => toggleHidden(from),
   })
   items.push({
-    label: 'Retirer',
+    label: t('pivot.element.remove'),
     icon: X,
     onSelect: () => (config.value = removeElement(config.value, from)),
   })
@@ -377,9 +396,9 @@ function precisionItems(zone: 'rows' | 'columns' | 'measures', index: number): M
     return []
   }
   const current = 'aggregate' in element ? measurePrecision(element) : element.precision
-  return precisionChoices(props.types[element.column]?.family).map(({ precision, label }) => ({
+  return precisionChoices(props.types[element.column]?.family).map(({ precision, key, label }) => ({
     label,
-    icon: PRECISION_ICONS[label],
+    icon: PRECISION_ICONS[key],
     checked: precision === current,
     onSelect: () => (config.value = withPrecision(config.value, { zone, index }, precision)),
   }))
@@ -406,7 +425,7 @@ function aggregateItems(
       icon,
       checked: aggregate === measure.aggregate,
       disabled: refused,
-      hint: refused ? 'Demande une colonne de nombres' : undefined,
+      hint: refused ? t('pivot.menu.numbers') : undefined,
       keepOpen: settingsOf(aggregate, family).some((group) => !current.includes(group)),
       onSelect: () => choose(aggregate),
     }
@@ -425,9 +444,11 @@ function settingsOf(
   family: ColumnTypeInfo['family'] | undefined,
 ): string[] {
   return [
-    takesPrecision(aggregate) && precisionChoices(family).length > 0 ? 'Précision' : '',
-    aggregate === 'group_concat' ? 'Concaténation' : '',
-    takesShare(aggregate) ? 'Affichage' : '',
+    takesPrecision(aggregate) && precisionChoices(family).length > 0
+      ? t('pivot.menu.precision')
+      : '',
+    aggregate === 'group_concat' ? t('pivot.menu.concat') : '',
+    takesShare(aggregate) ? t('pivot.menu.display') : '',
   ].filter((group) => group !== '')
 }
 
@@ -445,7 +466,7 @@ function elementGroups(zone: PivotZone, index: number): MenuGroup[] {
   const measure = zone === 'measures' ? config.value.measures[index] : undefined
   if (measure !== undefined) {
     groups.push({
-      label: 'Agrégat',
+      label: t('pivot.menu.aggregate'),
       items: aggregateItems(measure, (aggregate) => {
         config.value = withAggregate(config.value, index, aggregate)
       }),
@@ -454,7 +475,7 @@ function elementGroups(zone: PivotZone, index: number): MenuGroup[] {
   if (zone !== 'filters') {
     const items = precisionItems(zone, index)
     if (items.length > 0) {
-      groups.push({ label: 'Précision', items })
+      groups.push({ label: t('pivot.menu.precision'), items })
     }
   }
   if (measure?.aggregate === 'group_concat') {
@@ -858,10 +879,13 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
           v-model="search"
           :icon="Search"
           small
-          placeholder="Rechercher une colonne"
-          aria-label="Rechercher une colonne"
+          :placeholder="$t('pivot.fields.search')"
+          :aria-label="$t('pivot.fields.search')"
         />
-        <ul class="flex min-h-0 flex-1 flex-col overflow-y-auto" aria-label="Colonnes du résultat">
+        <ul
+          class="flex min-h-0 flex-1 flex-col overflow-y-auto"
+          :aria-label="$t('pivot.fields.list')"
+        >
           <li
             v-for="column in shownFields"
             :key="column"
@@ -886,13 +910,13 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
                 :icon="Plus"
                 variant="ghost"
                 small
-                :aria-label="`Ajouter ${names[column]}`"
+                :aria-label="$t('pivot.fields.add', { name: names[column] })"
                 class="invisible group-hover:visible group-focus-within:visible data-[state=open]:visible"
               />
             </ui-dropdown-menu>
           </li>
           <li v-if="shownFields.length === 0" class="px-2 py-1 text-fg-secondary">
-            Aucune colonne
+            {{ $t('pivot.fields.none') }}
           </li>
         </ul>
       </div>
@@ -900,8 +924,8 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
     <split-handle
       :controls="`${sectionsId}-fields`"
       :tooltip="{
-        title: 'Redimensionner les colonnes du résultat',
-        description: 'Glisser ; double clic : largeur par défaut',
+        title: $t('pivot.resize.fields'),
+        description: $t('pivot.resize.description'),
       }"
       @activate="resetWidth('fields')"
     />
@@ -957,7 +981,7 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
                   v-if="isNaming(zone, index)"
                   ref="nameInput"
                   v-model="draft"
-                  :aria-label="`Nom de ${element.expression}`"
+                  :aria-label="$t('pivot.element.name_of', { expression: element.expression })"
                   class="h-7 min-w-0 flex-1 rounded-control border border-line bg-surface px-2 text-base text-fg-strong focus-visible:outline-(length:--focus-width) focus-visible:outline-offset-(--focus-offset) focus-visible:outline-primary"
                   @blur="commitName"
                   @keydown.stop
@@ -985,13 +1009,20 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
                     :tone="element.hidden ? 'primary' : 'neutral'"
                     small
                     :aria-pressed="element.hidden"
-                    :aria-label="`${element.hidden ? 'Afficher' : 'Masquer'} : ${element.label}`"
+                    :aria-label="
+                      element.hidden
+                        ? $t('pivot.element.show_named', { label: element.label })
+                        : $t('pivot.element.hide_named', { label: element.label })
+                    "
                     v-tooltip="
                       element.hidden
-                        ? { title: 'Afficher l’élément', description: 'Il revient dans le calcul' }
+                        ? {
+                            title: $t('pivot.element.show_title'),
+                            description: $t('pivot.element.show_description'),
+                          }
                         : {
-                            title: 'Masquer l’élément',
-                            description: 'Il sort du calcul et garde ses réglages',
+                            title: $t('pivot.element.hide_title'),
+                            description: $t('pivot.element.hide_description'),
                           }
                     "
                     @click="toggleHidden({ zone, index })"
@@ -1007,13 +1038,13 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
                       :icon="EllipsisVertical"
                       variant="ghost"
                       small
-                      :aria-label="`Actions : ${element.label}`"
+                      :aria-label="$t('pivot.element.actions', { label: element.label })"
                     />
                   </ui-dropdown-menu>
                 </span>
               </li>
               <li v-if="elements[zone].length === 0" class="px-2 py-1 text-sm text-fg-faint">
-                Glisser une colonne ici
+                {{ $t('pivot.zone.drop') }}
               </li>
             </ul>
           </section>
@@ -1023,8 +1054,8 @@ function markerClass(zone: PivotZone, index: number): Record<string, boolean> {
     <split-handle
       :controls="`${sectionsId}-zones`"
       :tooltip="{
-        title: 'Redimensionner les zones',
-        description: 'Glisser ; double clic : largeur par défaut',
+        title: $t('pivot.resize.zones'),
+        description: $t('pivot.resize.description'),
       }"
       @activate="resetWidth('zones')"
     />

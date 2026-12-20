@@ -43,13 +43,14 @@
 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, toRaw, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { updateResultPivot } from '@/api/editors'
 import { errorMessage } from '@/api/errorMessage'
 import { type Cell, type QueryResult, type QueryTab } from '@/api/querySession/state'
 import { failed, shownResult } from '@/api/querySession/selectors'
 import { formatRowCount } from '@/api/querySession/labels'
-import { formatDuration } from '@/utils/format'
+import { formatDuration, formatNumber } from '@/utils/format'
 
 import { detectContent } from '@/components/result/contentKind'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
@@ -100,6 +101,8 @@ import { columnIcon } from '@/components/result/typeIcons'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { type Message, plain } from '@/api/messages'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -520,7 +523,7 @@ function refusalText(refusal: PivotFailure, refused: PivotConfig): string {
   const names = result.value?.columns ?? []
   const types = result.value?.columnTypes ?? []
   const column = refusal.column === undefined ? '?' : (names[refusal.column] ?? '?')
-  const row = refusal.row === undefined ? '?' : (refusal.row + 1).toLocaleString('fr-FR')
+  const row = refusal.row === undefined ? '?' : formatNumber(refusal.row + 1)
   const rows = result.value === null ? [] : toRaw(result.value.rows)
   const value = rows[refusal.row ?? -1]?.[refusal.column ?? -1] ?? '?'
   const measure =
@@ -533,30 +536,30 @@ function refusalText(refusal: PivotFailure, refused: PivotConfig): string {
       : elementLabel(refused, activeFilterPlace(refused, refusal.filter), names, types)
   switch (refusal.kind) {
     case 'invalid_number':
-      return `La valeur « ${value} » de la ligne ${row} de « ${column} » n’est pas un nombre.`
+      return t('pivot.refusal.invalid_number', { value, row, column })
     case 'too_large':
-      return `La valeur « ${value} » de la ligne ${row} de « ${column} » dépasse 38 chiffres.`
+      return t('pivot.refusal.too_large', { value, row, column })
     case 'invalid_date':
       return types[refusal.column ?? -1]?.family === 'time'
-        ? `La valeur « ${value} » de la ligne ${row} de « ${column} » n’est pas une heure de la journée.`
-        : `La valeur « ${value} » de la ligne ${row} de « ${column} » n’est pas une date du calendrier.`
+        ? t('pivot.refusal.invalid_time', { value, row, column })
+        : t('pivot.refusal.invalid_date', { value, row, column })
     case 'overflow':
-      return `${measure} dépasse 38 chiffres.`
+      return t('pivot.refusal.overflow', { measure })
     case 'not_numeric':
-      return `${measure} demande une colonne de nombres.`
+      return t('pivot.refusal.not_numeric', { measure })
     case 'share':
-      return `${measure} ne s’affiche pas en part d’un total.`
+      return t('pivot.refusal.share', { measure })
     case 'filter_overflow':
-      return `Le filtre ${filter} dépasse 38 chiffres.`
+      return t('pivot.refusal.filter_overflow', { filter })
     case 'filter_not_numeric':
-      return `Le filtre ${filter} demande une colonne de nombres.`
+      return t('pivot.refusal.filter_not_numeric', { filter })
     case 'filter_operand':
-      return `Une valeur du filtre ${filter} ne se compare pas à ce qu’il filtre.`
+      return t('pivot.refusal.filter_operand', { filter })
     case 'crash':
     case 'module':
-      return `Le moteur du Pivoteur s’est arrêté : ${refusal.detail ?? refusal.kind}`
+      return t('pivot.refusal.crash', { detail: refusal.detail ?? refusal.kind })
     default:
-      return `Le moteur du Pivoteur refuse le calcul (${refusal.kind}).`
+      return t('pivot.refusal.default', { kind: refusal.kind })
   }
 }
 
@@ -759,8 +762,9 @@ const rowsText = computed(() => {
     return text
   }
   const awaited = receiving.value ? (props.tab?.awaitedRows ?? null) : null
-  const out = awaited === null ? '' : ` sur ${awaited.toLocaleString('fr-FR')}`
-  return `Calcul partiel : ${text} ${total > 1 ? 'reçues' : 'reçue'}${out}`
+  return awaited === null
+    ? t('pivot.panel.partial', { rows: text }, total)
+    : t('pivot.panel.partial_of', { rows: text, awaited: formatNumber(awaited) }, total)
 })
 
 /**
@@ -768,17 +772,17 @@ const rowsText = computed(() => {
  */
 const groupsText = computed(() => {
   const groups = shownTable.value?.table.shape.groups ?? 0
-  return `${groups.toLocaleString('fr-FR')} ${groups > 1 ? 'groupes' : 'groupe'}`
+  return t('pivot.panel.groups', { count: formatNumber(groups) }, groups)
 })
 </script>
 
 <template>
   <section
     class="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 pt-3 pb-3"
-    aria-label="Pivoteur"
+    :aria-label="$t('pivot.title')"
     :inert="!open"
   >
-    <panel-header title="Pivoteur">
+    <panel-header :title="$t('pivot.title')">
       <template v-if="open && analysable" #actions>
         <pivot-layout-popover v-model:config="config" :names="result?.columns ?? []" />
       </template>
@@ -787,7 +791,7 @@ const groupsText = computed(() => {
       v-if="!analysable"
       class="flex flex-1 items-center justify-center text-center text-fg-secondary"
     >
-      Pas de données
+      {{ $t('pivot.panel.empty') }}
     </p>
     <!-- Its sections take the widths of each tab as they start. -->
     <pivot-sections
@@ -830,23 +834,28 @@ const groupsText = computed(() => {
           v-else-if="!hasTable(config)"
           class="flex flex-1 items-center justify-center text-center text-balance text-fg-secondary"
         >
-          Glissez des colonnes dans les zones Lignes, Colonnes et Mesures, ou ajoutez-les par leur
-          menu « + »
+          {{ $t('pivot.panel.drag') }}
         </p>
         <p
           v-else-if="!hasTable(visibleConfig)"
           class="flex flex-1 items-center justify-center text-center text-balance text-fg-secondary"
         >
-          Les éléments des zones Lignes, Colonnes et Mesures sont masqués
+          {{ $t('pivot.panel.hidden') }}
         </p>
         <div v-else class="flex-1" />
         <ui-status-bar role="status">
-          <span v-if="copying">Copie des lignes…</span>
-          <span v-else-if="computingShown">Calcul…</span>
+          <span v-if="copying">{{ $t('pivot.panel.copying') }}</span>
+          <span v-else-if="computingShown">{{ $t('pivot.panel.computing') }}</span>
           <template v-if="shownTable">
             <span>{{ rowsText }}</span>
             <span>{{ groupsText }}</span>
-            <span>calculé en {{ formatDuration(shownTable.table.durationMs) }}</span>
+            <span>
+              {{
+                $t('pivot.panel.computed_in', {
+                  duration: formatDuration(shownTable.table.durationMs),
+                })
+              }}
+            </span>
           </template>
         </ui-status-bar>
       </div>

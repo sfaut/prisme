@@ -11,22 +11,26 @@ import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 
 /**
- * Label of a precision in the menu of a level.
+ * Key of a choice of precision in the menu of a level: its icon and its label. A date and a
+ * level of its own dates (`none`) are both `date`, an instant of its own `timestamp`.
  */
-export type PrecisionLabel =
-  | 'Année'
-  | 'Trimestre'
-  | 'Mois'
-  | 'Semaine'
-  | 'Date'
-  | 'Horodatage'
-  | 'Horodatage (hh)'
-  | 'Horodatage (hh:mm)'
-  | 'Horodatage (hh:mm:ss)'
-  | 'Horodatage (hh:mm:ss.ms)'
-  | 'Horodatage (hh:mm:ss.µs)'
+export type PrecisionKey =
+  | 'year'
+  | 'quarter'
+  | 'month'
+  | 'week'
+  | 'date'
+  | 'timestamp'
+  | 'hour'
+  | 'minute'
+  | 'second'
+  | 'millisecond'
+  | 'microsecond'
 
 /**
  * Precision a level can take.
@@ -37,9 +41,30 @@ export interface PrecisionChoice {
    */
   precision: DatePrecision
   /**
-   * Label of the choice.
+   * Key of the choice, that of its icon.
    */
-  label: PrecisionLabel
+  key: PrecisionKey
+  /**
+   * Label of the choice, in the language of the interface.
+   */
+  label: string
+}
+
+/**
+ * Label of each choice of precision.
+ */
+const LABELS: Record<PrecisionKey, () => string> = {
+  year: () => t('pivot.precision.year'),
+  quarter: () => t('pivot.precision.quarter'),
+  month: () => t('pivot.precision.month'),
+  week: () => t('pivot.precision.week'),
+  date: () => t('pivot.precision.date'),
+  timestamp: () => t('pivot.precision.timestamp'),
+  hour: () => t('pivot.precision.hour'),
+  minute: () => t('pivot.precision.minute'),
+  second: () => t('pivot.precision.second'),
+  millisecond: () => t('pivot.precision.millisecond'),
+  microsecond: () => t('pivot.precision.microsecond'),
 }
 
 /**
@@ -56,25 +81,30 @@ export interface PrecisionChoice {
  * @returns The choices, none for a column that holds no dates (`year` and `time` included).
  */
 export function precisionChoices(family: TypeFamily | undefined): PrecisionChoice[] {
+  const choice = (precision: DatePrecision, key: PrecisionKey): PrecisionChoice => ({
+    precision,
+    key,
+    label: LABELS[key](),
+  })
   const periods: PrecisionChoice[] = [
-    { precision: 'year', label: 'Année' },
-    { precision: 'quarter', label: 'Trimestre' },
-    { precision: 'month', label: 'Mois' },
-    { precision: 'week', label: 'Semaine' },
+    choice('year', 'year'),
+    choice('quarter', 'quarter'),
+    choice('month', 'month'),
+    choice('week', 'week'),
   ]
   switch (family) {
     case 'date':
-      return [...periods, { precision: 'none', label: 'Date' }]
+      return [...periods, choice('none', 'date')]
     case 'datetime':
       return [
         ...periods,
-        { precision: 'date', label: 'Date' },
-        { precision: 'none', label: 'Horodatage' },
-        { precision: 'hour', label: 'Horodatage (hh)' },
-        { precision: 'minute', label: 'Horodatage (hh:mm)' },
-        { precision: 'second', label: 'Horodatage (hh:mm:ss)' },
-        { precision: 'millisecond', label: 'Horodatage (hh:mm:ss.ms)' },
-        { precision: 'microsecond', label: 'Horodatage (hh:mm:ss.µs)' },
+        choice('date', 'date'),
+        choice('none', 'timestamp'),
+        choice('hour', 'hour'),
+        choice('minute', 'minute'),
+        choice('second', 'second'),
+        choice('millisecond', 'millisecond'),
+        choice('microsecond', 'microsecond'),
       ]
     default:
       return []

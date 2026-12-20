@@ -10,7 +10,11 @@ import { Brackets, FingerprintPattern, ListOrdered, TextCursorInput } from '@luc
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 
+import { i18n } from '@/i18n'
+import { formatNumber } from '@/utils/format'
 import { DECIMALS_ICON, SHARE_DECIMALS, SHOW_AS } from './pivotChoices'
+
+const t = i18n.global.t
 import { type PivotConcat } from './pivotConfig'
 import { separatorLiteral } from './config/measures'
 import PivotConcatOrderSubmenu from './PivotConcatOrderSubmenu.vue'
@@ -27,7 +31,7 @@ import PivotConcatWindowSubmenu from './PivotConcatWindowSubmenu.vue'
 export function orderText(concat: PivotConcat, names: string[]): string {
   const keys = concat.order ?? []
   return keys.length === 0
-    ? 'Ordre du résultat'
+    ? t('pivot.menu.order_result')
     : keys
         .map(({ column, descending }) => `${names[column] ?? '?'}${descending ? ' ↓' : ''}`)
         .join(', ')
@@ -40,7 +44,7 @@ export function orderText(concat: PivotConcat, names: string[]): string {
  */
 export function windowText({ limit, offset }: PivotConcat): string {
   if (limit === undefined) {
-    return 'Toutes'
+    return t('pivot.menu.all')
   }
   return offset ? `${limit} / ${offset}` : String(limit)
 }
@@ -63,16 +67,16 @@ export function concatGroup(
   change: (changes: Partial<PivotConcat>) => void,
 ): MenuGroup {
   return {
-    label: 'Concaténation',
+    label: t('pivot.menu.concat'),
     items: [
       {
-        label: 'Valeurs distinctes (DISTINCT)',
+        label: t('pivot.menu.distinct'),
         icon: FingerprintPattern,
         ticked: concat.distinct === true,
         onSelect: () => change({ distinct: concat.distinct !== true }),
       },
       {
-        label: 'Ordre (ORDER BY)',
+        label: t('pivot.menu.order'),
         icon: ListOrdered,
         value: orderText(concat, names),
         panel: {
@@ -86,7 +90,7 @@ export function concatGroup(
         },
       },
       {
-        label: 'Séparateur (SEPARATOR)',
+        label: t('pivot.menu.separator'),
         icon: TextCursorInput,
         value: separatorLiteral(concat.separator),
         panel: {
@@ -98,7 +102,7 @@ export function concatGroup(
         },
       },
       {
-        label: 'Limite (LIMIT / OFFSET)',
+        label: t('pivot.menu.limit'),
         icon: Brackets,
         value: windowText(concat),
         panel: {
@@ -128,7 +132,7 @@ export function shareGroup(
   change: (share: PivotShare | undefined) => void,
 ): MenuGroup {
   const items: MenuItem[] = SHOW_AS.map(({ of, label, icon }) => ({
-    label,
+    label: label(),
     icon,
     checked: (share?.of ?? null) === of,
     keepOpen: share === undefined && of !== null,
@@ -136,14 +140,14 @@ export function shareGroup(
   }))
   if (share !== undefined) {
     items.push({
-      label: 'Décimales',
+      label: t('pivot.menu.decimals'),
       icon: DECIMALS_ICON,
-      value: share.decimals.toLocaleString('fr-FR'),
+      value: formatNumber(share.decimals),
       groups: [
         {
-          label: 'Décimales',
+          label: t('pivot.menu.decimals'),
           items: SHARE_DECIMALS.map((decimals) => ({
-            label: decimals.toLocaleString('fr-FR'),
+            label: formatNumber(decimals),
             icon: DECIMALS_ICON,
             checked: decimals === share.decimals,
             onSelect: () => change({ ...share, decimals }),
@@ -152,5 +156,5 @@ export function shareGroup(
       ],
     })
   }
-  return { label: 'Affichage', items }
+  return { label: t('pivot.menu.display'), items }
 }

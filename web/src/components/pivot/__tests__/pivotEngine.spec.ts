@@ -27,7 +27,7 @@ import {
   requestWords,
   targetWords,
 } from '../pivotEngine'
-import { TOTAL_TEXT } from '../pivotLayout'
+import { totalText } from '../pivotLayout'
 import { utf8Length } from '../pivotTransfer'
 import { NULL_TEXT } from '@/components/result/resultGrid'
 
@@ -375,7 +375,7 @@ describe('PivotEngine', () => {
     // Columns NULL (NULL on Nord and on the total), 2026 and Total (600.0, 500.5, 1100.5).
     expect(engine.textLengths()).toEqual({
       values: [NULL_TEXT.length, 6, 6],
-      labels: [NULL_TEXT.length, 4, TOTAL_TEXT.length],
+      labels: [NULL_TEXT.length, 4, totalText().length],
     })
     // A layout without the grand total of the lines leaves out its values.
     engine.compute(

@@ -153,9 +153,11 @@ function checkShown(check: boolean): void {
 </script>
 
 <template>
-  <p v-if="failed" role="alert" class="py-1 text-error">Les valeurs n’ont pas pu être lues</p>
+  <p v-if="failed" role="alert" class="py-1 text-error">
+    {{ $t('pivot.values.failed') }}
+  </p>
   <p v-else-if="columnValues === null" role="status" class="py-1 text-fg-secondary">
-    Lecture des valeurs…
+    {{ $t('pivot.values.reading') }}
   </p>
   <template v-else>
     <listbox-root
@@ -169,10 +171,13 @@ function checkShown(check: boolean): void {
         v-model="search"
         auto-focus
         :class="INPUT_FIELD"
-        placeholder="Rechercher une valeur"
-        aria-label="Rechercher une valeur"
+        :placeholder="$t('pivot.values.search')"
+        :aria-label="$t('pivot.values.search')"
       />
-      <listbox-content class="max-h-64 overflow-y-auto" :aria-label="`Valeurs de ${label}`">
+      <listbox-content
+        class="max-h-64 overflow-y-auto"
+        :aria-label="$t('pivot.values.of', { label })"
+      >
         <listbox-virtualizer
           v-slot="{ option }"
           :options="shown"
@@ -194,14 +199,21 @@ function checkShown(check: boolean): void {
           </listbox-item>
         </listbox-virtualizer>
       </listbox-content>
-      <p v-if="shown.length === 0" class="py-1 text-fg-secondary">Aucune valeur</p>
+      <p v-if="shown.length === 0" class="py-1 text-fg-secondary">
+        {{ $t('pivot.values.none') }}
+      </p>
       <p v-if="partialRead" class="text-sm text-fg-secondary">
-        Valeurs des lignes reçues à l’ouverture de la liste, la requête étant en cours
+        {{ $t('pivot.values.partial') }}
       </p>
     </listbox-root>
     <div class="flex justify-end gap-2">
-      <ui-button label="Tout" variant="ghost" small @click="checkShown(true)" />
-      <ui-button label="Aucun" variant="ghost" small @click="checkShown(false)" />
+      <ui-button :label="$t('pivot.common.all')" variant="ghost" small @click="checkShown(true)" />
+      <ui-button
+        :label="$t('pivot.common.none')"
+        variant="ghost"
+        small
+        @click="checkShown(false)"
+      />
     </div>
   </template>
 </template>

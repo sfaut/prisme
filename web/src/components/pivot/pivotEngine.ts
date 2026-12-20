@@ -25,7 +25,7 @@ import type { PivotShare } from '@/api/generated/PivotShare'
 import type { PivotTest } from '@/api/generated/PivotTest'
 import type { Cell } from '@/api/querySession/state'
 
-import { TOTAL_TEXT } from './pivotLayout'
+import { totalText } from './pivotLayout'
 import { NULL_TEXT, compareCells } from '@/components/result/resultGrid'
 import { type TransferExports, copyBlock, releaseBlock } from './pivotTransfer'
 
@@ -404,7 +404,7 @@ export interface PivotTextLengths {
   values: number[]
   /**
    * Text of the header of each column on the last level of the columns: the value of its node,
-   * `TOTAL_TEXT` for a total; 0 without any level of columns.
+   * `totalText()` for a total; 0 without any level of columns.
    */
   labels: number[]
 }
@@ -1153,7 +1153,7 @@ export class PivotEngine {
    */
   textLengths(): PivotTextLengths {
     this.lengths ??= this.answer<PivotTextLengths>(
-      this.engine.text_lengths(NULL_TEXT.length, TOTAL_TEXT.length),
+      this.engine.text_lengths(NULL_TEXT.length, totalText().length),
     )
     return this.lengths
   }

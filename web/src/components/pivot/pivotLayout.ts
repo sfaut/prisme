@@ -14,12 +14,15 @@ import type { PivotForm } from '@/api/generated/PivotForm'
 import type { Cell } from '@/api/querySession/state'
 
 import type { PivotColumn, PivotLine, PivotValueTarget } from './pivotEngine'
+import { i18n } from '@/i18n'
 import { NULL_TEXT } from '@/components/result/resultGrid'
 
 /**
  * Label of a total, in the headers and on the line of the grand total.
  */
-export const TOTAL_TEXT = 'Total'
+export function totalText(): string {
+  return i18n.global.t('pivot.grid.total')
+}
 
 /**
  * Header cell of the columns of a window.
@@ -119,7 +122,7 @@ export function headerCells(
         cell = {
           row: level,
           rowSpan: columnLevels - level,
-          text: TOTAL_TEXT,
+          text: totalText(),
           kind: 'total',
           target: measureRow ? null : columnTarget(column),
         }
@@ -223,7 +226,7 @@ export function sortMark(descending: boolean | null): string {
  * @param line Line of the table.
  */
 export function lineLabel(line: PivotLine): Cell {
-  return line.depth === 0 ? TOTAL_TEXT : line.label
+  return line.depth === 0 ? totalText() : line.label
 }
 
 /**
@@ -262,7 +265,7 @@ export function labelCells(
   }
   const cells: Cell[] = Array.from({ length: count }, () => '')
   if (line.depth === 0) {
-    cells[0] = TOTAL_TEXT
+    cells[0] = totalText()
     return cells
   }
   const own = line.depth - 1
@@ -275,7 +278,7 @@ export function labelCells(
     }
   })
   if (form === 'tabular' && !member) {
-    cells[own] = `${TOTAL_TEXT} ${line.label ?? NULL_TEXT}`
+    cells[own] = `${totalText()} ${line.label ?? NULL_TEXT}`
   }
   return cells
 }

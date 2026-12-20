@@ -7,6 +7,9 @@
 -->
 <script setup lang="ts">
 import { reactive, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+
+import { formatNumber } from '@/utils/format'
 
 import type { PivotConcat } from './pivotConfig'
 import { useSubmenuDrafts } from '@/components/ui/submenuDrafts'
@@ -28,6 +31,8 @@ const NUMBER_FIELDS = ['limit', 'offset'] as const
  * Field of a number of the window.
  */
 type NumberField = (typeof NUMBER_FIELDS)[number]
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -100,7 +105,7 @@ function readNumber(text: string): number | undefined | null {
  */
 function refusal(name: NumberField): string | null {
   return readNumber(confirmed[name]) === null
-    ? `Nombre entier de 0 à ${LARGEST.toLocaleString('fr-FR')} attendu`
+    ? t('pivot.window.refusal', { largest: formatNumber(LARGEST) })
     : null
 }
 
@@ -135,10 +140,13 @@ const { confirm, onKeydown } = useSubmenuDrafts(() => {
           :aria-label="name.toUpperCase()"
           :aria-invalid="refusal(name) !== null"
           :disabled="name === 'offset' && limit === undefined"
-          :placeholder="name === 'limit' ? 'Toutes' : '0'"
+          :placeholder="name === 'limit' ? $t('pivot.menu.all') : '0'"
           v-tooltip="
             name === 'offset' && limit === undefined
-              ? { title: 'OFFSET demande un LIMIT', description: 'Comme dans MariaDB' }
+              ? {
+                  title: $t('pivot.window.offset_needs_limit'),
+                  description: $t('pivot.window.like_mariadb'),
+                }
               : undefined
           "
           @blur="confirm"
