@@ -3,7 +3,8 @@
 //! Relies on `sqlparser` (see `docs/DEPENDENCIES.md`), with a MySQL
 //! dialect of its own for the compound time units (`mysql::parser` module).
 //! For now: the default row limit (`limit` module), the read / write
-//! classification (`classify` module) and the verb it gives a statement
+//! classification (`classify` module), whether a result tab can run its
+//! query again (`refresh` module), the verb it gives a statement
 //! (`verb` module), the beautifier (`beautify` module),
 //! the keywords of each dialect (`keywords` module, `keywords/*.yaml` files)
 //! and the position of syntax errors (`syntax` module). The function catalog and the emitters
@@ -29,6 +30,7 @@ mod offsets;
 mod parse;
 mod postgresql;
 pub mod qualified;
+pub mod refresh;
 mod rewriting;
 mod rules;
 pub mod sqlite;

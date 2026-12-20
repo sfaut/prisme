@@ -129,6 +129,10 @@ impl DialectRules for MySqlRules {
         tokens::rewrite(tokens)
     }
 
+    fn runs_other_statements(&self, statement: &Parsed) -> bool {
+        compound::runs_other_statements(statement)
+    }
+
     fn need(
         &self,
         statement: &Parsed,
