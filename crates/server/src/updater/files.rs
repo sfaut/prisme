@@ -63,7 +63,7 @@ pub(crate) enum FilesError {
 }
 
 /// Adds the context of `action` to an error of the file system.
-fn io_error(action: &str) -> impl FnOnce(io::Error) -> FilesError + '_ {
+pub(super) fn io_error(action: &str) -> impl FnOnce(io::Error) -> FilesError + '_ {
     move |source| FilesError::Io {
         action: action.to_string(),
         source,

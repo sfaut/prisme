@@ -112,6 +112,8 @@ pub(crate) struct Folders {
     pub exports: PathBuf,
     /// Folders the sources read and write.
     pub sources: SourceFolders,
+    /// Folder of the update (`updater::FOLDER_NAME`).
+    pub updates: PathBuf,
 }
 
 impl Folders {
@@ -120,6 +122,7 @@ impl Folders {
         Self {
             exports: data_dir.join(exports::FOLDER),
             sources: SourceFolders::of(data_dir),
+            updates: data_dir.join(updater::FOLDER_NAME),
         }
     }
 
@@ -148,7 +151,7 @@ impl AppState {
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
             sources: Arc::new(folders.sources),
-            updates: Arc::default(),
+            updates: Arc::new(Updater::new(folders.updates)),
         }
     }
 

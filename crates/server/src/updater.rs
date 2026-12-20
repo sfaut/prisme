@@ -11,26 +11,34 @@ mod activity;
 mod download;
 mod files;
 mod github;
+mod install;
 mod notes;
 mod platform;
+mod restart;
 mod settings;
 mod version;
 
-use std::sync::Mutex;
+use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::State;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use tokio::sync::Notify;
 use ts_rs::TS;
 
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
 use github::Release;
+use install::{Install, InstallInfo};
+use platform::InstallBlock;
+use restart::RestartPlan;
 pub(crate) use settings::UpdateSettingsError;
 use settings::{UpdateSettings, load as load_settings, update as save_settings};
 use version::Version;
@@ -44,6 +52,8 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const RETRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 pub(crate) use activity::Activity;
+pub(crate) use files::{FOLDER as FOLDER_NAME, Restoration, clean_leftovers, restore_if_newer};
+pub(crate) use platform::executable;
 
 /// Result of the last check.
 #[derive(Default)]
@@ -67,24 +77,96 @@ pub(crate) struct Updater {
     last: Mutex<Check>,
     /// What Prisme is doing that an installation must not cut.
     pub activity: Activity,
+    /// Folder of the update, in the data folder: the downloads, and the copy
+    /// of what the last installation replaced (`files.rs`).
+    folder: PathBuf,
+    /// State of the installation (`install.rs`).
+    install: Mutex<Install>,
+    /// Why this Prisme cannot install an update, looked up on first use.
+    block: OnceLock<Option<InstallBlock>>,
+    /// Address Prisme listens on, to watch the new version start.
+    listen: Mutex<Option<SocketAddr>>,
+    /// Wakes `main` when Prisme must restart.
+    restart: Notify,
+    /// What to restart, when `restart` has woken `main`.
+    restart_plan: Mutex<Option<RestartPlan>>,
 }
 
 impl Default for Updater {
-    /// An updater of the real API, checks allowed.
+    /// An updater of the real API, checks allowed, its folder in the
+    /// temporary folder, where nothing is written unless an update is
+    /// downloaded: for the tests.
     fn default() -> Self {
-        Self::with_api(github::API_URL)
+        Self::with_api(
+            github::API_URL,
+            std::env::temp_dir().join("prisme-tests-without-files"),
+        )
     }
 }
 
 impl Updater {
-    /// An updater that reads the API at `api_url`.
-    fn with_api(api_url: &str) -> Self {
+    /// An updater of the real API whose files go into `folder`.
+    pub(crate) fn new(folder: PathBuf) -> Self {
+        Self::with_api(github::API_URL, folder)
+    }
+
+    /// An updater that reads the API at `api_url`, its files going into `folder`.
+    fn with_api(api_url: &str, folder: PathBuf) -> Self {
         Self {
             api_url: api_url.to_string(),
             enabled: AtomicBool::new(true),
             last: Mutex::default(),
             activity: Activity::default(),
+            folder,
+            install: Mutex::default(),
+            block: OnceLock::new(),
+            listen: Mutex::new(None),
+            restart: Notify::new(),
+            restart_plan: Mutex::new(None),
         }
+    }
+
+    /// Tells the address Prisme listens on.
+    pub(crate) fn set_listen(&self, listen: SocketAddr) {
+        *self
+            .listen
+            .lock()
+            .unwrap_or_else(|error| error.into_inner()) = Some(listen);
+    }
+
+    /// Waits until something asks for a restart (`install.rs`).
+    pub(crate) async fn restart_requested(&self) {
+        self.restart.notified().await;
+    }
+
+    /// Restarts Prisme as asked, once its web server has let go of its port.
+    /// Never returns when a restart was asked; returns otherwise.
+    pub(crate) async fn restart_if_asked(&self) {
+        let plan = self
+            .restart_plan
+            .lock()
+            .unwrap_or_else(|error| error.into_inner())
+            .take();
+        let listen = *self
+            .listen
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let (Some(plan), Some(listen)) = (plan, listen) {
+            restart::run(plan, listen).await;
+        }
+    }
+
+    /// The newest release, if it is newer than this executable and this
+    /// Prisme can install it: its executable and the digests that check it
+    /// are attached, and nothing blocks the installation.
+    fn installable(&self) -> Option<Release> {
+        if self.block().is_some() {
+            return None;
+        }
+        let last = self.last.lock().unwrap_or_else(|error| error.into_inner());
+        newest_after(&last.releases, Version::current())
+            .filter(|release| release.executable().is_some() && release.checksums().is_some())
+            .cloned()
     }
 
     /// Forbids every check for this launch (`--no-update-check`): no request
@@ -126,9 +208,11 @@ impl Updater {
     }
 
     /// State of the updates, as the interface reads it.
-    pub(crate) fn info(&self) -> UpdateInfo {
+    pub(crate) fn info(&self, exports: u32) -> UpdateInfo {
+        let install = self.install_info(exports);
         let last = self.last.lock().unwrap_or_else(|error| error.into_inner());
         UpdateInfo {
+            install,
             enabled: self.enabled.load(Ordering::Relaxed),
             current: Version::current().to_string(),
             checked_at: last.checked_at,
@@ -199,6 +283,8 @@ pub(crate) struct UpdateInfo {
     pub error: String,
     /// The version that can replace this one, if a newer one is published.
     pub available: Option<Available>,
+    /// The installation of that version, or the return to the previous one.
+    pub install: InstallInfo,
 }
 
 impl UpdateInfo {
@@ -296,11 +382,46 @@ impl Available {
     }
 }
 
+/// What to do with the newer version a check found, according to the settings
+/// of the user: nothing when they only want to be warned or ignore that
+/// version; its download otherwise, then, in automatic mode, its installation
+/// as soon as nothing is running.
+pub(crate) async fn follow_up(state: AppState) {
+    let user_id = state.local_user_id;
+    let Ok(settings) = state.with_db(move |db, _| load_settings(db, user_id)).await else {
+        return;
+    };
+    let info = state
+        .updates
+        .info(state.exports.running_count())
+        .for_user(&settings);
+    let Some(available) = info.available else {
+        return;
+    };
+    if settings.mode == settings::InstallMode::Warn || available.ignored || !available.installable {
+        return;
+    }
+    install::start_download(&state);
+    if settings.mode == settings::InstallMode::Auto {
+        install::install_when_calm(state).await;
+    }
+}
+
+/// Body of `POST /api/update/install`.
+#[derive(Debug, Deserialize)]
+struct InstallRequest {
+    /// Install although statements, transactions or exports are running.
+    force: bool,
+}
+
 /// Routes of the updates.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/update", get(get_update))
         .route("/api/update/check", post(check_update))
+        .route("/api/update/download", post(download_update))
+        .route("/api/update/install", post(install_update))
+        .route("/api/update/revert", post(revert_update))
         .route("/api/update/versions", get(get_versions))
         .route("/api/update/settings", get(get_settings).put(put_settings))
 }
@@ -313,7 +434,8 @@ async fn get_update(
     let settings = state
         .with_db(move |db, _| load_settings(db, user.id))
         .await?;
-    Ok(Json(state.updates.info().for_user(&settings)))
+    let exports = state.exports.running_count();
+    Ok(Json(state.updates.info(exports).for_user(&settings)))
 }
 
 /// `POST /api/update/check`: checks for a newer version now, returns the state.
@@ -322,6 +444,38 @@ async fn check_update(
     user: CurrentUser,
 ) -> Result<Json<UpdateInfo>, ApiError> {
     state.updates.check().await;
+    tokio::spawn(follow_up(state.clone()));
+    get_update(State(state), user).await
+}
+
+/// `POST /api/update/download`: starts the download of the newer version,
+/// whatever the mode of installation, returns the state.
+async fn download_update(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<UpdateInfo>, ApiError> {
+    install::start_download(&state);
+    get_update(State(state), user).await
+}
+
+/// `POST /api/update/install`: installs the version downloaded, returns the
+/// state. A busy Prisme waits for `force`.
+async fn install_update(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Json(request): Json<InstallRequest>,
+) -> Result<Json<UpdateInfo>, ApiError> {
+    install::start_install(&state, request.force);
+    get_update(State(state), user).await
+}
+
+/// `POST /api/update/revert`: goes back to the version before the last
+/// installation, returns the state.
+async fn revert_update(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> Result<Json<UpdateInfo>, ApiError> {
+    install::start_revert(&state);
     get_update(State(state), user).await
 }
 
@@ -358,8 +512,13 @@ async fn put_settings(
         })
         .await?;
     if saved.check && !before.check {
-        let updates = state.updates.clone();
-        tokio::spawn(async move { updates.check().await });
+        let state = state.clone();
+        tokio::spawn(async move {
+            state.updates.check().await;
+            follow_up(state).await;
+        });
+    } else if saved.mode != before.mode || saved.ignored_version != before.ignored_version {
+        tokio::spawn(follow_up(state.clone()));
     }
     Ok(Json(saved))
 }
@@ -375,6 +534,9 @@ pub(crate) async fn check_regularly(state: AppState) {
             .await
             .is_ok_and(|settings| settings.check);
         let succeeded = !wanted || state.updates.check().await;
+        if wanted && succeeded {
+            tokio::spawn(follow_up(state.clone()));
+        }
         tokio::time::sleep(delay_after(succeeded)).await;
     }
 }
@@ -397,16 +559,16 @@ mod tests {
 
     #[tokio::test]
     async fn knows_nothing_before_a_check() {
-        let info = Updater::default().info();
+        let info = Updater::default().info(0);
         assert_eq!(info.checked_at, 0);
         assert!(info.enabled && info.available.is_none() && info.error.is_empty());
     }
 
     #[tokio::test]
     async fn offers_a_version_newer_than_the_executable() {
-        let updater = Updater::with_api(&serve(StatusCode::OK, ANSWER).await);
+        let updater = Updater::with_api(&serve(StatusCode::OK, ANSWER).await, PathBuf::new());
         updater.check().await;
-        let info = updater.info();
+        let info = updater.info(0);
         // The fixture publishes 0.20.0 and 0.19.0: whether one is newer than
         // the executable depends on the version of the workspace.
         let newer = Version::parse("0.20.0").unwrap() > Version::current();
@@ -445,13 +607,13 @@ mod tests {
     fn keeps_the_previous_releases_when_a_check_fails() {
         let updater = Updater::default();
         updater.record(github::parse_releases(ANSWER.as_bytes()));
-        let kept = updater.info().available;
+        let kept = updater.info(0).available;
         updater.record(Err(github::GithubError::Status(StatusCode::FORBIDDEN)));
-        let info = updater.info();
+        let info = updater.info(0);
         assert_eq!(info.available, kept);
         assert_eq!(info.error, "GitHub answered 403 Forbidden");
         updater.record(github::parse_releases(ANSWER.as_bytes()));
-        assert!(updater.info().error.is_empty());
+        assert!(updater.info(0).error.is_empty());
     }
 
     /// A release newer than any real one, with `notes`.
@@ -472,7 +634,7 @@ mod tests {
             future_release("99.0.0", "- Breaking: A.\n- Fix."),
             future_release("0.0.1", "- Breaking: older, not counted."),
         ]));
-        let available = updater.info().available.unwrap();
+        let available = updater.info(0).available.unwrap();
         assert_eq!(available.version, "99.1.0");
         assert!(available.notes_html.contains("<h3>New</h3>"));
         let texts: Vec<(&str, &str)> = available
@@ -511,10 +673,10 @@ mod tests {
     #[tokio::test]
     async fn sends_no_request_when_disabled() {
         // The address is unreachable: a request would record an error.
-        let updater = Updater::with_api("http://127.0.0.1:1");
+        let updater = Updater::with_api("http://127.0.0.1:1", PathBuf::new());
         updater.disable();
         updater.check().await;
-        let info = updater.info();
+        let info = updater.info(0);
         assert!(!info.enabled && info.error.is_empty() && info.checked_at == 0);
     }
 }

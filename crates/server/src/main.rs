@@ -129,7 +129,7 @@ async fn main() -> anyhow::Result<()> {
     } else {
         tokio::spawn(updater::check_regularly(state.clone()));
     }
-    let app = api::router(state);
+    let app = api::router(state.clone());
 
     let listener = tokio::net::TcpListener::bind(startup.listen)
         .await
@@ -140,7 +140,14 @@ async fn main() -> anyhow::Result<()> {
         setup::HOST_NAME,
         startup.listen.port()
     );
-    axum::serve(listener, app).await?;
+    state.updates.set_listen(startup.listen);
+    // The web server runs until an installation asks for a restart: it then
+    // lets go of the port, for the new executable to take it.
+    tokio::select! {
+        served = std::future::IntoFuture::into_future(axum::serve(listener, app)) => served?,
+        () = state.updates.restart_requested() => {}
+    }
+    state.updates.restart_if_asked().await;
 
     Ok(())
 }
