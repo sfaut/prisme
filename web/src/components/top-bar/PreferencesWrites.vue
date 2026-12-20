@@ -120,7 +120,7 @@ function cellsOf(group: WriteKindGroup): { kind: WriteKind; verb: string; column
 </script>
 
 <template>
-  <fieldset class="flex flex-col gap-3" aria-label="Écritures autorisées">
+  <fieldset class="flex flex-col gap-3" :aria-label="$t('top-bar.preferences.row.writes.label')">
     <template v-for="(groups, part) in PARTS" :key="part">
       <div
         class="grid grid-cols-[--spacing(39)_repeat(4,minmax(0,1fr))] items-center gap-2"

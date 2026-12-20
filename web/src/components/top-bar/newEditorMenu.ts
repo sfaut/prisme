@@ -17,6 +17,7 @@ import { CircleAlert, Database, LoaderCircle } from '@lucide/vue'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { Namespace } from '@/api/generated/Namespace'
 import { innerLevel, levelNames } from '@/api/namespaceLevels'
+import { i18n } from '@/i18n'
 import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import type { ConnectionNamespaces } from '@/stores/namespaces'
@@ -85,7 +86,7 @@ function namespaceChoices(
       return {
         items: [
           {
-            label: 'Connexion impossible',
+            label: i18n.global.t('top-bar.new_editor.failed'),
             description: flatText(read.error),
             icon: CircleAlert,
             tone: 'error',
@@ -94,7 +95,11 @@ function namespaceChoices(
         ],
       }
     }
-    return { items: [{ label: 'Chargement…', icon: LoaderCircle, disabled: true }] }
+    return {
+      items: [
+        { label: i18n.global.t('top-bar.new_editor.loading'), icon: LoaderCircle, disabled: true },
+      ],
+    }
   }
   const shown = connection.show_system_schemas
     ? read.list

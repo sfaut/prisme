@@ -26,6 +26,11 @@ import { type Message } from '@/api/messages'
  */
 const open = defineModel<boolean>('open', { required: true })
 
+/**
+ * Command that changes the email address, typed in a terminal.
+ */
+const SETUP_COMMAND = 'prisme --setup'
+
 const profile = useProfileStore()
 
 /**
@@ -97,8 +102,8 @@ async function save(): Promise<void> {
 <template>
   <ui-dialog
     v-model:open="open"
-    title="Profil"
-    description="Le nom que Prisme affiche dans la barre du haut."
+    :title="$t('top-bar.profile.title')"
+    :description="$t('top-bar.profile.description')"
   >
     <form id="profile-form" class="flex flex-col gap-4" @submit.prevent="save">
       <div class="flex items-center gap-3">
@@ -114,7 +119,7 @@ async function save(): Promise<void> {
         </div>
       </div>
       <ui-setting-list>
-        <ui-setting-row label="Prénom" for="profile-first-name">
+        <ui-setting-row :label="$t('top-bar.profile.first_name')" for="profile-first-name">
           <ui-input
             id="profile-first-name"
             v-model="names.first_name"
@@ -123,7 +128,7 @@ async function save(): Promise<void> {
             class="w-72"
           />
         </ui-setting-row>
-        <ui-setting-row label="Nom" for="profile-last-name">
+        <ui-setting-row :label="$t('top-bar.profile.last_name')" for="profile-last-name">
           <ui-input
             id="profile-last-name"
             v-model="names.last_name"
@@ -132,10 +137,10 @@ async function save(): Promise<void> {
             class="w-72"
           />
         </ui-setting-row>
-        <ui-setting-row label="Adresse e-mail">
+        <ui-setting-row :label="$t('top-bar.profile.email')">
           <template #description>
-            Elle identifie votre compte, et se change au lancement de Prisme :
-            <span class="font-mono">prisme --setup</span>.
+            {{ $t('top-bar.profile.email_description') }}
+            <span class="font-mono">{{ SETUP_COMMAND }}</span>.
           </template>
           <span class="text-fg-strong">{{ email }}</span>
         </ui-setting-row>
@@ -144,11 +149,11 @@ async function save(): Promise<void> {
     </form>
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <ui-button label="Annuler" @click="open = false" />
+        <ui-button :label="$t('top-bar.cancel')" @click="open = false" />
         <ui-button
           type="submit"
           form="profile-form"
-          label="Enregistrer"
+          :label="$t('top-bar.save')"
           variant="solid"
           tone="primary"
           :loading="saving"

@@ -1,5 +1,179 @@
 preferences:
   language:
     label: 'Idioma de la interfaz'
-    description: 'Automático: el idioma del navegador si Prisme lo ofrece, inglés en caso contrario.'
+    description: 'Automático: el idioma del navegador si Prisme lo ofrece, inglés si no.'
     automatic: 'Automático'
+  title: 'Preferencias'
+  sections: 'Secciones de las preferencias'
+  section:
+    language:
+      label: 'Idioma'
+      description: 'El idioma de los menús, los botones y los mensajes.'
+    queries:
+      label: 'Consultas'
+      description: 'Cuántas filas muestra una consulta, y la hora de sus marcas de tiempo.'
+    writes:
+      label: 'Protecciones'
+      description: 'Las salvaguardas contra una modificación por descuido: lo que las consultas pueden modificar, y cómo.'
+    editor:
+      label: 'Editor SQL'
+      description: 'El formato del texto de las consultas.'
+    pivot:
+      label: 'Pivoteur'
+      description: 'El cálculo de las tablas dinámicas.'
+    console:
+      label: 'Consola'
+      description: 'Cuánto tiempo conserva la consola lo que muestra.'
+    remote:
+      label: 'Bases de datos remotas'
+      description: 'Cómo lee Prisme las bases de datos en un servidor web (http, https).'
+  group:
+    results: 'Resultados'
+    dates: 'Fechas y horas'
+  time_zone:
+    placeholder: 'sistema'
+  zoned:
+    session: 'Zona horaria de la sesión'
+    utc: 'UTC'
+  writes:
+    read_only: 'Sin efecto mientras las sesiones sean de solo lectura, salvo ATTACH / DETACH: la base de datos las rechazaría.'
+    none: 'Ninguna: Prisme rechaza toda escritura.'
+    count: '{count} de {total}. Prisme rechaza las que no están marcadas.'
+  unit:
+    spaces: 'espacios'
+    seconds: 'segundos'
+    minutes: 'minutos'
+    days: 'días'
+    bytes: 'bytes'
+    megabytes: 'MB'
+    mebibytes: 'MiB'
+  row:
+    row_limit:
+      label: 'Límite de filas por defecto'
+      description: 'Una consulta sin LIMIT se detiene ahí, y el resultado se señala como truncado. Cada celda SQL puede cambiar este límite.'
+    time_zone:
+      label: 'Zona horaria de las sesiones'
+      description: 'Zona horaria de las sesiones de DuckDB, que mantienen una por sesión: un nombre como Europe/Paris o UTC. Vacía, la del sistema. Un cambio vale para las sesiones abiertas después.'
+    zoned_text:
+      label: 'Marcas de tiempo con zona horaria'
+      description: 'Texto de un TIMESTAMPTZ en los resultados y las exportaciones: en la zona horaria de la sesión, como lo escribe CAST (… AS VARCHAR), o en UTC.'
+    read_only:
+      label: 'Sesiones de solo lectura'
+      description: 'La base de datos rechaza toda escritura, además del control de Prisme; solo ATTACH y DETACH siguen siendo posibles, y la base adjunta también es de solo lectura. Desactivarla para permitir las escrituras marcadas a continuación.'
+    qualified:
+      label: 'Nombre de base de datos obligatorio'
+      description: 'Prisme rechaza un DROP o un TRUNCATE cuyo objeto se nombra sin su base de datos (mi_base.mi_tabla): la base de datos actual de la sesión lo resolvería sin que se note. Desmarcar una instrucción para aceptarla sin nombre de base de datos. Las tablas temporales no lo necesitan.'
+    writes:
+      label: 'Escrituras permitidas'
+    indent:
+      label: 'Sangría'
+      description: 'Un nivel de sangría, con Tab y Mayús-Tab en el editor y para Embellecer. De 1 a 8 espacios.'
+    save:
+      label: 'Guardado del texto'
+      description: 'Plazo entre la última modificación del texto y su guardado. De 0,1 a 10 segundos.'
+    size:
+      label: 'Tamaño del texto'
+      description: 'Un texto más grande no se guarda. Un texto de más de 64 MB no se puede ejecutar. De 1 a 50 MB.'
+    purge:
+      label: 'Purga de los editores cerrados'
+      description: 'Un editor cerrado se puede reabrir durante este tiempo, luego se elimina con sus resultados. De 1 a 3650 días.'
+    concat:
+      label: 'Longitud de un GROUP_CONCAT'
+      description: 'Más allá, el Pivoteur conserva los valores completos que caben, seguidos de «…» y del número de valores omitidos. De 100 bytes a 1 MiB.'
+    refresh:
+      label: 'Actualización durante la recepción'
+      description: 'Mientras llegan las filas, plazo más corto entre dos cálculos de la tabla. De 0,2 a 60 segundos.'
+    history:
+      label: 'Historial de consultas'
+      description: 'Las consultas ejecutadas permanecen en la consola durante este tiempo. De 1 a 3650 días.'
+    debug:
+      label: 'Mensajes de depuración'
+      description: 'Los mensajes de depuración permanecen en la consola durante este tiempo. De 1 a 3650 días.'
+    connect:
+      label: 'Plazo de conexión'
+      description: 'Espera máxima de la conexión con el servidor web. De 1 a 300 segundos.'
+    download:
+      label: 'Duración de una descarga'
+      description: 'Más allá, la descarga de una base de datos se detiene. De 1 a 1440 minutos.'
+    largest:
+      label: 'Tamaño máximo'
+      description: 'Una base de datos más grande no se descarga. De 1 MiB a 100 GiB.'
+    cache:
+      label: 'Copias sin usar'
+      description: 'Prisme conserva una copia de cada base de datos remota, y la elimina cuando ninguna sesión la ha abierto durante este tiempo. De 1 a 3650 días.'
+cancel: 'Cancelar'
+save: 'Guardar'
+qualified:
+  kind: 'Nombre de base de datos obligatorio para {statement}'
+profile:
+  title: 'Perfil'
+  description: 'El nombre que Prisme muestra en la barra superior.'
+  first_name: 'Nombre'
+  last_name: 'Apellidos'
+  email: 'Dirección de correo electrónico'
+  email_description: 'Identifica su cuenta, y se cambia al iniciar Prisme:'
+sync:
+  idle: 'Base de datos local: sin intercambio'
+  reading: 'Leyendo la base de datos local…'
+  pending: 'Modificaciones a la espera de guardarse'
+  writing: 'Guardando en la base de datos local…'
+  failed: 'Error al guardar en la base de datos local'
+  synced: 'Sincronizado con la base de datos local'
+exports:
+  title: 'Exportaciones'
+  title_running: 'Exportaciones: {count} en curso'
+  show: 'Mostrar las exportaciones'
+  running: '{count} en curso'
+  files: '{count} archivo | {count} archivos'
+  usage:
+    title: 'Archivos de las exportaciones'
+    description: 'Permanecen en la carpeta de exportaciones hasta que se quitan'
+  orphans:
+    title: 'Archivos sin referencia'
+    description: 'Archivos de Prisme de la carpeta de exportaciones que ninguna exportación referencia: copiados en la carpeta, o base de datos interna reemplazada'
+    label: 'Sin referencia: {usage}'
+    remove: 'Quitar'
+    remove_title: 'Eliminar los archivos sin referencia'
+  empty: 'Ninguna exportación: «Resultado completo en CSV», en el menú «Exportar» de un resultado, inicia una.'
+  state:
+    running: 'en curso'
+    running_tip: 'Escritura del archivo en curso'
+    ready: 'listo'
+    ready_tip: 'Archivo completo'
+    failed: 'fallido'
+    partial: 'Archivo parcial'
+    failed_tip: 'La exportación falló'
+    cancelled: 'detenido'
+    cancelled_tip: 'La exportación se detuvo'
+    interrupted: 'interrumpido'
+    interrupted_tip: 'Prisme se detuvo durante la exportación'
+    missing: 'archivo ausente'
+    missing_tip: 'Archivo ausente'
+    missing_description: 'Eliminado o movido fuera de Prisme'
+  stop: 'Detener la exportación'
+  stop_description: 'El archivo parcial se conserva'
+  download: 'Descargar'
+  download_partial: 'Descargar el archivo parcial'
+  remove: 'Quitar'
+  remove_title: 'Quitar la exportación'
+  remove_running: 'Detiene la exportación y elimina el archivo'
+  remove_ended: 'Elimina el archivo'
+  rate: '{size}/s'
+  excel: 'Excel solo abre las primeras {rows} filas.'
+bar:
+  theme: 'Tema'
+  light: 'Claro'
+  system: 'Sistema'
+  dark: 'Oscuro'
+  new: 'Nuevo'
+  new_choose: 'Elegir qué crear'
+  new_editor: 'Editor'
+  new_connection: 'Conexión'
+  account: 'Cuenta'
+  profile: 'Perfil'
+  connections: 'Conexiones'
+  library: 'Biblioteca de editores'
+  preferences: 'Preferencias'
+new_editor:
+  failed: 'Conexión imposible'
+  loading: 'Cargando…'
