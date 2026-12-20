@@ -1,0 +1,31 @@
+ending:
+  disconnect:
+    title: 'Déconnecter la session'
+    confirm: 'Déconnecter et annuler'
+  close:
+    title: 'Fermer l’éditeur'
+    confirm: 'Fermer et annuler'
+  change:
+    title: 'Changer de source'
+    confirm: 'Changer et annuler'
+  description: 'Une transaction est ouverte sur la session.'
+  text: 'La session se ferme, ce qui annule la transaction (ROLLBACK) : ses modifications non validées sont perdues. Pour les garder, exécuter d’abord COMMIT.'
+  cancel: 'Annuler'
+resize:
+  navigator:
+    title: 'Redimensionner le navigateur d’objets'
+    description: 'Glisser ; en deçà de sa largeur minimale, il se ferme'
+  explorer:
+    title: 'Redimensionner l’explorateur de données'
+    description: 'Glisser ; en deçà de sa largeur minimale, il se ferme'
+  console:
+    title: 'Redimensionner la console'
+    description: 'Glisser ; en deçà de sa hauteur minimale, elle se ferme'
+no_source: 'Faites Ctrl+clic (Cmd+clic sous macOS) sur une source de données pour la choisir pour cet éditeur, ou ajoutez une connexion par le menu « Nouveau »'
+editor_save_failed: 'Échec de l’enregistrement de l’éditeur « {name} » dans la base locale.'
+export:
+  ready: 'Export prêt : {name}, {rows}.'
+  download: 'Télécharger'
+  download_alternative: 'Télécharger depuis le gestionnaire d’exports, en haut de la page'
+  failed: 'Export échoué : {name}.'
+settings_not_loaded: 'Paramètres non chargés.'

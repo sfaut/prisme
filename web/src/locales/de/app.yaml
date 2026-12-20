@@ -1,0 +1,31 @@
+ending:
+  disconnect:
+    title: 'Sitzung trennen'
+    confirm: 'Trennen und rückgängig machen'
+  close:
+    title: 'Editor schließen'
+    confirm: 'Schließen und rückgängig machen'
+  change:
+    title: 'Quelle wechseln'
+    confirm: 'Wechseln und rückgängig machen'
+  description: 'Auf der Sitzung ist eine Transaktion offen.'
+  text: 'Die Sitzung wird geschlossen, wodurch die Transaktion rückgängig gemacht wird (ROLLBACK): Ihre nicht bestätigten Änderungen gehen verloren. Um sie zu behalten, zuerst COMMIT ausführen.'
+  cancel: 'Abbrechen'
+resize:
+  navigator:
+    title: 'Objektnavigator in der Größe ändern'
+    description: 'Ziehen; unterhalb der Mindestbreite wird er geschlossen'
+  explorer:
+    title: 'Datenexplorer in der Größe ändern'
+    description: 'Ziehen; unterhalb der Mindestbreite wird er geschlossen'
+  console:
+    title: 'Konsole in der Größe ändern'
+    description: 'Ziehen; unterhalb der Mindesthöhe wird sie geschlossen'
+no_source: 'Strg+Klick (Cmd+Klick unter macOS) auf eine Datenquelle wählt sie für diesen Editor aus; oder fügen Sie über das Menü „Neu“ eine Verbindung hinzu'
+editor_save_failed: 'Der Editor „{name}“ konnte nicht in der lokalen Datenbank gespeichert werden.'
+export:
+  ready: 'Export fertig: {name}, {rows}.'
+  download: 'Herunterladen'
+  download_alternative: 'Über die Exportverwaltung oben auf der Seite herunterladen'
+  failed: 'Export fehlgeschlagen: {name}.'
+settings_not_loaded: 'Einstellungen nicht geladen.'

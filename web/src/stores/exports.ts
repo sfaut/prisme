@@ -37,6 +37,7 @@ import type { ExportInfo } from '@/api/generated/ExportInfo'
 import type { ExportRequest } from '@/api/generated/ExportRequest'
 import type { FolderUsage } from '@/api/generated/FolderUsage'
 import { after, describe, type Message } from '@/api/messages'
+import { i18n } from '@/i18n'
 import { formatRowCount } from '@/api/querySession/labels'
 import { saveUrl } from '@/utils/download'
 import { notify } from '@/components/ui/toasts'
@@ -154,13 +155,18 @@ export const useExportsStore = defineStore('exports', () => {
    */
   function announce(entry: ExportInfo): void {
     if (entry.state === 'ready') {
-      notify(`Export prêt : ${entry.name}, ${formatRowCount(entry.rows, null)}.`, 'success', {
-        label: 'Télécharger',
-        alternative: 'Télécharger depuis le gestionnaire d’exports, en haut de la page',
-        run: () => download(entry.id),
-      })
+      const { t } = i18n.global
+      notify(
+        t('app.export.ready', { name: entry.name, rows: formatRowCount(entry.rows, null) }),
+        'success',
+        {
+          label: t('app.export.download'),
+          alternative: t('app.export.download_alternative'),
+          run: () => download(entry.id),
+        },
+      )
     } else if (entry.state === 'failed') {
-      const failed = `Export échoué : ${entry.name}.`
+      const failed = i18n.global.t('app.export.failed', { name: entry.name })
       notify(entry.error === null ? failed : after(failed, describe(entry.error)), 'error')
     }
   }

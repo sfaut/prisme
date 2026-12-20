@@ -1,0 +1,31 @@
+ending:
+  disconnect:
+    title: 'Desconectar la sesión'
+    confirm: 'Desconectar y cancelar'
+  close:
+    title: 'Cerrar el editor'
+    confirm: 'Cerrar y cancelar'
+  change:
+    title: 'Cambiar de fuente'
+    confirm: 'Cambiar y cancelar'
+  description: 'Hay una transacción abierta en la sesión.'
+  text: 'La sesión se cierra, lo que cancela la transacción (ROLLBACK): sus cambios no confirmados se pierden. Para conservarlos, ejecutar antes COMMIT.'
+  cancel: 'Cancelar'
+resize:
+  navigator:
+    title: 'Redimensionar el navegador de objetos'
+    description: 'Arrastrar; por debajo de su anchura mínima, se cierra'
+  explorer:
+    title: 'Redimensionar el explorador de datos'
+    description: 'Arrastrar; por debajo de su anchura mínima, se cierra'
+  console:
+    title: 'Redimensionar la consola'
+    description: 'Arrastrar; por debajo de su altura mínima, se cierra'
+no_source: 'Haga Ctrl+clic (Cmd+clic en macOS) en una fuente de datos para elegirla para este editor, o añada una conexión desde el menú «Nuevo»'
+editor_save_failed: 'Error al guardar el editor «{name}» en la base de datos local.'
+export:
+  ready: 'Exportación lista: {name}, {rows}.'
+  download: 'Descargar'
+  download_alternative: 'Descargar desde el gestor de exportaciones, en la parte superior de la página'
+  failed: 'Exportación fallida: {name}.'
+settings_not_loaded: 'Ajustes no cargados.'

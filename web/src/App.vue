@@ -44,6 +44,7 @@ import { errorMessage } from '@/api/errorMessage'
 import { Database } from '@lucide/vue'
 import { TabsContent, TabsRoot } from 'reka-ui'
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { AttachedDatabase } from './api/generated/AttachedDatabase'
 import type { Namespace } from './api/generated/Namespace'
@@ -75,6 +76,7 @@ import UiToaster from './components/ui/UiToaster.vue'
 import UiTooltip from './components/ui/UiTooltip.vue'
 import { type Message } from '@/api/messages'
 
+const { t } = useI18n()
 const connections = useConnectionsStore()
 const editors = useEditorsStore()
 const displays = useEditorDisplaysStore()
@@ -136,10 +138,19 @@ type Ending = 'disconnect' | 'close' | 'change'
 /**
  * Title of the confirmation window and label of its button, per ending.
  */
-const ENDING_TEXTS: Record<Ending, { title: string; confirm: string }> = {
-  disconnect: { title: 'Déconnecter la session', confirm: 'Déconnecter et annuler' },
-  close: { title: 'Fermer l’éditeur', confirm: 'Fermer et annuler' },
-  change: { title: 'Changer de source', confirm: 'Changer et annuler' },
+const ENDING_TEXTS: Record<Ending, () => { title: string; confirm: string }> = {
+  disconnect: () => ({
+    title: t('app.ending.disconnect.title'),
+    confirm: t('app.ending.disconnect.confirm'),
+  }),
+  close: () => ({
+    title: t('app.ending.close.title'),
+    confirm: t('app.ending.close.confirm'),
+  }),
+  change: () => ({
+    title: t('app.ending.change.title'),
+    confirm: t('app.ending.change.confirm'),
+  }),
 }
 
 /**
@@ -611,8 +622,8 @@ function selectSource(editorId: number, connectionId: number): void {
                 v-if="panelsOf(editor.id).navigator.open"
                 :controls="`navigator-panel-${editor.id}`"
                 :tooltip="{
-                  title: 'Redimensionner le navigateur d’objets',
-                  description: 'Glisser ; en deçà de sa largeur minimale, il se ferme',
+                  title: $t('app.resize.navigator.title'),
+                  description: $t('app.resize.navigator.description'),
                 }"
               />
               <!--
@@ -654,8 +665,7 @@ function selectSource(editorId: number, connectionId: number): void {
                     <Database class="size-5 text-fg-secondary" />
                   </span>
                   <p class="text-balance text-fg-secondary">
-                    Faites Ctrl+clic (Cmd+clic sous macOS) sur une source de données pour la choisir
-                    pour cet éditeur, ou ajoutez une connexion par le menu « Nouveau »
+                    {{ $t('app.no_source') }}
                   </p>
                 </div>
               </split-panel>
@@ -663,8 +673,8 @@ function selectSource(editorId: number, connectionId: number): void {
                 v-if="panelsOf(editor.id).explorer.open"
                 :controls="`explorer-panel-${editor.id}`"
                 :tooltip="{
-                  title: 'Redimensionner l’explorateur de données',
-                  description: 'Glisser ; en deçà de sa largeur minimale, il se ferme',
+                  title: $t('app.resize.explorer.title'),
+                  description: $t('app.resize.explorer.description'),
                 }"
               />
               <split-panel
@@ -692,8 +702,8 @@ function selectSource(editorId: number, connectionId: number): void {
             :controls="`console-panel-${editor.id}`"
             :grip="false"
             :tooltip="{
-              title: 'Redimensionner la console',
-              description: 'Glisser ; en deçà de sa hauteur minimale, elle se ferme',
+              title: $t('app.resize.console.title'),
+              description: $t('app.resize.console.description'),
             }"
           />
           <split-panel
@@ -721,18 +731,17 @@ function selectSource(editorId: number, connectionId: number): void {
   <ui-toaster />
   <ui-dialog
     v-model:open="endingOpen"
-    :title="ENDING_TEXTS[ending?.action ?? 'disconnect'].title"
-    description="Une transaction est ouverte sur la session."
+    :title="ENDING_TEXTS[ending?.action ?? 'disconnect']().title"
+    :description="$t('app.ending.description')"
   >
     <p class="text-fg-secondary">
-      La session se ferme, ce qui annule la transaction (ROLLBACK) : ses modifications non validées
-      sont perdues. Pour les garder, exécuter d’abord COMMIT.
+      {{ $t('app.ending.text') }}
     </p>
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <ui-button label="Annuler" @click="answerEnding(false)" />
+        <ui-button :label="$t('app.ending.cancel')" @click="answerEnding(false)" />
         <ui-button
-          :label="ENDING_TEXTS[ending?.action ?? 'disconnect'].confirm"
+          :label="ENDING_TEXTS[ending?.action ?? 'disconnect']().confirm"
           variant="solid"
           tone="error"
           @click="answerEnding(true)"
