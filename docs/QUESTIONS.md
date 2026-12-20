@@ -107,12 +107,12 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 ### Product and v1
 
-1. **Result grid**: needs set (compact display, sorting, filtering, selection, copying). Proposal: own component, with its own virtual scrolling (see `docs/V1.md`, section 3.1). **[to confirm]** Volume test to do.
+1. **Result grid**: needs set (compact display, sorting, filtering, selection, copying). Proposal: own component, with its own virtual scrolling (see `docs/ROADMAP-V1.md`, section 3.1). **[to confirm]** Volume test to do.
 2. **`ts-rs` or `specta`** to generate the TypeScript types: settled, `ts-rs`, simpler to read and sufficient.
 3. **MariaDB in `sqlparser-rs`**: settled (2026-10-25). `sqlparser-rs` has no MariaDB dialect and plans none: a syntax specific to one database is read by that database's dialect and by `GenericDialect`, and `MySqlDialect` serves MySQL and MariaDB. Prisme extends the MySQL dialect and tells the two apart itself (`docs/DEVELOPER.md`, section "Workarounds"; question 31).
 4. **DDL**: leave it in the native dialect in v1 (proposal)? **[to confirm]**
 5. **v1 metrics**: which ones exactly (size, estimated row count, cardinality, NULL rate, per-column statistics)? And how often to refresh them?
-6. **Authentication in v1**: settled. The v1 targets the workstation (a single user, `me@local` by default, asked on first launch, without authentication, listening on `127.0.0.1`) and must evolve easily towards a multi-user server. Roles come after the v1 (see `docs/V1.md`, section 2.8).
+6. **Authentication in v1**: settled. The v1 targets the workstation (a single user, `me@local` by default, asked on first launch, without authentication, listening on `127.0.0.1`) and must evolve easily towards a multi-user server. Roles come after the v1 (see `docs/ROADMAP-V1.md`, section 2.8).
 7. **Notebook persistence**: cells, order, and results kept or recomputed?
 8. **Versioned dialects**: the version is detected on connection; what does it change (highlighting, autocompletion, translation warnings)?
 9. **Parallel and transactions**: parallel execution on distinct connections, hence outside the session's transaction. Behaviour and message to set.
@@ -158,7 +158,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 ### Security
 
-23. **Master encryption key**: settled, `prisme.key` key file in the data folder (see `docs/V1.md`, section 2.8).
+23. **Master encryption key**: settled, `prisme.key` key file in the data folder (see `docs/ROADMAP-V1.md`, section 2.8).
 30. **Console in server mode**: each user sees their own history of the queries, already kept per user. The debug log is today the server's log, without users, seen whole by the single user of the workstation mode; what it shows to each user in server mode is to be decided with that mode.
 
 ### Federated engine

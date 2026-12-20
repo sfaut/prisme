@@ -1,7 +1,7 @@
 //! Current user of a request.
 //!
 //! It is the only place that decides on whose behalf a request runs (see
-//! `docs/V1.md`, section 2.8, rule 3). Routes receive it as a parameter
+//! `docs/ROADMAP-V1.md`, section 2.8, rule 3). Routes receive it as a parameter
 //! (`user: CurrentUser`), like an `axum` extractor.
 //!
 //! In workstation mode, it is always the local user. The server mode will

@@ -1,6 +1,6 @@
 //! Classification of a query: read or write, from its AST.
 //!
-//! Serves the write switches (see `docs/V1.md`, section 2.4). Classification
+//! Serves the write switches (see `docs/ROADMAP-V1.md`, section 2.4). Classification
 //! works on the AST, never on the text: `WITH ... DELETE` or
 //! `SELECT ... INTO` are writes, even though they start like a read. An allow
 //! list decides what a read is: everything else is a write. A write nested
@@ -48,7 +48,7 @@
 //! (`DialectSpec::function_kinds`: `pragma_optimize` of SQLite, `checkpoint`
 //! or `postgres_execute` of DuckDB).
 //!
-//! The control of transactions is always allowed too (`docs/V1.md`,
+//! The control of transactions is always allowed too (`docs/ROADMAP-V1.md`,
 //! section 2.5): `START TRANSACTION`, `BEGIN`, `COMMIT`, `ROLLBACK`,
 //! savepoints, `SET TRANSACTION`, `SET autocommit`. Its forms that can lift
 //! the read-only mode of the session (`READ WRITE`, the variables

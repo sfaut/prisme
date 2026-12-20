@@ -83,7 +83,7 @@ impl ServerEngine for MysqlServer {
 }
 
 /// Statement that puts a connection in read-only mode: the server then
-/// refuses the writes of its transactions (`docs/V1.md`, section 2.4).
+/// refuses the writes of its transactions (`docs/ROADMAP-V1.md`, section 2.4).
 ///
 /// The standard statement, known by every version of MySQL and MariaDB. The
 /// variable it sets is named `transaction_read_only` in MySQL and from

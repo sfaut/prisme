@@ -8,7 +8,7 @@ Related records, in `docs/DEVELOPER.md`: the dependencies kept at an older versi
 
 ## Form of an entry
 
-An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/V1.md` where it entered (section 4). Its text says what Prisme does with it, then, in a list, as far as they apply:
+An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/ROADMAP-V1.md` where it entered (section 4). Its text says what Prisme does with it, then, in a list, as far as they apply:
 
 - **Features**: the features turned on or off, and why;
 - **Chosen over**: the options set aside, with the decision or the measure that set them aside;
@@ -343,7 +343,7 @@ Reads the manifests (`Cargo.toml`, `rust-toolchain.toml`) in the test that check
 
 ## npm: interface
 
-These packages reach the page: Vite bundles them into `web/dist`, embedded in the executable. The choices of the components and of the search of the data explorer are explained in `docs/V1.md`, section 3.1.
+These packages reach the page: Vite bundles them into `web/dist`, embedded in the executable. The choices of the components and of the search of the data explorer are explained in `docs/ROADMAP-V1.md`, section 3.1.
 
 ### `vue`
 
@@ -363,7 +363,7 @@ Stores of the state shared by the components (`web/src/stores/`): connections, c
 
 Behaviour of the components, without any style: keyboard, focus, positioning of menus and tooltips, accessibility of menus, dialogs, select lists, tabs, toasts and the tree. The rendering is that of the components of Prisme (`web/src/components/ui/`), in Tailwind classes. Its documentation is read from <https://reka-ui.com/llms.txt> first.
 
-- **Chosen over**: PrimeVue, Naive UI and Nuxt UI (`docs/V1.md`, section 3.1, `docs/DROPPED-DEPENDENCIES.md`); its Splitter, replaced by the splitter of Prisme (`docs/QUESTIONS.md`, idea 34).
+- **Chosen over**: PrimeVue, Naive UI and Nuxt UI (`docs/ROADMAP-V1.md`, section 3.1, `docs/DROPPED-DEPENDENCIES.md`); its Splitter, replaced by the splitter of Prisme (`docs/QUESTIONS.md`, idea 34).
 
 ### `tailwindcss`, `@tailwindcss/vite`
 
@@ -385,7 +385,7 @@ Icons of the interface, as Vue components: only the imported icons reach the bun
 
 JSONPath of the search of the data explorer (`web/src/components/explorer/dataSearch.ts`), after RFC 9535, in its strict mode: its filters are an expression language, never JavaScript run.
 
-- **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/V1.md`, section 3.1).
+- **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/ROADMAP-V1.md`, section 3.1).
 
 ## npm: editor
 

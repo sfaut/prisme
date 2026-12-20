@@ -2,7 +2,7 @@
 
 This document describes the original vision of the project, which comes after the v1. The starting idea: a client that queries **several sources at once** (SQL servers, CSV files) as if there were only one, with a neutral dialect. The **[to confirm]** marks flag a proposal not approved yet.
 
-The v1 (see `docs/V1.md`) builds the common core: parser, AST, emitters per dialect, connectors, streaming, cancellation. The federated engine is added on top of it.
+The v1 (see `docs/ROADMAP-V1.md`) builds the common core: parser, AST, emitters per dialect, connectors, streaming, cancellation. The federated engine is added on top of it.
 
 ## 1. Need
 

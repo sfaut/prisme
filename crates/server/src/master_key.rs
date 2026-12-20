@@ -5,7 +5,7 @@
 //! this file along with the internal database reads the saved passwords: the
 //! data folder must stay readable by the user only. Losing this file requires
 //! typing the connection passwords again, without touching the rest. See
-//! `docs/V1.md`, section 2.8.
+//! `docs/ROADMAP-V1.md`, section 2.8.
 
 use std::fs::OpenOptions;
 use std::io::{self, Write};

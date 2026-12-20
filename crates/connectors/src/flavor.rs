@@ -78,7 +78,7 @@ impl Flavor {
     /// Oldest version of the flavor that Prisme supports: the first general
     /// availability release of MySQL 8.0, of MariaDB 10.6 and of PostgreSQL
     /// 12 (`docs/ROADMAP-POSTGRESQL.md`, decision 1). An older server still
-    /// works, with a warning (`docs/V1.md`, section 2.10).
+    /// works, with a warning (`docs/ROADMAP-V1.md`, section 2.10).
     pub fn oldest_supported(self) -> &'static str {
         match self {
             Self::MySql => "8.0.11",

@@ -1,4 +1,4 @@
-//! Default row limit (see `docs/V1.md`, section 2.3).
+//! Default row limit (see `docs/ROADMAP-V1.md`, section 2.3).
 //!
 //! If the user wrote no limit, Prisme adds `LIMIT N + 1`: it shows N rows,
 //! and the extra row, if it arrives, reports a truncated result. A limit

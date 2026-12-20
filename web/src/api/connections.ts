@@ -115,7 +115,7 @@ export function serverLabel(info: SourceInfo): string {
 
 /**
  * Warning on a server older than the oldest version Prisme supports
- * (`docs/V1.md`, section 2.10), `null` for a supported server.
+ * (`docs/ROADMAP-V1.md`, section 2.10), `null` for a supported server.
  *
  * @param info Identity of the server.
  */
