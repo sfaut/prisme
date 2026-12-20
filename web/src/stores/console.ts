@@ -68,7 +68,7 @@ export type ConsoleTab = 'history' | 'debug'
  */
 function dropUnknown(
   filter: Record<string, string[]>,
-  known: Record<string, Record<string, string>>,
+  known: Record<string, Record<string, unknown>>,
 ): void {
   for (const [field, labels] of Object.entries(known)) {
     const values = filter[field] ?? []

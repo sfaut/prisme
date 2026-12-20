@@ -5,39 +5,42 @@
  * name and tone of the levels and name of the sources.
  */
 
+import { i18n } from '@/i18n'
 import { formatDuration, formatInstant } from '@/utils/format'
 import type { Action } from '@/api/generated/Action'
 import type { DebugLevel } from '@/api/generated/DebugLevel'
 import type { DebugSource } from '@/api/generated/DebugSource'
 import type { QueryEntry } from '@/api/generated/QueryEntry'
 
+const t = i18n.global.t
+
 /**
  * Name of each action, as the console shows it.
  */
-export const ACTION_LABELS: Record<Action, string> = {
-  session: 'Session',
-  run: 'Exécuter',
-  run_all: 'Exécuter tout',
-  run_exact: 'Exécuter précisément',
-  refresh: 'Rafraîchir',
-  use: 'Base courante',
-  cancel: 'Interruption',
-  navigator: 'Navigateur',
-  probe: 'Test de connexion',
-  export: 'Export',
-  diagnostics: 'Diagnostic',
-  databases: 'Bases de la session',
+export const ACTION_LABELS: Record<Action, () => string> = {
+  session: () => t('console.action.session'),
+  run: () => t('console.action.run'),
+  run_all: () => t('console.action.run_all'),
+  run_exact: () => t('console.action.run_exact'),
+  refresh: () => t('console.action.refresh'),
+  use: () => t('console.action.use'),
+  cancel: () => t('console.action.cancel'),
+  navigator: () => t('console.action.navigator'),
+  probe: () => t('console.action.probe'),
+  export: () => t('console.action.export'),
+  diagnostics: () => t('console.action.diagnostics'),
+  databases: () => t('console.action.databases'),
 }
 
 /**
  * Name of each level of the debug log.
  */
-export const LEVEL_LABELS: Record<DebugLevel, string> = {
-  error: 'Erreur',
-  warn: 'Avertissement',
-  info: 'Info',
-  debug: 'Debug',
-  trace: 'Trace',
+export const LEVEL_LABELS: Record<DebugLevel, () => string> = {
+  error: () => t('console.level.error'),
+  warn: () => t('console.level.warn'),
+  info: () => t('console.level.info'),
+  debug: () => t('console.level.debug'),
+  trace: () => t('console.level.trace'),
 }
 
 /**
@@ -54,9 +57,9 @@ export const LEVEL_TONES: Record<DebugLevel, string> = {
 /**
  * Name of each source of the debug log.
  */
-export const SOURCE_LABELS: Record<DebugSource, string> = {
-  server: 'Serveur',
-  interface: 'Interface',
+export const SOURCE_LABELS: Record<DebugSource, () => string> = {
+  server: () => t('console.source.server'),
+  interface: () => t('console.source.interface'),
 }
 
 /**
@@ -124,9 +127,9 @@ export function rowsOf(entry: QueryEntry): string {
  */
 export function rowsTitleOf(entry: QueryEntry): string | undefined {
   if (entry.returns_rows) {
-    return entry.truncated ? 'Lignes lues, résultat tronqué' : 'Lignes lues'
+    return entry.truncated ? t('console.rows.read_truncated') : t('console.rows.read')
   }
-  return entry.affected_rows > 0 ? 'Lignes modifiées' : undefined
+  return entry.affected_rows > 0 ? t('console.rows.changed') : undefined
 }
 
 /**
@@ -137,9 +140,9 @@ export function rowsTitleOf(entry: QueryEntry): string | undefined {
  */
 export function failureOf(entry: QueryEntry): string {
   if (entry.interrupted) {
-    return '— arrêtée par l’utilisateur'
+    return t('console.failure.interrupted')
   }
-  return entry.error === '' ? '' : `— erreur : ${entry.error}`
+  return entry.error === '' ? '' : t('console.failure.error', { error: entry.error })
 }
 
 /**

@@ -1,0 +1,74 @@
+title: 'Console'
+tabs:
+  history: 'Cronologia'
+  debug: 'Debug'
+all_editors:
+  label: 'Tutti gli editor'
+  title: 'Mostra tutti gli editor'
+  description: 'Con gli elementi di Prisme al di fuori degli editor'
+filters:
+  show: 'Filtra'
+  hide: 'Nascondi i filtri'
+  with_active: '{label} (filtri attivi)'
+  active: 'Filtri attivi'
+scope:
+  all: 'Di tutti gli editor'
+  editor: 'Dell’editor'
+clear:
+  history:
+    title: 'Cancella la cronologia'
+    all: 'Cancella la cronologia di tutti gli editor'
+    editor: 'Cancella la cronologia dell’editor'
+  debug:
+    title: 'Cancella il log di debug'
+    all: 'Cancella il log di debug di tutti gli editor'
+    editor: 'Cancella il log di debug dell’editor'
+filter:
+  action: 'Azione'
+  level: 'Livello'
+  source: 'Origine'
+column:
+  index: 'N.'
+  time: 'Ora'
+  action: 'Azione'
+  level: 'Livello'
+  source: 'Origine'
+  message: 'Messaggio'
+  rows: 'Righe'
+  execution: 'Esecuzione'
+  transfer: 'Trasmissione'
+  transfer_title: 'Tempo di trasmissione delle righe'
+empty:
+  history_filtered: 'Nessuna query corrisponde ai filtri'
+  history: 'Nessuna query inviata per il momento'
+  debug_filtered: 'Nessun messaggio corrisponde ai filtri'
+  debug: 'Nessun messaggio per il momento'
+rows:
+  read_truncated: 'Righe lette, risultato troncato'
+  read: 'Righe lette'
+  changed: 'Righe modificate'
+failure:
+  interrupted: '— interrotta dall’utente'
+  error: '— errore: {error}'
+action:
+  session: 'Sessione'
+  run: 'Esegui'
+  run_all: 'Esegui tutto'
+  run_exact: 'Esegui esattamente'
+  refresh: 'Aggiorna'
+  use: 'Database corrente'
+  cancel: 'Interruzione'
+  navigator: 'Navigatore'
+  probe: 'Test di connessione'
+  export: 'Esportazione'
+  diagnostics: 'Diagnostica'
+  databases: 'Database della sessione'
+level:
+  error: 'Errore'
+  warn: 'Avviso'
+  info: 'Info'
+  debug: 'Debug'
+  trace: 'Trace'
+source:
+  server: 'Server'
+  interface: 'Interfaccia'

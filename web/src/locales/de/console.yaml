@@ -1,0 +1,74 @@
+title: 'Konsole'
+tabs:
+  history: 'Verlauf'
+  debug: 'Fehlersuche'
+all_editors:
+  label: 'Alle Editoren'
+  title: 'Alle Editoren anzeigen'
+  description: 'Mit den Elementen von Prisme außerhalb der Editoren'
+filters:
+  show: 'Filtern'
+  hide: 'Filter ausblenden'
+  with_active: '{label} (Filter aktiv)'
+  active: 'Filter aktiv'
+scope:
+  all: 'Von allen Editoren'
+  editor: 'Des Editors'
+clear:
+  history:
+    title: 'Verlauf löschen'
+    all: 'Verlauf aller Editoren löschen'
+    editor: 'Verlauf des Editors löschen'
+  debug:
+    title: 'Fehlersuche-Protokoll löschen'
+    all: 'Fehlersuche-Protokoll aller Editoren löschen'
+    editor: 'Fehlersuche-Protokoll des Editors löschen'
+filter:
+  action: 'Aktion'
+  level: 'Stufe'
+  source: 'Quelle'
+column:
+  index: 'Nr.'
+  time: 'Zeit'
+  action: 'Aktion'
+  level: 'Stufe'
+  source: 'Quelle'
+  message: 'Meldung'
+  rows: 'Zeilen'
+  execution: 'Ausführung'
+  transfer: 'Übertragung'
+  transfer_title: 'Zeit für die Übertragung der Zeilen'
+empty:
+  history_filtered: 'Keine Abfrage entspricht den Filtern'
+  history: 'Noch keine Abfrage gesendet'
+  debug_filtered: 'Keine Meldung entspricht den Filtern'
+  debug: 'Noch keine Meldung'
+rows:
+  read_truncated: 'Gelesene Zeilen, Ergebnis abgeschnitten'
+  read: 'Gelesene Zeilen'
+  changed: 'Geänderte Zeilen'
+failure:
+  interrupted: '— vom Benutzer abgebrochen'
+  error: '— Fehler: {error}'
+action:
+  session: 'Sitzung'
+  run: 'Ausführen'
+  run_all: 'Alle ausführen'
+  run_exact: 'Genau ausführen'
+  refresh: 'Aktualisieren'
+  use: 'Aktuelle Datenbank'
+  cancel: 'Abbruch'
+  navigator: 'Navigator'
+  probe: 'Verbindungstest'
+  export: 'Export'
+  diagnostics: 'Diagnose'
+  databases: 'Datenbanken der Sitzung'
+level:
+  error: 'Fehler'
+  warn: 'Warnung'
+  info: 'Info'
+  debug: 'Fehlersuche'
+  trace: 'Ablaufverfolgung'
+source:
+  server: 'Server'
+  interface: 'Oberfläche'

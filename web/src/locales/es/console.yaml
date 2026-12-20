@@ -1,0 +1,74 @@
+title: 'Consola'
+tabs:
+  history: 'Historial'
+  debug: 'Depuración'
+all_editors:
+  label: 'Todos los editores'
+  title: 'Mostrar todos los editores'
+  description: 'Con los elementos de Prisme fuera de los editores'
+filters:
+  show: 'Filtrar'
+  hide: 'Ocultar los filtros'
+  with_active: '{label} (filtros activos)'
+  active: 'Filtros activos'
+scope:
+  all: 'De todos los editores'
+  editor: 'Del editor'
+clear:
+  history:
+    title: 'Borrar el historial'
+    all: 'Borrar el historial de todos los editores'
+    editor: 'Borrar el historial del editor'
+  debug:
+    title: 'Borrar el registro de depuración'
+    all: 'Borrar el registro de depuración de todos los editores'
+    editor: 'Borrar el registro de depuración del editor'
+filter:
+  action: 'Acción'
+  level: 'Nivel'
+  source: 'Origen'
+column:
+  index: 'N.º'
+  time: 'Hora'
+  action: 'Acción'
+  level: 'Nivel'
+  source: 'Origen'
+  message: 'Mensaje'
+  rows: 'Filas'
+  execution: 'Ejecución'
+  transfer: 'Transmisión'
+  transfer_title: 'Tiempo de transmisión de las filas'
+empty:
+  history_filtered: 'Ninguna consulta coincide con los filtros'
+  history: 'Ninguna consulta enviada por ahora'
+  debug_filtered: 'Ningún mensaje coincide con los filtros'
+  debug: 'Ningún mensaje por ahora'
+rows:
+  read_truncated: 'Filas leídas, resultado truncado'
+  read: 'Filas leídas'
+  changed: 'Filas modificadas'
+failure:
+  interrupted: '— detenida por el usuario'
+  error: '— error: {error}'
+action:
+  session: 'Sesión'
+  run: 'Ejecutar'
+  run_all: 'Ejecutar todo'
+  run_exact: 'Ejecutar exactamente'
+  refresh: 'Actualizar'
+  use: 'Base de datos actual'
+  cancel: 'Interrupción'
+  navigator: 'Navegador'
+  probe: 'Prueba de conexión'
+  export: 'Exportación'
+  diagnostics: 'Diagnóstico'
+  databases: 'Bases de datos de la sesión'
+level:
+  error: 'Error'
+  warn: 'Advertencia'
+  info: 'Info'
+  debug: 'Depuración'
+  trace: 'Traza'
+source:
+  server: 'Servidor'
+  interface: 'Interfaz'
