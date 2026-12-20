@@ -387,6 +387,15 @@ JSONPath of the search of the data explorer (`web/src/components/explorer/dataSe
 
 - **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/ROADMAP-V1.md`, section 3.1).
 
+### `vue-i18n`
+
+[Repository](https://github.com/intlify/vue-i18n)
+
+Translation of the interface (`web/src/i18n/`, `docs/ROADMAP-I18N.md`): the messages of each language, their parameters and plurals, the language shown. It ships without its message compiler: the messages are compiled at build.
+
+- **Features**: composition API only, no legacy API (`compositionOnly`).
+- **Weight**: about 20 kB gzip, and 8 kB gzip a language of 1,100 texts, loaded on demand (`docs/PERFORMANCES.md`, section 21).
+
 ## npm: editor
 
 CodeMirror 6, in its packages: the SQL editor of the cells (`web/src/components/editor/`) and the viewers of the data explorer (`web/src/components/explorer/`).
@@ -453,6 +462,14 @@ Marks of the syntax errors that the analysis of the server finds in the text of 
 
 Development server of the interface, which forwards the API to `cargo run`, and build of `web/dist`; the plugin compiles the `.vue` files.
 
+### `@intlify/unplugin-vue-i18n`
+
+[Repository](https://github.com/intlify/bundle-tools)
+
+Vite plugin that compiles the messages of `web/src/locales/<language>/<area>.yaml` to functions at build, so that the page needs neither the compiler of `vue-i18n` nor `eval`.
+
+- **Features**: `runtimeOnly`, `compositionOnly`, `fullInstall: false`; `include` limited to the YAML files of the languages.
+
 ### `vite-plugin-vue-devtools`
 
 [Repository](https://github.com/vuejs/devtools)
@@ -495,6 +512,12 @@ Tests of the interface (`npm run test:unit`), configured by `web/vitest.config.t
 
 Mounting of the components in the tests, with their events and their slots.
 
+### `yaml`
+
+[Repository](https://github.com/eemeli/yaml)
+
+Reading of the files of the languages as the contributors write them, in the tests of `web/src/i18n/__tests__/`: completeness of the languages, same parameters, keys used by the code.
+
 ### `jsdom`, `@types/jsdom`
 
 [Repository](https://github.com/jsdom/jsdom)
@@ -508,6 +531,12 @@ The page of the tests: a DOM in Node, with the measures of text that CodeMirror 
 [Repository](https://github.com/eslint/eslint)
 
 Lint of the interface (`npm run lint`), configured by `web/eslint.config.ts`.
+
+### `@intlify/eslint-plugin-vue-i18n`
+
+[Repository](https://github.com/intlify/eslint-plugin-vue-i18n)
+
+Rule `no-raw-text`: a text written in a template or an attribute of a file whose texts are extracted is refused (`EXTRACTED_FILES` in `web/eslint.config.ts`, `docs/ROADMAP-I18N.md`, decision 15).
 
 ### `jiti`
 
