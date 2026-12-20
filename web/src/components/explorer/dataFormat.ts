@@ -14,6 +14,8 @@
  * `JSON_ARRAYAGG`), left out of an XML document (like `XMLAGG`).
  */
 
+import { i18n } from '@/i18n'
+
 /**
  * Indentation of one level.
  */
@@ -52,7 +54,7 @@ export function dataDocument(kind: 'json' | 'xml', cells: DataCell[]): DataDocum
 function jsonDocument(cells: DataCell[]): DataDocument {
   for (const cell of cells) {
     if (cell.value !== null && !isJson(cell.value)) {
-      return { message: `La valeur de la ligne ${cell.row} n’est pas du JSON valide.` }
+      return { message: i18n.global.t('explorer.document.invalid_json', { row: cell.row }) }
     }
   }
   const values = cells.map((cell) => cell.value ?? 'null')
@@ -164,12 +166,12 @@ function xmlDocument(cells: DataCell[]): DataDocument {
       continue
     }
     if (!isXml(cell.value)) {
-      return { message: `La valeur de la ligne ${cell.row} n’est pas du XML bien formé.` }
+      return { message: i18n.global.t('explorer.document.invalid_xml', { row: cell.row }) }
     }
     const nodes = parseXml(cell.value)
     if (cells.length > 1 && nodes.some((node) => node.kind === 'doctype')) {
       return {
-        message: `La valeur de la ligne ${cell.row} déclare un DOCTYPE : elle ne peut pas être regroupée dans <data>.`,
+        message: i18n.global.t('explorer.document.doctype', { row: cell.row, data: '<data>' }),
       }
     }
     documents.push(nodes)
@@ -177,7 +179,7 @@ function xmlDocument(cells: DataCell[]): DataDocument {
   if (cells.length === 1) {
     const [nodes] = documents
     return nodes === undefined
-      ? { message: 'La valeur sélectionnée est NULL.' }
+      ? { message: i18n.global.t('explorer.document.null_value') }
       : { text: printXml(cells[0]!.value!, nodes, 0).join('\n') }
   }
   const lines = cells

@@ -1,0 +1,57 @@
+empty: 'Werte in der Tabelle auswählen.'
+count:
+  values: '{count} Wert | {count} Werte'
+  rows: '{count} Zeile | {count} Zeilen'
+  columns: '{count} Spalte | {count} Spalten'
+search:
+  none: 'Kein Ergebnis'
+  position: '{current} / {total}'
+  count: '{count} Ergebnis | {count} Ergebnisse'
+  placeholder_xml: 'XPath, zum Beispiel //kunde/name'
+  placeholder_json: "JSONPath, zum Beispiel {'$'}.kunden[*].name"
+  field: 'Suchausdruck'
+  title: 'Suchen'
+  description: 'JSONPath für JSON, XPath für XML'
+  previous:
+    label: 'Vorheriges Ergebnis'
+    title: 'Zum vorherigen Ergebnis gehen'
+    shortcut: 'Umschalt-Eingabe'
+  next:
+    label: 'Nächstes Ergebnis'
+    title: 'Zum nächsten Ergebnis gehen'
+    shortcut: 'Eingabe'
+  filter:
+    label: 'Filtern'
+    description: 'Nur die Ergebnisse anzeigen; sonst werden sie im Dokument hervorgehoben'
+  too_many: 'Zu viele Ergebnisse: Die Suche übersteigt die Möglichkeiten des Browsers.'
+  invalid: 'Ungültiger {language}-Ausdruck. Die {language}-Engine meldete: {detail}'
+fold:
+  all: 'Alles einklappen'
+  level: 'Ebene des Cursors einklappen'
+  level_description: 'Alle Knoten gleicher Tiefe'
+unfold:
+  all: 'Alles ausklappen'
+  level: 'Ebene des Cursors ausklappen'
+wrap:
+  label: 'Zeilenumbruch'
+  title: 'Lange Zeilen umbrechen'
+  description: 'Auf die Breite des Bereichs'
+copy:
+  document:
+    label: 'Dokument kopieren'
+    title: 'Angezeigtes Dokument kopieren'
+    description: 'Gültiges JSON oder XML, ohne die Einklappungen'
+  values:
+    label: 'Werte kopieren'
+  values_done: 'Werte kopiert.'
+  document_done: 'Dokument kopiert.'
+  refused: 'Kopieren vom Browser abgelehnt.'
+record:
+  row: 'Zeile {row}'
+  more: 'Mehr anzeigen'
+  less: 'Weniger anzeigen'
+document:
+  invalid_json: 'Der Wert der Zeile {row} ist kein gültiges JSON.'
+  invalid_xml: 'Der Wert der Zeile {row} ist kein wohlgeformtes XML.'
+  doctype: 'Der Wert der Zeile {row} deklariert einen DOCTYPE: Er kann nicht in {data} zusammengefasst werden.'
+  null_value: 'Der ausgewählte Wert ist NULL.'

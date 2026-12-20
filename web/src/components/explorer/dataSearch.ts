@@ -25,6 +25,7 @@
  * `*[local-name() = 'a']`; the prefixes declared in the document can be used.
  */
 
+import { i18n } from '@/i18n'
 import { jsonLanguage } from '@codemirror/lang-json'
 import { jsonpath } from 'json-p3'
 
@@ -93,14 +94,14 @@ function failure(language: 'JSONPath' | 'XPath', error: unknown): SearchResult {
   if (error instanceof RangeError) {
     return {
       state: 'error',
-      message: 'Trop de résultats : la recherche dépasse les capacités du navigateur.',
+      message: i18n.global.t('explorer.search.too_many'),
     }
   }
   const detail = error instanceof Error ? error.message : String(error)
   // The message of the engine is in English: it is introduced, quoted as it is.
   return {
     state: 'error',
-    message: `Expression ${language} invalide. Le moteur ${language} a signalé : ${detail}`,
+    message: i18n.global.t('explorer.search.invalid', { language, detail }),
   }
 }
 

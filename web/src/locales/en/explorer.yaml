@@ -1,0 +1,57 @@
+empty: 'Select values in the grid.'
+count:
+  values: '{count} value | {count} values'
+  rows: '{count} row | {count} rows'
+  columns: '{count} column | {count} columns'
+search:
+  none: 'No result'
+  position: '{current} / {total}'
+  count: '{count} result | {count} results'
+  placeholder_xml: 'XPath, for example //customer/name'
+  placeholder_json: "JSONPath, for example {'$'}.customers[*].name"
+  field: 'Search expression'
+  title: 'Search'
+  description: 'JSONPath for JSON, XPath for XML'
+  previous:
+    label: 'Previous result'
+    title: 'Go to the previous result'
+    shortcut: 'Shift-Enter'
+  next:
+    label: 'Next result'
+    title: 'Go to the next result'
+    shortcut: 'Enter'
+  filter:
+    label: 'Filter'
+    description: 'Show only the results; otherwise, they are highlighted in the document'
+  too_many: 'Too many results: the search exceeds the capacities of the browser.'
+  invalid: 'Invalid {language} expression. The {language} engine reported: {detail}'
+fold:
+  all: 'Collapse all'
+  level: 'Collapse the level of the cursor'
+  level_description: 'All the nodes of the same depth'
+unfold:
+  all: 'Expand all'
+  level: 'Expand the level of the cursor'
+wrap:
+  label: 'Line wrap'
+  title: 'Wrap long lines'
+  description: 'To the width of the panel'
+copy:
+  document:
+    label: 'Copy the document'
+    title: 'Copy the displayed document'
+    description: 'Valid JSON or XML, without the folds'
+  values:
+    label: 'Copy the values'
+  values_done: 'Values copied.'
+  document_done: 'Document copied.'
+  refused: 'Copy refused by the browser.'
+record:
+  row: 'Row {row}'
+  more: 'Show more'
+  less: 'Show less'
+document:
+  invalid_json: 'The value of row {row} is not valid JSON.'
+  invalid_xml: 'The value of row {row} is not well-formed XML.'
+  doctype: 'The value of row {row} declares a DOCTYPE: it cannot be grouped in {data}.'
+  null_value: 'The selected value is NULL.'
