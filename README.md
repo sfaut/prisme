@@ -10,7 +10,7 @@ Prisme is a multi-database web client shaped like a SQL notebook: several source
 
 Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite** and **DuckDB**, read-only by default: each kind of write is allowed by its own switch of the preferences. Translation between SQL dialects comes next.
 
-> The interface is currently in French. This guide quotes its labels as they appear on screen, with a translation, for example **Exécuter** (Run).
+> The interface is available in French, English, Spanish, German and Italian. This guide quotes its labels as they appear in French, with a translation, for example **Exécuter** (Run).
 
 ## Contents
 
@@ -658,12 +658,14 @@ The **`exports`** folder holds the files of the full exports, until you remove t
 
 ## Translating Prisme
 
-The interface is in French today. It is being prepared for five languages: French, English, Spanish, German and Italian, each one complete from the day it ships.
+The interface is available in five languages: French, English, Spanish, German and Italian. It follows the language chosen in the preferences, else the first language of the browser that Prisme has, else English.
+
+![languages](https://img.shields.io/badge/languages-fr%20%C2%B7%20en%20%C2%B7%20es%20%C2%B7%20de%20%C2%B7%20it-blue)
 
 Help is welcome:
 
 - **Correct a text**: a wording that reads badly, a term that is not the one your field uses, a typo. A correction is a pull request on the file of your language.
-- **Add a language**: a new language is a folder of text files, copied from English and translated. It appears in the preferences once merged, and the texts it lacks show in English meanwhile.
+- **Add a language** (guide: [`docs/TRANSLATING.md`](docs/TRANSLATING.md)): a new language is a folder of text files, copied from English and translated. It appears in the preferences once merged, and the texts it lacks show in English meanwhile.
 - **Keep one voice**: a text names an action by an infinitive or a noun and addresses the reader only when it must; the same term names the same thing everywhere.
 
 The values of the result grids are never translated: they stay as the database holds them.

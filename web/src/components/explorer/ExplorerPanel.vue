@@ -36,6 +36,7 @@ import { xml } from '@codemirror/lang-xml'
 import { unfoldAll } from '@codemirror/language'
 import { Compartment, EditorState, type StateEffect } from '@codemirror/state'
 import { EditorView, basicSetup } from 'codemirror'
+import { editorPhrases } from '@/components/editor/editorPhrases'
 import {
   ChevronDown,
   ChevronUp,
@@ -419,6 +420,7 @@ onMounted(() => {
     doc: shown.value ?? '',
     extensions: [
       basicSetup,
+      editorPhrases(),
       EditorState.readOnly.of(true),
       EditorState.tabSize.of(4),
       wrapping.of(currentWrapping()),

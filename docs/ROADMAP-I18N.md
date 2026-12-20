@@ -63,17 +63,17 @@ Technical:
 - ✅ `components/connections`
 - ✅ `App.vue` and the stores
 - ✅ Intl formats (step 4)
-- ⬜ One box per remaining area of `components/`, with the completeness test green before the next
+- ✅ Every file of `web/src` is covered by the rule `no-raw-text` (`EXTRACTED_FILES` is `src/**/*.vue`)
 
 ## 4. Formats and third-party components
 
-- ⬜ Dates, numbers, durations, plurals
-- ⬜ Phrases of CodeMirror, labels of Reka UI
+- ✅ Dates, numbers, durations, plurals
+- ✅ Phrases of CodeMirror (`editorPhrases`); the Reka UI components in use carry no text of their own
 
 ## 5. Documentation
 
-- ⬜ `docs/TRANSLATING.md`, `docs/DEVELOPER.md`, `docs/DEPENDENCIES.md`, `docs/QUESTIONS.md`, `CLAUDE.md`
-- ⬜ `README`: languages supported, with their badge (the call for contributions is written)
+- ✅ `docs/TRANSLATING.md`, `docs/DEVELOPER.md`, `docs/DEPENDENCIES.md`, `docs/QUESTIONS.md`, `CLAUDE.md`
+- ✅ `README`: languages supported, with their badge
 
 ## Open points, settled at their step
 

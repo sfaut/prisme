@@ -1,0 +1,18 @@
+find: 'Find'
+replace: 'Replace'
+next: 'next'
+previous: 'previous'
+all: 'all'
+match_case: 'match case'
+regexp: 'regexp'
+by_word: 'by word'
+replace_one: 'replace'
+replace_all: 'replace all'
+close: 'close'
+current_match: 'current match'
+on_line: 'on line'
+go_to_line: 'Go to line'
+go: 'go'
+replaced_match: "replaced match on line {'$'}"
+replaced_matches: "replaced {'$'} matches"
+completions: 'Completions'

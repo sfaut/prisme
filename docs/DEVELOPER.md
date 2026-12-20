@@ -681,7 +681,7 @@ The splitter of Reka UI held the layout from 2026-10-25 to 2026-11-11. Its model
  are special: a literal one is written `{'@'}`.
 - **Every language is complete**: a text added or changed is written in the five languages in the same commit. `npm run test:unit` refuses a key that English lacks, a key that another language lacks (a `partial` language excepted), parameters that differ from English, a key of the code that no file holds, a key that is not a literal, and a message of English that nothing uses.
 - **The language shown**: the choice of the user, otherwise the first language of the browser that Prisme has, otherwise English; the messages a `partial` language lacks fall back to English.
-- **No text written in a template**: ESLint refuses it (`@intlify/vue-i18n/no-raw-text`) in the files listed in `EXTRACTED_FILES` of `eslint.config.ts`, which grows as the areas are extracted.
+- **No text written in a template**: ESLint refuses it (`@intlify/vue-i18n/no-raw-text`) in every `.vue` file of `src` (`EXTRACTED_FILES` of `eslint.config.ts`).
 
 ### Lines
 

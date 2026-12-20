@@ -1,0 +1,18 @@
+find: 'Suchen'
+replace: 'Ersetzen'
+next: 'nächste'
+previous: 'vorherige'
+all: 'alle'
+match_case: 'Groß-/Kleinschreibung'
+regexp: 'regulärer Ausdruck'
+by_word: 'ganzes Wort'
+replace_one: 'ersetzen'
+replace_all: 'alle ersetzen'
+close: 'schließen'
+current_match: 'aktueller Treffer'
+on_line: 'in Zeile'
+go_to_line: 'Gehe zu Zeile'
+go: 'los'
+replaced_match: "Treffer in Zeile {'$'} ersetzt"
+replaced_matches: "{'$'} Treffer ersetzt"
+completions: 'Vervollständigungen'
