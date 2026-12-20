@@ -43,6 +43,7 @@ mod store;
 mod tab_pivot;
 #[cfg(test)]
 mod test_support;
+mod updater;
 mod user_display;
 mod web_assets;
 

@@ -29,6 +29,8 @@ futures-util = "0.3.34"
 prisme-connectors = { path = "../connectors", default-features = false }
 prisme-dialects = { path = "../dialects" }
 prisme-splitter = { path = "../splitter" }
+# Client of the GitHub API, read for the updates (updater/github.rs); TLS by rustls, as in connectors.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rusqlite_migration = "2.9.0"
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }

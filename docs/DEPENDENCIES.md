@@ -208,6 +208,8 @@ DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckD
 
 HTTP client of the web locations (`http`, `https`) of the databases held in files: the state of a remote file (`HEAD`), its download into the cache, revalidated by `If-None-Match` / `If-Modified-Since`, with the timeouts, the largest size and the redirects of the preferences (`crates/connectors/src/location/http.rs`).
 
+It also reads the releases of Prisme on the API of GitHub, for the update from the interface (`crates/server/src/updater/github.rs`, `docs/ROADMAP-UPDATE.md`), and will download the new executable.
+
 - **Features**: no default feature but `rustls`: TLS in Rust, certificates checked against the store of the system (`rustls-platform-verifier`), nothing to install for the single executable.
 
 ### `percent-encoding`

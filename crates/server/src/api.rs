@@ -81,6 +81,7 @@ use crate::recorder::Recorder;
 use crate::request_guard;
 use crate::sessions::Sessions;
 use crate::settings::{self, Settings, SettingsError, SettingsUpdate};
+use crate::updater::{self, Updater};
 use crate::user_display;
 use crate::web_assets;
 
@@ -101,6 +102,8 @@ pub(crate) struct AppState {
     pub exports: Arc<Exports>,
     /// Folders the sources read and write (`connections::load_target`).
     sources: Arc<SourceFolders>,
+    /// Updates of Prisme: the newer versions published (`updater.rs`).
+    pub updates: Arc<Updater>,
 }
 
 /// Folders of the data folder the server writes into.
@@ -145,6 +148,7 @@ impl AppState {
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
             sources: Arc::new(folders.sources),
+            updates: Arc::default(),
         }
     }
 
@@ -262,6 +266,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(editors::routes())
         .merge(library::routes())
         .merge(user_display::routes())
+        .merge(updater::routes())
         .merge(exports::routes())
         .fallback(web_assets::serve)
         .layer(middleware::from_fn(request_guard::local_only))

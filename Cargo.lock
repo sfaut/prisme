@@ -2071,6 +2071,7 @@ dependencies = [
  "prisme-connectors",
  "prisme-dialects",
  "prisme-splitter",
+ "reqwest",
  "rusqlite",
  "rusqlite_migration",
  "rust-embed",

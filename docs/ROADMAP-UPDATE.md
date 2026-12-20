@@ -29,7 +29,7 @@ Decided on 2026-12-20.
 
 ### 2. Releases and versions (server)
 
-- ⬜ Module `updater`: reads the releases of GitHub, compares the versions (semver), chooses the asset of the platform.
+- ✅ Module `updater`: reads the releases of GitHub, compares the versions (semver), chooses the asset of the platform.
 - ⬜ Crate `markdown`: rendering of the notes, tests (a `<script>` and a `javascript:` link come out inert), entry in `docs/DEPENDENCIES.md`.
 - ⬜ Settings in the internal database: check enabled, mode of installation, version ignored, last version whose notes were seen, date of the last check.
 - ⬜ Check at the start then once a day at most, never blocking, silent when offline; option `--no-update-check`.
