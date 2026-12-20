@@ -3,6 +3,17 @@
  * the interface.
  */
 
+import { i18n } from '@/i18n'
+
+/**
+ * Number in the notation of the language shown (`50 000` in French).
+ *
+ * @param value Number.
+ */
+export function formatNumber(value: number): string {
+  return value.toLocaleString(i18n.global.locale.value)
+}
+
 /**
  * Formats a data volume in the unit that suits it: bytes, then kB, MB, GB and
  * TB (by 1,000), with one decimal beyond the byte. Units are displayed in

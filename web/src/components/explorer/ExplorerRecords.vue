@@ -164,7 +164,7 @@ onBeforeUnmount(() => sizes.disconnect())
       v-for="record in shown"
       :key="record.row"
       class="data-record"
-      :aria-label="`Ligne ${record.row}`"
+      :aria-label="$t('explorer.record.row', { row: record.row })"
     >
       <span class="data-record-row" aria-hidden="true">{{ record.row }}</span>
       <dl class="data-record-fields">
@@ -186,7 +186,11 @@ onBeforeUnmount(() => sizes.disconnect())
                 :aria-expanded="expanded.has(fieldKey(record, index))"
                 @click="toggle(fieldKey(record, index))"
               >
-                {{ expanded.has(fieldKey(record, index)) ? 'Voir moins' : 'Voir plus' }}
+                {{
+                  expanded.has(fieldKey(record, index))
+                    ? $t('explorer.record.less')
+                    : $t('explorer.record.more')
+                }}
               </button>
             </template>
           </dd>

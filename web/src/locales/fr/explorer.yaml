@@ -1,0 +1,57 @@
+empty: 'Sélectionnez des valeurs dans la grille.'
+count:
+  values: '{count} valeur | {count} valeur | {count} valeurs'
+  rows: '{count} ligne | {count} ligne | {count} lignes'
+  columns: '{count} colonne | {count} colonne | {count} colonnes'
+search:
+  none: 'Aucun résultat'
+  position: '{current} / {total}'
+  count: '{count} résultat | {count} résultat | {count} résultats'
+  placeholder_xml: 'XPath, par exemple //client/nom'
+  placeholder_json: "JSONPath, par exemple {'$'}.clients[*].nom"
+  field: 'Expression de recherche'
+  title: 'Rechercher'
+  description: 'JSONPath pour le JSON, XPath pour le XML'
+  previous:
+    label: 'Résultat précédent'
+    title: 'Aller au résultat précédent'
+    shortcut: 'Maj-Entrée'
+  next:
+    label: 'Résultat suivant'
+    title: 'Aller au résultat suivant'
+    shortcut: 'Entrée'
+  filter:
+    label: 'Filtrer'
+    description: 'Afficher seulement les résultats ; sinon, ils sont surlignés dans le document'
+  too_many: 'Trop de résultats : la recherche dépasse les capacités du navigateur.'
+  invalid: 'Expression {language} invalide. Le moteur {language} a signalé : {detail}'
+fold:
+  all: 'Tout replier'
+  level: 'Replier le niveau du curseur'
+  level_description: 'Tous les nœuds de même profondeur'
+unfold:
+  all: 'Tout déplier'
+  level: 'Déplier le niveau du curseur'
+wrap:
+  label: 'Retour à la ligne'
+  title: 'Couper les lignes longues'
+  description: 'À la largeur du panneau'
+copy:
+  document:
+    label: 'Copier le document'
+    title: 'Copier le document affiché'
+    description: 'JSON ou XML valide, sans les replis'
+  values:
+    label: 'Copier les valeurs'
+  values_done: 'Valeurs copiées.'
+  document_done: 'Document copié.'
+  refused: 'Copie refusée par le navigateur.'
+record:
+  row: 'Ligne {row}'
+  more: 'Voir plus'
+  less: 'Voir moins'
+document:
+  invalid_json: 'La valeur de la ligne {row} n’est pas du JSON valide.'
+  invalid_xml: 'La valeur de la ligne {row} n’est pas du XML bien formé.'
+  doctype: 'La valeur de la ligne {row} déclare un DOCTYPE : elle ne peut pas être regroupée dans {data}.'
+  null_value: 'La valeur sélectionnée est NULL.'

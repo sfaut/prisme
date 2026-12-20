@@ -59,6 +59,8 @@ import {
   watch,
 } from 'vue'
 
+import { useI18n } from 'vue-i18n'
+import { formatNumber } from '@/utils/format'
 import { useExplorerStore } from '@/stores/explorer'
 
 import ExplorerRecords from './ExplorerRecords.vue'
@@ -135,28 +137,19 @@ const text = computed(() =>
 /**
  * Message shown instead of the document.
  */
+const { t } = useI18n()
+
 const message = computed(() => {
   const content = explorer.contentOf(props.editorId)
   switch (content.state) {
     case 'none':
-      return 'Sélectionnez des valeurs dans la grille.'
+      return t('explorer.empty')
     case 'records':
       return ''
     default:
       return formatted.value !== null && 'message' in formatted.value ? formatted.value.message : ''
   }
 })
-
-/**
- * Number of a thing, with its name in the singular or the plural.
- *
- * @param count Number.
- * @param one Name in the singular.
- * @param many Name in the plural.
- */
-function counted(count: number, one: string, many: string): string {
-  return `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`
-}
 
 /**
  * What the shown values are, under the title: the column, the format and
@@ -167,9 +160,9 @@ const subtitle = computed(() => {
   const content = explorer.contentOf(props.editorId)
   switch (content.state) {
     case 'values':
-      return `${content.column} · ${content.kind.toUpperCase()} · ${counted(content.cells.length, 'valeur', 'valeurs')}`
+      return `${content.column} · ${content.kind.toUpperCase()} · ${t('explorer.count.values', { count: formatNumber(content.cells.length) }, content.cells.length)}`
     case 'records':
-      return `${counted(content.records.length, 'ligne', 'lignes')} · ${counted(content.columns, 'colonne', 'colonnes')}`
+      return `${t('explorer.count.rows', { count: formatNumber(content.records.length) }, content.records.length)} · ${t('explorer.count.columns', { count: formatNumber(content.columns) }, content.columns)}`
     default:
       return ''
   }
@@ -290,12 +283,15 @@ const searchStatus = computed(() => {
     return ''
   }
   if (result.count === 0) {
-    return 'Aucun résultat'
+    return t('explorer.search.none')
   }
   if (stops.value.length > 0) {
-    return `${(current.value + 1).toLocaleString('fr-FR')} / ${stops.value.length.toLocaleString('fr-FR')}`
+    return t('explorer.search.position', {
+      current: formatNumber(current.value + 1),
+      total: formatNumber(stops.value.length),
+    })
   }
-  return `${result.count.toLocaleString('fr-FR')} ${result.count > 1 ? 'résultats' : 'résultat'}`
+  return t('explorer.search.count', { count: formatNumber(result.count) }, result.count)
 })
 
 /**
@@ -303,8 +299,8 @@ const searchStatus = computed(() => {
  */
 const searchPlaceholder = computed(() =>
   kind.value === 'xml'
-    ? 'XPath, par exemple //client/nom'
-    : 'JSONPath, par exemple $.clients[*].nom',
+    ? t('explorer.search.placeholder_xml')
+    : t('explorer.search.placeholder_json'),
 )
 
 /**
@@ -401,9 +397,11 @@ async function copy(): Promise<void> {
   }
   try {
     await navigator.clipboard.writeText(copied)
-    notify(records.value !== null ? 'Valeurs copiées.' : 'Document copié.')
+    notify(
+      records.value !== null ? t('explorer.copy.values_done') : t('explorer.copy.document_done'),
+    )
   } catch {
-    notify('Copie refusée par le navigateur.', 'error')
+    notify(t('explorer.copy.refused'), 'error')
   }
 }
 
@@ -481,7 +479,7 @@ watch(
 
 <template>
   <div class="data-explorer">
-    <panel-header title="Explorateur de données">
+    <panel-header :title="$t('panel.panel.explorer')">
       <template #subtitle>
         <span class="truncate text-sm text-fg-secondary" v-tooltip="subtitle">{{
           subtitle || ' '
@@ -493,8 +491,8 @@ watch(
             :icon="ChevronsDownUp"
             variant="ghost"
             small
-            aria-label="Tout replier"
-            v-tooltip="'Tout replier'"
+            :aria-label="$t('explorer.fold.all')"
+            v-tooltip="$t('explorer.fold.all')"
             :disabled="text === null"
             @click="applyFolding(true, 'all')"
           />
@@ -502,8 +500,8 @@ watch(
             :icon="ChevronsUpDown"
             variant="ghost"
             small
-            aria-label="Tout déplier"
-            v-tooltip="'Tout déplier'"
+            :aria-label="$t('explorer.unfold.all')"
+            v-tooltip="$t('explorer.unfold.all')"
             :disabled="text === null"
             @click="applyFolding(false, 'all')"
           />
@@ -511,10 +509,10 @@ watch(
             :icon="FoldVertical"
             variant="ghost"
             small
-            aria-label="Replier le niveau du curseur"
+            :aria-label="$t('explorer.fold.level')"
             v-tooltip="{
-              title: 'Replier le niveau du curseur',
-              description: 'Tous les nœuds de même profondeur',
+              title: $t('explorer.fold.level'),
+              description: $t('explorer.fold.level_description'),
             }"
             :disabled="text === null || !levelFoldable"
             @click="applyFolding(true, 'cursor')"
@@ -523,10 +521,10 @@ watch(
             :icon="UnfoldVertical"
             variant="ghost"
             small
-            aria-label="Déplier le niveau du curseur"
+            :aria-label="$t('explorer.unfold.level')"
             v-tooltip="{
-              title: 'Déplier le niveau du curseur',
-              description: 'Tous les nœuds de même profondeur',
+              title: $t('explorer.unfold.level'),
+              description: $t('explorer.fold.level_description'),
             }"
             :disabled="text === null || !levelFoldable"
             @click="applyFolding(false, 'cursor')"
@@ -537,10 +535,10 @@ watch(
             :tone="searchOpen ? 'primary' : 'neutral'"
             small
             :aria-pressed="searchOpen"
-            aria-label="Rechercher"
+            :aria-label="$t('explorer.search.title')"
             v-tooltip="{
-              title: 'Rechercher',
-              description: 'JSONPath pour le JSON, XPath pour le XML',
+              title: $t('explorer.search.title'),
+              description: $t('explorer.search.description'),
             }"
             :disabled="text === null"
             @click="toggleSearch"
@@ -551,10 +549,10 @@ watch(
             :tone="explorer.wrap ? 'primary' : 'neutral'"
             small
             :aria-pressed="explorer.wrap"
-            aria-label="Retour à la ligne"
+            :aria-label="$t('explorer.wrap.label')"
             v-tooltip="{
-              title: 'Couper les lignes longues',
-              description: 'À la largeur du panneau',
+              title: $t('explorer.wrap.title'),
+              description: $t('explorer.wrap.description'),
             }"
             :disabled="text === null"
             @click="explorer.wrap = !explorer.wrap"
@@ -563,10 +561,10 @@ watch(
             :icon="Copy"
             variant="ghost"
             small
-            aria-label="Copier le document"
+            :aria-label="$t('explorer.copy.document.label')"
             v-tooltip="{
-              title: 'Copier le document affiché',
-              description: 'JSON ou XML valide, sans les replis',
+              title: $t('explorer.copy.document.title'),
+              description: $t('explorer.copy.document.description'),
             }"
             :disabled="text === null"
             @click="copy"
@@ -577,7 +575,7 @@ watch(
           :icon="Copy"
           variant="ghost"
           small
-          aria-label="Copier les valeurs"
+          :aria-label="$t('explorer.copy.values.label')"
           @click="copy"
         />
       </template>
@@ -588,7 +586,7 @@ watch(
           v-model="expression"
           :icon="Search"
           :placeholder="searchPlaceholder"
-          aria-label="Expression de recherche"
+          :aria-label="$t('explorer.search.field')"
           :aria-invalid="searchError !== ''"
           spellcheck="false"
           autocomplete="off"
@@ -606,8 +604,11 @@ watch(
           :icon="ChevronUp"
           variant="ghost"
           small
-          aria-label="Résultat précédent"
-          v-tooltip="{ title: 'Aller au résultat précédent', shortcut: 'Maj-Entrée' }"
+          :aria-label="$t('explorer.search.previous.label')"
+          v-tooltip="{
+            title: $t('explorer.search.previous.title'),
+            shortcut: $t('explorer.search.previous.shortcut'),
+          }"
           :disabled="stops.length === 0"
           @click="goToMatch(-1)"
         />
@@ -615,8 +616,11 @@ watch(
           :icon="ChevronDown"
           variant="ghost"
           small
-          aria-label="Résultat suivant"
-          v-tooltip="{ title: 'Aller au résultat suivant', shortcut: 'Entrée' }"
+          :aria-label="$t('explorer.search.next.label')"
+          v-tooltip="{
+            title: $t('explorer.search.next.title'),
+            shortcut: $t('explorer.search.next.shortcut'),
+          }"
           :disabled="stops.length === 0"
           @click="goToMatch(1)"
         />
@@ -626,11 +630,10 @@ watch(
           :tone="filtering ? 'primary' : 'neutral'"
           small
           :aria-pressed="filtering"
-          aria-label="Filtrer"
+          :aria-label="$t('explorer.search.filter.label')"
           v-tooltip="{
-            title: 'Filtrer',
-            description:
-              'Afficher seulement les résultats ; sinon, ils sont surlignés dans le document',
+            title: $t('explorer.search.filter.label'),
+            description: $t('explorer.search.filter.description'),
           }"
           @click="filtering = !filtering"
         />

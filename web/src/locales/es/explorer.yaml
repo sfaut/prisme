@@ -1,0 +1,57 @@
+empty: 'Seleccionar valores en la cuadrícula.'
+count:
+  values: '{count} valor | {count} valores'
+  rows: '{count} fila | {count} filas'
+  columns: '{count} columna | {count} columnas'
+search:
+  none: 'Sin resultados'
+  position: '{current} / {total}'
+  count: '{count} resultado | {count} resultados'
+  placeholder_xml: 'XPath, por ejemplo //cliente/nombre'
+  placeholder_json: "JSONPath, por ejemplo {'$'}.clientes[*].nombre"
+  field: 'Expresión de búsqueda'
+  title: 'Buscar'
+  description: 'JSONPath para JSON, XPath para XML'
+  previous:
+    label: 'Resultado anterior'
+    title: 'Ir al resultado anterior'
+    shortcut: 'Mayús-Intro'
+  next:
+    label: 'Resultado siguiente'
+    title: 'Ir al resultado siguiente'
+    shortcut: 'Intro'
+  filter:
+    label: 'Filtrar'
+    description: 'Mostrar solo los resultados; si no, se resaltan en el documento'
+  too_many: 'Demasiados resultados: la búsqueda supera las capacidades del navegador.'
+  invalid: 'Expresión {language} no válida. El motor {language} informó: {detail}'
+fold:
+  all: 'Contraer todo'
+  level: 'Contraer el nivel del cursor'
+  level_description: 'Todos los nodos de la misma profundidad'
+unfold:
+  all: 'Expandir todo'
+  level: 'Expandir el nivel del cursor'
+wrap:
+  label: 'Ajuste de línea'
+  title: 'Ajustar las líneas largas'
+  description: 'Al ancho del panel'
+copy:
+  document:
+    label: 'Copiar el documento'
+    title: 'Copiar el documento mostrado'
+    description: 'JSON o XML válido, sin los pliegues'
+  values:
+    label: 'Copiar los valores'
+  values_done: 'Valores copiados.'
+  document_done: 'Documento copiado.'
+  refused: 'Copia rechazada por el navegador.'
+record:
+  row: 'Fila {row}'
+  more: 'Ver más'
+  less: 'Ver menos'
+document:
+  invalid_json: 'El valor de la fila {row} no es JSON válido.'
+  invalid_xml: 'El valor de la fila {row} no es XML bien formado.'
+  doctype: 'El valor de la fila {row} declara un DOCTYPE: no se puede agrupar en {data}.'
+  null_value: 'El valor seleccionado es NULL.'

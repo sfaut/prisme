@@ -1,0 +1,57 @@
+empty: 'Selezionare dei valori nella griglia.'
+count:
+  values: '{count} valore | {count} valori'
+  rows: '{count} riga | {count} righe'
+  columns: '{count} colonna | {count} colonne'
+search:
+  none: 'Nessun risultato'
+  position: '{current} / {total}'
+  count: '{count} risultato | {count} risultati'
+  placeholder_xml: 'XPath, ad esempio //cliente/nome'
+  placeholder_json: "JSONPath, ad esempio {'$'}.clienti[*].nome"
+  field: 'Espressione di ricerca'
+  title: 'Cercare'
+  description: 'JSONPath per JSON, XPath per XML'
+  previous:
+    label: 'Risultato precedente'
+    title: 'Andare al risultato precedente'
+    shortcut: 'Maiusc-Invio'
+  next:
+    label: 'Risultato successivo'
+    title: 'Andare al risultato successivo'
+    shortcut: 'Invio'
+  filter:
+    label: 'Filtrare'
+    description: 'Mostrare solo i risultati; altrimenti vengono evidenziati nel documento'
+  too_many: 'Troppi risultati: la ricerca supera le capacità del browser.'
+  invalid: 'Espressione {language} non valida. Il motore {language} ha segnalato: {detail}'
+fold:
+  all: 'Comprimere tutto'
+  level: 'Comprimere il livello del cursore'
+  level_description: 'Tutti i nodi della stessa profondità'
+unfold:
+  all: 'Espandere tutto'
+  level: 'Espandere il livello del cursore'
+wrap:
+  label: 'A capo automatico'
+  title: 'Mandare a capo le righe lunghe'
+  description: 'Alla larghezza del pannello'
+copy:
+  document:
+    label: 'Copiare il documento'
+    title: 'Copiare il documento visualizzato'
+    description: 'JSON o XML valido, senza le compressioni'
+  values:
+    label: 'Copiare i valori'
+  values_done: 'Valori copiati.'
+  document_done: 'Documento copiato.'
+  refused: 'Copia rifiutata dal browser.'
+record:
+  row: 'Riga {row}'
+  more: 'Mostrare di più'
+  less: 'Mostrare meno'
+document:
+  invalid_json: 'Il valore della riga {row} non è JSON valido.'
+  invalid_xml: 'Il valore della riga {row} non è XML ben formato.'
+  doctype: 'Il valore della riga {row} dichiara un DOCTYPE: non può essere raggruppato in {data}.'
+  null_value: 'Il valore selezionato è NULL.'
