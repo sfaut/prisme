@@ -7,6 +7,7 @@
 //! check (no network, rate limit) keeps the previous result and its error is
 //! reported, never raised: the update is never needed to work.
 
+mod activity;
 mod github;
 mod notes;
 mod settings;
@@ -39,6 +40,8 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 /// the hour, not the next day.
 const RETRY_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
+pub(crate) use activity::Activity;
+
 /// Result of the last check.
 #[derive(Default)]
 struct Check {
@@ -59,6 +62,8 @@ pub(crate) struct Updater {
     enabled: AtomicBool,
     /// Result of the last check.
     last: Mutex<Check>,
+    /// What Prisme is doing that an installation must not cut.
+    pub activity: Activity,
 }
 
 impl Default for Updater {
@@ -75,6 +80,7 @@ impl Updater {
             api_url: api_url.to_string(),
             enabled: AtomicBool::new(true),
             last: Mutex::default(),
+            activity: Activity::default(),
         }
     }
 

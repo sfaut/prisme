@@ -64,6 +64,9 @@ pub(super) async fn serve(
     let namespace = Mutex::new(Namespace::default());
     let temporary = Mutex::new(TemporaryTables::default());
     let transaction = Mutex::new(TransactionState::None);
+    // The transaction of the session is counted as work in progress until the
+    // session ends (`updater::Activity`).
+    let _watch = state.updates.activity.watch(&transaction);
     let queries = AtomicU32::new(0);
     let session = Session {
         outbox: &outbox,
@@ -236,9 +239,14 @@ impl Session<'_> {
     /// Remembers the state of the transaction, just read from the
     /// connection; tells whether it changed.
     fn remember_transaction(&self, state: TransactionState) -> bool {
-        self.transaction
-            .lock()
-            .is_ok_and(|mut transaction| std::mem::replace(&mut *transaction, state) != state)
+        self.transaction.lock().is_ok_and(|mut transaction| {
+            let before = std::mem::replace(&mut *transaction, state);
+            self.state
+                .updates
+                .activity
+                .transaction_changed(before, state);
+            before != state
+        })
     }
 
     /// Remembers the current namespace, just read from the server.
