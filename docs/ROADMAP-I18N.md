@@ -32,8 +32,8 @@ Technical:
 
 ## 0. Measures
 
-- ⬜ Weight of the bundle with `vue-i18n`, cost of loading each language on demand.
-- ⬜ Inventory: number of texts written in the components, by area, to cut the extraction into steps.
+- ✅ Weight of the bundle with `vue-i18n`, cost of loading each language on demand (`docs/PERFORMANCES.md`, section 21: library 20 kB gzip, a language 8 kB gzip)
+- ✅ Inventory: number of texts written in the components, by area, to cut the extraction into steps (about 1,100, `docs/PERFORMANCES.md`, section 21.2)
 
 ## 1. Infrastructure
 
@@ -63,5 +63,5 @@ Technical:
 
 ## Open points, settled at their step
 
-- Exact number of texts to extract (step 0).
+- Exact number of texts to extract: about 1,100 by the estimate of step 0, final at the extraction of each area.
 - Terms of the vocabulary of each language, set area by area at step 3.

@@ -583,6 +583,15 @@ cargo run --release --manifest-path bench/widths/Cargo.toml --target-dir target/
 
 The rows and the two pivots are those of `bench/pivot` ("high" and "low", 12 measures, every subtotal and total), generated the same way. For each pivot, best of 3 passes: the computation of the table, the first reading of the lengths of its texts, each pass on a table of its own, then a new layout of the table, and the next reading, which reuses what the first one kept. The command prints a Markdown table, each reading with its share of the step it follows.
 
+### Translation of the interface
+
+`bench/i18n/` measures what `vue-i18n` and a language cost in the bundle (`docs/PERFORMANCES.md`, section 21), and lists the texts written in the components (`docs/ROADMAP-I18N.md`, step 0). From the root of the repository:
+
+```
+node bench/i18n/run.mjs [KEYS]       # builds two entries in a temporary folder (network: installs Vite and vue-i18n), 1,100 messages by default
+node bench/i18n/inventory.cjs web    # texts of the templates and of the scripts, by area
+```
+
 ### Streaming of the rows to the Pivoteur
 
 `bench/streaming/` measures what it costs to keep a table of the Pivoteur up to date while the rows of a result arrive (section 5 of `docs/ROADMAP-PIVOTER.md`). From the root of the repository; the command adds the WebAssembly target to the toolchain when it is missing:

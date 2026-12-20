@@ -2277,3 +2277,63 @@ Proposed: (c), which also gives the transaction state without a query
 (`docs/ROADMAP-POSTGRESQL.md`, decision 3). Its cost is the code of the
 connection that `tokio-postgres` would have given: authentication, TLS,
 cancellation, to measure at the next boxes of step 0.
+
+## 21. Translation of the interface: weight of `vue-i18n` and of a language
+
+Measure made on 2026-12-20 for step 0 of `docs/ROADMAP-I18N.md` (decision 11),
+before `vue-i18n` is added to the interface. `bench/i18n/run.mjs` builds, with
+Vite 8.4.4, two entries in a temporary folder: a Vue application alone
+(Vue 3.5.48), and the same one with `vue-i18n` 11.5.2 and
+`@intlify/unplugin-vue-i18n` 11.2.10 (messages precompiled, runtime only,
+composition API only), a first language inlined and a second one loaded on
+demand. The messages are 1,100 generated texts of two to nine words, one in
+nine with a parameter, one in forty a plural: the order of magnitude of the
+texts found in section 21.2.
+
+### 21.1 Weight
+
+| Chunk | Minified | Gzip |
+|---|---|---|
+| Application alone | 63.56 kB | 24.65 kB |
+| Application with `vue-i18n` and the first language | 209.60 kB | 53.07 kB |
+| One language loaded on demand | 96.67 kB | 7.96 kB |
+
+- `vue-i18n` and the first language together add 146.04 kB (28.43 kB gzip).
+- The library alone adds about 49 kB (20 kB gzip), once a language of the same
+  size is taken away.
+- A language of 1,100 texts weighs 97 kB (8 kB gzip) precompiled: about 88
+  bytes a text. The weight of a language is that of its texts, so the five
+  languages cost one load of 8 kB gzip each, the others never being fetched.
+- The interface as built today (`npm run build`, JavaScript, CSS and
+  WebAssembly) is 1,919 kB, 594 kB gzip: the library is 3.4 % of it, a language
+  1.3 %.
+
+### 21.2 Texts written in the components
+
+`bench/i18n/inventory.cjs` reads the templates (text nodes, attributes `title`,
+`aria-label`, `placeholder`, `label`, `alt`, `description`) and the string
+literals of the scripts that read as prose (accents, or several words). It is
+an estimate: a literal that is not a text of the interface (a fragment of SQL,
+a name) is counted, a text built piece by piece is not.
+
+| Area | Texts |
+|---|---|
+| `components/connections` | 198 |
+| `components/pivot` | 163 |
+| `components/top-bar` | 127 |
+| `components/navigator` | 100 |
+| `components/result` | 86 |
+| `components/library` | 41 |
+| `components/console`, `components/editor` | 39 each |
+| `components/explorer` | 30 |
+| `components/ui` | 14 |
+| `components/panel`, `split`, `tab` | 12 |
+| `api/` (`messages.ts` 122, `writeKinds.ts` 78, `querySession/` 34, others 25) | 259 |
+| `stores/`, `utils/`, root | 19 |
+| Total, 208 files | 1,127 |
+
+### 21.3 Decision
+
+`vue-i18n` is kept: 20 kB gzip for the library and about 8 kB gzip a language
+loaded on demand are small beside the 594 kB of the interface. The extraction
+of step 3 covers about 1,100 texts, cut by area as above.
