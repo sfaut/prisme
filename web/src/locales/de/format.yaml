@@ -1,0 +1,6 @@
+unit:
+  byte: 'B'
+  kilobyte: 'kB'
+  megabyte: 'MB'
+  gigabyte: 'GB'
+  terabyte: 'TB'

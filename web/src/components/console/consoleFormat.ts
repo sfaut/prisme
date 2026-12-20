@@ -6,7 +6,7 @@
  */
 
 import { i18n } from '@/i18n'
-import { formatDuration, formatInstant } from '@/utils/format'
+import { formatDuration, formatInstant, formatNumber } from '@/utils/format'
 import type { Action } from '@/api/generated/Action'
 import type { DebugLevel } from '@/api/generated/DebugLevel'
 import type { DebugSource } from '@/api/generated/DebugSource'
@@ -68,7 +68,7 @@ export const SOURCE_LABELS: Record<DebugSource, () => string> = {
  * @param instant Instant in ISO 8601 format.
  */
 export function timeOf(instant: string): string {
-  return new Date(instant).toLocaleTimeString('fr-FR')
+  return new Date(instant).toLocaleTimeString(i18n.global.locale.value)
 }
 
 /**
@@ -115,9 +115,9 @@ export function oneLine(sql: string): string {
  */
 export function rowsOf(entry: QueryEntry): string {
   if (entry.returns_rows) {
-    return `${entry.truncated ? '+' : ''}${entry.row_count.toLocaleString('fr-FR')}`
+    return `${entry.truncated ? '+' : ''}${formatNumber(entry.row_count)}`
   }
-  return entry.affected_rows > 0 ? entry.affected_rows.toLocaleString('fr-FR') : '—'
+  return entry.affected_rows > 0 ? formatNumber(entry.affected_rows) : '—'
 }
 
 /**

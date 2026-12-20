@@ -62,6 +62,7 @@ Technical:
 - ✅ `components/pivot`
 - ✅ `components/connections`
 - ✅ `App.vue` and the stores
+- ✅ Intl formats (step 4)
 - ⬜ One box per remaining area of `components/`, with the completeness test green before the next
 
 ## 4. Formats and third-party components

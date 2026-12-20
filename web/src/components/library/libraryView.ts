@@ -147,7 +147,7 @@ export function searchWords(query: string): string[] {
  * @param b Second editor.
  */
 function byName(a: LibraryEditor, b: LibraryEditor): number {
-  return a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' })
+  return a.name.localeCompare(b.name, i18n.global.locale.value, { sensitivity: 'base' })
 }
 
 /**
