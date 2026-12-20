@@ -334,7 +334,7 @@ The splitter of Reka UI held the layout from 2026-10-25 to 2026-11-11. Its model
 
 ### Translation of the interface
 
-The texts of the interface are in `src/locales/<language>/<area>.yaml` (`docs/ROADMAP-I18N.md`): one folder a language (`fr`, `en`, `es`, `de`, `it`), one file an area, named after the folders of `components/`; the name of the file is the first part of the keys it holds. `meta.json` of the folder gives the code, the name of the language in itself, its main country (the flag of the selector), its direction and its `status`. A folder registers its language by existing: nothing in the code names it.
+The texts of the interface are in `src/locales/<language>/<area>.yaml` (`docs/ROADMAP-I18N.md`): one folder a language (`fr`, `en`, `es`, `de`, `it`), one file an area, named after the folders of `components/`; the name of the file is the first part of the keys it holds. `meta.json` of the folder gives the code, the name of the language in itself, its direction and its `status`; `flag.svg`, a circle in a square viewBox, is the flag of its main country, shown beside its name in the language selector of the preferences. A folder registers its language by existing: nothing in the code names it. The language shown is the `language` setting of the user (the `language` column of `users`, empty for the language of the browser), applied by the settings store when the settings are read and saved.
 
 ```yaml
 # src/locales/en/console.yaml, read as the keys console.run.label and console.rows
