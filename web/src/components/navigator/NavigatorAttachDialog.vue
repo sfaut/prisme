@@ -16,6 +16,7 @@
 <script setup lang="ts">
 import { FileCheck, MemoryStick } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { isTakenName } from '@/api/filesRules'
 import type { FilesRules } from '@/api/generated/FilesRules'
@@ -35,17 +36,17 @@ type AttachOrigin = 'existing' | 'memory'
 /**
  * Origins offered.
  */
-const ORIGINS = [
-  { value: 'existing' as const, label: 'Fichier existant', icon: FileCheck },
-  { value: 'memory' as const, label: 'En mémoire', icon: MemoryStick },
-]
+const ORIGINS = computed(() => [
+  { value: 'existing' as const, label: t('navigator.attach.existing'), icon: FileCheck },
+  { value: 'memory' as const, label: t('navigator.attach.memory'), icon: MemoryStick },
+])
 
 /**
  * What the window says under the fields, by origin.
  */
-const HINTS: Record<AttachOrigin, string> = {
-  existing: 'Chemin absolu sur la machine du serveur de Prisme, ou adresse https.',
-  memory: 'Vide, partagée par les requêtes de la session.',
+const HINTS: Record<AttachOrigin, () => string> = {
+  existing: () => t('navigator.attach.hint_existing'),
+  memory: () => t('navigator.attach.hint_memory'),
 }
 
 /**
@@ -53,6 +54,8 @@ const HINTS: Record<AttachOrigin, string> = {
  * is open while there is one.
  */
 const source = defineModel<string | null>('source', { required: true })
+
+const { t, locale } = useI18n()
 
 const props = defineProps<{
   /**
@@ -124,9 +127,11 @@ const scheme = computed(() => schemeOf(location.value))
  */
 const reservedText = computed(() => {
   const names = props.rules === null ? [] : [props.main, ...props.rules.reserved_names]
-  return names.length === 1
-    ? `Le schéma ${names[0]} est réservé.`
-    : `Les schémas ${names.slice(0, -1).join(', ')} et ${names[names.length - 1]} sont réservés.`
+  return t(
+    'navigator.attach.reserved',
+    { names: new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(names) },
+    names.length,
+  )
 })
 
 /**
@@ -162,14 +167,14 @@ function attach(save: boolean): void {
 <template>
   <ui-dialog
     v-model:open="open"
-    title="Attacher une base"
-    :description="`À la source « ${source} », sous un schéma de son choix.`"
+    :title="$t('navigator.attach.title')"
+    :description="$t('navigator.attach.description', { source })"
   >
     <form class="flex flex-col gap-3" @submit.prevent="attach(false)">
-      <ui-field label="Origine">
-        <ui-select v-model="origin" :items="ORIGINS" label="Origine" />
+      <ui-field :label="$t('navigator.attach.origin')">
+        <ui-select v-model="origin" :items="ORIGINS" :label="$t('navigator.attach.origin')" />
       </ui-field>
-      <ui-field label="Schéma">
+      <ui-field :label="$t('navigator.attach.schema')">
         <ui-input
           v-model="alias"
           :maxlength="LENGTHS.alias"
@@ -177,7 +182,7 @@ function attach(save: boolean): void {
           spellcheck="false"
         />
       </ui-field>
-      <ui-field v-if="origin === 'existing'" label="Fichier">
+      <ui-field v-if="origin === 'existing'" :label="$t('navigator.attach.file')">
         <span class="flex min-w-0 items-center gap-2">
           <ui-input
             v-model="location"
@@ -190,15 +195,19 @@ function attach(save: boolean): void {
         </span>
       </ui-field>
       <p class="text-sm text-fg-secondary">
-        {{ blocker === 'reserved' ? reservedText : HINTS[origin] }}
+        {{ blocker === 'reserved' ? reservedText : HINTS[origin]() }}
       </p>
     </form>
     <template #footer>
       <div class="flex w-full justify-end gap-3">
-        <ui-button label="Annuler" @click="source = null" />
-        <ui-button label="Pour cette session" :disabled="blocker !== null" @click="attach(false)" />
+        <ui-button :label="$t('navigator.attach.cancel')" @click="source = null" />
         <ui-button
-          label="Dans la connexion"
+          :label="$t('navigator.attach.session')"
+          :disabled="blocker !== null"
+          @click="attach(false)"
+        />
+        <ui-button
+          :label="$t('navigator.attach.connection')"
           variant="solid"
           tone="primary"
           :disabled="blocker !== null"

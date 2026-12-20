@@ -65,6 +65,7 @@ import type { Location } from '@/api/generated/Location'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { NamespaceLevel } from '@/api/generated/NamespaceLevel'
 import { innerLevel } from '@/api/namespaceLevels'
+import { i18n } from '@/i18n'
 import type { ObjectKind } from '@/api/generated/ObjectKind'
 import type { TableDetails } from '@/api/generated/TableDetails'
 import type { TriggerInfo } from '@/api/generated/TriggerInfo'
@@ -78,6 +79,8 @@ import {
 } from '@/stores/catalog'
 import type { TableSort } from '@/stores/navigator'
 import { compactCount } from '@/utils/compactCount'
+
+const t = i18n.global.t
 
 /**
  * Place of a node: its connection and its namespace.
@@ -605,11 +608,15 @@ export function catalogNodes(
  * Folders of the objects an engine defines above its namespaces, in this
  * order, with their labels and the entry of their objects.
  */
-const LEVEL_FOLDERS: { kind: ObjectKind; label: string; entry: EntryKind }[] = [
-  { kind: 'role', label: 'Rôles', entry: 'role' },
-  { kind: 'tablespace', label: 'Tablespaces', entry: 'tablespace' },
-  { kind: 'extension', label: 'Extensions', entry: 'extension' },
-  { kind: 'event_trigger', label: 'Déclencheurs d’événement', entry: 'event-trigger' },
+const LEVEL_FOLDERS: { kind: ObjectKind; label: () => string; entry: EntryKind }[] = [
+  { kind: 'role', label: () => t('navigator.folder.roles'), entry: 'role' },
+  { kind: 'tablespace', label: () => t('navigator.folder.tablespaces'), entry: 'tablespace' },
+  { kind: 'extension', label: () => t('navigator.folder.extensions'), entry: 'extension' },
+  {
+    kind: 'event_trigger',
+    label: () => t('navigator.folder.event_triggers'),
+    entry: 'event-trigger',
+  },
 ]
 
 /**
@@ -631,11 +638,14 @@ function levelFolders(place: Place, objects: CatalogObject[]): NavigatorNode[] {
     return [
       folder(
         `${kind}:${base}`,
-        label,
+        label(),
         place,
         items.map((object) => ({
           key: `${kind}:${base}.${object.name}`,
-          label: object.enabled === false ? `${object.name} · désactivé` : object.name,
+          label:
+            object.enabled === false
+              ? t('navigator.node.disabled', { name: object.name })
+              : object.name,
           isLeaf: true,
           entry,
           ...place,
@@ -829,7 +839,8 @@ function schemaFolders(
   })
   const eventNode = (event: CatalogObject): NavigatorNode => ({
     key: `event:${base}.${event.name}`,
-    label: event.enabled === false ? `${event.name} · désactivé` : event.name,
+    label:
+      event.enabled === false ? t('navigator.node.disabled', { name: event.name }) : event.name,
     isLeaf: true,
     entry: 'event',
     ...place,
@@ -841,26 +852,60 @@ function schemaFolders(
       'views',
       folder(
         `views:${base}`,
-        'Vues',
+        t('navigator.folder.views'),
         place,
         inFolder('views').map((view) => tableNode(place, view, [], partitions)),
       ),
     ],
     [
       'procedures',
-      folder(`procedures:${base}`, 'Procédures', place, inFolder('procedures').map(leafNode)),
+      folder(
+        `procedures:${base}`,
+        t('navigator.folder.procedures'),
+        place,
+        inFolder('procedures').map(leafNode),
+      ),
     ],
     [
       'functions',
-      folder(`functions:${base}`, 'Fonctions', place, inFolder('functions').map(leafNode)),
+      folder(
+        `functions:${base}`,
+        t('navigator.folder.functions'),
+        place,
+        inFolder('functions').map(leafNode),
+      ),
     ],
-    ['events', folder(`events:${base}`, 'Événements', place, inFolder('events').map(eventNode))],
+    [
+      'events',
+      folder(
+        `events:${base}`,
+        t('navigator.folder.events'),
+        place,
+        inFolder('events').map(eventNode),
+      ),
+    ],
     [
       'sequences',
-      folder(`sequences:${base}`, 'Séquences', place, inFolder('sequences').map(leafNode)),
+      folder(
+        `sequences:${base}`,
+        t('navigator.folder.sequences'),
+        place,
+        inFolder('sequences').map(leafNode),
+      ),
     ],
-    ['macros', folder(`macros:${base}`, 'Macros', place, inFolder('macros').map(leafNode))],
-    ['types', folder(`types:${base}`, 'Types', place, inFolder('types').map(leafNode))],
+    [
+      'macros',
+      folder(
+        `macros:${base}`,
+        t('navigator.folder.macros'),
+        place,
+        inFolder('macros').map(leafNode),
+      ),
+    ],
+    [
+      'types',
+      folder(`types:${base}`, t('navigator.folder.types'), place, inFolder('types').map(leafNode)),
+    ],
   ]
   return folders.filter(([name]) => offered(name)).map(([, node]) => node)
 }
@@ -906,7 +951,7 @@ function tablesFolder(
   const sorted = sort === 'rows' ? tables.sort((a, b) => (b.rows ?? -1) - (a.rows ?? -1)) : tables
   const node = folder(
     key,
-    'Tables',
+    t('navigator.folder.tables'),
     place,
     sorted.map((table) => tableNode(place, table, references.get(table.name) ?? [], partitions)),
   )
@@ -943,7 +988,8 @@ function tableNode(
   const below = partitions.get(table.name) ?? []
   return {
     key,
-    label: table.kind === 'system_table' ? `${table.name} (système)` : table.name,
+    label:
+      table.kind === 'system_table' ? t('navigator.node.system', { name: table.name }) : table.name,
     isLeaf: false,
     entry: RELATION_ENTRY[table.kind] ?? 'table',
     ...place,
@@ -963,7 +1009,7 @@ function tableNode(
               : [
                   folder(
                     `partitions:${placeKey(place)}.${table.name}`,
-                    'Partitions',
+                    t('navigator.folder.partitions'),
                     place,
                     below.map((partition) => tableNode(place, partition, [], partitions)),
                   ),
@@ -1006,7 +1052,7 @@ function tableFolders(
   const nameWidth = Math.max(0, ...details.columns.map((column) => column.name.length))
   const columns = folder(
     `columns:${base}`,
-    'Colonnes',
+    t('navigator.folder.columns'),
     place,
     details.columns.map((column) => {
       const foreignKey = foreignKeyColumns.has(column.name)
@@ -1031,7 +1077,7 @@ function tableFolders(
     columns,
     folder(
       `indexes:${base}`,
-      'Index',
+      t('navigator.folder.indexes'),
       place,
       details.indexes.map((index) => ({
         ...item('index', 'index', index.name, indexLabel(index)),
@@ -1043,7 +1089,7 @@ function tableFolders(
     ),
     folder(
       `foreign-keys:${base}`,
-      'Clefs étrangères',
+      t('navigator.folder.foreign_keys'),
       place,
       details.foreign_keys.map((key) =>
         item('foreign-key', 'fk', key.name, foreignKeyLabel(innermost(place.namespace), key)),
@@ -1051,7 +1097,7 @@ function tableFolders(
     ),
     folder(
       `references:${base}`,
-      'Références',
+      t('navigator.folder.references'),
       place,
       references.map((reference) =>
         item(
@@ -1064,7 +1110,7 @@ function tableFolders(
     ),
     folder(
       `triggers:${base}`,
-      'Déclencheurs',
+      t('navigator.folder.triggers'),
       place,
       details.triggers.map((trigger) => ({
         ...item('trigger', 'trigger', trigger.name, triggerLabel(trigger)),
@@ -1107,7 +1153,7 @@ function folder(
 export function loadingNode(parent: string, place: Place): NavigatorNode {
   return {
     key: `${parent}:loading`,
-    label: 'chargement…',
+    label: t('navigator.loading'),
     entry: 'loading',
     isLeaf: true,
     ...place,

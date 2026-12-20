@@ -128,6 +128,7 @@ import {
   TreeVirtualizer,
 } from 'reka-ui'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { probeConnection, probeMessage } from '@/api/connections'
 import type { Namespace } from '@/api/generated/Namespace'
@@ -165,6 +166,8 @@ import UiButton from '@/components/ui/UiButton.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 import type { MenuItem } from '@/components/ui/menuItem'
 import { after, type Message, prefixed } from '@/api/messages'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -369,7 +372,7 @@ async function importInto(name: string, path: string): Promise<void> {
   }
   try {
     await connections.importDatabase(connectionId, name, path)
-    notify(`Base « ${name} » importée dans ${path}.`)
+    notify(t('navigator.import.done', { name, path }))
   } catch (failure) {
     notify(errorMessage(failure), 'error')
   }
@@ -671,24 +674,24 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
       }
       return [
         {
-          label: 'Modifier',
+          label: t('navigator.menu.edit'),
           icon: Pencil,
           onSelect: () => connections.openManager(connection.id),
         },
         {
-          label: 'Rafraîchir',
+          label: t('navigator.refresh'),
           icon: RefreshCw,
           onSelect: () => void load(node.connectionId, true),
         },
         {
-          label: 'Tester',
+          label: t('navigator.menu.test'),
           icon: PlugZap,
           onSelect: () => void probe(node.connectionId),
         },
         ...(catalog.catalogOf(node.connectionId)?.source?.capabilities.attachments === true
           ? [
               {
-                label: 'Attacher une base…',
+                label: t('navigator.menu.attach'),
                 icon: Plus,
                 disabled: sessionOf(node.connectionId) !== 'ready',
                 onSelect: () => startAttaching(connection, ''),
@@ -696,13 +699,13 @@ function menuItems(node: NavigatorNode): MenuItem[] | null {
             ]
           : []),
         {
-          label: 'Déconnecter',
+          label: t('navigator.disconnect.title'),
           icon: Unplug,
           disabled: sessionOf(node.connectionId) !== 'ready',
           onSelect: () => emit('disconnect'),
         },
         {
-          label: 'Supprimer',
+          label: t('navigator.menu.remove'),
           icon: Trash2,
           tone: 'error',
           onSelect: () => {
@@ -733,7 +736,7 @@ function fileMenu(node: NavigatorNode, connection: ConnectionSummary): MenuItem[
   }
   return [
     {
-      label: 'Attacher une base…',
+      label: t('navigator.menu.attach'),
       icon: Plus,
       disabled: sessionOf(node.connectionId) !== 'ready',
       onSelect: () => startAttaching(connection, file.path),
@@ -767,7 +770,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   const items: MenuItem[] = []
   if (node.pill === 'memdb' || node.pill === 'memory') {
     items.push({
-      label: 'Enregistrer dans un fichier…',
+      label: t('navigator.menu.backup'),
       icon: Save,
       disabled: !ready,
       onSelect: () => {
@@ -777,7 +780,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   }
   if (attached) {
     items.push({
-      label: 'Détacher pour la session',
+      label: t('navigator.menu.detach'),
       icon: Unlink,
       disabled: !ready,
       onSelect: () => emit('detach', name),
@@ -785,7 +788,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   }
   if (saved && (node.pill === 'http' || node.pill === 'https')) {
     items.push({
-      label: 'Importer dans un fichier…',
+      label: t('navigator.menu.import'),
       icon: HardDriveDownload,
       onSelect: () => {
         importingFrom.value = connection.id
@@ -795,7 +798,7 @@ function databaseMenu(node: NavigatorNode, connection: ConnectionSummary): MenuI
   }
   if (attached && saved) {
     items.push({
-      label: 'Retirer de la connexion…',
+      label: t('navigator.menu.forget'),
       icon: Trash2,
       onSelect: () => connections.openManager(connection.id),
     })
@@ -1075,7 +1078,7 @@ watch(() => visible.value.rows.length, retryScroll)
 
 <template>
   <div class="flex min-h-0 flex-1 flex-col gap-3">
-    <panel-header title="Navigateur d’objets">
+    <panel-header :title="$t('navigator.title')">
       <template #actions>
         <ui-button
           :icon="MessageSquareText"
@@ -1083,15 +1086,18 @@ watch(() => visible.value.rows.length, retryScroll)
           small
           :tone="tree.comments ? 'primary' : 'neutral'"
           :aria-pressed="tree.comments"
-          aria-label="Afficher les commentaires"
+          :aria-label="$t('navigator.comments')"
           @click="tree.comments = !tree.comments"
         />
         <ui-button
           :icon="RefreshCw"
           variant="ghost"
           small
-          aria-label="Rafraîchir"
-          v-tooltip="{ title: 'Rafraîchir', description: 'Relit les catalogues déjà lus' }"
+          :aria-label="$t('navigator.refresh')"
+          v-tooltip="{
+            title: $t('navigator.refresh'),
+            description: $t('navigator.refresh_description'),
+          }"
           @click="refreshAll"
         />
       </template>
@@ -1107,7 +1113,7 @@ watch(() => visible.value.rows.length, retryScroll)
     />
 
     <p v-if="listed && connections.connections.length === 0" class="text-fg-secondary">
-      Aucune connexion.
+      {{ $t('navigator.none') }}
     </p>
     <div
       v-else
@@ -1193,21 +1199,18 @@ watch(() => visible.value.rows.length, retryScroll)
     />
     <connection-new-file-dialog
       v-model:database="backingUp"
-      title="Enregistrer dans un fichier"
-      :describe="(name) => `Copie la base en mémoire « ${name} » dans un nouveau fichier.`"
+      :title="$t('navigator.backup.title')"
+      :describe="(name) => $t('navigator.backup.description', { name })"
       placeholder="D:\data\brouillon.db"
-      confirm-label="Enregistrer"
+      :confirm-label="$t('navigator.backup.confirm')"
       @confirm="(name, location) => emit('backup', name, location)"
     />
     <connection-new-file-dialog
       v-model:database="toImport"
-      title="Importer dans un fichier"
-      :describe="
-        (name) =>
-          `Télécharge la base distante « ${name} » dans un nouveau fichier, qui devient son emplacement.`
-      "
+      :title="$t('navigator.import.title')"
+      :describe="(name) => $t('navigator.import.description', { name })"
       :placeholder="importPlaceholder"
-      confirm-label="Importer"
+      :confirm-label="$t('navigator.import.confirm')"
       @confirm="importInto"
     />
     <connection-remove-dialog

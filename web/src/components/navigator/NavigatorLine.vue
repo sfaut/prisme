@@ -64,6 +64,7 @@ import {
   Zap,
 } from '@lucide/vue'
 import { type Component, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { FileFormat } from '@/api/generated/FileFormat'
 import { levelNames } from '@/api/namespaceLevels'
@@ -78,6 +79,8 @@ import UiButton from '@/components/ui/UiButton.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import type { MenuItem } from '@/components/ui/menuItem'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -121,10 +124,10 @@ const emit = defineEmits<{
 /**
  * Buttons of a "Tables" folder, one per order of its tables.
  */
-const TABLE_SORTS = [
-  { sort: 'name', icon: ArrowUpAZ, label: 'Trier par nom' },
-  { sort: 'rows', icon: ArrowDownWideNarrow, label: 'Trier par nombre de lignes' },
-] as const
+const tableSorts = computed(() => [
+  { sort: 'name' as const, icon: ArrowUpAZ, label: t('navigator.sort.name') },
+  { sort: 'rows' as const, icon: ArrowDownWideNarrow, label: t('navigator.sort.rows') },
+])
 
 /**
  * Tooltip of the disconnect button, by stage of the active editor's session.
@@ -134,19 +137,19 @@ const TABLE_SORTS = [
 function disconnectTip(session: SessionStatus | null): Tooltip {
   if (session === 'ready') {
     return {
-      title: 'Déconnecter',
-      description: 'Ferme la session de l’éditeur actif sur ce serveur',
+      title: t('navigator.disconnect.title'),
+      description: t('navigator.disconnect.ready'),
     }
   }
   if (session === 'running') {
     return {
-      title: 'Déconnecter',
-      description: 'Arrêtez d’abord les requêtes en cours sur cette connexion',
+      title: t('navigator.disconnect.title'),
+      description: t('navigator.disconnect.running'),
     }
   }
   return {
-    title: 'Déconnecter',
-    description: 'Aucune session ouverte sur cette source par l’éditeur actif',
+    title: t('navigator.disconnect.title'),
+    description: t('navigator.disconnect.none'),
   }
 }
 
@@ -166,7 +169,7 @@ const action = computed(() => {
     const session = props.session ?? null
     return {
       icon: Unplug,
-      label: 'Déconnecter',
+      label: t('navigator.disconnect.title'),
       tooltip: disconnectTip(session),
       disabled: session !== 'ready',
       event: 'disconnect' as const,
@@ -175,34 +178,40 @@ const action = computed(() => {
   if (props.node.role === 'database' && props.node.usable === true) {
     return {
       icon: DatabaseZap,
-      label: `Utiliser ${level.value.this}`,
+      label: t('navigator.use.title', { level: level.value.this }),
       tooltip: {
-        title: `Utiliser ${level.value.this}`,
-        description: `${level.value.current} de la session (USE)`,
+        title: t('navigator.use.title', { level: level.value.this }),
+        description: t('navigator.use.description', { level: level.value.current }),
       },
     }
   }
   if (props.node.table !== undefined) {
     return {
       icon: Rows3,
-      label: 'Afficher le contenu',
-      tooltip: { title: 'Afficher le contenu', description: 'Par une requête SELECT' },
+      label: t('navigator.content.title'),
+      tooltip: {
+        title: t('navigator.content.title'),
+        description: t('navigator.content.description'),
+      },
     }
   }
   if (props.node.file !== undefined && props.node.file.format !== 'database') {
     return {
       icon: Rows3,
-      label: 'Afficher le contenu',
-      tooltip: { title: 'Afficher le contenu', description: 'Par une requête SELECT' },
+      label: t('navigator.content.title'),
+      tooltip: {
+        title: t('navigator.content.title'),
+        description: t('navigator.content.description'),
+      },
     }
   }
   if (props.node.index !== undefined) {
     return {
       icon: PencilRuler,
-      label: 'Opérations sur l’index',
+      label: t('navigator.index.label'),
       tooltip: {
-        title: 'Écrire les opérations sur l’index',
-        description: 'ALTER TABLE, en commentaire',
+        title: t('navigator.index.title'),
+        description: t('navigator.index.description'),
       },
     }
   }
@@ -303,12 +312,12 @@ function nodeIcon(node: NavigatorNode, expanded: boolean): Component {
  */
 function iconLabel(node: NavigatorNode): string | undefined {
   if (node.receiving) {
-    return 'Chargement'
+    return t('navigator.icon.loading')
   }
   if (node.column?.primaryKey) {
-    return 'Clef primaire'
+    return t('navigator.icon.primary_key')
   }
-  return node.column?.foreignKey ? 'Clef étrangère' : undefined
+  return node.column?.foreignKey ? t('navigator.icon.foreign_key') : undefined
 }
 </script>
 
@@ -403,11 +412,11 @@ function iconLabel(node: NavigatorNode): string | undefined {
   <span
     v-if="node.tableSort"
     role="group"
-    aria-label="Trier les tables"
+    :aria-label="$t('navigator.sort.label')"
     class="flex shrink-0 items-center"
   >
     <ui-button
-      v-for="choice in TABLE_SORTS"
+      v-for="choice in tableSorts"
       :key="choice.sort"
       :icon="choice.icon"
       variant="ghost"
@@ -446,7 +455,7 @@ function iconLabel(node: NavigatorNode): string | undefined {
       :icon="EllipsisVertical"
       variant="ghost"
       small
-      aria-label="Actions"
+      :aria-label="$t('navigator.actions')"
       class="node-menu invisible group-hover:visible group-focus-visible:visible data-[state=open]:visible"
       @click.stop
       @keydown.stop
