@@ -25,7 +25,6 @@ import type { PivotShare } from '@/api/generated/PivotShare'
 import type { PivotTest } from '@/api/generated/PivotTest'
 import type { Cell } from '@/api/querySession/state'
 
-import { totalText } from './pivotLayout'
 import { NULL_TEXT, compareCells } from '@/components/result/resultGrid'
 import { type TransferExports, copyBlock, releaseBlock } from './pivotTransfer'
 
@@ -501,6 +500,10 @@ export type PivotRequestMessage =
       request: PivotRequest
       order: PivotOrder
       layout: PivotLayout
+      /**
+       * Length of the text of a total in the language of the page.
+       */
+      totalLength: number
       /**
        * Columns of values named by their values, whose position in the table the answer gives.
        */
@@ -1150,10 +1153,13 @@ export class PivotEngine {
    * Lengths of the texts of the columns of values of the last table laid out, asked once for each
    * table and each layout, its values counted as the grid writes them, NULL and the totals
    * included: the engine reads each group once per table, and each layout combines what it read.
+   *
+   * @param totalLength Length of the text of a total, which the page writes in its language: the
+   *     Worker has no texts of its own.
    */
-  textLengths(): PivotTextLengths {
+  textLengths(totalLength: number): PivotTextLengths {
     this.lengths ??= this.answer<PivotTextLengths>(
-      this.engine.text_lengths(NULL_TEXT.length, totalText().length),
+      this.engine.text_lengths(NULL_TEXT.length, totalLength),
     )
     return this.lengths
   }
@@ -1239,7 +1245,7 @@ export function answerMessage(
         const started = performance.now()
         const shape = state.engine.compute(message.request, message.order, message.layout)
         const positions = state.engine.columnsAt(message.targets)
-        const lengths = state.engine.textLengths()
+        const lengths = state.engine.textLengths(message.totalLength)
         state.table = message.id
         const durationMs = performance.now() - started
         const { area } = message

@@ -373,7 +373,7 @@ describe('PivotEngine', () => {
       filters: [],
     })
     // Columns NULL (NULL on Nord and on the total), 2026 and Total (600.0, 500.5, 1100.5).
-    expect(engine.textLengths()).toEqual({
+    expect(engine.textLengths(totalText().length)).toEqual({
       values: [NULL_TEXT.length, 6, 6],
       labels: [NULL_TEXT.length, 4, totalText().length],
     })
@@ -388,7 +388,7 @@ describe('PivotEngine', () => {
       LABEL_ORDER,
       { ...FIRST_LAYOUT, rows: { grandTotal: false, subtotals: [true] } },
     )
-    expect(engine.textLengths().values).toEqual([NULL_TEXT.length, 5, 5])
+    expect(engine.textLengths(totalText().length).values).toEqual([NULL_TEXT.length, 5, 5])
   })
 
   it('groups the dates of a level by their precision, in the order of time', async () => {
@@ -819,7 +819,15 @@ describe('answerMessage', () => {
     const order = LABEL_ORDER
     const layout = FIRST_LAYOUT
     const targets = [{ path: [], measure: 0 }]
-    const table = answerMessage(state, { type: 'compute', id: 2, request, order, layout, targets })
+    const table = answerMessage(state, {
+      type: 'compute',
+      id: 2,
+      request,
+      order,
+      layout,
+      totalLength: totalText().length,
+      targets,
+    })
     expect(table).toMatchObject({
       type: 'table',
       id: 2,
@@ -831,7 +839,16 @@ describe('answerMessage', () => {
     // The table comes with the window of the area drawn, bounded by the table.
     const area = { lines: [0, 50], columns: [0, 8] } as PivotArea
     expect(
-      answerMessage(state, { type: 'compute', id: 2, request, order, layout, targets, area }),
+      answerMessage(state, {
+        type: 'compute',
+        id: 2,
+        request,
+        order,
+        layout,
+        totalLength: totalText().length,
+        targets,
+        area,
+      }),
     ).toMatchObject({
       type: 'table',
       window: {
@@ -869,6 +886,7 @@ describe('answerMessage', () => {
         request: sumOfText,
         order,
         layout,
+        totalLength: totalText().length,
         targets: [],
       }),
     ).toEqual({
@@ -886,7 +904,15 @@ describe('answerMessage', () => {
         columns: [0, 1],
       }),
     ).toMatchObject({ type: 'window', id: 5 })
-    answerMessage(state, { type: 'compute', id: 6, request, order, layout, targets: [] })
+    answerMessage(state, {
+      type: 'compute',
+      id: 6,
+      request,
+      order,
+      layout,
+      totalLength: totalText().length,
+      targets: [],
+    })
     expect(
       answerMessage(state, {
         type: 'window',

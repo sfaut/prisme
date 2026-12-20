@@ -34,6 +34,7 @@ import {
   LABEL_ORDER,
   PivotError,
 } from './pivotEngine'
+import { totalText } from './pivotLayout'
 
 /**
  * Rows per block sent to the Worker.
@@ -389,6 +390,7 @@ export class PivotClient {
       request,
       order,
       layout,
+      totalLength: totalText().length,
       targets,
       ...(area === null ? {} : { area }),
     })
