@@ -40,7 +40,7 @@ Decided on 2026-12-20.
 
 - ✅ `SHA256SUMS` attached by the job `release` of the CI.
 - ⬜ Download as a stream into a temporary file of the data folder, with a progress reported like the exports; check of the digest.
-- ⬜ Detection of Docker and of a managed installation.
+- ✅ Detection of Docker and of a managed installation.
 - ⬜ Copy of the internal database and of the executable before the installation.
 - ⬜ Waiting for the end of the queries, transactions and exports; list and confirmation when the user installs.
 - ⬜ Replacement of the executable and restart with the same arguments.
