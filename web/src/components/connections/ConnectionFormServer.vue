@@ -30,6 +30,7 @@
 <script setup lang="ts">
 import { Eye, EyeOff } from '@lucide/vue'
 import { computed, nextTick, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { readConnectionUrl } from '@/api/connections'
 import { errorMessage } from '@/api/errorMessage'
@@ -52,36 +53,35 @@ import { type Message } from '@/api/messages'
  * TLS modes, from the weakest to the strictest, each with its label and what
  * it does.
  */
-const TLS_MODES: { value: TlsMode; label: string; description: string }[] = [
+const TLS_MODES = computed<{ value: TlsMode; label: string; description: string }[]>(() => [
   {
     value: 'disable',
-    label: 'Désactivé',
-    description: 'Les échanges passent en clair sur le réseau.',
+    label: t('connections.tls.disable.label'),
+    description: t('connections.tls.disable.description'),
   },
   {
     value: 'prefer',
-    label: 'Si le serveur l’offre',
-    description:
-      'Chiffré quand le serveur offre TLS, en clair sinon ; son certificat n’est pas vérifié.',
+    label: t('connections.tls.prefer.label'),
+    description: t('connections.tls.prefer.description'),
   },
   {
     value: 'require',
-    label: 'Exigé',
-    description: 'Toujours chiffré ; le certificat du serveur n’est pas vérifié.',
+    label: t('connections.tls.require.label'),
+    description: t('connections.tls.require.description'),
   },
   {
     value: 'verify_ca',
-    label: 'Autorité vérifiée',
-    description:
-      'Toujours chiffré ; le certificat du serveur doit être signé par une autorité de confiance.',
+    label: t('connections.tls.verify_ca.label'),
+    description: t('connections.tls.verify_ca.description'),
   },
   {
     value: 'verify_full',
-    label: 'Autorité et nom vérifiés',
-    description:
-      'Toujours chiffré ; le certificat du serveur doit être signé par une autorité de confiance et établi pour le nom de l’hôte.',
+    label: t('connections.tls.verify_full.label'),
+    description: t('connections.tls.verify_full.description'),
   },
-]
+])
+
+const { t } = useI18n()
 
 const props = defineProps<{
   /**
@@ -114,7 +114,7 @@ const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
 /**
  * The TLS mode chosen, with what it does.
  */
-const tlsMode = computed(() => TLS_MODES.find((mode) => mode.value === form.value.tls_mode))
+const tlsMode = computed(() => TLS_MODES.value.find((mode) => mode.value === form.value.tls_mode))
 
 /**
  * Does the mode check the certificate of the server, against the
@@ -151,7 +151,10 @@ async function readUrl(): Promise<void> {
     if (fields.engine !== form.value.engine) {
       urlNotice.value = {
         tone: 'error',
-        title: `URL d’un serveur ${ENGINE_TYPES[fields.engine].label} : cette connexion est de type ${ENGINE_TYPES[form.value.engine].label}.`,
+        title: t('connections.server.url_other_engine', {
+          url: ENGINE_TYPES[fields.engine].label,
+          connection: ENGINE_TYPES[form.value.engine].label,
+        }),
       }
       return
     }
@@ -167,8 +170,8 @@ async function readUrl(): Promise<void> {
       tone: 'info',
       title:
         fields.ignored.length === 0
-          ? 'Champs remplis depuis l’URL.'
-          : `Champs remplis depuis l’URL. Non repris : ${fields.ignored.join(', ')} ; le SQL à la connexion peut les poser.`,
+          ? t('connections.server.url_filled')
+          : t('connections.server.url_filled_ignored', { ignored: fields.ignored.join(', ') }),
     }
   } catch (failure) {
     urlNotice.value = { tone: 'error', title: errorMessage(failure) }
@@ -189,34 +192,34 @@ async function readPasted(): Promise<void> {
 const passwordDescription = computed(
   () =>
     ({
-      new: 'Chiffré dans la base de Prisme, jamais renvoyé au navigateur.',
-      saved: 'Laissé vide, il reste inchangé.',
-      copy: 'Laissé vide, il reprend celui de la connexion copiée.',
+      new: t('connections.server.password_new'),
+      saved: t('connections.server.password_saved'),
+      copy: t('connections.server.password_copy'),
     })[props.password],
 )
 </script>
 
 <template>
-  <ui-setting-list title="Général">
+  <ui-setting-list :title="$t('connections.section.general')">
     <ui-setting-row
-      label="Nom"
-      description="Nom de la source dans le navigateur et les éditeurs."
+      :label="$t('connections.field.name')"
+      :description="$t('connections.field.name_description')"
       :for="`${id}-name`"
     >
       <ui-input
         :id="`${id}-name`"
         v-model="form.name"
         :maxlength="LENGTHS.name"
-        placeholder="prod, local…"
+        :placeholder="$t('connections.server.name_placeholder')"
         class="w-60"
       />
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Accès">
+  <ui-setting-list :title="$t('connections.server.access')">
     <ui-setting-row
-      label="URL de connexion"
-      description="Collée ici, elle remplit les champs ci-dessous ; elle-même n’est pas gardée."
+      :label="$t('connections.server.url')"
+      :description="$t('connections.server.url_description')"
       :for="`${id}-url`"
       stacked
     >
@@ -240,10 +243,18 @@ const passwordDescription = computed(
         />
       </div>
     </ui-setting-row>
-    <ui-setting-row label="Hôte" description="Nom ou adresse du serveur." :for="`${id}-host`">
+    <ui-setting-row
+      :label="$t('connections.server.host')"
+      :description="$t('connections.server.host_description')"
+      :for="`${id}-host`"
+    >
       <ui-input :id="`${id}-host`" v-model="form.host" :maxlength="LENGTHS.host" class="w-60" />
     </ui-setting-row>
-    <ui-setting-row label="Port" description="De 1 à 65 535." :for="`${id}-port`">
+    <ui-setting-row
+      :label="$t('connections.server.port')"
+      :description="$t('connections.server.port_description')"
+      :for="`${id}-port`"
+    >
       <ui-input
         :id="`${id}-port`"
         v-model="form.port"
@@ -255,8 +266,8 @@ const passwordDescription = computed(
       />
     </ui-setting-row>
     <ui-setting-row
-      label="Compte"
-      description="Un compte en lecture seule protège des écritures."
+      :label="$t('connections.server.account')"
+      :description="$t('connections.server.account_description')"
       :for="`${id}-username`"
     >
       <ui-input
@@ -266,13 +277,17 @@ const passwordDescription = computed(
         class="w-60"
       />
     </ui-setting-row>
-    <ui-setting-row label="Mot de passe" :description="passwordDescription" :for="`${id}-password`">
+    <ui-setting-row
+      :label="$t('connections.server.password')"
+      :description="passwordDescription"
+      :for="`${id}-password`"
+    >
       <ui-input
         :id="`${id}-password`"
         v-model="form.password"
         :type="showPassword ? 'text' : 'password'"
         autocomplete="new-password"
-        :placeholder="password === 'new' ? '' : 'inchangé'"
+        :placeholder="password === 'new' ? '' : $t('connections.server.unchanged')"
         class="w-60"
       >
         <template #trailing>
@@ -280,24 +295,32 @@ const passwordDescription = computed(
             :icon="showPassword ? EyeOff : Eye"
             variant="ghost"
             small
-            :aria-label="showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'"
+            :aria-label="
+              showPassword
+                ? $t('connections.server.hide_password')
+                : $t('connections.server.show_password')
+            "
             @click="showPassword = !showPassword"
           />
         </template>
       </ui-input>
     </ui-setting-row>
-    <ui-setting-row label="Base" description="Base ouverte par défaut." :for="`${id}-database`">
+    <ui-setting-row
+      :label="$t('connections.server.database')"
+      :description="$t('connections.server.database_description')"
+      :for="`${id}-database`"
+    >
       <ui-input
         :id="`${id}-database`"
         v-model="form.database_name"
         :maxlength="LENGTHS.databaseName"
-        placeholder="facultatif"
+        :placeholder="$t('connections.server.optional')"
         class="w-60"
       />
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Chiffrement">
+  <ui-setting-list :title="$t('connections.server.encryption')">
     <ui-setting-row label="TLS" :description="tlsMode?.description" :for="`${id}-tls`">
       <ui-select
         :id="`${id}-tls`"
@@ -309,8 +332,8 @@ const passwordDescription = computed(
     </ui-setting-row>
     <ui-setting-row
       v-if="verifies"
-      label="Certificat d’autorité"
-      description="Certificats PEM des autorités de confiance, celle d’un serveur interne par exemple ; laissé vide, les autorités publiques connues de Prisme."
+      :label="$t('connections.server.authority')"
+      :description="$t('connections.server.authority_description')"
       :for="`${id}-authority`"
       stacked
     >
@@ -326,9 +349,9 @@ const passwordDescription = computed(
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Session">
+  <ui-setting-list :title="$t('connections.section.session')">
     <ui-setting-row
-      label="À la connexion"
+      :label="$t('connections.field.on_connect')"
       :description="texts.initDescription"
       :for="`${id}-init`"
       stacked
@@ -343,8 +366,8 @@ const passwordDescription = computed(
       />
     </ui-setting-row>
     <ui-setting-row
-      label="Session gardée"
-      description="La session (connexion, transactions, requêtes en cours) reste ouverte ce temps après la fermeture de la page, qui s’y raccroche à son retour ; 0 la ferme aussitôt."
+      :label="$t('connections.field.kept_session')"
+      :description="$t('connections.server.kept_session_description')"
       :for="`${id}-timeout`"
     >
       <ui-input
@@ -356,13 +379,13 @@ const passwordDescription = computed(
         required
         class="w-27"
       />
-      <span class="text-fg-secondary">min</span>
+      <span class="text-fg-secondary">{{ $t('connections.field.minutes') }}</span>
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Navigateur">
+  <ui-setting-list :title="$t('connections.section.navigator')">
     <ui-setting-row
-      label="Afficher les bases système"
+      :label="$t('connections.server.show_system')"
       :description="texts.systemNamespaces"
       :for="`${id}-system`"
     >

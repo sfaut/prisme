@@ -49,6 +49,7 @@ import {
 } from '@lucide/vue'
 import { RadioGroupItem, RadioGroupRoot } from 'reka-ui'
 import { type Component, computed, onMounted, ref, useId } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { fetchEngines } from '@/api/engines'
 import { filesRulesOf } from '@/api/filesRules'
@@ -76,6 +77,8 @@ import UiTextarea from '@/components/ui/UiTextarea.vue'
 /**
  * Input, changed in place.
  */
+const { t } = useI18n()
+
 const form = defineModel<ConnectionForm>('form', { required: true })
 
 const props = withDefaults(
@@ -108,49 +111,58 @@ const id = useId()
 /**
  * Origins of a database, in the order offered, with what each one means.
  */
-const ORIGINS: {
-  value: DatabaseOrigin
-  label: string
-  short: string
-  description: string
-  icon: Component
-}[] = [
+const ORIGINS = computed<
+  {
+    value: DatabaseOrigin
+    label: string
+    short: string
+    description: string
+    icon: Component
+  }[]
+>(() => [
   {
     value: 'existing',
-    label: 'Fichier existant',
-    short: 'Existant',
-    description: 'Ouvert tel quel ; une adresse https est copiée et lue seulement.',
+    label: t('connections.files.existing.label'),
+    short: t('connections.files.existing.short'),
+    description: t('connections.files.existing.description'),
     icon: FileCheck,
   },
   {
     value: 'new',
-    label: 'Nouveau fichier',
-    short: 'À créer',
-    description: 'Créé vide à l’enregistrement ; refusé s’il existe déjà.',
+    label: t('connections.files.new.label'),
+    short: t('connections.files.new.short'),
+    description: t('connections.files.new.description'),
     icon: FilePlus,
   },
   {
     value: 'memory',
-    label: 'En mémoire',
-    short: 'En mémoire',
-    description: 'Vide à chaque session, perdue à sa fermeture.',
+    label: t('connections.files.memory.label'),
+    short: t('connections.files.memory.short'),
+    description: t('connections.files.memory.description'),
     icon: MemoryStick,
   },
-]
+])
 
 /**
  * Origins offered for an attached database, under their short label: the
  * row of the database leaves the room to its location.
  */
-const ATTACHED_ORIGINS = ORIGINS.map(({ value, short, icon }) => ({ value, label: short, icon }))
+const ATTACHED_ORIGINS = computed(() =>
+  ORIGINS.value.map(({ value, short, icon }) => ({ value, label: short, icon })),
+)
 
 /**
  * Description of the location of a database, by its origin.
  */
-const LOCATION_DESCRIPTIONS: Record<Exclude<DatabaseOrigin, 'memory'>, string> = {
-  existing: 'Chemin absolu sur la machine du serveur de Prisme, ou adresse https.',
-  new: 'Chemin absolu du fichier à créer, sur la machine du serveur de Prisme.',
+const LOCATION_DESCRIPTIONS: Record<Exclude<DatabaseOrigin, 'memory'>, () => string> = {
+  existing: () => t('connections.files.location_existing'),
+  new: () => t('connections.files.location_new'),
 }
+
+/**
+ * Example of the name of an attached database, written before the name of its tables.
+ */
+const ATTACHED_EXAMPLE = 'archive.clients'
 
 /**
  * Engines of Prisme, `null` until read: the field of the queries run on
@@ -200,7 +212,7 @@ const initDescription = computed(() => {
   const base = texts.value.initDescription
   return settings.length === 0
     ? base
-    : `${base} Seuls ceux-ci sont permis : ${settings.join(', ')}.`
+    : t('connections.files.init_allowed', { base, settings: settings.join(', ') })
 })
 
 /**
@@ -265,10 +277,10 @@ function schemeOfInput(database: DatabaseInput): string | null {
 function removedText(database: DatabaseInput): string {
   const scheme = schemeOfInput(database)
   return scheme === 'memory'
-    ? 'Retirée à l’enregistrement, avec son contenu en mémoire.'
+    ? t('connections.files.removed_memory')
     : scheme === 'file'
-      ? 'Retirée à l’enregistrement ; le fichier reste sur le disque.'
-      : 'Retirée à l’enregistrement.'
+      ? t('connections.files.removed_file')
+      : t('connections.files.removed')
 }
 
 /**
@@ -308,28 +320,32 @@ function restore(index: number): void {
 </script>
 
 <template>
-  <ui-setting-list title="Général">
+  <ui-setting-list :title="$t('connections.section.general')">
     <ui-setting-row
-      label="Nom"
-      description="Nom de la source dans le navigateur et les éditeurs."
+      :label="$t('connections.field.name')"
+      :description="$t('connections.field.name_description')"
       :for="`${id}-name`"
     >
       <ui-input
         :id="`${id}-name`"
         v-model="form.name"
         :maxlength="LENGTHS.name"
-        placeholder="ventes, inventaire…"
+        :placeholder="$t('connections.files.name_placeholder')"
         class="w-60"
       />
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Base principale">
-    <ui-setting-row label="Origine" description="Où se crée une table écrite sans schéma." stacked>
+  <ui-setting-list :title="$t('connections.files.main')">
+    <ui-setting-row
+      :label="$t('connections.files.origin')"
+      :description="$t('connections.files.origin_description')"
+      stacked
+    >
       <radio-group-root
         v-model="main.origin"
         orientation="horizontal"
-        aria-label="Origine de la base principale"
+        :aria-label="$t('connections.files.origin_main')"
         class="grid grid-cols-3 gap-3"
       >
         <radio-group-item
@@ -348,8 +364,8 @@ function restore(index: number): void {
     </ui-setting-row>
     <ui-setting-row
       v-if="main.origin !== 'memory'"
-      label="Emplacement"
-      :description="LOCATION_DESCRIPTIONS[main.origin]"
+      :label="$t('connections.files.location')"
+      :description="LOCATION_DESCRIPTIONS[main.origin]()"
       :for="`${id}-main`"
       stacked
     >
@@ -369,7 +385,7 @@ function restore(index: number): void {
         <ui-button
           v-if="props.importable.includes(0)"
           :icon="HardDriveDownload"
-          label="Importer…"
+          :label="$t('connections.files.import')"
           small
           :loading="props.importing === 0"
           :disabled="props.importing !== null"
@@ -380,10 +396,9 @@ function restore(index: number): void {
   </ui-setting-list>
 
   <div class="flex flex-col gap-3">
-    <ui-setting-list title="Bases attachées">
+    <ui-setting-list :title="$t('connections.files.attached')">
       <p v-if="attached.length === 0" class="px-4 py-3 text-sm text-fg-secondary">
-        Aucune. Une base attachée se lit sous son schéma, comme
-        <code class="font-mono">archive.clients</code>.
+        {{ $t('connections.files.attached_none', { example: ATTACHED_EXAMPLE }) }}
       </p>
       <template v-for="(database, index) in attached" :key="index">
         <div v-if="database.removed" class="flex items-center gap-3 px-4 py-3">
@@ -405,7 +420,7 @@ function restore(index: number): void {
           </div>
           <ui-button
             :icon="Undo2"
-            label="Rétablir"
+            :label="$t('connections.files.restore')"
             small
             :disabled="!roomFor(kept)"
             @click="restore(index)"
@@ -415,29 +430,33 @@ function restore(index: number): void {
           <ui-input
             v-model="database.alias"
             :maxlength="LENGTHS.alias"
-            placeholder="schéma"
+            :placeholder="$t('connections.files.schema')"
             spellcheck="false"
-            :aria-label="`Schéma de la base attachée ${index + 1}`"
+            :aria-label="$t('connections.files.schema_of', { position: index + 1 })"
             class="w-36"
           />
           <ui-select
             v-model="database.origin"
             :items="ATTACHED_ORIGINS"
-            :label="`Origine de la base attachée ${index + 1}`"
+            :label="$t('connections.files.origin_of', { position: index + 1 })"
             class="w-48"
           />
           <ui-input
             v-if="database.origin !== 'memory'"
             v-model="database.location"
             :maxlength="LENGTHS.location"
-            :placeholder="database.origin === 'new' ? 'fichier à créer' : 'chemin ou adresse https'"
+            :placeholder="
+              database.origin === 'new'
+                ? $t('connections.files.file_to_create')
+                : $t('connections.files.path_or_url')
+            "
             spellcheck="false"
-            :aria-label="`Emplacement de la base attachée ${index + 1}`"
+            :aria-label="$t('connections.files.location_of', { position: index + 1 })"
             class="min-w-0 flex-1"
           />
           <span v-else class="flex min-w-0 flex-1 items-center gap-2 text-sm text-fg-secondary">
             <connection-scheme-badge scheme="memory" />
-            <span class="text-trim">vide à chaque session</span>
+            <span class="text-trim">{{ $t('connections.files.empty_each_session') }}</span>
           </span>
           <connection-scheme-badge
             v-if="database.origin !== 'memory' && schemeOf(database.location)"
@@ -446,7 +465,7 @@ function restore(index: number): void {
           <ui-button
             v-if="props.importable.includes(index + 1)"
             :icon="HardDriveDownload"
-            label="Importer…"
+            :label="$t('connections.files.import')"
             small
             :loading="props.importing === index + 1"
             :disabled="props.importing !== null"
@@ -455,7 +474,9 @@ function restore(index: number): void {
           <ui-button
             :icon="Trash2"
             variant="ghost"
-            :aria-label="`Retirer la base attachée ${database.alias || index + 1}`"
+            :aria-label="
+              $t('connections.files.remove_attached', { name: database.alias || index + 1 })
+            "
             @click="remove(index)"
           />
         </div>
@@ -464,22 +485,24 @@ function restore(index: number): void {
     <div class="flex items-center gap-3">
       <ui-button
         :icon="Plus"
-        label="Attacher une base"
+        :label="$t('connections.files.attach')"
         :disabled="!roomFor(kept)"
         @click="attach"
       />
       <span class="text-sm text-fg-secondary">
-        Chacune s’attache à chaque session<template v-if="attachedMax !== null">
-          ; {{ attachedMax }} au plus</template
-        >.
+        {{
+          attachedMax === null
+            ? $t('connections.files.attach_note')
+            : $t('connections.files.attach_note_max', { max: attachedMax })
+        }}
       </span>
     </div>
   </div>
 
   <div v-if="texts.filesAccess" class="flex flex-col gap-3">
-    <ui-setting-list title="Accès aux fichiers">
+    <ui-setting-list :title="$t('connections.files.access')">
       <ui-setting-row
-        label="Dossiers autorisés"
+        :label="$t('connections.files.allowed')"
         :description="texts.filesAccess"
         :for="`${id}-allowed`"
       >
@@ -487,7 +510,7 @@ function restore(index: number): void {
       </ui-setting-row>
       <template v-if="form.allowed_folders_only">
         <p v-if="form.allowed_folders.length === 0" class="px-4 py-3 text-sm text-fg-secondary">
-          Aucun dossier : les requêtes n’atteignent que les bases de la connexion.
+          {{ $t('connections.files.no_folder') }}
         </p>
         <div
           v-for="(folder, index) in form.allowed_folders"
@@ -497,36 +520,40 @@ function restore(index: number): void {
           <ui-input
             :model-value="folder"
             :maxlength="LENGTHS.folder"
-            placeholder="D:\data\imports"
+            :placeholder="$t('connections.files.folder_placeholder')"
             spellcheck="false"
-            :aria-label="`Dossier autorisé ${index + 1}`"
+            :aria-label="$t('connections.files.folder_of', { position: index + 1 })"
             class="min-w-0 flex-1"
             @update:model-value="(value) => setFolder(index, value)"
           />
           <ui-button
             :icon="Trash2"
             variant="ghost"
-            :aria-label="`Retirer le dossier autorisé ${index + 1}`"
+            :aria-label="$t('connections.files.remove_folder', { position: index + 1 })"
             @click="removeFolder(index)"
           />
         </div>
       </template>
       <p v-else class="flex items-center gap-3 px-4 py-3 text-sm text-fg-secondary">
         <triangle-alert class="size-5 shrink-0 text-warning" aria-hidden="true" />
-        Les requêtes atteignent tout fichier que le serveur de Prisme peut lire.
+        {{ $t('connections.files.any_file') }}
       </p>
     </ui-setting-list>
     <div v-if="form.allowed_folders_only" class="flex items-center gap-3">
-      <ui-button :icon="FolderPlus" label="Ajouter un dossier" @click="addFolder" />
+      <ui-button
+        :icon="FolderPlus"
+        :label="$t('connections.files.add_folder')"
+        @click="addFolder"
+      />
       <span class="text-sm text-fg-secondary">
-        Chemin absolu sur la machine du serveur de Prisme, sous-dossiers compris.
+        {{ $t('connections.files.folder_hint') }}
       </span>
     </div>
   </div>
 
-  <ui-setting-list title="Session">
+  <ui-setting-list :title="$t('connections.section.session')">
     <ui-setting-row
-      label="À la connexion"
+      :label="$t('connections.field.on_connect')"
       :description="initDescription"
       :for="`${id}-init`"
       stacked
@@ -541,8 +568,8 @@ function restore(index: number): void {
       />
     </ui-setting-row>
     <ui-setting-row
-      label="Session gardée"
-      description="La session (connexion, transactions, requêtes en cours, bases en mémoire) reste ouverte ce temps après la fermeture de la page, qui s’y raccroche à son retour ; 0 la ferme aussitôt."
+      :label="$t('connections.field.kept_session')"
+      :description="$t('connections.files.kept_session_description')"
       :for="`${id}-timeout`"
     >
       <ui-input
@@ -554,11 +581,11 @@ function restore(index: number): void {
         required
         class="w-27"
       />
-      <span class="text-fg-secondary">min</span>
+      <span class="text-fg-secondary">{{ $t('connections.field.minutes') }}</span>
     </ui-setting-row>
     <ui-setting-row
       v-if="rules?.statistics && texts.statistics"
-      label="Mettre à jour les statistiques"
+      :label="$t('connections.files.statistics')"
       :description="texts.statistics"
       :for="`${id}-optimize`"
     >
@@ -566,9 +593,9 @@ function restore(index: number): void {
     </ui-setting-row>
   </ui-setting-list>
 
-  <ui-setting-list title="Navigateur">
+  <ui-setting-list :title="$t('connections.section.navigator')">
     <ui-setting-row
-      label="Afficher le schéma système"
+      :label="$t('connections.files.show_system')"
       :description="texts.systemNamespaces"
       :for="`${id}-system`"
     >

@@ -21,6 +21,10 @@ import type { Component } from 'vue'
 
 import type { Engine } from '@/api/generated/Engine'
 
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
+
 /**
  * Key of a kind of source.
  */
@@ -135,13 +139,16 @@ export interface SourceFamily {
  * Texts of the connection form of MySQL and MariaDB.
  */
 const MYSQL_TEXTS: ConnectionTexts = {
-  initDescription:
-    'Réglages de la session exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+  get initDescription() {
+    return t('connections.source.init_session')
+  },
   initPlaceholder: "SET NAMES utf8mb4;\nSET SESSION sql_mode = 'ANSI_QUOTES';",
   systemNamespaces: 'information_schema, mysql, performance_schema, sys.',
   statistics: null,
   locationPlaceholder: null,
-  urlPlaceholder: 'mysql://compte@hôte/base?ssl-mode=REQUIRED',
+  get urlPlaceholder() {
+    return t('connections.source.mysql.url_placeholder')
+  },
   filesAccess: null,
 }
 
@@ -152,7 +159,9 @@ const MYSQL_TEXTS: ConnectionTexts = {
 export const MYSQL: ReadySourceType = {
   key: 'mysql',
   label: 'MySQL / MariaDB',
-  description: 'Serveur MySQL ou MariaDB ; la variante se détecte à la connexion.',
+  get description() {
+    return t('connections.source.mysql.description')
+  },
   icon: Server,
   ready: true,
   engine: 'mysql',
@@ -166,18 +175,23 @@ export const MYSQL: ReadySourceType = {
 export const POSTGRESQL: ReadySourceType = {
   key: 'postgresql',
   label: 'PostgreSQL',
-  description: 'Serveur PostgreSQL.',
+  get description() {
+    return t('connections.source.postgresql.description')
+  },
   icon: Server,
   ready: true,
   engine: 'postgresql',
   connection: {
-    initDescription:
-      'Réglages de la session exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    get initDescription() {
+      return t('connections.source.init_session')
+    },
     initPlaceholder: "SET statement_timeout = '5min';",
     systemNamespaces: 'information_schema, pg_catalog, pg_toast.',
     statistics: null,
     locationPlaceholder: null,
-    urlPlaceholder: 'postgresql://compte@hôte/base?sslmode=require',
+    get urlPlaceholder() {
+      return t('connections.source.postgresql.url_placeholder')
+    },
     filesAccess: null,
   },
 }
@@ -189,21 +203,30 @@ export const POSTGRESQL: ReadySourceType = {
 export const SQLITE: ReadySourceType = {
   key: 'sqlite',
   label: 'SQLite',
-  description:
-    'Bases dans des fichiers .sqlite ou .db, lus par le serveur de Prisme, ou en mémoire.',
+  get description() {
+    return t('connections.source.sqlite.description')
+  },
   icon: HardDrive,
   ready: true,
   engine: 'sqlite',
   connection: {
-    initDescription: 'Pragmas exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    get initDescription() {
+      return t('connections.source.sqlite.init')
+    },
     initPlaceholder: 'PRAGMA foreign_keys = ON;',
-    systemNamespaces: 'temp : les tables temporaires de la session.',
-    statistics:
-      'À l’ouverture de chaque session, Prisme lance PRAGMA optimize sur les fichiers : les tables qui en ont besoin sont analysées (ANALYZE), et le navigateur affiche leur nombre de lignes. Seules les statistiques sont écrites, même en session en lecture seule ; ni les bases en mémoire, ni les copies des bases distantes.',
-    locationPlaceholder: 'D:\\data\\ventes.db',
+    get systemNamespaces() {
+      return t('connections.source.sqlite.system')
+    },
+    get statistics() {
+      return t('connections.source.sqlite.statistics')
+    },
+    get locationPlaceholder() {
+      return t('connections.source.sqlite.location_placeholder')
+    },
     urlPlaceholder: null,
-    filesAccess:
-      'Les tables CSV (CREATE VIRTUAL TABLE … USING csv) et les ATTACH, écrits en SQL ou demandés au navigateur, n’atteignent que les fichiers de ces dossiers et les bases de la connexion.',
+    get filesAccess() {
+      return t('connections.source.sqlite.files_access')
+    },
   },
 }
 
@@ -214,21 +237,28 @@ export const SQLITE: ReadySourceType = {
 export const DUCKDB: ReadySourceType = {
   key: 'duckdb',
   label: 'DuckDB',
-  description:
-    'Bases dans des fichiers .duckdb, lus par le serveur de Prisme, ou en mémoire ; lit aussi CSV, Parquet et JSON.',
+  get description() {
+    return t('connections.source.duckdb.description')
+  },
   icon: HardDrive,
   ready: true,
   engine: 'duckdb',
   connection: {
-    initDescription: 'Réglages exécutés à l’ouverture de chaque connexion, séparés par des « ; ».',
+    get initDescription() {
+      return t('connections.source.duckdb.init')
+    },
     initPlaceholder: 'SET threads = 4;',
-    systemNamespaces:
-      'system, temp : les catalogues du moteur ; information_schema, pg_catalog : les schémas du système.',
+    get systemNamespaces() {
+      return t('connections.source.duckdb.system')
+    },
     statistics: null,
-    locationPlaceholder: 'D:\\data\\ventes.duckdb',
+    get locationPlaceholder() {
+      return t('connections.source.duckdb.location_placeholder')
+    },
     urlPlaceholder: null,
-    filesAccess:
-      'Les lectures et écritures de fichiers (read_csv, read_parquet, COPY … TO, ATTACH…) n’atteignent que les fichiers de ces dossiers et les bases de la connexion. DuckDB fige ce réglage à son ouverture : un changement ferme les sessions de la connexion.',
+    get filesAccess() {
+      return t('connections.source.duckdb.files_access')
+    },
   },
 }
 
@@ -248,8 +278,12 @@ export const ENGINE_TYPES: Record<Engine, ReadySourceType> = {
 export const SOURCE_FAMILIES: SourceFamily[] = [
   {
     key: 'server',
-    title: 'Serveurs',
-    heading: 'Serveurs de bases de données',
+    get title() {
+      return t('connections.family.servers.title')
+    },
+    get heading() {
+      return t('connections.family.servers.heading')
+    },
     ready: true,
     types: [
       MYSQL,
@@ -257,7 +291,9 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
       {
         key: 'clickhouse',
         label: 'ClickHouse',
-        description: 'Serveur ClickHouse, base en colonnes.',
+        get description() {
+          return t('connections.source.clickhouse.description')
+        },
         icon: ChartNoAxesColumn,
         ready: false,
       },
@@ -265,8 +301,12 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
   },
   {
     key: 'file',
-    title: 'Fichiers',
-    heading: 'Fichiers',
+    get title() {
+      return t('connections.family.files.title')
+    },
+    get heading() {
+      return t('connections.family.files.heading')
+    },
     ready: true,
     types: [
       SQLITE,
@@ -274,28 +314,36 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
       {
         key: 'csv',
         label: 'CSV',
-        description: 'Texte délimité, lu entièrement comme texte.',
+        get description() {
+          return t('connections.source.csv.description')
+        },
         icon: FileSpreadsheet,
         ready: false,
       },
       {
         key: 'excel',
         label: 'Excel',
-        description: 'Classeur .xlsx ; une table par feuille.',
+        get description() {
+          return t('connections.source.excel.description')
+        },
         icon: Sheet,
         ready: false,
       },
       {
         key: 'json',
         label: 'JSON',
-        description: 'Tableau d’objets, ou JSON Lines.',
+        get description() {
+          return t('connections.source.json.description')
+        },
         icon: Braces,
         ready: false,
       },
       {
         key: 'parquet',
         label: 'Parquet',
-        description: 'Fichier en colonnes.',
+        get description() {
+          return t('connections.source.parquet.description')
+        },
         icon: Layers,
         ready: false,
       },

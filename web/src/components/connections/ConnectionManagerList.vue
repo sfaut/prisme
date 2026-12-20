@@ -114,16 +114,16 @@ function lineClasses(active: boolean): string {
 <template>
   <nav
     class="flex w-70 shrink-0 flex-col gap-3 overflow-y-auto border-e border-line bg-surface-sunken p-3"
-    aria-label="Connexions enregistrées"
+    :aria-label="$t('connections.list.label')"
   >
     <ui-input
       v-model="query"
       :icon="Search"
       type="search"
-      placeholder="Filtrer"
-      aria-label="Filtrer les connexions"
+      :placeholder="$t('connections.list.filter')"
+      :aria-label="$t('connections.list.filter_label')"
     />
-    <ui-button :icon="Plus" label="Nouvelle connexion" @click="emit('create')" />
+    <ui-button :icon="Plus" :label="$t('connections.list.new')" @click="emit('create')" />
 
     <button
       v-if="creation"
@@ -140,10 +140,10 @@ function lineClasses(active: boolean): string {
       />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate font-medium italic">{{
-          creation.form.name || 'Nouvelle connexion'
+          creation.form.name || $t('connections.list.new')
         }}</span>
         <span class="truncate text-xs text-warning">
-          création en cours, étape {{ creation.step }} sur 3
+          {{ $t('connections.list.creating', { step: creation.step }) }}
         </span>
       </span>
       <span class="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
@@ -177,7 +177,7 @@ function lineClasses(active: boolean): string {
         >
           <chevron-right class="size-4" aria-hidden="true" />
           <span class="text-trim">{{ family.title }}</span>
-          <ui-badge tone="neutral" class="text-xs">à venir</ui-badge>
+          <ui-badge tone="neutral" class="text-xs">{{ $t('connections.soon') }}</ui-badge>
         </span>
       </div>
 
@@ -198,9 +198,9 @@ function lineClasses(active: boolean): string {
             aria-hidden="true"
           />
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="truncate font-medium">{{ entry.name || '(sans nom)' }}</span>
+            <span class="truncate font-medium">{{ entry.name || $t('connections.unnamed') }}</span>
             <span v-if="entry.changed" class="truncate text-xs text-warning">
-              modifiée, non enregistrée
+              {{ $t('connections.list.changed') }}
             </span>
             <span v-else-if="entry.files" class="flex min-w-0 items-center gap-1">
               <connection-scheme-badge :scheme="entry.files.scheme" />
@@ -232,7 +232,7 @@ function lineClasses(active: boolean): string {
           v-if="ofFamily(family, shown).length === 0 && query.trim() !== ''"
           class="p-3 text-sm text-fg-secondary"
         >
-          Aucune connexion ne correspond.
+          {{ $t('connections.list.none_match') }}
         </p>
       </div>
     </section>

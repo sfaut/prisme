@@ -3,6 +3,7 @@
  * pane shows, a line of its list, and the creation in progress (wizard).
  */
 
+import { i18n } from '@/i18n'
 import type { Engine } from '@/api/generated/Engine'
 import type { Scheme } from '@/api/generated/Scheme'
 
@@ -54,7 +55,14 @@ export interface ListEntry {
  * Steps of a creation: the kind of source, its settings, then the result of
  * their test, before saving.
  */
-export const CREATION_STEPS = ['Type', 'Réglages', 'Vérification'] as const
+export function creationSteps(): string[] {
+  const t = i18n.global.t
+  return [
+    t('connections.steps.type'),
+    t('connections.steps.settings'),
+    t('connections.steps.check'),
+  ]
+}
 
 /**
  * Number of a step of a creation, from 1.

@@ -15,6 +15,9 @@ import type { Tone } from '@/components/ui/tones'
 import { formatBytes } from '@/utils/format'
 
 import type { DatabaseInput } from './connectionForm'
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
 
 /**
  * Fix offered for a database: create its file at saving, open the file
@@ -67,7 +70,7 @@ export function reviewText(inputs: DatabaseInput[], states: DatabaseState[]): st
   if (count === 0) {
     return null
   }
-  return count === 1 ? '1 base à revoir, ci-dessous.' : `${count} bases à revoir, ci-dessous.`
+  return t('connections.check.review', { count }, count)
 }
 
 /**
@@ -82,42 +85,41 @@ export function checkOf(
   main: boolean,
   state: DatabaseState | undefined,
 ): DatabaseCheck {
-  const without = main
-    ? 'Sans elle, aucune session ne s’ouvre.'
-    : 'Les sessions s’ouvriront sans elle.'
+  const without = main ? t('connections.check.without_main') : t('connections.check.without_other')
   const removable: DatabaseFix[] = main ? [] : ['remove']
   if (state === undefined) {
-    return { tone: 'info', text: 'Non testée.', fixes: [] }
+    return { tone: 'info', text: t('connections.check.untested'), fixes: [] }
   }
   if (state.status === 'open') {
     if (input.origin === 'memory') {
-      return { tone: 'info', text: 'En mémoire : vide à chaque session.', fixes: [] }
+      return { tone: 'info', text: t('connections.check.memory'), fixes: [] }
     }
     if (input.origin === 'new') {
       return {
         tone: 'error',
-        text: 'Le fichier existe déjà : l’enregistrement sera refusé.',
+        text: t('connections.check.exists'),
         fixes: ['open', ...removable],
       }
     }
     // DuckDB has no journal mode: it always writes a WAL.
-    const journal = state.journal_mode === '' ? '' : `, journal ${state.journal_mode}`
-    const read_only = state.read_only ? ', en lecture seule' : ''
+    const journal =
+      state.journal_mode === '' ? '' : t('connections.check.journal', { mode: state.journal_mode })
+    const read_only = state.read_only ? t('connections.check.read_only') : ''
     return {
       tone: 'success',
-      text: `Ouverte : ${formatBytes(state.bytes)}${journal}${read_only}.`,
+      text: t('connections.check.opened', { size: formatBytes(state.bytes), journal, read_only }),
       fixes: [],
     }
   }
   const { failure } = state
   if (failure.reason === 'file_not_found') {
     if (input.origin === 'new') {
-      return { tone: 'info', text: 'Créée vide à l’enregistrement.', fixes: [] }
+      return { tone: 'info', text: t('connections.check.created'), fixes: [] }
     }
     const creatable: DatabaseFix[] = state.location.scheme === 'file' ? ['create'] : []
     return {
       tone: main ? 'error' : 'warning',
-      text: `Introuvable. ${without}`,
+      text: t('connections.check.not_found', { without }),
       fixes: [...creatable, ...removable],
     }
   }

@@ -46,6 +46,7 @@
 <script setup lang="ts">
 import { ArrowLeft, ArrowRight } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import { probeConnection, probeMessage, probeSettings } from '@/api/connections'
 import { serverRules } from '@/api/engines'
@@ -104,6 +105,8 @@ const TYPE_ENGINES = new Map(Object.values(ENGINE_TYPES).map((type) => [type.key
 /**
  * Is the window open?
  */
+const { t } = useI18n()
+
 const open = computed({
   get: () => connections.manager.open,
   set: (isOpen) => {
@@ -289,9 +292,7 @@ async function importInto(alias: string, path: string): Promise<void> {
     }
     probed.value = {
       tone: 'success',
-      title: plain(
-        `Base « ${alias} » importée dans ${path} : elle se lit et s’écrit désormais dans ce fichier.`,
-      ),
+      title: plain(t('connections.manager.imported', { alias, path })),
     }
   } catch (failure) {
     error.value = errorMessage(failure)
@@ -348,13 +349,12 @@ const othersChanged = computed(
  */
 const draftsText = computed(() => {
   const others = othersChanged.value
-  const s = others > 1 ? 's' : ''
   if (shownChanged.value) {
     return others > 0
-      ? `Modifications non enregistrées · ${others} autre${s} connexion${s} modifiée${s}`
-      : 'Modifications non enregistrées'
+      ? t('connections.manager.unsaved_and_others', { count: others }, others)
+      : t('connections.manager.unsaved')
   }
-  return others > 0 ? `${others} connexion${s} modifiée${s}, non enregistrée${s}` : ''
+  return others > 0 ? t('connections.manager.others_unsaved', { count: others }, others) : ''
 })
 
 /**
@@ -376,16 +376,19 @@ const stepHeading = computed(() => {
   const type = TYPES.get(step.type)!
   return [
     {
-      title: 'Quel type de source ?',
-      subtitle: 'Un serveur de bases de données, ou un fichier lu par le serveur de Prisme.',
+      title: t('connections.manager.step_type'),
+      subtitle: t('connections.manager.step_type_description'),
     },
-    { title: `Réglages · ${type.label}`, subtitle: type.description },
     {
-      title: 'Vérification',
+      title: t('connections.manager.step_settings', { type: type.label }),
+      subtitle: type.description,
+    },
+    {
+      title: t('connections.steps.check'),
       subtitle:
         error.value === null
-          ? 'Prisme a testé la connexion avec ces réglages.'
-          : 'Le test a échoué : la connexion peut être enregistrée quand même, et testée plus tard.',
+          ? t('connections.manager.tested')
+          : t('connections.manager.test_failed'),
     },
   ][step.step - 1]!
 })
@@ -403,24 +406,33 @@ const summary = computed(() => {
   const settings =
     ENGINE_FAMILIES[input.engine] === 'files'
       ? (checked.value === null ? input.databases : []).map((database) => ({
-          label: database.alias || '(sans schéma)',
+          label: database.alias || t('connections.manager.no_schema'),
           value:
             database.origin === 'memory'
-              ? 'en mémoire'
+              ? t('connections.manager.in_memory')
               : database.origin === 'new'
-                ? `${database.location} (à créer)`
+                ? t('connections.manager.to_create', { location: database.location })
                 : database.location,
         }))
       : [
-          { label: 'Serveur', value: placeOfForm(input) },
-          { label: 'Compte', value: input.username || '(aucun)' },
-          { label: 'Base', value: input.database_name || '(aucune)' },
+          { label: t('connections.manager.server'), value: placeOfForm(input) },
+          {
+            label: t('connections.server.account'),
+            value: input.username || t('connections.manager.none_m'),
+          },
+          {
+            label: t('connections.server.database'),
+            value: input.database_name || t('connections.manager.none_f'),
+          },
         ]
   return [
-    { label: 'Type', value: TYPES.get(step.type)!.label },
-    { label: 'Nom', value: input.name || '(sans nom)' },
+    { label: t('connections.steps.type'), value: TYPES.get(step.type)!.label },
+    { label: t('connections.field.name'), value: input.name || t('connections.unnamed') },
     ...settings,
-    { label: 'Session gardée', value: `${input.session_timeout_minutes} min` },
+    {
+      label: t('connections.field.kept_session'),
+      value: t('connections.manager.minutes', { count: input.session_timeout_minutes }),
+    },
   ]
 })
 
@@ -724,7 +736,7 @@ function onRemoved(id: number): void {
 </script>
 
 <template>
-  <ui-dialog v-model:open="open" title="Connexions" wide focus-window>
+  <ui-dialog v-model:open="open" :title="$t('connections.title')" wide focus-window>
     <div class="flex min-h-0 flex-1">
       <connection-manager-list
         :entries="entries"
@@ -765,7 +777,7 @@ function onRemoved(id: number): void {
           <ui-message
             v-if="shownChanged && transactionCount > 0"
             tone="warning"
-            :message="openTransactionsNotice(transactionCount, 'enregistrer')"
+            :message="openTransactionsNotice(transactionCount, 'save')"
           />
 
           <connection-manager-types
@@ -802,8 +814,7 @@ function onRemoved(id: number): void {
               :states="checked"
             />
             <p class="text-sm text-fg-secondary">
-              Une fois enregistrée, la connexion apparaît dans le navigateur d’objets et dans le
-              choix de connexion des éditeurs.
+              {{ $t('connections.manager.after_save') }}
             </p>
           </template>
         </div>
@@ -813,7 +824,7 @@ function onRemoved(id: number): void {
     <template #footer>
       <div class="flex min-w-0 flex-1 items-center gap-2">
         <span v-if="shownCreation" class="text-fg-secondary">
-          Étape {{ shownCreation.step }} sur 3
+          {{ $t('connections.manager.step_of', { step: shownCreation.step }) }}
         </span>
         <span v-else-if="draftsText" class="flex items-center gap-2 text-sm text-warning">
           <span class="size-2 shrink-0 rounded-full bg-warning" aria-hidden="true" />
@@ -821,17 +832,22 @@ function onRemoved(id: number): void {
         </span>
       </div>
       <template v-if="shownCreation">
-        <ui-button label="Abandonner" @click="abandon" />
-        <ui-button v-if="shownCreation.step > 1" :icon="ArrowLeft" label="Retour" @click="back" />
+        <ui-button :label="$t('connections.manager.abandon')" @click="abandon" />
+        <ui-button
+          v-if="shownCreation.step > 1"
+          :icon="ArrowLeft"
+          :label="$t('connections.manager.back')"
+          @click="back"
+        />
         <ui-button
           type="submit"
           form="connection-manager-form"
           :label="
             shownCreation.step === 3
-              ? 'Enregistrer'
+              ? $t('connections.save')
               : shownCreation.step === 2
-                ? 'Tester'
-                : 'Suivant'
+                ? $t('connections.card.test')
+                : $t('connections.manager.next')
           "
           :trailing-icon="shownCreation.step === 3 ? undefined : ArrowRight"
           variant="solid"
@@ -840,11 +856,19 @@ function onRemoved(id: number): void {
         />
       </template>
       <template v-else-if="saved">
-        <ui-button label="Annuler les modifications" :disabled="!shownChanged" @click="revert" />
+        <ui-button
+          :label="$t('connections.manager.revert')"
+          :disabled="!shownChanged"
+          @click="revert"
+        />
         <ui-button
           type="submit"
           form="connection-manager-form"
-          :label="transactionCount > 0 && shownChanged ? 'Enregistrer et annuler' : 'Enregistrer'"
+          :label="
+            transactionCount > 0 && shownChanged
+              ? $t('connections.manager.save_and_rollback')
+              : $t('connections.save')
+          "
           variant="solid"
           :tone="transactionCount > 0 && shownChanged ? 'error' : 'primary'"
           :disabled="!shownChanged"
@@ -856,13 +880,10 @@ function onRemoved(id: number): void {
 
   <connection-new-file-dialog
     v-model:database="toImport"
-    title="Importer dans un fichier"
-    :describe="
-      (name) =>
-        `Télécharge la base distante « ${name} » dans un nouveau fichier, qui devient son emplacement.`
-    "
+    :title="$t('navigator.import.title')"
+    :describe="(name) => $t('navigator.import.description', { name })"
     :placeholder="saved ? (ENGINE_TYPES[saved.engine].connection.locationPlaceholder ?? '') : ''"
-    confirm-label="Importer"
+    :confirm-label="$t('navigator.import.confirm')"
     @confirm="importInto"
   />
   <connection-remove-dialog
