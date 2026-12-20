@@ -66,7 +66,7 @@ import {
 import { type Component, computed } from 'vue'
 
 import type { FileFormat } from '@/api/generated/FileFormat'
-import { LEVEL_NAMES } from '@/api/namespaceLevels'
+import { levelNames } from '@/api/namespaceLevels'
 import type { SessionStatus } from '@/api/querySession/state'
 
 import type { EntryKind, NavigatorNode } from './navigatorNodes'
@@ -153,7 +153,7 @@ function disconnectTip(session: SessionStatus | null): Tooltip {
 /**
  * Names of the level of a database node (`cette base`, `ce schéma`).
  */
-const level = computed(() => LEVEL_NAMES[props.node.level ?? 'database'])
+const level = computed(() => levelNames(props.node.level ?? 'database'))
 
 /**
  * Button of the line, shown on hover: on a source or the current database,

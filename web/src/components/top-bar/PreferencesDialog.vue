@@ -43,7 +43,7 @@ import { errorMessage } from '@/api/errorMessage'
 import type { QualifiedKind } from '@/api/generated/QualifiedKind'
 import type { ZonedText } from '@/api/generated/ZonedText'
 import type { WriteKind } from '@/api/generated/WriteKind'
-import { WRITE_KIND_STATEMENTS } from '@/api/writeKinds'
+import { WRITE_KIND_COUNT } from '@/api/writeKinds'
 import { LANGUAGES } from '@/i18n'
 import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
 
@@ -242,11 +242,6 @@ const ZONED_TEXT_ITEMS: { label: string; value: ZonedText }[] = [
   { label: 'Fuseau de la session', value: 'session' },
   { label: 'UTC', value: 'utc' },
 ]
-
-/**
- * Number of kinds of write, for the count of those allowed.
- */
-const WRITE_KIND_COUNT = Object.keys(WRITE_KIND_STATEMENTS).length
 
 /**
  * Current input of the settings: the row limit, the read-only mode, the

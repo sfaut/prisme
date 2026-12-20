@@ -11,6 +11,7 @@
 
 import type { ErrorBody } from './generated/ErrorBody'
 import type { ErrorDetail } from './generated/ErrorDetail'
+import { i18n } from '@/i18n'
 import { type Message, describe, flatText, plain, quoted } from './messages'
 import { trackRead, trackWrite } from './sync'
 
@@ -40,7 +41,9 @@ export class ApiError extends Error {
 /**
  * Message when the Prisme server does not answer at all.
  */
-export const UNREACHABLE = plain('Serveur Prisme injoignable : vérifiez qu’il est lancé.')
+export function unreachable(): Message {
+  return plain(i18n.global.t('errors.unreachable'))
+}
 
 /**
  * Largest body of a request kept alive (`keepalive`), in bytes: browsers
@@ -63,7 +66,7 @@ export async function fetchApi(path: string, init?: RequestInit): Promise<Respon
     return await fetch(path, init)
   } catch (failure) {
     if (failure instanceof TypeError) {
-      throw new ApiError(0, UNREACHABLE)
+      throw new ApiError(0, unreachable())
     }
     throw failure
   }
@@ -169,8 +172,8 @@ export async function toApiError(response: Response): Promise<ApiError> {
   }
   const refusal =
     response.status === 413
-      ? 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
-      : `Le serveur Prisme a refusé la requête (statut ${response.status})`
+      ? i18n.global.t('errors.request_too_large')
+      : i18n.global.t('errors.request_refused', { status: response.status })
   const said = text.trim() === '' ? plain(`${refusal}.`) : quoted(refusal, text.trim())
   return new ApiError(response.status, said)
 }

@@ -1,0 +1,15 @@
+database:
+  name: 'Datenbank'
+  this: 'diese Datenbank'
+  current: 'Aktuelle Datenbank'
+  none: 'Keine Datenbank'
+schema:
+  name: 'Schema'
+  this: 'dieses Schema'
+  current: 'Aktuelles Schema'
+  none: 'Kein Schema'
+catalog:
+  name: 'Katalog'
+  this: 'dieser Katalog'
+  current: 'Aktueller Katalog'
+  none: 'Kein Katalog'

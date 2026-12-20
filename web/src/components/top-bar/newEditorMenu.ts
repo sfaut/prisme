@@ -16,7 +16,7 @@ import { CircleAlert, Database, LoaderCircle } from '@lucide/vue'
 
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { Namespace } from '@/api/generated/Namespace'
-import { LEVEL_NAMES, innerLevel } from '@/api/namespaceLevels'
+import { innerLevel, levelNames } from '@/api/namespaceLevels'
 import { ENGINE_TYPES } from '@/components/connections/sourceTypes'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import type { ConnectionNamespaces } from '@/stores/namespaces'
@@ -102,9 +102,7 @@ function namespaceChoices(
   const { capabilities } = connection
   if (shown.length === 0) {
     return {
-      items: [
-        { label: LEVEL_NAMES[innerLevel(capabilities)].none, icon: Database, disabled: true },
-      ],
+      items: [{ label: levelNames(innerLevel(capabilities)).none, icon: Database, disabled: true }],
     }
   }
   const choice = (namespace: Namespace): MenuItem => ({

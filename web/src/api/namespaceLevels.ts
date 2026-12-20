@@ -4,8 +4,10 @@
  * Each engine tells the levels of its namespaces (`Capabilities`): a
  * database for MySQL, a schema for SQLite, a catalog then a schema for
  * DuckDB. The navigator and the completion name a namespace by its level,
- * with the article and the agreement French asks for.
+ * with the article and the agreement its language asks for.
  */
+
+import { i18n } from '@/i18n'
 
 import type { Capabilities } from './generated/Capabilities'
 import type { NamespaceLevel } from './generated/NamespaceLevel'
@@ -15,36 +17,55 @@ import type { NamespaceLevel } from './generated/NamespaceLevel'
  */
 export interface LevelNames {
   /**
-   * Name, in lowercase: `base`, `schéma`.
+   * Name, in lowercase: `database`, `schema`.
    */
   name: string
   /**
-   * Name after a demonstrative: `cette base`, `ce schéma`.
+   * Name after a demonstrative: `this database`, `this schema`.
    */
   this: string
   /**
-   * Current one of the session, capitalized: `Base courante`, `Schéma
-   * courant`.
+   * Current one of the session, capitalized: `Current database`,
+   * `Current schema`.
    */
   current: string
   /**
-   * Absence of any, capitalized: `Aucune base`, `Aucun schéma`.
+   * Absence of any, capitalized: `No database`, `No schema`.
    */
   none: string
 }
 
+const t = i18n.global.t
+
 /**
- * Names of each level.
+ * Names of a level, in the language shown.
+ *
+ * @param level Level of namespaces.
  */
-export const LEVEL_NAMES: Record<NamespaceLevel, LevelNames> = {
-  database: { name: 'base', this: 'cette base', current: 'Base courante', none: 'Aucune base' },
-  schema: { name: 'schéma', this: 'ce schéma', current: 'Schéma courant', none: 'Aucun schéma' },
-  catalog: {
-    name: 'catalogue',
-    this: 'ce catalogue',
-    current: 'Catalogue courant',
-    none: 'Aucun catalogue',
-  },
+export function levelNames(level: NamespaceLevel): LevelNames {
+  switch (level) {
+    case 'database':
+      return {
+        name: t('levels.database.name'),
+        this: t('levels.database.this'),
+        current: t('levels.database.current'),
+        none: t('levels.database.none'),
+      }
+    case 'schema':
+      return {
+        name: t('levels.schema.name'),
+        this: t('levels.schema.this'),
+        current: t('levels.schema.current'),
+        none: t('levels.schema.none'),
+      }
+    case 'catalog':
+      return {
+        name: t('levels.catalog.name'),
+        this: t('levels.catalog.this'),
+        current: t('levels.catalog.current'),
+        none: t('levels.catalog.none'),
+      }
+  }
 }
 
 /**

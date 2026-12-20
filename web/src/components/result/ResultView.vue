@@ -799,7 +799,7 @@ defineExpose({ exportGroups })
           <ul v-if="notices.length > 0" class="flex flex-col gap-1">
             <li v-for="(notice, index) in notices" :key="index" class="flex gap-2">
               <span class="shrink-0 font-medium" :class="NOTICE_TONES[notice.level]">
-                {{ NOTICE_LABELS[notice.level] }} {{ notice.code }}
+                {{ NOTICE_LABELS[notice.level]() }} {{ notice.code }}
               </span>
               <span class="wrap-break-word text-fg">{{ notice.message }}</span>
             </li>

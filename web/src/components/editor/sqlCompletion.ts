@@ -18,7 +18,7 @@ import type { Completion } from '@codemirror/autocomplete'
 import type { SQLNamespace } from '@codemirror/lang-sql'
 
 import type { NamespaceLevel } from '@/api/generated/NamespaceLevel'
-import { LEVEL_NAMES } from '@/api/namespaceLevels'
+import { levelNames } from '@/api/namespaceLevels'
 
 import { type CatalogObject, type CatalogSchema, isRelation } from '@/stores/catalog'
 
@@ -97,7 +97,7 @@ export function completionSchema(
     namespace[schema.name] = {
       self: nameCompletion(schema.name, quoting, {
         type: 'namespace',
-        detail: LEVEL_NAMES[level].name,
+        detail: levelNames(level).name,
       }),
       children,
     }

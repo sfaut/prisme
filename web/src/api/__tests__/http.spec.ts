@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, KEEPALIVE_MAX_BYTES, UNREACHABLE, request } from '../http'
+import { ApiError, KEEPALIVE_MAX_BYTES, request, unreachable } from '../http'
 import { beautify } from '../beautify'
 import { streamCatalog } from '../navigator'
 import type { CatalogEvent } from '../generated/CatalogEvent'
@@ -94,7 +94,7 @@ describe('request', () => {
         throw new TypeError('Failed to fetch')
       }),
     )
-    await expect(request('GET', '/api/health')).rejects.toThrow(flatText(UNREACHABLE))
+    await expect(request('GET', '/api/health')).rejects.toThrow(flatText(unreachable()))
   })
 })
 

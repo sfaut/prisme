@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { WriteKindStatement } from '../generated/WriteKindStatement'
-import { WRITE_KIND_GROUPS, WRITE_KIND_STATEMENTS, writeKindTooltip } from '../writeKinds'
+import { WRITE_KIND_GROUPS, WRITE_KINDS, writeKindTooltip } from '../writeKinds'
 
 /**
  * Statements of the catalog, as the server serves them
@@ -32,7 +32,7 @@ const CATALOG: WriteKindStatement[] = [
 describe('kinds of write', () => {
   it('groups every kind once, in the order of the server', () => {
     expect(WRITE_KIND_GROUPS.flatMap((group) => group.kinds.map(({ kind }) => kind))).toEqual(
-      Object.keys(WRITE_KIND_STATEMENTS),
+      WRITE_KINDS,
     )
   })
 
@@ -65,6 +65,6 @@ describe('kinds of write', () => {
 
   it('names no engine in the labels of the groups', () => {
     const engines = /MySQL|MariaDB|SQLite|DuckDB|PostgreSQL/
-    expect(WRITE_KIND_GROUPS.filter((group) => engines.test(group.label))).toEqual([])
+    expect(WRITE_KIND_GROUPS.filter((group) => engines.test(group.label()))).toEqual([])
   })
 })

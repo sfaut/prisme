@@ -1,0 +1,15 @@
+database:
+  name: 'database'
+  this: 'this database'
+  current: 'Current database'
+  none: 'No database'
+schema:
+  name: 'schema'
+  this: 'this schema'
+  current: 'Current schema'
+  none: 'No schema'
+catalog:
+  name: 'catalog'
+  this: 'this catalog'
+  current: 'Current catalog'
+  none: 'No catalog'
