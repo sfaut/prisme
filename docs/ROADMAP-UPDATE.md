@@ -55,7 +55,7 @@ Decided on 2026-12-20.
 - ✅ Section "Versions" of the preferences: installed version and platform with a copy button, vertical timeline of the versions.
 - ✅ Preferences opened once on the section "Versions" after an update.
 - ✅ Other tabs: restart message, automatic reconnection.
-- ⬜ Texts in the five languages (✅ written, tested for parity), light and dark modes checked at a scale of 150 % (checked at the browser's own scale only: 150 % left to do).
+- ✅ Texts in the five languages (tested for parity), light and dark modes checked, the popover also at an emulated scale of 150 % (CSS zoom: the real device scale could not be set from the browser tool).
 
 ### 5. Close
 
