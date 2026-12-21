@@ -139,6 +139,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         )),
         M::up(include_str!("../migrations/0066_result_chunks_runs.sql")),
         M::up(include_str!("../migrations/0067_users_language.sql")),
+        M::up(include_str!("../migrations/0068_users_updates.sql")),
     ])
 });
 
@@ -175,6 +176,17 @@ fn prepare(connection: &mut Connection) -> Result<(), StoreError> {
     // SQLite ignores foreign keys until this setting is enabled, connection by connection.
     connection.pragma_update(None, "foreign_keys", "ON")?;
     Ok(())
+}
+
+/// Was the database `connection` written by a version of Prisme newer than
+/// this one: its schema is beyond the last migration this executable knows?
+/// Such a database is not opened (`open` fails): the update restores its copy
+/// (`updater/recovery.rs`).
+pub(crate) fn is_newer_than_known(connection: &Connection) -> Result<bool, StoreError> {
+    Ok(matches!(
+        MIGRATIONS.current_version(connection)?,
+        rusqlite_migration::SchemaVersion::Outside(_)
+    ))
 }
 
 /// Creates the user `email` if it does not exist yet, and returns its id.
@@ -217,6 +229,37 @@ mod tests {
             .unwrap();
         MIGRATIONS.to_version(&mut connection, version).unwrap();
         connection
+    }
+
+    /// Number of migrations of the oldest published version, v0.1.0: an
+    /// update may start from a database that old (`docs/ROADMAP-UPDATE.md`).
+    const OLDEST_PUBLISHED_MIGRATIONS: usize = 8;
+
+    #[test]
+    fn raises_a_database_of_the_oldest_published_version_to_the_current_schema() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join(FILE_NAME);
+        {
+            let mut old = Connection::open(&path).unwrap();
+            old.pragma_update(None, "journal_mode", "WAL").unwrap();
+            old.pragma_update(None, "foreign_keys", "OFF").unwrap();
+            MIGRATIONS
+                .to_version(&mut old, OLDEST_PUBLISHED_MIGRATIONS)
+                .unwrap();
+            ensure_user(&old, "owner@example.com").unwrap();
+            assert!(!is_newer_than_known(&old).unwrap());
+        }
+        let raised = open(&path).unwrap();
+        let email: String = raised
+            .query_row("SELECT email FROM users", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(email, "owner@example.com");
+        let latest = open_in_memory();
+        assert_eq!(
+            usize::from(MIGRATIONS.current_version(&raised).unwrap()),
+            usize::from(MIGRATIONS.current_version(&latest).unwrap())
+        );
+        assert!(!is_newer_than_known(&raised).unwrap());
     }
 
     #[test]

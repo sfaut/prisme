@@ -367,6 +367,12 @@ impl Exports {
         }
     }
 
+    /// Number of the exports running.
+    pub(crate) fn running_count(&self) -> u32 {
+        let running = self.running.lock().unwrap_or_else(PoisonError::into_inner);
+        u32::try_from(running.len()).unwrap_or(u32::MAX)
+    }
+
     /// Running export `id` of `user_id`.
     fn running(&self, id: i64, user_id: i64) -> Option<Arc<Running>> {
         let running = self.running.lock().unwrap_or_else(PoisonError::into_inner);

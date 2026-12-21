@@ -26,15 +26,20 @@ base64 = "0.23.1"
 clap = { version = "4.6.10", features = ["derive", "wrap_help"] }
 dirs = "7.0.0"
 futures-util = "0.3.34"
+markdown = { version = "1.0.0", default-features = false }
 prisme-connectors = { path = "../connectors", default-features = false }
 prisme-dialects = { path = "../dialects" }
 prisme-splitter = { path = "../splitter" }
+# Client of the GitHub API, read for the updates (updater/github.rs); TLS by rustls, as in connectors.
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 rusqlite_migration = "2.9.0"
 rust-embed = { version = "8.14.0", features = ["mime-guess"] }
 secrecy = { version = "0.10.3", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+# SHA-256 of the executable downloaded for an update, checked against SHA256SUMS (updater/download.rs).
+sha2 = "0.11.3"
 thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "net", "sync", "time", "fs", "io-util"] }
 tokio-util = { version = "0.7.20", features = ["io"] }

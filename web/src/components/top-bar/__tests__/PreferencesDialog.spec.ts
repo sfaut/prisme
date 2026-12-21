@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Settings } from '@/api/generated/Settings'
 import type { SettingsUpdate } from '@/api/generated/SettingsUpdate'
+import type { UpdateSettings } from '@/api/generated/UpdateSettings'
+import { useUpdateStore } from '@/stores/update'
 
 import PreferencesDialog from '../PreferencesDialog.vue'
 
@@ -38,6 +40,24 @@ const settingsApi = vi.hoisted(() => ({
   updateSettings: vi.fn<(update: SettingsUpdate) => Promise<Settings>>(),
 }))
 vi.mock('@/api/settings', () => settingsApi)
+
+/**
+ * Settings of the update saved on the server.
+ */
+const UPDATE_SAVED: UpdateSettings = {
+  check: true,
+  mode: 'offer',
+  ignored_version: '0.21.0',
+  seen_version: '0.20.0',
+}
+
+const updateApi = vi.hoisted(() => ({
+  getUpdateSettings: vi.fn<() => Promise<UpdateSettings>>(),
+  putUpdateSettings: vi.fn<(settings: UpdateSettings) => Promise<UpdateSettings>>(),
+  getUpdate: vi.fn<() => Promise<never>>(),
+  getVersions: vi.fn<() => Promise<never[]>>(async () => []),
+}))
+vi.mock('@/api/update', () => updateApi)
 
 /**
  * Opens the window on the saved values, with the given settings.
@@ -113,6 +133,43 @@ beforeEach(() => {
   document.body.innerHTML = ''
   vi.clearAllMocks()
   settingsApi.updateSettings.mockImplementation(async (update) => ({ ...SAVED, ...update }))
+  updateApi.getUpdateSettings.mockResolvedValue({ ...UPDATE_SAVED })
+  updateApi.putUpdateSettings.mockImplementation(async (settings) => ({ ...settings }))
+  updateApi.getUpdate.mockRejectedValue(new Error('not read'))
+})
+
+describe('updates', () => {
+  it('shows the saved settings, then saves those chosen with the rest of the window', async () => {
+    await openWindow()
+    await showSection('Updates')
+
+    expect(find('#preferences-update-check').getAttribute('aria-checked')).toBe('true')
+    expect(document.body.textContent).toContain('Version 0.21.0 is ignored')
+
+    find<HTMLElement>('#preferences-update-check').click()
+    await flushPromises()
+    const reset = [...document.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Stop ignoring',
+    )
+    reset?.click()
+    await flushPromises()
+    await submit()
+
+    expect(updateApi.putUpdateSettings).toHaveBeenCalledWith({
+      check: false,
+      mode: 'offer',
+      ignored_version: '',
+      seen_version: '0.20.0',
+    })
+  })
+
+  it('opens on the history of the versions when it is asked for', async () => {
+    useUpdateStore().versionsRequested = true
+    await openWindow()
+
+    expect(document.body.textContent).toContain('The version installed and the history')
+    expect(useUpdateStore().versionsRequested).toBe(false)
+  })
 })
 
 describe('database name required', () => {

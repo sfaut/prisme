@@ -297,6 +297,8 @@ impl Session<'_> {
         sql: &str,
         limits: &RunLimits,
     ) -> Result<Option<Summary>, SessionStopped> {
+        // The statement counts as work in progress until its result is read.
+        let _running = self.state.updates.activity.statement();
         let max_rows = limits.max_rows;
         let namespace = self.current_namespace();
         let database = namespace.innermost();

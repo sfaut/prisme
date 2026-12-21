@@ -43,6 +43,7 @@ mod store;
 mod tab_pivot;
 #[cfg(test)]
 mod test_support;
+mod updater;
 mod user_display;
 mod web_assets;
 
@@ -94,6 +95,17 @@ async fn main() -> anyhow::Result<()> {
 
     // At startup, nothing else runs: synchronous access to SQLite is safe here.
     let db_path = data_dir.join(store::FILE_NAME);
+    // After an update that went back, the database may be newer than this
+    // executable: the copy made before the update takes its place.
+    if let Ok(executable) = updater::executable() {
+        updater::clean_leftovers(&executable);
+    }
+    let updates_dir = data_dir.join(updater::FOLDER_NAME);
+    if updater::restore_if_newer(&db_path, &updates_dir)? == updater::Restoration::Restored {
+        tracing::warn!(
+            "the internal database came from a newer version of Prisme: the copy made before the update was restored"
+        );
+    }
     let first_launch = !db_path.exists();
     let db = store::open(&db_path)?;
     tracing::info!("internal database: {}", db_path.display());
@@ -122,7 +134,13 @@ async fn main() -> anyhow::Result<()> {
     tokio::spawn(console::write(state.clone(), console_receiver));
     tokio::spawn(console::purge_regularly(state.clone()));
     tokio::spawn(remote_cache::purge_regularly(state.clone()));
-    let app = api::router(state);
+    if config.no_update_check {
+        state.updates.disable();
+        tracing::info!("no check for updates (--no-update-check)");
+    } else {
+        tokio::spawn(updater::check_regularly(state.clone()));
+    }
+    let app = api::router(state.clone());
 
     let listener = tokio::net::TcpListener::bind(startup.listen)
         .await
@@ -133,7 +151,14 @@ async fn main() -> anyhow::Result<()> {
         setup::HOST_NAME,
         startup.listen.port()
     );
-    axum::serve(listener, app).await?;
+    state.updates.set_listen(startup.listen);
+    // The web server runs until an installation asks for a restart: it then
+    // lets go of the port, for the new executable to take it.
+    tokio::select! {
+        served = std::future::IntoFuture::into_future(axum::serve(listener, app)) => served?,
+        () = state.updates.restart_requested() => {}
+    }
+    state.updates.restart_if_asked().await;
 
     Ok(())
 }

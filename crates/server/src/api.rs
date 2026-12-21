@@ -81,6 +81,7 @@ use crate::recorder::Recorder;
 use crate::request_guard;
 use crate::sessions::Sessions;
 use crate::settings::{self, Settings, SettingsError, SettingsUpdate};
+use crate::updater::{self, Updater};
 use crate::user_display;
 use crate::web_assets;
 
@@ -101,6 +102,8 @@ pub(crate) struct AppState {
     pub exports: Arc<Exports>,
     /// Folders the sources read and write (`connections::load_target`).
     sources: Arc<SourceFolders>,
+    /// Updates of Prisme: the newer versions published (`updater.rs`).
+    pub updates: Arc<Updater>,
 }
 
 /// Folders of the data folder the server writes into.
@@ -109,6 +112,8 @@ pub(crate) struct Folders {
     pub exports: PathBuf,
     /// Folders the sources read and write.
     pub sources: SourceFolders,
+    /// Folder of the update (`updater::FOLDER_NAME`).
+    pub updates: PathBuf,
 }
 
 impl Folders {
@@ -117,6 +122,7 @@ impl Folders {
         Self {
             exports: data_dir.join(exports::FOLDER),
             sources: SourceFolders::of(data_dir),
+            updates: data_dir.join(updater::FOLDER_NAME),
         }
     }
 
@@ -145,6 +151,7 @@ impl AppState {
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
             sources: Arc::new(folders.sources),
+            updates: Arc::new(Updater::new(folders.updates)),
         }
     }
 
@@ -262,6 +269,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(editors::routes())
         .merge(library::routes())
         .merge(user_display::routes())
+        .merge(updater::routes())
         .merge(exports::routes())
         .fallback(web_assets::serve)
         .layer(middleware::from_fn(request_guard::local_only))
@@ -946,6 +954,57 @@ mod tests {
         let (status, body) = send(&test_app(), "GET", "/api/version", None).await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["version"], env!("CARGO_PKG_VERSION"));
+    }
+
+    #[tokio::test]
+    async fn answers_the_state_of_the_updates_before_any_check() {
+        let (status, body) = send(&test_app(), "GET", "/api/update", None).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["current"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(
+            body["platform"],
+            format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
+        );
+        assert_eq!(body["enabled"], true);
+        assert_eq!(body["checked_at"], 0);
+        assert_eq!(body["available"], serde_json::Value::Null);
+    }
+
+    #[tokio::test]
+    async fn keeps_the_settings_of_the_update() {
+        let app = test_app();
+        let (_, body) = send(&app, "GET", "/api/update/settings", None).await;
+        assert_eq!(
+            body,
+            serde_json::json!({
+                "check": true,
+                "mode": "offer",
+                "ignored_version": "",
+                "seen_version": ""
+            })
+        );
+        let changed = serde_json::json!({
+            "check": false,
+            "mode": "auto",
+            "ignored_version": "0.21.0",
+            "seen_version": "0.20.0"
+        });
+        let (status, _) = send(&app, "PUT", "/api/update/settings", Some(changed.clone())).await;
+        assert_eq!(status, StatusCode::OK);
+        let (_, body) = send(&app, "GET", "/api/update/settings", None).await;
+        assert_eq!(body, changed);
+    }
+
+    #[tokio::test]
+    async fn refuses_an_ignored_version_that_is_no_version() {
+        let refused = serde_json::json!({
+            "check": true,
+            "mode": "offer",
+            "ignored_version": "latest",
+            "seen_version": ""
+        });
+        let (status, _) = send(&test_app(), "PUT", "/api/update/settings", Some(refused)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
     }
 
     #[tokio::test]

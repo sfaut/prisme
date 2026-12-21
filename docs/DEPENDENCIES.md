@@ -208,7 +208,27 @@ DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckD
 
 HTTP client of the web locations (`http`, `https`) of the databases held in files: the state of a remote file (`HEAD`), its download into the cache, revalidated by `If-None-Match` / `If-Modified-Since`, with the timeouts, the largest size and the redirects of the preferences (`crates/connectors/src/location/http.rs`).
 
+It also reads the releases of Prisme on the API of GitHub, for the update from the interface (`crates/server/src/updater/github.rs`, `docs/ROADMAP-UPDATE.md`), and will download the new executable.
+
 - **Features**: no default feature but `rustls`: TLS in Rust, certificates checked against the store of the system (`rustls-platform-verifier`), nothing to install for the single executable.
+
+### `markdown`
+
+[Repository](https://github.com/wooorm/markdown-rs) · update of Prisme
+
+Renders as HTML the release notes of an update and the changelog embedded in the executable (`crates/server/src/updater/notes.rs`, `docs/ROADMAP-UPDATE.md`, decision 9): CommonMark, on the server, so that the interface receives HTML ready to show in one place, the component `ReleaseNotes.vue`.
+
+- **Features**: none (`json`, `log` and `serde` are for tooling). Options by default, which are the safe ones: the raw HTML of a text is escaped (`allow_dangerous_html` off) and a link of a dangerous protocol, `javascript:`, loses its target (`allow_dangerous_protocol` off). Tests check a `<script>`, an `<img onerror>` and a `javascript:` link.
+- **Chosen over**: `pulldown-cmark`, which lets raw HTML through and would need `ammonia` to clean it; `comrak`, heavier, for the extensions of GitHub Flavored Markdown that the changelog does not use; `micromark` and a converter of the interface, which would have put the rendering on the page's side, outside `cargo test`.
+
+### `sha2`
+
+[Repository](https://github.com/RustCrypto/hashes) · update of Prisme
+
+SHA-256 of the executable downloaded for an update, computed as the file arrives and compared with the digest the release lists in `SHA256SUMS` (`crates/server/src/updater/download.rs`, `docs/ROADMAP-UPDATE.md`, decision 4).
+
+- **Features**: the default ones.
+- **Chosen over**: `ring` and `aws-lc-rs`, already built for TLS but without a hash of a stream that reads as a plain function; `sha2` is of the RustCrypto family that `aes-gcm` and `argon2` belong to.
 
 ### `percent-encoding`
 

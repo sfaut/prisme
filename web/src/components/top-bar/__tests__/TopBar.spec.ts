@@ -58,6 +58,17 @@ vi.mock('@/api/version', () => ({ getVersion: async () => ({ version: '1.2.3' })
 vi.mock('@/api/profile', () => ({
   getProfile: async () => ({ email: 'ada@example.com', first_name: 'Ada', last_name: 'Lovelace' }),
 }))
+vi.mock('@/api/update', () => ({
+  getUpdate: async () => {
+    throw new Error('no server')
+  },
+  getUpdateSettings: async () => ({
+    check: true,
+    mode: 'offer',
+    ignored_version: '',
+    seen_version: '',
+  }),
+}))
 vi.mock('@/api/exports', () => ({
   listExports: async () => ({ exports: [], orphans: { count: 0, bytes: 0 } }),
   followExports: () => () => {},

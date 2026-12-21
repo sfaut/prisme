@@ -19,8 +19,19 @@
   navigator and the shortcuts open them too.
 -->
 <script setup lang="ts">
-import { Code, Library, Monitor, Moon, Plus, Server, Settings, Sun, User } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
+import {
+  Code,
+  Library,
+  Monitor,
+  Moon,
+  Plus,
+  RefreshCw,
+  Server,
+  Settings,
+  Sun,
+  User,
+} from '@lucide/vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getVersion } from '@/api/version'
@@ -30,6 +41,7 @@ import { useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
 import { useNamespacesStore } from '@/stores/namespaces'
 import { useProfileStore } from '@/stores/profile'
+import { useUpdateStore } from '@/stores/update'
 
 import ExportManager from './ExportManager.vue'
 import { newEditorItems } from './newEditorMenu'
@@ -37,6 +49,9 @@ import PreferencesDialog from './PreferencesDialog.vue'
 import ProfileDialog from './ProfileDialog.vue'
 import SyncStatus from './SyncStatus.vue'
 import ConnectionManager from '@/components/connections/ConnectionManager.vue'
+import UpdatePill from '@/components/update/UpdatePill.vue'
+import UpdateRestart from '@/components/update/UpdateRestart.vue'
+import { notify } from '@/components/ui/toasts'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiChoiceSwitch from '@/components/ui/UiChoiceSwitch.vue'
 import UiSplitButton from '@/components/ui/UiSplitButton.vue'
@@ -53,6 +68,7 @@ const editors = useEditorsStore()
 const connections = useConnectionsStore()
 const library = useLibraryStore()
 const namespaces = useNamespacesStore()
+const update = useUpdateStore()
 
 onMounted(async () => {
   try {
@@ -81,6 +97,24 @@ onMounted(async () => {
 const { t } = useI18n()
 
 /**
+ * Follows the state of the updates while the bar is there; the first reading, if the version
+ * has changed since the last visit, opens the preferences on the history of the versions.
+ */
+onMounted(async () => {
+  update.start()
+  try {
+    await update.refresh()
+    if (await update.announceVersion()) {
+      preferencesOpen.value = true
+    }
+  } catch {
+    // Server unreachable: no pill, no history; the rest of the bar does not depend on it.
+  }
+})
+
+onUnmounted(() => update.stop())
+
+/**
  * Name of the application, the only proper name of the interface.
  */
 const NAME = 'Prisme'
@@ -103,6 +137,21 @@ const profileOpen = ref(false)
  * Preferences window open or closed.
  */
 const preferencesOpen = ref(false)
+
+/**
+ * Checks for a newer version, from the account menu: a version found opens the popover of the
+ * update, else a message says why not.
+ */
+async function checkForUpdate(): Promise<void> {
+  const found = await update.check()
+  if (found) {
+    update.popoverOpen = true
+  } else if (update.error !== null) {
+    notify(update.error, 'error')
+  } else {
+    notify(t('update.check.up_to_date', { version: update.info?.current ?? '' }))
+  }
+}
 
 /**
  * Opens a new editor, on the connection of the active one.
@@ -152,6 +201,15 @@ const menuItems = computed<MenuItem[]>(() => [
     icon: Settings,
     onSelect: () => (preferencesOpen.value = true),
   },
+  ...(update.info?.enabled === false
+    ? []
+    : [
+        {
+          label: t('update.check.menu'),
+          icon: RefreshCw,
+          onSelect: () => void checkForUpdate(),
+        },
+      ]),
 ])
 </script>
 
@@ -161,6 +219,7 @@ const menuItems = computed<MenuItem[]>(() => [
     <div class="flex items-baseline gap-3">
       <h1 class="text-2xl leading-none font-semibold text-fg-strong">{{ NAME }}</h1>
       <span v-if="version" class="text-xs leading-none text-fg-faint">{{ version }}</span>
+      <update-pill />
     </div>
     <div class="flex items-center gap-3">
       <ui-split-button
@@ -208,5 +267,6 @@ const menuItems = computed<MenuItem[]>(() => [
     <profile-dialog v-model:open="profileOpen" />
     <connection-manager />
     <preferences-dialog v-model:open="preferencesOpen" />
+    <update-restart />
   </header>
 </template>

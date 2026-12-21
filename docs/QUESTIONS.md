@@ -96,6 +96,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Multilingual interface | Done | The repository is in English (code, documents, commits, tickets, server messages; see `CLAUDE.md`, "Languages"). The interface exists in French, English, Spanish, German and Italian: plan in `docs/ROADMAP-I18N.md`, guide for translators in `docs/TRANSLATING.md`. |
 | Beautifier: passes of tokenisation in `beautify_part` | Postponed (to do) | `beautify_part` tokenises and parses the text four times (aliases, function names, analysis, layout). Linear and acceptable today (`docs/PERFORMANCES.md`), so not optimised: the beautifier will be reviewed as a whole with the arrival of the dialects (`crates/dialects/src/beautify.rs`). |
 | Automatic handling of GitHub tickets | Postponed | Today, Claude Code handles the tickets in Todo from a local session, under the maintainer's account, with a signature (plugin `github-tickets`, see `CLAUDE.md`, "Handling GitHub tickets"). Eventually: a ticket set to Todo would trigger Claude Code in GitHub Actions (Claude app, comments signed `claude[bot]`), or a separate machine account would post the comments. |
+| Update from an executable already downloaded | Dropped for now | Decided on 2026-12-20 for the update from the interface (`docs/ROADMAP-UPDATE.md`): choosing an executable on the disk, checked against `SHA256SUMS`, would serve installations without access to GitHub. A rare case for the work it asks; `--no-update-check` already covers them, the executable being replaced by hand. |
 
 ## 4. Project name
 

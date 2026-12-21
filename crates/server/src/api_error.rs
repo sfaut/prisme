@@ -21,6 +21,7 @@ use crate::exports::ExportsError;
 use crate::library::LibraryError;
 use crate::profile::ProfileError;
 use crate::settings::SettingsError;
+use crate::updater::UpdateSettingsError;
 use crate::user_display::UserDisplayError;
 
 /// JSON body of an error response.
@@ -140,6 +141,18 @@ impl From<UserDisplayError> for ApiError {
     fn from(error: UserDisplayError) -> Self {
         tracing::error!("{error}");
         Self::Internal
+    }
+}
+
+impl From<UpdateSettingsError> for ApiError {
+    /// Translates an error of the update settings into an HTTP error: a
+    /// version that is none comes from a client that is not the interface.
+    fn from(error: UpdateSettingsError) -> Self {
+        tracing::error!("{error}");
+        match error {
+            UpdateSettingsError::InvalidVersion(_) => Self::BadRequest(ErrorDetail::Internal),
+            UpdateSettingsError::Sqlite(_) => Self::Internal,
+        }
     }
 }
 

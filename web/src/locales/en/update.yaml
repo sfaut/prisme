@@ -1,0 +1,78 @@
+pill:
+  available: 'v{version} available'
+  ready: 'v{version} ready'
+  downloading: 'Downloading {percent}'
+  installing: 'Installing…'
+  failed: 'Update failed'
+popover:
+  title: 'Prisme {version} is available'
+  meta: 'Published {date}, {size} to download'
+  meta_without_size: 'Published {date}'
+  breaking:
+    title: 'Important changes'
+    item: 'v{version}: {text}'
+  notes_empty: 'This version has no release notes.'
+  failed: 'The update failed.'
+  failed_author: 'Reason given by the update'
+  ignore: 'Ignore this version'
+  later: 'Later'
+  download: 'Download'
+  downloading: 'Downloading…'
+  install: 'Install and restart'
+  install_anyway: 'Install anyway'
+  installing: 'Installing…'
+block:
+  container: 'This Prisme runs in a container: update its image instead.'
+  read_only_folder: 'Prisme cannot write in the folder of its executable: install the update by hand.'
+  unsupported_platform: 'No executable of this version exists for this system: install the update by hand.'
+busy:
+  statements: '{count} statement running | {count} statements running'
+  transactions: '{count} open transaction | {count} open transactions'
+  exports: '{count} export running | {count} exports running'
+  message: 'Work is in progress: {work}. Installing now would cut it.'
+  waiting: 'Prisme will install the update as soon as no work is running.'
+check:
+  menu: 'Check for updates'
+  up_to_date: 'Prisme is up to date (v{version}).'
+section:
+  updates:
+    label: 'Updates'
+    description: 'How Prisme looks for a newer version and what it does with it.'
+  versions:
+    label: 'Versions'
+    description: 'The version installed and the history of the versions.'
+preferences:
+  disabled: 'Checking for updates is turned off for this run (--no-update-check).'
+  check:
+    label: 'Check for updates'
+    description: 'Prisme asks GitHub once a day whether a newer version is published.'
+  mode:
+    label: 'When a version is published'
+    description: 'Warn only, download it and offer the installation, or install it by itself when no work is running.'
+    warn: 'Warn only'
+    offer: 'Download and offer'
+    auto: 'Install automatically'
+  ignored:
+    label: 'Ignored version'
+    description: 'Version {version} is ignored: no notice until a newer one is published.'
+    reset: 'Stop ignoring'
+  last_check:
+    label: 'Last check'
+    never: 'Not checked yet'
+    at: 'Checked {elapsed}'
+    failed: '{elapsed}. The last check failed.'
+    now: 'Check now'
+  revert:
+    label: 'Previous version'
+    description: 'Prisme goes back to the version it ran before the last update, with the copy of its database.'
+    action: 'Go back'
+versions:
+  installed: 'Installed version'
+  copy: 'Copy'
+  copied: 'Version copied'
+  copy_refused: 'The browser refused the copy'
+  available: 'available'
+  current: 'installed'
+  previous: 'Show the {count} previous version | Show the {count} previous versions'
+restart:
+  message: 'Prisme is restarting. This page reloads as soon as it is back.'

@@ -1,0 +1,78 @@
+pill:
+  available: 'v{version} disponible'
+  ready: 'v{version} prête'
+  downloading: 'Téléchargement {percent}'
+  installing: 'Installation…'
+  failed: 'Échec de la mise à jour'
+popover:
+  title: 'Prisme {version} est disponible'
+  meta: 'Publiée le {date}, {size} à télécharger'
+  meta_without_size: 'Publiée le {date}'
+  breaking:
+    title: 'Changements importants'
+    item: 'v{version} : {text}'
+  notes_empty: 'Cette version n’a pas de notes de publication.'
+  failed: 'La mise à jour a échoué.'
+  failed_author: 'Raison donnée par la mise à jour'
+  ignore: 'Ignorer cette version'
+  later: 'Plus tard'
+  download: 'Télécharger'
+  downloading: 'Téléchargement…'
+  install: 'Installer et redémarrer'
+  install_anyway: 'Installer quand même'
+  installing: 'Installation…'
+block:
+  container: 'Ce Prisme tourne dans un conteneur : mettez à jour son image à la place.'
+  read_only_folder: 'Prisme ne peut pas écrire dans le dossier de son exécutable : installez la mise à jour à la main.'
+  unsupported_platform: 'Cette version n’a pas d’exécutable pour ce système : installez la mise à jour à la main.'
+busy:
+  statements: '{count} requête en cours | {count} requête en cours | {count} requêtes en cours'
+  transactions: '{count} transaction ouverte | {count} transaction ouverte | {count} transactions ouvertes'
+  exports: '{count} export en cours | {count} export en cours | {count} exports en cours'
+  message: 'Des travaux sont en cours : {work}. Installer maintenant les interromprait.'
+  waiting: 'Prisme installera la mise à jour dès qu’aucun travail ne sera en cours.'
+check:
+  menu: 'Rechercher une mise à jour'
+  up_to_date: 'Prisme est à jour (v{version}).'
+section:
+  updates:
+    label: 'Mises à jour'
+    description: 'Comment Prisme cherche une version plus récente et ce qu’il en fait.'
+  versions:
+    label: 'Versions'
+    description: 'La version installée et l’historique des versions.'
+preferences:
+  disabled: 'La recherche de mises à jour est désactivée pour cette exécution (--no-update-check).'
+  check:
+    label: 'Rechercher les mises à jour'
+    description: 'Prisme demande à GitHub une fois par jour si une version plus récente est publiée.'
+  mode:
+    label: 'Quand une version est publiée'
+    description: 'Prévenir seulement, la télécharger et proposer l’installation, ou l’installer seul quand aucun travail ne tourne.'
+    warn: 'Prévenir seulement'
+    offer: 'Télécharger et proposer'
+    auto: 'Installer automatiquement'
+  ignored:
+    label: 'Version ignorée'
+    description: 'La version {version} est ignorée : aucun avis avant la publication d’une version plus récente.'
+    reset: 'Ne plus l’ignorer'
+  last_check:
+    label: 'Dernière vérification'
+    never: 'Pas encore vérifié'
+    at: 'Vérifié {elapsed}'
+    failed: '{elapsed}. La dernière vérification a échoué.'
+    now: 'Vérifier maintenant'
+  revert:
+    label: 'Version précédente'
+    description: 'Prisme revient à la version qu’il exécutait avant la dernière mise à jour, avec la copie de sa base de données.'
+    action: 'Revenir en arrière'
+versions:
+  installed: 'Version installée'
+  copy: 'Copier'
+  copied: 'Version copiée'
+  copy_refused: 'Le navigateur a refusé la copie'
+  available: 'disponible'
+  current: 'installée'
+  previous: 'Voir la version précédente | Voir la version précédente | Voir les {count} versions précédentes'
+restart:
+  message: 'Prisme redémarre. Cette page se recharge dès qu’il est de retour.'

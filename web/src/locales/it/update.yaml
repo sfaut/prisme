@@ -1,0 +1,78 @@
+pill:
+  available: 'v{version} disponibile'
+  ready: 'v{version} pronta'
+  downloading: 'Download {percent}'
+  installing: 'Installazione…'
+  failed: 'Aggiornamento non riuscito'
+popover:
+  title: 'Prisme {version} è disponibile'
+  meta: 'Pubblicata il {date}, {size} da scaricare'
+  meta_without_size: 'Pubblicata il {date}'
+  breaking:
+    title: 'Modifiche importanti'
+    item: 'v{version}: {text}'
+  notes_empty: 'Questa versione non ha note di rilascio.'
+  failed: 'L’aggiornamento non è riuscito.'
+  failed_author: 'Motivo indicato dall’aggiornamento'
+  ignore: 'Ignora questa versione'
+  later: 'Più tardi'
+  download: 'Scarica'
+  downloading: 'Download…'
+  install: 'Installa e riavvia'
+  install_anyway: 'Installa comunque'
+  installing: 'Installazione…'
+block:
+  container: 'Questo Prisme gira in un container: aggiornate invece la sua immagine.'
+  read_only_folder: 'Prisme non può scrivere nella cartella del suo eseguibile: installate l’aggiornamento a mano.'
+  unsupported_platform: 'Questa versione non ha un eseguibile per questo sistema: installate l’aggiornamento a mano.'
+busy:
+  statements: '{count} istruzione in corso | {count} istruzioni in corso'
+  transactions: '{count} transazione aperta | {count} transazioni aperte'
+  exports: '{count} esportazione in corso | {count} esportazioni in corso'
+  message: 'Ci sono lavori in corso: {work}. Installare ora li interromperebbe.'
+  waiting: 'Prisme installerà l’aggiornamento appena nessun lavoro sarà in corso.'
+check:
+  menu: 'Cerca aggiornamenti'
+  up_to_date: 'Prisme è aggiornato (v{version}).'
+section:
+  updates:
+    label: 'Aggiornamenti'
+    description: 'Come Prisme cerca una versione più recente e cosa ne fa.'
+  versions:
+    label: 'Versioni'
+    description: 'La versione installata e la cronologia delle versioni.'
+preferences:
+  disabled: 'La ricerca di aggiornamenti è disattivata per questa esecuzione (--no-update-check).'
+  check:
+    label: 'Cerca aggiornamenti'
+    description: 'Prisme chiede a GitHub una volta al giorno se è stata pubblicata una versione più recente.'
+  mode:
+    label: 'Quando viene pubblicata una versione'
+    description: 'Solo avvisare, scaricarla e proporre l’installazione, oppure installarla da solo quando nessun lavoro è in corso.'
+    warn: 'Solo avvisare'
+    offer: 'Scarica e proponi'
+    auto: 'Installa automaticamente'
+  ignored:
+    label: 'Versione ignorata'
+    description: 'La versione {version} è ignorata: nessun avviso finché non ne viene pubblicata una più recente.'
+    reset: 'Non ignorarla più'
+  last_check:
+    label: 'Ultimo controllo'
+    never: 'Non ancora controllato'
+    at: 'Controllato {elapsed}'
+    failed: '{elapsed}. L’ultimo controllo non è riuscito.'
+    now: 'Controlla ora'
+  revert:
+    label: 'Versione precedente'
+    description: 'Prisme torna alla versione che eseguiva prima dell’ultimo aggiornamento, con la copia del suo database.'
+    action: 'Torna indietro'
+versions:
+  installed: 'Versione installata'
+  copy: 'Copia'
+  copied: 'Versione copiata'
+  copy_refused: 'Il browser ha rifiutato la copia'
+  available: 'disponibile'
+  current: 'installata'
+  previous: 'Mostra la versione precedente | Mostra le {count} versioni precedenti'
+restart:
+  message: 'Prisme si sta riavviando. Questa pagina si ricarica appena è di nuovo disponibile.'
