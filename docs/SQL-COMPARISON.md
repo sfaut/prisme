@@ -1536,6 +1536,8 @@ Prisme reads the statements itself (`crates/dialects/src/clickhouse/`), from the
 - **`TRUNCATE DATABASE`** drops the tables of the database.
 - **Transactions**: `BEGIN TRANSACTION` is refused (error 48).
 
+The text the beautifier gives, and the one with the default limit, were read again by 26.12 (`EXPLAIN AST`) for each statement of `tests/fixtures/clickhouse/commands.sql`, as written and in lower case: the same tree each time, but for the `TRUE` the beautifier adds to the conditions of a join, without effect on the rows (`ASOF`, `ANY`, `SEMI`, `LEFT` joins compared on both versions).
+
 ### Catalog
 
 The queries of the navigator (`system.databases`, `tables`, `columns`, `data_skipping_indices`, `projections`, `dictionaries`, `functions`) run unchanged on the five versions and give the same answers, sizes aside. A materialized view without `TO` keeps its rows in a table `.inner_id.<uuid>`. The TTL of a column is only in `create_table_query`. `total_rows` gives the 100 rows of the demo table, NULL for a view and a dictionary.

@@ -30,6 +30,11 @@
 //!    is also the name of a table or a column of the catalog (`comment`),
 //!    whatever its case.
 //!
+//!    Where names are case-sensitive (ClickHouse, `DialectSpec::case_sensitive`),
+//!    the case of the keywords alone changes: rule 3 does not apply, the names
+//!    and the types stay as typed, and word by word, only the reserved words
+//!    go to capitals, as any other word can be a name.
+//!
 //! 5. **Layout**: one clause per line, one column and one predicate per line
 //!    when there are several, spaces around operators (`layout` module).
 //!
@@ -49,9 +54,9 @@ use prisme_splitter::{Chunk, chunks};
 
 use crate::Dialect;
 use crate::alias::add_alias_keyword;
-use crate::analysis::{CatalogNames, Role, analyze};
+use crate::analysis::{CatalogNames, Role, analyze, announces_name};
 use crate::functions::case_function_names;
-use crate::keywords::is_keyword;
+use crate::keywords::{is_keyword, is_reserved};
 use crate::layout::{has_delimiter_command, layout};
 use crate::offsets::OffsetIndex;
 use crate::parse::tokenize;
@@ -256,6 +261,9 @@ fn uppercase_keywords(
     let mut copied = 0;
     // Where the next token must be for a time unit to be expected.
     let mut slot = UnitSlot::Elsewhere;
+    let case_sensitive = dialect.spec().case_sensitive;
+    // Does a name come next, whatever word it is (`ENGINE = Join`)?
+    let mut names_next = false;
     // Last word read, to recognise EXTRACT( and the like.
     let mut previous_word = String::new();
     let mut tokens = tokens
@@ -267,6 +275,7 @@ fn uppercase_keywords(
         // goes on until its closing parenthesis.
         let call = matches!(tokens.peek().map(|next| &next.token), Some(Token::LParen));
         let current = std::mem::replace(&mut slot, UnitSlot::Elsewhere);
+        let names_follow = std::mem::replace(&mut names_next, announces_name(&token.token));
         let word = match &token.token {
             Token::Word(word) if word.quote_style.is_none() => word,
             Token::LParen => {
@@ -309,8 +318,14 @@ fn uppercase_keywords(
             _ => UnitSlot::Elsewhere,
         };
         previous_word = upper;
-        if !is_unit && (!is_keyword(&word.value, dialect, version) || is_name(&word.value, catalog))
-        {
+        // Where names are case-sensitive, only a word that is never a name
+        // changes: a reserved one, that no word announces as a name.
+        let keyword = if case_sensitive {
+            !names_follow && is_reserved(&word.value, dialect)
+        } else {
+            is_keyword(&word.value, dialect, version)
+        };
+        if !is_unit && (!keyword || is_name(&word.value, catalog)) {
             continue;
         }
         let (Some(start), Some(end)) =
@@ -624,5 +639,38 @@ FROM operations"
     #[test]
     fn returns_unreadable_text_unchanged() {
         assert_eq!(pretty("select 'not closed"), "select 'not closed");
+    }
+
+    #[test]
+    fn keeps_what_a_query_of_clickhouse_says() {
+        for (typed, expected) in [
+            // The names of the functions and of the types are case-sensitive.
+            (
+                "select arrayMap(x -> x, [1]), cast(a as String) from t",
+                "SELECT ALL\n    arrayMap(x -> x, [1]),\n    CAST(a AS String)\nFROM t",
+            ),
+            // A clause that `sqlparser` takes for an alias.
+            ("select a from t final", "SELECT ALL a\nFROM t final"),
+            (
+                "select a from t any left join u using (a)",
+                "SELECT ALL a\nFROM t any\nLEFT JOIN u USING (a)",
+            ),
+            ("select a b from t v", "SELECT ALL a AS b\nFROM t AS v"),
+            // A query `sqlparser` does not read: the reserved words alone.
+            (
+                "select a ? id : name from t where id = 1",
+                "SELECT ALL a ? id : name\nFROM t\nWHERE id = 1",
+            ),
+            (
+                "select 1 // it's a comment",
+                "SELECT ALL 1 // it's a comment",
+            ),
+            (
+                "alter table t add projection p (select a order by a)",
+                "ALTER TABLE t ADD PROJECTION p (\n    SELECT a\n    ORDER BY a\n)",
+            ),
+        ] {
+            assert_eq!(beautify(typed, Dialect::Clickhouse), expected);
+        }
     }
 }

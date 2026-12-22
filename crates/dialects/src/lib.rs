@@ -99,6 +99,14 @@ pub struct DialectSpec {
     /// `CREATE DATABASE` and `DROP DATABASE` are under the switches of the
     /// schemas (MySQL, MariaDB, ClickHouse)?
     databases_are_schemas: bool,
+    /// Do the names keep the case they are typed in, those of the functions
+    /// and the types included (ClickHouse: `arrayMap`, `String`)? The
+    /// beautifier then changes the case of the keywords alone.
+    case_sensitive: bool,
+    /// Words of a clause that `sqlparser` reads as an alias without `AS`, where
+    /// the server never does (`FROM t FINAL` of ClickHouse): the beautifier
+    /// writes no `AS` before them.
+    never_aliases: &'static [&'static str],
     /// Are the lexical options of its sessions fixed by the engine, double
     /// quotes for the names and no backslash escapes (SQLite), rather than
     /// read on the source (the modes of MySQL)?

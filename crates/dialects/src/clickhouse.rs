@@ -49,8 +49,17 @@ pub(crate) static CLICKHOUSE: DialectSpec = DialectSpec {
     attaches: false,
     schemas: false,
     databases_are_schemas: true,
+    case_sensitive: true,
+    never_aliases: NEVER_ALIASES,
     fixed_options: false,
 };
+
+/// Words that open or qualify a clause after a table or an expression: after
+/// one of them without `AS`, ClickHouse never reads an alias.
+const NEVER_ALIASES: &[&str] = &[
+    "ANTI", "ANY", "ARRAY", "ASOF", "FINAL", "FORMAT", "GLOBAL", "INTO", "OFFSET", "ON", "PASTE",
+    "PREWHERE", "QUALIFY", "SAMPLE", "SEMI", "SETTINGS",
+];
 
 /// Rules of ClickHouse.
 struct ClickhouseRules;

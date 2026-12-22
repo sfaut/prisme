@@ -16,6 +16,8 @@
 //! A function name unknown to the catalog is taken for a MySQL function and
 //! goes to capitals: without a loaded catalog, a user function therefore also
 //! goes to capitals, which does not change its meaning.
+//!
+//! Where names are case-sensitive (ClickHouse: `arrayMap`), nothing changes.
 
 use std::collections::HashMap;
 use std::ops::ControlFlow;
@@ -61,6 +63,9 @@ const OBJECT_KEYWORDS: &[Keyword] = &[
 /// Writes function names in capitals, or in the case of their definition for
 /// the functions and procedures of `routines`. See the module header.
 pub(crate) fn case_function_names(sql: &str, dialect: Dialect, routines: &[String]) -> String {
+    if dialect.spec().case_sensitive {
+        return sql.to_string();
+    }
     let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };

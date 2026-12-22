@@ -56,6 +56,8 @@ pub(crate) static MYSQL: DialectSpec = DialectSpec {
     attaches: false,
     schemas: true,
     databases_are_schemas: true,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: false,
 };
 

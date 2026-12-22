@@ -43,6 +43,8 @@ pub(crate) static SQLITE: DialectSpec = DialectSpec {
     attaches: true,
     schemas: false,
     databases_are_schemas: false,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: true,
 };
 

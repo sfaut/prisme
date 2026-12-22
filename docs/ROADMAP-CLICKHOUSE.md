@@ -64,6 +64,7 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 23. **Reading of the statements** (2026-12-22): Prisme reads every statement of ClickHouse itself, queries included, `sqlparser` serving its tokens and the beautifier only. A statement read by the one or by the other according to its syntax would have two classifications. The counterpart: a syntax error inside a query (a missing comma) is told by the server when it runs, not underlined before.
 24. **Set operations** (2026-12-22): the last `LIMIT` of a `UNION` is that of its last `SELECT` alone, so none is added for the whole: the reading stops by itself after the extra row.
 25. **Objects without a switch of their own** (2026-12-22): `DETACH` as `DROP`, `ATTACH` and `UNDROP` as `CREATE`; dictionaries as tables; quotas, settings profiles and tokens as roles; named collections as servers; workloads, resources and handlers as settings of the server; `TRUNCATE DATABASE`, which drops the tables, as `DROP TABLE` and `DROP VIEW`; a command of `SYSTEM` that Prisme does not know as the control of the server. `SET readonly` and `SET allow_ddl` are refused in a read-only session.
+26. **Case of the names** (2026-12-22): the names of ClickHouse are case-sensitive, functions and types included: the beautifier puts the keywords alone in capitals, and only the reserved words in a query that `sqlparser` does not read.
 
 ## 0. Measures
 
@@ -99,6 +100,7 @@ Nothing visible changes for the other engines; the contract suite stays green.
 - ✅ Default limit; clauses `FORMAT`, `INTO OUTFILE` and `FROM INFILE` refused by name
 - ✅ Classification and verbs, `write_kinds.yaml`
 - ✅ `keywords/clickhouse.yaml`
+- ✅ Beautifier: names in their case, clauses that `sqlparser` takes for aliases
 
 ## 3. ClickHouse connector
 

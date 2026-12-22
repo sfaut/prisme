@@ -130,6 +130,14 @@ pub(crate) fn is_known_in_version(word: &str, dialect: Dialect, version: Option<
     entries.is_empty() || entries.iter().any(|entry| entry.exists_in(version))
 }
 
+/// Tells whether a word that the parser takes for a keyword can change case
+/// in a dialect whose names are case-sensitive (ClickHouse): a word of the
+/// file, in this server version, that names no type (`String`, `Array`).
+pub(crate) fn is_case_free(word: &str, dialect: Dialect, version: Option<&str>) -> bool {
+    let is = |entry: &Entry| entry.name().eq_ignore_ascii_case(word);
+    is_keyword(word, dialect, version) && !file_of(dialect).types.iter().any(is)
+}
+
 /// Tells whether an unquoted word is a reserved word that does not designate a
 /// value (`SELECT`, `AND`, `IN`, `INT`...): it cannot precede a binary
 /// operator. A non-reserved keyword can be a name (`start = 1`), and `END`
@@ -138,6 +146,14 @@ pub(crate) fn is_structural_keyword(word: &str, dialect: Dialect) -> bool {
     index_of(dialect)
         .structural
         .contains(&word.to_ascii_uppercase())
+}
+
+/// Tells whether an unquoted word is in the reserved words of the file.
+pub(crate) fn is_reserved(word: &str, dialect: Dialect) -> bool {
+    file_of(dialect)
+        .reserved
+        .iter()
+        .any(|entry| entry.name().eq_ignore_ascii_case(word))
 }
 
 /// Lookup tables of a dialect's file, built once: a word is found by its name

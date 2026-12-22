@@ -51,6 +51,8 @@ pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
     attaches: false,
     schemas: true,
     databases_are_schemas: false,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: true,
 };
 

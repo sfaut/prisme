@@ -33,7 +33,7 @@ use sqlparser::parser::Parser;
 use sqlparser::tokenizer::Token;
 
 use crate::Dialect;
-use crate::keywords::is_known_in_version;
+use crate::keywords::{is_case_free, is_known_in_version};
 use crate::offsets::OffsetIndex;
 use crate::parse::tokenize;
 
@@ -122,7 +122,14 @@ pub fn analyze(
 
     let index = OffsetIndex::new(sql);
     let mut words = Vec::new();
+    let case_sensitive = dialect.spec().case_sensitive;
+    // Does a name come next, whatever word it is (`ENGINE = Join`)?
+    let mut names_next = false;
     for token in tokens {
+        if matches!(token.token, Token::Whitespace(_)) {
+            continue;
+        }
+        let names_follow = std::mem::replace(&mut names_next, announces_name(&token.token));
         let Token::Word(word) = &token.token else {
             continue;
         };
@@ -133,10 +140,19 @@ pub fn analyze(
         let role = if identifiers.positions.contains_key(&position) {
             let kind = kinds.kinds.get(&position).copied();
             Role::Name {
-                spelling: names.spelling(kind, &word.value),
+                spelling: if case_sensitive {
+                    word.value.clone()
+                } else {
+                    names.spelling(kind, &word.value)
+                },
             }
         } else if word.keyword != sqlparser::keywords::Keyword::NoKeyword {
-            if is_known_in_version(&word.value, dialect, version) {
+            let known = if case_sensitive {
+                !names_follow && is_case_free(&word.value, dialect, version)
+            } else {
+                is_known_in_version(&word.value, dialect, version)
+            };
+            if known {
                 Role::Keyword
             } else {
                 Role::UnknownKeyword
@@ -152,6 +168,22 @@ pub fn analyze(
         words.push(Word { start, end, role });
     }
     Some(words)
+}
+
+/// Can the token announce a name that `sqlparser` reads as a keyword, in a
+/// dialect whose names are case-sensitive: an engine, a type of index, a
+/// format (`ENGINE = Join`, `TYPE set(100)`, `FORMAT Values`)?
+pub(crate) fn announces_name(token: &Token) -> bool {
+    match token {
+        Token::Eq | Token::Period => true,
+        Token::Word(word) => {
+            word.quote_style.is_none()
+                && ["ENGINE", "TYPE", "FORMAT", "CODEC"]
+                    .iter()
+                    .any(|announcing| word.value.eq_ignore_ascii_case(announcing))
+        }
+        _ => false,
+    }
 }
 
 /// Walk of the tree that records the position of each identifier, with a
