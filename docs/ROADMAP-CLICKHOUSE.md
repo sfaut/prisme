@@ -78,7 +78,17 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
     | `wait_end_of_query=1` | the exact count, always | the server keeps the whole result before the first row: no progressive display, against the reading in streaming |
     | `system.query_log`, read afterwards | the exact count, always | written up to 7 s later; asks for a right that ordinary accounts may lack; can be off on the server; one more request per statement |
     | `SYSTEM FLUSH LOGS`, then `system.query_log` | the same at once | asks for a right of administration, refused in a read-only session, and makes the server write all its logs for each statement |
-    | Native protocol | the count sent along with the rows; its exactness at the end is not measured | Prisme would decode each type itself, version after version (decision 3): too much for one figure |
+    | Native protocol | the count sent along with the rows; its exactness at the end is not measured | no crate gives both the types and this count (below), and Prisme would still write the text of each value: too much for one figure |
+
+    Rust crates that speak the native protocol, read in their published source on 2026-12-23, none run:
+
+    | Crate | Rows read | Types | State |
+    |---|---|---|---|
+    | `klickhouse` 0.17.0 | given (`subscribe_progress`) | without `Variant`, `Dynamic`, `JSON`, `Time` | active, version of 2026-12-02 |
+    | `clickhouse-arrow` 0.2.1 | given (events) | `JSON` alone among these | last version of 2025-12-14 |
+    | `clickhouse-native-rs` 2.25.1 | received, then dropped: not in its API | all of these | first published on 2026-11-27, 39 versions, one maintainer; not tested by it on 25.3 |
+
+    `clickhouse-native-client` 0.1.0 was not read. The official crate `clickhouse` 0.15.3 goes over HTTP; its README announces the native protocol over TCP as a plan. Whatever the crate, it returns Rust values: Prisme would write their text itself, where ClickHouse writes it over HTTP.
 
     The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38). The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
 31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
