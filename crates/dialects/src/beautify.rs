@@ -43,7 +43,7 @@
 //! in capitals at their original position, then the layout only changes
 //! spaces and line breaks.
 
-use sqlparser::tokenizer::{Token, Tokenizer};
+use sqlparser::tokenizer::Token;
 
 use prisme_splitter::{Chunk, chunks};
 
@@ -54,6 +54,7 @@ use crate::functions::case_function_names;
 use crate::keywords::is_keyword;
 use crate::layout::{has_delimiter_command, layout};
 use crate::offsets::OffsetIndex;
+use crate::parse::tokenize;
 use crate::whitespace::normalize_blanks;
 
 /// MySQL time units, in capitals in the positions where they can only be a
@@ -228,14 +229,11 @@ fn apply_roles(sql: &str, words: &[crate::analysis::Word]) -> String {
 
 /// Is the text made only of comments (and whitespace)?
 fn is_comment_only(sql: &str, dialect: Dialect) -> bool {
-    let parser_dialect = dialect.parser_dialect();
-    Tokenizer::new(parser_dialect.as_ref(), sql)
-        .tokenize()
-        .is_ok_and(|tokens| {
-            tokens
-                .iter()
-                .all(|token| matches!(token, Token::Whitespace(_)))
-        })
+    tokenize(sql, dialect).is_ok_and(|tokens| {
+        tokens
+            .iter()
+            .all(|token| matches!(token.token, Token::Whitespace(_)))
+    })
 }
 
 /// Puts keywords in capitals, without changing anything else, word by word:
@@ -249,8 +247,7 @@ fn uppercase_keywords(
     version: Option<&str>,
     catalog: &CatalogNames,
 ) -> String {
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
 

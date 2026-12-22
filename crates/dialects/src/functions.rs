@@ -22,11 +22,11 @@ use std::ops::ControlFlow;
 
 use sqlparser::ast::{Expr, Function, ObjectNamePart, Statement, Visit, Visitor};
 use sqlparser::keywords::Keyword;
-use sqlparser::tokenizer::{Location, Token, TokenWithSpan, Tokenizer};
+use sqlparser::tokenizer::{Location, Token, TokenWithSpan};
 
 use crate::Dialect;
 use crate::offsets::OffsetIndex;
-use crate::parse::parse_each;
+use crate::parse::{parse_each, tokenize};
 
 /// Functions with their own syntax, which the AST represents without the position of their name.
 const SPECIAL_FUNCTIONS: &[&str] = &[
@@ -61,8 +61,7 @@ const OBJECT_KEYWORDS: &[Keyword] = &[
 /// Writes function names in capitals, or in the case of their definition for
 /// the functions and procedures of `routines`. See the module header.
 pub(crate) fn case_function_names(sql: &str, dialect: Dialect, routines: &[String]) -> String {
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
     let defined: HashMap<String, &str> = routines

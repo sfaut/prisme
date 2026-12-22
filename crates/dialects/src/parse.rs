@@ -14,7 +14,9 @@
 
 use sqlparser::ast::Statement;
 use sqlparser::parser::{Parser, ParserError};
-use sqlparser::tokenizer::{Token, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, TokenizerError};
+
+use prisme_splitter::dash_comments;
 
 use crate::duckdb::statements::DuckdbStatement;
 use crate::mysql::statements::MySqlStatement;
@@ -43,6 +45,22 @@ pub(crate) enum Parsed {
     Postgresql(PostgresqlStatement),
 }
 
+/// Tokens of a text of the session, each with its position. The comments that
+/// a `//` opens (ClickHouse) are read as those of `--`, `sqlparser` knowing
+/// no other form of them.
+///
+/// # Errors
+///
+/// Returns the error of a text without tokens (string not closed...).
+pub(crate) fn tokenize(
+    sql: &str,
+    dialect: impl Into<SessionDialect>,
+) -> Result<Vec<TokenWithSpan>, TokenizerError> {
+    let session: SessionDialect = dialect.into();
+    let text = dash_comments(sql, &session.lexical_rules());
+    Tokenizer::new(session.parser_dialect().as_ref(), &text).tokenize_with_location()
+}
+
 /// Parses the queries of the text, separated by `;`, as `Parser::parse_sql`
 /// does, with the statements Prisme parses itself and the tokens its dialect
 /// rewrites (`DialectRules`), in the lexical settings of the session
@@ -58,7 +76,7 @@ pub(crate) fn parse_statements(
     let session: SessionDialect = dialect.into();
     let rules = session.dialect.spec().rules;
     let parser_dialect = session.parser_dialect();
-    let tokens = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location()?;
+    let tokens = tokenize(sql, session)?;
     let mut parser = Parser::new(parser_dialect.as_ref())
         .with_tokens_with_locations(rules.rewrite_tokens(tokens));
     let mut statements = Vec::new();
@@ -75,9 +93,10 @@ pub(crate) fn parse_statements(
 /// parsing resumes at the point of failure, at least one token further.
 pub(crate) fn parse_each(sql: &str, dialect: Dialect) -> Vec<Statement> {
     let parser_dialect = dialect.parser_dialect();
-    let Ok(mut parser) = Parser::new(parser_dialect.as_ref()).try_with_sql(sql) else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return Vec::new();
     };
+    let mut parser = Parser::new(parser_dialect.as_ref()).with_tokens_with_locations(tokens);
     let mut statements = Vec::new();
     loop {
         while parser.consume_token(&Token::SemiColon) {}

@@ -17,16 +17,15 @@ use std::ops::ControlFlow;
 use sqlparser::ast::{SelectItem, TableAlias, TableFactor, Visit, Visitor};
 use sqlparser::keywords::Keyword;
 
-use sqlparser::tokenizer::{Location, Token, Tokenizer};
+use sqlparser::tokenizer::{Location, Token};
 
 use crate::Dialect;
 use crate::offsets::OffsetIndex;
-use crate::parse::parse_each;
+use crate::parse::{parse_each, tokenize};
 
 /// Adds `AS` before the aliases that lack it. See the module header.
 pub(crate) fn add_alias_keyword(sql: &str, dialect: Dialect) -> String {
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
 

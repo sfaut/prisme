@@ -9,6 +9,10 @@ export type LexicalRules = {
    */
   hash_comments: boolean;
   /**
+   * Does `//` open a comment up to the end of the line (ClickHouse)?
+   */
+  slash_comments: boolean;
+  /**
    * Does `--` open a comment only when a space, a control character or
    * the end of the text follows it (MySQL: `5--2` is a subtraction)?
    */

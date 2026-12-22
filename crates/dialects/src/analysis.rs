@@ -30,11 +30,12 @@ use sqlparser::ast::{
     Visitor,
 };
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, Tokenizer};
+use sqlparser::tokenizer::Token;
 
 use crate::Dialect;
 use crate::keywords::is_known_in_version;
 use crate::offsets::OffsetIndex;
+use crate::parse::tokenize;
 
 /// Names of the connection's catalog, as defined (with their case).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -107,7 +108,11 @@ pub fn analyze(
     catalog: &CatalogNames,
 ) -> Option<Vec<Word>> {
     let parser_dialect = dialect.parser_dialect();
-    let statements = Parser::parse_sql(parser_dialect.as_ref(), sql).ok()?;
+    let tokens = tokenize(sql, dialect).ok()?;
+    let statements = Parser::new(parser_dialect.as_ref())
+        .with_tokens_with_locations(tokens.clone())
+        .parse_statements()
+        .ok()?;
 
     let mut identifiers = IdentifierCollector::default();
     let _ = statements.visit(&mut identifiers);
@@ -115,9 +120,6 @@ pub fn analyze(
     let _ = statements.visit(&mut kinds);
     let names = Names::new(catalog, &kinds);
 
-    let tokens = Tokenizer::new(parser_dialect.as_ref(), sql)
-        .tokenize_with_location()
-        .ok()?;
     let index = OffsetIndex::new(sql);
     let mut words = Vec::new();
     for token in tokens {

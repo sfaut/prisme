@@ -31,11 +31,12 @@
 //! separately. The body of a stored program (procedure, function...) follows
 //! more rules (`program` module).
 
-use sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
+use sqlparser::tokenizer::{Token, Whitespace};
 
 use crate::Dialect;
 use crate::keywords::is_structural_keyword;
 use crate::offsets::OffsetIndex;
+use crate::parse::tokenize;
 
 mod program;
 
@@ -191,8 +192,7 @@ pub(crate) fn layout(sql: &str, dialect: Dialect, program: bool, indent: usize) 
     if has_delimiter_command(sql) {
         return sql.to_string();
     }
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
 

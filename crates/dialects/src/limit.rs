@@ -22,12 +22,12 @@
 use sqlparser::ast::{Expr, LimitClause, SetExpr, Statement, Value};
 use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan};
 
 use crate::SessionDialect;
 use crate::duckdb::statements::DuckdbStatement;
 use crate::offsets::OffsetIndex;
-use crate::parse::{Parsed, parse_statements};
+use crate::parse::{Parsed, parse_statements, tokenize};
 
 /// What Prisme did with the limit of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +91,6 @@ pub fn apply_default_limit(
 ) -> Result<LimitedQuery, LimitError> {
     let session: SessionDialect = dialect.into();
     let dialect = session.dialect;
-    let parser_dialect = session.parser_dialect();
     let unchanged = |outcome| LimitedQuery {
         sql: sql.to_string(),
         outcome,
@@ -125,7 +124,7 @@ pub fn apply_default_limit(
         _ => return Err(LimitError::MultipleStatements(statements.len())),
     };
 
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, session) else {
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
     let index = OffsetIndex::new(sql);

@@ -6,7 +6,7 @@
 //! without parsing the SQL: a `;` separates two queries, except inside a
 //! string (`'…'`, `"…"`, `$$…$$` and `E'…'` in DuckDB), a quoted name
 //! (`` `…` ``, `[…]` in SQLite) or a comment (`-- …`, `# …` in MySQL,
-//! `/* … */`, nested in DuckDB). In MySQL, the `DELIMITER`
+//! `// …` in ClickHouse, `/* … */`, nested in DuckDB). In MySQL, the `DELIMITER`
 //! command of the `mysql` client is recognised: it changes the separator (for
 //! example `//` around a `CREATE PROCEDURE`) and is never sent to the server.
 //! In SQLite, the body of a `CREATE TRIGGER` keeps its `;` up to its `END`.
@@ -27,6 +27,8 @@
 //! can only match from the first byte of a character.
 
 mod lexical;
+
+use std::borrow::Cow;
 
 pub use lexical::LexicalRules;
 use lexical::{Body, Routine};
@@ -86,6 +88,8 @@ struct Scan {
     delimiter: String,
     /// Byte that follows the last significant character of the text, 0 if there is none.
     token_end: usize,
+    /// Bytes where a `//` opens a comment.
+    slash_comments: Vec<usize>,
 }
 
 /// What the scan of the text comes across.
@@ -170,6 +174,20 @@ pub fn text_end(text: &str, rules: &LexicalRules) -> TextEnd {
     }
 }
 
+/// Writes the comments that a `//` opens with `--`, which every tokenizer of
+/// SQL reads: the text keeps its length, so that a position in the one is a
+/// position in the other. Unchanged in a dialect without them.
+pub fn dash_comments<'a>(text: &'a str, rules: &LexicalRules) -> Cow<'a, str> {
+    if !rules.slash_comments || !text.contains("//") {
+        return Cow::Borrowed(text);
+    }
+    let mut result = text.to_string();
+    for start in scan(text, rules).slash_comments {
+        result.replace_range(start..start + 2, "--");
+    }
+    Cow::Owned(result)
+}
+
 /// Scans `text` and collects, in order, the `DELIMITER` commands and the
 /// pieces that end with a separator or with the end of the text.
 fn scan(text: &str, rules: &LexicalRules) -> Scan {
@@ -180,6 +198,7 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
     let mut chunk_start = 0;
     let mut start: Option<usize> = None;
     let mut token_end = 0;
+    let mut slash_comments = Vec::new();
     let mut body = Body::default();
     let mut routine = Routine::default();
     let mut i = 0;
@@ -243,6 +262,10 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
                 i = line_end(bytes, i);
             }
             b'#' if rules.hash_comments => i = line_end(bytes, i),
+            b'/' if rules.slash_comments && bytes.get(i + 1) == Some(&b'/') => {
+                slash_comments.push(i);
+                i = line_end(bytes, i);
+            }
             b'/' if bytes.get(i + 1) == Some(&b'*') => {
                 i = block_comment_end(bytes, i, rules.nested_comments);
             }
@@ -310,6 +333,7 @@ fn scan(text: &str, rules: &LexicalRules) -> Scan {
         events,
         delimiter,
         token_end,
+        slash_comments,
     }
 }
 
@@ -552,6 +576,7 @@ mod tests {
     /// Rules of MySQL (`prisme_dialects`).
     const MYSQL: LexicalRules = LexicalRules {
         hash_comments: true,
+        slash_comments: false,
         space_after_dashes: true,
         backslash_escapes: true,
         double_quoted_strings: true,
@@ -568,6 +593,7 @@ mod tests {
     /// Rules of SQLite (`prisme_dialects`).
     const SQLITE: LexicalRules = LexicalRules {
         hash_comments: false,
+        slash_comments: false,
         space_after_dashes: false,
         backslash_escapes: false,
         double_quoted_strings: false,
@@ -584,6 +610,7 @@ mod tests {
     /// Rules of DuckDB (`prisme_dialects`).
     const DUCKDB: LexicalRules = LexicalRules {
         hash_comments: false,
+        slash_comments: false,
         space_after_dashes: false,
         backslash_escapes: false,
         double_quoted_strings: false,
@@ -668,6 +695,23 @@ mod tests {
             sqls_of("SELECT [1, 2] # x; CREATE TRIGGER g BEGIN; END", &DUCKDB),
             ["SELECT [1, 2] # x", "CREATE TRIGGER g BEGIN", "END"]
         );
+    }
+
+    #[test]
+    fn follows_the_slash_comments_of_clickhouse() {
+        let rules = LexicalRules {
+            slash_comments: true,
+            backslash_escapes: true,
+            ..DUCKDB
+        };
+        let text = "SELECT 'a//b', 1 // it's; DROP TABLE t\n, 2 /* // */; SELECT 3";
+        assert_eq!(split(text, &rules).len(), 2);
+        assert_eq!(
+            dash_comments(text, &rules),
+            "SELECT 'a//b', 1 -- it's; DROP TABLE t\n, 2 /* // */; SELECT 3"
+        );
+        // DuckDB divides whole numbers with `//`.
+        assert_eq!(dash_comments("SELECT 7 // 2", &DUCKDB), "SELECT 7 // 2");
     }
 
     #[test]
