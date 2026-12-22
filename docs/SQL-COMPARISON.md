@@ -1547,6 +1547,10 @@ TLS answers on its own port (8443), through `reqwest` and `rustls`:
 
 The accounts with `sha256_password`, `double_sha1_password`, `bcrypt_password`, `scram_sha256_password` (a syntax error on 25.3) and `no_password` connect by the headers `X-ClickHouse-User` and `X-ClickHouse-Key`. A wrong password, a host refused and an expired account get the same answer: 403, 516 `AUTHENTICATION_FAILED`. An unknown database: 404, 81.
 
+Names, measured on 2026-12-23 on 25.3.1.2703, 26.8.72.6 and 26.12.4.14: a database of 240 characters is created, one of 251 is refused (458, the name of its file being too long); past 206 to 213 characters, no table can be created in it any more (69). An account of 1,000 characters is created and connects.
+
+Connection URL, measured with the `clickhouse-client` of 26.12.4.14: `?secure` and `?s`, written alone, ask for TLS (port 9440), and `?secure=1` is an error (36, `secure URI query parameter does not allow value`). Its [documentation](https://clickhouse.com/docs/interfaces/client) gives the form `clickhouse://localhost/my_database?s`; the client for Go writes [`secure=true`](https://clickhouse.com/docs/integrations/language-clients/go/configuration).
+
 ### Dialect
 
 `bench/clickhouse corpus` first read 156 statements with the `ClickHouseDialect` of `sqlparser` 0.64.0, and with the parser of the server (`EXPLAIN AST`). Of the 155 that 26.3 reads, `sqlparser` misses 64:
