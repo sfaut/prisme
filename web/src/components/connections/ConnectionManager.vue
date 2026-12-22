@@ -60,6 +60,7 @@ import {
   type ConnectionForm as Form,
   copyForm,
   connectionOf,
+  defaultPort,
   ENGINE_FAMILIES,
   filesOf,
   emptyForm,
@@ -635,10 +636,15 @@ async function next(): Promise<void> {
   clearMessages()
   if (current.step === 1) {
     const engine = TYPE_ENGINES.get(current.type) ?? current.form.engine
-    // The port of the engine, unless one was typed for the same engine.
+    // The port and the TLS mode of the engine, unless a port was typed for
+    // the same engine.
     if (engine !== current.form.engine || current.form.port === 0) {
       try {
-        current.form.port = (await serverRules(engine))?.default_port ?? 0
+        const rules = await serverRules(engine)
+        if (rules !== null) {
+          current.form.tls_mode = rules.default_tls_mode
+          current.form.port = defaultPort(rules, rules.default_tls_mode)
+        }
       } catch (failure) {
         error.value = errorMessage(failure)
       }

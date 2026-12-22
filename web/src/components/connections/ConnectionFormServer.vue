@@ -29,14 +29,16 @@
 -->
 <script setup lang="ts">
 import { Eye, EyeOff } from '@lucide/vue'
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { readConnectionUrl } from '@/api/connections'
+import { serverRules } from '@/api/engines'
 import { errorMessage } from '@/api/errorMessage'
+import type { ServerRules } from '@/api/generated/ServerRules'
 import type { TlsMode } from '@/api/generated/TlsMode'
 
-import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX } from './connectionForm'
+import { type ConnectionForm, LENGTHS, SESSION_TIMEOUT_MAX, changeTlsMode } from './connectionForm'
 import { ENGINE_TYPES } from './sourceTypes'
 
 import UiMessage from '@/components/ui/UiMessage.vue'
@@ -53,7 +55,7 @@ import { type Message } from '@/api/messages'
  * TLS modes, from the weakest to the strictest, each with its label and what
  * it does.
  */
-const TLS_MODES = computed<{ value: TlsMode; label: string; description: string }[]>(() => [
+const TLS_TEXTS = computed<{ value: TlsMode; label: string; description: string }[]>(() => [
   {
     value: 'disable',
     label: t('connections.tls.disable.label'),
@@ -112,9 +114,29 @@ const showPassword = ref(false)
 const texts = computed(() => ENGINE_TYPES[form.value.engine].connection)
 
 /**
+ * Rules of the server of the engine, `null` until they are read.
+ */
+const rules = ref<ServerRules | null>(null)
+watch(
+  () => form.value.engine,
+  async (engine) => {
+    // Without them, every mode shows, and the server refuses a wrong one.
+    rules.value = await serverRules(engine).catch(() => null)
+  },
+  { immediate: true },
+)
+
+/**
+ * The TLS modes the engine offers.
+ */
+const tlsModes = computed(() =>
+  TLS_TEXTS.value.filter(({ value }) => rules.value?.tls_modes.includes(value) ?? true),
+)
+
+/**
  * The TLS mode chosen, with what it does.
  */
-const tlsMode = computed(() => TLS_MODES.value.find((mode) => mode.value === form.value.tls_mode))
+const tlsMode = computed(() => TLS_TEXTS.value.find((mode) => mode.value === form.value.tls_mode))
 
 /**
  * Does the mode check the certificate of the server, against the
@@ -324,10 +346,11 @@ const passwordDescription = computed(
     <ui-setting-row label="TLS" :description="tlsMode?.description" :for="`${id}-tls`">
       <ui-select
         :id="`${id}-tls`"
-        v-model="form.tls_mode"
-        :items="TLS_MODES"
+        :model-value="form.tls_mode"
+        :items="tlsModes"
         label="TLS"
         class="w-60"
+        @update:model-value="$event !== undefined && changeTlsMode(form, $event, rules)"
       />
     </ui-setting-row>
     <ui-setting-row

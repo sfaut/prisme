@@ -43,4 +43,5 @@ export type ObjectKind =
   | "text_search_dictionary"
   | "text_search_parser"
   | "text_search_template"
-  | "conversion";
+  | "conversion"
+  | "dictionary";

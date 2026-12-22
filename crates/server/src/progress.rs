@@ -89,6 +89,7 @@ mod tests {
         ExecutionProgress {
             fraction,
             stage: Some(stage.to_string()),
+            ..ExecutionProgress::default()
         }
     }
 

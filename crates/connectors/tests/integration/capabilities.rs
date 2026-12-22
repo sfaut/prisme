@@ -140,8 +140,12 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
                     .name_max_bytes
                     .map(|bytes| format!(", names of {bytes} bytes"))
                     .unwrap_or_default();
+                let tls_port = rules
+                    .tls_port
+                    .map(|port| format!(" ({port} for TLS)"))
+                    .unwrap_or_default();
                 format!(
-                    "port {}{names}, {}, TLS by `{}`",
+                    "port {}{tls_port}{names}, {}, TLS by `{}`",
                     rules.default_port,
                     schemes.join(" "),
                     rules.url_tls_parameter

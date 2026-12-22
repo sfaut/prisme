@@ -164,6 +164,7 @@ pub(super) fn details(
                 key: String::new(),
                 auto_increment: text(row, 4).starts_with("nextval("),
                 comment: text(row, 5),
+                ..ColumnInfo::default()
             },
         );
     }

@@ -155,6 +155,9 @@ pub enum ObjectKind {
     TextSearchTemplate,
     /// Conversion between two encodings (`CREATE CONVERSION`).
     Conversion,
+    /// Table of keys and values held in memory, read by functions or as a
+    /// table (`CREATE DICTIONARY` of ClickHouse).
+    Dictionary,
 }
 
 /// Sort of an object within its kind. Sorts are only added, as the engines
@@ -177,8 +180,9 @@ pub enum ObjectSubkind {
     Base,
 }
 
-/// Column of a table.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+/// Column of a table. The fields an engine does not tell keep their default
+/// value, and those that only some engines have are not sent.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, TS)]
 #[ts(export)]
 pub struct ColumnInfo {
     /// Name of the column.
@@ -194,6 +198,47 @@ pub struct ColumnInfo {
     /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
     /// section "Comments of the objects").
     pub comment: String,
+    /// Expression that gives its value, for an engine that tells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expression: Option<ColumnExpression>,
+    /// Compression of its values, as the engine writes it
+    /// (`CODEC(Delta(8), ZSTD(1))`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub codec: Option<String>,
+    /// When its values expire, as the engine writes it
+    /// (`created_at + toIntervalDay(30)`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ttl: Option<String>,
+}
+
+/// Expression that gives the value of a column.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ColumnExpression {
+    /// When the expression is computed.
+    pub kind: ColumnExpressionKind,
+    /// Expression, as the engine writes it; empty for a column without one
+    /// (`EPHEMERAL` alone).
+    pub text: String,
+}
+
+/// When the expression of a column is computed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub enum ColumnExpressionKind {
+    /// On an insert that gives no value (`DEFAULT`).
+    Default,
+    /// On every insert, which cannot give a value; stored (`MATERIALIZED`).
+    Materialized,
+    /// On every reading; not stored (`ALIAS`).
+    Alias,
+    /// On an insert that gives no value; not stored, read only by the
+    /// expressions of the other columns (`EPHEMERAL`).
+    Ephemeral,
 }
 
 /// Index of a table. The fields an engine does not tell keep their
@@ -238,6 +283,22 @@ pub struct IndexInfo {
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
     pub without_overlaps: bool,
+    /// Blocks of rows summed up by one entry of the index, for an index that
+    /// skips blocks instead of finding rows (`GRANULARITY`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub granularity: Option<u64>,
+}
+
+/// Copy of the rows of a table in another order, or already aggregated,
+/// that the engine keeps with it and reads in its place (`PROJECTION`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub struct ProjectionInfo {
+    /// Name of the projection.
+    pub name: String,
+    /// Its query, as the engine writes it.
+    pub definition: String,
 }
 
 /// Foreign key of a table. The fields an engine does not tell keep their
@@ -424,6 +485,29 @@ pub struct TableDetails {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub partition_bound: Option<String>,
+    /// Storage of the table, as the engine writes it (`ReplacingMergeTree(v)`),
+    /// for an engine where it decides what the table does with its rows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub storage: Option<String>,
+    /// Order in which the rows are stored, as the engine writes it (`ORDER BY`
+    /// of a table).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sorting_key: Option<String>,
+    /// Beginning of `sorting_key` held in memory to find the rows: a primary
+    /// key that may repeat, which no index of `indexes` shows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub sparse_primary_key: Option<String>,
+    /// When its rows expire, as the engine writes it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub ttl: Option<String>,
+    /// Projections, by name.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<ProjectionInfo>>", optional)]
+    pub projections: Vec<ProjectionInfo>,
 }
 
 /// Name of the index `PRIMARY`, that of the primary key.
@@ -553,9 +637,7 @@ mod tests {
             name: name.to_string(),
             column_type: "INTEGER".to_string(),
             nullable: true,
-            key: String::new(),
-            auto_increment: false,
-            comment: String::new(),
+            ..ColumnInfo::default()
         }
     }
 

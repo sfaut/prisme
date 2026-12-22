@@ -518,6 +518,10 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       )
     case 'not_remote':
       return plain(t('errors.describe.not_remote', { alias: detail.alias }))
+    case 'tls_mode_not_offered':
+      return plain(
+        t('errors.describe.tls_mode_not_offered', { engine: detail.engine, mode: detail.mode }),
+      )
     case 'invalid_tls_authority':
       return after(
         t('errors.describe.invalid_tls_authority'),

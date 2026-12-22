@@ -113,6 +113,7 @@ describe:
   duplicate_alias: 'Lo schema «{alias}» è indicato due volte (senza distinguere maiuscole e minuscole).'
   reserved_alias: 'Lo schema «{alias}» è riservato dal motore: scegliere un altro nome.'
   not_remote: 'Il database «{alias}» non è remoto: solo un database letto dal web si importa in un file.'
+  tls_mode_not_offered: '{engine} non offre questa modalità TLS: {mode}.'
   invalid_tls_authority: 'L’autorità di certificazione è illeggibile: sono attesi uno o più certificati PEM (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '«{value}» non è un nome di fuso orario (Europe/Paris, UTC…).'
   invalid_language: '«{value}» non è un codice di lingua (fr, en…).'

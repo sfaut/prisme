@@ -43,6 +43,7 @@ impl ProgressReader for DuckdbProgress {
             read.map(|progress| ExecutionProgress {
                 fraction: Some((progress.percentage / 100.0).clamp(0.0, 1.0)),
                 stage: None,
+                ..ExecutionProgress::default()
             })
         })
     }

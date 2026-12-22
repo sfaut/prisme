@@ -442,6 +442,7 @@ impl CatalogReader for PostgresqlCatalog<'_> {
                         key: String::new(),
                         auto_increment: row.flag(4),
                         comment: row.text(5),
+                        ..ColumnInfo::default()
                     },
                 );
             }
@@ -461,6 +462,7 @@ impl CatalogReader for PostgresqlCatalog<'_> {
                     predicate: row.optional(7),
                     nulls_not_distinct: row.flag(8),
                     without_overlaps: row.flag(9),
+                    ..IndexInfo::default()
                 });
             }
             for row in self.rows(&foreign_keys_query(&schema, self.major)).await? {

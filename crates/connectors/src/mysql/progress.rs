@@ -84,7 +84,11 @@ fn progress_of([command, state, stage, max_stage, share]: Line) -> Option<Execut
         _ => None,
     };
     let stage = state.filter(|state| !state.is_empty());
-    (fraction.is_some() || stage.is_some()).then_some(ExecutionProgress { fraction, stage })
+    (fraction.is_some() || stage.is_some()).then(|| ExecutionProgress {
+        fraction,
+        stage,
+        ..ExecutionProgress::default()
+    })
 }
 
 /// Share of a statement of MariaDB, from 0 to 1: the stages done, then the
@@ -117,6 +121,7 @@ mod tests {
             Some(ExecutionProgress {
                 fraction: Some(0.25),
                 stage: Some("copy to tmp table".to_string()),
+                ..ExecutionProgress::default()
             })
         );
         // MySQL: the stage alone; MariaDB without stages counted alike.
@@ -127,6 +132,7 @@ mod tests {
                 Some(ExecutionProgress {
                     fraction: None,
                     stage: Some("User sleep".to_string()),
+                    ..ExecutionProgress::default()
                 })
             );
         }

@@ -113,6 +113,7 @@ describe:
   duplicate_alias: 'El esquema «{alias}» se da dos veces (sin distinguir mayúsculas y minúsculas).'
   reserved_alias: 'El esquema «{alias}» está reservado por el motor: elegir otro nombre.'
   not_remote: 'La base de datos «{alias}» no es remota: solo una base de datos leída en la web se importa a un archivo.'
+  tls_mode_not_offered: '{engine} no ofrece este modo TLS: {mode}.'
   invalid_tls_authority: 'La autoridad de certificación es ilegible: se esperan uno o varios certificados PEM (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '«{value}» no es un nombre de zona horaria (Europe/Paris, UTC…).'
   invalid_language: '«{value}» no es un código de idioma (fr, en…).'

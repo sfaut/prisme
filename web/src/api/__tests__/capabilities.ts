@@ -50,6 +50,9 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   files: null,
   server: {
     default_port: 3306,
+    tls_port: null,
+    tls_modes: ['disable', 'prefer', 'require', 'verify_ca', 'verify_full'],
+    default_tls_mode: 'prefer',
     name_max_bytes: null,
     url_schemes: ['mysql', 'mariadb'],
     url_tls_parameter: 'ssl-mode',

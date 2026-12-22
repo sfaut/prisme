@@ -113,6 +113,7 @@ describe:
   duplicate_alias: 'The schema “{alias}” is given twice (case ignored).'
   reserved_alias: 'The schema “{alias}” is reserved by the engine: choose another name.'
   not_remote: 'The database “{alias}” is not remote: only a database read from the web can be imported into a file.'
+  tls_mode_not_offered: '{engine} does not offer this TLS mode: {mode}.'
   invalid_tls_authority: 'The certificate authority is unreadable: one or more PEM certificates are expected (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '“{value}” is not a time zone name (Europe/Paris, UTC…).'
   invalid_language: '“{value}” is not a language code (fr, en…).'

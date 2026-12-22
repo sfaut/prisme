@@ -18,7 +18,7 @@ use super::values::{TYPES_QUERY, Types};
 use super::wire::Wire;
 use crate::api::{
     Capabilities, ConnectorError, DialectOptions, Engine, Namespace, NamespaceLevel, OpenOptions,
-    ServerRules, ServerSettings, Session, SourceInfo, UrlTlsValue, ZonedText,
+    ServerRules, ServerSettings, Session, SourceInfo, TlsMode, UrlTlsValue, ZonedText,
 };
 use crate::catalog::ObjectKind;
 use crate::flavor::{Flavor, version_numbers};
@@ -138,6 +138,9 @@ pub(super) fn capabilities() -> Capabilities {
         // `allow` of libpq, in clear first, has no mode of Prisme.
         server: Some(ServerRules {
             default_port: 5432,
+            tls_port: None,
+            tls_modes: TlsMode::ALL.to_vec(),
+            default_tls_mode: TlsMode::Prefer,
             name_max_bytes: Some(63),
             url_schemes: vec!["postgresql".to_string()],
             url_tls_parameter: "sslmode".to_string(),

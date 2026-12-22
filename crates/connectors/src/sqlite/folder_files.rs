@@ -92,9 +92,7 @@ impl BlockingFiles for Connection {
                 name: name.to_string(),
                 column_type: "TEXT".to_string(),
                 nullable: true,
-                key: String::new(),
-                auto_increment: false,
-                comment: String::new(),
+                ..ColumnInfo::default()
             })
             .collect())
     }

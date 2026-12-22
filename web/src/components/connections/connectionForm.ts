@@ -23,6 +23,8 @@ import type { NewServerSettings } from '@/api/generated/NewServerSettings'
 import type { NewSettings } from '@/api/generated/NewSettings'
 import type { SavedSettings } from '@/api/generated/SavedSettings'
 import type { Scheme } from '@/api/generated/Scheme'
+import type { ServerRules } from '@/api/generated/ServerRules'
+import type { TlsMode } from '@/api/generated/TlsMode'
 import { i18n } from '@/i18n'
 
 const t = i18n.global.t
@@ -124,8 +126,8 @@ export const SESSION_TIMEOUT_MAX = 1440
 
 /**
  * Empty input, and a main database to open from an existing file, which its
- * engine names. The port, 0, is that of the engine once its type is chosen
- * (`ServerRules::default_port`).
+ * engine names. The port, 0, and the TLS mode are those of the engine once
+ * its type is chosen (`ServerRules`).
  *
  * @param engine Engine of the connection.
  */
@@ -148,6 +150,36 @@ export function emptyForm(engine: Engine = 'mysql'): ConnectionForm {
     allowed_folders_only: true,
     allowed_folders: [],
   }
+}
+
+/**
+ * Port the engine listens on by default for the connections of a TLS mode
+ * (`ServerRules::port_of`).
+ *
+ * @param rules Rules of the server of the engine.
+ * @param mode TLS mode of the connection.
+ */
+export function defaultPort(rules: ServerRules, mode: TlsMode): number {
+  return mode === 'disable' ? rules.default_port : (rules.tls_port ?? rules.default_port)
+}
+
+/**
+ * Changes the TLS mode of an input. Its port follows when it was the default
+ * one of the mode left: a port typed by the user stays.
+ *
+ * @param form Input of the connection, changed in place.
+ * @param mode Mode chosen.
+ * @param rules Rules of the server of the engine, `null` when unknown.
+ */
+export function changeTlsMode(
+  form: ConnectionForm,
+  mode: TlsMode,
+  rules: ServerRules | null,
+): void {
+  if (rules !== null && form.port === defaultPort(rules, form.tls_mode)) {
+    form.port = defaultPort(rules, mode)
+  }
+  form.tls_mode = mode
 }
 
 /**

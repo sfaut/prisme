@@ -39,6 +39,27 @@ pub struct StatementOutcome {
     /// Warnings and notes the statement raised, as far as the engine keeps
     /// them (MySQL keeps 64 by default): fewer than `warnings` then.
     pub notices: Vec<Notice>,
+    /// What the engine read to answer, when it tells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read: Option<ReadCost>,
+    /// Did the engine only start the change, which goes on after its answer
+    /// and may still fail (a mutation of ClickHouse)? It is then never told
+    /// as done.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub started_only: bool,
+}
+
+/// What an engine reads in its tables to run a statement, whatever the
+/// result has of it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ReadCost {
+    /// Rows read.
+    pub rows: u64,
+    /// Bytes read, once decompressed.
+    pub bytes: u64,
 }
 
 impl StatementOutcome {
@@ -117,5 +138,31 @@ impl OutcomeCounts {
             _ => {}
         }
         counts
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sends_what_only_some_engines_tell_when_told() {
+        let silent = serde_json::to_value(StatementOutcome::default()).unwrap();
+        assert!(silent.get("read").is_none() && silent.get("started_only").is_none());
+        // An outcome saved before these fields reads as one that tells nothing.
+        let saved: StatementOutcome = serde_json::from_value(silent).unwrap();
+        assert_eq!(saved, StatementOutcome::default());
+
+        let told = StatementOutcome {
+            read: Some(ReadCost { rows: 3, bytes: 24 }),
+            started_only: true,
+            ..StatementOutcome::default()
+        };
+        let sent = serde_json::to_value(&told).unwrap();
+        assert_eq!(sent["read"]["rows"], 3);
+        assert_eq!(
+            serde_json::from_value::<StatementOutcome>(sent).unwrap(),
+            told
+        );
     }
 }

@@ -36,6 +36,7 @@ pub(super) fn outcome(verb: StatementVerb, ending: Ending) -> StatementOutcome {
         inserted_id: None,
         warnings: None,
         notices: Vec::new(),
+        ..StatementOutcome::default()
     }
 }
 

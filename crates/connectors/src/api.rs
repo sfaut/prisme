@@ -40,7 +40,7 @@ use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
-use crate::outcome::{Notice, StatementOutcome};
+use crate::outcome::{Notice, ReadCost, StatementOutcome};
 pub use crate::tls::{TlsMode, TlsSettings};
 
 /// Family of connector: one per native driver. An engine may serve several
@@ -394,6 +394,16 @@ pub struct ServerRules {
     /// Port the engine listens on by default (3306, 5432), that of a new
     /// connection and of a connection URL without one.
     pub default_port: u16,
+    /// Port the engine listens on by default for TLS, when it is another one
+    /// than `default_port` (8443 for 8123, ClickHouse); `None` when both go
+    /// through the same port, the connection moving to TLS once open.
+    pub tls_port: Option<u16>,
+    /// TLS modes the engine offers, from the weakest to the strongest:
+    /// `Prefer` asks for a server that tells whether it has TLS on the port
+    /// of the connection.
+    pub tls_modes: Vec<TlsMode>,
+    /// TLS mode of a new connection, and of a connection URL without one.
+    pub default_tls_mode: TlsMode,
     /// Bytes at most of the name of a database and of an account, in UTF-8,
     /// when the server cuts a longer one without an error (PostgreSQL: 63,
     /// `NAMEDATALEN` - 1), so that a connection would reach another database
@@ -409,6 +419,17 @@ pub struct ServerRules {
     /// Values of that parameter, its case ignored, with their mode; another
     /// one is reported as a parameter not held.
     pub url_tls_values: Vec<UrlTlsValue>,
+}
+
+impl ServerRules {
+    /// Port the engine listens on by default for the connections of mode
+    /// `mode`.
+    pub fn port_of(&self, mode: TlsMode) -> u16 {
+        match (mode, self.tls_port) {
+            (TlsMode::Disable, _) | (_, None) => self.default_port,
+            (_, Some(port)) => port,
+        }
+    }
 }
 
 /// Value of the TLS parameter of a connection URL, with its mode.
@@ -868,7 +889,7 @@ pub trait Canceller: Send + Sync {
 /// How far the running statement of a session has gone, as its engine
 /// tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
 /// (section 3.19, and section 7 for DuckDB).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct ExecutionProgress {
     /// Share done, from 0 to 1, when the engine estimates it: of the
@@ -878,6 +899,19 @@ pub struct ExecutionProgress {
     /// What the statement does, in the words of the engine (`copy to tmp
     /// table`), when it names its stages.
     pub stage: Option<String>,
+    /// What the engine has read so far, when it counts it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read: Option<ReadCost>,
+    /// Rows the engine expects to read in all, when it estimates them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected_rows: Option<u64>,
+    /// Memory the statement holds on the server, in bytes, when the engine
+    /// tells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub memory: Option<u64>,
 }
 
 /// Reads how far the running statement of a session has gone, from another

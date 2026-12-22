@@ -4,6 +4,7 @@ import type { ConstraintInfo } from "./ConstraintInfo";
 import type { ForeignKeyInfo } from "./ForeignKeyInfo";
 import type { IndexInfo } from "./IndexInfo";
 import type { PolicyInfo } from "./PolicyInfo";
+import type { ProjectionInfo } from "./ProjectionInfo";
 import type { RowSecurity } from "./RowSecurity";
 import type { RuleInfo } from "./RuleInfo";
 import type { TriggerInfo } from "./TriggerInfo";
@@ -63,4 +64,27 @@ export type TableDetails = {
    * FROM ('2026-01-01') TO ('2027-01-01')`).
    */
   partition_bound?: string;
+  /**
+   * Storage of the table, as the engine writes it (`ReplacingMergeTree(v)`),
+   * for an engine where it decides what the table does with its rows.
+   */
+  storage?: string;
+  /**
+   * Order in which the rows are stored, as the engine writes it (`ORDER BY`
+   * of a table).
+   */
+  sorting_key?: string;
+  /**
+   * Beginning of `sorting_key` held in memory to find the rows: a primary
+   * key that may repeat, which no index of `indexes` shows.
+   */
+  sparse_primary_key?: string;
+  /**
+   * When its rows expire, as the engine writes it.
+   */
+  ttl?: string;
+  /**
+   * Projections, by name.
+   */
+  projections?: Array<ProjectionInfo>;
 };
