@@ -2337,3 +2337,82 @@ a name) is counted, a text built piece by piece is not.
 `vue-i18n` is kept: 20 kB gzip for the library and about 8 kB gzip a language
 loaded on demand are small beside the 594 kB of the interface. The extraction
 of step 3 covers about 1,100 texts, cut by area as above.
+
+## 22. Protocol of the ClickHouse connector: text over HTTP
+
+Measure made on 2026-12-22 to choose the protocol of the ClickHouse
+connector (`docs/ROADMAP-CLICKHOUSE.md`, decisions 3 and 4), before it is
+written.
+
+### 22.1 Options
+
+- **HTTP, text**: `TabSeparatedWithNamesAndTypes` read by `reqwest` as it
+  arrives, each cell unescaped into a text.
+- **HTTP, `RowBinary`**: the body read whole, then decoded with its types
+  known beforehand, each value written as a text by Prisme.
+- **Native TCP**: a prototype of the protocol
+  (`bench/clickhouse/src/native.rs`), each value written as a text by Prisme.
+
+None compresses. The two binary decoders are prototypes, not optimized. To
+tell their cost from that of the format, both HTTP formats are also read
+without being decoded ("transfer alone": the server and the network).
+
+### 22.2 Measurement
+
+`cargo run --release --manifest-path bench/clickhouse/Cargo.toml --target-dir target/clickhouse-measures protocols <version>`,
+on the containers `prisme-probe-clickhouse-<version>` (Docker Desktop on
+Windows 11, the client on the same machine, `127.0.0.1`), the oldest and the
+most recent versions, one after the other, every other container stopped.
+`SELECT 1`, 200 times. A result of 1,000,000 rows of 5 columns (`UInt64`,
+`Float64`, `String`, `DateTime`, `Nullable(UInt64)`): one round to warm up,
+then seven, the order of the ways turning from one round to the next. Median,
+then the fastest and the slowest round:
+
+| | 25.3.14.14 | 26.12.4.14 |
+|---|---|---|
+| `SELECT 1`, HTTP | 3.4 ms | 2.7 ms |
+| `SELECT 1`, native | 2.8 ms | 2.2 ms |
+| Text, transfer alone (56 MB) | 0.56 s (0.36 to 0.92) | 0.76 s (0.45 to 1.16) |
+| Text, decoded | 1.68 s (0.98 to 1.73) | 1.62 s (1.35 to 1.93) |
+| `RowBinary`, transfer alone (33 MB) | 0.48 s (0.28 to 0.52) | 0.52 s (0.44 to 0.60) |
+| `RowBinary`, decoded | 2.72 s (2.47 to 3.04) | 2.92 s (2.46 to 3.52) |
+| Native, decoded | 2.86 s (1.85 to 3.56) | 2.85 s (1.63 to 4.28) |
+
+### 22.3 Reading
+
+- A small statement costs about the same both ways: 0.5 ms apart.
+- With these prototypes, the text is read about 1.7 times faster than either
+  binary form.
+- That gap comes from the client. `RowBinary` is 40% smaller and arrives a
+  little sooner; the time goes into writing its values as texts, which the
+  server has already done in the other format. A better decoder would narrow
+  the gap, and nothing here says that it could not close it.
+- `1 M` rows is far beyond a page of the grid: the default limit makes the
+  difference invisible in ordinary use.
+
+### 22.4 What the times do not tell
+
+Measured by the other parts of `bench/clickhouse`
+(`docs/SQL-COMPARISON.md`, section 9):
+
+| Subject | HTTP, text | Native TCP |
+|---|---|---|
+| Text of the values | written by ClickHouse, the same from 25.8 to 26.12; on 25.3, `JSON` differs | written by Prisme, type by type |
+| New type of the server | shown at once, as its text | refused until Prisme decodes it: `DateTime('UTC')` of 26.12 stopped the prototype |
+| Session | `session_id`, to keep alive | the connection |
+| Cancellation | `KILL QUERY` by a second request, within 40 ms | a packet, about 100 ms |
+| Error after the first rows | at the end of the body, to recognize | a packet of its own |
+| Progress | `system.processes` by a second request | packets |
+| Crates | `reqwest`, already in Prisme | a client to write and maintain |
+
+### 22.5 Decision
+
+**HTTP and the text format** (2026-12-22). The reason is the code to
+maintain: Prisme shows texts, ClickHouse writes them, and a type unknown to
+Prisme still shows. The native protocol is cleaner for the session, the errors
+and the progress, but asks for a decoder and a writer of each type, wrappers
+included, that follow each version of the server. The times only confirm that
+the choice costs nothing.
+
+To reconsider if reading large results becomes the bottleneck: `RowBinary`
+over HTTP changes the format alone, and keeps the rest of the connector.

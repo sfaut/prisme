@@ -1056,6 +1056,22 @@ cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir tar
 
 An argument runs one measure only: `identity`, `values`, `columns`, `transactions`, `cancellation`, `outcomes`, `notices`, `errors`, `read-only`, `protocols` (a prototype of a client of Prisme over `postgres-protocol`, `src/protocol.rs`, against `prepare` then the simple protocol: values, statements, times, `money`), `connections` (TLS, authentication and cancellation through the prototype, on servers made ready once by `bash bench/postgresql/servers.sh`: TLS on, a certificate of the measure in `target/postgresql-measures/tls/`, accounts `measures_scram`, `measures_md5`, `measures_password`, `measures_tls`, `measures_ghost`), `corpus` (168 statements read by the `PostgreSqlDialect` of `sqlparser` and run on every server, on the objects of a schema `corpus` it creates and drops), `keywords` (`pg_get_keywords()` on every server, and the places of a query where `sqlparser` and the most recent server disagree on a keyword), `catalogs` (the columns of the system catalogs the navigator reads, version by version), `inventory` (a database `measures_catalog` holding an object of every kind, created, read kind by kind and dropped on every server), `postgis` (the objects of PostGIS and the text of its types, on `prisme-probe-postgresql-18.7-postgis`), `encodings` (databases in `LATIN1` and `SQL_ASCII`, created and dropped on every server, and a session that changes its `client_encoding`, read three ways), `pgbouncer` (through `prisme-probe-pgbouncer-1.26.1` in transaction mode, in front of the server 18.7: session settings, temporary tables, prepared statements, transaction state, notices, cancellation). The program creates its own tables and types (`measures_*`) in the database `postgres` of each server.
 
+### ClickHouse through Prisme
+
+`bench/clickhouse/` measures ClickHouse through its HTTP interface (`src/http.rs`, over `reqwest`) and through a prototype of its native protocol (`src/native.rs`), on the containers of the version research `prisme-probe-clickhouse-<version>` of the versions it names (`SERVERS`), started first. Its results are in `docs/SQL-COMPARISON.md`, section 9, and its times in `docs/PERFORMANCES.md`, section 22. From the root of the repository:
+
+```
+cargo run --release --manifest-path bench/clickhouse/Cargo.toml --target-dir target/clickhouse-measures
+```
+
+A first argument runs one measure only (`all`, every one): `protocols`, `identity`, `values`, `sessions`, `errors`, `cancellation`, `read-only`, `writes`, `progress`, `corpus` (the statements of `src/corpus.sql`, read by the `ClickHouseDialect` of `sqlparser` and by the server), `catalog`, `connections` (TLS and accounts, on servers made ready once by `bash bench/clickhouse/servers.sh`). A second argument, a version, measures one server only, so that several can be measured side by side; `protocols`, which measures times, runs alone.
+
+The containers have the account `default`, password `probe`, and publish their ports on `127.0.0.1` only, named after the version (`2603` for 26.3): `1` before it for HTTP (12603), `2` for the native protocol, `3` and `4` for the same over TLS. One is created by:
+
+```
+docker run --detach --name prisme-probe-clickhouse-26.3.83.10 --ulimit nofile=262144:262144 -e CLICKHOUSE_PASSWORD=probe -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=1 -p 127.0.0.1:12603:8123 -p 127.0.0.1:22603:9000 -p 127.0.0.1:32603:8443 -p 127.0.0.1:42603:9440 clickhouse/clickhouse-server:26.3.83.10
+```
+
 ### SQLite embedded in Prisme
 
 `bench/sqlite/` measures the SQLite library that Prisme ships, through `rusqlite` at the version and with the features of Prisme, as the SQLite connector calls it: read-only inherited by an attachment, files created or not by an attachment, databases in memory shared between connections (`memdb`), text of the real numbers, values kept by `INT`, `NUMERIC` and `REAL` columns, interruption, transaction state after an error, `DETACH` while in use, paths on Windows, lexical rules of the texts (comments, quotes, end of a statement and of a trigger, `sqlite3_complete`), `LIMIT` after `VALUES`, pragmas, outcome of a write (`changes()`, `last_insert_rowid()`), opening of the databases of a connection (flags of a database in memory, `ATTACH` with parameters, `database_list`, `table_list`), literals of a CTE and of an `IN` clause, operations on an index. Its results are in `docs/SQL-COMPARISON.md`, section 6. From the root of the repository:
