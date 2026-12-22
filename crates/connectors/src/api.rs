@@ -54,6 +54,8 @@ pub enum Engine {
     /// PostgreSQL, through Prisme's client of its protocol
     /// (`postgres-protocol`).
     Postgresql,
+    /// ClickHouse, through its HTTP interface (`reqwest`).
+    Clickhouse,
     /// SQLite, embedded in Prisme, through `rusqlite`.
     Sqlite,
     /// DuckDB, embedded in Prisme with the feature `duckdb`, through `duckdb`.
@@ -63,7 +65,13 @@ pub enum Engine {
 impl Engine {
     /// Every engine, as the reference table `engines` of the internal
     /// database lists them.
-    pub const ALL: [Self; 4] = [Self::Mysql, Self::Postgresql, Self::Sqlite, Self::Duckdb];
+    pub const ALL: [Self; 5] = [
+        Self::Mysql,
+        Self::Postgresql,
+        Self::Clickhouse,
+        Self::Sqlite,
+        Self::Duckdb,
+    ];
 
     /// Key of the engine, as the internal database stores it
     /// (`connections.engine`).
@@ -71,6 +79,7 @@ impl Engine {
         match self {
             Self::Mysql => "mysql",
             Self::Postgresql => "postgresql",
+            Self::Clickhouse => "clickhouse",
             Self::Sqlite => "sqlite",
             Self::Duckdb => "duckdb",
         }
@@ -79,7 +88,7 @@ impl Engine {
     /// Family of the settings of its sources.
     pub fn family(self) -> Family {
         match self {
-            Self::Mysql | Self::Postgresql => Family::Server,
+            Self::Mysql | Self::Postgresql | Self::Clickhouse => Family::Server,
             Self::Sqlite | Self::Duckdb => Family::Files,
         }
     }
@@ -96,6 +105,7 @@ impl Engine {
         match self {
             Self::Mysql => Dialect::MySql,
             Self::Postgresql => Dialect::Postgresql,
+            Self::Clickhouse => Dialect::Clickhouse,
             Self::Sqlite => Dialect::Sqlite,
             Self::Duckdb => Dialect::Duckdb,
         }

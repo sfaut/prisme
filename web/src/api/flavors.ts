@@ -212,6 +212,21 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       readSince: null,
     },
   },
+  clickhouse: {
+    name: 'ClickHouse',
+    driver: 'reqwest',
+    // Operators of ClickHouse (https://clickhouse.com/docs/sql-reference/operators),
+    // the ternary `? :` and the lambdas `->` included.
+    editor: {
+      operatorChars: '*+-%<>!=/|?:',
+      charSetCasts: false,
+      unquotedBitLiterals: true,
+      specialVar: '',
+    },
+    valuesTyped: false,
+    // Its literals are not measured yet.
+    cte: null,
+  },
   sqlite: {
     name: 'SQLite',
     driver: 'rusqlite',

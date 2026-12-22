@@ -925,8 +925,10 @@ mod tests {
         assert_eq!(body[0]["flavors"], serde_json::json!(["mysql", "mariadb"]));
         assert_eq!(body[1]["engine"], "postgresql");
         assert_eq!(body[1]["flavors"], serde_json::json!(["postgresql"]));
-        assert_eq!(body[2]["engine"], "sqlite");
-        let kinds = body[2]["capabilities"]["write_kinds"].as_array().unwrap();
+        assert_eq!(body[2]["engine"], "clickhouse");
+        assert_eq!(body[2]["flavors"], serde_json::json!(["clickhouse"]));
+        assert_eq!(body[3]["engine"], "sqlite");
+        let kinds = body[3]["capabilities"]["write_kinds"].as_array().unwrap();
         assert!(kinds.contains(&serde_json::json!("attach")));
         assert!(!kinds.contains(&serde_json::json!("truncate_table")));
     }

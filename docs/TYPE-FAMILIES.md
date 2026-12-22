@@ -286,6 +286,88 @@ Read as `SELECT NULL::t`, for each type of `pg_type` (arrays apart) once every e
 
 121 types, 31 left in `other`: `aclitem`, `cid`, `cube`, `earth`, `gbtreekey16`, `gbtreekey2`, `gbtreekey32`, `gbtreekey4`, `gbtreekey8`, `gbtreekey_var`, `ghstore`, `gtrgm`, `gtsvector`, `intbig_gkey`, `ltree_gist`, `oid8`, `pg_brin_bloom_summary`, `pg_brin_minmax_multi_summary`, `pg_dependencies`, `pg_lsn`, `pg_mcv_list`, `pg_ndistinct`, `pg_node_tree`, `pg_snapshot`, `query_int`, `refcursor`, `seg`, `tid`, `txid_snapshot`, `xid`, `xid8`.
 
+## ClickHouse
+
+Read as `SELECT c FROM null('c t')`, for each type of `system.data_type_families` (aliases apart), those that take parameters or other types with an example of them.
+
+| Type written | clickhouse-oldest | clickhouse-lts | clickhouse-latest |
+|---|---|---|---|
+| `AggregateFunction(sum, UInt8)` | `AggregateFunction(sum, UInt8)` · binary | `AggregateFunction(sum, UInt8)` · binary | `AggregateFunction(sum, UInt8)` · binary |
+| `Array(Nullable(Int32))` | `Array(Nullable(Int32))` · list | `Array(Nullable(Int32))` · list | `Array(Nullable(Int32))` · list |
+| `BFloat16` | `BFloat16` · float | `BFloat16` · float | `BFloat16` · float |
+| `Bool` | `Bool` · boolean | `Bool` · boolean | `Bool` · boolean |
+| `Date` | `Date` · date | `Date` · date | `Date` · date |
+| `Date32` | `Date32` · date | `Date32` · date | `Date32` · date |
+| `DateTime` | `DateTime` · datetime | `DateTime` · datetime | `DateTime` · datetime |
+| `DateTime32` | `DateTime` · datetime | `DateTime` · datetime | `DateTime` · datetime |
+| `DateTime64` | `DateTime64(3)` · datetime | `DateTime64(3)` · datetime | `DateTime64(3)` · datetime |
+| `DateTime64(3, 'UTC')` | `DateTime64(3, 'UTC')` · datetime | `DateTime64(3, 'UTC')` · datetime | `DateTime64(3, 'UTC')` · datetime |
+| `Decimal(18, 4)` | `Decimal(18, 4)` · decimal | `Decimal(18, 4)` · decimal | `Decimal(18, 4)` · decimal |
+| `Decimal128(4)` | `Decimal(38, 4)` · decimal | `Decimal(38, 4)` · decimal | `Decimal(38, 4)` · decimal |
+| `Decimal256(4)` | `Decimal(76, 4)` · decimal | `Decimal(76, 4)` · decimal | `Decimal(76, 4)` · decimal |
+| `Decimal32(4)` | `Decimal(9, 4)` · decimal | `Decimal(9, 4)` · decimal | `Decimal(9, 4)` · decimal |
+| `Decimal512(4)` | — | — | `Decimal(153, 4)` · decimal |
+| `Decimal64(4)` | `Decimal(18, 4)` · decimal | `Decimal(18, 4)` · decimal | `Decimal(18, 4)` · decimal |
+| `Dynamic` | `Dynamic` · variant | `Dynamic` · variant | `Dynamic` · variant |
+| `Enum('a' = 1)` | `Enum8('a' = 1)` · enum | `Enum8('a' = 1)` · enum | `Enum8('a' = 1)` · enum |
+| `Enum16('a' = 1)` | `Enum16('a' = 1)` · enum | `Enum16('a' = 1)` · enum | `Enum16('a' = 1)` · enum |
+| `Enum8('a' = 1)` | `Enum8('a' = 1)` · enum | `Enum8('a' = 1)` · enum | `Enum8('a' = 1)` · enum |
+| `FixedString(4)` | `FixedString(4)` · text | `FixedString(4)` · text | `FixedString(4)` · text |
+| `Float32` | `Float32` · float | `Float32` · float | `Float32` · float |
+| `Float64` | `Float64` · float | `Float64` · float | `Float64` · float |
+| `Geometry` | — | `Geometry` · geometry | `Geometry` · geometry |
+| `IPv4` | `IPv4` · network | `IPv4` · network | `IPv4` · network |
+| `IPv6` | `IPv6` · network | `IPv6` · network | `IPv6` · network |
+| `Int128` | `Int128` · integer | `Int128` · integer | `Int128` · integer |
+| `Int16` | `Int16` · integer | `Int16` · integer | `Int16` · integer |
+| `Int256` | `Int256` · integer | `Int256` · integer | `Int256` · integer |
+| `Int32` | `Int32` · integer | `Int32` · integer | `Int32` · integer |
+| `Int512` | — | — | `Int512` · integer |
+| `Int64` | `Int64` · integer | `Int64` · integer | `Int64` · integer |
+| `Int8` | `Int8` · integer | `Int8` · integer | `Int8` · integer |
+| `IntervalDay` | `IntervalDay` · interval | `IntervalDay` · interval | `IntervalDay` · interval |
+| `IntervalHour` | `IntervalHour` · interval | `IntervalHour` · interval | `IntervalHour` · interval |
+| `IntervalMicrosecond` | `IntervalMicrosecond` · interval | `IntervalMicrosecond` · interval | `IntervalMicrosecond` · interval |
+| `IntervalMillisecond` | `IntervalMillisecond` · interval | `IntervalMillisecond` · interval | `IntervalMillisecond` · interval |
+| `IntervalMinute` | `IntervalMinute` · interval | `IntervalMinute` · interval | `IntervalMinute` · interval |
+| `IntervalMonth` | `IntervalMonth` · interval | `IntervalMonth` · interval | `IntervalMonth` · interval |
+| `IntervalNanosecond` | `IntervalNanosecond` · interval | `IntervalNanosecond` · interval | `IntervalNanosecond` · interval |
+| `IntervalQuarter` | `IntervalQuarter` · interval | `IntervalQuarter` · interval | `IntervalQuarter` · interval |
+| `IntervalSecond` | `IntervalSecond` · interval | `IntervalSecond` · interval | `IntervalSecond` · interval |
+| `IntervalWeek` | `IntervalWeek` · interval | `IntervalWeek` · interval | `IntervalWeek` · interval |
+| `IntervalYear` | `IntervalYear` · interval | `IntervalYear` · interval | `IntervalYear` · interval |
+| `JSON` | `JSON` · json | `JSON` · json | `JSON` · json |
+| `LineString` | `LineString` · geometry | `LineString` · geometry | `LineString` · geometry |
+| `LowCardinality(String)` | `LowCardinality(String)` · text | `LowCardinality(String)` · text | `LowCardinality(String)` · text |
+| `Map(String, UInt8)` | `Map(String, UInt8)` · map | `Map(String, UInt8)` · map | `Map(String, UInt8)` · map |
+| `MultiLineString` | `MultiLineString` · geometry | `MultiLineString` · geometry | `MultiLineString` · geometry |
+| `MultiPoint` | — | `MultiPoint` · geometry | `MultiPoint` · geometry |
+| `MultiPolygon` | `MultiPolygon` · geometry | `MultiPolygon` · geometry | `MultiPolygon` · geometry |
+| `Nested(a UInt8)` | `Array(Tuple(a UInt8))` · list | `Array(Tuple(a UInt8))` · list | `Array(Tuple(a UInt8))` · list |
+| `Nothing` | — | — | — |
+| `Nullable(String)` | `Nullable(String)` · text | `Nullable(String)` · text | `Nullable(String)` · text |
+| `Object` | — | — | — |
+| `Point` | `Point` · geometry | `Point` · geometry | `Point` · geometry |
+| `Polygon` | `Polygon` · geometry | `Polygon` · geometry | `Polygon` · geometry |
+| `QBit(Float32, 8)` | — | `QBit(Float32, 8)` · list | `QBit(Float32, 8)` · list |
+| `Ring` | `Ring` · geometry | `Ring` · geometry | `Ring` · geometry |
+| `SimpleAggregateFunction(sum, UInt64)` | `SimpleAggregateFunction(sum, UInt64)` · integer | `SimpleAggregateFunction(sum, UInt64)` · integer | `SimpleAggregateFunction(sum, UInt64)` · integer |
+| `String` | `String` · text | `String` · text | `String` · text |
+| `Time` | — | `Time` · time | `Time` · time |
+| `Time64` | — | `Time64(3)` · time | `Time64(3)` · time |
+| `Tuple(a UInt8, b String)` | `Tuple(a UInt8, b String)` · struct | `Tuple(a UInt8, b String)` · struct | `Tuple(a UInt8, b String)` · struct |
+| `UInt128` | `UInt128` · integer | `UInt128` · integer | `UInt128` · integer |
+| `UInt16` | `UInt16` · integer | `UInt16` · integer | `UInt16` · integer |
+| `UInt256` | `UInt256` · integer | `UInt256` · integer | `UInt256` · integer |
+| `UInt32` | `UInt32` · integer | `UInt32` · integer | `UInt32` · integer |
+| `UInt512` | — | — | `UInt512` · integer |
+| `UInt64` | `UInt64` · integer | `UInt64` · integer | `UInt64` · integer |
+| `UInt8` | `UInt8` · integer | `UInt8` · integer | `UInt8` · integer |
+| `UUID` | `UUID` · uuid | `UUID` · uuid | `UUID` · uuid |
+| `Variant(String, UInt64)` | `Variant(String, UInt64)` · variant | `Variant(String, UInt64)` · variant | `Variant(String, UInt64)` · variant |
+
+73 types, none left in `other`.
+
 ## SQLite
 
 Read as the column of an empty table of the declared type (empty: none).

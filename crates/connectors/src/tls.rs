@@ -230,6 +230,15 @@ impl ServerCertVerifier for Lenient {
     }
 }
 
+/// Does the error of the network `error` stop a TLS handshake because the
+/// server answers something else, on a port without TLS?
+pub(crate) fn not_tls(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+        .is_some_and(|tls| matches!(tls, rustls::Error::InvalidMessage(_)))
+}
+
 /// Refusal of the certificate of the server that stopped a TLS handshake,
 /// when the error of the network `error` is one: the TLS library gives it
 /// to the stream of the connection, which returns it as an error of the

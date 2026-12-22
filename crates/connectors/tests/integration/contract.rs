@@ -6,12 +6,13 @@
 //! is checked against what its sessions do, both ways: what it claims works,
 //! what it denies is refused.
 //!
-//! The MySQL, MariaDB and PostgreSQL tests need the development servers, so
+//! The MySQL, MariaDB, PostgreSQL and ClickHouse tests need the development servers, so
 //! they are ignored by default: `cargo test -p prisme-connectors --test integration
 //! contract:: -- --include-ignored` after `docker compose up --detach
 //! --wait`. The SQLite tests run on files of a temporary folder, the DuckDB
 //! tests too, in a build with the feature `duckdb`.
 
+mod clickhouse;
 #[cfg(feature = "duckdb")]
 mod duckdb;
 mod mysql;
@@ -75,6 +76,12 @@ contract_tests!(
 contract_tests!(
     on_postgresql,
     super::postgresql::fixtures(),
+    [#[ignore = "requires the development servers (docker compose up --detach --wait)"]]
+);
+
+contract_tests!(
+    on_clickhouse,
+    super::clickhouse::fixtures(),
     [#[ignore = "requires the development servers (docker compose up --detach --wait)"]]
 );
 

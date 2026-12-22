@@ -20,6 +20,8 @@ pub enum Flavor {
     /// PostgreSQL server, or a hosted PostgreSQL (RDS, Aurora, Neon,
     /// Supabase, Azure, Cloud SQL).
     Postgresql,
+    /// ClickHouse server, or ClickHouse Cloud.
+    Clickhouse,
     /// SQLite, the library embedded in Prisme.
     Sqlite,
     /// DuckDB, the library embedded in Prisme.
@@ -29,10 +31,11 @@ pub enum Flavor {
 impl Flavor {
     /// Every flavor, as the reference table `flavors` of the internal
     /// database lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::MySql,
         Self::MariaDb,
         Self::Postgresql,
+        Self::Clickhouse,
         Self::Sqlite,
         Self::Duckdb,
     ];
@@ -44,6 +47,7 @@ impl Flavor {
             Self::MySql => "mysql",
             Self::MariaDb => "mariadb",
             Self::Postgresql => "postgresql",
+            Self::Clickhouse => "clickhouse",
             Self::Sqlite => "sqlite",
             Self::Duckdb => "duckdb",
         }
@@ -59,6 +63,7 @@ impl Flavor {
         match self {
             Self::MySql | Self::MariaDb => Engine::Mysql,
             Self::Postgresql => Engine::Postgresql,
+            Self::Clickhouse => Engine::Clickhouse,
             Self::Sqlite => Engine::Sqlite,
             Self::Duckdb => Engine::Duckdb,
         }
@@ -70,6 +75,7 @@ impl Flavor {
             Self::MySql => Dialect::MySql,
             Self::MariaDb => Dialect::MariaDb,
             Self::Postgresql => Dialect::Postgresql,
+            Self::Clickhouse => Dialect::Clickhouse,
             Self::Sqlite => Dialect::Sqlite,
             Self::Duckdb => Dialect::Duckdb,
         }
@@ -77,13 +83,15 @@ impl Flavor {
 
     /// Oldest version of the flavor that Prisme supports: the first general
     /// availability release of MySQL 8.0, of MariaDB 10.6 and of PostgreSQL
-    /// 12 (`docs/ROADMAP-POSTGRESQL.md`, decision 1). An older server still
+    /// 12 (`docs/ROADMAP-POSTGRESQL.md`, decision 1), and ClickHouse 25.3
+    /// (`docs/ROADMAP-CLICKHOUSE.md`, decision 17). An older server still
     /// works, with a warning (`docs/ROADMAP-V1.md`, section 2.10).
     pub fn oldest_supported(self) -> &'static str {
         match self {
             Self::MySql => "8.0.11",
             Self::MariaDb => "10.6.3",
             Self::Postgresql => "12.0",
+            Self::Clickhouse => "25.3",
             // The library is the one Prisme ships: never older.
             Self::Sqlite => rusqlite::version(),
             Self::Duckdb => crate::duckdb::version(),

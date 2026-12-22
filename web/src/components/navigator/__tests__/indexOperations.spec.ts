@@ -104,6 +104,17 @@ describe('operations on an index', () => {
     )
   })
 
+  it('goes through ALTER TABLE for a skipping index of ClickHouse', () => {
+    const clickhouse = { flavor: 'clickhouse' as const, version: '26.12.4.14', ansiQuotes: true }
+    expect(indexOperations({ ...INDEX, namespace: ['shop'] }, clickhouse, ';')).toBe(
+      [
+        '-- ALTER TABLE "shop"."orders" ADD INDEX new_index_name (column_name /* , ... */) TYPE minmax GRANULARITY 1;',
+        '-- ALTER TABLE "shop"."orders" MATERIALIZE INDEX "idx";',
+        '-- ALTER TABLE "shop"."orders" DROP INDEX "idx";',
+      ].join('\n'),
+    )
+  })
+
   it('never drops the primary key nor an index of a constraint in SQLite', () => {
     const primary = indexOperations({ ...INDEX, name: 'PRIMARY' }, SQLITE, ';')
     expect(primary.split('\n')).toHaveLength(2)

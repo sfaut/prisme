@@ -65,6 +65,12 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 24. **Set operations** (2026-12-22): the last `LIMIT` of a `UNION` is that of its last `SELECT` alone, so none is added for the whole: the reading stops by itself after the extra row.
 25. **Objects without a switch of their own** (2026-12-22): `DETACH` as `DROP`, `ATTACH` and `UNDROP` as `CREATE`; dictionaries as tables; quotas, settings profiles and tokens as roles; named collections as servers; workloads, resources and handlers as settings of the server; `TRUNCATE DATABASE`, which drops the tables, as `DROP TABLE` and `DROP VIEW`; a command of `SYSTEM` that Prisme does not know as the control of the server. `SET readonly` and `SET allow_ddl` are refused in a read-only session.
 26. **Case of the names** (2026-12-22): the names of ClickHouse are case-sensitive, functions and types included: the beautifier puts the keywords alone in capitals, and only the reserved words in a query that `sqlparser` does not read.
+27. **Rows of a result** (2026-12-22): asked with the line break `\r\n` (`output_format_tsv_crlf_end_of_line`), so that the empty line before the totals is told from an empty text. An account in `readonly=1` refuses the setting: only a result of one column of texts then shows an empty row before its totals.
+28. **Stop of a result left** (2026-12-22): `KILL QUERY` while its answer is still received, as the server answers the stop only once it can write its rows (up to 30 s otherwise). An account that may not read `system.processes` can stop nothing: **Annuler** tells the right it lacks, and a result left closes its connection.
+29. **Counts of a write** (2026-12-22): an `INSERT` tells the rows inserted from 26.3; before, the server also counts those its materialized views write, so Prisme tells them as rows written only. A mutation tells that it is started, unless the statement or the session waits for it (`mutations_sync`).
+30. **Reading cost of a result** (2026-12-22): told when the server gives it whole. It sends it with the headers, often before the end of a large reading; `wait_end_of_query=1` would always give it, by keeping the whole result on the server first, against the streaming.
+31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
+32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate of the repository made for `localhost`.
 
 ## 0. Measures
 
@@ -104,13 +110,13 @@ Nothing visible changes for the other engines; the contract suite stays green.
 
 ## 3. ClickHouse connector
 
-- ⬜ `src/clickhouse/`: client of the protocol chosen, `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`
-- ⬜ `compose.yaml`: `clickhouse-oldest`, `clickhouse-lts`, `clickhouse-latest`, demo database `servers/clickhouse.sql`, account `reader`; CI
-- ⬜ `Fixture` in the contract suite; `docs/CAPABILITIES.md` and `docs/TYPE-FAMILIES.md` generated again
+- ✅ `src/clickhouse/`: client of the protocol chosen, `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`
+- ✅ `compose.yaml`: `clickhouse-oldest`, `clickhouse-lts`, `clickhouse-latest`, demo database `servers/clickhouse/demo.sql`, account `reader`; CI
+- ✅ `Fixture` in the contract suite; `docs/CAPABILITIES.md` and `docs/TYPE-FAMILIES.md` generated again
 
 ## 4. Server
 
-- ⬜ Migration of `engines` and `flavors`
+- ✅ Migration of `engines` and `flavors` (with step 3, whose tests compare the tables with the engines)
 - ⬜ Validation of the settings; connection URL `clickhouse://`
 
 ## 5. Interface

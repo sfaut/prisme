@@ -210,6 +210,8 @@ HTTP client of the web locations (`http`, `https`) of the databases held in file
 
 It also reads the releases of Prisme on the API of GitHub, for the update from the interface (`crates/server/src/updater/github.rs`, `docs/ROADMAP-UPDATE.md`), and will download the new executable.
 
+The ClickHouse connector sends its statements with it, over HTTP or HTTPS, the TLS set by the mode of the connection (`crates/connectors/src/clickhouse/http.rs`, `tls_backend_preconfigured`).
+
 - **Features**: no default feature but `rustls`: TLS in Rust, certificates checked against the store of the system (`rustls-platform-verifier`), nothing to install for the single executable.
 
 ### `markdown`
@@ -275,7 +277,7 @@ Reversible, authenticated encryption of connection secrets (AES-256-GCM).
 
 [Repository](https://github.com/rustls/rustls) · stage 5
 
-TLS in Rust, already built for `reqwest` and `mysql_async`. The connectors read with it the certificates of authority of a server connection (PEM text) and tell a certificate refused from another failure of the network (`crates/connectors/src/tls.rs`); the PostgreSQL connector makes its TLS with it (`postgresql/tls.rs`).
+TLS in Rust, already built for `reqwest` and `mysql_async`. The connectors read with it the certificates of authority of a server connection (PEM text) and tell a certificate refused from another failure of the network (`crates/connectors/src/tls.rs`); the PostgreSQL and ClickHouse connectors make their TLS with the configuration of the same module. ClickHouse draws the identifiers of its sessions from its provider.
 
 - **Features**: no default feature, with `aws_lc_rs` (the provider of `reqwest`), `std` and `tls12`.
 
