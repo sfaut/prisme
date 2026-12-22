@@ -1,5 +1,6 @@
-# Development database servers: for MySQL and MariaDB, the oldest version
-# Prisme supports (docs/ROADMAP-V1.md, section 2.10), the latest LTS and the latest
+# Development database servers: for MySQL, MariaDB and ClickHouse, the oldest
+# version Prisme supports (docs/ROADMAP-V1.md, section 2.10;
+# docs/ROADMAP-CLICKHOUSE.md, decision 17), the latest LTS and the latest
 # version; for PostgreSQL, which has no LTS, the oldest version and the
 # latest one. The tests on real servers and the CI connect to them, the
 # screenshots of design/ and the checks by hand use them too.
@@ -92,12 +93,38 @@ x-postgresql: &postgresql
     start_interval: 1s
     interval: 30s
 
+# The same settings for ClickHouse, whose account `default` has no password:
+# the image leaves the accounts as servers/clickhouse/users.xml sets them.
+# TLS has a port of its own, 8443, with the certificate of servers/tls/, made
+# for the name `localhost` and signed by the authority beside it, whose key
+# was not kept.
+x-clickhouse: &clickhouse
+  environment:
+    CLICKHOUSE_SKIP_USER_SETUP: "1"
+  volumes:
+    - ./servers/clickhouse/config.xml:/etc/clickhouse-server/config.d/prisme.xml:ro
+    - ./servers/clickhouse/users.xml:/etc/clickhouse-server/users.d/prisme.xml:ro
+    - ./servers/clickhouse/demo.sql:/docker-entrypoint-initdb.d/1-demo.sql:ro
+    - ./servers/tls:/etc/prisme-tls:ro
+  # Its temporary server of the first start listens on 127.0.0.1: the check
+  # goes through the name of the container, which the final server alone
+  # answers.
+  hostname: clickhouse
+  healthcheck:
+    test: ["CMD", "clickhouse", "client", "--host=clickhouse", "--query=SELECT 1"]
+    start_period: 3m
+    start_interval: 1s
+    interval: 30s
+
 # One service per engine and role, its image at an exact version. Port
 # published on 127.0.0.1 only, so that no other machine reaches the root
 # account: 331x for MySQL, 332x for MariaDB, 543x for PostgreSQL, x being 1
-# for the oldest version, 2 for the LTS, 3 for the latest. The versions of
+# for the oldest version, 2 for the LTS, 3 for the latest; for ClickHouse,
+# 812x and 844x over TLS, 4 for the latest, 8123 being the port of a
+# ClickHouse installed on the machine. The versions of
 # the LTS and of the latest are those of the tags `lts` and `latest` of
-# Docker Hub on 2026-10-31, and on 2026-12-15 for PostgreSQL.
+# Docker Hub on 2026-10-31, on 2026-12-15 for PostgreSQL and on 2026-12-22 for
+# ClickHouse.
 services:
   mysql-oldest:
     <<: *mysql
@@ -139,3 +166,18 @@ services:
     image: postgres:19.0
     container_name: prisme-postgresql-latest
     ports: ["127.0.0.1:5433:5432"]
+  clickhouse-oldest:
+    <<: *clickhouse
+    image: clickhouse/clickhouse-server:25.3.1.2703
+    container_name: prisme-clickhouse-oldest
+    ports: ["127.0.0.1:8121:8123", "127.0.0.1:8441:8443"]
+  clickhouse-lts:
+    <<: *clickhouse
+    image: clickhouse/clickhouse-server:26.8.72.6
+    container_name: prisme-clickhouse-lts
+    ports: ["127.0.0.1:8122:8123", "127.0.0.1:8442:8443"]
+  clickhouse-latest:
+    <<: *clickhouse
+    image: clickhouse/clickhouse-server:26.12.4.14
+    container_name: prisme-clickhouse-latest
+    ports: ["127.0.0.1:8124:8123", "127.0.0.1:8444:8443"]
