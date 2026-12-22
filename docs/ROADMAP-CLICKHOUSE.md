@@ -142,7 +142,8 @@ Nothing visible changes for the other engines; the contract suite stays green.
 ## 4. Server
 
 - ✅ Migration of `engines` and `flavors` (with step 3, whose tests compare the tables with the engines)
-- ⬜ Validation of the settings; connection URL `clickhouse://`
+- ✅ Validation of the settings; connection URL `clickhouse://` (decision 33)
+- ✅ Sessions and catalog through the server, on the three development servers
 
 ## 5. Interface
 
