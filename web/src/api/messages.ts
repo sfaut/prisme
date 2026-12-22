@@ -601,6 +601,8 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       return plain(t('errors.describe.refresh_refused'))
     case 'unparsed_query_refused':
       return plain(t('errors.describe.unparsed_query_refused'))
+    case 'output_clause_refused':
+      return plain(t('errors.describe.output_clause_refused', { clause: detail.clause }))
     case 'settings_unreadable':
       return plain(t('errors.describe.settings_unreadable'))
     case 'invalid_message':

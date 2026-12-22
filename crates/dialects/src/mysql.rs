@@ -32,6 +32,7 @@ use crate::{Dialect, DialectOptions, DialectSpec};
 /// `mysql` client.
 const LEXICAL: LexicalRules = LexicalRules {
     hash_comments: true,
+    slash_comments: false,
     space_after_dashes: true,
     backslash_escapes: true,
     double_quoted_strings: true,
@@ -55,6 +56,8 @@ pub(crate) static MYSQL: DialectSpec = DialectSpec {
     attaches: false,
     schemas: true,
     databases_are_schemas: true,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: false,
 };
 

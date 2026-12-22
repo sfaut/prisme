@@ -130,6 +130,14 @@ pub(crate) fn is_known_in_version(word: &str, dialect: Dialect, version: Option<
     entries.is_empty() || entries.iter().any(|entry| entry.exists_in(version))
 }
 
+/// Tells whether a word that the parser takes for a keyword can change case
+/// in a dialect whose names are case-sensitive (ClickHouse): a word of the
+/// file, in this server version, that names no type (`String`, `Array`).
+pub(crate) fn is_case_free(word: &str, dialect: Dialect, version: Option<&str>) -> bool {
+    let is = |entry: &Entry| entry.name().eq_ignore_ascii_case(word);
+    is_keyword(word, dialect, version) && !file_of(dialect).types.iter().any(is)
+}
+
 /// Tells whether an unquoted word is a reserved word that does not designate a
 /// value (`SELECT`, `AND`, `IN`, `INT`...): it cannot precede a binary
 /// operator. A non-reserved keyword can be a name (`start = 1`), and `END`
@@ -138,6 +146,14 @@ pub(crate) fn is_structural_keyword(word: &str, dialect: Dialect) -> bool {
     index_of(dialect)
         .structural
         .contains(&word.to_ascii_uppercase())
+}
+
+/// Tells whether an unquoted word is in the reserved words of the file.
+pub(crate) fn is_reserved(word: &str, dialect: Dialect) -> bool {
+    file_of(dialect)
+        .reserved
+        .iter()
+        .any(|entry| entry.name().eq_ignore_ascii_case(word))
 }
 
 /// Lookup tables of a dialect's file, built once: a word is found by its name
@@ -433,5 +449,50 @@ mod tests {
         assert!(!is_structural_keyword("temporary", Dialect::MySql));
         assert!(!is_structural_keyword("my_table", Dialect::MySql));
         assert!(!is_keyword("my_table", Dialect::MariaDb, None));
+    }
+
+    #[test]
+    fn clickhouse_keywords_are_those_of_the_servers() {
+        // Abbreviations of the time units, left out of the file.
+        const UNITS: [&str; 20] = [
+            "CN", "D", "DD", "H", "HH", "M", "MCS", "MI", "MM", "MS", "N", "NS", "Q", "QQ", "S",
+            "SS", "WK", "WW", "YY", "YYYY",
+        ];
+        let of = |words: &[String]| words.iter().cloned().collect::<BTreeSet<String>>();
+        for version in ["25.3", "25.8", "26.3", "26.8", "26.12"] {
+            let number = version_number(version);
+            let server: BTreeSet<String> =
+                include_str!("../../../tests/fixtures/clickhouse/keywords.tsv")
+                    .lines()
+                    .filter(|line| !line.starts_with('#'))
+                    .filter_map(|line| {
+                        let fields: Vec<&str> = line.split('\t').collect();
+                        let [keyword, since, until] = fields[..] else {
+                            panic!("three fields expected: {line}");
+                        };
+                        let known = version_number(since) <= number
+                            && (until.is_empty() || number < version_number(until));
+                        known.then(|| keyword.to_uppercase())
+                    })
+                    .flat_map(|keyword| {
+                        keyword
+                            .split(' ')
+                            .map(str::to_string)
+                            .collect::<Vec<String>>()
+                    })
+                    .filter(|word| !UNITS.contains(&word.as_str()))
+                    .collect();
+            let file = keywords(Dialect::Clickhouse, Some(version));
+            let listed = &of(&file.reserved) | &of(&file.keywords);
+            // A word that names a type in one version keeps its list in all.
+            let all = keywords(Dialect::Clickhouse, None);
+            let apart = &of(&all.types) | &of(&all.literals);
+            let expected = &server - &apart;
+            let differences: Vec<&String> = listed.symmetric_difference(&expected).collect();
+            assert!(
+                differences.is_empty(),
+                "ClickHouse {version}: {differences:?}"
+            );
+        }
     }
 }

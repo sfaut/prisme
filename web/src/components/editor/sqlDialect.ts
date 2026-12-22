@@ -65,6 +65,7 @@ export function editorDialect(
     doubleQuotedStrings,
     unquotedBitLiterals: tokens.unquotedBitLiterals,
     hashComments: lexical.hash_comments,
+    slashComments: lexical.slash_comments,
     spaceAfterDashes: lexical.space_after_dashes,
     backslashEscapes: lexical.backslash_escapes && !options.no_backslash_escapes,
     specialVar: tokens.specialVar,

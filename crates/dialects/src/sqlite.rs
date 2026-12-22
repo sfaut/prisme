@@ -23,6 +23,7 @@ use crate::{Dialect, DialectOptions, DialectSpec};
 pub(crate) static SQLITE: DialectSpec = DialectSpec {
     lexical: LexicalRules {
         hash_comments: false,
+        slash_comments: false,
         space_after_dashes: false,
         backslash_escapes: false,
         double_quoted_strings: false,
@@ -42,6 +43,8 @@ pub(crate) static SQLITE: DialectSpec = DialectSpec {
     attaches: true,
     schemas: false,
     databases_are_schemas: false,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: true,
 };
 

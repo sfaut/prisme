@@ -121,6 +121,12 @@ describe('messages of the errors', () => {
     )
   })
 
+  it('names the clause that sends the rows elsewhere', () => {
+    expect(describeError({ code: 'output_clause_refused', clause: 'INTO OUTFILE' })).toContain(
+      'Retirer la clause INTO OUTFILE',
+    )
+  })
+
   it('introduces the answer of the target server, quoted as it is', () => {
     expect(
       describeError({

@@ -17,17 +17,21 @@
 //! `FETCH`: such a statement goes as is, and reading stops by itself after
 //! the extra row. A `PIVOT` of DuckDB, a statement of its own, takes a
 //! `LIMIT` at its end, as a query; so does a `TABLE t` of PostgreSQL, whose
-//! `LIMIT ALL` is a limit written.
+//! `LIMIT ALL` is a limit written. In ClickHouse, the `LIMIT` goes before
+//! `OFFSET` and `SETTINGS`, `LIMIT n BY` is none, and a set operation, whose
+//! last `LIMIT` is that of its last `SELECT` alone, goes as is
+//! (`clickhouse/query.rs`).
 
 use sqlparser::ast::{Expr, LimitClause, SetExpr, Statement, Value};
 use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan};
 
-use crate::SessionDialect;
+use crate::clickhouse::statements::ClickhouseStatement;
 use crate::duckdb::statements::DuckdbStatement;
 use crate::offsets::OffsetIndex;
-use crate::parse::{Parsed, parse_statements};
+use crate::parse::{Parsed, parse_statements, tokenize};
+use crate::{Dialect, SessionDialect};
 
 /// What Prisme did with the limit of a query.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,7 +95,6 @@ pub fn apply_default_limit(
 ) -> Result<LimitedQuery, LimitError> {
     let session: SessionDialect = dialect.into();
     let dialect = session.dialect;
-    let parser_dialect = session.parser_dialect();
     let unchanged = |outcome| LimitedQuery {
         sql: sql.to_string(),
         outcome,
@@ -114,6 +117,16 @@ pub fn apply_default_limit(
             }
             !query.locks.is_empty()
         }
+        [Parsed::Clickhouse(ClickhouseStatement::Query(query))] => {
+            return Ok(match query.limit_position {
+                _ if query.limit.is_some() => unchanged(LimitOutcome::UserLimit),
+                None => unchanged(LimitOutcome::Capped),
+                Some(end) => match OffsetIndex::new(sql).offset(end) {
+                    Some(position) => with_limit(sql, position, max_rows),
+                    None => unchanged(LimitOutcome::Unparsed),
+                },
+            });
+        }
         [Parsed::Duckdb(DuckdbStatement::Pivot { limit: true, .. })] => {
             return Ok(unchanged(LimitOutcome::UserLimit));
         }
@@ -125,7 +138,7 @@ pub fn apply_default_limit(
         _ => return Err(LimitError::MultipleStatements(statements.len())),
     };
 
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, session) else {
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
     let index = OffsetIndex::new(sql);
@@ -133,7 +146,12 @@ pub fn apply_default_limit(
         return Ok(unchanged(LimitOutcome::Unparsed));
     };
 
-    Ok(LimitedQuery {
+    Ok(with_limit(sql, position, max_rows))
+}
+
+/// The query `sql` with the default limit inserted at the byte `position`.
+fn with_limit(sql: &str, position: usize, max_rows: u64) -> LimitedQuery {
+    LimitedQuery {
         sql: format!(
             "{} LIMIT {}{}",
             &sql[..position],
@@ -141,7 +159,7 @@ pub fn apply_default_limit(
             &sql[position..]
         ),
         outcome: LimitOutcome::Added,
-    })
+    }
 }
 
 /// Number of rows allowed by the limit written by the user (`LIMIT n`,
@@ -149,7 +167,14 @@ pub fn apply_default_limit(
 /// without a written limit, for a computed limit or a percentage. The
 /// interface uses it for the progress bar.
 pub fn written_limit(sql: &str, dialect: impl Into<SessionDialect>) -> Option<u64> {
-    let statements = Parser::parse_sql(dialect.into().parser_dialect().as_ref(), sql).ok()?;
+    let session: SessionDialect = dialect.into();
+    if session.dialect == Dialect::Clickhouse {
+        return match parse_statements(sql, session).ok()?.as_slice() {
+            [Parsed::Clickhouse(ClickhouseStatement::Query(query))] => query.limit?.rows,
+            _ => None,
+        };
+    }
+    let statements = Parser::parse_sql(session.parser_dialect().as_ref(), sql).ok()?;
     let [Statement::Query(query)] = statements.as_slice() else {
         return None;
     };
@@ -258,7 +283,6 @@ fn lock_clause_start(tokens: &[TokenWithSpan]) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Dialect;
 
     #[test]
     fn tells_the_limits_set_by_prisme() {
@@ -643,6 +667,58 @@ mod tests {
         assert_eq!(
             apply_default_limit("SELECT 1; SELECT 2", Dialect::MySql, 1000),
             Err(LimitError::MultipleStatements(2))
+        );
+    }
+
+    #[test]
+    fn limits_the_queries_of_clickhouse() {
+        let limit = |sql| apply_default_limit(sql, Dialect::Clickhouse, 2).unwrap();
+        for (sql, limited) in [
+            ("SELECT a FROM t", "SELECT a FROM t LIMIT 3"),
+            ("SELECT a FROM t; -- end", "SELECT a FROM t LIMIT 3; -- end"),
+            ("SELECT 1 // LIMIT 5", "SELECT 1 LIMIT 3 // LIMIT 5"),
+            (
+                "SELECT a FROM t LIMIT 1 BY a SETTINGS max_threads = 1",
+                "SELECT a FROM t LIMIT 1 BY a LIMIT 3 SETTINGS max_threads = 1",
+            ),
+            (
+                "SELECT é ? 1 : 2 FROM t ORDER BY a OFFSET 2",
+                "SELECT é ? 1 : 2 FROM t ORDER BY a LIMIT 3 OFFSET 2",
+            ),
+            (
+                "SELECT a FROM t SAMPLE 1 / 10 OFFSET 1 / 2 WHERE b",
+                "SELECT a FROM t SAMPLE 1 / 10 OFFSET 1 / 2 WHERE b LIMIT 3",
+            ),
+            (
+                "SELECT * EXCEPT (a) FROM t",
+                "SELECT * EXCEPT (a) FROM t LIMIT 3",
+            ),
+            (
+                "SELECT a, count() FROM t GROUP BY a WITH TOTALS",
+                "SELECT a, count() FROM t GROUP BY a WITH TOTALS LIMIT 3",
+            ),
+        ] {
+            let query = limit(sql);
+            assert_eq!(query.sql, limited);
+            assert_eq!(query.outcome, LimitOutcome::Added);
+        }
+        for (sql, outcome) in [
+            ("SELECT a FROM t LIMIT 9", LimitOutcome::UserLimit),
+            ("SELECT 1 UNION ALL SELECT 2", LimitOutcome::Capped),
+            ("(SELECT 1)", LimitOutcome::Capped),
+            ("SHOW TABLES", LimitOutcome::Capped),
+            ("INSERT INTO t SELECT 1", LimitOutcome::NotApplicable),
+        ] {
+            assert_eq!(limit(sql).outcome, outcome, "{sql}");
+            assert_eq!(limit(sql).sql, sql);
+        }
+        assert_eq!(
+            written_limit("SELECT 1 LIMIT 2, 9", Dialect::Clickhouse),
+            Some(9)
+        );
+        assert_eq!(
+            written_limit("SELECT 1 LIMIT 9 BY 1", Dialect::Clickhouse),
+            None
         );
     }
 }

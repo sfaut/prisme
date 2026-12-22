@@ -9,6 +9,7 @@ import { editorDialect } from '../sqlDialect'
  */
 const MYSQL: LexicalRules = {
   hash_comments: true,
+  slash_comments: false,
   space_after_dashes: true,
   backslash_escapes: true,
   double_quoted_strings: true,
@@ -27,6 +28,7 @@ const MYSQL: LexicalRules = {
  */
 const SQLITE: LexicalRules = {
   hash_comments: false,
+  slash_comments: false,
   space_after_dashes: false,
   backslash_escapes: false,
   double_quoted_strings: false,

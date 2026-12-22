@@ -14,6 +14,8 @@ use ts_rs::TS;
 pub struct LexicalRules {
     /// Does `#` open a comment up to the end of the line (MySQL)?
     pub hash_comments: bool,
+    /// Does `//` open a comment up to the end of the line (ClickHouse)?
+    pub slash_comments: bool,
     /// Does `--` open a comment only when a space, a control character or
     /// the end of the text follows it (MySQL: `5--2` is a subtraction)?
     pub space_after_dashes: bool,

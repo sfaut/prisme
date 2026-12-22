@@ -9,14 +9,13 @@ use sqlparser::parser::Parser;
 use crate::http::Http;
 
 /// Statements of ClickHouse, from the syntax of its documentation.
-const CORPUS: &str = include_str!("corpus.sql");
+const CORPUS: &str = include_str!("../../../tests/fixtures/clickhouse/commands.sql");
 
 /// Prints the statements that `sqlparser` and the server do not read alike.
 pub async fn corpus(http: &Http) {
     let statements: Vec<&str> = CORPUS
-        .split(";\n")
-        .map(str::trim)
-        .filter(|text| !text.is_empty())
+        .lines()
+        .filter(|line| !line.starts_with("--"))
         .collect();
     let mut counts = [0; 4];
     for sql in &statements {
@@ -25,7 +24,7 @@ pub async fn corpus(http: &Http) {
         let read = answer.header("exception-code") != Some("62");
         counts[usize::from(parsed.is_ok()) * 2 + usize::from(read)] += 1;
         if let (Err(error), true) = (&parsed, read) {
-            println!("- server only: `{}` → {error}", sql.replace('\n', " "));
+            println!("- server only: `{}` → {error}", sql);
         } else if !read {
             println!("- refused by the server: `{}` {}", sql, answer.text(160));
         }

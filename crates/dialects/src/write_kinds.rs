@@ -97,6 +97,7 @@ mod tests {
             Dialect::Postgresql,
             Dialect::Sqlite,
             Dialect::Duckdb,
+            Dialect::Clickhouse,
         ]);
         assert_eq!(kinds, WriteKind::ALL);
     }

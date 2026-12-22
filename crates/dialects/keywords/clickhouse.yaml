@@ -1,0 +1,641 @@
+# ClickHouse keywords (base: system.keywords and system.data_type_families of
+# ClickHouse 25.3 to 26.12; docs/SQL-COMPARISON.md, section 9). The oldest
+# version Prisme supports is 25.3 (docs/ROADMAP-CLICKHOUSE.md, decision 17): a
+# word added later carries the first version measured that has it (`since`), a
+# word dropped the first that no longer does (`until`).
+#
+# A single list per dialect, read by the SQL editor's highlighting and by
+# the beautifier (keywords put in capitals). Each category maps to a
+# highlighting class of the editor. The format is that of mysql.yaml.
+#
+# ClickHouse lists its keywords by phrase (`GROUP BY`): the file holds their
+# words. The abbreviations of the time units (`D`, `HH`, `MS`...) are left
+# out: they are names far more often.
+#
+# The names of ClickHouse are case-sensitive, those of most functions and
+# types included: the beautifier leaves the words of `types` as typed, and in
+# a query `sqlparser` does not parse puts only the words of `reserved` in
+# capitals, which are never names there.
+#
+# NULL, TRUE, FALSE, ON and NO are written between quotes: without them, YAML
+# reads them as an empty value and booleans, not as words.
+
+# Words of the structure of a query. ClickHouse reserves none: they are those
+# that nobody names a column with, and that name no function.
+reserved:
+  - ALTER
+  - AND
+  - AS
+  - ASC
+  - BETWEEN
+  - BY
+  - CASE
+  - CREATE
+  - CROSS
+  - DELETE
+  - DESC
+  - DETACH
+  - DISTINCT
+  - DROP
+  - ELSE
+  - EXCEPT
+  - FROM
+  - GROUP
+  - HAVING
+  - ILIKE
+  - IN
+  - INNER
+  - INSERT
+  - INTERSECT
+  - INTO
+  - IS
+  - JOIN
+  - LIKE
+  - LIMIT
+  - NOT
+  - 'ON'
+  - OR
+  - ORDER
+  - OUTER
+  - PREWHERE
+  - QUALIFY
+  - SELECT
+  - SETTINGS
+  - THEN
+  - UNION
+  - UPDATE
+  - USING
+  - VALUES
+  - WHEN
+  - WHERE
+  - WITH
+
+# The other keywords, types and values apart.
+keywords:
+  - { name: ABI, since: '26.3' }
+  - ACCESS
+  - ACTION
+  - ADD
+  - ADMIN
+  - AFTER
+  - { name: AGGREGATE, since: '26.8' }
+  - ALGORITHM
+  - ALIAS
+  - ALL
+  - { name: ALLOWED_LATENESS, until: '26.12' }
+  - { name: ANALYZE, since: '26.8' }
+  - ANTI
+  - ANY
+  - APPEND
+  - APPLY
+  - { name: ARGUMENTS, since: '26.3' }
+  - ASCENDING
+  - ASOF
+  - ASSUME
+  - AST
+  - ASYNC
+  - { name: AT, since: '26.8' }
+  - ATTACH
+  - AUTHENTICATION
+  - AUTO_INCREMENT
+  - AZURE
+  - BACKUP
+  - BAGEXPANSION
+  - BASE_BACKUP
+  - BCRYPT_HASH
+  - BCRYPT_PASSWORD
+  - BEGIN
+  - BIDIRECTIONAL
+  - BOTH
+  - { name: BOUNDED, since: '26.8' }
+  - CACHE
+  - CACHES
+  - CASCADE
+  - CAST
+  - { name: CENTURY, since: '26.8' }
+  - CHANGE
+  - CHANGEABLE_IN_READONLY
+  - CHANGED
+  - CHECK
+  - CLEANUP
+  - CLEAR
+  - CLONE
+  - CLUSTER
+  - CLUSTERS
+  - CLUSTER_HOST_IDS
+  - CODEC
+  - COLLATE
+  - COLLECTION
+  - COLUMN
+  - COLUMNS
+  - COMMENT
+  - COMMIT
+  - COMPRESSION
+  - CONNECTIONS
+  - CONST
+  - CONSTRAINT
+  - { name: COPY, since: '25.8' }
+  - CUBE
+  - CURRENT
+  - CURRENTUSER
+  - CURRENT_USER
+  - { name: CURSOR, since: '26.8' }
+  - DATA
+  - DATABASE
+  - DATABASES
+  - DAY
+  - DAYS
+  - DDL
+  - DEALLOCATE
+  - { name: DECADE, since: '26.8' }
+  - DEDUPLICATE
+  - DEFAULT
+  - DEFINER
+  - DELAY
+  - DELETED
+  - DEPENDS
+  - DESCENDING
+  - DESCRIBE
+  - DETACHED
+  - { name: DETERMINISTIC, since: '26.8' }
+  - DICTIONARIES
+  - DICTIONARY
+  - DISK
+  - DIV
+  - DOUBLE_SHA1_HASH
+  - DOUBLE_SHA1_PASSWORD
+  - { name: DOW, since: '26.8' }
+  - { name: DOY, since: '26.8' }
+  - { name: DRY, since: '26.3' }
+  - EMPTY
+  - ENABLED
+  - END
+  - ENFORCED
+  - ENGINE
+  - ENGINES
+  - EPHEMERAL
+  - { name: EPOCH, since: '26.8' }
+  - { name: ESCAPE, since: '26.8' }
+  - ESTIMATE
+  - EVENT
+  - { name: EVENTS, until: '26.12' }
+  - EVERY
+  - EXCHANGE
+  - EXECUTE
+  - EXISTS
+  - EXPLAIN
+  - EXPRESSION
+  - { name: EXTEND, since: '26.8' }
+  - EXTENDED
+  - EXTERNAL
+  - FAKE
+  - { name: FAMILIES, since: '26.12' }
+  - FETCH
+  - FIELDS
+  - FILE
+  - { name: FILES, since: '25.8' }
+  - FILESYSTEM
+  - FILL
+  - FILTER
+  - FINAL
+  - FIRST
+  - FOLLOWING
+  - FOR
+  - FORCE
+  - FOREIGN
+  - FORGET
+  - FORMAT
+  - FREEZE
+  - FULL
+  - FULLTEXT
+  - FUNCTION
+  - FUNCTIONS
+  - { name: GCS, since: '26.12' }
+  - GLOBAL
+  - GRANT
+  - GRANTEES
+  - GRANTS
+  - GRANULARITY
+  - GROUPING
+  - GROUPS
+  - { name: HANDLER, since: '26.8' }
+  - HASH
+  - HDFS
+  - HIERARCHICAL
+  - { name: HOP, since: '26.12' }
+  - HOST
+  - HOUR
+  - HOURS
+  - HTTP
+  - { name: HYPOTHETICAL, since: '26.8' }
+  - ID
+  - IDENTIFIED
+  - { name: IDLE, since: '26.8' }
+  - IF
+  - IGNORE
+  - IMPLICIT
+  - { name: INCREMENTAL, since: '26.12' }
+  - INDEX
+  - INDEXES
+  - INDICES
+  - INFILE
+  - INHERIT
+  - INJECTIVE
+  - INTERPOLATE
+  - INTERVAL
+  - INVISIBLE
+  - INVOKER
+  - IP
+  - { name: IPV4_PREFIX_BITS, since: '26.8' }
+  - { name: IPV6_PREFIX_BITS, since: '26.8' }
+  - { name: ISODOW, since: '26.8' }
+  - { name: ISOYEAR, since: '26.8' }
+  - IS_OBJECT_ID
+  - JWT
+  - KERBEROS
+  - KEY
+  - KEYED
+  - KEYS
+  - KILL
+  - KIND
+  - { name: LANGUAGE, since: '26.3' }
+  - LARGE
+  - LAST
+  - { name: LATERAL, since: '26.12' }
+  - LAYOUT
+  - LDAP
+  - LEADING
+  - LEFT
+  - LESS
+  - LEVEL
+  - LIFETIME
+  - LIGHTWEIGHT
+  - LIMITS
+  - LINEAR
+  - LIST
+  - LIVE
+  - LOCAL
+  - { name: MANIFEST, since: '26.8' }
+  - MASK
+  - { name: MASKING, since: '26.3' }
+  - { name: MASTER, since: '25.8' }
+  - MATCH
+  - MATERIALIZE
+  - MATERIALIZED
+  - MAX
+  - MEMORY
+  - MERGES
+  - METHODS
+  - { name: METRIC, since: '26.12' }
+  - METRICS
+  - MICROSECOND
+  - MICROSECONDS
+  - { name: MILLENNIUM, since: '26.8' }
+  - MILLISECOND
+  - MILLISECONDS
+  - MIN
+  - MINUTE
+  - MINUTES
+  - MOD
+  - MODIFY
+  - MONTH
+  - MONTHS
+  - MOVE
+  - MUTATION
+  - NAME
+  - NAMED
+  - NANOSECOND
+  - NANOSECONDS
+  - { name: NATURAL, since: '26.8' }
+  - NEW
+  - NEXT
+  - 'NO'
+  - NONE
+  - { name: NO_AUTHENTICATION, since: '25.8' }
+  - NO_PASSWORD
+  - NULLS
+  - OFFSET
+  - ONLY
+  - OPTIMIZE
+  - OPTION
+  - OUTFILE
+  - OVER
+  - OVERRIDABLE
+  - OVERRIDE
+  - PARALLEL
+  - PART
+  - PARTIAL
+  - PARTITION
+  - PARTITIONS
+  - { name: PARTS, since: '26.3' }
+  - PART_MOVE_TO_SHARD
+  - PASTE
+  - { name: PATCHES, since: '25.8' }
+  - { name: PATH, since: '26.8' }
+  - { name: PAUSE, since: '26.3' }
+  - PERIODIC
+  - PERMANENTLY
+  - PERMISSIVE
+  - PERSISTENT
+  - PIPELINE
+  - { name: PLACING, since: '26.8' }
+  - PLAINTEXT_PASSWORD
+  - PLAN
+  - POLICY
+  - POPULATE
+  - PRECEDING
+  - PRECISION
+  - PREFIX
+  - PREPARE
+  - PRIMARY
+  - { name: PRIORITY, since: '26.3' }
+  - PRIVILEGES
+  - PROCESSLIST
+  - PROFILE
+  - PROFILES
+  - PROJECTION
+  - { name: PROJECTIONS, since: '26.12' }
+  - PROTOBUF
+  - { name: PROTOCOL, since: '26.8' }
+  - PULL
+  - QUARTER
+  - QUARTERS
+  - QUERY
+  - QUOTA
+  - RANDOMIZE
+  - RANDOMIZED
+  - RANGE
+  - { name: RANGES, since: '26.12' }
+  - READ
+  - READONLY
+  - REALM
+  - { name: RECENT, since: '26.8' }
+  - RECOMPRESS
+  - RECURSIVE
+  - REFERENCES
+  - REFRESH
+  - REGEXP
+  - REMOVE
+  - RENAME
+  - REPLACE
+  - REPLICATED
+  - { name: RESERVATION, since: '26.8' }
+  - RESET
+  - RESOURCE
+  - RESPECT
+  - RESTORE
+  - RESTRICT
+  - RESTRICTIVE
+  - RESUME
+  - { name: RETURNING, since: '26.12' }
+  - { name: RETURNS, since: '26.3' }
+  - REVOKE
+  - { name: REWRITE, since: '26.3' }
+  - RIGHT
+  - ROLE
+  - ROLES
+  - ROLLBACK
+  - ROLLUP
+  - ROW
+  - ROWS
+  - { name: RUN, since: '26.3' }
+  - S3
+  - SALT
+  - SAMPLE
+  - { name: SAMPLES, since: '26.8' }
+  - SAN
+  - SCHEME
+  - { name: SCRAM_SHA256_HASH, since: '25.8' }
+  - { name: SCRAM_SHA256_PASSWORD, since: '25.8' }
+  - SECOND
+  - SECONDS
+  - SECURITY
+  - { name: SEGMENTS, since: '26.12' }
+  - SEMI
+  - SEQUENTIAL
+  - SERVER
+  - SET
+  - SETS
+  - SETTING
+  - SHA256_HASH
+  - SHA256_PASSWORD
+  - SHARD
+  - { name: SHARDS, since: '26.12' }
+  - { name: SHARED, since: '26.12' }
+  - SHOW
+  - { name: SHUFFLE, since: '26.12' }
+  - { name: SIMILAR, since: '26.12' }
+  - SIMPLE
+  - SKIP
+  - SNAPSHOT
+  - { name: SOME, since: '26.3' }
+  - SOURCE
+  - SPATIAL
+  - SQL
+  - SQL_TSI_DAY
+  - SQL_TSI_HOUR
+  - SQL_TSI_MICROSECOND
+  - SQL_TSI_MILLISECOND
+  - SQL_TSI_MINUTE
+  - SQL_TSI_MONTH
+  - SQL_TSI_NANOSECOND
+  - SQL_TSI_QUARTER
+  - SQL_TSI_SECOND
+  - SQL_TSI_WEEK
+  - SQL_TSI_YEAR
+  - SSH_KEY
+  - SSL_CERTIFICATE
+  - STALENESS
+  - START
+  - STATISTICS
+  - STDOUT
+  - STEP
+  - STORAGE
+  - { name: STREAM, since: '26.8' }
+  - STRICT
+  - { name: STRICTLY_ASCENDING, until: '26.12' }
+  - SUBPARTITION
+  - SUBPARTITIONS
+  - SUSPEND
+  - SYNC
+  - SYNTAX
+  - SYSTEM
+  - TABLE
+  - TABLES
+  - TAG
+  - TAGS
+  - TEMPORARY
+  - TEST
+  - THAN
+  - { name: THREAD, since: '25.8' }
+  - TIES
+  - { name: TIMEOUT, since: '26.8' }
+  - { name: TIMEZONE_HOUR, since: '26.8' }
+  - { name: TIMEZONE_MINUTE, since: '26.8' }
+  - TO
+  - { name: TOKEN, since: '26.12' }
+  - TOP
+  - TOTALS
+  - TRACKING
+  - TRAILING
+  - TRANSACTION
+  - TREE
+  - TRIGGER
+  - TRUNCATE
+  - TTL
+  - { name: TUMBLE, since: '26.12' }
+  - TYPE
+  - TYPEOF
+  - UNBOUNDED
+  - UNDROP
+  - UNFREEZE
+  - UNIQUE
+  - { name: UNKNOWN, since: '26.8' }
+  - UNLOCK
+  - { name: UNORDERED, since: '26.8' }
+  - UNSET
+  - UNTIL
+  - URL
+  - USE
+  - USER
+  - VALID
+  - VARYING
+  - VIEW
+  - VISIBLE
+  - VOLUME
+  - { name: WATCH, until: '26.12' }
+  - WATERMARK
+  - WEEK
+  - WEEKS
+  - { name: WHATIF, since: '26.8' }
+  - WINDOW
+  - WITH_ITEMINDEX
+  - { name: WORKER, since: '25.8' }
+  - WORKLOAD
+  - WRITABLE
+  - WRITE
+  - YEARS
+  - ZKPATH
+  - { name: ZONE, since: '26.8' }
+
+# Types of one word, with their aliases, in the case ClickHouse gives them.
+types:
+  - AggregateFunction
+  - Array
+  - BFloat16
+  - BIGINT
+  - BINARY
+  - BIT
+  - BLOB
+  - Bool
+  - boolean
+  - BYTE
+  - BYTEA
+  - CHAR
+  - CHARACTER
+  - CLOB
+  - Date
+  - Date32
+  - DateTime
+  - DateTime32
+  - DateTime64
+  - DEC
+  - Decimal
+  - Decimal128
+  - Decimal256
+  - Decimal32
+  - { name: Decimal512, since: '26.12' }
+  - Decimal64
+  - DOUBLE
+  - Dynamic
+  - Enum
+  - Enum16
+  - Enum8
+  - FIXED
+  - FixedString
+  - FLOAT
+  - Float32
+  - Float64
+  - Geometry
+  - INET4
+  - INET6
+  - INT
+  - INT1
+  - Int128
+  - Int16
+  - Int256
+  - Int32
+  - { name: Int512, since: '26.12' }
+  - Int64
+  - Int8
+  - INTEGER
+  - IntervalDay
+  - IntervalHour
+  - IntervalMicrosecond
+  - IntervalMillisecond
+  - IntervalMinute
+  - IntervalMonth
+  - IntervalNanosecond
+  - IntervalQuarter
+  - IntervalSecond
+  - IntervalWeek
+  - IntervalYear
+  - IPv4
+  - IPv6
+  - JSON
+  - LineString
+  - LONGBLOB
+  - LONGTEXT
+  - LowCardinality
+  - Map
+  - MEDIUMBLOB
+  - MEDIUMINT
+  - MEDIUMTEXT
+  - MultiLineString
+  - { name: MultiPoint, since: '26.8' }
+  - MultiPolygon
+  - NCHAR
+  - Nested
+  - Nothing
+  - Nullable
+  - NUMERIC
+  - NVARCHAR
+  - { name: Object, until: '26.3' }
+  - Point
+  - Polygon
+  - { name: QBit, since: '26.3' }
+  - REAL
+  - Ring
+  - SIGNED
+  - SimpleAggregateFunction
+  - SINGLE
+  - SMALLINT
+  - String
+  - TEXT
+  - Time
+  - { name: Time64, since: '25.8' }
+  - TIMESTAMP
+  - TINYBLOB
+  - TINYINT
+  - TINYTEXT
+  - Tuple
+  - UInt128
+  - UInt16
+  - UInt256
+  - UInt32
+  - { name: UInt512, since: '26.12' }
+  - UInt64
+  - UInt8
+  - UNSIGNED
+  - UUID
+  - VARBINARY
+  - VARCHAR
+  - VARCHAR2
+  - Variant
+  - YEAR
+
+# Values.
+literals:
+  - 'FALSE'
+  - 'NULL'
+  - 'TRUE'

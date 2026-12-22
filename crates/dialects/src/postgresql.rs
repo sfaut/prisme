@@ -31,6 +31,7 @@ use crate::{Dialect, DialectOptions, DialectSpec};
 pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
     lexical: LexicalRules {
         hash_comments: false,
+        slash_comments: false,
         space_after_dashes: false,
         backslash_escapes: false,
         double_quoted_strings: false,
@@ -50,6 +51,8 @@ pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
     attaches: false,
     schemas: true,
     databases_are_schemas: false,
+    case_sensitive: false,
+    never_aliases: &[],
     fixed_options: true,
 };
 

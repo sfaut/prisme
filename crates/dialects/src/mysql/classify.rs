@@ -36,7 +36,7 @@
 use sqlparser::ast::{ObjectType, SetExpr, Statement};
 
 use crate::Dialect;
-use crate::classify::{Need, Needs, Refusal, WriteKind, all_temporary, on};
+use crate::classify::{Need, Needs, WriteKind, all_temporary, on};
 use crate::mysql::commands::{Action, Command};
 use crate::mysql::compound::Wrap;
 use crate::mysql::statements::MySqlStatement;
@@ -123,7 +123,7 @@ fn statement_need(
             let mut needs = Needs::default();
             for statement in statements {
                 if let Err(refusal) = needs.add(statement, dialect, temporary) {
-                    return refused(refusal);
+                    return refusal.into();
                 }
             }
             needs.need()
@@ -143,7 +143,7 @@ fn wrapped_need(
 ) -> Need {
     let mut needs = Needs::default();
     if let Err(refusal) = needs.add(statement, dialect, temporary) {
-        return refused(refusal);
+        return refusal.into();
     }
     match (wrap, needs.need()) {
         (Wrap::Prepared, Need::Read) => Need::Setting,
@@ -152,14 +152,6 @@ fn wrapped_need(
             Need::Write(kinds)
         }
         (_, need) => need,
-    }
-}
-
-/// The need of statements that cannot run.
-fn refused(refusal: Refusal) -> Need {
-    match refusal {
-        Refusal::Forbidden => Need::Forbidden,
-        Refusal::Xa => Need::Xa,
     }
 }
 

@@ -142,6 +142,7 @@ describe:
   xa_transaction_unsupported: 'Transactions distribuées non prises en charge par Prisme (XA START, XA PREPARE, XA COMMIT… ; PREPARE TRANSACTION, COMMIT PREPARED…).'
   refresh_refused: 'Rafraîchissement refusé : cette requête ne se réexécute que depuis l’éditeur.'
   unparsed_query_refused: 'Requête refusée : Prisme ne sait pas l’analyser, il ne peut donc pas vérifier qu’elle est une lecture.'
+  output_clause_refused: 'Requête refusée : Prisme lit lui-même les lignes et les met en forme. Retirer la clause {clause}.'
   settings_unreadable: 'Paramètres de l’utilisateur illisibles : le détail est dans le journal du serveur.'
   invalid_message: 'Le serveur ne comprend pas un message de l’interface.'
   query_not_understood: 'Requête non comprise par Prisme.'

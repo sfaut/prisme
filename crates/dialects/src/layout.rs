@@ -18,7 +18,8 @@
 //! - a space around binary operators (`=`, `<`, `+`, `-`...), none after a
 //!   unary operator (`-1`); a space after a comma;
 //! - `ALL` follows each `SELECT` that has neither `DISTINCT`, nor
-//!   `DISTINCTROW`, nor `ALL` already (except in `GRANT` and `REVOKE`, where
+//!   `DISTINCTROW`, nor `ALL` already (except in a projection of ClickHouse,
+//!   which takes none, and in `GRANT` and `REVOKE`, where
 //!   `SELECT` is a privilege);
 //! - two queries are separated by an empty line.
 //!
@@ -31,11 +32,12 @@
 //! separately. The body of a stored program (procedure, function...) follows
 //! more rules (`program` module).
 
-use sqlparser::tokenizer::{Token, Tokenizer, Whitespace};
+use sqlparser::tokenizer::{Token, Whitespace};
 
 use crate::Dialect;
 use crate::keywords::is_structural_keyword;
 use crate::offsets::OffsetIndex;
+use crate::parse::tokenize;
 
 mod program;
 
@@ -191,8 +193,7 @@ pub(crate) fn layout(sql: &str, dialect: Dialect, program: bool, indent: usize) 
     if has_delimiter_command(sql) {
         return sql.to_string();
     }
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
 
@@ -231,6 +232,13 @@ pub(crate) fn layout(sql: &str, dialect: Dialect, program: bool, indent: usize) 
         ..Printer::default()
     }
     .print(&items)
+}
+
+/// Do the items before a `SELECT` open a projection of ClickHouse
+/// (`PROJECTION p (SELECT ...)`)?
+fn in_projection(before: &[Item]) -> bool {
+    matches!(before, [.., word, _, parenthesis]
+        if word.is("PROJECTION") && matches!(parenthesis.token, Token::LParen))
 }
 
 /// Tells whether the text contains a `DELIMITER` command of the `mysql` client.
@@ -417,7 +425,8 @@ impl Printer {
                 });
             }
             if word == "SELECT"
-                && !matches!(self.statement_word.as_str(), "GRANT" | "REVOKE")
+                && !in_projection(&items[..index])
+                && !previous.is_some_and(|previous| previous.is("GRANT"))
                 && !next.is_some_and(|next| {
                     matches!(next.word().as_str(), "ALL" | "DISTINCT" | "DISTINCTROW")
                 })

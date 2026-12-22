@@ -461,6 +461,11 @@ fn name_refusal(name: &str) -> Option<ErrorDetail> {
 fn query_refusal(sql: &str, dialect: SessionDialect) -> Option<ErrorDetail> {
     match classify(sql, dialect) {
         StatementKind::Read => {}
+        StatementKind::Output(clause) => {
+            return Some(ErrorDetail::OutputClauseRefused {
+                clause: clause.as_str().to_string(),
+            });
+        }
         StatementKind::Unparsed => return Some(ErrorDetail::UnparsedQueryRefused),
         _ => return Some(ErrorDetail::ExportNotRead),
     }

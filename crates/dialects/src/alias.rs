@@ -17,16 +17,15 @@ use std::ops::ControlFlow;
 use sqlparser::ast::{SelectItem, TableAlias, TableFactor, Visit, Visitor};
 use sqlparser::keywords::Keyword;
 
-use sqlparser::tokenizer::{Location, Token, Tokenizer};
+use sqlparser::tokenizer::{Location, Token};
 
 use crate::Dialect;
 use crate::offsets::OffsetIndex;
-use crate::parse::parse_each;
+use crate::parse::{parse_each, tokenize};
 
 /// Adds `AS` before the aliases that lack it. See the module header.
 pub(crate) fn add_alias_keyword(sql: &str, dialect: Dialect) -> String {
-    let parser_dialect = dialect.parser_dialect();
-    let Ok(tokens) = Tokenizer::new(parser_dialect.as_ref(), sql).tokenize_with_location() else {
+    let Ok(tokens) = tokenize(sql, dialect) else {
         return sql.to_string();
     };
 
@@ -46,6 +45,7 @@ pub(crate) fn add_alias_keyword(sql: &str, dialect: Dialect) -> String {
         .starts
         .into_iter()
         .filter(|start| !preceded_by_as(&tokens, &positions, *start))
+        .filter(|start| !opens_clause(&tokens, &positions, *start, dialect))
         .filter_map(|start| index.offset(start))
         .collect();
     offsets.sort_unstable();
@@ -75,6 +75,31 @@ fn preceded_by_as(
         .is_some_and(
             |token| matches!(&token.token, Token::Word(word) if word.keyword == Keyword::AS),
         )
+}
+
+/// Is the alias starting at `start`, or what precedes it, a word that the
+/// server reads as a clause (`DialectSpec::never_aliases`)? The parser then
+/// read a clause for an alias (`FROM t FINAL`), or for the name it renames
+/// (`CHECK GRANT SELECT ON t`).
+fn opens_clause(
+    tokens: &[sqlparser::tokenizer::TokenWithSpan],
+    positions: &HashMap<Location, usize>,
+    start: Location,
+    dialect: Dialect,
+) -> bool {
+    let never_aliases = dialect.spec().never_aliases;
+    let Some(&index) = positions.get(&start) else {
+        return true;
+    };
+    tokens[..=index]
+        .iter()
+        .rev()
+        .filter(|token| !matches!(token.token, Token::Whitespace(_)))
+        .take(2)
+        .any(|token| {
+            matches!(&token.token, Token::Word(word) if word.quote_style.is_none()
+                && never_aliases.iter().any(|never| word.value.eq_ignore_ascii_case(never)))
+        })
 }
 
 /// Collects the position of each column or table alias.

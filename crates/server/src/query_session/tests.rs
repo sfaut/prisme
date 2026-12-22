@@ -503,6 +503,28 @@ fn refuses_the_writes_not_allowed_and_unparsable_queries() {
 }
 
 #[test]
+fn refuses_the_clauses_of_clickhouse_that_send_the_rows_elsewhere() {
+    let writes = super::limits::Writes {
+        read_only: false,
+        allowed: WriteKind::ALL.into_iter().collect(),
+        qualified: Default::default(),
+    };
+    for (sql, clause) in [
+        ("SELECT 1 FORMAT JSON", "FORMAT"),
+        ("SELECT 1 INTO OUTFILE 'a.csv'", "INTO OUTFILE"),
+        ("INSERT INTO t FROM INFILE 'a.csv'", "FROM INFILE"),
+    ] {
+        assert_eq!(
+            super::limits::write_refusal(&classify(sql, Dialect::Clickhouse), &writes),
+            Some(ErrorDetail::OutputClauseRefused {
+                clause: clause.to_string()
+            }),
+            "{sql}"
+        );
+    }
+}
+
+#[test]
 fn refuses_an_object_without_its_database_where_the_settings_require_it() {
     let refusal = |sql: &str, qualified: &[QualifiedKind]| {
         let writes = super::limits::Writes {

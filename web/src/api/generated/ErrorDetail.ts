@@ -310,6 +310,13 @@ export type ErrorDetail =
   | { "code": "xa_transaction_unsupported" }
   | { "code": "refresh_refused" }
   | { "code": "unparsed_query_refused" }
+  | {
+    "code": "output_clause_refused";
+    /**
+     * Words of the clause.
+     */
+    clause: string;
+  }
   | { "code": "settings_unreadable" }
   | {
     "code": "invalid_message";

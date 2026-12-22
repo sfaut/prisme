@@ -1515,7 +1515,7 @@ The accounts with `sha256_password`, `double_sha1_password`, `bcrypt_password`, 
 
 ### Dialect
 
-`bench/clickhouse corpus` reads 156 statements with the `ClickHouseDialect` of `sqlparser` 0.64.0, and with the parser of the server (`EXPLAIN AST`). Of the 155 that 26.3 reads, `sqlparser` misses 64:
+`bench/clickhouse corpus` first read 156 statements with the `ClickHouseDialect` of `sqlparser` 0.64.0, and with the parser of the server (`EXPLAIN AST`). Of the 155 that 26.3 reads, `sqlparser` misses 64:
 
 - queries: `LIMIT n BY` followed by `LIMIT`, `LIMIT ... WITH TIES`, `INTO OUTFILE`, `ASOF JOIN ... ON`, `GLOBAL ANY JOIN`, `USING id` without parentheses, `a ? b : c`, `* APPLY(f)`, `WITH 1 AS x`, `WITH (SELECT 1) AS x`;
 - `EXPLAIN AST` and the settings of `EXPLAIN`, `EXISTS`, `CHECK TABLE`, `KILL`, `SYSTEM`, `BACKUP`, `RESTORE`, `ATTACH`, `DETACH`, `EXCHANGE`, `UNDROP`, `MOVE`, `WATCH` (gone from 26.12);
@@ -1523,6 +1523,20 @@ The accounts with `sha256_password`, `double_sha1_password`, `bcrypt_password`, 
 - most operations of `ALTER TABLE` (`UPDATE`, `DELETE`, `COMMENT`, `MATERIALIZE`, partitions, `MODIFY TTL`, `MODIFY SETTING`), `DROP ... SYNC`, `INSERT ... SETTINGS`, `INSERT ... FROM INFILE`.
 
 `system.keywords` holds 580 keywords on 25.3, 589 on 25.8, 609 on 26.3, 658 on 26.8 and 675 on 26.12.
+
+Prisme reads the statements itself (`crates/dialects/src/clickhouse/`), from these behaviours, measured on 25.3.14.14 and 26.12.4.14 on 2026-12-22:
+
+- **Comments**: `--` with or without a space, `# `, `#!`, `//`, and `/* */`, which nest. `#c` is refused.
+- **Strings and names**: `'a\'b'` and `'a''b'`; `$$a$$`, `$tag$a$tag$`; no `E'...'`. A name stands between double quotes or backticks, the quote doubled or escaped by a backslash.
+- **Case**: keywords in any case; names, most functions (`arrayMap`, `any`) and the types (`String`) in theirs only: `ARRAYMAP(...)` and `CAST(1 AS STRING)` are refused. Some functions take any case (`COUNT`, `MIN`, `LEFT`, `IF`).
+- **Order of the clauses**: `LIMIT n BY`, `LIMIT`, `OFFSET`, `SETTINGS` or `FORMAT` in either order. `OFFSET 2 LIMIT 1` and `SETTINGS ... LIMIT 2` are refused. `LIMIT 1 BY a OFFSET 7` is read from 26.12, `LIMIT -2` and `LIMIT 0.5` by 26.12 and not by 25.3.
+- **Set operations**: the clauses at the end of a `UNION` are those of its last `SELECT`: `SELECT number FROM numbers(3) UNION ALL SELECT number FROM numbers(3) LIMIT 1` gives 4 rows. `(SELECT ...) LIMIT 1` is refused.
+- **`PARALLEL WITH`** joins several statements in one (`DROP TABLE a PARALLEL WITH DROP TABLE b`); one with a result is refused there. `WITH c AS (...) INSERT INTO t SELECT ...` writes. `EXPLAIN AST DROP TABLE t` drops nothing. `EXECUTE AS u SELECT 1` runs on 26.12 and not on 25.3.
+- **Files of the client**, over HTTP: `INTO OUTFILE` is refused by 25.3 (error 358), ignored by 26.12, which answers the rows and writes no file; `FROM INFILE` is refused by both (error 78).
+- **`TRUNCATE DATABASE`** drops the tables of the database.
+- **Transactions**: `BEGIN TRANSACTION` is refused (error 48).
+
+The text the beautifier gives, and the one with the default limit, were read again by 26.12 (`EXPLAIN AST`) for each statement of `tests/fixtures/clickhouse/commands.sql`, as written and in lower case: the same tree each time, but for the `TRUE` the beautifier adds to the conditions of a join, without effect on the rows (`ASOF`, `ANY`, `SEMI`, `LEFT` joins compared on both versions).
 
 ### Catalog
 
