@@ -14,6 +14,7 @@ Measured on 2026-11-02, on 2026-11-05 for the cases of `GROUP_CONCAT` added to s
 | MariaDB | 10.6.3, 12.3.3, 13.0.2 | servers `mariadb-oldest`, `mariadb-lts`, `mariadb-latest` of `compose.yaml` |
 | PostgreSQL | 18.6 | container `prisme-probe-postgresql-18.6` (image `postgres:latest` of 2026-10-06) |
 | SQLite | 3.53.4 | `node:sqlite` of Node 26.7.0, in memory; Prisme bundles SQLite 3.54.1 (`libsqlite3-sys` 0.40.0), measured in section 6 |
+| ClickHouse | 26.12.4.14 | container `prisme-probe-clickhouse-26.12.4.14`, measured on 2026-12-22 (compared from its documentation alone before); through Prisme's client in section 9 |
 | DuckDB | 2.0.0, 2.0.1 | `@duckdb/node-api` 2.0.0-r.1, in memory; 2.0.1-r.1 measured again on 2026-12-02: the same values; Prisme embeds 2.0.1, measured in section 7 |
 
 Settings the values depend on, as the engines start (cases `info.*`):
@@ -31,7 +32,7 @@ Settings the values depend on, as the engines start (cases `info.*`):
 | Order of NULL | | | | `NULLS_LAST` (`default_null_order`) |
 | `ieee_floating_point_ops` | | | | `true` |
 
-ClickHouse is compared from its documentation, without a server. The SQL standard (ISO/IEC 9075) is not free: its text is read in a public draft of SQL-92 and in the grammars of SQL:1999, SQL:2003 and SQL:2016, cited by these abbreviations:
+The SQL standard (ISO/IEC 9075) is not free: its text is read in a public draft of SQL-92 and in the grammars of SQL:1999, SQL:2003 and SQL:2016, cited by these abbreviations:
 
 - **SQL-92**: draft of July 1992 ("Second Informal Review Draft"), with its subclause, General Rule (GR) or Syntax Rule (SR);
 - **BNF99**, **BNF2003**: the grammars of SQL:1999 and SQL:2003;
@@ -45,9 +46,9 @@ From the root of the repository, the development servers started (`docker compos
 node bench/sql/run.mjs
 ```
 
-`bench/sql/cases.mjs` lists the cases: a key, the expression run by default, and the form of each engine that writes the same question otherwise (`CAST(x AS SIGNED)` in MySQL for `CAST(x AS INTEGER)`, `STRFTIME` in SQLite). An engine that refuses the default form keeps it: its error is the measure. The command starts the container of PostgreSQL when it is stopped, then stops it again; it installs `@duckdb/node-api` in `target/sql-comparison/` on its first run, outside the dependencies of Prisme. It prints the table of the values, one column per server, and writes the values, the types, the warnings and the errors to `target/sql-comparison/results.json`.
+`bench/sql/cases.mjs` lists the cases: a key, the expression run by default, and the form of each engine that writes the same question otherwise (`CAST(x AS SIGNED)` in MySQL for `CAST(x AS INTEGER)`, `STRFTIME` in SQLite). An engine that refuses the default form keeps it: its error is the measure. The command starts the containers of PostgreSQL and of ClickHouse when they are stopped, then stops them again; it installs `@duckdb/node-api` in `target/sql-comparison/` on its first run, outside the dependencies of Prisme. It prints the table of the values, one column per server, and writes the values, the types, the warnings and the errors to `target/sql-comparison/results.json`.
 
-A new case goes into `bench/sql/cases.mjs`, then its values into this file, with the standard and ClickHouse when a source covers it.
+A new case goes into `bench/sql/cases.mjs`, then its values into this file, with the standard when a source covers it.
 
 The progress of a running statement (section 3.19), measured by two connections at once, has its own script:
 
@@ -58,26 +59,26 @@ node bench/sql/progress-postgresql.mjs
 
 ## 3. Comparison by subject
 
-Notation: `1` and `0` are the integers that MySQL, MariaDB and SQLite give for true and false, `true` and `false` the booleans of PostgreSQL and DuckDB. "warning" means a value given with a warning of the server. "error" is the error of the engine, with its code for MySQL and MariaDB. One value for MySQL or MariaDB means the same value on its three versions. The expression is the default form of `bench/sql/cases.mjs`; the column of ClickHouse comes from its documentation.
+Notation: `1` and `0` are the integers that MySQL, MariaDB and SQLite give for true and false, `true` and `false` the booleans of PostgreSQL and DuckDB. "warning" means a value given with a warning of the server. "error" is the error of the engine, with its code for MySQL and MariaDB. One value for MySQL or MariaDB means the same value on its three versions. The expression is the default form of `bench/sql/cases.mjs`.
 
 ### 3.1 Comparison of texts
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `text.case` | `'FR' = 'fr'` | collation (SQL-92 4.2, 8.2) | `1` | `1` | `false` | `0` | `false` | false: bytes compared |
-| `text.accent` | `'e' = 'é'` | collation | `1` | `1` | `false` | `0` | `false` | false: bytes compared |
-| `text.trailing_space` | `'a' = 'a '` | true with `PAD SPACE`, false with `NO PAD` (SQL-92 8.2 GR 3) | `0` | `1` | `false` | `0` | `false` | false: a prefix is shorter |
+| `text.case` | `'FR' = 'fr'` | collation (SQL-92 4.2, 8.2) | `1` | `1` | `false` | `0` | `false` | `0` |
+| `text.accent` | `'e' = 'é'` | collation | `1` | `1` | `false` | `0` | `false` | `0` |
+| `text.trailing_space` | `'a' = 'a '` | true with `PAD SPACE`, false with `NO PAD` (SQL-92 8.2 GR 3) | `0` | `1` | `false` | `0` | `false` | `0`: a prefix is shorter |
 | `text.trailing_space_bin` | `'a' = 'a ' COLLATE utf8mb4_bin` | | `1` | `1` | | | | |
 | `text.trailing_space_0900_bin` | `'a' = 'a ' COLLATE utf8mb4_0900_bin` | | error 1273 on 8.0.11, `0` on 9.7.4 and 26.10.0 | error 1273 on 10.6.3, `0` on 12.3.3 and 13.0.2 | | | | |
 | `text.trailing_space_nopad_bin` | `'a' = 'a ' COLLATE utf8mb4_nopad_bin` | | error 1273 | `0` | | | | |
-| `text.like_case` | `'ABC' LIKE 'abc'` | collation | `1` | `1` | `false` | `1` | `false` | |
-| `text.like_accent_case` | `'É' LIKE 'é'` | collation | `1` | `1` | `false` | `0` | `false` | |
-| `text.order` | `'a' < 'B'` | collation | `1` | `1` | `true` | `0` | `false` | false: byte order |
-| `text.least` | `LEAST('a', 'B')` | `GREATEST` / `LEAST`: SQL:2023 | `a` | `a` | `a` | `B` (`MIN`) | `B` | |
-| `text.replace_case` | `REPLACE('aA', 'a', 'x')` | | `xA` | `xA` | `xA` | `xA` | `xA` | |
-| `text.upper_sharp_s` | `UPPER('ß')` | `SS`, an example named by the standard according to PostgreSQL (section 5); its text is not read | `ß` | `ß` | `ß` | `ß` | `ẞ` (U+1E9E) | |
-| `agg.distinct_case` | distinct aggregated texts of `fr`, `FR`, `Fr` | | `fr` | `fr` | `fr,Fr,FR` | `FR,Fr,fr` | `FR,Fr,fr` | |
-| `agg.order_case` | aggregated texts of `b`, `B`, `a`, `A` in order | | `A a B b` | `A a B b` | `a A b B` | `A B a b` | `A B a b` | ordered by bytes; `COLLATE` makes the order case-insensitive |
+| `text.like_case` | `'ABC' LIKE 'abc'` | collation | `1` | `1` | `false` | `1` | `false` | `0` |
+| `text.like_accent_case` | `'É' LIKE 'é'` | collation | `1` | `1` | `false` | `0` | `false` | `0` |
+| `text.order` | `'a' < 'B'` | collation | `1` | `1` | `true` | `0` | `false` | `0`: byte order |
+| `text.least` | `LEAST('a', 'B')` | `GREATEST` / `LEAST`: SQL:2023 | `a` | `a` | `a` | `B` (`MIN`) | `B` | `B` |
+| `text.replace_case` | `REPLACE('aA', 'a', 'x')` | | `xA` | `xA` | `xA` | `xA` | `xA` | `xA` |
+| `text.upper_sharp_s` | `UPPER('ß')` | `SS`, an example named by the standard according to PostgreSQL (section 5); its text is not read | `ß` | `ß` | `ß` | `ß` | `ẞ` (U+1E9E) | `ß` |
+| `agg.distinct_case` | distinct aggregated texts of `fr`, `FR`, `Fr` | | `fr` | `fr` | `fr,Fr,FR` | `FR,Fr,fr` | `FR,Fr,fr` | error 62 (`SYNTAX_ERROR`) |
+| `agg.order_case` | aggregated texts of `b`, `B`, `a`, `A` in order | | `A a B b` | `A a B b` | `a A b B` | `A B a b` | `A B a b` | error 62 (`SYNTAX_ERROR`): refused as `agg.string_agg` |
 
 The standard leaves case, accents and trailing spaces to the collation; the default collation of an implementation-defined repertoire is implementation-defined (SQL-92 4.2). MySQL and MariaDB compare by their collation, insensitive to case and accents by default, and differ on trailing spaces: the collation of MySQL is `NO PAD`, that of MariaDB `PAD SPACE` (section 1; MariaDB 10.6.3 does not show the attribute, and ignores trailing spaces as well). Under these collations, `DISTINCT` keeps one value of `fr`, `FR` and `Fr` (`fr` in the measure). PostgreSQL orders by the locale of the database (`en_US.utf8`: lower case first), and stays exact on equality. SQLite and DuckDB compare the bytes, as ClickHouse; `LIKE` of SQLite ignores the case of the ASCII letters only: `'É' LIKE 'é'` is false. The binary collation `utf8mb4_bin` ignores trailing spaces (`PAD SPACE`) on MySQL and MariaDB; the binary collations without padding are `utf8mb4_0900_bin` (MySQL 9.7.4 and 26.10.0, MariaDB 12.3.3 and 13.0.2) and `utf8mb4_nopad_bin` (MariaDB), and MySQL 8.0.11 has none.
 
@@ -85,14 +86,14 @@ The standard leaves case, accents and trailing spaces to the collation; the defa
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `num.text_digits` | `'12' + 1` | error: operands of an arithmetic must be numeric (SQL-92 6.12 SR 4) | `13` (DOUBLE) | `13` (DOUBLE) | `13` (integer) | `13` | error: no best candidate for `+(STRING_LITERAL, INTEGER_LITERAL)` | not documented |
-| `num.text_prefix` | `'12abc' + 1` | error | `13`, warning | `13`, warning | error: invalid input syntax for type integer | `13` | error | not documented |
-| `num.text_letters` | `'abc' + 0` | error | `0`, warning | `0`, warning | error | `0` | error | |
-| `num.text_exponent` | `'1e2' + 0` | error | `100` | `100` | error | `100.0` | error | |
-| `num.text_spaces` | `' 12 ' + 0` | error | `12` | `12` | `12` | `12` | error | |
-| `num.text_equals_zero` | `'abc' = 0` | error: text and number are not comparable (SQL-92 8.2 SR 3) | `1`, warning | `1`, warning | error | `0` | error: could not convert string `'abc'` to INT32 | |
-| `num.text_vs_number` | `'10' > 9` | error | `1` | `1` | `true` | `1` | `true` | allowed; the side converted is not documented |
-| `num.text_vs_text` | `'10' > '9'` | false (texts) | `0` | `0` | `false` | `0` | `false` | |
+| `num.text_digits` | `'12' + 1` | error: operands of an arithmetic must be numeric (SQL-92 6.12 SR 4) | `13` (DOUBLE) | `13` (DOUBLE) | `13` (integer) | `13` | error: no best candidate for `+(STRING_LITERAL, INTEGER_LITERAL)` | error 43 (`ILLEGAL_TYPE_OF_ARGUMENT`) |
+| `num.text_prefix` | `'12abc' + 1` | error | `13`, warning | `13`, warning | error: invalid input syntax for type integer | `13` | error | error 43 (`ILLEGAL_TYPE_OF_ARGUMENT`) |
+| `num.text_letters` | `'abc' + 0` | error | `0`, warning | `0`, warning | error | `0` | error | error 43 (`ILLEGAL_TYPE_OF_ARGUMENT`) |
+| `num.text_exponent` | `'1e2' + 0` | error | `100` | `100` | error | `100.0` | error | error 43 (`ILLEGAL_TYPE_OF_ARGUMENT`) |
+| `num.text_spaces` | `' 12 ' + 0` | error | `12` | `12` | `12` | `12` | error | error 43 (`ILLEGAL_TYPE_OF_ARGUMENT`) |
+| `num.text_equals_zero` | `'abc' = 0` | error: text and number are not comparable (SQL-92 8.2 SR 3) | `1`, warning | `1`, warning | error | `0` | error: could not convert string `'abc'` to INT32 | error 53 (`TYPE_MISMATCH`) |
+| `num.text_vs_number` | `'10' > 9` | error | `1` | `1` | `true` | `1` | `true` | `1` (UInt8) |
+| `num.text_vs_text` | `'10' > '9'` | false (texts) | `0` | `0` | `false` | `0` | `false` | `0` (UInt8) |
 
 PostgreSQL reads an untyped literal with the type of the other operand (`'12'` as an integer), and refuses a text that is no integer. DuckDB refuses the arithmetic between a text literal and a number, but converts the text to compare it.
 
@@ -100,31 +101,31 @@ PostgreSQL reads an untyped literal with the type of the other operand (`'12'` a
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `cast.int_letters` | `CAST('abc' AS INTEGER)` | exception 22018, invalid character value for cast (SQL-92 6.10 GR 3b) | `0`, warning (`AS SIGNED`) | `0`, warning | error | `0` | error | exception; `toInt32OrNull` gives NULL |
-| `cast.int_prefix` | `CAST('12abc' AS INTEGER)` | exception 22018 | `12`, warning | `12`, warning | error | `12` | error | exception |
-| `cast.int_text_fraction` | `CAST('1.5' AS INTEGER)` | as `CAST(1.5 AS INTEGER)` (SQL-92 6.10 GR 3b) | `1`, warning | `1`, warning | error | `1` | `2` | |
-| `cast.int_decimal_fraction` | `CAST(1.5 AS INTEGER)` | rounding or truncation, implementation-defined (SQL-92 6.10 GR 3a) | `2` | `2` | `2` | `1` | `2` | `1`: truncation toward zero |
-| `cast.int_decimal_negative_half` | `CAST(-2.5 AS INTEGER)` | implementation-defined | `-3` | `-3` | `-3` | `-2` | `-3` | `-2`: truncation toward zero |
-| `cast.int_ansi_name` | `CAST('7' AS INTEGER)` | valid | error 1064: `INTEGER` refused, `SIGNED` expected | `7` | `7` | `7` | `7` | |
-| `cast.decimal_letters` | `CAST('abc' AS DECIMAL(10,2))` | exception 22018 | `0.00`, warning | `0.00`, warning | error | `0` | error | |
-| `cast.decimal_half` | `CAST('1.005' AS DECIMAL(10,2))` | implementation-defined | `1.01` | `1.01` | `1.01` | `1.005` (no decimal type) | `1.01` | |
-| `cast.decimal_overflow` | `CAST('9999' AS DECIMAL(3,1))` | exception 22003, numeric value out of range (SQL-92 6.10 GR 3a) | `99.9`, warning: the largest value | `99.9`, warning | error: numeric field overflow | `9999` | error | |
-| `cast.date_impossible` | `CAST('2026-02-30' AS DATE)` | exception 22018 (SQL-92 6.10 GR 9) | NULL, warning | NULL, warning | error: date/time field value out of range | `2026-03-02` (`DATE()`, day carried over) | error | not documented; `toDateOrNull` gives NULL out of the range of Date |
-| `cast.date_letters` | `CAST('abc' AS DATE)` | exception 22018 | NULL, warning | NULL, warning | error | NULL | error | |
-| `cast.date_short_parts` | `CAST('2026-1-5' AS DATE)` | | `2026-01-05` | `2026-01-05` | `2026-01-05` | NULL | `2026-01-05` | |
-| `cast.date_compact` | `CAST('20260115' AS DATE)` | | `2026-01-15` | `2026-01-15` | `2026-01-15` | NULL | error: expected format is YYYY-MM-DD | |
-| `cast.date_from_timestamp_text` | `CAST('2026-01-15 10:30:00' AS DATE)` | | `2026-01-15` | `2026-01-15` | `2026-01-15` | `2026-01-15` | `2026-01-15` | |
-| `cast.timestamp_from_date_text` | `CAST('2026-01-15' AS TIMESTAMP)` | | `2026-01-15 00:00:00` (`AS DATETIME`) | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | |
-| `cast.timestamp_bad_hour` | `CAST('2026-01-15 25:00:00' AS TIMESTAMP)` | exception 22018 | NULL, warning | NULL, warning | error | NULL | error | |
-| `cast.try_cast` | `TRY_CAST('abc' AS INTEGER)` | absent from G2016 | error 1064 | error 1064 | error: syntax | error: syntax | NULL | `accurateCastOrNull`, `toInt32OrNull` give NULL |
-| `cast.varchar_decimal` | `CAST(1.50 AS VARCHAR(10))` | | `1.50` (`AS CHAR(10)`) | `1.50` | `1.50` | `1.5` | `1.50` | |
-| `cast.varchar_no_length` | `CAST(12 AS VARCHAR)` | `VARCHAR` takes a length (SQL-92 6.1) | `12` (`AS CHAR`) | `12` | `12` | `12` | `12` | |
-| `cast.char_no_length` | `CAST('abc' AS CHAR)` | `CHAR(1)`: a length of 1 when it is omitted (SQL-92 6.1 SR 4) | `abc` | `abc` | `a` (character) | `abc` | `abc` | |
-| `cast.varchar_date` | `CAST(DATE '2026-01-15' AS VARCHAR(20))` | `DATE '2026-01-15'`: the shortest literal of the value (SQL-92 6.10 GR 6e); later versions not read | `2026-01-15` (`AS CHAR(20)`) | `2026-01-15` | `2026-01-15` | `2026-01-15` (`DATE('2026-01-15')`) | `2026-01-15` | |
-| `cast.varchar_short_text` | `CAST('abc' AS VARCHAR(2))` | `ab`, warning 01004, string data, right truncation (SQL-92 6.10 GR 6c) | `ab`, warning (`AS CHAR(2)`) | `ab`, warning | `ab` | `abc` | `abc` | |
-| `cast.varchar_short_number` | `CAST(123 AS VARCHAR(2))` | exception 22001, string data, right truncation (SQL-92 6.10 GR 6a) | `12`, warning (`AS CHAR(2)`) | `12`, warning | `12` | `123` | `123` | |
-| `cast.varchar_short_date` | `CAST(DATE '2026-01-15' AS VARCHAR(4))` | exception 22001 (SQL-92 6.10 GR 6e) | `2026`, warning (`AS CHAR(4)`) | `2026`, warning | `2026` | `2026-01-15` (`DATE('2026-01-15')`) | `2026-01-15` | |
-| `cast.char_padding` | `CONCAT(CAST('a' AS CHAR(3)), '\|')` | completed with spaces (SQL-92 6.10 GR 5c); no `CONCAT` | `a\|` | `a\|` | `a  \|` | `a\|` | `a\|` | |
+| `cast.int_letters` | `CAST('abc' AS INTEGER)` | exception 22018, invalid character value for cast (SQL-92 6.10 GR 3b) | `0`, warning (`AS SIGNED`) | `0`, warning | error | `0` | error | error 6 (`CANNOT_PARSE_TEXT`): `toInt32OrNull` gives NULL |
+| `cast.int_prefix` | `CAST('12abc' AS INTEGER)` | exception 22018 | `12`, warning | `12`, warning | error | `12` | error | error 6 (`CANNOT_PARSE_TEXT`) |
+| `cast.int_text_fraction` | `CAST('1.5' AS INTEGER)` | as `CAST(1.5 AS INTEGER)` (SQL-92 6.10 GR 3b) | `1`, warning | `1`, warning | error | `1` | `2` | error 6 (`CANNOT_PARSE_TEXT`) |
+| `cast.int_decimal_fraction` | `CAST(1.5 AS INTEGER)` | rounding or truncation, implementation-defined (SQL-92 6.10 GR 3a) | `2` | `2` | `2` | `1` | `2` | `1` |
+| `cast.int_decimal_negative_half` | `CAST(-2.5 AS INTEGER)` | implementation-defined | `-3` | `-3` | `-3` | `-2` | `-3` | `-2` |
+| `cast.int_ansi_name` | `CAST('7' AS INTEGER)` | valid | error 1064: `INTEGER` refused, `SIGNED` expected | `7` | `7` | `7` | `7` | `7` |
+| `cast.decimal_letters` | `CAST('abc' AS DECIMAL(10,2))` | exception 22018 | `0.00`, warning | `0.00`, warning | error | `0` | error | error 6 (`CANNOT_PARSE_TEXT`) |
+| `cast.decimal_half` | `CAST('1.005' AS DECIMAL(10,2))` | implementation-defined | `1.01` | `1.01` | `1.01` | `1.005` (no decimal type) | `1.01` | `1` |
+| `cast.decimal_overflow` | `CAST('9999' AS DECIMAL(3,1))` | exception 22003, numeric value out of range (SQL-92 6.10 GR 3a) | `99.9`, warning: the largest value | `99.9`, warning | error: numeric field overflow | `9999` | error | `9999`: the precision is not checked |
+| `cast.date_impossible` | `CAST('2026-02-30' AS DATE)` | exception 22018 (SQL-92 6.10 GR 9) | NULL, warning | NULL, warning | error: date/time field value out of range | `2026-03-02` (`DATE()`, day carried over) | error | `2026-03-02`: the days beyond the month go on into the next one |
+| `cast.date_letters` | `CAST('abc' AS DATE)` | exception 22018 | NULL, warning | NULL, warning | error | NULL | error | error 38 (`CANNOT_PARSE_DATE`) |
+| `cast.date_short_parts` | `CAST('2026-1-5' AS DATE)` | | `2026-01-05` | `2026-01-05` | `2026-01-05` | NULL | `2026-01-05` | `2026-01-05` |
+| `cast.date_compact` | `CAST('20260115' AS DATE)` | | `2026-01-15` | `2026-01-15` | `2026-01-15` | NULL | error: expected format is YYYY-MM-DD | `2026-01-15` |
+| `cast.date_from_timestamp_text` | `CAST('2026-01-15 10:30:00' AS DATE)` | | `2026-01-15` | `2026-01-15` | `2026-01-15` | `2026-01-15` | `2026-01-15` | `2026-01-15` |
+| `cast.timestamp_from_date_text` | `CAST('2026-01-15' AS TIMESTAMP)` | | `2026-01-15 00:00:00` (`AS DATETIME`) | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` | `2026-01-15 00:00:00` |
+| `cast.timestamp_bad_hour` | `CAST('2026-01-15 25:00:00' AS TIMESTAMP)` | exception 22018 | NULL, warning | NULL, warning | error | NULL | error | `2026-01-16 01:00:00`: goes on into the next day |
+| `cast.try_cast` | `TRY_CAST('abc' AS INTEGER)` | absent from G2016 | error 1064 | error 1064 | error: syntax | error: syntax | NULL | NULL: NULL, a Nullable(Int32) |
+| `cast.varchar_decimal` | `CAST(1.50 AS VARCHAR(10))` | | `1.50` (`AS CHAR(10)`) | `1.50` | `1.50` | `1.5` | `1.50` | `1.5` |
+| `cast.varchar_no_length` | `CAST(12 AS VARCHAR)` | `VARCHAR` takes a length (SQL-92 6.1) | `12` (`AS CHAR`) | `12` | `12` | `12` | `12` | `12` |
+| `cast.char_no_length` | `CAST('abc' AS CHAR)` | `CHAR(1)`: a length of 1 when it is omitted (SQL-92 6.1 SR 4) | `abc` | `abc` | `a` (character) | `abc` | `abc` | `abc` |
+| `cast.varchar_date` | `CAST(DATE '2026-01-15' AS VARCHAR(20))` | `DATE '2026-01-15'`: the shortest literal of the value (SQL-92 6.10 GR 6e); later versions not read | `2026-01-15` (`AS CHAR(20)`) | `2026-01-15` | `2026-01-15` | `2026-01-15` (`DATE('2026-01-15')`) | `2026-01-15` | `2026-01-15` |
+| `cast.varchar_short_text` | `CAST('abc' AS VARCHAR(2))` | `ab`, warning 01004, string data, right truncation (SQL-92 6.10 GR 6c) | `ab`, warning (`AS CHAR(2)`) | `ab`, warning | `ab` | `abc` | `abc` | `abc`: the length is ignored |
+| `cast.varchar_short_number` | `CAST(123 AS VARCHAR(2))` | exception 22001, string data, right truncation (SQL-92 6.10 GR 6a) | `12`, warning (`AS CHAR(2)`) | `12`, warning | `12` | `123` | `123` | `123` |
+| `cast.varchar_short_date` | `CAST(DATE '2026-01-15' AS VARCHAR(4))` | exception 22001 (SQL-92 6.10 GR 6e) | `2026`, warning (`AS CHAR(4)`) | `2026`, warning | `2026` | `2026-01-15` (`DATE('2026-01-15')`) | `2026-01-15` | `2026-01-15` |
+| `cast.char_padding` | `CONCAT(CAST('a' AS CHAR(3)), '\|')` | completed with spaces (SQL-92 6.10 GR 5c); no `CONCAT` | `a\|` | `a\|` | `a  \|` | `a\|` | `a\|` | `a\|` |
 
 MySQL and MariaDB never stop on an invalid value: they give 0 or NULL, with a warning, and keep the prefix of a text that starts with digits. PostgreSQL and DuckDB raise an error, as the standard. SQLite converts what it can, without a warning. DuckDB offers `TRY_CAST` for NULL; ClickHouse, the functions `…OrNull`, `…OrZero` and `…OrDefault`.
 
@@ -134,15 +135,15 @@ Beyond the length of a `CAST`, the standard cuts a text with a warning, and stop
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `div.by_zero` | `1 / 0` | exception 22012, division by zero (SQL-92 6.12 GR 4) | NULL, warning | NULL, warning | error: division by zero | NULL | `inf` (DOUBLE) | `inf` |
-| `div.modulo_zero` | `MOD(1, 0)` | `MOD`: SQL:1999 (BNF99) | NULL, warning | NULL, warning | error | NULL (`1 % 0`) | error: division by zero | exception |
+| `div.by_zero` | `1 / 0` | exception 22012, division by zero (SQL-92 6.12 GR 4) | NULL, warning | NULL, warning | error: division by zero | NULL | `inf` (DOUBLE) | `inf` (Float64) |
+| `div.modulo_zero` | `MOD(1, 0)` | `MOD`: SQL:1999 (BNF99) | NULL, warning | NULL, warning | error | NULL (`1 % 0`) | error: division by zero | error 153 (`ILLEGAL_DIVISION`) |
 | `div.integers` | `7 / 2` | exact numeric, precision and scale implementation-defined (SQL-92 6.12 SR 1d) | `3.5000` (DECIMAL) | `3.5000` (DECIMAL) | `3` (integer) | `3` | `3.5` (DOUBLE) | `3.5` (Float64) |
-| `div.third` | `1 / 3` | implementation-defined | `0.3333` | `0.3333` | `0` | `0` | `0.3333333333333333` | |
-| `div.decimal_third` | `1.0 / 3` | implementation-defined | `0.33333` | `0.33333` | `0.33333333333333333333` (numeric) | `0.33333333333333332` (REAL) | `0.3333333333333333` (DOUBLE) | |
-| `div.negative_modulo` | `MOD(-7, 3)` | | `-1` | `-1` | `-1` | `-1` (`%`) | `-1` | |
-| `div.decimal_modulo` | `MOD(10, 3.5)` | | `3.0` | `3.0` | `3.0` | `1.0` (`%` reads integers) | `3.0` | |
-| `int.bigint_overflow` | `CAST(9223372036854775807 AS BIGINT) + 1` | exception 22003 (SQL-92 6.12 GR 5a) | error 1690 | error 1690 | error: bigint out of range | `9.2233720368547758e+18` (REAL) | error: overflow | wraps around, without an error |
-| `int.beyond_double` | `CAST(9007199254740993 AS BIGINT) + 1` | | `9007199254740994` | `9007199254740994` | `9007199254740994` | `9007199254740994` | `9007199254740994` | |
+| `div.third` | `1 / 3` | implementation-defined | `0.3333` | `0.3333` | `0` | `0` | `0.3333333333333333` | `0.3333333333333333` (Float64) |
+| `div.decimal_third` | `1.0 / 3` | implementation-defined | `0.33333` | `0.33333` | `0.33333333333333333333` (numeric) | `0.33333333333333332` (REAL) | `0.3333333333333333` (DOUBLE) | `0.3333333333333333` (Float64) |
+| `div.negative_modulo` | `MOD(-7, 3)` | | `-1` | `-1` | `-1` | `-1` (`%`) | `-1` | `-1` (Int16) |
+| `div.decimal_modulo` | `MOD(10, 3.5)` | | `3.0` | `3.0` | `3.0` | `1.0` (`%` reads integers) | `3.0` | `3` (Float64) |
+| `int.bigint_overflow` | `CAST(9223372036854775807 AS BIGINT) + 1` | exception 22003 (SQL-92 6.12 GR 5a) | error 1690 | error 1690 | error: bigint out of range | `9.2233720368547758e+18` (REAL) | error: overflow | `-9223372036854775808` (Int64) |
+| `int.beyond_double` | `CAST(9007199254740993 AS BIGINT) + 1` | | `9007199254740994` | `9007199254740994` | `9007199254740994` | `9007199254740994` | `9007199254740994` | `9007199254740994` (Int64) |
 
 The scale of a division of MySQL and MariaDB is that of the dividend plus `div_precision_increment` (4). DuckDB divides integers in floating point, as ClickHouse: `7 / 2` gives a DOUBLE, and `1 / 0` gives `inf`. Its `MOD(1, 0)` raises an error, whose message proposes `TRY(…)` to get NULL.
 
@@ -152,23 +153,23 @@ The scale of a division of MySQL and MariaDB is that of the dividend plus `div_p
 |---|---|---|---|---|---|---|---|---|
 | `null.concat_pipes` | `'a' \|\| NULL` | NULL (SQL-92 6.13 GR 2a) | NULL, warning (`\|\|` is `OR`) | NULL, warning | NULL | NULL | NULL | NULL |
 | `null.concat_function` | `CONCAT('a', NULL)` | no `CONCAT` (absent from G2016) | NULL | NULL | `a` | `a` | `a` | NULL |
-| `null.concat_ws` | `CONCAT_WS(',', 'a', NULL, 'b')` | | `a,b` | `a,b` | `a,b` | `a,b` | `a,b` | |
-| `null.greatest` | `GREATEST(1, NULL)` | NULL (SQL:2023, feature T054) | NULL | NULL | `1` | NULL (`MAX(1, NULL)`) | `1` | `1` since 24.12, NULL before |
-| `null.in_list` | `1 IN (NULL, 2)` | unknown | NULL | NULL | NULL | NULL | NULL | |
-| `null.not_in_list` | `1 NOT IN (NULL, 2)` | unknown: `NOT (x IN …)` (SQL-92 8.4) | NULL | NULL | NULL | NULL | NULL | |
-| `null.not_in_found` | `2 NOT IN (NULL, 2)` | false | `0` | `0` | `false` | `0` | `false` | |
-| `null.not_in_of_null` | `NULL NOT IN (1, 2)` | unknown | NULL | NULL | NULL | NULL | NULL | |
-| `null.between_includes_bounds` | `1 BETWEEN 1 AND 1` | true: `x >= a AND x <= b` (SQL-92 8.3) | `1` | `1` | `true` | `1` | `true` | |
-| `null.between_bounds_reversed` | `5 BETWEEN 10 AND 1` | false | `0` | `0` | `false` | `0` | `false` | |
-| `null.not_between_bounds_reversed` | `5 NOT BETWEEN 10 AND 1` | true | `1` | `1` | `true` | `1` | `true` | |
-| `null.between_of_null` | `NULL BETWEEN 1 AND 10` | unknown | NULL | NULL | NULL | NULL | NULL | |
-| `null.not_between_of_null` | `NULL NOT BETWEEN 1 AND 10` | unknown | NULL | NULL | NULL | NULL | NULL | |
-| `null.between_null_bound_inside` | `5 BETWEEN 1 AND NULL` | unknown | NULL | NULL | NULL | NULL | NULL | |
-| `null.between_null_bound_outside` | `5 BETWEEN 10 AND NULL` | false: `5 >= 10` is false | `0` | `0` | `false` | `0` | `false` | |
-| `null.is_distinct_from` | `NULL IS DISTINCT FROM NULL` | false (distinct predicate, BNF99) | error 1064 | error 1064 | `false` | `0` | `false` | |
-| `null.sort_asc_first` | NULL first in `ORDER BY x` | implementation-defined, all NULLs on one side (SQL-92 13.1) | yes | yes | no | yes | no | no: values, then NaN, then NULL |
-| `null.sort_desc_first` | NULL first in `ORDER BY x DESC` | implementation-defined | no | no | yes | no | no | no |
-| `null.sort_nulls_last` | `ORDER BY x NULLS LAST` | SQL:2003 (BNF2003, absent from BNF99) | error 1064 | error 1064 | accepted | accepted | accepted | accepted |
+| `null.concat_ws` | `CONCAT_WS(',', 'a', NULL, 'b')` | | `a,b` | `a,b` | `a,b` | `a,b` | `a,b` | NULL |
+| `null.greatest` | `GREATEST(1, NULL)` | NULL (SQL:2023, feature T054) | NULL | NULL | `1` | NULL (`MAX(1, NULL)`) | `1` | `1`: NULL before 24.12 |
+| `null.in_list` | `1 IN (NULL, 2)` | unknown | NULL | NULL | NULL | NULL | NULL | `0` |
+| `null.not_in_list` | `1 NOT IN (NULL, 2)` | unknown: `NOT (x IN …)` (SQL-92 8.4) | NULL | NULL | NULL | NULL | NULL | `1` |
+| `null.not_in_found` | `2 NOT IN (NULL, 2)` | false | `0` | `0` | `false` | `0` | `false` | `0` |
+| `null.not_in_of_null` | `NULL NOT IN (1, 2)` | unknown | NULL | NULL | NULL | NULL | NULL | NULL |
+| `null.between_includes_bounds` | `1 BETWEEN 1 AND 1` | true: `x >= a AND x <= b` (SQL-92 8.3) | `1` | `1` | `true` | `1` | `true` | `1` |
+| `null.between_bounds_reversed` | `5 BETWEEN 10 AND 1` | false | `0` | `0` | `false` | `0` | `false` | `0` |
+| `null.not_between_bounds_reversed` | `5 NOT BETWEEN 10 AND 1` | true | `1` | `1` | `true` | `1` | `true` | `1` |
+| `null.between_of_null` | `NULL BETWEEN 1 AND 10` | unknown | NULL | NULL | NULL | NULL | NULL | NULL |
+| `null.not_between_of_null` | `NULL NOT BETWEEN 1 AND 10` | unknown | NULL | NULL | NULL | NULL | NULL | NULL |
+| `null.between_null_bound_inside` | `5 BETWEEN 1 AND NULL` | unknown | NULL | NULL | NULL | NULL | NULL | NULL |
+| `null.between_null_bound_outside` | `5 BETWEEN 10 AND NULL` | false: `5 >= 10` is false | `0` | `0` | `false` | `0` | `false` | `0` |
+| `null.is_distinct_from` | `NULL IS DISTINCT FROM NULL` | false (distinct predicate, BNF99) | error 1064 | error 1064 | `false` | `0` | `false` | `0` |
+| `null.sort_asc_first` | NULL first in `ORDER BY x` | implementation-defined, all NULLs on one side (SQL-92 13.1) | yes | yes | no | yes | no | `0`: values, then NaN, then NULL |
+| `null.sort_desc_first` | NULL first in `ORDER BY x DESC` | implementation-defined | no | no | yes | no | no | `0` |
+| `null.sort_nulls_last` | `ORDER BY x NULLS LAST` | SQL:2003 (BNF2003, absent from BNF99) | error 1064 | error 1064 | accepted | accepted | accepted | `0` |
 
 MySQL, MariaDB and SQLite take NULL as the smallest value, PostgreSQL as the largest. DuckDB and ClickHouse put NULL last in both directions. PostgreSQL ignores NULL in `GREATEST` and `LEAST` on purpose, against the standard, which it says in its documentation.
 
@@ -178,42 +179,42 @@ MySQL, MariaDB and SQLite take NULL as the smallest value, PostgreSQL as the lar
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `agg.group_by_repeated` | Number of groups of `GROUP BY k, k` of `a`, `a` and `b` | | `2` | `2` | `2` | `2` | `2` | |
-| `agg.listagg` | `LISTAGG(k, ',') WITHIN GROUP (ORDER BY k)` | SQL:2016, feature T625; its argument is a text, a `<character value expression>` (10.9) | error 1064 | error 1305 (10.6.3), 1064 (12.3.3, 13.0.2) | error: function `listagg` does not exist | error: syntax | error: unknown ordered aggregate | no `LISTAGG`: `groupConcat` |
-| `agg.listagg_order_inside` | `LISTAGG(k, ',' ORDER BY k)` | | error 1064 | error 1064 | error | error: no such function | `a,b` | |
-| `agg.string_agg` | `STRING_AGG(k, ',' ORDER BY k)` | | error 1064 | error 1064 | `a,b` | `a,b` | `a,b` | `string_agg`, alias of `groupConcat`; its order is not documented |
-| `agg.string_agg_number` | `STRING_AGG(k, ',' ORDER BY k)` of 2 and 1 | | error 1064 | error 1064 | error: function `string_agg(integer, unknown)` does not exist | `1,2` | `1,2` | |
-| `agg.group_concat` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',')` | | `a,b` | `a,b` | error: syntax | `a,b` (`GROUP_CONCAT(k, ',' ORDER BY k)`) | error: syntax | `group_concat`, alias of `groupConcat` |
-| `agg.default_separator` | `GROUP_CONCAT(k)` of 1 and 2 | | `1,2` | `1,2` | error: function `group_concat` does not exist | `1,2` | `1,2` | |
-| `agg.group_concat_limit` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 2 OFFSET 1)` of `b`, `a`, `c` | | error 1064 | `b,c` | error: syntax | error: syntax | error: syntax | `limit` argument of `groupConcat`, without offset |
-| `agg.group_concat_offset_beyond` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 2 OFFSET 5)` of `b`, `a`, `c` | | error 1064 | empty, not NULL | error: syntax | error: syntax | error: syntax | |
-| `agg.group_concat_limit_zero` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 0)` of `b`, `a`, `c` | | error 1064 | empty, not NULL | error: syntax | error: syntax | error: syntax | |
-| `agg.group_concat_null` | `b`, NULL and `a` aggregated in order (`GROUP_CONCAT`, `STRING_AGG`) | `LISTAGG` removes NULL (modern-sql.com) | `a,b` | `a,b` | `a,b` | `a,b` | `a,b` | |
-| `agg.group_concat_all_null` | two NULL aggregated | NULL when no value remains (modern-sql.com) | NULL | NULL | NULL | NULL | NULL | |
-| `agg.group_concat_desc` | `b`, `a` and `c` aggregated in descending order | | `c,b,a` | `c,b,a` | `c,b,a` | `c,b,a` | `c,b,a` | |
-| `agg.group_concat_order_null` | `a`, `b` and `c` aggregated in the order of the keys 2, NULL and 1 | | `b,c,a` | `b,c,a` | `c,a,b` | `b,c,a` | `c,a,b` | |
-| `agg.group_concat_order_null_desc` | the same, in descending order of the keys | | `a,c,b` | `a,c,b` | `b,a,c` | `a,c,b` | `a,c,b` | |
-| `agg.cut` | length of two texts of 600 characters aggregated | `ON OVERFLOW ERROR` by default, exception 22001 | `1024`, warning (`group_concat_max_len`) | `1201` | `1201` | `1201` | `1201` | its `limit` argument drops the values beyond |
-| `agg.cut_bytes` | length of two texts of 600 `é` aggregated (two bytes each) | | `512`, warning (`group_concat_max_len`, in bytes) | `1201` | `1201` | `1201` | `1201` | |
-| `agg.filter` | `SUM(k) FILTER (WHERE k > 1)` | SQL:2003, feature T612 | error 1064 | error 1064 | `5` | `5` | `5` | accepted; `sumIf` |
-| `agg.avg_integers` | `AVG(k)` of 1 and 2 | exact numeric, precision and scale implementation-defined (SQL-92 6.5 GR) | `1.5000` (DECIMAL) | `1.5000` (DECIMAL) | `1.5000000000000000` (numeric) | `1.5` (REAL) | `1.5` (DOUBLE) | |
-| `agg.avg_decimal` | `AVG(k)` of 1.25 and 2.50 | | `1.875000` (DECIMAL) | `1.875000` (DECIMAL) | `1.8750000000000000` (numeric) | `1.875` (REAL) | `1.875` (DOUBLE) | |
-| `agg.avg_rounded` | `AVG(k)` of 1, 2 and 2 | | `1.6667` | `1.6667` | `1.6666666666666667` | `1.6666666666666667` | `1.6666666666666667` | |
-| `agg.avg_rounded_negative` | `AVG(k)` of -1, -2 and -2 | | `-1.6667` | `-1.6667` | `-1.6666666666666667` | `-1.6666666666666667` | `-1.6666666666666667` | |
-| `agg.avg_half` | `AVG(k)` of 1 and 31 times 0 | | `0.0313` | `0.0313` | `0.03125000000000000000` | `0.03125` | `0.03125` | |
-| `agg.avg_no_value` | `AVG(k)` of NULL | | NULL | NULL | NULL | NULL | NULL | |
-| `agg.avg_distinct` | `AVG(DISTINCT k)` of 1, 1 and 2 | | `1.5000` | `1.5000` | `1.5000000000000000` | `1.5` | `1.5` | |
-| `agg.sum_distinct` | `SUM(DISTINCT k)` of 1, 1 and 2 | | `3` | `3` | `3` | `3` | `3` | |
-| `agg.sum_distinct_scale` | `SUM(DISTINCT k)` of 1.0 and 1.00 | | `1.00` | `1.00` | `1.0` | `1.0` | `1.00` | |
-| `agg.count_distinct_scale` | `COUNT(DISTINCT k)` of 1.0 and 1.00 | | `1` | `1` | `1` | `1` | `1` | |
-| `agg.distinct_nan` | `COUNT(DISTINCT k)` of two `NaN` | | error 1064 (8.0.11), `1`, warning (9.7.4, 26.10.0) | error 1064 | `1` | `1` | `1` | |
-| `agg.distinct_negative_zero` | `COUNT(DISTINCT k)` of `0e0` and `-0e0` | | `2` (8.0.11), `1` (9.7.4, 26.10.0) | `2` (10.6.3), `1` (12.3.3, 13.0.2) | `1` | `1` | `1` | |
-| `agg.max_nan` | `MAX(k)` of `NaN` and 1 | | error 1064 (8.0.11), `1`, warning (9.7.4, 26.10.0) | error 1064 | `NaN` | `1.0` | `nan` | |
-| `agg.min_nan` | `MIN(k)` of `NaN` and 1 | | error 1064 (8.0.11), `0`, warning (9.7.4, 26.10.0) | error 1064 | `1` | `0.0` | `1.0` | |
-| `agg.min_text` | `MIN(k)` of `b`, `B`, `a`, `A` | | `a` | `a` | `a` | `A` | `A` | |
-| `agg.max_text` | `MAX(k)` of `b`, `B`, `a`, `A` | | `b` | `b` | `B` | `b` | `b` | |
-| `agg.having_rollup_total` | Total line of `GROUP BY ROLLUP(k) HAVING SUM(v) > 100` of 370, 100, 350 and 30 (`GROUP BY k WITH ROLLUP` on MySQL and MariaDB) | `ROLLUP`: SQL:1999, feature T431; `HAVING` keeps or drops the total as one more group | `850` | `850` | `850` | error: no such function: `ROLLUP` | `850` | |
-| `agg.having_null` | Number of groups left by `HAVING SUM(v) <> 0`, of a group of NULL and of a group of 1 | a group whose condition is not true leaves | `1` | `1` | `1` | `1` | `1` | |
+| `agg.group_by_repeated` | Number of groups of `GROUP BY k, k` of `a`, `a` and `b` | | `2` | `2` | `2` | `2` | `2` | `2` |
+| `agg.listagg` | `LISTAGG(k, ',') WITHIN GROUP (ORDER BY k)` | SQL:2016, feature T625; its argument is a text, a `<character value expression>` (10.9) | error 1064 | error 1305 (10.6.3), 1064 (12.3.3, 13.0.2) | error: function `listagg` does not exist | error: syntax | error: unknown ordered aggregate | error 62 (`SYNTAX_ERROR`): no `ORDER BY` inside an aggregate: `groupConcat`, `arraySort(groupArray(k))` |
+| `agg.listagg_order_inside` | `LISTAGG(k, ',' ORDER BY k)` | | error 1064 | error 1064 | error | error: no such function | `a,b` | error 62 (`SYNTAX_ERROR`) |
+| `agg.string_agg` | `STRING_AGG(k, ',' ORDER BY k)` | | error 1064 | error 1064 | `a,b` | `a,b` | `a,b` | error 62 (`SYNTAX_ERROR`) |
+| `agg.string_agg_number` | `STRING_AGG(k, ',' ORDER BY k)` of 2 and 1 | | error 1064 | error 1064 | error: function `string_agg(integer, unknown)` does not exist | `1,2` | `1,2` | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',')` | | `a,b` | `a,b` | error: syntax | `a,b` (`GROUP_CONCAT(k, ',' ORDER BY k)`) | error: syntax | `a,b`: form `arrayStringConcat(arraySort(groupArray(k)), ',')` |
+| `agg.default_separator` | `GROUP_CONCAT(k)` of 1 and 2 | | `1,2` | `1,2` | error: function `group_concat` does not exist | `1,2` | `1,2` | `12` |
+| `agg.group_concat_limit` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 2 OFFSET 1)` of `b`, `a`, `c` | | error 1064 | `b,c` | error: syntax | error: syntax | error: syntax | `b,c` |
+| `agg.group_concat_offset_beyond` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 2 OFFSET 5)` of `b`, `a`, `c` | | error 1064 | empty, not NULL | error: syntax | error: syntax | error: syntax | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat_limit_zero` | `GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 0)` of `b`, `a`, `c` | | error 1064 | empty, not NULL | error: syntax | error: syntax | error: syntax | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat_null` | `b`, NULL and `a` aggregated in order (`GROUP_CONCAT`, `STRING_AGG`) | `LISTAGG` removes NULL (modern-sql.com) | `a,b` | `a,b` | `a,b` | `a,b` | `a,b` | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat_all_null` | two NULL aggregated | NULL when no value remains (modern-sql.com) | NULL | NULL | NULL | NULL | NULL | NULL |
+| `agg.group_concat_desc` | `b`, `a` and `c` aggregated in descending order | | `c,b,a` | `c,b,a` | `c,b,a` | `c,b,a` | `c,b,a` | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat_order_null` | `a`, `b` and `c` aggregated in the order of the keys 2, NULL and 1 | | `b,c,a` | `b,c,a` | `c,a,b` | `b,c,a` | `c,a,b` | error 62 (`SYNTAX_ERROR`) |
+| `agg.group_concat_order_null_desc` | the same, in descending order of the keys | | `a,c,b` | `a,c,b` | `b,a,c` | `a,c,b` | `a,c,b` | error 62 (`SYNTAX_ERROR`) |
+| `agg.cut` | length of two texts of 600 characters aggregated | `ON OVERFLOW ERROR` by default, exception 22001 | `1024`, warning (`group_concat_max_len`) | `1201` | `1201` | `1201` | `1201` | `1201` |
+| `agg.cut_bytes` | length of two texts of 600 `é` aggregated (two bytes each) | | `512`, warning (`group_concat_max_len`, in bytes) | `1201` | `1201` | `1201` | `1201` | `1201` |
+| `agg.filter` | `SUM(k) FILTER (WHERE k > 1)` | SQL:2003, feature T612 | error 1064 | error 1064 | `5` | `5` | `5` | `5`: `sumIf` too |
+| `agg.avg_integers` | `AVG(k)` of 1 and 2 | exact numeric, precision and scale implementation-defined (SQL-92 6.5 GR) | `1.5000` (DECIMAL) | `1.5000` (DECIMAL) | `1.5000000000000000` (numeric) | `1.5` (REAL) | `1.5` (DOUBLE) | `1.5` |
+| `agg.avg_decimal` | `AVG(k)` of 1.25 and 2.50 | | `1.875000` (DECIMAL) | `1.875000` (DECIMAL) | `1.8750000000000000` (numeric) | `1.875` (REAL) | `1.875` (DOUBLE) | `1.875` |
+| `agg.avg_rounded` | `AVG(k)` of 1, 2 and 2 | | `1.6667` | `1.6667` | `1.6666666666666667` | `1.6666666666666667` | `1.6666666666666667` | `1.6666666666666667` |
+| `agg.avg_rounded_negative` | `AVG(k)` of -1, -2 and -2 | | `-1.6667` | `-1.6667` | `-1.6666666666666667` | `-1.6666666666666667` | `-1.6666666666666667` | `-1.6666666666666667` |
+| `agg.avg_half` | `AVG(k)` of 1 and 31 times 0 | | `0.0313` | `0.0313` | `0.03125000000000000000` | `0.03125` | `0.03125` | `0.03125` |
+| `agg.avg_no_value` | `AVG(k)` of NULL | | NULL | NULL | NULL | NULL | NULL | NULL |
+| `agg.avg_distinct` | `AVG(DISTINCT k)` of 1, 1 and 2 | | `1.5000` | `1.5000` | `1.5000000000000000` | `1.5` | `1.5` | `1.5` |
+| `agg.sum_distinct` | `SUM(DISTINCT k)` of 1, 1 and 2 | | `3` | `3` | `3` | `3` | `3` | `3` |
+| `agg.sum_distinct_scale` | `SUM(DISTINCT k)` of 1.0 and 1.00 | | `1.00` | `1.00` | `1.0` | `1.0` | `1.00` | `1` |
+| `agg.count_distinct_scale` | `COUNT(DISTINCT k)` of 1.0 and 1.00 | | `1` | `1` | `1` | `1` | `1` | `1` |
+| `agg.distinct_nan` | `COUNT(DISTINCT k)` of two `NaN` | | error 1064 (8.0.11), `1`, warning (9.7.4, 26.10.0) | error 1064 | `1` | `1` | `1` | `1` |
+| `agg.distinct_negative_zero` | `COUNT(DISTINCT k)` of `0e0` and `-0e0` | | `2` (8.0.11), `1` (9.7.4, 26.10.0) | `2` (10.6.3), `1` (12.3.3, 13.0.2) | `1` | `1` | `1` | `1` |
+| `agg.max_nan` | `MAX(k)` of `NaN` and 1 | | error 1064 (8.0.11), `1`, warning (9.7.4, 26.10.0) | error 1064 | `NaN` | `1.0` | `nan` | `1` |
+| `agg.min_nan` | `MIN(k)` of `NaN` and 1 | | error 1064 (8.0.11), `0`, warning (9.7.4, 26.10.0) | error 1064 | `1` | `0.0` | `1.0` | `1` |
+| `agg.min_text` | `MIN(k)` of `b`, `B`, `a`, `A` | | `a` | `a` | `a` | `A` | `A` | `A` |
+| `agg.max_text` | `MAX(k)` of `b`, `B`, `a`, `A` | | `b` | `b` | `B` | `b` | `b` | `b` |
+| `agg.having_rollup_total` | Total line of `GROUP BY ROLLUP(k) HAVING SUM(v) > 100` of 370, 100, 350 and 30 (`GROUP BY k WITH ROLLUP` on MySQL and MariaDB) | `ROLLUP`: SQL:1999, feature T431; `HAVING` keeps or drops the total as one more group | `850` | `850` | `850` | error: no such function: `ROLLUP` | `850` | `0` |
+| `agg.having_null` | Number of groups left by `HAVING SUM(v) <> 0`, of a group of NULL and of a group of 1 | a group whose condition is not true leaves | `1` | `1` | `1` | `1` | `1` | `1` |
 
 On exact numbers, MySQL and MariaDB give `AVG` at the scale of the column + 4 (`div_precision_increment`), rounded away from zero, a tie included (`agg.avg_half`). `DISTINCT` compares numbers by value: `1.0` and `1.00` are one value on every engine. `MIN` and `MAX` of texts follow the collation of the connection on MySQL, MariaDB and PostgreSQL, the code points on SQLite and DuckDB. Only PostgreSQL and DuckDB read a `NaN`: it is one value under `DISTINCT`, and comes after every number; MySQL reads it as 0 with a warning, and SQLite as 0. `0` and `-0` are one value, except on MySQL 8.0.11 and MariaDB 10.6.3.
 
@@ -227,27 +228,27 @@ The standard `LISTAGG` aggregates a text, takes a literal separator and `WITHIN 
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `len.length` | `LENGTH('é')` | no `LENGTH` (absent from G2016 as a function) | `2` (bytes) | `2` | `1` | `1` | `1` | `2` (bytes) |
-| `len.char_length` | `CHAR_LENGTH('é')` | `1` (SQL-92 6.6) | `1` | `1` | `1` | error: no such function | `1` | `1` (`lengthUTF8`) |
+| `len.length` | `LENGTH('é')` | no `LENGTH` (absent from G2016 as a function) | `2` (bytes) | `2` | `1` | `1` | `1` | `2`: bytes |
+| `len.char_length` | `CHAR_LENGTH('é')` | `1` (SQL-92 6.6) | `1` | `1` | `1` | error: no such function | `1` | `1` |
 | `len.octet_length` | `OCTET_LENGTH('é')` | `2` (SQL-92 6.6) | `2` | `2` | `2` | `2` | error: no best candidate for `octet_length(STRING_LITERAL)` | `2` |
-| `len.bytes` | bytes of `'é'`, in the form of each engine | `2` (SQL-92 6.6) | `2` | `2` | `2` | `2` | `2` (`STRLEN`) | `2` (`length`) |
-| `len.emoji_length` | `LENGTH('😀')` | | `4` | `4` | `1` | `1` | `1` | |
-| `len.emoji_char_length` | `CHAR_LENGTH('😀')` | `1` | `1` | `1` | `1` | error | `1` | |
+| `len.bytes` | bytes of `'é'`, in the form of each engine | `2` (SQL-92 6.6) | `2` | `2` | `2` | `2` | `2` (`STRLEN`) | `2` |
+| `len.emoji_length` | `LENGTH('😀')` | | `4` | `4` | `1` | `1` | `1` | `4` |
+| `len.emoji_char_length` | `CHAR_LENGTH('😀')` | `1` | `1` | `1` | `1` | error | `1` | `1` |
 
 ### 3.8 Functions on texts
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
 | `pipes.text` | `'a' \|\| 'b'` | `ab` (SQL-92 6.13) | `0`, warnings: `\|\|` is `OR` | `0`, warnings | `ab` | `ab` | `ab` | `ab` |
-| `pipes.number` | `2026 \|\| '-T'` | error: the operands are texts (SQL-92 6.13 SR 1) | `1` (`OR`), warning on 9.7.4 and 26.10.0 | `1` (`OR`), warning on 10.6.3 | `2026-T` | `2026-T` | `2026-T` | |
-| `text.concat_number` | `CONCAT(2026, '-T')` | no `CONCAT` | `2026-T` | `2026-T` | `2026-T` | `2026-T` | `2026-T` | |
-| `text.substring_zero` | `SUBSTRING('abc' FROM 0 FOR 2)` | `a`: positions 0 and 1, of which only 1 exists (SQL-92 6.7 GR 1) | empty | empty | `a` | `a` (`SUBSTR`) | `a` | empty: an offset of 0 gives an empty string |
+| `pipes.number` | `2026 \|\| '-T'` | error: the operands are texts (SQL-92 6.13 SR 1) | `1` (`OR`), warning on 9.7.4 and 26.10.0 | `1` (`OR`), warning on 10.6.3 | `2026-T` | `2026-T` | `2026-T` | `2026-T` |
+| `text.concat_number` | `CONCAT(2026, '-T')` | no `CONCAT` | `2026-T` | `2026-T` | `2026-T` | `2026-T` | `2026-T` | `2026-T` |
+| `text.substring_zero` | `SUBSTRING('abc' FROM 0 FOR 2)` | `a`: positions 0 and 1, of which only 1 exists (SQL-92 6.7 GR 1) | empty | empty | `a` | `a` (`SUBSTR`) | `a` | empty |
 | `text.substring_comma_zero` | `SUBSTRING('abc', 0)` | | empty | empty | `abc` | `abc` | `abc` | empty |
-| `text.position` | `POSITION('b' IN 'abc')` | `2` (SQL-92 6.6) | `2` | `2` | `2` | `2` (`INSTR`) | `2` | |
-| `text.trim_both` | `TRIM(BOTH 'x' FROM 'xxaxx')` | `a` (SQL-92 6.7) | `a` | `a` | `a` | `a` (`TRIM(x, 'x')`) | `a` | |
-| `text.overlay` | `OVERLAY('abcdef' PLACING 'XY' FROM 2 FOR 3)` | `aXYef` (BNF99) | error 1064 | error 1064 | `aXYef` | error: syntax | `aXYef` | |
-| `text.lpad_shorter` | `LPAD('abc', 2, 'x')` | | `ab` | `ab` | `ab` | error: no such function | `ab` | |
-| `text.left_negative` | `LEFT('abc', -1)` | | empty | empty | `ab`: all but the last | error: no such function | `ab` | |
+| `text.position` | `POSITION('b' IN 'abc')` | `2` (SQL-92 6.6) | `2` | `2` | `2` | `2` (`INSTR`) | `2` | `2` |
+| `text.trim_both` | `TRIM(BOTH 'x' FROM 'xxaxx')` | `a` (SQL-92 6.7) | `a` | `a` | `a` | `a` (`TRIM(x, 'x')`) | `a` | `a` |
+| `text.overlay` | `OVERLAY('abcdef' PLACING 'XY' FROM 2 FOR 3)` | `aXYef` (BNF99) | error 1064 | error 1064 | `aXYef` | error: syntax | `aXYef` | `aXYef` |
+| `text.lpad_shorter` | `LPAD('abc', 2, 'x')` | | `ab` | `ab` | `ab` | error: no such function | `ab` | `ab` |
+| `text.left_negative` | `LEFT('abc', -1)` | | empty | empty | `ab`: all but the last | error: no such function | `ab` | `ab`: counts from the end |
 
 `||` is `OR` in MySQL and MariaDB under their default `sql_mode` (section 1); MySQL 9.7.4 and 26.10.0 warn that this synonym is deprecated. PostgreSQL, SQLite and DuckDB write a number joined to a text by `||` as a text.
 
@@ -256,27 +257,27 @@ The standard `LISTAGG` aggregates a text, takes a literal separator and `WITHIN 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
 | `bool.comparison` | `(1 = 1)` | `TRUE` (BOOLEAN, SQL:1999, feature T031) | `1` (BIGINT) | `1` (INT) | `true` | `1` | `true` | `1` (UInt8) |
-| `bool.comparison_plus` | `(1 = 1) + 1` | error: arithmetic on numbers only | `2` | `2` | error: no operator `boolean + integer` | `2` | error | |
-| `bool.true_plus_true` | `TRUE + TRUE` | error | `2` | `2` | error | `2` | error | not documented |
+| `bool.comparison_plus` | `(1 = 1) + 1` | error: arithmetic on numbers only | `2` | `2` | error: no operator `boolean + integer` | `2` | error | `2` (UInt16) |
+| `bool.true_plus_true` | `TRUE + TRUE` | error | `2` | `2` | error | `2` | error | `2` (UInt16) |
 
 ### 3.10 Exact numbers and rounding
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `exact.decimal_sum` | `0.1 + 0.2 = 0.3` | true: exact literals | `1` | `1` | `true` | `0` (REAL) | `true` | |
-| `exact.float_sum` | the same in DOUBLE PRECISION | | `0` | `0` | `false` | `0` | `false` | |
-| `exact.product_scale` | `0.12 * 0.123` | scale S1 + S2 (SQL-92 6.12 SR 1c): 5 | `0.01476` | `0.01476` | `0.01476` | `0.014759999999999999` (REAL) | `0.01476` (DECIMAL(7,5)) | |
-| `exact.product_scale_wide` | `CAST(1.5 AS DECIMAL(38,20)) * CAST(1.5 AS DECIMAL(38,20))` | scale 40 | `2.25`, 30 decimals | `2.25`, 38 decimals | `2.25`, 40 decimals | `2.25` (REAL) | error: scale 40 needed, beyond the DECIMAL type | |
-| `round.half_exact` | `ROUND(2.5)` | no `ROUND` (absent from G2016) | `3` | `3` | `3` | `3.0` | `3` | `3` for a Decimal: away from zero |
-| `round.half_exact_negative` | `ROUND(-2.5)` | | `-3` | `-3` | `-3` | `-3.0` | `-3` | `-3` for a Decimal |
-| `round.half_float` | `ROUND(2.5)` in DOUBLE PRECISION | | `2` | `2` | `2` | `3.0` | `3.0` | `2`: to even for a Float |
-| `round.half_float_odd` | `ROUND(3.5)` in DOUBLE PRECISION | | `4` | `4` | `4` | `4.0` | `4.0` | `4` |
-| `round.decimal_places` | `ROUND(0.125, 2)` | | `0.13` | `0.13` | `0.13` | `0.13` | `0.13` | |
-| `round.float_places` | `ROUND(1.005, 2)` in DOUBLE PRECISION | | `1.00` (8.0.11), `1` (9.7.4, 26.10.0) | `1.00` | error: no `round(double precision, integer)` | `1.0` | `1.0` | |
-| `round.truncate_negative` | `TRUNC(-1.999, 2)` | | `-1.99` (`TRUNCATE`) | `-1.99` | `-1.99` | error: `TRUNC` takes one argument | `-1.99` | |
-| `round.tens` | `ROUND(15, -1)` | | `20` | `20` | `20` | `15.0`: negative digits read as 0 | `20` | |
-| `round.ceil_negative` | `CEIL(-1.5)` | `CEILING`: SQL:2003 (BNF2003) | `-1` | `-1` | `-1` | `-1.0` | `-1` | |
-| `type.power` | `POWER(2, 3)` | `POWER`: SQL:2003 (BNF2003) | `8` (DOUBLE) | `8` (DOUBLE) | `8` (double precision) | `8.0` | `8.0` (DOUBLE) | |
+| `exact.decimal_sum` | `0.1 + 0.2 = 0.3` | true: exact literals | `1` | `1` | `true` | `0` (REAL) | `true` | `0` (UInt8) |
+| `exact.float_sum` | the same in DOUBLE PRECISION | | `0` | `0` | `false` | `0` | `false` | `0` (UInt8) |
+| `exact.product_scale` | `0.12 * 0.123` | scale S1 + S2 (SQL-92 6.12 SR 1c): 5 | `0.01476` | `0.01476` | `0.01476` | `0.014759999999999999` (REAL) | `0.01476` (DECIMAL(7,5)) | `0.014759999999999999` (Float64) |
+| `exact.product_scale_wide` | `CAST(1.5 AS DECIMAL(38,20)) * CAST(1.5 AS DECIMAL(38,20))` | scale 40 | `2.25`, 30 decimals | `2.25`, 38 decimals | `2.25`, 40 decimals | `2.25` (REAL) | error: scale 40 needed, beyond the DECIMAL type | error 69 (`ARGUMENT_OUT_OF_BOUND`) |
+| `round.half_exact` | `ROUND(2.5)` | no `ROUND` (absent from G2016) | `3` | `3` | `3` | `3.0` | `3` | `2` (Float64): a literal is a Float64, rounded to even; a Decimal rounds away from zero |
+| `round.half_exact_negative` | `ROUND(-2.5)` | | `-3` | `-3` | `-3` | `-3.0` | `-3` | `-2` (Float64) |
+| `round.half_float` | `ROUND(2.5)` in DOUBLE PRECISION | | `2` | `2` | `2` | `3.0` | `3.0` | `2` (Float64) |
+| `round.half_float_odd` | `ROUND(3.5)` in DOUBLE PRECISION | | `4` | `4` | `4` | `4.0` | `4.0` | `4` (Float64) |
+| `round.decimal_places` | `ROUND(0.125, 2)` | | `0.13` | `0.13` | `0.13` | `0.13` | `0.13` | `0.12` (Float64) |
+| `round.float_places` | `ROUND(1.005, 2)` in DOUBLE PRECISION | | `1.00` (8.0.11), `1` (9.7.4, 26.10.0) | `1.00` | error: no `round(double precision, integer)` | `1.0` | `1.0` | `1` (Float64) |
+| `round.truncate_negative` | `TRUNC(-1.999, 2)` | | `-1.99` (`TRUNCATE`) | `-1.99` | `-1.99` | error: `TRUNC` takes one argument | `-1.99` | `-1.99` (Float64) |
+| `round.tens` | `ROUND(15, -1)` | | `20` | `20` | `20` | `15.0`: negative digits read as 0 | `20` | `20` (UInt8) |
+| `round.ceil_negative` | `CEIL(-1.5)` | `CEILING`: SQL:2003 (BNF2003) | `-1` | `-1` | `-1` | `-1.0` | `-1` | `-1` (Float64) |
+| `type.power` | `POWER(2, 3)` | `POWER`: SQL:2003 (BNF2003) | `8` (DOUBLE) | `8` (DOUBLE) | `8` (double precision) | `8.0` | `8.0` (DOUBLE) | `8` (Float64) |
 
 The standard rounds only in `CAST` and assignments, rounding or truncating as the implementation chooses (SQL-92 4.6, 6.10). In floating point, `ROUND(1.005, 2)` gives 1 to two decimals wherever it runs (PostgreSQL has no `ROUND` with digits for a `DOUBLE PRECISION`), as the double nearest 1.005 lies below it; the three versions of MySQL write the same value differently.
 
@@ -286,30 +287,30 @@ Text of a `DOUBLE` as the server sends it (text protocol), measured on 2026-11-2
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `date.literal` | `DATE '2026-01-15'` | valid (SQL-92 5.3) | `2026-01-15` | `2026-01-15` | `2026-01-15` | error: syntax | `2026-01-15` | not documented |
-| `date.literal_impossible` | `DATE '2026-02-30'` | syntax error: the natural rules of the Gregorian calendar (SQL-92 5.3 SR 22) | error 1525 | error 1525 | error | error: syntax | error | |
-| `date.impossible_plus_day` | `CAST('2026-02-30' AS DATE) + INTERVAL '1' DAY` | exception 22018 | NULL, warning | NULL, warning | error | `2026-03-03` | error | |
-| `date.add_month_end` | `DATE '2026-01-31' + INTERVAL '1' MONTH` | exception 22008, datetime field overflow: the day is kept, and 31 February is invalid (SQL-92 6.14 GR 3) | `2026-02-28` | `2026-02-28` | `2026-02-28 00:00:00` (timestamp) | `2026-03-03` (`DATE(…, '+1 month')`) | `2026-02-28 00:00:00` (TIMESTAMP) | |
-| `date.date_add_month_end` | `DATE_ADD(DATE '2026-01-31', INTERVAL 1 MONTH)` | no `DATE_ADD` | `2026-02-28` | `2026-02-28` | error: syntax | error: syntax | `2026-02-28 00:00:00` (TIMESTAMP) | |
-| `date.zero` | `CAST('0000-00-00' AS DATE)` | exception 22007: years 0001 to 9999 (SQL-92 6.1, table 10) | NULL, warning | `0000-00-00` | error | NULL | error | not documented |
-| `date.zero_year` | `YEAR('0000-00-00')` | | NULL, warning (BIGINT on 8.0.11, YEAR on 9.7.4 and 26.10.0) | `0` | error | NULL | error | |
+| `date.literal` | `DATE '2026-01-15'` | valid (SQL-92 5.3) | `2026-01-15` | `2026-01-15` | `2026-01-15` | error: syntax | `2026-01-15` | `2026-01-15` |
+| `date.literal_impossible` | `DATE '2026-02-30'` | syntax error: the natural rules of the Gregorian calendar (SQL-92 5.3 SR 22) | error 1525 | error 1525 | error | error: syntax | error | `2026-03-02` |
+| `date.impossible_plus_day` | `CAST('2026-02-30' AS DATE) + INTERVAL '1' DAY` | exception 22018 | NULL, warning | NULL, warning | error | `2026-03-03` | error | `2026-03-03` |
+| `date.add_month_end` | `DATE '2026-01-31' + INTERVAL '1' MONTH` | exception 22008, datetime field overflow: the day is kept, and 31 February is invalid (SQL-92 6.14 GR 3) | `2026-02-28` | `2026-02-28` | `2026-02-28 00:00:00` (timestamp) | `2026-03-03` (`DATE(…, '+1 month')`) | `2026-02-28 00:00:00` (TIMESTAMP) | `2026-02-28` |
+| `date.date_add_month_end` | `DATE_ADD(DATE '2026-01-31', INTERVAL 1 MONTH)` | no `DATE_ADD` | `2026-02-28` | `2026-02-28` | error: syntax | error: syntax | `2026-02-28 00:00:00` (TIMESTAMP) | `2026-02-28` |
+| `date.zero` | `CAST('0000-00-00' AS DATE)` | exception 22007: years 0001 to 9999 (SQL-92 6.1, table 10) | NULL, warning | `0000-00-00` | error | NULL | error | `1970-01-01`: the first day of Date |
+| `date.zero_year` | `YEAR('0000-00-00')` | | NULL, warning (BIGINT on 8.0.11, YEAR on 9.7.4 and 26.10.0) | `0` | error | NULL | error | `1970` |
 | `date.zero_dayname` | `DAYNAME('0000-00-00')` | | NULL, warning | NULL, warning | | | | |
 | `date.zero_format` | `DATE_FORMAT('0000-00-00', '%Y-%m-%d')` | | NULL, warning | `0000-00-00` | | | | |
 | `date.zero_datediff` | `DATEDIFF('0000-00-00', '2026-01-01')` | | NULL, warning | NULL, warning | | | | |
-| `date.year_zero` | `CAST('0000-01-01' AS DATE)` | exception 22007 | `0000-01-01` | `0000-01-01` | error: out of range | `0000-01-01` | `0001-01-01 (BC)` | Date32 accepts `0000-01-01`; Date starts on 1970-01-01 |
-| `date.time_beyond_day` | `TIME '25:00:00'` | invalid: hours 00 to 23 (SQL-92 6.1, table 10) | `25:00:00` (TIME) | `25:00:00` | error: field value out of range | NULL (`TIME()`) | error: time field value out of range | |
-| `date.dst_hour` | `EXTRACT(HOUR FROM TIMESTAMP '2026-03-29 02:30:00')` | | `2` (`HOUR`) | `2` | `2` | `02` (`STRFTIME('%H')`) | `2` | |
-| `date.equals_text` | `DATE '2026-01-15' = '2026-01-15'` | error: a date and a text are not comparable (SQL-92 4.5) | `1` | `1` | `true` | `1` (two texts) | `true` | allowed |
-| `date.equals_timestamp_text` | `DATE '2026-01-15' = '2026-01-15 00:00:00'` | error | `1` | `1` | `true` | `0` (two texts) | `true` | |
-| `date.equals_timestamp` | `DATE '2026-01-15' = TIMESTAMP '2026-01-15 00:00:00'` | error: comparable only with the same fields (SQL-92 4.5) | `1` | `1` | `true` | error: syntax | `true` | |
-| `date.timestamp_ge_date_text` | `TIMESTAMP '2026-01-15 10:00:00' >= '2026-01-15'` | error | `1` | `1` | `true` | `1` | `true` | |
-| `date.timestamp_between_date_texts` | `TIMESTAMP '2026-01-15 10:00:00' BETWEEN '2026-01-01' AND '2026-01-15'` | error | `0` | `0` | `false` | `0` | `false` | |
-| `date.timestamp_between_dates` | the same, bounds `DATE '…'` | error | `0` | `0` | `false` | error: syntax | `false` | |
+| `date.year_zero` | `CAST('0000-01-01' AS DATE)` | exception 22007 | `0000-01-01` | `0000-01-01` | error: out of range | `0000-01-01` | `0001-01-01 (BC)` | `1970-01-01`: the first day of Date; Date32 accepts `0000-01-01` (documentation) |
+| `date.time_beyond_day` | `TIME '25:00:00'` | invalid: hours 00 to 23 (SQL-92 6.1, table 10) | `25:00:00` (TIME) | `25:00:00` | error: field value out of range | NULL (`TIME()`) | error: time field value out of range | error 62 (`SYNTAX_ERROR`) |
+| `date.dst_hour` | `EXTRACT(HOUR FROM TIMESTAMP '2026-03-29 02:30:00')` | | `2` (`HOUR`) | `2` | `2` | `02` (`STRFTIME('%H')`) | `2` | `2` |
+| `date.equals_text` | `DATE '2026-01-15' = '2026-01-15'` | error: a date and a text are not comparable (SQL-92 4.5) | `1` | `1` | `true` | `1` (two texts) | `true` | `1` |
+| `date.equals_timestamp_text` | `DATE '2026-01-15' = '2026-01-15 00:00:00'` | error | `1` | `1` | `true` | `0` (two texts) | `true` | error 53 (`TYPE_MISMATCH`) |
+| `date.equals_timestamp` | `DATE '2026-01-15' = TIMESTAMP '2026-01-15 00:00:00'` | error: comparable only with the same fields (SQL-92 4.5) | `1` | `1` | `true` | error: syntax | `true` | `1` |
+| `date.timestamp_ge_date_text` | `TIMESTAMP '2026-01-15 10:00:00' >= '2026-01-15'` | error | `1` | `1` | `true` | `1` | `true` | `1` |
+| `date.timestamp_between_date_texts` | `TIMESTAMP '2026-01-15 10:00:00' BETWEEN '2026-01-01' AND '2026-01-15'` | error | `0` | `0` | `false` | `0` | `false` | `0` |
+| `date.timestamp_between_dates` | the same, bounds `DATE '…'` | error | `0` | `0` | `false` | error: syntax | `false` | `0` |
 | `date.extract_year` | `EXTRACT(YEAR FROM DATE '2026-01-15')` | `2026` (SQL-92 6.6) | `2026` | `2026` | `2026` (numeric) | error: syntax | `2026` | `2026` |
-| `date.trunc_month` | `DATE_TRUNC('month', DATE '2026-01-15')` | absent from G2016 | error 1046: read as a stored function | error 1305: no such function | `2026-01-01 00:00:00+00` (timestamp with time zone) | error: syntax | `2026-01-01 00:00:00` (TIMESTAMP) | `DATE_TRUNC`, alias of `dateTrunc`: a Date for a month |
-| `date.month_label` | the month `2026-01` as a text | `CAST(d AS VARCHAR(7) FORMAT 'YYYY-MM')` (SQL:2016) | `2026-01` (`DATE_FORMAT`, `%Y-%m`) | `2026-01` | `2026-01` (`TO_CHAR`, `YYYY-MM`) | `2026-01` (`STRFTIME`) | `2026-01` (`STRFTIME`) | `formatDateTime`, alias `DATE_FORMAT`, in the style of MySQL; `%M` is the name of the month since 23.4, the minutes before |
-| `date.month_label_ansi` | `CAST(DATE '2026-01-15' AS VARCHAR(7) FORMAT 'YYYY-MM')` | valid (SQL:2016, G2016) | error 1064 | error 1064 | error: syntax | error: syntax | error: syntax | |
-| `date.quarter_label` | the quarter `2026-T2` as a text | | `2026-TQ` (`DATE_FORMAT`, `%Y-T%Q`): `%Q` writes a `Q` | `2026-TQ` | `2026-T2` (`TO_CHAR`, `YYYY-"T"Q`) | NULL (`STRFTIME`, `%Q`) | error: unrecognized format `%Q` (`STRFTIME`) | `%Q` of `formatDateTime`: the quarter, 1 to 4 |
+| `date.trunc_month` | `DATE_TRUNC('month', DATE '2026-01-15')` | absent from G2016 | error 1046: read as a stored function | error 1305: no such function | `2026-01-01 00:00:00+00` (timestamp with time zone) | error: syntax | `2026-01-01 00:00:00` (TIMESTAMP) | `2026-01-01` |
+| `date.month_label` | the month `2026-01` as a text | `CAST(d AS VARCHAR(7) FORMAT 'YYYY-MM')` (SQL:2016) | `2026-01` (`DATE_FORMAT`, `%Y-%m`) | `2026-01` | `2026-01` (`TO_CHAR`, `YYYY-MM`) | `2026-01` (`STRFTIME`) | `2026-01` (`STRFTIME`) | `2026-01`: `formatDateTime`; `%M` is the name of the month since 23.4, the minutes before |
+| `date.month_label_ansi` | `CAST(DATE '2026-01-15' AS VARCHAR(7) FORMAT 'YYYY-MM')` | valid (SQL:2016, G2016) | error 1064 | error 1064 | error: syntax | error: syntax | error: syntax | error 62 (`SYNTAX_ERROR`) |
+| `date.quarter_label` | the quarter `2026-T2` as a text | | `2026-TQ` (`DATE_FORMAT`, `%Y-T%Q`): `%Q` writes a `Q` | `2026-TQ` | `2026-T2` (`TO_CHAR`, `YYYY-"T"Q`) | NULL (`STRFTIME`, `%Q`) | error: unrecognized format `%Q` (`STRFTIME`) | `2026-T2` |
 
 Every engine measured compares a date with a text by reading the text as a date (SQLite compares two texts), and a date with a timestamp as two instants: a date upper bound excludes the hours of its day. The standard refuses both comparisons without a `CAST`.
 
@@ -317,18 +318,18 @@ Every engine measured compares a date with a text by reading the text as a date 
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `week.extract` | `EXTRACT(WEEK FROM DATE '2027-01-01')` | no `WEEK` field (SQL-92, G2016) | `0` (mode 0) | `0` | `53` (ISO) | `53` (`STRFTIME('%V')`) | `53` | ISO 8601 week, 1 to 53 |
-| `week.mysql_mode0` | `WEEK('2026-01-04')`, a Sunday | | `1` | `1` | | | | `toWeek`, modes 0 to 9 |
-| `week.iso_year_week` | ISO year and week of 2027-01-01 | | `2026-53` (`%x-%v`) | `2026-53` | `2026-53` (`IYYY-IW`) | `2026-53` (`%G-%V`) | `2026-53` (`%G-%V`) | |
-| `week.calendar_year_week` | calendar year and ISO week of 2027-01-01 | | `2027-53` (`%Y-%v`) | `2027-53` | `2027-53` (`YYYY-IW`) | `2027-53` (`%Y-%V`) | `2027-53` (`%Y-%V`) | |
+| `week.extract` | `EXTRACT(WEEK FROM DATE '2027-01-01')` | no `WEEK` field (SQL-92, G2016) | `0` (mode 0) | `0` | `53` (ISO) | `53` (`STRFTIME('%V')`) | `53` | `53` |
+| `week.mysql_mode0` | `WEEK('2026-01-04')`, a Sunday | | `1` | `1` | | | | `1`: `toWeek`, modes 0 to 9 |
+| `week.iso_year_week` | ISO year and week of 2027-01-01 | | `2026-53` (`%x-%v`) | `2026-53` | `2026-53` (`IYYY-IW`) | `2026-53` (`%G-%V`) | `2026-53` (`%G-%V`) | `2026-53` |
+| `week.calendar_year_week` | calendar year and ISO week of 2027-01-01 | | `2027-53` (`%Y-%v`) | `2027-53` | `2027-53` (`YYYY-IW`) | `2027-53` (`%Y-%V`) | `2027-53` (`%Y-%V`) | `2027-53` |
 | `week.iso_zero_date` | ISO year and week of `0000-00-00` (`%x-%v`) | | NULL, warning | `0001-01` | | | | |
 | `week.iso_zero_day` | ISO year and week of `2026-03-00` (`%x-%v`) | | `2026-09` | `2026-09` | | | | |
 | `week.iso_zero_month` | ISO year and week of `2026-00-15` (`%x-%v`) | | `2026-613566755` | `2026-613566755` | | | | |
 | `week.iso_year_zero` | ISO year and week of `0000-01-01` (`%x-%v`) | | `4294967295-52` | `4294967295-52` | | | | |
-| `week.yearweek` | `YEARWEEK('2027-01-01')` | | `202652` (mode 0) | `202652` | | | `202653` (ISO) | |
-| `week.day_number_monday` | number of Monday 2026-01-05 | | `2` (`DAYOFWEEK`, Sunday = 1) | `2` | `1` (`EXTRACT(DOW)`, Sunday = 0) | `1` (`%w`) | `1` (`DAYOFWEEK`, Sunday = 0) | `DOW` |
-| `week.iso_day_number_monday` | ISO number of Monday 2026-01-05 | | `0` (`WEEKDAY`, Monday = 0) | `0` | `1` (`ISODOW`) | `1` (`%u`) | `1` (`ISODOW`) | `ISODOW` |
-| `week.dayname` | name of the day of 2026-01-05 | | `Monday` (`DAYNAME`) | `Monday` | `Monday` (`TO_CHAR`, `FMDay`) | | `Monday` (`DAYNAME`) | |
+| `week.yearweek` | `YEARWEEK('2027-01-01')` | | `202652` (mode 0) | `202652` | | | `202653` (ISO) | `202652` |
+| `week.day_number_monday` | number of Monday 2026-01-05 | | `2` (`DAYOFWEEK`, Sunday = 1) | `2` | `1` (`EXTRACT(DOW)`, Sunday = 0) | `1` (`%w`) | `1` (`DAYOFWEEK`, Sunday = 0) | `1` |
+| `week.iso_day_number_monday` | ISO number of Monday 2026-01-05 | | `0` (`WEEKDAY`, Monday = 0) | `0` | `1` (`ISODOW`) | `1` (`%u`) | `1` (`ISODOW`) | `1` |
+| `week.dayname` | name of the day of 2026-01-05 | | `Monday` (`DAYNAME`) | `Monday` | `Monday` (`TO_CHAR`, `FMDay`) | | `Monday` (`DAYNAME`) | `Monday` |
 | `week.dayname_locale` | `DATE_FORMAT('2026-01-05', '%W %M', 'fr_FR')` | | error 1582: wrong number of arguments | `lundi janvier` | | | | |
 
 `%Y-%v` (calendar year, ISO week) gives `2027-53` for 1 January 2027, which belongs to week 53 of 2026: the year of an ISO week is `%x` in MySQL, `IYYY` in PostgreSQL, `%G` in SQLite and DuckDB.
@@ -339,13 +340,13 @@ MySQL and MariaDB give nothing usable for the ISO week of a date without a day i
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `type.case_mixed` | `CASE WHEN TRUE THEN 1 ELSE 'a' END` | error: the types of the branches must be comparable (SQL-92 6.9 SR 7, 9.3) | `1` (VARCHAR) | `1` (VARCHAR) | error: invalid input syntax for type integer | `1` | `1` (INTEGER) | error 386: no common supertype |
+| `type.case_mixed` | `CASE WHEN TRUE THEN 1 ELSE 'a' END` | error: the types of the branches must be comparable (SQL-92 6.9 SR 7, 9.3) | `1` (VARCHAR) | `1` (VARCHAR) | error: invalid input syntax for type integer | `1` | `1` (INTEGER) | `1` (Variant(String, UInt8)) |
 
 ### 3.14 Quoted names
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `name.double_quotes` | `"x"` | a delimited identifier (SQL-92 5.2) | `x`: a text | `x`: a text | error: column `x` does not exist | error: no such column, with the hint of single quotes | error: column `x` not found | a name; texts take single quotes only |
+| `name.double_quotes` | `"x"` | a delimited identifier (SQL-92 5.2) | `x`: a text | `x`: a text | error: column `x` does not exist | error: no such column, with the hint of single quotes | error: column `x` not found | a name |
 | `name.backticks` | `` `x` `` | | error 1054: unknown column | error 1054 | error: syntax | error: no such column | error: column `x` not found | a name |
 
 The expression names no column: an error on the column shows that the engine reads a name. MySQL and MariaDB read double quotes as a text under their default `sql_mode`; SQLite, DuckDB and ClickHouse accept both quotes for a name, PostgreSQL only the double quotes.
@@ -471,14 +472,14 @@ What the statistics of a summary of a table need on each engine (`docs/IDEAS-SUM
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
-| `summary.count_distinct` | `COUNT(DISTINCT k)` | | `4` | `4` | `4` | `4` | `4` | |
-| `summary.null_count` | `COUNT(*) - COUNT(k)` | | `1` | `1` | `1` | `1` | `1` | |
-| `summary.approx_count_distinct` | `APPROX_COUNT_DISTINCT(k)` | | error 1046 (read as a stored function, no database selected) | error 1305 | error: function does not exist | error: no such function | `4` | |
-| `summary.stddev_samp` | `STDDEV_SAMP(k)` | | `3.095695936834452` (DOUBLE) | `3.0957` (DOUBLE) | `3.0956959368344517` (numeric) | error: no such function | `3.0956959368344514` (DOUBLE) | |
-| `summary.stddev_samp_one` | `STDDEV_SAMP(k)` of a single value | | NULL | NULL | NULL | error: no such function | NULL | |
-| `summary.percentile_cont` | `PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k)` (`percentile_cont(k, 0.25)` on SQLite) | | error 1064 | `1.7500000000` (window) | `1.75` | `1.75` | `1.75` | |
-| `summary.percentile_disc` | `PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k)` | | error 1064 | `1` (window) | `1` | `1.0` | `1` | |
-| `summary.median` | `MEDIAN(k)` | | error 1064 | `3.0000000000` (window) | error: function does not exist | `3.0` | `3.0` | |
+| `summary.count_distinct` | `COUNT(DISTINCT k)` | | `4` | `4` | `4` | `4` | `4` | `4` |
+| `summary.null_count` | `COUNT(*) - COUNT(k)` | | `1` | `1` | `1` | `1` | `1` | `1` |
+| `summary.approx_count_distinct` | `APPROX_COUNT_DISTINCT(k)` | | error 1046 (read as a stored function, no database selected) | error 1305 | error: function does not exist | error: no such function | `4` | `4` |
+| `summary.stddev_samp` | `STDDEV_SAMP(k)` | | `3.095695936834452` (DOUBLE) | `3.0957` (DOUBLE) | `3.0956959368344517` (numeric) | error: no such function | `3.0956959368344514` (DOUBLE) | `3.095695936834452` |
+| `summary.stddev_samp_one` | `STDDEV_SAMP(k)` of a single value | | NULL | NULL | NULL | error: no such function | NULL | `nan` |
+| `summary.percentile_cont` | `PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k)` (`percentile_cont(k, 0.25)` on SQLite) | | error 1064 | `1.7500000000` (window) | `1.75` | `1.75` | `1.75` | `1.75` |
+| `summary.percentile_disc` | `PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k)` | | error 1064 | `1` (window) | `1` | `1.0` | `1` | `2` |
+| `summary.median` | `MEDIAN(k)` | | error 1064 | `3.0000000000` (window) | error: function does not exist | `3.0` | `3.0` | `3` |
 
 `COUNT(DISTINCT)` and the count of NULL are common to every engine; `APPROX_COUNT_DISTINCT` is DuckDB's alone, whose `SUMMARIZE` gives an estimate (98 distinct values for 100, DuckDB 1.4.4). MySQL has neither percentile nor median; MariaDB has them as window functions, which give one value per row; PostgreSQL has the percentiles as ordered aggregates, without `MEDIAN`. `STDDEV_SAMP` of a single value is NULL wherever it exists; MariaDB gives it at 4 decimals, MySQL at the full precision of a `DOUBLE`.
 
@@ -576,7 +577,7 @@ SQL standard, read on 2026-11-01 and 2026-11-02:
 
 PostgreSQL: [conditional expressions](https://www.postgresql.org/docs/current/functions-conditional.html) (`GREATEST` and `LEAST` against the standard), and [a commit on full case mapping](https://postgresql.org/message-id/E1tYwFg-0029Dk-Lm%40gemulon.postgresql.org), read on 2026-11-02, which says that the standard names `ß` uppercased as `SS`.
 
-ClickHouse, current documentation, read on 2026-11-01:
+ClickHouse, current documentation, read on 2026-11-01, for what its column says beside the values measured:
 
 - [comparison functions](https://clickhouse.com/docs/sql-reference/functions/comparison-functions), [ORDER BY](https://clickhouse.com/docs/sql-reference/statements/select/order-by), [operators](https://clickhouse.com/docs/sql-reference/operators), [syntax](https://clickhouse.com/docs/sql-reference/syntax);
 - [arithmetic functions](https://clickhouse.com/docs/sql-reference/functions/arithmetic-functions), [rounding functions](https://clickhouse.com/docs/sql-reference/functions/rounding-functions), [type conversion functions](https://clickhouse.com/docs/sql-reference/functions/type-conversion-functions), [conditional functions](https://clickhouse.com/docs/sql-reference/functions/conditional-functions);
@@ -584,7 +585,6 @@ ClickHouse, current documentation, read on 2026-11-01:
 - [date and time functions](https://clickhouse.com/docs/sql-reference/functions/date-time-functions), [Date](https://clickhouse.com/docs/sql-reference/data-types/date), [Date32](https://clickhouse.com/docs/sql-reference/data-types/date32), [Bool](https://clickhouse.com/docs/sql-reference/data-types/boolean), [Array](https://clickhouse.com/docs/sql-reference/data-types/array);
 - [groupConcat](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/groupconcat), [groupArray](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/grouparray), [combinators](https://clickhouse.com/docs/sql-reference/aggregate-functions/combinators), [filtered aggregates](https://clickhouse.com/docs/resources/support-center/knowledge-base/queries-sql/filtered-aggregates).
 
-Left out, found only on third-party sites: the value of `'12' + 1` in ClickHouse, the side converted by `'10' > 9`, and `CAST('2026-02-30' AS Date)`.
 
 ## 6. SQLite embedded in Prisme
 

@@ -10,7 +10,7 @@
  */
 
 /**
- * @typedef {'mysql' | 'postgresql' | 'duckdb' | 'sqlite'} Engine
+ * @typedef {'mysql' | 'postgresql' | 'clickhouse' | 'duckdb' | 'sqlite'} Engine
  * Families of engines: `mysql` covers MySQL and MariaDB.
  */
 
@@ -65,6 +65,7 @@ export const CASES = [
       mysql: '@@time_zone',
       postgresql: "current_setting('TimeZone')",
       duckdb: "current_setting('TimeZone')",
+      clickhouse: 'timezone()',
     },
   },
   {
@@ -322,6 +323,8 @@ export const CASES = [
         "(SELECT GROUP_CONCAT(k ORDER BY k SEPARATOR ',') FROM (SELECT 'b' AS k UNION ALL SELECT 'a') AS t)",
       sqlite:
         "(SELECT GROUP_CONCAT(k, ',' ORDER BY k) FROM (SELECT 'b' AS k UNION ALL SELECT 'a') AS t)",
+      clickhouse:
+        "(SELECT arrayStringConcat(arraySort(groupArray(k)), ',') FROM (SELECT 'b' AS k UNION ALL SELECT 'a') AS t)",
     },
   },
   {
@@ -333,6 +336,8 @@ export const CASES = [
     forms: {
       shared:
         "(SELECT GROUP_CONCAT(k ORDER BY k SEPARATOR ',' LIMIT 2 OFFSET 1) FROM (SELECT 'b' AS k UNION ALL SELECT 'a' UNION ALL SELECT 'c') AS t)",
+      clickhouse:
+        "(SELECT arrayStringConcat(arraySlice(arraySort(groupArray(k)), 2, 2), ',') FROM (SELECT 'b' AS k UNION ALL SELECT 'a' UNION ALL SELECT 'c') AS t)",
     },
   },
   {
@@ -365,6 +370,8 @@ export const CASES = [
         "(SELECT STRING_AGG(k, ',') FROM (SELECT CAST(NULL AS VARCHAR(5)) AS k UNION ALL SELECT NULL) AS t)",
       mysql:
         "(SELECT GROUP_CONCAT(k SEPARATOR ',') FROM (SELECT CAST(NULL AS CHAR(5)) AS k UNION ALL SELECT NULL) AS t)",
+      clickhouse:
+        "(SELECT groupConcat(',')(k) FROM (SELECT CAST(NULL AS Nullable(String)) AS k UNION ALL SELECT NULL) AS t)",
     },
   },
   {
@@ -472,7 +479,10 @@ export const CASES = [
   },
   {
     key: 'agg.avg_no_value',
-    forms: { shared: '(SELECT AVG(k) FROM (SELECT CAST(NULL AS DECIMAL(5, 2)) AS k) AS t)' },
+    forms: {
+      shared: '(SELECT AVG(k) FROM (SELECT CAST(NULL AS DECIMAL(5, 2)) AS k) AS t)',
+      clickhouse: '(SELECT AVG(k) FROM (SELECT CAST(NULL AS Nullable(DECIMAL(5, 2))) AS k) AS t)',
+    },
   },
   {
     key: 'agg.avg_distinct',
@@ -575,6 +585,8 @@ export const CASES = [
     forms: {
       shared:
         '(SELECT APPROX_COUNT_DISTINCT(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      clickhouse:
+        '(SELECT uniq(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
     },
   },
   {
@@ -597,6 +609,8 @@ export const CASES = [
         '(SELECT PERCENTILE_CONT(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
       sqlite:
         '(SELECT percentile_cont(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      clickhouse:
+        '(SELECT quantileExactInclusive(0.25)(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
     },
   },
   {
@@ -608,6 +622,8 @@ export const CASES = [
         '(SELECT PERCENTILE_DISC(0.25) WITHIN GROUP (ORDER BY k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
       sqlite:
         '(SELECT percentile_disc(k, 0.25) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
+      clickhouse:
+        '(SELECT quantileExact(0.25)(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
     },
   },
   {
@@ -617,6 +633,8 @@ export const CASES = [
         '(SELECT MEDIAN(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
       mysql:
         '(SELECT MEDIAN(k) OVER () FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t LIMIT 1)',
+      clickhouse:
+        '(SELECT median(k) FROM (SELECT 1 AS k UNION ALL SELECT 2 UNION ALL SELECT 4 UNION ALL SELECT 8 UNION ALL SELECT NULL) AS t)',
     },
   },
   // Lengths
@@ -641,7 +659,10 @@ export const CASES = [
       sqlite: "STRFTIME('%V', '2027-01-01')",
     },
   },
-  { key: 'week.mysql_mode0', forms: { shared: null, mysql: "WEEK('2026-01-04')" } },
+  {
+    key: 'week.mysql_mode0',
+    forms: { shared: null, mysql: "WEEK('2026-01-04')", clickhouse: "toWeek(DATE '2026-01-04')" },
+  },
   {
     key: 'week.iso_year_week',
     forms: {
@@ -650,6 +671,7 @@ export const CASES = [
       postgresql: "TO_CHAR(DATE '2027-01-01', 'IYYY-IW')",
       duckdb: "STRFTIME(DATE '2027-01-01', '%G-%V')",
       sqlite: "STRFTIME('%G-%V', '2027-01-01')",
+      clickhouse: "formatDateTime(DATE '2027-01-01', '%G-%V')",
     },
   },
   {
@@ -660,6 +682,7 @@ export const CASES = [
       postgresql: "TO_CHAR(DATE '2027-01-01', 'YYYY-IW')",
       duckdb: "STRFTIME(DATE '2027-01-01', '%Y-%V')",
       sqlite: "STRFTIME('%Y-%V', '2027-01-01')",
+      clickhouse: "formatDateTime(DATE '2027-01-01', '%Y-%V')",
     },
   },
   {
@@ -680,7 +703,12 @@ export const CASES = [
   },
   {
     key: 'week.yearweek',
-    forms: { shared: null, mysql: "YEARWEEK('2027-01-01')", duckdb: "YEARWEEK(DATE '2027-01-01')" },
+    forms: {
+      shared: null,
+      mysql: "YEARWEEK('2027-01-01')",
+      duckdb: "YEARWEEK(DATE '2027-01-01')",
+      clickhouse: "YEARWEEK(DATE '2027-01-01')",
+    },
   },
   {
     key: 'week.day_number_monday',
@@ -690,6 +718,7 @@ export const CASES = [
       postgresql: "EXTRACT(DOW FROM DATE '2026-01-05')",
       duckdb: "DAYOFWEEK(DATE '2026-01-05')",
       sqlite: "STRFTIME('%w', '2026-01-05')",
+      clickhouse: "DAYOFWEEK(DATE '2026-01-05')",
     },
   },
   {
@@ -700,6 +729,7 @@ export const CASES = [
       postgresql: "EXTRACT(ISODOW FROM DATE '2026-01-05')",
       duckdb: "ISODOW(DATE '2026-01-05')",
       sqlite: "STRFTIME('%u', '2026-01-05')",
+      clickhouse: "toDayOfWeek(DATE '2026-01-05')",
     },
   },
   {
@@ -709,6 +739,7 @@ export const CASES = [
       mysql: "DAYNAME('2026-01-05')",
       postgresql: "TO_CHAR(DATE '2026-01-05', 'FMDay')",
       duckdb: "DAYNAME(DATE '2026-01-05')",
+      clickhouse: "dateName('weekday', DATE '2026-01-05')",
     },
   },
   {
@@ -823,6 +854,7 @@ export const CASES = [
       postgresql: "TO_CHAR(DATE '2026-01-15', 'YYYY-MM')",
       duckdb: "STRFTIME(DATE '2026-01-15', '%Y-%m')",
       sqlite: "STRFTIME('%Y-%m', '2026-01-15')",
+      clickhouse: "formatDateTime(DATE '2026-01-15', '%Y-%m')",
     },
   },
   {
@@ -837,6 +869,7 @@ export const CASES = [
       postgresql: "TO_CHAR(DATE '2026-04-15', 'YYYY-\"T\"Q')",
       duckdb: "STRFTIME(DATE '2026-04-15', '%Y-T%Q')",
       sqlite: "STRFTIME('%Y-T%Q', '2026-04-15')",
+      clickhouse: "formatDateTime(DATE '2026-04-15', '%Y-T%Q')",
     },
   },
   // Rounding

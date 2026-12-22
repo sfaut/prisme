@@ -6,6 +6,8 @@
  *   as `root`: values, warnings and errors in batch mode, types by `--column-type-info`;
  * - PostgreSQL: the container of the version research `prisme-probe-postgresql-<version>`, started
  *   for the run when it is stopped, then stopped again;
+ * - ClickHouse: the container of the version research `prisme-probe-clickhouse-<version>`, started
+ *   and stopped in the same way, through its HTTP interface;
  * - DuckDB: `@duckdb/node-api`, installed on the first run into `target/sql-comparison/`, outside
  *   the dependencies of Prisme;
  * - SQLite: the one of Node (`node:sqlite`), in memory.
@@ -156,37 +158,38 @@ function mysql(service) {
 }
 
 /**
- * Measures the cases on the container of the version research of PostgreSQL, through `psql`.
- * Several containers: the most recent version. The container is stopped again when the run
- * started it.
+ * Runs `measureOn` on the container of the version research of an engine, the most recent version
+ * when there are several, started when it is stopped, then stopped again.
+ *
+ * @template T
+ * @param {string} engine Name of the engine in the name of the container.
+ * @param {(container: string) => boolean} answers Does the server of the container answer?
+ * @param {(container: string) => T | Promise<T>} measureOn Measure, on the container started.
+ * @returns {Promise<T>}
  */
-function postgresql() {
-  const names = run('docker', [
+async function onProbe(engine, answers, measureOn) {
+  const container = run('docker', [
     'ps',
     '--all',
     '--filter',
-    'name=^prisme-probe-postgresql-',
+    `name=^prisme-probe-${engine}-`,
     '--format',
     '{{.Names}}',
   ])
     .stdout.split(/\r?\n/)
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
-  const container = names.at(-1)
+    .at(-1)
   if (!container) {
     throw new Error(
-      'no container prisme-probe-postgresql-<version> (docs/DEVELOPER.md, "Containers of the version research")',
+      `no container prisme-probe-${engine}-<version> (docs/DEVELOPER.md, "Containers of the version research")`,
     )
   }
   const running =
     run('docker', ['inspect', '--format', '{{.State.Running}}', container]).stdout.trim() === 'true'
   if (!running) {
     run('docker', ['start', container])
-    for (
-      let attempt = 0;
-      run('docker', ['exec', container, 'pg_isready', '--username=postgres']).status !== 0;
-      attempt++
-    ) {
+    for (let attempt = 0; !answers(container); attempt++) {
       if (attempt === 100) {
         throw new Error(`${container} does not answer`)
       }
@@ -194,6 +197,21 @@ function postgresql() {
     }
   }
   try {
+    return await measureOn(container)
+  } finally {
+    if (!running) {
+      run('docker', ['stop', container])
+    }
+  }
+}
+
+/**
+ * Measures the cases on PostgreSQL, through the `psql` of its container.
+ */
+function postgresql() {
+  const answers = (container) =>
+    run('docker', ['exec', container, 'pg_isready', '--username=postgres']).status === 0
+  return onProbe('postgresql', answers, (container) => {
     const cases = casesOf('postgresql')
     const script =
       "SELECT current_setting('server_version');\n" +
@@ -239,11 +257,43 @@ function postgresql() {
       }
     }
     return { engine: 'PostgreSQL', version: lines[0].split(' ')[0], cases: entries }
-  } finally {
-    if (!running) {
-      run('docker', ['stop', container])
+  })
+}
+
+/**
+ * Measures the cases on ClickHouse, through the HTTP interface of its container.
+ */
+function clickhouse() {
+  const answers = (container) =>
+    run('docker', ['exec', container, 'clickhouse-client', '--password=probe', '--query=SELECT 1'])
+      .status === 0
+  return onProbe('clickhouse', answers, async (container) => {
+    const address = run('docker', ['port', container, '8123/tcp']).stdout.trim().split(/\r?\n/)[0]
+    const query = async (sql) => {
+      const answer = await fetch(`http://${address}/?default_format=TabSeparatedRaw`, {
+        method: 'POST',
+        headers: { 'X-ClickHouse-User': 'default', 'X-ClickHouse-Key': 'probe' },
+        body: sql,
+      })
+      return { ok: answer.ok, text: (await answer.text()).replace(/\n$/, '') }
     }
-  }
+    const entries = {}
+    for (const [key, text] of casesOf('clickhouse')) {
+      entries[key] = measure(text)
+      const { ok, text: answer } = await query(
+        `SELECT v, toTypeName(v) FROM (SELECT ${text} AS v) AS t`,
+      )
+      if (ok) {
+        const cut = answer.lastIndexOf('\t')
+        const value = answer.slice(0, cut)
+        entries[key].value = value === '\\N' ? 'NULL' : value
+        entries[key].type = answer.slice(cut + 1)
+      } else {
+        entries[key].error = answer.split('\n')[0].replace(/ \(version .*/, '')
+      }
+    }
+    return { engine: 'ClickHouse', version: (await query('SELECT version()')).text, cases: entries }
+  })
 }
 
 /**
@@ -336,7 +386,8 @@ const results = {}
 for (const service of MYSQL_SERVICES) {
   results[service] = mysql(service)
 }
-results.postgresql = postgresql()
+results.postgresql = await postgresql()
+results.clickhouse = await clickhouse()
 results.duckdb = await duckdb()
 results.sqlite = sqlite()
 writeFileSync(join(workDir, 'results.json'), `${JSON.stringify(results, null, 1)}\n`)
