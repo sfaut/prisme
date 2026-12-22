@@ -84,8 +84,9 @@ Validated on 2026-12-22. Through `bench/clickhouse/` and `bench/sql/cases.mjs`, 
 Nothing visible changes for the other engines; the contract suite stays green.
 
 - ✅ TLS modes and port by mode in `ServerRules` (decision 9)
-- ⬜ Interface checked with `Capabilities::transactions` false
-- ⬜ Fields of the catalog (decision 13) and additions of decision 15
+- ✅ Interface checked with `Capabilities::transactions` false: nothing to change, as the badge follows the state of the session (`none`) and the interface sends no `BEGIN` of its own
+- ✅ Fields of the catalog (decision 13): `ColumnInfo::expression`, `codec` and `ttl`, `IndexInfo::granularity`, `TableDetails::storage`, `sorting_key`, `sparse_primary_key`, `ttl` and `projections`, `ObjectKind::Dictionary` (its folder in the navigator comes with step 5)
+- ✅ Additions of decision 15: `ReadCost` in the outcome and the progress, `ExecutionProgress::expected_rows` and `memory`, `StatementOutcome::started_only`; their display comes with step 5
 
 ## 2. ClickHouse dialect
 
