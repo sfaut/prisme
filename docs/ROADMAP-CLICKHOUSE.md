@@ -53,7 +53,7 @@ Models among the engines already served: MySQL and MariaDB for a database that h
 
 Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.md`, section 9), to validate:
 
-16. **Protocol and format**: HTTP and `TabSeparatedWithNamesAndTypes` (decisions 3 and 4; times in `docs/PERFORMANCES.md`, section 22).
+16. **Protocol and format** (validated on 2026-12-22): HTTP and `TabSeparatedWithNamesAndTypes` (settles decisions 3 and 4). ClickHouse writes the text of each type, where the native protocol asks Prisme for a decoder of each one, to follow at each version of the server; tests, times and reasons in `docs/PERFORMANCES.md`, section 22.
 17. **Oldest supported version**: 25.3. The queries of the catalog, the values, the sessions and the cancellation answer alike from 25.3 to 26.12. The end of a result cut short is recognized the same way on all of them, by the broken connection and the last `__exception__` of the body; the tag of 26.3 (decision 7) only frames the message.
 18. **Read-only**: `readonly=2` lets `INSERT INTO FUNCTION file(...)` write a file on the server until 26.8: the classification refuses it in a read-only session (completes decision 8). For an account in `readonly=1`, read by `getSetting('readonly')`, the connector sends none of the settings it refuses.
 19. **Mutations**: `ALTER TABLE ... UPDATE` answers before its mutation runs, and a mutation that fails is only told by `system.mutations`. The outcome says that the mutation is started, without a count, which the server does not give (completes decision 15).

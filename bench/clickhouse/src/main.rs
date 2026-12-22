@@ -44,6 +44,9 @@ const MEASURES: [&str; 12] = [
 /// Format of the results asked to the server.
 const TSV: (&str, &str) = ("default_format", "TabSeparatedWithNamesAndTypes");
 
+/// Binary format compared with it.
+const ROW_BINARY: (&str, &str) = ("default_format", "RowBinary");
+
 /// Expressions whose text and type are measured.
 const VALUES: [&str; 44] = [
     "true",
@@ -511,10 +514,40 @@ async fn read_tsv(http: &Http, sql: &str, compressed: bool) -> (usize, usize) {
     (cells, bytes)
 }
 
+/// Bytes of the answer to `sql` in `format`, read as they arrive without being
+/// decoded: the time of the server and of the transfer. No cell is counted.
+async fn transfer(http: &Http, sql: &str, format: (&str, &str)) -> (usize, usize) {
+    let mut response = http.send(sql, &[format]).await.expect("an answer");
+    let mut bytes = 0;
+    while let Some(chunk) = response.chunk().await.expect("a chunk") {
+        bytes += chunk.len();
+    }
+    (0, bytes)
+}
+
+/// Cells of `sql` through the native protocol: their number, and the bytes of
+/// their text.
+async fn read_native(native: &mut Native, sql: &str) -> (usize, usize) {
+    native.query(sql, &[]).await.expect("a statement");
+    let (mut cells, mut bytes) = (0, 0);
+    loop {
+        match native.packet().await.expect("a packet") {
+            Packet::Data(_, columns) => {
+                cells += columns.iter().map(Vec::len).sum::<usize>();
+                let texts = columns.iter().flatten().flatten();
+                bytes += texts.map(String::len).sum::<usize>();
+            }
+            Packet::Exception(code, name, message) => panic!("{code} {name} {message}"),
+            Packet::End => return (cells, bytes),
+            Packet::Progress(..) | Packet::Other(_) => {}
+        }
+    }
+}
+
 /// Cells of the large result of `protocols` in `RowBinary`, decoded with its
 /// types known beforehand: their number, and the bytes of their text.
 async fn read_row_binary(http: &Http, sql: &str) -> (usize, usize) {
-    let answer = http.run(sql, &[("default_format", "RowBinary")]).await;
+    let answer = http.run(sql, &[ROW_BINARY]).await;
     let body = &answer.body;
     let (mut at, mut cells, mut bytes) = (0, 0, 0);
     let mut take = |text: String| {
@@ -681,45 +714,42 @@ async fn protocols(http: &Http, port: u16) {
     let large = "SELECT number, number / 7 AS f, toString(number) AS s, \
                  toDateTime(number, 'UTC')::DateTime AS d, if(number % 3 = 0, NULL, number) AS n \
                  FROM numbers(1000000)";
-    for round in 1..=3 {
-        let start = Instant::now();
-        let (cells, bytes) = read_tsv(http, large, false).await;
-        println!(
-            "- 1 M rows, http, {round}: {:?} ({cells} cells, {bytes} bytes)",
-            start.elapsed()
-        );
-        let start = Instant::now();
-        let (cells, bytes) = read_row_binary(http, large).await;
-        println!(
-            "- 1 M rows, http RowBinary, {round}: {:?} ({cells} cells, {bytes} bytes)",
-            start.elapsed()
-        );
-        let start = Instant::now();
-        native.query(large, &[]).await.expect("a statement");
-        let (mut cells, mut bytes, mut progress) = (0, 0, 0);
-        loop {
-            match native.packet().await.expect("a packet") {
-                Packet::Data(_, columns) => {
-                    cells += columns.iter().map(Vec::len).sum::<usize>();
-                    bytes += columns
-                        .iter()
-                        .flatten()
-                        .flatten()
-                        .map(String::len)
-                        .sum::<usize>();
-                }
-                Packet::Progress(..) => progress += 1,
-                Packet::Exception(code, name, message) => {
-                    println!("  {code} {name} {message}");
-                    break;
-                }
-                Packet::End => break,
-                Packet::Other(_) => {}
+    // One round to warm up, then the rounds measured; the first way of a round
+    // changes from one to the next, so that none always runs first.
+    const ROUNDS: usize = 7;
+    const WAYS: [&str; 5] = [
+        "HTTP text, transfer alone",
+        "HTTP text",
+        "HTTP RowBinary, transfer alone",
+        "HTTP RowBinary",
+        "native",
+    ];
+    let mut times = [const { Vec::new() }; WAYS.len()];
+    for round in 0..=ROUNDS {
+        for turn in 0..WAYS.len() {
+            let way = (round + turn) % WAYS.len();
+            let start = Instant::now();
+            let (cells, bytes) = match way {
+                0 => transfer(http, large, TSV).await,
+                1 => read_tsv(http, large, false).await,
+                2 => transfer(http, large, ROW_BINARY).await,
+                3 => read_row_binary(http, large).await,
+                _ => read_native(&mut native, large).await,
+            };
+            if round == 0 {
+                println!("- {}: {cells} cells, {bytes} bytes", WAYS[way]);
+            } else {
+                times[way].push(start.elapsed());
             }
         }
+    }
+    for (way, mut times) in WAYS.iter().zip(times) {
+        times.sort();
         println!(
-            "- 1 M rows, native, {round}: {:?} ({cells} cells, {bytes} bytes, {progress} packets of progress)",
-            start.elapsed()
+            "- 1 M rows, {way}: median {:.2?}, {:.2?} to {:.2?}, {ROUNDS} rounds",
+            times[ROUNDS / 2],
+            times[0],
+            times[ROUNDS - 1]
         );
     }
 

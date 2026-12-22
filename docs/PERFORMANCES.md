@@ -2353,36 +2353,66 @@ written.
 - **Native TCP**: a prototype of the protocol
   (`bench/clickhouse/src/native.rs`), each value written as a text by Prisme.
 
-None compresses. The two binary prototypes are not optimized, and
-`RowBinary` is not read in a stream: their times are orders of magnitude, not
-limits.
+None compresses. The two binary decoders are prototypes, not optimized. To
+tell their cost from that of the format, both HTTP formats are also read
+without being decoded ("transfer alone": the server and the network).
 
 ### 22.2 Measurement
 
 `cargo run --release --manifest-path bench/clickhouse/Cargo.toml --target-dir target/clickhouse-measures protocols <version>`,
 on the containers `prisme-probe-clickhouse-<version>` (Docker Desktop on
-Windows 11, the client on the same machine, `127.0.0.1`), one version after
-the other, the containers of the three other versions stopped. `SELECT 1`,
-200 times; a result of 1,000,000 rows of 5 columns (`UInt64`, `Float64`,
-`String`, `DateTime`, `Nullable(UInt64)`), 50 MB of text, three times.
+Windows 11, the client on the same machine, `127.0.0.1`), the oldest and the
+most recent versions, one after the other, every other container stopped.
+`SELECT 1`, 200 times. A result of 1,000,000 rows of 5 columns (`UInt64`,
+`Float64`, `String`, `DateTime`, `Nullable(UInt64)`): one round to warm up,
+then seven, the order of the ways turning from one round to the next. Median,
+then the fastest and the slowest round:
 
-| Version | `SELECT 1`, HTTP (ms) | `SELECT 1`, native (ms) | HTTP, text (s) | HTTP, `RowBinary` (s) | Native (s) |
-|---|---|---|---|---|---|
-| 26.3.83.10 | 4.5 | 3.9 | 1.84, 1.88, 1.81 | 3.53, 2.59, 2.68 | 3.43, 2.76, 2.54 |
-| 26.12.4.14 | 4.3 | 5.6 | 2.26, 1.34, 1.61 | 3.06, 3.17, 2.50 | 2.22, 3.38, 3.96 |
+| | 25.3.14.14 | 26.12.4.14 |
+|---|---|---|
+| `SELECT 1`, HTTP | 3.4 ms | 2.7 ms |
+| `SELECT 1`, native | 2.8 ms | 2.2 ms |
+| Text, transfer alone (56 MB) | 0.56 s (0.36 to 0.92) | 0.76 s (0.45 to 1.16) |
+| Text, decoded | 1.68 s (0.98 to 1.73) | 1.62 s (1.35 to 1.93) |
+| `RowBinary`, transfer alone (33 MB) | 0.48 s (0.28 to 0.52) | 0.52 s (0.44 to 0.60) |
+| `RowBinary`, decoded | 2.72 s (2.47 to 3.04) | 2.92 s (2.46 to 3.52) |
+| Native, decoded | 2.86 s (1.85 to 3.56) | 2.85 s (1.63 to 4.28) |
 
 ### 22.3 Reading
 
-- A small statement costs the same both ways.
-- The text over HTTP reads the large result first in five rounds of six, the
-  native protocol in one. The spread between the rounds (1.3 to 2.3 s, 2.2 to
-  4.0 s) forbids a finer reading.
-- Prisme shows text: the binary formats move the writing of each type from
-  the server to Prisme, without a gain measured here.
+- A small statement costs about the same both ways: 0.5 ms apart.
+- With these prototypes, the text is read about 1.7 times faster than either
+  binary form.
+- That gap comes from the client. `RowBinary` is 40% smaller and arrives a
+  little sooner; the time goes into writing its values as texts, which the
+  server has already done in the other format. A better decoder would narrow
+  the gap, and nothing here says that it could not close it.
+- `1 M` rows is far beyond a page of the grid: the default limit makes the
+  difference invisible in ordinary use.
 
-### 22.4 Decision
+### 22.4 What the times do not tell
 
-Proposed: HTTP and the text format. The code to maintain decides more than
-the times: the native protocol asks for a decoder and a writer of each type,
-wrappers included, and its names of types change with the versions
-(`docs/SQL-COMPARISON.md`, section 9, "Protocols").
+Measured by the other parts of `bench/clickhouse`
+(`docs/SQL-COMPARISON.md`, section 9):
+
+| Subject | HTTP, text | Native TCP |
+|---|---|---|
+| Text of the values | written by ClickHouse, the same from 25.8 to 26.12; on 25.3, `JSON` differs | written by Prisme, type by type |
+| New type of the server | shown at once, as its text | refused until Prisme decodes it: `DateTime('UTC')` of 26.12 stopped the prototype |
+| Session | `session_id`, to keep alive | the connection |
+| Cancellation | `KILL QUERY` by a second request, within 40 ms | a packet, about 100 ms |
+| Error after the first rows | at the end of the body, to recognize | a packet of its own |
+| Progress | `system.processes` by a second request | packets |
+| Crates | `reqwest`, already in Prisme | a client to write and maintain |
+
+### 22.5 Decision
+
+**HTTP and the text format** (2026-12-22). The reason is the code to
+maintain: Prisme shows texts, ClickHouse writes them, and a type unknown to
+Prisme still shows. The native protocol is cleaner for the session, the errors
+and the progress, but asks for a decoder and a writer of each type, wrappers
+included, that follow each version of the server. The times only confirm that
+the choice costs nothing.
+
+To reconsider if reading large results becomes the bottleneck: `RowBinary`
+over HTTP changes the format alone, and keeps the rest of the connector.
