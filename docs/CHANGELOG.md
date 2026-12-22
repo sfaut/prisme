@@ -2,6 +2,29 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.21.0 (2026-12-22)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.21.0. Prisme now updates itself from its interface: it tells you when a newer version is published, downloads it, installs it and restarts, and goes back to the previous one if the new one does not start. The interface also speaks five languages, French, English, Spanish, German and Italian, and result tabs can be refreshed again for the queries that only read.
+
+### ✨ New features
+
+- Updates: Prisme looks for a newer version on GitHub when it starts, then once a day, and shows a pill in the top bar. The pill opens the notes of the release, its size and the breaking changes of the versions skipped; **Download** then **Install and restart** update Prisme, which waits for the running statements, transactions and exports, unless told to install anyway. The download is checked against the `SHA256SUMS` of the release, the database and the previous executable are kept, and the previous version comes back by itself if the new one does not start. In a container, or in a folder Prisme cannot write, it only warns.
+- Update settings: the preferences have a section **Updates** (warn only, download and offer, or install by itself when nothing runs; ignored versions; back to the previous version) and a section **Versions** (installed version and platform, history of the versions on a timeline). `--no-update-check` turns the search off for a launch.
+- Languages: the interface is available in French, English, Spanish, German and Italian, messages of the server, phrases of the SQL editor, numbers, dates and units included. It follows the language of the browser, else English, or the one chosen in the preferences under **Language**.
+- Result tabs: the refresh comes back for a query that only reads and gives one result; the current result stays until the new one arrives, and stays if the query fails. For any other query, the button is disabled and its tooltip says why.
+
+### ⚙️ Internal improvements
+
+- Releases: each release now carries the digests of its executables, in `SHA256SUMS`.
+- Dependencies: for the translation, `vue-i18n` 11.5.3 added, with `@intlify/unplugin-vue-i18n` 11.2.10, `@intlify/eslint-plugin-vue-i18n` 4.5.1 and `yaml` 2.9.1 for the build, the lint and the tests; for the update, `markdown` 1.0.0 added to render the release notes, and `reqwest` and `sha2` become direct dependencies of the server; `tokio` 1.54.2 → 1.55.0, `@codemirror/view` 6.44.3 → 6.44.4, `@lucide/vue` 1.94.0 → 1.95.0, `vite` 8.4.4 → 8.4.5, `vue-tsc` 3.4.3 → 3.4.4, `oxlint` and `eslint-plugin-oxlint` 1.98.0 → 1.99.0, `eslint-plugin-vue` 10.13.0 → 10.14.0.
+- Rust 1.99.1 → 1.100.1.
+
+### 📝 Documentation
+
+- The user guide describes the updates and the translation of Prisme, with a call for contributions; `docs/TRANSLATING.md` explains how to correct or add a language. Ideas for installing Prisme and running it as a service are recorded in `docs/IDEAS-INSTALL.md`.
+
 ## v0.20.0 (2026-12-18)
 
 ### 🚀 Launch
