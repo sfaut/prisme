@@ -42,13 +42,15 @@ export type ServerRules = {
    */
   url_schemes: Array<string>;
   /**
-   * Parameter of its connection URLs that gives the TLS mode (`sslmode`
-   * of libpq, `ssl-mode` of MySQL), its case ignored.
+   * Names of the parameter of its connection URLs that gives the TLS mode
+   * (`sslmode` of libpq, `ssl-mode` of MySQL, `secure` or `s` of
+   * ClickHouse), their case ignored.
    */
-  url_tls_parameter: string;
+  url_tls_parameters: Array<string>;
   /**
-   * Values of that parameter, its case ignored, with their mode; another
-   * one is reported as a parameter not held.
+   * Values of that parameter, its case ignored, with their mode, an empty
+   * one for a parameter written alone (`?secure`); another one is
+   * reported as a parameter not held.
    */
   url_tls_values: Array<UrlTlsValue>;
 };

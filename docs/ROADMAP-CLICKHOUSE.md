@@ -93,6 +93,8 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
     The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38), where a driver of Prisme's own is under consideration for later. The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
 31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
 32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate for `localhost` made on their first start: no key goes into the repository.
+33. **Settings of a connection** (2026-12-23, measured in `docs/SQL-COMPARISON.md`, section 9, "Connections: TLS and accounts"):
+    - the URL `clickhouse://` reads TLS from `secure` or `s`, written alone as `clickhouse-client` does, or with a value (`true`, `1`, `false`, `0`) as other clients do; TLS then checks the certificate, as they do. Without a port, that of HTTP goes with the mode: 8123 or 8443. A port written is kept: that of the native protocol (9000) is refused by the server, whose message names the port to use.
 
 ## 0. Measures
 

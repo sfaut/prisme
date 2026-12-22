@@ -136,6 +136,11 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
                     .iter()
                     .map(|scheme| format!("`{scheme}://`"))
                     .collect();
+                let tls_parameters: Vec<String> = rules
+                    .url_tls_parameters
+                    .iter()
+                    .map(|parameter| format!("`{parameter}`"))
+                    .collect();
                 let names = rules
                     .name_max_bytes
                     .map(|bytes| format!(", names of {bytes} bytes"))
@@ -145,10 +150,10 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
                     .map(|port| format!(" ({port} for TLS)"))
                     .unwrap_or_default();
                 format!(
-                    "port {}{tls_port}{names}, {}, TLS by `{}`",
+                    "port {}{tls_port}{names}, {}, TLS by {}",
                     rules.default_port,
                     schemes.join(" "),
-                    rules.url_tls_parameter
+                    tls_parameters.join(" ")
                 )
             },
         )

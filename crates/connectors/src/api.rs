@@ -423,11 +423,13 @@ pub struct ServerRules {
     /// Schemes of its connection URLs, in lower case
     /// (`crate::connection_url`).
     pub url_schemes: Vec<String>,
-    /// Parameter of its connection URLs that gives the TLS mode (`sslmode`
-    /// of libpq, `ssl-mode` of MySQL), its case ignored.
-    pub url_tls_parameter: String,
-    /// Values of that parameter, its case ignored, with their mode; another
-    /// one is reported as a parameter not held.
+    /// Names of the parameter of its connection URLs that gives the TLS mode
+    /// (`sslmode` of libpq, `ssl-mode` of MySQL, `secure` or `s` of
+    /// ClickHouse), their case ignored.
+    pub url_tls_parameters: Vec<String>,
+    /// Values of that parameter, its case ignored, with their mode, an empty
+    /// one for a parameter written alone (`?secure`); another one is
+    /// reported as a parameter not held.
     pub url_tls_values: Vec<UrlTlsValue>,
 }
 

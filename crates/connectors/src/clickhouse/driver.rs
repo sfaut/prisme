@@ -140,14 +140,16 @@ fn capabilities() -> Capabilities {
             default_tls_mode: TlsMode::Disable,
             name_max_bytes: None,
             url_schemes: vec!["clickhouse".to_string()],
-            url_tls_parameter: "secure".to_string(),
-            url_tls_values: ["true", "1", "false", "0"]
+            // `clickhouse-client` writes the parameter alone, other clients
+            // give it a value.
+            url_tls_parameters: vec!["secure".to_string(), "s".to_string()],
+            url_tls_values: ["", "true", "1", "false", "0"]
                 .into_iter()
                 .map(|value| UrlTlsValue {
                     value: value.to_string(),
                     mode: match value {
                         // The clients of ClickHouse check the certificate.
-                        "true" | "1" => TlsMode::VerifyFull,
+                        "" | "true" | "1" => TlsMode::VerifyFull,
                         _ => TlsMode::Disable,
                     },
                 })
