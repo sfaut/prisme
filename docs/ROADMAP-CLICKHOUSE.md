@@ -1,0 +1,111 @@
+# ClickHouse: progress
+
+Steps of the work on ClickHouse as a source, the fifth engine after MySQL / MariaDB, SQLite, DuckDB and PostgreSQL, and the third one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`clickhouse-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'clickhouse-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
+
+The target is the ClickHouse server (validated on 2026-12-22). chDB, ClickHouse embedded as a library, is left for later: `libchdb` has no build for Windows (<https://github.com/chdb-io/chdb-core/issues/378>, read on 2026-12-22).
+
+ClickHouse brings notions Prisme has not met yet: two protocols to choose from, HTTP, without a lasting connection, and native TCP, which keeps a state; no transaction offered, the first engine with `Capabilities::transactions` false; TLS on a port of its own (HTTP 8123 and 8443, native 9000 and 9440), so that a connection cannot prefer TLS and fall back in clear; `UPDATE` and `DELETE` as mutations, which may go on after their statement; types that wrap others (`Nullable`, `LowCardinality`, `Array`, `Tuple`, `Map`, `Variant`, `Dynamic`).
+
+ClickHouse supports its last three versions and its last two LTS versions (<https://github.com/ClickHouse/ClickHouse/blob/master/SECURITY.md>). On 2026-12-22: 26.12, 26.11, 26.10, 26.8 (LTS) and 26.3 (LTS).
+
+## Decisions
+
+Proposed on 2026-12-22. Each one is validated with the maintainer at the step that needs it, and dated then. "(measured)" marks those that the measures of step 0 settle or amend.
+
+Version, product and protocol:
+
+1. **Oldest supported version** (measured): 26.3, the oldest version its vendor still supports. 25.8 and 25.3 are measured, and kept if they only cost branches on the version in a few queries of the catalog (rule of `docs/DEVELOPER.md`, section "Adding an engine").
+2. **One flavor, `clickhouse`**: `Engine::Clickhouse`, `Flavor::Clickhouse`, `Dialect::Clickhouse`, family `server`. ClickHouse Cloud is a ClickHouse.
+3. **Protocol** (measured): two prototypes compared on the values, the time and the code to maintain.
+    - (a) **HTTP**, the favorite: the server writes the text of the values, and `reqwest` is there already; the session, the cancellation and the progress take requests of their own.
+    - (b) **Native TCP**: the connection carries the session, the progress, the errors and the cancellation, but Prisme decodes the binary form of each type.
+
+    The emulations of MySQL and PostgreSQL, gRPC and Arrow Flight are set aside: the server must enable them. The official crate `clickhouse` reads rows whose type is known at compile time, where Prisme discovers the columns of a result. Decisions 4 to 8 describe the way (a), and are written again if the way (b) wins.
+
+Session, over HTTP:
+
+4. **Format of the results** (measured): `TabSeparatedWithNamesAndTypes`, whose `\N` differs from any text and which keeps the bytes; compared with `RowBinaryWithNamesAndTypes`.
+5. **Session** (measured): one `session_id` per session of Prisme (temporary tables, `SET`), kept alive before it expires (60 s by default); an expired session is reported, never opened again silently. The current database goes by the parameter `database`.
+6. **Cancellation** (measured): one `query_id` per statement, `KILL QUERY` by a request beside it, as closing the HTTP connection does not stop the statement.
+7. **Error after the first rows** (measured): the status stays 200, and the block of the exception is recognized by the header `X-ClickHouse-Exception-Tag`. A result cut short is never given as complete.
+8. **Read-only** (measured): `readonly=2` on each statement. An account whose profile is `readonly=1` refuses any setting sent.
+9. **TLS**: `ServerRules` gains the modes an engine offers; ClickHouse offers `disable`, `require`, `verify-ca` and `verify-full`, and its default port follows the mode.
+
+Dialect and classification, without any new layer of protection:
+
+10. **Default limit**: `LIMIT N+1` goes before `SETTINGS` and `FORMAT`, and differs from `LIMIT BY`. A `FORMAT` clause written by the user is refused by a message that names it, as the grid reads a format of its own.
+11. **Classification**: `ALTER TABLE ... UPDATE` and `ALTER TABLE ... DELETE` under **UPDATE** and **DELETE**; `OPTIMIZE` and the `SYSTEM` statements that destroy nothing under **Maintenance**; `INSERT INTO FUNCTION` and `INTO OUTFILE` under the writing of files.
+
+Values, catalog and contracts:
+
+12. **Types**: `Nullable` and `LowCardinality` take the family of their inner type; `Array` goes to `List`, `Tuple` and `Nested` to `Struct`, `Map` to `Map`, `Variant` and `Dynamic` to `Variant`, `IPv4` and `IPv6` to `Network`. Integers up to 256 bits, in plain decimal.
+13. **Catalog**: databases, tables, views, materialized views, dictionaries (new `ObjectKind::Dictionary`), functions of the user, roles. Details of a table: engine, sorting key, primary key, partition, TTL, skipping indexes, projections.
+14. **Progress** (measured): `system.processes`, read through a request beside the statement.
+15. **Additions to the contracts**, neutral, and empty for the engines without them:
+    - `ColumnInfo`: `DEFAULT`, `MATERIALIZED` or `ALIAS` expression, codec, TTL; `IndexInfo`: granularity;
+    - `ExecutionProgress`: rows and bytes read, estimated total, memory;
+    - `StatementOutcome`: a mutation started and not finished, never told as done;
+    - to validate before step 1, as they add to the display: cost of the reading of a result (rows and bytes read), row of `WITH TOTALS` apart from the others.
+
+Out of scope, for `docs/QUESTIONS.md`: chDB, experimental transactions, translation between dialects (paused), administration of the clusters.
+
+## 0. Measures
+
+Validated on 2026-12-22. Through `bench/clickhouse/` and `bench/sql/cases.mjs`, on the containers `prisme-probe-clickhouse-<version>` of 25.3, 25.8, 26.3, 26.8 and 26.12, recorded in `docs/SQL-COMPARISON.md` with their date.
+
+- ⬜ Protocol of the connector: prototypes over HTTP and native TCP (decision 3)
+- ⬜ Text of every type; format of the results
+- ⬜ Session: temporary tables, settings, expiry, current database
+- ⬜ Errors: code, name, position; error after the first rows
+- ⬜ Cancellation
+- ⬜ Read-only, with an account in `readonly=1`
+- ⬜ Outcome of a write; mutations
+- ⬜ Progress
+- ⬜ TLS and authentication
+- ⬜ `ClickHouseDialect` of `sqlparser` 0.64 on a corpus of statements; keywords
+- ⬜ Catalog: differences between the versions
+- ⬜ `bench/sql/cases.mjs`: ClickHouse measured rather than quoted
+- ⬜ Oldest supported version decided (decision 1)
+
+## 1. Common contracts
+
+Nothing visible changes for the other engines; the contract suite stays green.
+
+- ⬜ TLS modes and port by mode in `ServerRules` (decision 9)
+- ⬜ Interface checked with `Capabilities::transactions` false
+- ⬜ Fields of the catalog (decision 13) and additions of decision 15
+
+## 2. ClickHouse dialect
+
+- ⬜ `Dialect::Clickhouse`, `DialectSpec`, `LexicalRules`
+- ⬜ Statements `sqlparser` does not read
+- ⬜ Default limit
+- ⬜ Classification and verbs, `write_kinds.yaml`
+- ⬜ `keywords/clickhouse.yaml`
+
+## 3. ClickHouse connector
+
+- ⬜ `src/clickhouse/`: client of the protocol chosen, `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`
+- ⬜ `compose.yaml`: `clickhouse-oldest`, `clickhouse-lts`, `clickhouse-latest`, demo database `servers/clickhouse.sql`, account `reader`; CI
+- ⬜ `Fixture` in the contract suite; `docs/CAPABILITIES.md` and `docs/TYPE-FAMILIES.md` generated again
+
+## 4. Server
+
+- ⬜ Migration of `engines` and `flavors`
+- ⬜ Validation of the settings; connection URL `clickhouse://`
+
+## 5. Interface
+
+Mockups of the structure first, validated before the code: form with TLS and port, details of a table, dictionaries.
+
+- ⬜ `FLAVORS`, badge, icons, form
+- ⬜ Navigator and details of a table
+- ⬜ CTE of a result
+- ⬜ Texts in the five languages
+- ⬜ ClickHouse ready in the choice of the type of a connection
+
+## 6. Documentation
+
+- ⬜ `docs/DEVELOPER.md` ("ClickHouse engine", development servers), `README.md`, `docs/ROADMAP-V1.md`, `docs/DEPENDENCIES.md`, `docs/QUESTIONS.md`
+
+ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.
