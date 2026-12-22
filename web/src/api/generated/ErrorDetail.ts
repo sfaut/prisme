@@ -5,6 +5,7 @@ import type { Field } from "./Field";
 import type { Flavor } from "./Flavor";
 import type { LocationError } from "./LocationError";
 import type { QualifiedKind } from "./QualifiedKind";
+import type { TlsMode } from "./TlsMode";
 import type { WriteKind } from "./WriteKind";
 
 /**
@@ -167,6 +168,17 @@ export type ErrorDetail =
      * Language refused.
      */
     value: string;
+  }
+  | {
+    "code": "tls_mode_not_offered";
+    /**
+     * Mode refused.
+     */
+    mode: TlsMode;
+    /**
+     * Key of the engine.
+     */
+    engine: string;
   }
   | {
     "code": "invalid_tls_authority";

@@ -80,7 +80,7 @@ pub fn read(text: &str) -> Result<ConnectionUrl, UrlError> {
     Ok(ConnectionUrl {
         engine,
         host: host.to_string(),
-        port: url.port().unwrap_or(rules.default_port),
+        port: url.port().unwrap_or_else(|| rules.port_of(tls_mode)),
         username: decoded(url.username()),
         password: SecretString::from(decoded(url.password().unwrap_or_default())),
         database_name: decoded(url.path().trim_start_matches('/')),
@@ -93,7 +93,7 @@ pub fn read(text: &str) -> Result<ConnectionUrl, UrlError> {
 /// (`ServerRules::url_tls_parameter`), and the names of the parameters the
 /// settings cannot hold.
 fn parameters(url: &Url, rules: &ServerRules) -> (TlsMode, Vec<String>) {
-    let mut tls_mode = TlsMode::default();
+    let mut tls_mode = rules.default_tls_mode;
     let mut ignored: Vec<String> = Vec::new();
     for (name, value) in url.query_pairs() {
         let mode = (name.eq_ignore_ascii_case(&rules.url_tls_parameter))
@@ -174,6 +174,15 @@ mod tests {
             read("postgres://h").unwrap_err(),
             UrlError::UnknownScheme("postgres".to_string())
         );
+    }
+
+    #[test]
+    fn gives_the_port_of_the_mode_when_tls_has_its_own() {
+        let mut rules = drivers::of(Engine::Mysql).capabilities().server.unwrap();
+        assert_eq!(rules.port_of(TlsMode::VerifyFull), 3306);
+        rules.tls_port = Some(8443);
+        assert_eq!(rules.port_of(TlsMode::Disable), 3306);
+        assert_eq!(rules.port_of(TlsMode::Require), 8443);
     }
 
     #[test]

@@ -121,6 +121,9 @@ pub(super) fn capabilities() -> Capabilities {
         // scheme too.
         server: Some(ServerRules {
             default_port: 3306,
+            tls_port: None,
+            tls_modes: TlsMode::ALL.to_vec(),
+            default_tls_mode: TlsMode::Prefer,
             name_max_bytes: None,
             url_schemes: vec!["mysql".to_string(), "mariadb".to_string()],
             url_tls_parameter: "ssl-mode".to_string(),

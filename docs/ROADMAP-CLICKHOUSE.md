@@ -83,7 +83,7 @@ Validated on 2026-12-22. Through `bench/clickhouse/` and `bench/sql/cases.mjs`, 
 
 Nothing visible changes for the other engines; the contract suite stays green.
 
-- ⬜ TLS modes and port by mode in `ServerRules` (decision 9)
+- ✅ TLS modes and port by mode in `ServerRules` (decision 9)
 - ⬜ Interface checked with `Capabilities::transactions` false
 - ⬜ Fields of the catalog (decision 13) and additions of decision 15
 

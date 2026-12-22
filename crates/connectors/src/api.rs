@@ -394,6 +394,16 @@ pub struct ServerRules {
     /// Port the engine listens on by default (3306, 5432), that of a new
     /// connection and of a connection URL without one.
     pub default_port: u16,
+    /// Port the engine listens on by default for TLS, when it is another one
+    /// than `default_port` (8443 for 8123, ClickHouse); `None` when both go
+    /// through the same port, the connection moving to TLS once open.
+    pub tls_port: Option<u16>,
+    /// TLS modes the engine offers, from the weakest to the strongest:
+    /// `Prefer` asks for a server that tells whether it has TLS on the port
+    /// of the connection.
+    pub tls_modes: Vec<TlsMode>,
+    /// TLS mode of a new connection, and of a connection URL without one.
+    pub default_tls_mode: TlsMode,
     /// Bytes at most of the name of a database and of an account, in UTF-8,
     /// when the server cuts a longer one without an error (PostgreSQL: 63,
     /// `NAMEDATALEN` - 1), so that a connection would reach another database
@@ -409,6 +419,17 @@ pub struct ServerRules {
     /// Values of that parameter, its case ignored, with their mode; another
     /// one is reported as a parameter not held.
     pub url_tls_values: Vec<UrlTlsValue>,
+}
+
+impl ServerRules {
+    /// Port the engine listens on by default for the connections of mode
+    /// `mode`.
+    pub fn port_of(&self, mode: TlsMode) -> u16 {
+        match (mode, self.tls_port) {
+            (TlsMode::Disable, _) | (_, None) => self.default_port,
+            (_, Some(port)) => port,
+        }
+    }
 }
 
 /// Value of the TLS parameter of a connection URL, with its mode.

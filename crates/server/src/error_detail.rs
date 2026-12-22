@@ -10,7 +10,7 @@
 
 use std::fmt;
 
-use prisme_connectors::api::ConnectorError;
+use prisme_connectors::api::{ConnectorError, TlsMode};
 use prisme_connectors::failure::{ConnectFailure, FailureCause};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::LocationError;
@@ -237,6 +237,14 @@ pub(crate) enum ErrorDetail {
     InvalidLanguage {
         /// Language refused.
         value: String,
+    },
+    /// A TLS mode that the engine does not offer (`ServerRules::tls_modes`).
+    #[error("tls_mode {}: not offered by {engine}", mode.key())]
+    TlsModeNotOffered {
+        /// Mode refused.
+        mode: TlsMode,
+        /// Key of the engine.
+        engine: String,
     },
     /// A certificate of authority that cannot be read.
     #[error("tls_authority: {reason}")]

@@ -454,6 +454,24 @@ fn refuses_a_certificate_of_authority_it_cannot_read() {
 }
 
 #[test]
+fn refuses_a_tls_mode_the_engine_does_not_offer() {
+    let mut connection = new_connection("prod");
+    let mut rules = drivers::of(Engine::Mysql).capabilities().server.unwrap();
+    rules.tls_modes = vec![TlsMode::Disable, TlsMode::Require];
+    let validated = server(&mut connection).validate(Engine::Mysql, &rules);
+    assert!(matches!(
+        validated,
+        Err(ConnectionsError::Invalid(ErrorDetail::TlsModeNotOffered {
+            mode: TlsMode::Prefer,
+            ..
+        }))
+    ));
+    server(&mut connection).tls_mode = TlsMode::Require;
+    let validated = server(&mut connection).validate(Engine::Mysql, &rules);
+    assert!(validated.is_ok());
+}
+
+#[test]
 fn refuses_names_the_server_would_cut() {
     let mut connection = new_connection("warehouse");
     connection.engine = Engine::Postgresql;

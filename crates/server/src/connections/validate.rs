@@ -65,7 +65,9 @@ impl NewConnection {
             }));
         }
         match &self.settings {
-            NewSettings::Server(server) => server.validate(&server_rules(self.engine)?)?,
+            NewSettings::Server(server) => {
+                server.validate(self.engine, &server_rules(self.engine)?)?
+            }
             NewSettings::Files(files) => {
                 files.databases(self.engine)?;
                 files.folders()?;
@@ -93,8 +95,13 @@ impl NewConnection {
 
 impl NewServerSettings {
     /// Checks the settings, with the same limits as `connection_servers`,
-    /// and the names with those of the server (`rules`).
-    fn validate(&self, rules: &ServerRules) -> Result<(), ConnectionsError> {
+    /// and the names and the TLS mode with those of the server of `engine`
+    /// (`rules`).
+    pub(super) fn validate(
+        &self,
+        engine: Engine,
+        rules: &ServerRules,
+    ) -> Result<(), ConnectionsError> {
         check_length(Field::Host, &self.host, 1, HOST_MAX_LENGTH)?;
         check_length(Field::Username, &self.username, 1, USERNAME_MAX_LENGTH)?;
         check_length(
@@ -112,6 +119,12 @@ impl NewServerSettings {
                 field: Field::Port,
                 min: 1,
                 max: u16::MAX.into(),
+            }));
+        }
+        if !rules.tls_modes.contains(&self.tls_mode) {
+            return Err(ConnectionsError::Invalid(ErrorDetail::TlsModeNotOffered {
+                mode: self.tls_mode,
+                engine: engine.key().to_string(),
             }));
         }
         check_length(

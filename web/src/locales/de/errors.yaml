@@ -113,6 +113,7 @@ describe:
   duplicate_alias: 'Das Schema „{alias}“ ist zweimal angegeben (Groß- und Kleinschreibung unberücksichtigt).'
   reserved_alias: 'Das Schema „{alias}“ ist von der Engine reserviert: einen anderen Namen wählen.'
   not_remote: 'Die Datenbank „{alias}“ ist nicht entfernt: Nur eine aus dem Web gelesene Datenbank lässt sich in eine Datei importieren.'
+  tls_mode_not_offered: '{engine} bietet diesen TLS-Modus nicht an: {mode}.'
   invalid_tls_authority: 'Die Zertifizierungsstelle ist nicht lesbar: Ein oder mehrere PEM-Zertifikate werden erwartet (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '„{value}“ ist kein Zeitzonenname (Europe/Paris, UTC …).'
   invalid_language: '„{value}“ ist kein Sprachcode (fr, en …).'

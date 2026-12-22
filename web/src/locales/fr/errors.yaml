@@ -113,6 +113,7 @@ describe:
   duplicate_alias: 'Le schéma « {alias} » est donné deux fois (sans tenir compte de la casse).'
   reserved_alias: 'Le schéma « {alias} » est réservé par le moteur : choisir un autre nom.'
   not_remote: 'La base « {alias} » n’est pas distante : seule une base lue sur le web s’importe dans un fichier.'
+  tls_mode_not_offered: '{engine} n’offre pas ce mode TLS : {mode}.'
   invalid_tls_authority: 'Le certificat d’autorité est illisible : un ou plusieurs certificats PEM sont attendus (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '« {value} » n’est pas un nom de fuseau horaire (Europe/Paris, UTC…).'
   invalid_language: '« {value} » n’est pas un code de langue (fr, en…).'

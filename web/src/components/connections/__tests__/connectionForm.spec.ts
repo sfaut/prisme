@@ -5,9 +5,11 @@ import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 
 import {
   attachedText,
+  changeTlsMode,
   connectedText,
   connectionOf,
   copyForm,
+  emptyForm,
   filesOf,
   formOf,
   isChanged,
@@ -232,5 +234,26 @@ describe('connectionForm', () => {
     expect(sinceText('2026-11-21T12:00:00.000Z', now)).toBe('hier')
     expect(connectedText(saved('2026-11-22T10:00:00.000Z'), now)).toBe('Connectée il y a 2 heures')
     expect(connectedText(saved(), now)).toBe('Jamais connectée')
+  })
+})
+
+describe('changeTlsMode', () => {
+  const rules = { ...MYSQL_CAPABILITIES.server!, default_port: 8123, tls_port: 8443 }
+
+  it('moves the default port with the mode', () => {
+    const form = { ...emptyForm(), port: 8123, tls_mode: 'disable' as const }
+    changeTlsMode(form, 'verify_full', rules)
+    expect(form).toMatchObject({ port: 8443, tls_mode: 'verify_full' })
+    changeTlsMode(form, 'disable', rules)
+    expect(form).toMatchObject({ port: 8123, tls_mode: 'disable' })
+  })
+
+  it('keeps a port typed by the user, and that of an engine with one port', () => {
+    const typed = { ...emptyForm(), port: 9999, tls_mode: 'disable' as const }
+    changeTlsMode(typed, 'require', rules)
+    expect(typed.port).toBe(9999)
+    const single = { ...emptyForm(), port: 3306 }
+    changeTlsMode(single, 'require', MYSQL_CAPABILITIES.server)
+    expect(single.port).toBe(3306)
   })
 })
