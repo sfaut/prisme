@@ -134,7 +134,11 @@ fn progress_of([state, wait_kind, wait, phase, share]: Line) -> Option<Execution
             (Some(kind), Some(wait)) => Some(format!("{kind}: {wait}")),
             _ => None,
         });
-    (fraction.is_some() || stage.is_some()).then_some(ExecutionProgress { fraction, stage })
+    (fraction.is_some() || stage.is_some()).then(|| ExecutionProgress {
+        fraction,
+        stage,
+        ..ExecutionProgress::default()
+    })
 }
 
 #[cfg(test)]
@@ -160,6 +164,7 @@ mod tests {
             Some(ExecutionProgress {
                 fraction: Some(0.25),
                 stage: Some("building index: scanning table".to_string()),
+                ..ExecutionProgress::default()
             })
         );
         let sorting = line([
@@ -174,6 +179,7 @@ mod tests {
             Some(ExecutionProgress {
                 fraction: None,
                 stage: Some("building index: sorting live tuples".to_string()),
+                ..ExecutionProgress::default()
             })
         );
     }
@@ -186,6 +192,7 @@ mod tests {
             Some(ExecutionProgress {
                 fraction: None,
                 stage: Some("Lock: relation".to_string()),
+                ..ExecutionProgress::default()
             })
         );
         // Computing, without a wait nor a phase: nothing to tell.

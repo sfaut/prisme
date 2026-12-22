@@ -40,7 +40,7 @@ use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
-use crate::outcome::{Notice, StatementOutcome};
+use crate::outcome::{Notice, ReadCost, StatementOutcome};
 pub use crate::tls::{TlsMode, TlsSettings};
 
 /// Family of connector: one per native driver. An engine may serve several
@@ -889,7 +889,7 @@ pub trait Canceller: Send + Sync {
 /// How far the running statement of a session has gone, as its engine
 /// tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
 /// (section 3.19, and section 7 for DuckDB).
-#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export)]
 pub struct ExecutionProgress {
     /// Share done, from 0 to 1, when the engine estimates it: of the
@@ -899,6 +899,19 @@ pub struct ExecutionProgress {
     /// What the statement does, in the words of the engine (`copy to tmp
     /// table`), when it names its stages.
     pub stage: Option<String>,
+    /// What the engine has read so far, when it counts it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub read: Option<ReadCost>,
+    /// Rows the engine expects to read in all, when it estimates them.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub expected_rows: Option<u64>,
+    /// Memory the statement holds on the server, in bytes, when the engine
+    /// tells it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub memory: Option<u64>,
 }
 
 /// Reads how far the running statement of a session has gone, from another

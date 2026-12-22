@@ -51,6 +51,7 @@ pub(super) fn outcome(
         inserted_id: None,
         warnings: Some(notices.len() as u64),
         notices,
+        ..StatementOutcome::default()
     }
 }
 

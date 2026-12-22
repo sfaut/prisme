@@ -81,6 +81,7 @@ pub(super) fn outcome(verb: StatementVerb, packet: &OkPacket) -> StatementOutcom
             .map(|id| id.to_string()),
         warnings: Some(u64::from(packet.warnings)),
         notices: Vec::new(),
+        ..StatementOutcome::default()
     }
 }
 

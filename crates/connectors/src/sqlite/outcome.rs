@@ -80,5 +80,6 @@ pub(super) fn outcome(verb: StatementVerb, ending: Ending) -> StatementOutcome {
         inserted_id: ending.inserted_rowid.map(|rowid| rowid.to_string()),
         warnings: None,
         notices: Vec::new(),
+        ..StatementOutcome::default()
     }
 }
