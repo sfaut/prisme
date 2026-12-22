@@ -789,6 +789,7 @@ const FOLDER_OF: Record<ObjectKind, Folder | null> = {
   text_search_parser: null,
   text_search_template: null,
   conversion: null,
+  dictionary: null,
 }
 
 /**

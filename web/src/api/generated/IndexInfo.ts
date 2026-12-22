@@ -50,4 +50,9 @@ export type IndexInfo = {
    * (`WITHOUT OVERLAPS`), the other columns being equal?
    */
   without_overlaps?: boolean;
+  /**
+   * Blocks of rows summed up by one entry of the index, for an index that
+   * skips blocks instead of finding rows (`GRANULARITY`).
+   */
+  granularity?: number;
 };

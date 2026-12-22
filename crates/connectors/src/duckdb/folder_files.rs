@@ -102,9 +102,7 @@ impl BlockingFiles for DuckdbConnection {
                 name: text(row, 0),
                 column_type: text(row, 1),
                 nullable: text(row, 2) != "NO",
-                key: String::new(),
-                auto_increment: false,
-                comment: String::new(),
+                ..ColumnInfo::default()
             })
             .collect())
     }

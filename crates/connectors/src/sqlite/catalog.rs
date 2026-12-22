@@ -334,6 +334,7 @@ fn assemble(
                 auto_increment: alias,
                 column_type: column.declared,
                 name: column.name,
+                ..ColumnInfo::default()
             },
         );
     }

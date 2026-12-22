@@ -274,6 +274,7 @@ fn assemble_details(
                 // EXTRA can combine several mentions ("auto_increment", "on update...").
                 auto_increment: extra.to_lowercase().contains("auto_increment"),
                 comment,
+                ..ColumnInfo::default()
             },
         );
     }
