@@ -1436,6 +1436,24 @@ In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, th
 
 `Variant` is not measured: the expression of the measure (`CAST(42, 'Variant(String, UInt64)')`) is refused, 42 being a `UInt8`.
 
+### Impossible dates
+
+Measured on 25.3.14.14 and 26.12.4.14:
+
+| Text | `toDate`, `CAST(... AS Date)` | `toDateTime`, `toDateTime64` with `10:00:00` |
+|---|---|---|
+| `2026-02-30` | `2026-03-02` | `2026-03-02 10:00:00` on 25.3; error 41 on 26.12 |
+| `2026-04-31` | `2026-05-01` | not measured |
+| `2026-02-32`, `2026-13-01`, `2026-00-10` | `1970-01-01` | not measured |
+
+`toDate32` and `makeDate(2026, 2, 30)` carry the day over too, and so do `toDateOrNull` and `accurateCastOrNull`, which do not give NULL. `parseDateTime(text, '%Y-%m-%d')` and `parseDateTimeBestEffort(text)` refuse the date (41): they are the strict forms.
+
+Its maintainers hold it for expected, not for a bug: "We explicitly allow implementation defined behaviour on incorrect data for performance reasons" ([issue 2420](https://github.com/ClickHouse/ClickHouse/issues/2420)); the same report was closed as invalid ([issue 36703](https://github.com/ClickHouse/ClickHouse/issues/36703)). The one on `toDateOrNull` is open, without an answer of theirs ([issue 53140](https://github.com/ClickHouse/ClickHouse/issues/53140)). Read on 2026-12-22.
+
+### `WITH TOTALS` and `extremes`
+
+`GROUP BY ... WITH TOTALS` adds one row after the others, separated by an empty line in `TabSeparated`: the aggregates over every group, and the default value of the type for the keys (an empty text, 0), not NULL. `LIMIT` does not change it: it still counts the groups left out. `HAVING` does: the groups it removes are not counted (`totals_mode` by default). The setting `extremes=1` adds the minimum and the maximum of each column the same way. The same on both versions.
+
 ### Sessions
 
 - `session_id` keeps `USE`, `SET` and the temporary tables from one request to the next. The parameter `database` applies to its request alone.
