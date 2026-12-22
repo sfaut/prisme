@@ -13,7 +13,7 @@ const DEMO: [&str; 9] = [
     "DROP DATABASE IF EXISTS measures_catalog",
     "CREATE DATABASE measures_catalog COMMENT 'demo'",
     "CREATE TABLE measures_catalog.t (a UInt64 COMMENT 'key', b LowCardinality(Nullable(String)) DEFAULT 'x' CODEC(ZSTD(3)), \
-     d DateTime TTL d + INTERVAL 1 DAY, m UInt64 MATERIALIZED a + 1, l UInt64 ALIAS a + 2, \
+     d DateTime, e String TTL d + INTERVAL 1 DAY, m UInt64 MATERIALIZED a + 1, l UInt64 ALIAS a + 2, \
      INDEX i b TYPE set(10) GRANULARITY 4, PROJECTION p (SELECT d ORDER BY d), CONSTRAINT c CHECK a > 0) \
      ENGINE = MergeTree PARTITION BY toYYYYMM(d) PRIMARY KEY a ORDER BY (a, d) TTL d + INTERVAL 1 MONTH COMMENT 'table'",
     "INSERT INTO measures_catalog.t (a, b, d) SELECT number + 1, 'x', now() FROM numbers(100)",
