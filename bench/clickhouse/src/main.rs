@@ -26,7 +26,7 @@ const SERVERS: [(&str, u16); 5] = [
 ];
 
 /// Names of the measures.
-const MEASURES: [&str; 11] = [
+const MEASURES: [&str; 12] = [
     "protocols",
     "identity",
     "values",
@@ -38,6 +38,7 @@ const MEASURES: [&str; 11] = [
     "progress",
     "corpus",
     "catalog",
+    "connections",
 ];
 
 /// Format of the results asked to the server.
@@ -434,7 +435,7 @@ async fn writes(http: &Http) {
         &[],
     )
     .await;
-    let pending = "SELECT mutation_id, command, is_done, parts_to_do, latest_fail_reason FROM system.mutations WHERE table = 'w' ORDER BY create_time DESC LIMIT 1";
+    let pending = "SELECT mutation_id, command, is_done, parts_to_do, latest_fail_reason FROM system.mutations WHERE table = 'w' ORDER BY toUInt32OrZero(extract(mutation_id, '[0-9]+')) DESC LIMIT 1";
     show("mutation just started", &http.run(pending, &[]).await, &[]);
     let failing = "ALTER TABLE default.w UPDATE b = toString(toUInt8(concat('x', b))) WHERE 1";
     show(
@@ -510,6 +511,151 @@ async fn read_tsv(http: &Http, sql: &str, compressed: bool) -> (usize, usize) {
     (cells, bytes)
 }
 
+/// Cells of the large result of `protocols` in `RowBinary`, decoded with its
+/// types known beforehand: their number, and the bytes of their text.
+async fn read_row_binary(http: &Http, sql: &str) -> (usize, usize) {
+    let answer = http.run(sql, &[("default_format", "RowBinary")]).await;
+    let body = &answer.body;
+    let (mut at, mut cells, mut bytes) = (0, 0, 0);
+    let mut take = |text: String| {
+        cells += 1;
+        bytes += text.len();
+        std::hint::black_box(text);
+    };
+    let number = |at: usize| u64::from_le_bytes(body[at..at + 8].try_into().expect("8 bytes"));
+    while at < body.len() {
+        take(number(at).to_string());
+        take(f64::from_bits(number(at + 8)).to_string());
+        // The texts of this result are shorter than 128 bytes.
+        let length = usize::from(body[at + 16]);
+        at += 17;
+        take(String::from_utf8_lossy(&body[at..at + length]).into_owned());
+        at += length;
+        let seconds = u32::from_le_bytes(body[at..at + 4].try_into().expect("4 bytes"));
+        take(native::date_time(u64::from(seconds)));
+        at += 5;
+        if body[at - 1] == 0 {
+            take(number(at).to_string());
+            at += 8;
+        } else {
+            take(String::new());
+        }
+    }
+    (cells, bytes)
+}
+
+/// TLS, by mode, and the ways an account authenticates.
+async fn connections(http: &Http, port: u16) {
+    let authority = std::fs::read("target/clickhouse-measures/tls/ca.pem")
+        .expect("the authority of bench/clickhouse/servers.sh");
+    let authority = reqwest::Certificate::from_pem(&authority).expect("a certificate");
+    let clear = format!("http://127.0.0.1:{port}");
+    let secure = port + 20000;
+    let builder = reqwest::Client::builder;
+    let known = || builder().tls_certs_only([authority.clone()]);
+    let cases = [
+        ("known authorities", builder(), "localhost"),
+        (
+            "require",
+            builder().tls_danger_accept_invalid_certs(true),
+            "127.0.0.1",
+        ),
+        (
+            "verify-ca, other name",
+            known().tls_danger_accept_invalid_hostnames(true),
+            "127.0.0.1",
+        ),
+        ("verify-full", known(), "localhost"),
+        ("verify-full, other name", known(), "127.0.0.1"),
+    ];
+    for (label, builder, host) in cases {
+        let client = builder.build().expect("a client");
+        let answer = http
+            .through(client, &format!("https://{host}:{secure}"))
+            .run("SELECT 1", &[])
+            .await;
+        println!(
+            "- TLS, {label}: {} {} {}",
+            answer.status,
+            answer.text(80),
+            cause(&answer)
+        );
+    }
+    let client = reqwest::Client::new();
+    let answer = http
+        .through(client.clone(), &format!("http://127.0.0.1:{secure}"))
+        .run("SELECT 1", &[])
+        .await;
+    println!(
+        "- in clear on the port of TLS: {} {} {}",
+        answer.status,
+        answer.text(80),
+        cause(&answer)
+    );
+    let answer = http
+        .through(client.clone(), &format!("https://127.0.0.1:{port}"))
+        .run("SELECT 1", &[])
+        .await;
+    println!(
+        "- TLS on the port in clear: {} {} {}",
+        answer.status,
+        answer.text(80),
+        cause(&answer)
+    );
+    let answer = http
+        .through(client, &format!("http://127.0.0.1:{}", port + 10000))
+        .run("SELECT 1", &[])
+        .await;
+    println!(
+        "- HTTP on the native port: {} {} {}",
+        answer.status,
+        answer.text(160),
+        cause(&answer)
+    );
+
+    for (name, method) in [
+        ("sha256", "IDENTIFIED WITH sha256_password BY 'p'"),
+        ("double_sha1", "IDENTIFIED WITH double_sha1_password BY 'p'"),
+        ("bcrypt", "IDENTIFIED WITH bcrypt_password BY 'p'"),
+        ("scram", "IDENTIFIED WITH scram_sha256_password BY 'p'"),
+        ("nothing", "IDENTIFIED WITH no_password"),
+        ("host", "IDENTIFIED BY 'p' HOST IP '10.9.9.9'"),
+        ("expired", "IDENTIFIED BY 'p' VALID UNTIL '2020-01-01'"),
+    ] {
+        let account = format!("measures_{name}");
+        http.run(&format!("DROP USER IF EXISTS {account}"), &[])
+            .await;
+        show(
+            &format!("create {name}"),
+            &http
+                .run(&format!("CREATE USER {account} {method}"), &[])
+                .await,
+            &["exception-code"],
+        );
+        show(
+            &format!("account {name}"),
+            &Http::new(&clear, &account, "p")
+                .run("SELECT currentUser()", &[])
+                .await,
+            &["exception-code"],
+        );
+        http.run(&format!("DROP USER IF EXISTS {account}"), &[])
+            .await;
+    }
+    show(
+        "database unknown",
+        &http.run("SELECT 1", &[("database", "missing")]).await,
+        &["exception-code"],
+    );
+}
+
+/// Innermost causes of a failure of `reqwest`.
+fn cause(answer: &Answer) -> String {
+    let text = answer.broken.clone().unwrap_or_default();
+    let start = text.find("source:").unwrap_or(0);
+    text[start..].chars().take(330).collect()
+}
+
 /// The two protocols: times of a small statement and of a large result,
 /// types without a decoder, error and cancellation of the native one.
 async fn protocols(http: &Http, port: u16) {
@@ -540,6 +686,12 @@ async fn protocols(http: &Http, port: u16) {
         let (cells, bytes) = read_tsv(http, large, false).await;
         println!(
             "- 1 M rows, http, {round}: {:?} ({cells} cells, {bytes} bytes)",
+            start.elapsed()
+        );
+        let start = Instant::now();
+        let (cells, bytes) = read_row_binary(http, large).await;
+        println!(
+            "- 1 M rows, http RowBinary, {round}: {:?} ({cells} cells, {bytes} bytes)",
             start.elapsed()
         );
         let start = Instant::now();
@@ -644,6 +796,7 @@ async fn main() {
                 "read-only" => read_only(&http, &url).await,
                 "writes" => writes(&http).await,
                 "corpus" => dialect::corpus(&http).await,
+                "connections" => connections(&http, port).await,
                 "catalog" => catalog::catalog(&http).await,
                 _ => progress(&http).await,
             }

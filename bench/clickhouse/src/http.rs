@@ -53,6 +53,15 @@ impl Http {
         }
     }
 
+    /// The same account, through `client` and at `url`.
+    pub fn through(&self, client: Client, url: &str) -> Self {
+        Self {
+            client,
+            url: url.to_string(),
+            ..self.clone()
+        }
+    }
+
     /// Sends `sql` with the parameters `parameters`, and returns the answer
     /// once its headers are there.
     pub async fn send(

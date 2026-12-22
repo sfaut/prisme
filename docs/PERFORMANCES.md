@@ -2337,3 +2337,52 @@ a name) is counted, a text built piece by piece is not.
 `vue-i18n` is kept: 20 kB gzip for the library and about 8 kB gzip a language
 loaded on demand are small beside the 594 kB of the interface. The extraction
 of step 3 covers about 1,100 texts, cut by area as above.
+
+## 22. Protocol of the ClickHouse connector: text over HTTP
+
+Measure made on 2026-12-22 to choose the protocol of the ClickHouse
+connector (`docs/ROADMAP-CLICKHOUSE.md`, decisions 3 and 4), before it is
+written.
+
+### 22.1 Options
+
+- **HTTP, text**: `TabSeparatedWithNamesAndTypes` read by `reqwest` as it
+  arrives, each cell unescaped into a text.
+- **HTTP, `RowBinary`**: the body read whole, then decoded with its types
+  known beforehand, each value written as a text by Prisme.
+- **Native TCP**: a prototype of the protocol
+  (`bench/clickhouse/src/native.rs`), each value written as a text by Prisme.
+
+None compresses. The two binary prototypes are not optimized, and
+`RowBinary` is not read in a stream: their times are orders of magnitude, not
+limits.
+
+### 22.2 Measurement
+
+`cargo run --release --manifest-path bench/clickhouse/Cargo.toml --target-dir target/clickhouse-measures protocols <version>`,
+on the containers `prisme-probe-clickhouse-<version>` (Docker Desktop on
+Windows 11, the client on the same machine, `127.0.0.1`), one version after
+the other, the containers of the three other versions stopped. `SELECT 1`,
+200 times; a result of 1,000,000 rows of 5 columns (`UInt64`, `Float64`,
+`String`, `DateTime`, `Nullable(UInt64)`), 50 MB of text, three times.
+
+| Version | `SELECT 1`, HTTP (ms) | `SELECT 1`, native (ms) | HTTP, text (s) | HTTP, `RowBinary` (s) | Native (s) |
+|---|---|---|---|---|---|
+| 26.3.83.10 | 4.5 | 3.9 | 1.84, 1.88, 1.81 | 3.53, 2.59, 2.68 | 3.43, 2.76, 2.54 |
+| 26.12.4.14 | 4.3 | 5.6 | 2.26, 1.34, 1.61 | 3.06, 3.17, 2.50 | 2.22, 3.38, 3.96 |
+
+### 22.3 Reading
+
+- A small statement costs the same both ways.
+- The text over HTTP reads the large result first in five rounds of six, the
+  native protocol in one. The spread between the rounds (1.3 to 2.3 s, 2.2 to
+  4.0 s) forbids a finer reading.
+- Prisme shows text: the binary formats move the writing of each type from
+  the server to Prisme, without a gain measured here.
+
+### 22.4 Decision
+
+Proposed: HTTP and the text format. The code to maintain decides more than
+the times: the native protocol asks for a decoder and a writer of each type,
+wrappers included, and its names of types change with the versions
+(`docs/SQL-COMPARISON.md`, section 9, "Protocols").

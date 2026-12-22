@@ -1409,3 +1409,103 @@ A column whose values are all cast to one type keeps it, modifier included, on b
 - a number with a decimal point or an exponent is first a `numeric` (`1.5E0` is no `double precision`).
 
 The CTE therefore casts every value; a result of another engine casts its floats, temporals, JSON, bytes and bits to the type of their family (`double precision`, `date`, `timestamp`, `time`, `json`, `bytea`, `bit varying`), and writes its integers and decimals as numbers and its other values as strings.
+
+## 9. ClickHouse through Prisme
+
+Measured on 2026-12-22 by `bench/clickhouse` (`docs/DEVELOPER.md`, section "ClickHouse through Prisme"), on the containers of the version research `prisme-probe-clickhouse-<version>` of ClickHouse 25.3.14.14, 25.8.33.6, 26.3.83.10, 26.8.72.6 and 26.12.4.14 (images `clickhouse/clickhouse-server:<version>`), account `default`. One value means the same value on the five versions.
+
+### Text of the values
+
+In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, then the rows. Tabs, line breaks and backslashes are escaped by a backslash, in the types too (`DateTime(\'UTC\')`); NULL is `\N`, the text `\N` is `\\N`. The other bytes go as they are, those that are not UTF-8 included (`unhex('00ff80')` gives `\0` then the bytes `ff 80`).
+
+| Type | Text |
+|---|---|
+| `Bool` | `true` |
+| `UInt64`, `Int256`, `UInt256` | every digit |
+| `Float64`, `Float32` | shortest text: `1e300`, `1e-7`, `0.1`; `inf`, `-inf`, `nan` |
+| `Decimal(18, 4)` of 12.5 | `12.5`: the trailing zeros are left out (`output_format_decimal_trailing_zeros`) |
+| `FixedString(4)` of `ab` | `ab\0\0` |
+| `Date`, `Date32`, `DateTime`, `DateTime64(6)` | `2026-12-22`, `1900-01-01`, `2026-12-22 14:45:30`, `2026-12-22 14:45:30.123456`, in the zone of the type |
+| `IntervalDay` | `3` |
+| `UUID`, `IPv4`, `IPv6`, `Enum8` | `61f0c404-...`, `10.0.0.1`, `2001:db8::1`, the label |
+| `LowCardinality(T)`, `Nullable(T)` | the text of `T`; the type names the wrapper |
+| `Array`, `Tuple`, `Map`, `Nested` | `[1,NULL,3]`, `(1,'a',NULL)`, `{'k':1}`, `[(1,'a'),(2,'b')]`; the names of the fields of a tuple are in the type only |
+| `JSON` | `{"a":{"b":1},"c":[1,2]}`; on 25.3, the integers as texts (`"1"`) |
+| `Dynamic`, `Point` | `42`, `(1.5,2.5)` |
+| `AggregateFunction(sum, UInt8)` | the bytes of the state |
+
+`Variant` is not measured: the expression of the measure (`CAST(42, 'Variant(String, UInt64)')`) is refused, 42 being a `UInt8`.
+
+### Sessions
+
+- `session_id` keeps `USE`, `SET` and the temporary tables from one request to the next. The parameter `database` applies to its request alone.
+- A second request on a session whose statement runs is refused at once: 373 `SESSION_IS_LOCKED`.
+- With `session_check=1`, an expired session answers 372 `SESSION_NOT_FOUND`; without it, a new one is created silently. `session_timeout` goes up to 3600 s (`max_session_timeout`), beyond: 374.
+- Without a session, `CREATE TEMPORARY TABLE` succeeds, and its table is lost.
+
+### Errors
+
+The header `X-ClickHouse-Exception-Code` gives the code, the body `Code: 62. DB::Exception: <message>. (SYNTAX_ERROR) (version ...)`. A syntax error tells its position from 1 (`failed at position 15 (2) (line 2, col 8)`); the other errors tell none. A final `;` is accepted, a second statement is refused (62).
+
+An error after the first rows keeps the status 200 and no code in the headers. The body ends with `__exception__`, then the message, and the connection breaks, which `reqwest` reports (`UnexpectedEof`). From 26.3, the header `X-ClickHouse-Exception-Tag` gives a tag that frames the message; 25.3 and 25.8 send no tag.
+
+### Cancellation
+
+`KILL QUERY WHERE query_id = '...' ASYNC` stops the statement within 40 ms, which answers 394 `QUERY_WAS_CANCELLED`. When the client closes its connection, the statement goes on; `cancel_http_readonly_queries_on_client_close=1` stops it only together with `readonly=2`, on a `POST`.
+
+### Read-only
+
+| Statement under `readonly=2` | 25.3 to 26.8 | 26.12 |
+|---|---|---|
+| `INSERT`, `CREATE TABLE`, `SYSTEM FLUSH LOGS` | 164 `READONLY` | 164 |
+| `SET readonly = 0`, `SETTINGS readonly = 0` | 164 | 164 |
+| other settings, `CREATE TEMPORARY TABLE` | accepted | accepted |
+| `INSERT INTO FUNCTION file(...)` | **accepted, the file is written on the server** (file seen on the four) | 164 |
+| `KILL QUERY` | accepted | accepted; 785 `NOTHING_TO_KILL` when no statement matches |
+
+An account in `readonly=1` accepts `default_format`, `query_id`, `session_id`, `database` and `wait_end_of_query`; it refuses `readonly=2`, `max_threads` and `send_progress_in_http_headers` (164). `getSetting('readonly')` tells its mode.
+
+### Outcome of a write, mutations
+
+`X-ClickHouse-Summary`, with `wait_end_of_query=1`, gives `written_rows` for an `INSERT`. It gives 0 for `ALTER TABLE ... UPDATE`, `ALTER TABLE ... DELETE` and `DELETE`: the server tells no count.
+
+`ALTER TABLE ... UPDATE` answers 200 before its mutation runs (`mutations_sync` is 0). A mutation that fails afterwards answered 200 too: only `system.mutations` tells it (`is_done`, `latest_fail_reason`). `DELETE FROM` waits for its end (`lightweight_deletes_sync` is 2). `UPDATE ... SET` is a syntax error on 25.3; from 25.8, it asks for a table with `enable_block_number_column` (48).
+
+### Progress
+
+`system.processes` gives, by `query_id`, `elapsed`, `read_rows`, `read_bytes`, `total_rows_approx` and `memory_usage`. The headers `X-ClickHouse-Progress` give the same, only before the first rows.
+
+### Protocols
+
+Statement of 1 million rows of 5 columns, and its times: `docs/PERFORMANCES.md`, section 22. The native protocol cancels in about 100 ms on its own connection, and sends its errors as packets. It names a type differently from one version to another: `DateTime` on 26.3, `DateTime('UTC')` on 26.12 for the same expression, which stopped the prototype.
+
+### Connections: TLS and accounts
+
+TLS answers on its own port (8443), through `reqwest` and `rustls`:
+
+| Case | Answer |
+|---|---|
+| `require`, without checking | connected |
+| `verify-ca`, certificate of another name | connected |
+| `verify-full` | connected; `NotValidForNameContext` for another name |
+| certificate of an unknown authority | `UnknownIssuer` |
+| HTTP on the port of TLS | connection closed without an answer |
+| TLS on the port in clear | `InvalidContentType` |
+| HTTP on the native port | 400, `You must use port 8123 for HTTP` |
+
+The accounts with `sha256_password`, `double_sha1_password`, `bcrypt_password`, `scram_sha256_password` (a syntax error on 25.3) and `no_password` connect by the headers `X-ClickHouse-User` and `X-ClickHouse-Key`. A wrong password, a host refused and an expired account get the same answer: 403, 516 `AUTHENTICATION_FAILED`. An unknown database: 404, 81.
+
+### Dialect
+
+`bench/clickhouse corpus` reads 156 statements with the `ClickHouseDialect` of `sqlparser` 0.64.0, and with the parser of the server (`EXPLAIN AST`). Of the 155 that 26.3 reads, `sqlparser` misses 64:
+
+- queries: `LIMIT n BY` followed by `LIMIT`, `LIMIT ... WITH TIES`, `INTO OUTFILE`, `ASOF JOIN ... ON`, `GLOBAL ANY JOIN`, `USING id` without parentheses, `a ? b : c`, `* APPLY(f)`, `WITH 1 AS x`, `WITH (SELECT 1) AS x`;
+- `EXPLAIN AST` and the settings of `EXPLAIN`, `EXISTS`, `CHECK TABLE`, `KILL`, `SYSTEM`, `BACKUP`, `RESTORE`, `ATTACH`, `DETACH`, `EXCHANGE`, `UNDROP`, `MOVE`, `WATCH` (gone from 26.12);
+- `CREATE` of a dictionary, function, row policy, quota, settings profile and named collection, `CREATE DATABASE ... ENGINE`, `CREATE TABLE` with `CODEC` and `TTL` on a column, an index or a projection, `REFRESH` and `ENGINE` of a materialized view;
+- most operations of `ALTER TABLE` (`UPDATE`, `DELETE`, `COMMENT`, `MATERIALIZE`, partitions, `MODIFY TTL`, `MODIFY SETTING`), `DROP ... SYNC`, `INSERT ... SETTINGS`, `INSERT ... FROM INFILE`.
+
+`system.keywords` holds 580 keywords on 25.3, 589 on 25.8, 609 on 26.3, 658 on 26.8 and 675 on 26.12.
+
+### Catalog
+
+The queries of the navigator (`system.databases`, `tables`, `columns`, `data_skipping_indices`, `projections`, `dictionaries`, `functions`) run unchanged on the five versions and give the same answers, sizes aside. A materialized view without `TO` keeps its rows in a table `.inner_id.<uuid>`. The TTL of a column is only in `create_table_query`. `total_rows` gives the 100 rows of the demo table, NULL for a view and a dictionary.

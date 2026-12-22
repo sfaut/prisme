@@ -208,6 +208,8 @@ impl Native {
             }
             return Ok(cells);
         }
+        // The name of the zone comes with the type on some versions.
+        let kind = kind.split('(').next().unwrap_or(kind);
         let width = match kind {
             "UInt8" => 1,
             "Date" => 2,
@@ -229,11 +231,7 @@ impl Native {
             cells.push(Some(match kind {
                 "Float64" => f64::from_bits(number).to_string(),
                 "Date" => day(number as i64),
-                "DateTime" => {
-                    let (hours, minutes) = (number / 3600 % 24, number / 60 % 60);
-                    let date = day((number / 86400) as i64);
-                    format!("{date} {hours:02}:{minutes:02}:{:02}", number % 60)
-                }
+                "DateTime" => date_time(number),
                 _ => number.to_string(),
             }));
         }
@@ -271,6 +269,13 @@ impl Native {
 /// Failure of a packet the prototype does not read.
 fn unexpected(packet: u64) -> Error {
     Error::other(format!("unexpected packet {packet}"))
+}
+
+/// Date and time, in UTC, `seconds` after 1970-01-01.
+pub fn date_time(seconds: u64) -> String {
+    let date = day((seconds / 86400) as i64);
+    let (hours, minutes) = (seconds / 3600 % 24, seconds / 60 % 60);
+    format!("{date} {hours:02}:{minutes:02}:{:02}", seconds % 60)
 }
 
 /// Date of the day `days` after 1970-01-01.
