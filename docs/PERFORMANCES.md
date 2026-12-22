@@ -2416,3 +2416,20 @@ the choice costs nothing.
 
 To reconsider if reading large results becomes the bottleneck: `RowBinary`
 over HTTP changes the format alone, and keeps the rest of the connector.
+
+### 22.6 Compression
+
+Measure made on 2026-12-22: the same kind of result of 1,000,000 rows, asked
+with `enable_http_compression=1`, on the same machine. Size received, then
+time on 25.3.14.14 and on 26.12.4.14:
+
+| | Size | 25.3 | 26.12 |
+|---|---|---|---|
+| none | 34.7 MB | 0.21 s | 0.30 s |
+| gzip | 5.2 MB | 0.20 s | 0.13 s |
+| zstd | 1.7 MB | 0.12 s | 0.18 s |
+
+**No compression.** A page of the grid is small, an account in `readonly=1`
+refuses the setting, and the decoders would be two more crates. To
+reconsider for large exports from a distant server: the measure, on one
+machine, says nothing of a slow network.
