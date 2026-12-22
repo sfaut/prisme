@@ -3,16 +3,25 @@
 //! libpq, which MySQL's `--ssl-mode` shares), and the certificate of
 //! authority that checks the server (`TlsSettings::authority`). Every server
 //! engine reads the same settings, and their failures take the same forms
-//! (`ConnectFailure::TlsUnavailable`, `TlsCertificate`, `TlsRequired`).
+//! (`ConnectFailure::TlsUnavailable`, `TlsCertificate`, `TlsRequired`); the
+//! clients Prisme writes itself share their configuration of `rustls`
+//! (`client_config`), with its provider `aws-lc-rs`.
 //!
 //! The certificate of authority is kept as text (PEM), in the settings of the
 //! connection: a certificate is public, and the text follows the connection
 //! from one machine to another, where a path would not.
 
 use std::io;
+use std::sync::Arc;
 
-use rustls::pki_types::CertificateDer;
+use rustls::client::WebPkiServerVerifier;
+use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
+use rustls::crypto::CryptoProvider;
 use rustls::pki_types::pem::PemObject;
+use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
+use rustls::{
+    CertificateError, ClientConfig, DigitallySignedStruct, Error, RootCertStore, SignatureScheme,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -109,6 +118,127 @@ pub fn authority_certificates(
     Ok(certificates)
 }
 
+/// Configuration of `rustls` for the settings `tls`; `None` for
+/// `TlsMode::Disable`. The certificate of the server is checked against the
+/// certificates of authority of the settings, else against those of
+/// `webpki-roots` (as `mysql_async` does), its name or not, by the mode.
+///
+/// # Errors
+///
+/// Fails when the certificate of authority of the settings cannot be read.
+pub(crate) fn client_config(
+    tls: &TlsSettings,
+) -> Result<Option<Arc<ClientConfig>>, AuthorityError> {
+    if tls.mode == TlsMode::Disable {
+        return Ok(None);
+    }
+    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut roots = RootCertStore::empty();
+    if tls.authority.is_empty() {
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    } else {
+        for certificate in authority_certificates(&tls.authority)? {
+            roots
+                .add(certificate)
+                .map_err(|error| AuthorityError::Unreadable(error.to_string()))?;
+        }
+    }
+    let builder = ClientConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .expect("the provider of rustls knows its protocol versions");
+    let config = match tls.mode {
+        TlsMode::VerifyFull => builder.with_root_certificates(roots).with_no_client_auth(),
+        _ => {
+            let checked = (tls.mode == TlsMode::VerifyCa).then(|| {
+                WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
+                    .build()
+                    .expect("a store of roots builds a verifier")
+            });
+            builder
+                .dangerous()
+                .with_custom_certificate_verifier(Arc::new(Lenient { checked, provider }))
+                .with_no_client_auth()
+        }
+    };
+    Ok(Some(Arc::new(config)))
+}
+
+/// Verifier of the modes that do not check the name of the server:
+/// `prefer` and `require` (nothing checked but the signatures of the
+/// handshake), `verify-ca` (the chain checked, not the name).
+#[derive(Debug)]
+struct Lenient {
+    /// Verifier of the chain, for `verify-ca`.
+    checked: Option<Arc<WebPkiServerVerifier>>,
+    /// Provider whose algorithms check the signatures.
+    provider: Arc<CryptoProvider>,
+}
+
+impl ServerCertVerifier for Lenient {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, Error> {
+        let Some(checked) = &self.checked else {
+            return Ok(ServerCertVerified::assertion());
+        };
+        match checked.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
+        {
+            Err(Error::InvalidCertificate(
+                CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. },
+            )) => Ok(ServerCertVerified::assertion()),
+            other => other,
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        certificate: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        rustls::crypto::verify_tls12_signature(
+            message,
+            certificate,
+            signature,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        certificate: &CertificateDer<'_>,
+        signature: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, Error> {
+        rustls::crypto::verify_tls13_signature(
+            message,
+            certificate,
+            signature,
+            &self.provider.signature_verification_algorithms,
+        )
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.provider
+            .signature_verification_algorithms
+            .supported_schemes()
+    }
+}
+
+/// Does the error of the network `error` stop a TLS handshake because the
+/// server answers something else, on a port without TLS?
+pub(crate) fn not_tls(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .and_then(|inner| inner.downcast_ref::<rustls::Error>())
+        .is_some_and(|tls| matches!(tls, rustls::Error::InvalidMessage(_)))
+}
+
 /// Refusal of the certificate of the server that stopped a TLS handshake,
 /// when the error of the network `error` is one: the TLS library gives it
 /// to the stream of the connection, which returns it as an error of the
@@ -162,5 +292,28 @@ mod tests {
             authority_certificates(&broken),
             Err(AuthorityError::Unreadable(_))
         ));
+    }
+
+    #[test]
+    fn configures_each_mode() {
+        let settings = |mode, authority: &str| TlsSettings {
+            mode,
+            authority: authority.to_string(),
+        };
+        assert!(
+            client_config(&settings(TlsMode::Disable, ""))
+                .unwrap()
+                .is_none()
+        );
+        for mode in [
+            TlsMode::Prefer,
+            TlsMode::Require,
+            TlsMode::VerifyCa,
+            TlsMode::VerifyFull,
+        ] {
+            assert!(client_config(&settings(mode, "")).unwrap().is_some());
+            assert!(client_config(&settings(mode, AUTHORITY)).unwrap().is_some());
+        }
+        assert!(client_config(&settings(TlsMode::VerifyFull, "not a certificate")).is_err());
     }
 }

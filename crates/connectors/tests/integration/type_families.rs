@@ -7,7 +7,7 @@
 //!
 //! The types come from the engines themselves where they list them:
 //! `pg_type` for PostgreSQL, every extension of the image created first,
-//! `duckdb_types()` for DuckDB; from the reference of their data types for
+//! `duckdb_types()` for DuckDB, `system.data_type_families` for ClickHouse; from the reference of their data types for
 //! MySQL, MariaDB and SQLite, whose catalogs do not list them. Each one is
 //! read as the column of a query (`SELECT NULL::t`, `CAST(NULL AS t)`), or of
 //! an empty table of the type where no cast reaches it (MySQL, MariaDB,
@@ -349,6 +349,67 @@ async fn postgresql_inventory() -> Inventory {
     }
 }
 
+/// Types of ClickHouse that `system.data_type_families` names without what
+/// they need: a size, a time zone, the types inside.
+const CLICKHOUSE_NESTED_TYPES: &[&str] = &[
+    "AggregateFunction(sum, UInt8)",
+    "Array(Nullable(Int32))",
+    "DateTime64(3, 'UTC')",
+    "Decimal(18, 4)",
+    "Decimal128(4)",
+    "Decimal256(4)",
+    "Decimal32(4)",
+    "Decimal512(4)",
+    "Decimal64(4)",
+    "Enum('a' = 1)",
+    "Enum16('a' = 1)",
+    "Enum8('a' = 1)",
+    "FixedString(4)",
+    "LowCardinality(String)",
+    "Map(String, UInt8)",
+    "Nested(a UInt8)",
+    "Nullable(String)",
+    "QBit(Float32, 8)",
+    "SimpleAggregateFunction(sum, UInt64)",
+    "Tuple(a UInt8, b String)",
+    "Variant(String, UInt64)",
+];
+
+/// Inventory of ClickHouse, on each of its servers.
+async fn clickhouse_inventory() -> Inventory {
+    let mut servers = Vec::new();
+    let mut per_server: Vec<Vec<(String, Given)>> = Vec::new();
+    for server in test_servers::of(Flavor::Clickhouse) {
+        servers.push(server.name.to_string());
+        let mut session = open_server(&server, "").await;
+        let bare = |written: &str| {
+            let nested = |nested: &&&str| nested.starts_with(&format!("{written}("));
+            CLICKHOUSE_NESTED_TYPES.iter().find(nested).is_none()
+        };
+        let listed = "SELECT name FROM system.data_type_families WHERE alias_to = '' ORDER BY name";
+        let mut types = texts(session.as_mut(), listed).await;
+        types.retain(|written| bare(written) || written.starts_with("DateTime64"));
+        types.extend(CLICKHOUSE_NESTED_TYPES.iter().map(ToString::to_string));
+        let mut given = Vec::new();
+        for written in types {
+            let sql = format!(
+                "SELECT c FROM null('c {}') LIMIT 0",
+                written.replace('\'', "\\'")
+            );
+            let probe = column(session.as_mut(), &sql).await;
+            given.push((written, probe));
+        }
+        session.close().await;
+        per_server.push(given);
+    }
+    Inventory {
+        engine: "ClickHouse",
+        method: "`SELECT c FROM null('c t')`, for each type of `system.data_type_families` (aliases apart), those that take parameters or other types with an example of them",
+        servers,
+        types: merge(per_server),
+    }
+}
+
 /// Inventory of SQLite, embedded.
 async fn sqlite_inventory() -> Inventory {
     let folder = tempfile::tempdir().unwrap();
@@ -535,6 +596,7 @@ async fn writes_the_inventory_of_the_types() {
         mysql_inventory(Flavor::MySql, "MySQL").await,
         mysql_inventory(Flavor::MariaDb, "MariaDB").await,
         postgresql_inventory().await,
+        clickhouse_inventory().await,
         sqlite_inventory().await,
         duckdb_inventory().await,
     ];

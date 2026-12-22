@@ -40,7 +40,7 @@ use crate::api::{ServerSettings, TlsMode};
 use crate::failure::{EngineAnswer, FailureCause};
 use crate::outcome::{Notice, NoticeLevel};
 use crate::server::CLIENT_NAME;
-use crate::tls::AuthorityError;
+use crate::tls::{AuthorityError, client_config};
 
 /// SQLSTATE of a statement stopped by a cancel request.
 pub(crate) const QUERY_CANCELED: &str = "57014";
@@ -300,7 +300,7 @@ pub(crate) struct Wire {
 async fn open_stream(settings: &ServerSettings) -> Result<Stream, OpenError> {
     let mut tcp = TcpStream::connect((settings.host.as_str(), settings.port)).await?;
     tcp.set_nodelay(true)?;
-    let Some(config) = tls::config(&settings.tls).map_err(OpenError::Authority)? else {
+    let Some(config) = client_config(&settings.tls).map_err(OpenError::Authority)? else {
         return Ok(Stream::Plain(tcp));
     };
     let mut request = BytesMut::new();

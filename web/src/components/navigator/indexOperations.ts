@@ -75,12 +75,13 @@ export interface IndexTarget {
 /**
  * First versions that know the visibility of an index, then its renaming,
  * by flavor, by `ALTER TABLE`; `null` for a flavor that knows neither
- * there (PostgreSQL renames by `ALTER INDEX`, SQLite, DuckDB).
+ * there (PostgreSQL renames by `ALTER INDEX`, ClickHouse, SQLite, DuckDB).
  */
 const VISIBILITY_SINCE: Record<Flavor, Version | null> = {
   mysql: [8, 0, 0],
   mariadb: [10, 6, 0],
   postgresql: null,
+  clickhouse: null,
   sqlite: null,
   duckdb: null,
 }
@@ -88,6 +89,7 @@ const RENAME_SINCE: Record<Flavor, Version | null> = {
   mysql: [5, 7, 0],
   mariadb: [10, 5, 2],
   postgresql: null,
+  clickhouse: null,
   sqlite: null,
   duckdb: null,
 }
@@ -99,6 +101,7 @@ const VISIBILITY_KEYWORDS: Record<Flavor, [string, string] | null> = {
   mysql: ['VISIBLE', 'INVISIBLE'],
   mariadb: ['NOT IGNORED', 'IGNORED'],
   postgresql: null,
+  clickhouse: null,
   sqlite: null,
   duckdb: null,
 }
@@ -143,6 +146,7 @@ const STATEMENTS: Record<Flavor, (target: IndexTarget, server: IndexServer) => s
   mysql: alterTableOperations,
   mariadb: alterTableOperations,
   postgresql: postgresqlIndexOperations,
+  clickhouse: clickhouseIndexOperations,
   sqlite: createIndexOperations,
   duckdb: duckdbIndexOperations,
 }
@@ -292,4 +296,24 @@ function duckdbIndexOperations(target: IndexTarget, server: IndexServer): string
     statements.push(`DROP INDEX ${schema}.${quote(target.name)}`)
   }
   return statements
+}
+
+/**
+ * Operations of ClickHouse on a skipping index: creating one, computing it
+ * for the rows already there, then its removal. All go through `ALTER
+ * TABLE`; it has no unique index and renames none
+ * (https://clickhouse.com/docs/sql-reference/statements/alter/skipping-index).
+ *
+ * @param target Index the operations act on.
+ * @param server Server the operations are written for.
+ */
+function clickhouseIndexOperations(target: IndexTarget, server: IndexServer): string[] {
+  const quote = (name: string) => quoteIdentifier(name, server.ansiQuotes)
+  const alter = `ALTER TABLE ${qualified(target.namespace, quote)}.${quote(target.table)}`
+  const index = quote(target.name)
+  return [
+    `${alter} ADD INDEX new_index_name (column_name /* , ... */) TYPE minmax GRANULARITY 1`,
+    `${alter} MATERIALIZE INDEX ${index}`,
+    `${alter} DROP INDEX ${index}`,
+  ]
 }

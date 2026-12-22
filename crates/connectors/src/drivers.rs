@@ -3,13 +3,14 @@
 //! then only uses the contracts of `api`.
 
 use crate::api::{Driver, Engine};
-use crate::{duckdb, mysql, postgresql, sqlite};
+use crate::{clickhouse, duckdb, mysql, postgresql, sqlite};
 
 /// Driver of the engine `engine`.
 pub fn of(engine: Engine) -> &'static dyn Driver {
     match engine {
         Engine::Mysql => &mysql::DRIVER,
         Engine::Postgresql => &postgresql::DRIVER,
+        Engine::Clickhouse => &clickhouse::DRIVER,
         Engine::Sqlite => &sqlite::DRIVER,
         Engine::Duckdb => &duckdb::DRIVER,
     }

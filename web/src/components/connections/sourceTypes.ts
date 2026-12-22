@@ -263,11 +263,39 @@ export const DUCKDB: ReadySourceType = {
 }
 
 /**
+ * Kind of the ClickHouse connections: a server, reached over HTTP. Its
+ * engine serves it; the manager offers it once its form is drawn
+ * (`docs/ROADMAP-CLICKHOUSE.md`, step 5).
+ */
+export const CLICKHOUSE: ReadySourceType = {
+  key: 'clickhouse',
+  label: 'ClickHouse',
+  get description() {
+    return t('connections.source.clickhouse.description')
+  },
+  icon: ChartNoAxesColumn,
+  ready: false,
+  engine: 'clickhouse',
+  connection: {
+    get initDescription() {
+      return t('connections.source.init_session')
+    },
+    initPlaceholder: 'SET max_threads = 4;',
+    systemNamespaces: 'INFORMATION_SCHEMA, information_schema, system.',
+    statistics: null,
+    locationPlaceholder: null,
+    urlPlaceholder: null,
+    filesAccess: null,
+  },
+}
+
+/**
  * Kind of source of each engine: a new engine is forgotten nowhere.
  */
 export const ENGINE_TYPES: Record<Engine, ReadySourceType> = {
   mysql: MYSQL,
   postgresql: POSTGRESQL,
+  clickhouse: CLICKHOUSE,
   sqlite: SQLITE,
   duckdb: DUCKDB,
 }
@@ -285,19 +313,7 @@ export const SOURCE_FAMILIES: SourceFamily[] = [
       return t('connections.family.servers.heading')
     },
     ready: true,
-    types: [
-      MYSQL,
-      POSTGRESQL,
-      {
-        key: 'clickhouse',
-        label: 'ClickHouse',
-        get description() {
-          return t('connections.source.clickhouse.description')
-        },
-        icon: ChartNoAxesColumn,
-        ready: false,
-      },
-    ],
+    types: [MYSQL, POSTGRESQL, CLICKHOUSE],
   },
   {
     key: 'file',

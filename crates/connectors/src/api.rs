@@ -40,7 +40,7 @@ use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
-use crate::outcome::{Notice, ReadCost, StatementOutcome};
+use crate::outcome::{Notice, StatementOutcome};
 pub use crate::tls::{TlsMode, TlsSettings};
 
 /// Family of connector: one per native driver. An engine may serve several
@@ -54,6 +54,8 @@ pub enum Engine {
     /// PostgreSQL, through Prisme's client of its protocol
     /// (`postgres-protocol`).
     Postgresql,
+    /// ClickHouse, through its HTTP interface (`reqwest`).
+    Clickhouse,
     /// SQLite, embedded in Prisme, through `rusqlite`.
     Sqlite,
     /// DuckDB, embedded in Prisme with the feature `duckdb`, through `duckdb`.
@@ -63,7 +65,13 @@ pub enum Engine {
 impl Engine {
     /// Every engine, as the reference table `engines` of the internal
     /// database lists them.
-    pub const ALL: [Self; 4] = [Self::Mysql, Self::Postgresql, Self::Sqlite, Self::Duckdb];
+    pub const ALL: [Self; 5] = [
+        Self::Mysql,
+        Self::Postgresql,
+        Self::Clickhouse,
+        Self::Sqlite,
+        Self::Duckdb,
+    ];
 
     /// Key of the engine, as the internal database stores it
     /// (`connections.engine`).
@@ -71,6 +79,7 @@ impl Engine {
         match self {
             Self::Mysql => "mysql",
             Self::Postgresql => "postgresql",
+            Self::Clickhouse => "clickhouse",
             Self::Sqlite => "sqlite",
             Self::Duckdb => "duckdb",
         }
@@ -79,7 +88,7 @@ impl Engine {
     /// Family of the settings of its sources.
     pub fn family(self) -> Family {
         match self {
-            Self::Mysql | Self::Postgresql => Family::Server,
+            Self::Mysql | Self::Postgresql | Self::Clickhouse => Family::Server,
             Self::Sqlite | Self::Duckdb => Family::Files,
         }
     }
@@ -96,6 +105,7 @@ impl Engine {
         match self {
             Self::Mysql => Dialect::MySql,
             Self::Postgresql => Dialect::Postgresql,
+            Self::Clickhouse => Dialect::Clickhouse,
             Self::Sqlite => Dialect::Sqlite,
             Self::Duckdb => Dialect::Duckdb,
         }
@@ -899,14 +909,6 @@ pub struct ExecutionProgress {
     /// What the statement does, in the words of the engine (`copy to tmp
     /// table`), when it names its stages.
     pub stage: Option<String>,
-    /// What the engine has read so far, when it counts it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub read: Option<ReadCost>,
-    /// Rows the engine expects to read in all, when it estimates them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub expected_rows: Option<u64>,
     /// Memory the statement holds on the server, in bytes, when the engine
     /// tells it.
     #[serde(skip_serializing_if = "Option::is_none")]

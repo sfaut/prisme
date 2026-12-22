@@ -41,10 +41,16 @@ pub(super) trait Fixture {
     /// the catalog estimates its rows (`Capabilities::rows_estimate`).
     fn analyze_statement(&self) -> &'static str;
 
+    /// Statement that creates the table `t`, a number `id` and a text `label`
+    /// that accepts NULL.
+    fn table_statement(&self) -> &'static str {
+        "CREATE TABLE t (id INTEGER, label VARCHAR(20))"
+    }
+
     /// Statement of one row: the byte strings `00`, `01`, `07`, `FF` and
     /// `abc`, then the text `abc`, of a binary collation where the engine
-    /// has one.
-    fn bytes_statement(&self) -> &'static str;
+    /// has one; `None` for an engine without a type of bytes.
+    fn bytes_statement(&self) -> Option<&'static str>;
 
     /// Statements that create the table `b` whose column `v`, a bit field
     /// of 8 bits, holds 7; none for an engine without bit fields.
@@ -81,13 +87,8 @@ async fn run(session: &mut dyn Session, sql: &str, verb: StatementVerb) -> Optio
 }
 
 /// Creates the table `t` with two rows.
-async fn fill(session: &mut dyn Session) {
-    run(
-        session,
-        "CREATE TABLE t (id INTEGER, label VARCHAR(20))",
-        StatementVerb::Other,
-    )
-    .await;
+async fn fill(fixture: &impl Fixture, session: &mut dyn Session) {
+    run(session, fixture.table_statement(), StatementVerb::Other).await;
     let affected = run(
         session,
         "INSERT INTO t VALUES (1, 'clé €'), (2, NULL)",
@@ -139,7 +140,7 @@ pub(super) async fn streams_rows_and_reports_writes(fixture: &impl Fixture) {
     fixture
         .with_source("streams", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            fill(session.as_mut()).await;
+            fill(fixture, session.as_mut()).await;
             let mut stream = session
                 .execute("SELECT id, label FROM t ORDER BY id")
                 .await
@@ -177,16 +178,15 @@ pub(super) async fn writes_bytes_and_bits_alike(fixture: &impl Fixture) {
     fixture
         .with_source("bytes", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            let rows = rows_of(session.as_mut(), fixture.bytes_statement()).await;
-            assert_eq!(
-                rows,
-                [
-                    ["0x00", "0x01", "0x07", "0xFF", "0x616263", "abc"]
-                        .map(|text| Some(text.into()))
-                ],
-                "{}",
-                fixture.name()
-            );
+            if let Some(sql) = fixture.bytes_statement() {
+                assert_eq!(
+                    rows_of(session.as_mut(), sql).await,
+                    [["0x00", "0x01", "0x07", "0xFF", "0x616263", "abc"]
+                        .map(|text| Some(text.into()))],
+                    "{}",
+                    fixture.name()
+                );
+            }
             if !fixture.bits_table().is_empty() {
                 for sql in fixture.bits_table() {
                     rows_of(session.as_mut(), sql).await;
@@ -232,7 +232,7 @@ pub(super) async fn follows_the_transaction(fixture: &impl Fixture) {
                 return;
             }
             let mut session = open(&target, OpenOptions::default()).await;
-            fill(session.as_mut()).await;
+            fill(fixture, session.as_mut()).await;
             let state = async |session: &mut dyn Session, check| {
                 session.transaction_state(check).await.unwrap()
             };
@@ -405,7 +405,7 @@ pub(super) async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
     fixture
         .with_source("read_only", async |target, _| {
             let mut writer = open(&target, OpenOptions::default()).await;
-            fill(writer.as_mut()).await;
+            fill(fixture, writer.as_mut()).await;
             writer.close().await;
 
             let read_only = OpenOptions {
@@ -417,7 +417,7 @@ pub(super) async fn refuses_writes_when_read_only(fixture: &impl Fixture) {
                 rows_of(reader.as_mut(), "SELECT COUNT(*) FROM t").await,
                 [[Some("2".to_string())]]
             );
-            let refused = reader.execute("DELETE FROM t").await.is_err();
+            let refused = reader.execute("DELETE FROM t WHERE id > 0").await.is_err();
             assert!(refused, "{}: a write passes", fixture.name());
             reader.close().await;
         })
@@ -433,7 +433,7 @@ pub(super) async fn releases_the_source_when_closed(fixture: &impl Fixture) {
     fixture
         .with_source("released", async |target, _| {
             let mut writer = open(&target, OpenOptions::default()).await;
-            fill(writer.as_mut()).await;
+            fill(fixture, writer.as_mut()).await;
             writer.close().await;
             let read_only = OpenOptions {
                 read_only: true,
@@ -548,7 +548,7 @@ pub(super) async fn reads_the_catalog(fixture: &impl Fixture) {
     fixture
         .with_source("catalog", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            fill(session.as_mut()).await;
+            fill(fixture, session.as_mut()).await;
             let namespace = drivers::of(target.engine)
                 .namespace(&target)
                 .expect("the source opens on a namespace");
@@ -620,14 +620,19 @@ pub(super) async fn runs_parallel_sessions(fixture: &impl Fixture) {
             }
             let mut writer = open(&target, OpenOptions::default()).await;
             let mut reader = open(&target, OpenOptions::default()).await;
-            fill(writer.as_mut()).await;
+            fill(fixture, writer.as_mut()).await;
             assert_eq!(
                 rows_of(reader.as_mut(), "SELECT COUNT(*) FROM t").await,
                 [[Some("2".to_string())]],
                 "{}",
                 fixture.name()
             );
-            run(reader.as_mut(), "DELETE FROM t", StatementVerb::Delete).await;
+            run(
+                reader.as_mut(),
+                "DELETE FROM t WHERE id > 0",
+                StatementVerb::Delete,
+            )
+            .await;
             assert_eq!(
                 rows_of(writer.as_mut(), "SELECT COUNT(*) FROM t").await,
                 [[Some("0".to_string())]],
@@ -668,7 +673,7 @@ pub(super) async fn estimates_the_rows(fixture: &impl Fixture) {
     fixture
         .with_source("estimates", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            fill(session.as_mut()).await;
+            fill(fixture, session.as_mut()).await;
             rows_of(session.as_mut(), fixture.analyze_statement()).await;
             let declared = session.info().capabilities.rows_estimate;
             let namespace = drivers::of(target.engine)
@@ -695,7 +700,7 @@ pub(super) async fn lists_the_object_kinds(fixture: &impl Fixture) {
     fixture
         .with_source("kinds", async |target, _| {
             let mut session = open(&target, OpenOptions::default()).await;
-            fill(session.as_mut()).await;
+            fill(fixture, session.as_mut()).await;
             let kinds = session.info().capabilities.object_kinds.clone();
             if kinds.contains(&ObjectKind::View) {
                 run(

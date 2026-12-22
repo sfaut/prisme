@@ -1,0 +1,12 @@
+<!-- Settings of the ClickHouse development servers (compose.yaml): TLS on the
+     port 8443, with the certificate that certificate.sh makes. -->
+<clickhouse>
+    <https_port>8443</https_port>
+    <openSSL>
+        <server>
+            <certificateFile>/etc/prisme-tls/server.pem</certificateFile>
+            <privateKeyFile>/etc/prisme-tls/server.key</privateKeyFile>
+            <verificationMode>none</verificationMode>
+        </server>
+    </openSSL>
+</clickhouse>

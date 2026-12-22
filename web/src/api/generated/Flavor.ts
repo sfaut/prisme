@@ -3,4 +3,10 @@
 /**
  * Flavor of the server, detected on connection.
  */
-export type Flavor = "mysql" | "mariadb" | "postgresql" | "sqlite" | "duckdb";
+export type Flavor =
+  | "mysql"
+  | "mariadb"
+  | "postgresql"
+  | "clickhouse"
+  | "sqlite"
+  | "duckdb";

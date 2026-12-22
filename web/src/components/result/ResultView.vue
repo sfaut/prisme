@@ -370,6 +370,7 @@ const CTE_HINTS: Record<Flavor, () => Tooltip> = {
   }),
   mariadb: () => valuesHint('MariaDB'),
   postgresql: () => valuesHint('PostgreSQL'),
+  clickhouse: () => valuesHint('ClickHouse'),
   sqlite: () => valuesHint('SQLite'),
   duckdb: () => valuesHint('DuckDB'),
 }

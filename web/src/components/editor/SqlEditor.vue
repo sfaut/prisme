@@ -38,6 +38,7 @@ import {
   MySQL,
   PostgreSQL,
   SQLite,
+  StandardSQL,
   type SQLDialect,
   schemaCompletionSource,
 } from '@codemirror/lang-sql'
@@ -293,6 +294,7 @@ const FALLBACK_DIALECTS: Record<Flavor, SQLDialect> = {
   mysql: MySQL,
   mariadb: MariaSQL,
   postgresql: PostgreSQL,
+  clickhouse: StandardSQL,
   sqlite: SQLite,
   duckdb: PostgreSQL,
 }

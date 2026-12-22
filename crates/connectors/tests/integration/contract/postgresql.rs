@@ -71,8 +71,10 @@ impl Fixture for Postgresql {
 
     /// Byte strings written in hexadecimal (`\x...`), then a text of the
     /// binary collation `C`.
-    fn bytes_statement(&self) -> &'static str {
-        r#"SELECT '\x00'::bytea, '\x01'::bytea, '\x07'::bytea, '\xff'::bytea, 'abc'::bytea, 'abc' COLLATE "C""#
+    fn bytes_statement(&self) -> Option<&'static str> {
+        Some(
+            r#"SELECT '\x00'::bytea, '\x01'::bytea, '\x07'::bytea, '\xff'::bytea, 'abc'::bytea, 'abc' COLLATE "C""#,
+        )
     }
 
     fn bits_table(&self) -> &'static [&'static str] {

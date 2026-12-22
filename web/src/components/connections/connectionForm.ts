@@ -35,6 +35,7 @@ const t = i18n.global.t
 export const ENGINE_FAMILIES: Record<Engine, NewSettings['family']> = {
   mysql: 'server',
   postgresql: 'server',
+  clickhouse: 'server',
   sqlite: 'files',
   duckdb: 'files',
 }

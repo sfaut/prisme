@@ -1434,7 +1434,7 @@ In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, th
 | `Dynamic`, `Point` | `42`, `(1.5,2.5)` |
 | `AggregateFunction(sum, UInt8)` | the bytes of the state |
 
-`Variant` is not measured: the expression of the measure (`CAST(42, 'Variant(String, UInt64)')`) is refused, 42 being a `UInt8`.
+`Variant(String, UInt64)` holding 42 gives `42`; a bare `NULL` is a column `Nullable(Nothing)`; `Time64(3)` is known to 26.12 and not to 25.3 (measured on 25.3.14.14 and 26.12.4.14).
 
 ### Impossible dates
 
@@ -1454,22 +1454,28 @@ Its maintainers hold it for expected, not for a bug: "We explicitly allow implem
 
 `GROUP BY ... WITH TOTALS` adds one row after the others, separated by an empty line in `TabSeparated`: the aggregates over every group, and the default value of the type for the keys (an empty text, 0), not NULL. `LIMIT` does not change it: it still counts the groups left out. `HAVING` does: the groups it removes are not counted (`totals_mode` by default). The setting `extremes=1` adds the minimum and the maximum of each column the same way. The same on both versions.
 
+`WITH ROLLUP` gives ordinary rows, without an empty line, the key of a total being 0, not NULL. With `output_format_tsv_crlf_end_of_line=1`, each row ends with `\r\n`, and the line before the totals is a lone `\n`: it is then told from an empty text. A `\r` inside a value is escaped.
+
 ### Sessions
 
 - `session_id` keeps `USE`, `SET` and the temporary tables from one request to the next. The parameter `database` applies to its request alone.
 - A second request on a session whose statement runs is refused at once: 373 `SESSION_IS_LOCKED`.
 - With `session_check=1`, an expired session answers 372 `SESSION_NOT_FOUND`; without it, a new one is created silently. `session_timeout` goes up to 3600 s (`max_session_timeout`), beyond: 374.
 - Without a session, `CREATE TEMPORARY TABLE` succeeds, and its table is lost.
+- `close_session=1` ends the session after its request; the next one answers 372.
+- `SET readonly = 2` holds for the session: a write and `SET readonly = 0` answer 164, the other settings pass.
 
 ### Errors
 
-The header `X-ClickHouse-Exception-Code` gives the code, the body `Code: 62. DB::Exception: <message>. (SYNTAX_ERROR) (version ...)`. A syntax error tells its position from 1 (`failed at position 15 (2) (line 2, col 8)`); the other errors tell none. A final `;` is accepted, a second statement is refused (62).
+The header `X-ClickHouse-Exception-Code` gives the code, the body `Code: 62. DB::Exception: <message>. (SYNTAX_ERROR) (version ...)`. A syntax error tells its position from 1 (`failed at position 15 (2) (line 2, col 8)`), counted in bytes; the other errors tell none. A final `;` is accepted, a second statement is refused (62).
 
-An error after the first rows keeps the status 200 and no code in the headers. The body ends with `__exception__`, then the message, and the connection breaks, which `reqwest` reports (`UnexpectedEof`). From 26.3, the header `X-ClickHouse-Exception-Tag` gives a tag that frames the message; 25.3 and 25.8 send no tag.
+An error after the first rows keeps the status 200 and no code in the headers. The body ends with `__exception__`, then the message, and the connection breaks, which `reqwest` reports (`UnexpectedEof`). From 26.3, the header `X-ClickHouse-Exception-Tag` gives a tag that frames the message, after an empty line; 25.3 and 25.8 send no tag. The lines of the mark end with `\r\n`, whatever the line break of the rows. A statement that fails while its first rows are still in the memory of the server answers 500, its body holding those rows before the message.
 
 ### Cancellation
 
 `KILL QUERY WHERE query_id = '...' ASYNC` stops the statement within 40 ms, which answers 394 `QUERY_WAS_CANCELLED`. When the client closes its connection, the statement goes on; `cancel_http_readonly_queries_on_client_close=1` stops it only together with `readonly=2`, on a `POST`.
+
+`KILL QUERY` waits while the server is blocked writing rows that the client does not receive, up to 30 s: the client receives them while it asks. It needs the right to read `system.processes`, even for the own statement of an account (497). A statement that writes rows to a closed connection fails at once, and frees its session within 100 ms; one that writes nothing goes on (measured on 25.3.1.2703, 26.8.72.6 and 26.12.4.14).
 
 ### Read-only
 
@@ -1485,13 +1491,41 @@ An account in `readonly=1` accepts `default_format`, `query_id`, `session_id`, `
 
 ### Outcome of a write, mutations
 
-`X-ClickHouse-Summary`, with `wait_end_of_query=1`, gives `written_rows` for an `INSERT`. It gives 0 for `ALTER TABLE ... UPDATE`, `ALTER TABLE ... DELETE` and `DELETE`: the server tells no count.
+`X-ClickHouse-Summary` gives `written_rows` for an `INSERT`, with or without `wait_end_of_query=1`. When the table feeds a materialized view, 25.3 and 25.8 add the rows of the view (4 for 2 rows inserted); from 26.3, the count is that of the table. It gives 0 for `ALTER TABLE ... UPDATE`, `ALTER TABLE ... DELETE` and `DELETE`: the server tells no count.
 
 `ALTER TABLE ... UPDATE` answers 200 before its mutation runs (`mutations_sync` is 0). A mutation that fails afterwards answered 200 too: only `system.mutations` tells it (`is_done`, `latest_fail_reason`). `DELETE FROM` waits for its end (`lightweight_deletes_sync` is 2). `UPDATE ... SET` is a syntax error on 25.3; from 25.8, it asks for a table with `enable_block_number_column` (48).
+
+`ALTER TABLE ... UPDATE`, `DELETE`, `MATERIALIZE` and `APPLY DELETED MASK` answer before their end; `CLEAR COLUMN`, `CLEAR INDEX`, `CLEAR PROJECTION` and `MODIFY COLUMN` wait for it (`alter_sync` is 1), though `system.mutations` lists them too.
+
+For a `SELECT`, the header leaves with the first rows, often before the end of the reading (`read_rows` 130818 of `total_rows_to_read` 1000000): its counts are whole when `read_rows` reaches `total_rows_to_read`, and always with `wait_end_of_query=1`, which keeps the result on the server until its end.
 
 ### Progress
 
 `system.processes` gives, by `query_id`, `elapsed`, `read_rows`, `read_bytes`, `total_rows_approx` and `memory_usage`. The headers `X-ClickHouse-Progress` give the same, only before the first rows.
+
+### Rows read by a statement
+
+ClickHouse counts the rows it reads in every case. What varies is what it tells over HTTP: the header `X-ClickHouse-Summary` leaves once, when the server starts to send its answer, and holds the count of that moment. Measured on 2026-12-22 on 25.3.1.2703, 26.8.72.6 and 26.12.4.14, on a table `t (a UInt64, b String) ORDER BY a` of 3,000,000 rows, each statement 5 times, against the count of `system.query_log` once the statement has ended:
+
+| Statement | Rows really read | Header |
+|---|---|---|
+| `SELECT max(b)`, `GROUP BY` | 3,000,000 | exact: everything is read before the first row |
+| `ORDER BY b`, with or without `LIMIT 1001` | 3,000,000 (3,032,768 with the limit, from 26.8) | exact, for the same reason |
+| `WHERE a < 50000`, on the sorting key | 57,344 | exact: read before the answer leaves |
+| `LIMIT 1001` alone | 2,002 | exact, but the total expected says 1,001 |
+| a table of 8 rows | 8 | exact |
+| `SELECT *` | 3,000,000 | partial, 475,136 to 1,990,656 |
+| `WHERE sipHash64(b) % 2 = 0`, many rows | 3,000,000 | partial, 147,456 to 1,056,514 |
+| `UNION ALL` of two readings | 6,000,000 | partial, 1,701,396 to 3,724,503 |
+| `WHERE b = '77'`, one row | 3,000,000, or 8,192 on 26.8 and 26.12 from the second run | partial on 25.3 (1,588,740 to 2,311,745) and at the first run of the others, then exact |
+
+The size of the result does not tell the two cases apart: the last statement gives one row. Neither does the total expected (`total_rows_to_read`), which is sometimes 0 or absent beside a partial count (286,720 of 3,000,000).
+
+The other sources of the count:
+
+- `system.processes`: exact at the moment it is read, but the statement leaves it as it ends.
+- `wait_end_of_query=1`: exact in every case, the server keeping the whole result before it sends the first row.
+- `system.query_log`: exact in every case, once written: 0.9 to 7.2 s after the statement in 6 tries. An account needs a right on it (497 without it), `SYSTEM FLUSH LOGS`, which writes it at once, asks for another one (497) and is refused under `readonly=2` (164), and a server can run without this log.
 
 ### Protocols
 

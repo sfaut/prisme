@@ -20,7 +20,7 @@ mod alias;
 pub mod analysis;
 pub mod beautify;
 pub mod classify;
-mod clickhouse;
+pub mod clickhouse;
 pub mod duckdb;
 mod functions;
 pub mod keywords;

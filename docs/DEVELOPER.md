@@ -829,7 +829,7 @@ The C++ of DuckDB weighs on every build: what keeps it compiled once, measured i
 
 ## Development servers
 
-`compose.yaml` defines the database servers of development, in Docker: for MySQL and MariaDB, the oldest version Prisme supports (section 2.10 of [ROADMAP-V1.md](ROADMAP-V1.md)), the latest LTS and the latest version; for PostgreSQL, which has no LTS, the oldest version and the latest one. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
+`compose.yaml` defines the database servers of development, in Docker: for MySQL, MariaDB and ClickHouse, the oldest version Prisme supports (section 2.10 of [ROADMAP-V1.md](ROADMAP-V1.md)), the latest LTS and the latest version; for PostgreSQL, which has no LTS, the oldest version and the latest one. The tests on real servers and the CI connect to them; the screenshots of the design brief and the checks by hand use them too.
 
 | Service | Port | Version |
 |---|---|---|
@@ -841,6 +841,9 @@ The C++ of DuckDB weighs on every build: what keeps it compiled once, measured i
 | `mariadb-latest` | 3323 | the latest version |
 | `postgresql-oldest` | 5431 | 12.0, the oldest version Prisme supports |
 | `postgresql-latest` | 5433 | the latest version |
+| `clickhouse-oldest` | 8121, 8441 over TLS | 25.3.1.2703, the oldest version Prisme supports |
+| `clickhouse-lts` | 8122, 8442 over TLS | the latest LTS |
+| `clickhouse-latest` | 8124, 8444 over TLS | the latest version |
 
 Each container bears the name of its service, prefixed with `prisme-` (`prisme-mariadb-lts`). The exact versions are those of the images, in `compose.yaml`.
 
@@ -851,7 +854,7 @@ docker compose stop                              # stops them, their data kept
 docker compose ps                                # their state
 ```
 
-The servers only listen on `127.0.0.1`. Accounts: `root` (`postgres` for PostgreSQL) and `reader`, both without a password; `reader` reads every database and writes nothing. On the first start of a server, the scripts of `servers/` load its data: the databases `shop` and `crm` on MariaDB (`mariadb.sql`), `billing` on MySQL (`mysql.sql`), `warehouse` on PostgreSQL (`postgresql.sql`, its schemas `inventory` and `sales`, with the kinds of objects and the types the navigator and the grid show), and the `reader` account (`reader.sql`, `postgresql-reader.sql`). The PostgreSQL servers offer TLS with the certificate of their image, signed by no authority: `verify-ca` and `verify-full` refuse it. The tests create their own databases (`test_*`), then drop them.
+The servers only listen on `127.0.0.1`. Accounts: `root` (`postgres` for PostgreSQL, `default` for ClickHouse) and `reader`, both without a password; `reader` reads every database and writes nothing. On the first start of a server, the scripts of `servers/` load its data: the databases `shop` and `crm` on MariaDB (`mariadb.sql`), `billing` on MySQL (`mysql.sql`), `warehouse` on PostgreSQL (`postgresql.sql`, its schemas `inventory` and `sales`, with the kinds of objects and the types the navigator and the grid show), `analytics` on ClickHouse (`clickhouse/demo.sql`), and the `reader` account (`reader.sql`, `postgresql-reader.sql`, `clickhouse/users.xml`). The PostgreSQL servers offer TLS with the certificate of their image, signed by no authority: `verify-ca` and `verify-full` refuse it. Those of ClickHouse have a certificate for the name `localhost` alone, made before their first start by the service `clickhouse-certificate` (`servers/clickhouse/certificate.sh`) in `servers/tls/`, which Git ignores: `verify-ca` and `verify-full` accept it with the authority `servers/tls/authority.pem`, whose key is not kept. The tests create their own databases (`test_*`), then drop them.
 
 A container is named after its role: when a new LTS or a new version comes out, only its image changes in `compose.yaml`. The container keeps its name and its port, so the connections saved in Prisme keep working. It is created again, on an empty data folder, so that the scripts of `servers/` run on the new version. The same two commands reload a server after a change of these scripts:
 
@@ -1442,6 +1445,19 @@ What the interface knows of PostgreSQL (`web/src/api/flavors.ts`, `FLAVORS.postg
 - **Connections manager**: the form of the servers (`ConnectionFormServer.vue`), with the **URL de connexion** (`postgresql://`, its `sslmode`, decision 48) and TLS.
 - **Navigator**: databases then schemas, **Utiliser cette base** and **Utiliser ce schéma**, the folders of the server (roles, tablespaces) and of a database (extensions, event triggers) after their children.
 
+## ClickHouse engine
+
+ClickHouse is the third engine reached over the network, in the family `server`. Its connector is `crates/connectors/src/clickhouse/`, over its HTTP interface (`http.rs`, on `reqwest`); its dialect is the `Dialect::Clickhouse` of `crates/dialects`. Its behaviours are measured in `docs/SQL-COMPARISON.md`, section 9; the decisions are in `docs/ROADMAP-CLICKHOUSE.md`. The interface does not offer it yet (step 5).
+
+- **Version**: from 25.3 (decision 17), one flavor. No query of the connector depends on the version; only the count of an `INSERT` does (26.3).
+- **Session** (`link.rs`, `session.rs`): a `session_id` drawn at random, asked by every request with `session_check=1`, so that a lost session is told and never created again without its temporary tables. A request every quarter of its delay keeps it; `close_session=1` ends it. A session opens on its database, then runs its initialisation statements, its time zone (`session_timezone`) and `SET readonly = 2` when it is read-only. An account in `readonly=1` gets no setting.
+- **Rows** (`statement.rs`): `TabSeparatedWithNamesAndTypes`, read line by line as it arrives. The line `__exception__`, or the empty line before it, holds the lines that follow until the end of the body, which tells a failure from a row of that text. The totals and the extremes are ordinary rows.
+- **Values** (`values.rs`): the text of the server, its escapes undone; floating-point numbers in plain decimal, states of aggregates in hexadecimal, a `String` too when it is not UTF-8.
+- **Stop**: `KILL QUERY` by a request beside the session. A result left is received while its statement is stopped (decision 28).
+- **Outcome** (`outcome.rs`): the header `X-ClickHouse-Summary`; `prisme_dialects::clickhouse::mutation` tells the statements that go on after their answer. What a statement reads is not told (decision 30).
+- **Progress** (`progress.rs`): the share read, from `system.processes`, by the identifier of the statement; nothing for an account that may not read it.
+- **Catalog** (`catalog.rs`): the database `system`; the engine, the TTL and the constraints of a table are read in the text of its definition (`server_text.rs`).
+
 ## Connections in the internal database
 
 A connection is split by family of settings (migration `0037_connections_by_family.sql`): what every engine shares in `connections`, the settings of its family in a table of their own, keyed by the connection. The engines, their flavors and the protocols of the locations are reference tables, which a new engine, flavor or protocol joins by an `INSERT` of its migration, without rebuilding `connections`.
@@ -1782,7 +1798,7 @@ The APIs that only take pixels are workarounds too, listed apart, with their the
 
 ```
 crates/
-  connectors/      access to target databases (MySQL / MariaDB, SQLite and DuckDB for now): contracts (api.rs), registry of the drivers, one module per engine
+  connectors/      access to target databases (MySQL / MariaDB, PostgreSQL, ClickHouse, SQLite and DuckDB): contracts (api.rs), registry of the drivers, one module per engine
     tests/         integration tests on the development servers; contract/: contract suite of the engines
   dialects/        query analysis: default limit, read / write, beautifier, keywords
   splitter/        splitting a text into queries, per dialect

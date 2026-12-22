@@ -2,7 +2,7 @@
 //!
 //! One module per family of engines, each with its native driver (see
 //! `docs/DEPENDENCIES.md`). For now: MySQL and MariaDB (`mysql`),
-//! PostgreSQL (`postgresql`), SQLite (`sqlite`) and DuckDB (`duckdb`, its
+//! PostgreSQL (`postgresql`), ClickHouse (`clickhouse`), SQLite (`sqlite`) and DuckDB (`duckdb`, its
 //! library compiled in with the feature of the same name). What every
 //! engine gives takes a neutral form, that each connector fills: the
 //! flavor of its source (`flavor`), the columns and cells of a result
@@ -20,6 +20,7 @@
 pub mod api;
 mod blocking;
 pub mod catalog;
+mod clickhouse;
 pub mod columns;
 pub mod connection_url;
 pub mod drivers;

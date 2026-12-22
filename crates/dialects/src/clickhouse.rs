@@ -14,9 +14,10 @@ pub(crate) mod statements;
 
 use prisme_splitter::LexicalRules;
 use sqlparser::parser::{Parser, ParserError};
+use sqlparser::tokenizer::Token;
 
 use crate::classify::Need;
-use crate::parse::Parsed;
+use crate::parse::{Parsed, parse_statements, tokenize};
 use crate::rules::DialectRules;
 use crate::temporary::TableName;
 use crate::{Dialect, DialectOptions, DialectSpec};
@@ -94,6 +95,52 @@ impl DialectRules for ClickhouseRules {
     }
 }
 
+/// A statement whose change can go on after its answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Mutation {
+    /// Does the statement ask to wait for its end (`SETTINGS mutations_sync
+    /// = 1`)? `None` when it leaves it to the setting of the session.
+    pub waits: Option<bool>,
+}
+
+/// Reads the statement `sql`: a mutation (`ALTER TABLE ... UPDATE`,
+/// `DELETE`, `MATERIALIZE`, `APPLY DELETED MASK`), or `None`.
+#[must_use]
+pub fn mutation(sql: &str) -> Option<Mutation> {
+    let statements = parse_statements(sql, Dialect::Clickhouse).ok()?;
+    let mutates = statements.iter().any(|statement| {
+        let Parsed::Clickhouse(statement) = statement else {
+            return false;
+        };
+        statement.each().into_iter().any(|statement| {
+            matches!(
+                statement,
+                statements::ClickhouseStatement::AlterTable { mutation: true, .. }
+            )
+        })
+    });
+    mutates.then(|| Mutation {
+        waits: setting(sql, "mutations_sync").map(|value| value != "0"),
+    })
+}
+
+/// Number that the last clause `SETTINGS` of `sql` gives to the setting
+/// `name`.
+fn setting(sql: &str, name: &str) -> Option<String> {
+    let tokens = tokenize(sql, Dialect::Clickhouse).ok()?;
+    let is = |token: &Token, expected: &str| matches!(token, Token::Word(word) if word.value.eq_ignore_ascii_case(expected));
+    let tokens: Vec<Token> = tokens
+        .into_iter()
+        .map(|token| token.token)
+        .filter(|token| !matches!(token, Token::Whitespace(_)))
+        .collect();
+    let clause = tokens.iter().rposition(|token| is(token, "SETTINGS"))?;
+    tokens[clause..].windows(3).find_map(|window| match window {
+        [setting, Token::Eq, Token::Number(value, _)] if is(setting, name) => Some(value.clone()),
+        _ => None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -131,6 +178,35 @@ mod tests {
             "VALUES (1)",
         ] {
             assert!(parse_statements(sql, Dialect::Clickhouse).is_err(), "{sql}");
+        }
+    }
+
+    #[test]
+    fn tells_the_mutations_and_whether_they_wait() {
+        let waits = |sql| mutation(sql).map(|mutation| mutation.waits);
+        for sql in [
+            "ALTER TABLE t UPDATE a = 1 WHERE b",
+            "ALTER TABLE t ADD COLUMN c UInt8, DELETE WHERE b",
+            "ALTER TABLE t MATERIALIZE INDEX i",
+            "ALTER TABLE t APPLY DELETED MASK",
+        ] {
+            assert_eq!(waits(sql), Some(None), "{sql}");
+        }
+        assert_eq!(
+            waits("ALTER TABLE t DELETE WHERE b SETTINGS mutations_sync = 2"),
+            Some(Some(true))
+        );
+        assert_eq!(
+            waits("ALTER TABLE t DELETE WHERE b SETTINGS max_threads = 1, mutations_sync = 0"),
+            Some(Some(false))
+        );
+        for sql in [
+            "ALTER TABLE t CLEAR COLUMN a",
+            "ALTER TABLE t MODIFY COLUMN a UInt64",
+            "DELETE FROM t WHERE a",
+            "SELECT 1",
+        ] {
+            assert_eq!(waits(sql), None, "{sql}");
         }
     }
 }

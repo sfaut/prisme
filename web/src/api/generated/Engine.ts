@@ -4,4 +4,9 @@
  * Family of connector: one per native driver. An engine may serve several
  * flavors (MySQL and MariaDB through `mysql_async`).
  */
-export type Engine = "mysql" | "postgresql" | "sqlite" | "duckdb";
+export type Engine =
+  | "mysql"
+  | "postgresql"
+  | "clickhouse"
+  | "sqlite"
+  | "duckdb";
