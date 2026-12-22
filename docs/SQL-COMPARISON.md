@@ -1503,6 +1503,30 @@ For a `SELECT`, the header leaves with the first rows, often before the end of t
 
 `system.processes` gives, by `query_id`, `elapsed`, `read_rows`, `read_bytes`, `total_rows_approx` and `memory_usage`. The headers `X-ClickHouse-Progress` give the same, only before the first rows.
 
+### Rows read by a statement
+
+ClickHouse counts the rows it reads in every case. What varies is what it tells over HTTP: the header `X-ClickHouse-Summary` leaves once, when the server starts to send its answer, and holds the count of that moment. Measured on 2026-12-22 on 25.3.1.2703, 26.8.72.6 and 26.12.4.14, on a table `t (a UInt64, b String) ORDER BY a` of 3,000,000 rows, each statement 5 times, against the count of `system.query_log` once the statement has ended:
+
+| Statement | Rows really read | Header |
+|---|---|---|
+| `SELECT max(b)`, `GROUP BY` | 3,000,000 | exact: everything is read before the first row |
+| `ORDER BY b`, with or without `LIMIT 1001` | 3,000,000 (3,032,768 with the limit, from 26.8) | exact, for the same reason |
+| `WHERE a < 50000`, on the sorting key | 57,344 | exact: read before the answer leaves |
+| `LIMIT 1001` alone | 2,002 | exact, but the total expected says 1,001 |
+| a table of 8 rows | 8 | exact |
+| `SELECT *` | 3,000,000 | partial, 475,136 to 1,990,656 |
+| `WHERE sipHash64(b) % 2 = 0`, many rows | 3,000,000 | partial, 147,456 to 1,056,514 |
+| `UNION ALL` of two readings | 6,000,000 | partial, 1,701,396 to 3,724,503 |
+| `WHERE b = '77'`, one row | 3,000,000, or 8,192 on 26.8 and 26.12 from the second run | partial on 25.3 (1,588,740 to 2,311,745) and at the first run of the others, then exact |
+
+The size of the result does not tell the two cases apart: the last statement gives one row. Neither does the total expected (`total_rows_to_read`), which is sometimes 0 or absent beside a partial count (286,720 of 3,000,000).
+
+The other sources of the count:
+
+- `system.processes`: exact at the moment it is read, but the statement leaves it as it ends.
+- `wait_end_of_query=1`: exact in every case, the server keeping the whole result before it sends the first row.
+- `system.query_log`: exact in every case, once written: 0.9 to 7.2 s after the statement in 6 tries. An account needs a right on it (497 without it), `SYSTEM FLUSH LOGS`, which writes it at once, asks for another one (497) and is refused under `readonly=2` (164), and a server can run without this log.
+
 ### Protocols
 
 Statement of 1 million rows of 5 columns, and its times: `docs/PERFORMANCES.md`, section 22. The native protocol cancels in about 100 ms on its own connection, and sends its errors as packets. It names a type differently from one version to another: `DateTime` on 26.3, `DateTime('UTC')` on 26.12 for the same expression, which stopped the prototype.
