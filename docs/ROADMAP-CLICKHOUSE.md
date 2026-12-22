@@ -70,7 +70,7 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 29. **Counts of a write** (2026-12-22): an `INSERT` tells the rows inserted from 26.3; before, the server also counts those its materialized views write, so Prisme tells them as rows written only. A mutation tells that it is started, unless the statement or the session waits for it (`mutations_sync`).
 30. **Reading cost of a result** (2026-12-22): told when the server gives it whole. It sends it with the headers, often before the end of a large reading; `wait_end_of_query=1` would always give it, by keeping the whole result on the server first, against the streaming.
 31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
-32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate of the repository made for `localhost`.
+32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate for `localhost` made on their first start: no key goes into the repository.
 
 ## 0. Measures
 

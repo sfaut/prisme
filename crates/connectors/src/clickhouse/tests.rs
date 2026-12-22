@@ -34,8 +34,12 @@ const DEMO: &str = "analytics";
 /// From the port in clear of a development server to its port over TLS.
 const TO_TLS_PORT: u16 = 320;
 
-/// Authority that signed the certificate of the servers.
-const AUTHORITY: &str = include_str!("../../../../servers/tls/authority.pem");
+/// Authority that signed the certificate of the servers, made on their
+/// first start (`compose.yaml`).
+const AUTHORITY: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../servers/tls/authority.pem"
+);
 
 /// Opens a session on the database `database` of `server`.
 async fn open(server: &Server, database: &str) -> Box<dyn Session> {
@@ -661,6 +665,7 @@ async fn tells_why_a_connection_is_refused() {
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn goes_over_tls_when_the_mode_asks() {
+    let authority_text = std::fs::read_to_string(AUTHORITY).unwrap();
     for server in CLICKHOUSE_SERVERS {
         let target = |mode, host: &str, authority: &str| {
             let mut target = server.target_with_tls("", mode);
@@ -677,13 +682,13 @@ async fn goes_over_tls_when_the_mode_asks() {
             let authority = if mode == TlsMode::Require {
                 ""
             } else {
-                AUTHORITY
+                authority_text.as_str()
             };
             let link = Link::beside(&target(mode, host, authority)).unwrap();
             let rows = link.rows("SELECT 1").await;
             assert!(rows.is_ok(), "{} {mode:?}: {rows:?}", server.name);
         }
-        for (host, authority) in [("127.0.0.1", AUTHORITY), ("localhost", "")] {
+        for (host, authority) in [("127.0.0.1", authority_text.as_str()), ("localhost", "")] {
             let refused = refusal(&target(TlsMode::VerifyFull, host, authority)).await;
             assert!(
                 matches!(refused, ConnectFailure::TlsCertificate { .. }),

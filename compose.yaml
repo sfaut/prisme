@@ -95,10 +95,12 @@ x-postgresql: &postgresql
 
 # The same settings for ClickHouse, whose account `default` has no password:
 # the image leaves the accounts as servers/clickhouse/users.xml sets them.
-# TLS has a port of its own, 8443, with the certificate of servers/tls/, made
-# for the name `localhost` and signed by the authority beside it, whose key
-# was not kept.
+# TLS has a port of its own, 8443, with the certificate that the service
+# `clickhouse-certificate` makes in servers/tls/ before the first start.
 x-clickhouse: &clickhouse
+  depends_on:
+    clickhouse-certificate:
+      condition: service_completed_successfully
   environment:
     CLICKHOUSE_SKIP_USER_SETUP: "1"
   volumes:
@@ -166,6 +168,16 @@ services:
     image: postgres:19.0
     container_name: prisme-postgresql-latest
     ports: ["127.0.0.1:5433:5432"]
+  # Makes the certificate of the ClickHouse servers, then ends: the image of
+  # the oldest one, as the latest has neither a shell nor openssl.
+  clickhouse-certificate:
+    image: clickhouse/clickhouse-server:25.3.1.2703
+    container_name: prisme-clickhouse-certificate
+    network_mode: none
+    entrypoint: ["bash", "/certificate.sh"]
+    volumes:
+      - ./servers/clickhouse/certificate.sh:/certificate.sh:ro
+      - ./servers/tls:/tls
   clickhouse-oldest:
     <<: *clickhouse
     image: clickhouse/clickhouse-server:25.3.1.2703

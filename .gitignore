@@ -8,6 +8,10 @@
 # Local data, in case --data-dir points inside the repository
 /tmp/
 *.key
+
+# Certificate of the ClickHouse development servers, made by compose.yaml
+/servers/tls/
+
 *.db
 *.db-shm
 *.db-wal
