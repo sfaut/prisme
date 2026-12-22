@@ -1,7 +1,8 @@
 //! Progress of the running statement of a ClickHouse session, as
 //! `system.processes` tells it (`docs/SQL-COMPARISON.md`, section 9,
-//! "Progress"): what it read, out of what it expects to read, and its
-//! memory. The readings go beside the session, which its statement holds,
+//! "Progress"): the share read of what it expects to read, and its memory.
+//! The rows read are not told (`docs/ROADMAP-CLICKHOUSE.md`, decision 30),
+//! nor anything when the server expects no count. The readings go beside the session, which its statement holds,
 //! and stay out of the history of the queries (`sql_log`): Prisme sends
 //! them, not the user.
 
@@ -13,7 +14,6 @@ use super::link::Link;
 use super::statement::Running;
 use super::values::literal;
 use crate::api::{ExecutionProgress, ProgressReader};
-use crate::outcome::ReadCost;
 
 /// Reader of the progress of the statements of a session.
 pub(super) struct ClickhouseProgress {
@@ -28,7 +28,7 @@ impl ProgressReader for ClickhouseProgress {
         Box::pin(async move {
             let query = self.running.query()?;
             let sql = format!(
-                "SELECT read_rows, read_bytes, total_rows_approx, memory_usage \
+                "SELECT read_rows, total_rows_approx, memory_usage \
                  FROM system.processes WHERE query_id = {}",
                 literal(&query)
             );
@@ -42,20 +42,16 @@ impl ProgressReader for ClickhouseProgress {
     }
 }
 
-/// Progress of a line of the reading: rows and bytes read, rows expected,
-/// memory.
+/// Progress of a line of the reading: rows read, rows expected, memory.
 fn progress_of(counts: &[Option<u64>]) -> Option<ExecutionProgress> {
-    let &[Some(rows), Some(bytes), expected, memory] = counts else {
+    let &[Some(rows), Some(expected), memory] = counts else {
         return None;
     };
-    let expected = expected.filter(|expected| *expected > 0);
-    Some(ExecutionProgress {
+    (expected > 0).then(|| ExecutionProgress {
         // A share for display: the precision lost beyond 2^53 rows is not seen.
         #[expect(clippy::cast_precision_loss)]
-        fraction: expected.map(|expected| (rows as f64 / expected as f64).min(1.0)),
+        fraction: Some((rows as f64 / expected as f64).min(1.0)),
         stage: None,
-        read: Some(ReadCost { rows, bytes }),
-        expected_rows: expected,
         memory: memory.filter(|memory| *memory > 0),
     })
 }
@@ -66,23 +62,13 @@ mod tests {
 
     #[test]
     fn tells_the_share_of_the_rows_expected() {
-        let progress = progress_of(&[Some(25), Some(200), Some(100), Some(4096)]).unwrap();
+        let progress = progress_of(&[Some(25), Some(100), Some(4096)]).unwrap();
         assert_eq!(progress.fraction, Some(0.25));
-        assert_eq!(
-            progress.read,
-            Some(ReadCost {
-                rows: 25,
-                bytes: 200
-            })
-        );
-        assert_eq!(progress.expected_rows, Some(100));
         assert_eq!(progress.memory, Some(4096));
-        // More rows than expected; nothing expected; a memory below zero.
-        let over = progress_of(&[Some(150), Some(0), Some(100), None]).unwrap();
+        // More rows than expected, a memory below zero; nothing expected.
+        let over = progress_of(&[Some(150), Some(100), None]).unwrap();
         assert_eq!(over.fraction, Some(1.0));
         assert_eq!(over.memory, None);
-        let unknown = progress_of(&[Some(150), Some(0), Some(0), Some(0)]).unwrap();
-        assert_eq!(unknown.fraction, None);
-        assert_eq!(unknown.expected_rows, None);
+        assert_eq!(progress_of(&[Some(150), Some(0), Some(0)]), None);
     }
 }

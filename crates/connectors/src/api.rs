@@ -40,7 +40,7 @@ use crate::columns::{Cell, ColumnTypeInfo};
 use crate::failure::{ConnectFailure, FailureCause};
 use crate::flavor::Flavor;
 use crate::location::{Location, LocationError, Remote};
-use crate::outcome::{Notice, ReadCost, StatementOutcome};
+use crate::outcome::{Notice, StatementOutcome};
 pub use crate::tls::{TlsMode, TlsSettings};
 
 /// Family of connector: one per native driver. An engine may serve several
@@ -909,14 +909,6 @@ pub struct ExecutionProgress {
     /// What the statement does, in the words of the engine (`copy to tmp
     /// table`), when it names its stages.
     pub stage: Option<String>,
-    /// What the engine has read so far, when it counts it.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub read: Option<ReadCost>,
-    /// Rows the engine expects to read in all, when it estimates them.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    #[ts(optional)]
-    pub expected_rows: Option<u64>,
     /// Memory the statement holds on the server, in bytes, when the engine
     /// tells it.
     #[serde(skip_serializing_if = "Option::is_none")]

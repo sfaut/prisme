@@ -1454,8 +1454,8 @@ ClickHouse is the third engine reached over the network, in the family `server`.
 - **Rows** (`statement.rs`): `TabSeparatedWithNamesAndTypes`, read line by line as it arrives. The line `__exception__`, or the empty line before it, holds the lines that follow until the end of the body, which tells a failure from a row of that text. The totals and the extremes are ordinary rows.
 - **Values** (`values.rs`): the text of the server, its escapes undone; floating-point numbers in plain decimal, states of aggregates in hexadecimal, a `String` too when it is not UTF-8.
 - **Stop**: `KILL QUERY` by a request beside the session. A result left is received while its statement is stopped (decision 28).
-- **Outcome** (`outcome.rs`): the header `X-ClickHouse-Summary`; `prisme_dialects::clickhouse::mutation` tells the statements that go on after their answer.
-- **Progress** (`progress.rs`): `system.processes`, by the identifier of the statement; nothing for an account that may not read it.
+- **Outcome** (`outcome.rs`): the header `X-ClickHouse-Summary`; `prisme_dialects::clickhouse::mutation` tells the statements that go on after their answer. What a statement reads is not told (decision 30).
+- **Progress** (`progress.rs`): the share read, from `system.processes`, by the identifier of the statement; nothing for an account that may not read it.
 - **Catalog** (`catalog.rs`): the database `system`; the engine, the TTL and the constraints of a table are read in the text of its definition (`server_text.rs`).
 
 ## Connections in the internal database

@@ -321,16 +321,6 @@ async fn tells_what_a_statement_did() {
                     server.name
                 );
 
-                let read = outcome_of(
-                    session.as_mut(),
-                    "SELECT max(b) FROM t",
-                    StatementVerb::Other,
-                )
-                .await
-                .read
-                .unwrap_or_else(|| panic!("{}: nothing read", server.name));
-                assert_eq!(read.rows, 3_000_000, "{}", server.name);
-
                 let update = "ALTER TABLE t UPDATE b = repeat(b, 2) WHERE sipHash64(a) % 2 = 0";
                 let started = outcome_of(session.as_mut(), update, StatementVerb::Update).await;
                 assert!(started.started_only, "{}", server.name);

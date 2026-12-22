@@ -351,7 +351,7 @@ pub(super) async fn terminates_the_session(fixture: &impl Fixture) {
 
 /// The progress reader of an engine with `execution_progress` tells how
 /// far a long statement has gone while it runs (a share from 0 to 1, a
-/// stage, what it read), and nothing once it has ended; that of another engine
+/// stage, or both), and nothing once it has ended; that of another engine
 /// never tells anything.
 pub(super) async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
     fixture
@@ -383,9 +383,7 @@ pub(super) async fn tells_the_progress_of_a_statement(fixture: &impl Fixture) {
             }
             for progress in readings.iter().flatten() {
                 assert!(
-                    progress.fraction.is_some()
-                        || progress.stage.is_some()
-                        || progress.read.is_some(),
+                    progress.fraction.is_some() || progress.stage.is_some(),
                     "{name}: {progress:?}"
                 );
                 if let Some(share) = progress.fraction {

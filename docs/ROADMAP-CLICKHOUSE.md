@@ -43,9 +43,9 @@ Values, catalog and contracts:
 14. **Progress** (measured): `system.processes`, read through a request beside the statement.
 15. **Additions to the contracts**, neutral, and empty for the engines without them:
     - `ColumnInfo`: `DEFAULT`, `MATERIALIZED` or `ALIAS` expression, codec, TTL; `IndexInfo`: granularity;
-    - `ExecutionProgress`: rows and bytes read, estimated total, memory;
+    - `ExecutionProgress`: memory;
     - `StatementOutcome`: a mutation started and not finished, never told as done;
-    - cost of the reading of a result, rows and bytes read, shown with it (validated on 2026-12-22);
+    - cost of the reading of a result, rows and bytes read, shown with it (validated on 2026-12-22, then dropped by decision 30);
     - the row of `WITH TOTALS` is an ordinary last row of the result, as those of `ROLLUP` and `CUBE` on every engine (validated on 2026-12-22): no contract, no display of its own. The user who writes the clause answers for the use of its result.
 
 Out of scope, for `docs/QUESTIONS.md`: chDB, experimental transactions, translation between dialects (paused), administration of the clusters.
@@ -68,7 +68,19 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 27. **Rows of a result** (2026-12-22): asked with the line break `\r\n` (`output_format_tsv_crlf_end_of_line`), so that the empty line before the totals is told from an empty text. An account in `readonly=1` refuses the setting: only a result of one column of texts then shows an empty row before its totals.
 28. **Stop of a result left** (2026-12-22): `KILL QUERY` while its answer is still received, as the server answers the stop only once it can write its rows (up to 30 s otherwise). An account that may not read `system.processes` can stop nothing: **Annuler** tells the right it lacks, and a result left closes its connection.
 29. **Counts of a write** (2026-12-22): an `INSERT` tells the rows inserted from 26.3; before, the server also counts those its materialized views write, so Prisme tells them as rows written only. A mutation tells that it is started, unless the statement or the session waits for it (`mutations_sync`).
-30. **Reading cost of a result** (2026-12-22): told when the server gives it whole. It sends it with the headers, often before the end of a large reading; `wait_end_of_query=1` would always give it, by keeping the whole result on the server first, against the streaming.
+30. **No reading cost** (2026-12-22): Prisme tells neither the rows nor the bytes ClickHouse reads to answer, during the statement or after it; the count shown is that of the rows of the grid. This replaces what decision 15 had validated: a figure that is right for a `GROUP BY`, partial for a `SELECT *`, and that changes from one run to the next, would mislead. The cases are measured in `docs/SQL-COMPARISON.md`, section 9, "Rows read by a statement". Solutions examined:
+
+    | Solution | What it gives | Why it is set aside |
+    |---|---|---|
+    | Header `X-ClickHouse-Summary`, as it comes | the count when the answer leaves | partial when the rows leave during the reading: 0.5 to 2 million told for 3 million read |
+    | The same, shown only when it reaches the total expected | nothing in most of the partial cases | shown or not without a visible reason; the total is sometimes 0 or absent, and a partial count then passes for a whole one |
+    | `system.processes`, read during the statement | the count of the moment | the statement leaves it as it ends: its last value is not the total |
+    | `wait_end_of_query=1` | the exact count, always | the server keeps the whole result before the first row: no progressive display, against the reading in streaming |
+    | `system.query_log`, read afterwards | the exact count, always | written up to 7 s later; asks for a right that ordinary accounts may lack; can be off on the server; one more request per statement |
+    | `SYSTEM FLUSH LOGS`, then `system.query_log` | the same at once | asks for a right of administration, refused in a read-only session, and makes the server write all its logs for each statement |
+    | Native protocol | the count sent along with the rows; its exactness at the end is not measured | Prisme would decode each type itself, version after version (decision 3): too much for one figure |
+
+    The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38). The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
 31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
 32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate for `localhost` made on their first start: no key goes into the repository.
 
@@ -97,7 +109,7 @@ Nothing visible changes for the other engines; the contract suite stays green.
 - ✅ TLS modes and port by mode in `ServerRules` (decision 9)
 - ✅ Interface checked with `Capabilities::transactions` false: nothing to change, as the badge follows the state of the session (`none`) and the interface sends no `BEGIN` of its own
 - ✅ Fields of the catalog (decision 13): `ColumnInfo::expression`, `codec` and `ttl`, `IndexInfo::granularity`, `TableDetails::storage`, `sorting_key`, `sparse_primary_key`, `ttl` and `projections`, `ObjectKind::Dictionary` (its folder in the navigator comes with step 5)
-- ✅ Additions of decision 15: `ReadCost` in the outcome and the progress, `ExecutionProgress::expected_rows` and `memory`, `StatementOutcome::started_only`; their display comes with step 5
+- ✅ Additions of decision 15: `ExecutionProgress::memory`, `StatementOutcome::started_only`; their display comes with step 5
 
 ## 2. ClickHouse dialect
 
