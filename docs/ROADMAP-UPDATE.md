@@ -60,3 +60,10 @@ Decided on 2026-12-20.
 ### 5. Close
 
 - ✅ `docs/DEVELOPER.md` and `README.md` up to date (`docs/CHANGELOG.md` gets its entry when the version is published); checks of the repository (`cargo fmt`, `cargo clippy` with and without `--all-targets`, `cargo test`, `npm run format`, `lint`, `type-check`, `test:unit`).
+
+### 6. A release announced only once complete (next version)
+
+Asked on 2026-12-22, at the publication of v0.21.0. A release is published before the CI attaches its files (about 25 minutes, longer or never when a job fails). Meanwhile Prisme announces the version, without its size nor **Download**, gives no reason, and keeps that state until its next check, 24 hours later. The version must not be announced before it is complete: the three executables and `SHA256SUMS`.
+
+- ⬜ Prisme ignores a release that lacks one of these files, in the pill, the popover, the automatic mode and the history of the versions, on every platform and in the installations that only warn.
+- ⬜ Publication as a pre-release, turned into a release by the CI once the files are attached. Prisme already ignores pre-releases, so this also covers v0.21.0, which the step above cannot change. To check first: the CI starts on the publication of a pre-release; the publication of the plugin `github-release` can create one.
