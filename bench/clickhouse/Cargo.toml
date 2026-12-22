@@ -1,0 +1,20 @@
+# Measures of ClickHouse through the crates its connector will use (see
+# src/main.rs): the behaviours of the servers that the ClickHouse connector
+# will rely on (docs/ROADMAP-CLICKHOUSE.md, step 0). Workspace of its own,
+# outside the one of Prisme, plus sqlparser at the version of Prisme, to
+# measure its ClickHouse dialect.
+
+[workspace]
+resolver = "3"
+
+[package]
+name = "clickhouse-measures"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+sqlparser = "=0.64.0"
+tokio = { version = "1.54.1", features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
