@@ -1,139 +1,20 @@
-//! TLS of the connections to PostgreSQL, through `rustls` and its provider
-//! `aws-lc-rs` (`docs/ROADMAP-POSTGRESQL.md`, decision 11): the modes of
-//! `crate::tls`, the certificate of the server checked against the
-//! certificates of authority of the settings, else against those of
-//! `webpki-roots` (as `mysql_async` does), its name or not; and the hash of
-//! that certificate, which binds a SCRAM authentication to the TLS channel
-//! (`tls-server-end-point`, RFC 5929).
+//! TLS of the connections to PostgreSQL (`docs/ROADMAP-POSTGRESQL.md`,
+//! decision 11), beside the configuration every client of Prisme shares
+//! (`crate::tls::client_config`): the name of the server for the handshake,
+//! and the hash of its certificate, which binds a SCRAM authentication to
+//! the TLS channel (`tls-server-end-point`, RFC 5929).
 //!
 //! Measured on the six versions (`docs/SQL-COMPARISON.md`, section 8,
 //! "Connections: TLS, authentication, cancellation"), through the prototype
 //! of `bench/postgresql/src/tls.rs`.
 
-use std::sync::Arc;
-
-use rustls::client::WebPkiServerVerifier;
-use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
-use rustls::crypto::CryptoProvider;
-use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
-use rustls::{
-    CertificateError, ClientConfig, DigitallySignedStruct, Error, RootCertStore, SignatureScheme,
-};
+use rustls::Error;
+use rustls::pki_types::ServerName;
 use sha2::{Digest, Sha256, Sha384, Sha512};
-
-use crate::tls::{AuthorityError, TlsMode, TlsSettings, authority_certificates};
-
-/// Configuration of `rustls` for the settings `tls`; `None` for
-/// `TlsMode::Disable`.
-///
-/// # Errors
-///
-/// Fails when the certificate of authority of the settings cannot be read.
-pub(super) fn config(tls: &TlsSettings) -> Result<Option<Arc<ClientConfig>>, AuthorityError> {
-    if tls.mode == TlsMode::Disable {
-        return Ok(None);
-    }
-    let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
-    let mut roots = RootCertStore::empty();
-    if tls.authority.is_empty() {
-        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
-    } else {
-        for certificate in authority_certificates(&tls.authority)? {
-            roots
-                .add(certificate)
-                .map_err(|error| AuthorityError::Unreadable(error.to_string()))?;
-        }
-    }
-    let builder = ClientConfig::builder_with_provider(provider.clone())
-        .with_safe_default_protocol_versions()
-        .expect("the provider of rustls knows its protocol versions");
-    let config = match tls.mode {
-        TlsMode::VerifyFull => builder.with_root_certificates(roots).with_no_client_auth(),
-        _ => {
-            let checked = (tls.mode == TlsMode::VerifyCa).then(|| {
-                WebPkiServerVerifier::builder_with_provider(Arc::new(roots), provider.clone())
-                    .build()
-                    .expect("a store of roots builds a verifier")
-            });
-            builder
-                .dangerous()
-                .with_custom_certificate_verifier(Arc::new(Lenient { checked, provider }))
-                .with_no_client_auth()
-        }
-    };
-    Ok(Some(Arc::new(config)))
-}
 
 /// Name of the server for the handshake: its host, a name or an address.
 pub(super) fn server_name(host: &str) -> Result<ServerName<'static>, Error> {
     ServerName::try_from(host.to_string()).map_err(|error| Error::General(error.to_string()))
-}
-
-/// Verifier of the modes that do not check the name of the server:
-/// `prefer` and `require` (nothing checked but the signatures of the
-/// handshake), `verify-ca` (the chain checked, not the name).
-#[derive(Debug)]
-struct Lenient {
-    /// Verifier of the chain, for `verify-ca`.
-    checked: Option<Arc<WebPkiServerVerifier>>,
-    /// Provider whose algorithms check the signatures.
-    provider: Arc<CryptoProvider>,
-}
-
-impl ServerCertVerifier for Lenient {
-    fn verify_server_cert(
-        &self,
-        end_entity: &CertificateDer<'_>,
-        intermediates: &[CertificateDer<'_>],
-        server_name: &ServerName<'_>,
-        ocsp_response: &[u8],
-        now: UnixTime,
-    ) -> Result<ServerCertVerified, Error> {
-        let Some(checked) = &self.checked else {
-            return Ok(ServerCertVerified::assertion());
-        };
-        match checked.verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now)
-        {
-            Err(Error::InvalidCertificate(
-                CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. },
-            )) => Ok(ServerCertVerified::assertion()),
-            other => other,
-        }
-    }
-
-    fn verify_tls12_signature(
-        &self,
-        message: &[u8],
-        certificate: &CertificateDer<'_>,
-        signature: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, Error> {
-        rustls::crypto::verify_tls12_signature(
-            message,
-            certificate,
-            signature,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn verify_tls13_signature(
-        &self,
-        message: &[u8],
-        certificate: &CertificateDer<'_>,
-        signature: &DigitallySignedStruct,
-    ) -> Result<HandshakeSignatureValid, Error> {
-        rustls::crypto::verify_tls13_signature(
-            message,
-            certificate,
-            signature,
-            &self.provider.signature_verification_algorithms,
-        )
-    }
-
-    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
-        self.provider
-            .signature_verification_algorithms
-            .supported_schemes()
-    }
 }
 
 /// Algorithms of signature of a certificate, by the bytes of their object
@@ -236,6 +117,7 @@ fn element(bytes: &[u8]) -> Option<(u8, &[u8], &[u8])> {
 
 #[cfg(test)]
 mod tests {
+    use rustls::pki_types::CertificateDer;
     use rustls::pki_types::pem::PemObject;
 
     use super::*;
@@ -260,24 +142,5 @@ mod tests {
         }
         assert_eq!(end_point(b"not a certificate"), None);
         assert_eq!(end_point(&[]), None);
-    }
-
-    #[test]
-    fn configures_each_mode() {
-        let settings = |mode, authority: &str| TlsSettings {
-            mode,
-            authority: authority.to_string(),
-        };
-        assert!(config(&settings(TlsMode::Disable, "")).unwrap().is_none());
-        for mode in [
-            TlsMode::Prefer,
-            TlsMode::Require,
-            TlsMode::VerifyCa,
-            TlsMode::VerifyFull,
-        ] {
-            assert!(config(&settings(mode, "")).unwrap().is_some());
-            assert!(config(&settings(mode, AUTHORITY)).unwrap().is_some());
-        }
-        assert!(config(&settings(TlsMode::VerifyFull, "not a certificate")).is_err());
     }
 }
