@@ -64,6 +64,8 @@ pub(crate) enum ClickhouseStatement {
         delete: bool,
         /// Has it any other command?
         change: bool,
+        /// Has it a command that writes the data again, a mutation?
+        mutation: bool,
     },
     /// `RENAME TABLE a TO b, ...`, `RENAME DICTIONARY`: each name with its
     /// new one.
@@ -518,6 +520,11 @@ fn object_name(parser: &mut Parser) -> Option<ObjectName> {
     }
 }
 
+/// Words that open the mutations among the commands of an `ALTER TABLE`,
+/// which go on after its answer by default (`mutations_sync`); the others
+/// (`CLEAR COLUMN`, `MODIFY COLUMN`...) wait for their end (`alter_sync`).
+const MUTATIONS: [&str; 4] = ["UPDATE", "DELETE", "MATERIALIZE", "APPLY"];
+
 /// Reads an `ALTER`, from the word that follows it, up to its end.
 fn alter(parser: &mut Parser) -> Result<ClickhouseStatement, ParserError> {
     let temporary = parse_words(parser, &["TEMPORARY", "TABLE"]);
@@ -534,10 +541,11 @@ fn alter(parser: &mut Parser) -> Result<ClickhouseStatement, ParserError> {
     if parse_words(parser, &["ON", "CLUSTER"]) {
         parser.advance_token();
     }
-    let [mut update, mut delete, mut change] = [false; 3];
+    let [mut update, mut delete, mut change, mut mutation] = [false; 4];
     loop {
         // Each command can stand in parentheses.
         let first = usize::from(parser.peek_token_ref().token == Token::LParen);
+        mutation |= MUTATIONS.iter().any(|word| word_is(parser, first, word));
         if word_is(parser, first, "UPDATE") {
             update = true;
         } else if word_is(parser, first, "DELETE") {
@@ -556,6 +564,7 @@ fn alter(parser: &mut Parser) -> Result<ClickhouseStatement, ParserError> {
         update,
         delete,
         change,
+        mutation,
     })
 }
 

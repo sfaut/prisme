@@ -78,6 +78,7 @@ fn statement_need(statement: &ClickhouseStatement, temporary: &dyn Fn(&TableName
             update,
             delete,
             change,
+            mutation: _,
         } => {
             let on_temporary = *written || all_temporary(name, temporary);
             let mut kinds = Vec::new();
