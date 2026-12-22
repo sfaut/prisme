@@ -91,8 +91,8 @@ impl Fixture for Duckdb {
     }
 
     /// DuckDB has no binary collation: the text is a plain one.
-    fn bytes_statement(&self) -> &'static str {
-        r"SELECT '\x00'::BLOB, '\x01'::BLOB, '\x07'::BLOB, '\xFF'::BLOB, 'abc'::BLOB, 'abc'"
+    fn bytes_statement(&self) -> Option<&'static str> {
+        Some(r"SELECT '\x00'::BLOB, '\x01'::BLOB, '\x07'::BLOB, '\xFF'::BLOB, 'abc'::BLOB, 'abc'")
     }
 
     fn bits_table(&self) -> &'static [&'static str] {

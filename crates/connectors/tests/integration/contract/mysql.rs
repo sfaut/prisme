@@ -70,8 +70,10 @@ impl Fixture for Server {
 
     /// Bit-value and hexadecimal literals are byte strings
     /// (`docs/SQL-COMPARISON.md`, section 3.21).
-    fn bytes_statement(&self) -> &'static str {
-        "SELECT 0b0, 0b1, 0b111, 0xFF, CAST('abc' AS BINARY), _utf8mb4'abc' COLLATE utf8mb4_bin"
+    fn bytes_statement(&self) -> Option<&'static str> {
+        Some(
+            "SELECT 0b0, 0b1, 0b111, 0xFF, CAST('abc' AS BINARY), _utf8mb4'abc' COLLATE utf8mb4_bin",
+        )
     }
 
     fn bits_table(&self) -> &'static [&'static str] {

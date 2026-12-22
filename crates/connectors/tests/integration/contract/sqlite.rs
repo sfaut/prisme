@@ -84,8 +84,8 @@ impl Fixture for Sqlite {
         "ANALYZE"
     }
 
-    fn bytes_statement(&self) -> &'static str {
-        "SELECT X'00', X'01', X'07', X'FF', CAST('abc' AS BLOB), 'abc' COLLATE BINARY"
+    fn bytes_statement(&self) -> Option<&'static str> {
+        Some("SELECT X'00', X'01', X'07', X'FF', CAST('abc' AS BLOB), 'abc' COLLATE BINARY")
     }
 
     /// SQLite has no bit fields.
