@@ -46,6 +46,7 @@ pub fn refresh_refusal(sql: &str, dialect: impl Into<SessionDialect>) -> Option<
         StatementKind::Write(_)
         | StatementKind::Forbidden
         | StatementKind::XaTransaction
+        | StatementKind::Output(_)
         | StatementKind::Unparsed => return Some(RefreshRefusal::Write),
     }
     let Ok(statements) = parse_statements(sql, session) else {

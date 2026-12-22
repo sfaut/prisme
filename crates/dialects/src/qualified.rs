@@ -19,6 +19,7 @@ use sqlparser::ast::{ObjectName, ObjectType, Statement};
 use ts_rs::TS;
 
 use crate::SessionDialect;
+use crate::clickhouse::statements::{Action, ChObject, ClickhouseStatement};
 use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
 use crate::temporary::{TableName, table_name};
@@ -105,7 +106,14 @@ pub fn unqualified_names(
     };
     statements
         .iter()
-        .filter_map(|statement| kind_of(statement, temporary))
+        .flat_map(|statement| match statement {
+            Parsed::Clickhouse(statement) => statement
+                .each()
+                .into_iter()
+                .filter_map(|statement| clickhouse_kind(statement, temporary))
+                .collect(),
+            statement => Vec::from_iter(kind_of(statement, temporary)),
+        })
         .collect()
 }
 
@@ -156,6 +164,36 @@ fn kind_of(statement: &Parsed, temporary: &dyn Fn(&TableName) -> bool) -> Option
             .any(|target| bare_table(&target.name, temporary))
             .then_some(TruncateTable),
         Parsed::MySql(MySqlStatement::DropEvent { name }) => bare(name).then_some(DropEvent),
+        _ => None,
+    }
+}
+
+/// Kind of a statement of ClickHouse that names an object without its
+/// database. Its functions have none: they belong to the server.
+fn clickhouse_kind(
+    statement: &ClickhouseStatement,
+    temporary: &dyn Fn(&TableName) -> bool,
+) -> Option<QualifiedKind> {
+    use QualifiedKind::*;
+    match statement {
+        ClickhouseStatement::Object(object) if object.action == Action::Drop => {
+            let names = &object.names;
+            match object.object {
+                ChObject::Table => (!object.temporary
+                    && names.iter().any(|name| bare_table(name, temporary)))
+                .then_some(DropTable),
+                ChObject::Dictionary => names.iter().any(bare).then_some(DropTable),
+                ChObject::View => names.iter().any(bare).then_some(DropView),
+                ChObject::Index => names
+                    .iter()
+                    .any(|name| bare_table(name, temporary))
+                    .then_some(DropIndex),
+                _ => None,
+            }
+        }
+        ClickhouseStatement::TruncateTable(Some(name)) => {
+            bare_table(name, temporary).then_some(TruncateTable)
+        }
         _ => None,
     }
 }
@@ -295,5 +333,22 @@ mod tests {
             assert_eq!(QualifiedKind::from_name(kind.as_str()), Some(kind));
         }
         assert_eq!(QualifiedKind::from_name("drop_database"), None);
+    }
+
+    #[test]
+    fn reads_the_statements_of_clickhouse() {
+        let kinds = |sql| kinds(sql, Dialect::Clickhouse);
+        assert_eq!(kinds("DROP TABLE orders SYNC"), [DropTable]);
+        assert_eq!(kinds("DETACH TABLE orders"), [DropTable]);
+        assert_eq!(kinds("DROP DICTIONARY d"), [DropTable]);
+        assert_eq!(kinds("TRUNCATE orders"), [TruncateTable]);
+        assert_eq!(kinds("DROP INDEX i ON orders"), [DropIndex]);
+        assert_eq!(
+            kinds("DROP TABLE shop.a PARALLEL WITH DROP VIEW v"),
+            [DropView]
+        );
+        assert_eq!(kinds("DROP TABLE shop.a, shop.b"), []);
+        assert_eq!(kinds("DROP TEMPORARY TABLE t"), []);
+        assert_eq!(kinds("DROP FUNCTION f"), []);
     }
 }

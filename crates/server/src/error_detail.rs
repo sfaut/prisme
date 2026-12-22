@@ -399,6 +399,13 @@ pub(crate) enum ErrorDetail {
     /// A query that Prisme cannot parse, so cannot prove to be a read.
     #[error("query refused: Prisme cannot parse it, so it cannot check that it is a read")]
     UnparsedQueryRefused,
+    /// A clause that belongs to the client that reads the rows (`FORMAT`,
+    /// `INTO OUTFILE`, `FROM INFILE` of ClickHouse): Prisme is that client.
+    #[error("query refused: Prisme reads the rows itself, remove the clause {clause}")]
+    OutputClauseRefused {
+        /// Words of the clause.
+        clause: String,
+    },
     /// The settings of the user could not be read.
     #[error("unreadable user settings, see the server log")]
     SettingsUnreadable,

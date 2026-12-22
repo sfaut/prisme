@@ -40,6 +40,9 @@
 //! PostgreSQL follows the same switches too (`postgresql/classify.rs`,
 //! `docs/ROADMAP-POSTGRESQL.md`, decisions 22 and 23).
 //!
+//! ClickHouse follows the same switches too (`clickhouse/classify.rs`,
+//! `docs/ROADMAP-CLICKHOUSE.md`, decision 11).
+//!
 //! DuckDB follows the same switches, with its own forms and switches
 //! (`duckdb/classify.rs`, `docs/ROADMAP-DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
@@ -76,6 +79,7 @@ use sqlparser::ast::{
 };
 use ts_rs::TS;
 
+use crate::clickhouse::statements::ClickhouseStatement;
 use crate::duckdb::statements::DuckdbStatement;
 use crate::limit::returns_rows;
 use crate::mysql::statements::MySqlStatement;
@@ -111,8 +115,34 @@ pub enum StatementKind {
     /// Statement of an XA (distributed) transaction, which Prisme does not
     /// support: a prepared one outlives its session, with its locks.
     XaTransaction,
+    /// Statement with a clause that exchanges its rows with a file of the
+    /// client, or chooses their format, where Prisme reads them itself.
+    Output(OutputClause),
     /// Query that cannot be parsed: its nature is unknown.
     Unparsed,
+}
+
+/// Clause of ClickHouse that Prisme refuses: it belongs to the client that
+/// reads the rows, and Prisme is that client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OutputClause {
+    /// `FORMAT JSON`: the rows would come in a format Prisme does not read.
+    Format,
+    /// `INTO OUTFILE 'a.csv'`: the server writes no file.
+    IntoOutfile,
+    /// `INSERT ... FROM INFILE 'a.csv'`: the server reads no file.
+    FromInfile,
+}
+
+impl OutputClause {
+    /// Words of the clause, for the messages.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Format => "FORMAT",
+            Self::IntoOutfile => "INTO OUTFILE",
+            Self::FromInfile => "FROM INFILE",
+        }
+    }
 }
 
 /// Kind of write, allowed or not by its switch in the settings of the user.
@@ -393,6 +423,7 @@ pub fn classify_with(
             Ok(()) => {}
             Err(Refusal::Forbidden) => return StatementKind::Forbidden,
             Err(Refusal::Xa) => return StatementKind::XaTransaction,
+            Err(Refusal::Output(clause)) => return StatementKind::Output(clause),
         }
     }
     needs.kind()
@@ -418,6 +449,18 @@ pub(crate) enum Refusal {
     Forbidden,
     /// One of them is a statement of an XA transaction.
     Xa,
+    /// One of them has a clause that Prisme refuses.
+    Output(OutputClause),
+}
+
+impl From<Refusal> for Need {
+    fn from(refusal: Refusal) -> Self {
+        match refusal {
+            Refusal::Forbidden => Self::Forbidden,
+            Refusal::Xa => Self::Xa,
+            Refusal::Output(clause) => Self::Output(clause),
+        }
+    }
 }
 
 impl Needs {
@@ -442,7 +485,16 @@ impl Needs {
         self.kinds.extend(functions);
         let nested = nested_write_kinds(statement, dialect, temporary).ok_or(Refusal::Forbidden)?;
         self.kinds.extend(nested);
-        match need(statement, dialect, temporary) {
+        self.add_need(need(statement, dialect, temporary))
+    }
+
+    /// Adds the need of a statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns why the statement cannot run.
+    pub(crate) fn add_need(&mut self, need: Need) -> Result<(), Refusal> {
+        match need {
             Need::Read => {}
             Need::Setting => self.setting = true,
             Need::Transaction { read_write } => {
@@ -451,6 +503,7 @@ impl Needs {
             Need::Write(needed) => self.kinds.extend(needed),
             Need::Forbidden => return Err(Refusal::Forbidden),
             Need::Xa => return Err(Refusal::Xa),
+            Need::Output(clause) => return Err(Refusal::Output(clause)),
         }
         Ok(())
     }
@@ -495,6 +548,8 @@ pub(crate) enum Need {
     Forbidden,
     /// Nothing: an XA transaction, which Prisme refuses.
     Xa,
+    /// Nothing: a clause that Prisme refuses.
+    Output(OutputClause),
 }
 
 /// What a statement needs in the dialect; `temporary` tells the temporary
@@ -525,9 +580,11 @@ pub(crate) fn shared_need(
             }
         }
         Parsed::Sqlite(statement) => sqlite_need(statement),
-        // Classified by `mysql/classify.rs`, `duckdb/classify.rs` and
-        // `postgresql/classify.rs`, through `DialectRules::need`.
-        Parsed::MySql(_) | Parsed::Duckdb(_) | Parsed::Postgresql(_) => Need::Forbidden,
+        // Classified by the `classify.rs` of their dialect, through
+        // `DialectRules::need`.
+        Parsed::MySql(_) | Parsed::Duckdb(_) | Parsed::Postgresql(_) | Parsed::Clickhouse(_) => {
+            Need::Forbidden
+        }
     }
 }
 
@@ -884,6 +941,7 @@ pub fn ends_transaction(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
                             ..
                         }
                 ) | Parsed::MySql(MySqlStatement::EndTransaction { .. })
+                    | Parsed::Clickhouse(ClickhouseStatement::Transaction { end: true })
             )
         })
     })
@@ -897,17 +955,18 @@ pub fn changes_database(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
         return true;
     };
     statements.iter().any(|statement| {
-        matches!(
-            statement,
-            Parsed::Sql(
-                Statement::Use(_)
-                    | Statement::DetachDuckDBDatabase { .. }
-                    | Statement::Drop {
-                        object_type: ObjectType::Database | ObjectType::Schema,
-                        ..
-                    }
-            ) | Parsed::Duckdb(DuckdbStatement::Connect)
-        )
+        matches!(statement, Parsed::Clickhouse(statement) if statement.changes_database())
+            || matches!(
+                statement,
+                Parsed::Sql(
+                    Statement::Use(_)
+                        | Statement::DetachDuckDBDatabase { .. }
+                        | Statement::Drop {
+                            object_type: ObjectType::Database | ObjectType::Schema,
+                            ..
+                        }
+                ) | Parsed::Duckdb(DuckdbStatement::Connect)
+            )
     })
 }
 

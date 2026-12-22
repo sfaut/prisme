@@ -11,7 +11,7 @@
 //! per dialect will come with the translation.
 //!
 //! Each dialect is described once, in a module of its own (`mysql`,
-//! `sqlite`, `duckdb`, `postgresql`): its data (`DialectSpec`), such as the lexical rules
+//! `sqlite`, `duckdb`, `postgresql`, `clickhouse`): its data (`DialectSpec`), such as the lexical rules
 //! of its texts, read by the splitter and by the editor, and its keyword
 //! file, and what it does its own way (`DialectRules`, `rules` module), such
 //! as its `sqlparser` dialect and the statements `sqlparser` misses.
@@ -20,6 +20,7 @@ mod alias;
 pub mod analysis;
 pub mod beautify;
 pub mod classify;
+mod clickhouse;
 pub mod duckdb;
 mod functions;
 pub mod keywords;
@@ -64,11 +65,13 @@ pub enum Dialect {
     Duckdb,
     /// PostgreSQL.
     Postgresql,
+    /// ClickHouse.
+    Clickhouse,
 }
 
 /// What defines a dialect: how its texts are read, as data, and what it
 /// does its own way (`DialectRules`). Each dialect describes itself in its
-/// module (`mysql`, `sqlite`, `duckdb`, `postgresql`).
+/// module (`mysql`, `sqlite`, `duckdb`, `postgresql`, `clickhouse`).
 pub struct DialectSpec {
     /// Lexical rules of its texts, read by the splitter and by the editor.
     pub lexical: LexicalRules,
@@ -94,7 +97,7 @@ pub struct DialectSpec {
     schemas: bool,
     /// Are the databases the schemas of the dialect, so that
     /// `CREATE DATABASE` and `DROP DATABASE` are under the switches of the
-    /// schemas (MySQL, MariaDB)?
+    /// schemas (MySQL, MariaDB, ClickHouse)?
     databases_are_schemas: bool,
     /// Are the lexical options of its sessions fixed by the engine, double
     /// quotes for the names and no backslash escapes (SQLite), rather than
@@ -104,12 +107,13 @@ pub struct DialectSpec {
 
 impl Dialect {
     /// Every dialect.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::MySql,
         Self::MariaDb,
         Self::Sqlite,
         Self::Duckdb,
         Self::Postgresql,
+        Self::Clickhouse,
     ];
 
     /// Description of the dialect.
@@ -120,6 +124,7 @@ impl Dialect {
             Self::Sqlite => &sqlite::SQLITE,
             Self::Duckdb => &duckdb::DUCKDB,
             Self::Postgresql => &postgresql::POSTGRESQL,
+            Self::Clickhouse => &clickhouse::CLICKHOUSE,
         }
     }
 

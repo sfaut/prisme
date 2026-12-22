@@ -81,6 +81,9 @@ pub(super) fn write_refusal(kind: &StatementKind, writes: &Writes) -> Option<Err
         }
         StatementKind::Forbidden => Some(ErrorDetail::WriteForbidden),
         StatementKind::XaTransaction => Some(ErrorDetail::XaTransactionUnsupported),
+        StatementKind::Output(clause) => Some(ErrorDetail::OutputClauseRefused {
+            clause: clause.as_str().to_string(),
+        }),
         StatementKind::Unparsed => Some(ErrorDetail::UnparsedQueryRefused),
     }
 }

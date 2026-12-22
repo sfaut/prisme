@@ -142,6 +142,7 @@ describe:
   xa_transaction_unsupported: 'Prisme no admite transacciones distribuidas (XA START, XA PREPARE, XA COMMIT…; PREPARE TRANSACTION, COMMIT PREPARED…).'
   refresh_refused: 'Actualización rechazada: esta consulta solo se vuelve a ejecutar desde el editor.'
   unparsed_query_refused: 'Consulta rechazada: Prisme no sabe analizarla, por lo que no puede comprobar que sea una lectura.'
+  output_clause_refused: 'Consulta rechazada: Prisme lee las filas por sí mismo y les da formato. Quitar la cláusula {clause}.'
   settings_unreadable: 'Los ajustes del usuario son ilegibles: el detalle está en el registro del servidor.'
   invalid_message: 'El servidor no entiende un mensaje de la interfaz.'
   query_not_understood: 'Consulta no comprendida por Prisme.'

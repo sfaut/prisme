@@ -33,8 +33,8 @@ Session, over HTTP:
 
 Dialect and classification, without any new layer of protection:
 
-10. **Default limit**: `LIMIT N+1` goes before `SETTINGS` and `FORMAT`, and differs from `LIMIT BY`. A `FORMAT` clause written by the user is refused by a message that names it, as the grid reads a format of its own.
-11. **Classification**: `ALTER TABLE ... UPDATE` and `ALTER TABLE ... DELETE` under **UPDATE** and **DELETE**; `OPTIMIZE` and the `SYSTEM` statements that destroy nothing under **Maintenance**; `INSERT INTO FUNCTION` and `INTO OUTFILE` under the writing of files.
+10. **Default limit**: `LIMIT N+1` goes before `SETTINGS` and `FORMAT`, and differs from `LIMIT BY`. A `FORMAT` clause written by the user is refused by a message that names it, as the grid reads a format of its own. So are `INTO OUTFILE` and `FROM INFILE`, which belong to the client: over HTTP the server writes and reads no file (amended by decision 22).
+11. **Classification**: `ALTER TABLE ... UPDATE` and `ALTER TABLE ... DELETE` under **UPDATE** and **DELETE**; `OPTIMIZE` and the `SYSTEM` statements that destroy nothing under **Maintenance**; `INSERT INTO FUNCTION` and `BACKUP` under the writing of files (`INTO OUTFILE`: decision 22).
 
 Values, catalog and contracts:
 
@@ -59,7 +59,11 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 18. **Read-only**: `readonly=2` lets `INSERT INTO FUNCTION file(...)` write a file on the server until 26.8: the classification refuses it in a read-only session (completes decision 8). For an account in `readonly=1`, read by `getSetting('readonly')`, the connector sends none of the settings it refuses.
 19. **Mutations**: `ALTER TABLE ... UPDATE` answers before its mutation runs, and a mutation that fails is only told by `system.mutations`. The outcome says that the mutation is started, without a count, which the server does not give (completes decision 15).
 20. **Position of an error**: read in the message of a syntax error, which alone tells it.
-21. **Dialect**: `sqlparser` misses 64 of the 155 statements of the corpus that ClickHouse 26.3 reads: step 2 reads them itself, as `postgresql/statements.rs` does.
+21. **Dialect**: `sqlparser` misses 64 of the 155 statements of the corpus that ClickHouse 26.3 reads: step 2 reads them itself, as `postgresql/statements.rs` does (completed by decision 23).
+22. **Clauses of the client** (2026-12-22): `INTO OUTFILE` is refused as `FORMAT`, and no longer put under the writing of files. Measured over HTTP: 25.3 refuses it, 26.12 answers the rows and writes no file, so that a user would believe in a file that does not exist.
+23. **Reading of the statements** (2026-12-22): Prisme reads every statement of ClickHouse itself, queries included, `sqlparser` serving its tokens and the beautifier only. A statement read by the one or by the other according to its syntax would have two classifications. The counterpart: a syntax error inside a query (a missing comma) is told by the server when it runs, not underlined before.
+24. **Set operations** (2026-12-22): the last `LIMIT` of a `UNION` is that of its last `SELECT` alone, so none is added for the whole: the reading stops by itself after the extra row.
+25. **Objects without a switch of their own** (2026-12-22): `DETACH` as `DROP`, `ATTACH` and `UNDROP` as `CREATE`; dictionaries as tables; quotas, settings profiles and tokens as roles; named collections as servers; workloads, resources and handlers as settings of the server; `TRUNCATE DATABASE`, which drops the tables, as `DROP TABLE` and `DROP VIEW`; a command of `SYSTEM` that Prisme does not know as the control of the server. `SET readonly` and `SET allow_ddl` are refused in a read-only session.
 
 ## 0. Measures
 
@@ -90,11 +94,11 @@ Nothing visible changes for the other engines; the contract suite stays green.
 
 ## 2. ClickHouse dialect
 
-- ⬜ `Dialect::Clickhouse`, `DialectSpec`, `LexicalRules`
-- ⬜ Statements `sqlparser` does not read
-- ⬜ Default limit
-- ⬜ Classification and verbs, `write_kinds.yaml`
-- ⬜ `keywords/clickhouse.yaml`
+- ✅ `Dialect::Clickhouse`, `DialectSpec`, `LexicalRules`
+- ✅ Statements `sqlparser` does not read (decision 23)
+- ✅ Default limit; clauses `FORMAT`, `INTO OUTFILE` and `FROM INFILE` refused by name
+- ✅ Classification and verbs, `write_kinds.yaml`
+- ✅ `keywords/clickhouse.yaml`
 
 ## 3. ClickHouse connector
 

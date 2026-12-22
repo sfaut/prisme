@@ -142,6 +142,7 @@ describe:
   xa_transaction_unsupported: 'Distributed transactions are not supported by Prisme (XA START, XA PREPARE, XA COMMIT…; PREPARE TRANSACTION, COMMIT PREPARED…).'
   refresh_refused: 'Refresh refused: this query can only be run again from the editor.'
   unparsed_query_refused: 'Query refused: Prisme cannot parse it, so it cannot check that it is a read.'
+  output_clause_refused: 'Query refused: Prisme reads the rows itself and formats them. Remove the clause {clause}.'
   settings_unreadable: 'The settings of the user are unreadable: the details are in the server log.'
   invalid_message: 'The server does not understand a message of the interface.'
   query_not_understood: 'Query not understood by Prisme.'

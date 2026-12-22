@@ -434,4 +434,49 @@ mod tests {
         assert!(!is_structural_keyword("my_table", Dialect::MySql));
         assert!(!is_keyword("my_table", Dialect::MariaDb, None));
     }
+
+    #[test]
+    fn clickhouse_keywords_are_those_of_the_servers() {
+        // Abbreviations of the time units, left out of the file.
+        const UNITS: [&str; 20] = [
+            "CN", "D", "DD", "H", "HH", "M", "MCS", "MI", "MM", "MS", "N", "NS", "Q", "QQ", "S",
+            "SS", "WK", "WW", "YY", "YYYY",
+        ];
+        let of = |words: &[String]| words.iter().cloned().collect::<BTreeSet<String>>();
+        for version in ["25.3", "25.8", "26.3", "26.8", "26.12"] {
+            let number = version_number(version);
+            let server: BTreeSet<String> =
+                include_str!("../../../tests/fixtures/clickhouse/keywords.tsv")
+                    .lines()
+                    .filter(|line| !line.starts_with('#'))
+                    .filter_map(|line| {
+                        let fields: Vec<&str> = line.split('\t').collect();
+                        let [keyword, since, until] = fields[..] else {
+                            panic!("three fields expected: {line}");
+                        };
+                        let known = version_number(since) <= number
+                            && (until.is_empty() || number < version_number(until));
+                        known.then(|| keyword.to_uppercase())
+                    })
+                    .flat_map(|keyword| {
+                        keyword
+                            .split(' ')
+                            .map(str::to_string)
+                            .collect::<Vec<String>>()
+                    })
+                    .filter(|word| !UNITS.contains(&word.as_str()))
+                    .collect();
+            let file = keywords(Dialect::Clickhouse, Some(version));
+            let listed = &of(&file.reserved) | &of(&file.keywords);
+            // A word that names a type in one version keeps its list in all.
+            let all = keywords(Dialect::Clickhouse, None);
+            let apart = &of(&all.types) | &of(&all.literals);
+            let expected = &server - &apart;
+            let differences: Vec<&String> = listed.symmetric_difference(&expected).collect();
+            assert!(
+                differences.is_empty(),
+                "ClickHouse {version}: {differences:?}"
+            );
+        }
+    }
 }

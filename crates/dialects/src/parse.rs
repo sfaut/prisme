@@ -2,7 +2,8 @@
 //!
 //! `parse_statements` parses like `Parser::parse_sql`, plus the statements
 //! of the dialect that `sqlparser` does not know (`mysql/statements.rs`,
-//! `sqlite/statements.rs`, `duckdb/statements.rs`, `postgresql/statements.rs`): the classification, the
+//! `sqlite/statements.rs`, `duckdb/statements.rs`, `postgresql/statements.rs`,
+//! `clickhouse/statements.rs`): the classification, the
 //! syntax errors and the default limit rely on it.
 //!
 //! `parse_each` parses query by query, for the beautifier. Several of its rules rely on the AST (aliases, function names). An
@@ -18,6 +19,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, TokenizerError};
 
 use prisme_splitter::dash_comments;
 
+use crate::clickhouse::statements::ClickhouseStatement;
 use crate::duckdb::statements::DuckdbStatement;
 use crate::mysql::statements::MySqlStatement;
 use crate::postgresql::statements::PostgresqlStatement;
@@ -43,6 +45,8 @@ pub(crate) enum Parsed {
     Duckdb(DuckdbStatement),
     /// Statement of PostgreSQL that `sqlparser` does not parse.
     Postgresql(PostgresqlStatement),
+    /// Statement of ClickHouse, which Prisme reads whole.
+    Clickhouse(ClickhouseStatement),
 }
 
 /// Tokens of a text of the session, each with its position. The comments that

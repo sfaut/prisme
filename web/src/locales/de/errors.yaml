@@ -142,6 +142,7 @@ describe:
   xa_transaction_unsupported: 'Verteilte Transaktionen werden von Prisme nicht unterstützt (XA START, XA PREPARE, XA COMMIT …; PREPARE TRANSACTION, COMMIT PREPARED …).'
   refresh_refused: 'Aktualisierung abgelehnt: Diese Abfrage lässt sich nur vom Editor aus erneut ausführen.'
   unparsed_query_refused: 'Abfrage abgelehnt: Prisme kann sie nicht analysieren und daher nicht prüfen, ob sie eine Leseabfrage ist.'
+  output_clause_refused: 'Abfrage abgelehnt: Prisme liest und formatiert die Zeilen selbst. Die Klausel {clause} entfernen.'
   settings_unreadable: 'Die Einstellungen des Benutzers sind nicht lesbar: Die Einzelheiten stehen im Protokoll des Servers.'
   invalid_message: 'Der Server versteht eine Nachricht der Oberfläche nicht.'
   query_not_understood: 'Abfrage von Prisme nicht verstanden.'

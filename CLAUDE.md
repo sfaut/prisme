@@ -69,11 +69,11 @@ crates/        Cargo workspace
   store/       rows of a result in columns: text of the cells, dictionaries, numbers
   web-engine/  engine of the Pivoteur compiled to WebAssembly, for the Worker of the page
 web/           Vue application
-bench/         benchmarks outside the workspace (one folder per subject: batches/, duckdb/, parser/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/DEVELOPER.md)
+bench/         benchmarks outside the workspace (one folder per subject: batches/, clickhouse/, duckdb/, parser/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/DEVELOPER.md)
 docs/          decisions and notes
 design/        brief of the interface for Claude Design, its screenshots and their capture
 servers/       data of the development database servers (compose.yaml)
-tests/         reference files of the tests (fixtures/export/: CSV writer, CTE results; fixtures/tls/: certificate of authority; fixtures/mysql/, fixtures/mariadb/: forms of every command; fixtures/postgresql/: corpus of statements, forms of every command, keywords of the servers)
+tests/         reference files of the tests (fixtures/export/: CSV writer, CTE results; fixtures/tls/: certificate of authority; fixtures/mysql/, fixtures/mariadb/: forms of every command; fixtures/postgresql/: corpus of statements, forms of every command, keywords of the servers; fixtures/clickhouse/: forms of its statements, keywords of the servers)
 ```
 
 In development, Vite serves the interface and forwards the API to `axum`. In production, `rust-embed` embeds `web/dist`.

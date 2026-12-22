@@ -16,6 +16,9 @@ use sqlparser::ast::{
 };
 
 use crate::SessionDialect;
+use crate::clickhouse::statements::{
+    Action as ChAction, ChObject, ClickhouseStatement, ObjectStatement as ChObjectStatement,
+};
 use crate::mysql::statements::MySqlStatement;
 use crate::parse::{Parsed, parse_statements};
 use crate::postgresql::statements::{Action, ObjectStatement, PgObject, PostgresqlStatement};
@@ -107,11 +110,41 @@ fn changes_of(statement: &Parsed) -> Vec<TemporaryChange> {
             renamed: Some(to),
             ..
         })) => names.iter().filter_map(|from| renamed(from, to)).collect(),
+        Parsed::Clickhouse(statement) => statement
+            .each()
+            .into_iter()
+            .flat_map(clickhouse_changes)
+            .collect(),
         // `ALTER TABLE` that `sqlparser` does not parse: it may rename the
         // table, so the table is no longer taken for a temporary table.
         Parsed::MySql(MySqlStatement::AlterTable { name }) => table_name(name)
             .map(TemporaryChange::Dropped)
             .into_iter()
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Changes that a statement of ClickHouse brings to the temporary tables.
+fn clickhouse_changes(statement: &ClickhouseStatement) -> Vec<TemporaryChange> {
+    match statement {
+        ClickhouseStatement::Object(ChObjectStatement {
+            action,
+            object: ChObject::Table,
+            temporary,
+            names,
+            ..
+        }) => {
+            let change = match action {
+                ChAction::Create if *temporary => TemporaryChange::Created,
+                ChAction::Drop => TemporaryChange::Dropped,
+                _ => return Vec::new(),
+            };
+            names.iter().filter_map(table_name).map(change).collect()
+        }
+        ClickhouseStatement::RenameTables(names) => names
+            .iter()
+            .filter_map(|(from, to)| renamed(from, to))
             .collect(),
         _ => Vec::new(),
     }
@@ -234,5 +267,34 @@ mod tests {
         );
         assert!(changes("ALTER TABLE tmp RENAME COLUMN a TO b").is_empty());
         assert_eq!(changes("DROP TABLE tmp"), [Dropped(table(None, "tmp"))]);
+    }
+
+    #[test]
+    fn follows_the_temporary_tables_of_clickhouse() {
+        let table = |name: &str| TableName {
+            schema: None,
+            name: name.to_string(),
+        };
+        assert_eq!(
+            temporary_changes(
+                "CREATE TEMPORARY TABLE a (x UInt8); RENAME TABLE a TO b; DROP TABLE b",
+                Dialect::Clickhouse
+            ),
+            [
+                TemporaryChange::Created(table("a")),
+                TemporaryChange::Renamed {
+                    from: table("a"),
+                    to: table("b")
+                },
+                TemporaryChange::Dropped(table("b")),
+            ]
+        );
+        assert_eq!(
+            temporary_changes(
+                "CREATE TABLE a (x UInt8) ENGINE = Memory",
+                Dialect::Clickhouse
+            ),
+            []
+        );
     }
 }

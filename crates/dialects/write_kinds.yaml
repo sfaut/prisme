@@ -21,7 +21,7 @@
 
 - statement: INSERT
   example: INSERT INTO t VALUES (1)
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [insert]
   title: true
 - statement: COPY … FROM
@@ -61,7 +61,7 @@
 
 - statement: UPDATE
   example: UPDATE t SET a = 1
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [update]
   title: true
 - statement: UPDATE … JOIN
@@ -73,9 +73,14 @@
   dialects: [sqlite]
   kinds: [update, delete]
 
+- statement: ALTER TABLE … UPDATE
+  example: ALTER TABLE t UPDATE a = 1 WHERE b = 2
+  dialects: [clickhouse]
+  kinds: [update]
+  comment: A mutation, which the server runs after its answer.
 - statement: DELETE
   example: DELETE FROM t
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [delete]
   title: true
 - statement: DELETE … JOIN
@@ -86,6 +91,11 @@
   example: DELETE HISTORY FROM t
   dialects: [mariadb]
   kinds: [delete]
+- statement: ALTER TABLE … DELETE
+  example: ALTER TABLE t DELETE WHERE a = 1
+  dialects: [clickhouse]
+  kinds: [delete]
+  comment: A mutation, as `ALTER TABLE … UPDATE`.
 - statement: DELETE … FOR PORTION OF
   example: DELETE FROM t FOR PORTION OF p FROM '2026-01-01' TO '2026-02-01'
   dialects: [mariadb]
@@ -94,7 +104,7 @@
 
 - statement: TRUNCATE TABLE
   example: TRUNCATE TABLE t
-  dialects: [mysql, mariadb, postgresql, duckdb]
+  dialects: [mysql, mariadb, postgresql, duckdb, clickhouse]
   kinds: [truncate_table]
   title: true
 
@@ -153,18 +163,44 @@
   dialects: [mysql]
   kinds: [create_table]
 
+- statement: CREATE TABLE
+  example: CREATE TABLE t (a UInt8) ENGINE = MergeTree ORDER BY a
+  dialects: [clickhouse]
+  kinds: [create_table]
+  title: true
+- statement: CREATE DICTIONARY
+  example: CREATE DICTIONARY d (a UInt64) PRIMARY KEY a SOURCE(NULL()) LAYOUT(FLAT()) LIFETIME(0)
+  dialects: [clickhouse]
+  kinds: [create_table]
+- statement: ATTACH TABLE
+  example: ATTACH TABLE t
+  dialects: [clickhouse]
+  kinds: [create_table]
+- statement: UNDROP TABLE
+  example: UNDROP TABLE t
+  dialects: [clickhouse]
+  kinds: [create_table]
+- statement: CREATE OR REPLACE TABLE
+  example: CREATE OR REPLACE TABLE t (a UInt8) ENGINE = Memory
+  dialects: [clickhouse]
+  kinds: [create_table, drop_table]
+  comment: The table replaced is dropped, with its data.
+- statement: RESTORE TABLE
+  example: RESTORE TABLE t FROM Disk('backups', 'x')
+  dialects: [clickhouse]
+  kinds: [insert, create_table, create_view]
 - statement: ALTER TABLE
   example: ALTER TABLE t ADD COLUMN b INT
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [alter_table]
   title: true
 - statement: CREATE INDEX
   example: CREATE INDEX i ON t (a)
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [alter_table]
 - statement: DROP INDEX
   example: DROP INDEX i ON t
-  dialects: [mysql, mariadb]
+  dialects: [mysql, mariadb, clickhouse]
   kinds: [alter_table]
 - statement: DROP INDEX
   example: DROP INDEX i
@@ -180,18 +216,22 @@
   kinds: [alter_table]
 - statement: CREATE POLICY
   example: CREATE POLICY p ON t USING (true)
-  dialects: [postgresql]
+  dialects: [postgresql, clickhouse]
   kinds: [alter_table]
 
 - statement: RENAME TABLE
   example: RENAME TABLE t TO u
-  dialects: [mysql, mariadb]
+  dialects: [mysql, mariadb, clickhouse]
   kinds: [rename_table]
   title: true
 
+- statement: EXCHANGE TABLES
+  example: EXCHANGE TABLES a AND b
+  dialects: [clickhouse]
+  kinds: [rename_table]
 - statement: DROP TABLE
   example: DROP TABLE t
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [drop_table]
   title: true
 - statement: DROP SEQUENCE
@@ -203,14 +243,28 @@
   dialects: [mysql]
   kinds: [drop_table]
 
+- statement: DROP DICTIONARY
+  example: DROP DICTIONARY d
+  dialects: [clickhouse]
+  kinds: [drop_table]
+- statement: DETACH TABLE
+  example: DETACH TABLE t
+  dialects: [clickhouse]
+  kinds: [drop_table]
+  comment: The table is gone until its `ATTACH`.
+- statement: TRUNCATE DATABASE
+  example: TRUNCATE DATABASE d
+  dialects: [clickhouse]
+  kinds: [drop_table, drop_view]
+  comment: Drops every table and view of the database.
 - statement: CREATE TEMPORARY TABLE
   example: CREATE TEMPORARY TABLE x (a INT)
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [create_temporary_table]
   title: true
 - statement: ALTER TABLE
   example: ALTER TABLE tmp ADD COLUMN b INT
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [alter_temporary_table]
   title: true
 - statement: CREATE INDEX
@@ -219,23 +273,23 @@
   kinds: [alter_temporary_table]
 - statement: RENAME TABLE
   example: RENAME TABLE tmp TO tmp2
-  dialects: [mysql, mariadb]
+  dialects: [mysql, mariadb, clickhouse]
   kinds: [rename_temporary_table]
   title: true
 - statement: DROP TEMPORARY TABLE
   example: DROP TEMPORARY TABLE tmp
-  dialects: [mysql, mariadb]
+  dialects: [mysql, mariadb, clickhouse]
   kinds: [drop_temporary_table]
   title: true
 - statement: DROP TABLE
   example: DROP TABLE tmp
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [drop_temporary_table]
   comment: Every table it names is temporary.
 
 - statement: CREATE VIEW
   example: CREATE OR REPLACE VIEW v AS SELECT 1
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [create_view]
   title: true
 - statement: ALTER VIEW
@@ -246,9 +300,13 @@
   example: CREATE MATERIALIZED VIEW mv AS SELECT 1
   dialects: [postgresql]
   kinds: [create_view]
+- statement: CREATE MATERIALIZED VIEW
+  example: CREATE MATERIALIZED VIEW mv TO t AS SELECT 1 AS a
+  dialects: [clickhouse]
+  kinds: [create_view]
 - statement: DROP VIEW
   example: DROP VIEW v
-  dialects: [mysql, mariadb, postgresql, sqlite, duckdb]
+  dialects: [mysql, mariadb, postgresql, sqlite, duckdb, clickhouse]
   kinds: [drop_view]
   title: true
 - statement: DROP MATERIALIZED VIEW
@@ -296,9 +354,14 @@
   dialects: [postgresql]
   kinds: [create_function, create_procedure]
 
+- statement: CREATE FUNCTION
+  example: CREATE FUNCTION f AS (x, y) -> x + y
+  dialects: [clickhouse]
+  kinds: [create_function]
+  title: true
 - statement: DROP FUNCTION
   example: DROP FUNCTION f
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [drop_function]
   title: true
 - statement: DROP MACRO
@@ -426,7 +489,7 @@
   title: true
 - statement: CREATE DATABASE
   example: CREATE DATABASE d
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [create_schema]
   comment: The databases of MySQL and MariaDB are their schemas.
 - statement: ALTER SCHEMA
@@ -446,6 +509,10 @@
   example: COMMENT ON SCHEMA s IS 'c'
   dialects: [postgresql, duckdb]
   kinds: [alter_schema]
+- statement: RENAME DATABASE
+  example: RENAME DATABASE d TO e
+  dialects: [clickhouse]
+  kinds: [alter_schema]
 - statement: DROP SCHEMA
   example: DROP SCHEMA s
   dialects: [mysql, mariadb, postgresql, duckdb]
@@ -453,22 +520,30 @@
   title: true
 - statement: DROP DATABASE
   example: DROP DATABASE d
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [drop_schema]
 
 - statement: CREATE ROLE
   example: CREATE ROLE r
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [create_role]
   title: true
 - statement: CREATE USER
   example: CREATE USER u
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [create_role]
   title: true
 - statement: CREATE GROUP
   example: CREATE GROUP g
   dialects: [postgresql]
+  kinds: [create_role]
+- statement: CREATE QUOTA
+  example: CREATE QUOTA q FOR INTERVAL 1 HOUR MAX queries = 10 TO u
+  dialects: [clickhouse]
+  kinds: [create_role]
+- statement: CREATE SETTINGS PROFILE
+  example: CREATE SETTINGS PROFILE s SETTINGS max_threads = 1
+  dialects: [clickhouse]
   kinds: [create_role]
 - statement: ALTER ROLE
   example: ALTER ROLE r NOLOGIN
@@ -496,14 +571,23 @@
   example: ALTER GROUP g ADD USER u
   dialects: [postgresql]
   kinds: [alter_role]
+- statement: ALTER USER
+  example: ALTER USER u SETTINGS max_threads = 1
+  dialects: [clickhouse]
+  kinds: [alter_role]
+  title: true
+- statement: SET DEFAULT ROLE
+  example: SET DEFAULT ROLE r TO u
+  dialects: [clickhouse]
+  kinds: [alter_role]
 - statement: GRANT
   example: GRANT SELECT ON t TO u
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [grant]
   title: true
 - statement: REVOKE
   example: REVOKE SELECT ON t FROM u
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [grant]
   title: true
 - statement: ALTER DEFAULT PRIVILEGES
@@ -520,12 +604,12 @@
   kinds: [grant]
 - statement: DROP ROLE
   example: DROP ROLE r
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [drop_role]
   title: true
 - statement: DROP USER
   example: DROP USER u
-  dialects: [mysql, mariadb, postgresql]
+  dialects: [mysql, mariadb, postgresql, clickhouse]
   kinds: [drop_role]
   title: true
 - statement: DROP GROUP
@@ -533,6 +617,10 @@
   dialects: [postgresql]
   kinds: [drop_role]
 
+- statement: DROP QUOTA
+  example: DROP QUOTA q
+  dialects: [clickhouse]
+  kinds: [drop_role]
 - statement: CREATE SERVER
   example: CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h')
   dialects: [mysql, mariadb]
@@ -551,6 +639,11 @@
   example: CREATE USER MAPPING FOR u SERVER s
   dialects: [postgresql]
   kinds: [create_server]
+- statement: CREATE NAMED COLLECTION
+  example: CREATE NAMED COLLECTION n AS a = 1
+  dialects: [clickhouse]
+  kinds: [create_server]
+  comment: The address and the account of another server.
 - statement: ALTER SERVER
   example: ALTER SERVER s OPTIONS (USER 'u')
   dialects: [mysql, mariadb]
@@ -565,6 +658,10 @@
   example: ALTER USER MAPPING FOR u SERVER s OPTIONS (user 'v')
   dialects: [postgresql]
   kinds: [alter_server]
+- statement: ALTER NAMED COLLECTION
+  example: ALTER NAMED COLLECTION n SET a = 2
+  dialects: [clickhouse]
+  kinds: [alter_server]
 - statement: DROP SERVER
   example: DROP SERVER s
   dialects: [mysql, mariadb, postgresql]
@@ -575,6 +672,10 @@
   dialects: [postgresql]
   kinds: [drop_server]
 
+- statement: DROP NAMED COLLECTION
+  example: DROP NAMED COLLECTION n
+  dialects: [clickhouse]
+  kinds: [drop_server]
 - statement: CREATE PUBLICATION
   example: CREATE PUBLICATION p FOR TABLE t
   dialects: [postgresql]
@@ -692,7 +793,7 @@
   kinds: [maintenance]
 - statement: OPTIMIZE TABLE
   example: OPTIMIZE TABLE t
-  dialects: [mysql, mariadb]
+  dialects: [mysql, mariadb, clickhouse]
   kinds: [maintenance]
 - statement: REPAIR TABLE
   example: REPAIR TABLE t
@@ -739,6 +840,11 @@
   dialects: [duckdb]
   kinds: [maintenance]
 
+- statement: SYSTEM FLUSH LOGS
+  example: SYSTEM FLUSH LOGS
+  dialects: [clickhouse]
+  kinds: [maintenance]
+  comment: As every command of `SYSTEM` that destroys nothing (caches, logs, merges, dictionaries).
 - statement: COPY … TO
   example: COPY t TO '/tmp/t.csv'
   dialects: [postgresql, duckdb]
@@ -763,6 +869,15 @@
   dialects: [mysql]
   kinds: [file_write]
 
+- statement: INSERT INTO FUNCTION
+  example: INSERT INTO FUNCTION file('a.csv') SELECT 1
+  dialects: [clickhouse]
+  kinds: [file_write]
+  comment: Writes outside the tables, in a file, a bucket or another server.
+- statement: BACKUP
+  example: BACKUP TABLE t TO Disk('backups', 'x')
+  dialects: [clickhouse]
+  kinds: [file_write]
 - statement: INSTALL
   example: INSTALL spatial
   dialects: [duckdb]
@@ -853,6 +968,10 @@
   kinds: [server_settings]
   title: true
 
+- statement: CREATE WORKLOAD
+  example: CREATE WORKLOAD w
+  dialects: [clickhouse]
+  kinds: [server_settings]
 - statement: KILL
   example: KILL 42
   dialects: [mysql, mariadb]
@@ -867,6 +986,14 @@
   dialects: [mariadb]
   kinds: [sessions]
 
+- statement: KILL MUTATION
+  example: KILL MUTATION WHERE table = 't'
+  dialects: [clickhouse]
+  kinds: [sessions]
+- statement: KILL QUERY
+  example: KILL QUERY WHERE query_id = 'x'
+  dialects: [clickhouse]
+  kinds: [sessions]
 - statement: SHUTDOWN
   example: SHUTDOWN
   dialects: [mysql, mariadb]
@@ -889,3 +1016,8 @@
   example: BACKUP STAGE START
   dialects: [mariadb]
   kinds: [server_control]
+- statement: SYSTEM SHUTDOWN
+  example: SYSTEM SHUTDOWN
+  dialects: [clickhouse]
+  kinds: [server_control]
+  comment: With the other commands of `SYSTEM` that stop the server or destroy a part of it.
