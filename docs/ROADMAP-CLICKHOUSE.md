@@ -46,7 +46,7 @@ Values, catalog and contracts:
     - `ExecutionProgress`: rows and bytes read, estimated total, memory;
     - `StatementOutcome`: a mutation started and not finished, never told as done;
     - cost of the reading of a result, rows and bytes read, shown with it (validated on 2026-12-22);
-    - to validate before step 1: row of `WITH TOTALS` apart from the others.
+    - the row of `WITH TOTALS` is an ordinary last row of the result, as those of `ROLLUP` and `CUBE` on every engine (validated on 2026-12-22): no contract, no display of its own. The user who writes the clause answers for the use of its result.
 
 Out of scope, for `docs/QUESTIONS.md`: chDB, experimental transactions, translation between dialects (paused), administration of the clusters.
 
