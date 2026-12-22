@@ -55,7 +55,7 @@ export const MYSQL_CAPABILITIES: Capabilities = {
     default_tls_mode: 'prefer',
     name_max_bytes: null,
     url_schemes: ['mysql', 'mariadb'],
-    url_tls_parameter: 'ssl-mode',
+    url_tls_parameters: ['ssl-mode'],
     url_tls_values: [
       { value: 'DISABLED', mode: 'disable' },
       { value: 'PREFERRED', mode: 'prefer' },

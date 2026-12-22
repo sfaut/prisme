@@ -126,7 +126,7 @@ pub(super) fn capabilities() -> Capabilities {
             default_tls_mode: TlsMode::Prefer,
             name_max_bytes: None,
             url_schemes: vec!["mysql".to_string(), "mariadb".to_string()],
-            url_tls_parameter: "ssl-mode".to_string(),
+            url_tls_parameters: vec!["ssl-mode".to_string()],
             url_tls_values: UrlTlsValue::of_modes([
                 "DISABLED",
                 "PREFERRED",

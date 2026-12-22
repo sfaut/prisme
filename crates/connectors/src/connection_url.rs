@@ -90,13 +90,16 @@ pub fn read(text: &str) -> Result<ConnectionUrl, UrlError> {
 }
 
 /// TLS mode of the parameters of `url`, by the parameter of the engine
-/// (`ServerRules::url_tls_parameter`), and the names of the parameters the
+/// (`ServerRules::url_tls_parameters`), and the names of the parameters the
 /// settings cannot hold.
 fn parameters(url: &Url, rules: &ServerRules) -> (TlsMode, Vec<String>) {
     let mut tls_mode = rules.default_tls_mode;
     let mut ignored: Vec<String> = Vec::new();
     for (name, value) in url.query_pairs() {
-        let mode = (name.eq_ignore_ascii_case(&rules.url_tls_parameter))
+        let mode = rules
+            .url_tls_parameters
+            .iter()
+            .any(|parameter| name.eq_ignore_ascii_case(parameter))
             .then(|| {
                 rules
                     .url_tls_values
@@ -177,12 +180,44 @@ mod tests {
     }
 
     #[test]
+    fn reads_a_url_of_clickhouse() {
+        let read_mode = |text: &str| {
+            let url = read(text).unwrap();
+            assert_eq!(url.engine, Engine::Clickhouse, "{text}");
+            (url.port, url.tls_mode, url.ignored)
+        };
+        let clear = (8123, TlsMode::Disable, Vec::new());
+        assert_eq!(read_mode("clickhouse://default@h/analytics"), clear);
+        assert_eq!(read_mode("clickhouse://h?secure=false"), clear);
+        // TLS has a port of its own.
+        let checked = (8443, TlsMode::VerifyFull, Vec::new());
+        for parameter in ["secure", "s", "secure=true", "secure=1"] {
+            assert_eq!(
+                read_mode(&format!("clickhouse://h/db?{parameter}")),
+                checked,
+                "{parameter}"
+            );
+        }
+        // The port written is kept, even that of the native protocol, which
+        // the server refuses with the port to use.
+        assert_eq!(read_mode("clickhouse://h:9000/db").0, 9000);
+        assert_eq!(
+            read_mode("clickhouse://h?secure=maybe&connect_timeout=5"),
+            (
+                8123,
+                TlsMode::Disable,
+                vec!["secure".to_string(), "connect_timeout".to_string()]
+            )
+        );
+    }
+
+    #[test]
     fn gives_the_port_of_the_mode_when_tls_has_its_own() {
-        let mut rules = drivers::of(Engine::Mysql).capabilities().server.unwrap();
-        assert_eq!(rules.port_of(TlsMode::VerifyFull), 3306);
-        rules.tls_port = Some(8443);
-        assert_eq!(rules.port_of(TlsMode::Disable), 3306);
-        assert_eq!(rules.port_of(TlsMode::Require), 8443);
+        let rules = |engine| drivers::of(engine).capabilities().server.unwrap();
+        assert_eq!(rules(Engine::Mysql).port_of(TlsMode::VerifyFull), 3306);
+        let clickhouse = rules(Engine::Clickhouse);
+        assert_eq!(clickhouse.port_of(TlsMode::Disable), 8123);
+        assert_eq!(clickhouse.port_of(TlsMode::Require), 8443);
     }
 
     #[test]

@@ -231,7 +231,9 @@ async fn run_one(socket: &mut ClientSocket, sql: &str, row_limit: Option<u32>) -
     if let Some(row_limit) = row_limit {
         request["row_limit"] = json!(row_limit);
     }
-    run(socket, request).await.1.remove(0)
+    let (message, mut results) = run(socket, request).await;
+    assert!(!results.is_empty(), "{message}");
+    results.remove(0)
 }
 
 #[test]
@@ -1131,6 +1133,69 @@ async fn a_postgresql_session_opens_again_on_another_database() {
                 assert_eq!(
                     use_namespace(&mut socket, &[&database, "public"]).await,
                     json!({ "type": "namespace", "namespace": [database, "public"] })
+                );
+            })
+            .await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn a_clickhouse_session_reads_and_refuses_the_writes() {
+    for server in test_servers::of(Flavor::Clickhouse) {
+        server
+            .with_database("session_server", async |target| {
+                let database = target.settings.database_name.clone();
+                let new = NewConnection {
+                    name: "test".to_string(),
+                    engine: Engine::Clickhouse,
+                    settings: NewSettings::Server(NewServerSettings {
+                        host: target.settings.host.clone(),
+                        port: target.settings.port,
+                        username: target.settings.username.clone(),
+                        password: target.settings.password.clone(),
+                        database_name: database.clone(),
+                        tls_mode: TlsMode::Disable,
+                        tls_authority: String::new(),
+                    }),
+                    init_sql: "SET join_use_nulls = 1".to_string(),
+                    session_timeout_minutes: 5,
+                    show_system_schemas: true,
+                };
+                new.validate().unwrap();
+                // Not read-only, every switch off.
+                let (address, _, editor_id) = start_connection(&new, Some(&[])).await;
+                let url = format!("ws://{address}/api/editors/{editor_id}/session");
+                let (mut socket, _) = connect_async(&url).await.unwrap();
+                let ready = next_json(&mut socket).await;
+                assert_eq!(ready["type"], "ready", "{ready}");
+                assert_eq!(ready["namespace"], json!([database]));
+
+                // The on-connect statement holds, and the default limit is added.
+                let result = run_one(
+                    &mut socket,
+                    "SELECT number, getSetting('join_use_nulls') FROM system.numbers",
+                    Some(1000),
+                )
+                .await;
+                assert_eq!(result.end["type"], "done", "{result:?}");
+                assert_eq!(result.rows, 1000);
+                assert_eq!(result.columns["limit"], "added");
+                assert_eq!(result.cells[999][0], "999");
+                // Another database of the server, in place.
+                assert_eq!(
+                    use_namespace(&mut socket, &["analytics"]).await,
+                    json!({ "type": "namespace", "namespace": ["analytics"] })
+                );
+                let result = run_one(&mut socket, "SELECT count() FROM countries", None).await;
+                assert_eq!(result.cells, [json!(["8"])], "{result:?}");
+                // A write under a switch that is off, named by its kind.
+                let sql = "ALTER TABLE visits DELETE WHERE 1";
+                let refused = run_one(&mut socket, sql, None).await;
+                assert_eq!(
+                    refused.end["detail"],
+                    json!({ "code": "write_not_allowed", "kinds": ["delete"] }),
+                    "{refused:?}"
                 );
             })
             .await;

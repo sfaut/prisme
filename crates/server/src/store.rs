@@ -141,6 +141,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!("../migrations/0067_users_language.sql")),
         M::up(include_str!("../migrations/0068_users_updates.sql")),
         M::up(include_str!("../migrations/0069_engine_clickhouse.sql")),
+        M::up(include_str!(
+            "../migrations/0070_connection_servers_names.sql"
+        )),
     ])
 });
 
@@ -767,6 +770,53 @@ mod tests {
         assert_eq!(second.panels.navigator.size, None);
         assert!(second.navigator.tables_by_rows.is_empty());
         assert_eq!(displays[2], "");
+    }
+
+    #[test]
+    fn keeps_the_settings_of_the_servers_when_their_names_grow() {
+        // Schema before the longer names (migration 0070).
+        let mut connection = at_version(69);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute(
+                "INSERT INTO connections (id, user_id, name, engine) VALUES (4, ?1, 'prod', 'mysql')",
+                params![user],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO connection_servers (connection_id, host, port, username, \
+                 password_secret, database_name, tls_mode, tls_authority) \
+                 VALUES (4, 'db.local', 3307, 'app', x'0102', 'shop', 'verify_ca', 'pem')",
+                [],
+            )
+            .unwrap();
+
+        prepare(&mut connection).unwrap();
+        let kept: String = connection
+            .query_row(
+                "SELECT concat_ws('|', host, port, username, hex(password_secret), \
+                 database_name, tls_mode, tls_authority) \
+                 FROM connection_servers WHERE connection_id = 4",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(kept, "db.local|3307|app|0102|shop|verify_ca|pem");
+        connection
+            .execute(
+                "UPDATE connection_servers SET username = ?1, database_name = ?1",
+                params!["d".repeat(255)],
+            )
+            .unwrap();
+        // The settings still go with their connection.
+        connection.execute("DELETE FROM connections", []).unwrap();
+        let left: i64 = connection
+            .query_row("SELECT count(*) FROM connection_servers", [], |row| {
+                row.get(0)
+            })
+            .unwrap();
+        assert_eq!(left, 0);
     }
 
     #[test]

@@ -111,8 +111,8 @@ export type ConnectionForm = Required<Omit<NewConnection, 'settings'>> &
 export const LENGTHS = {
   name: 100,
   host: 253,
-  username: 80,
-  databaseName: 64,
+  username: 255,
+  databaseName: 255,
   tlsAuthority: 65536,
   initSql: 4000,
   alias: 64,

@@ -631,6 +631,50 @@ mod tests {
     }
 
     #[tokio::test]
+    #[ignore = "requires the development servers (docker compose up --detach --wait)"]
+    async fn reads_the_catalog_of_a_clickhouse_server() {
+        use prisme_connectors::flavor::Flavor;
+        use prisme_connectors::test_servers;
+
+        for server in test_servers::of(Flavor::Clickhouse) {
+            let target = server.target("analytics");
+            let db = store::open_in_memory();
+            let key = MasterKey::generate();
+            let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+            let new = NewConnection {
+                name: "analytics".to_string(),
+                engine: Engine::Clickhouse,
+                settings: NewSettings::Server(NewServerSettings {
+                    host: target.settings.host.clone(),
+                    port: target.settings.port,
+                    username: target.settings.username.clone(),
+                    password: target.settings.password.clone(),
+                    database_name: "analytics".to_string(),
+                    tls_mode: TlsMode::Disable,
+                    tls_authority: String::new(),
+                }),
+                init_sql: String::new(),
+                session_timeout_minutes: 5,
+                show_system_schemas: true,
+            };
+            let id = connections::insert(&db, &key, user_id, &new).unwrap();
+            let app = router(AppState::new(db, key, user_id, Folders::unused()));
+            let events = catalog_events(app, &format!("/api/connections/{id}/catalog")).await;
+            let tables: Vec<_> = events
+                .iter()
+                .filter(|event| event["type"] == "objects" && event["namespace"][0] == "analytics")
+                .flat_map(|event| event["objects"].as_array().unwrap())
+                .map(|object| (object["kind"].clone(), object["name"].clone()))
+                .collect();
+            assert!(
+                tables.contains(&(json!("table"), json!("visits"))),
+                "{events:?}"
+            );
+            assert_eq!(events.last().unwrap()["type"], "done", "{events:?}");
+        }
+    }
+
+    #[tokio::test]
     async fn unknown_connection_gives_not_found() {
         assert_eq!(
             status_of("/api/connections/42/catalog").await,
