@@ -472,6 +472,42 @@ fn refuses_a_tls_mode_the_engine_does_not_offer() {
 }
 
 #[test]
+fn checks_the_settings_of_a_clickhouse_server() {
+    let mut connection = new_connection("analytics");
+    connection.engine = Engine::Clickhouse;
+    connection.init_sql = "SET max_threads = 2; SET join_use_nulls = 1".to_string();
+    // TLS has a port of its own: no mode tries it, then goes in clear.
+    server(&mut connection).tls_mode = TlsMode::Prefer;
+    assert_eq!(
+        refusal(&connection),
+        ErrorDetail::TlsModeNotOffered {
+            mode: TlsMode::Prefer,
+            engine: "clickhouse".to_string(),
+        }
+    );
+    server(&mut connection).tls_mode = TlsMode::VerifyFull;
+    // Longer names than those of MySQL and of PostgreSQL.
+    server(&mut connection).database_name = "d".repeat(255);
+    server(&mut connection).username = "u".repeat(255);
+    assert!(connection.validate().is_ok());
+    server(&mut connection).database_name = "d".repeat(256);
+    assert!(matches!(
+        refusal(&connection),
+        ErrorDetail::FieldLength {
+            field: Field::DatabaseName,
+            max: 255,
+            ..
+        }
+    ));
+    server(&mut connection).database_name = String::new();
+    connection.init_sql = "CREATE TEMPORARY TABLE t (a UInt8)".to_string();
+    assert!(matches!(
+        refusal(&connection),
+        ErrorDetail::InitSqlNotSetting { .. }
+    ));
+}
+
+#[test]
 fn refuses_names_the_server_would_cut() {
     let mut connection = new_connection("warehouse");
     connection.engine = Engine::Postgresql;

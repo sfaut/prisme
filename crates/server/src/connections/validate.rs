@@ -23,11 +23,16 @@ pub(super) const NAME_MAX_LENGTH: usize = 100;
 /// Maximum length of a host name (DNS limit), in characters.
 const HOST_MAX_LENGTH: usize = 253;
 
-/// Maximum length of a connection account (MariaDB limit), in characters.
-const USERNAME_MAX_LENGTH: usize = 80;
+/// Maximum length of a connection account, in characters: an e-mail address
+/// (254) fits. MariaDB takes 80 of them, MySQL 32, ClickHouse any number: the
+/// server refuses by itself a longer name than its own.
+const USERNAME_MAX_LENGTH: usize = 255;
 
-/// Maximum length of a database name (MySQL and MariaDB limit), in characters.
-const DATABASE_NAME_MAX_LENGTH: usize = 64;
+/// Maximum length of a database name, in characters: that of the name of a
+/// file, which ClickHouse makes of it. MySQL and MariaDB take 64 of them and
+/// refuse more by themselves; a server that cuts the name has its own limit
+/// (`ServerRules::name_max_bytes`).
+const DATABASE_NAME_MAX_LENGTH: usize = 255;
 
 /// Maximum length of the certificates of authority of a server, in
 /// characters, as `connection_servers.tls_authority` allows (a bundle of a
