@@ -90,7 +90,7 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 
     `clickhouse-native-client` 0.1.0 was not read. The official crate `clickhouse` 0.15.3 goes over HTTP; its README announces the native protocol over TCP as a plan. Whatever the crate, it returns Rust values: Prisme would write their text itself, where ClickHouse writes it over HTTP.
 
-    The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38). The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
+    The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38), where a driver of Prisme's own is under consideration for later. The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
 31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
 32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate for `localhost` made on their first start: no key goes into the repository.
 
