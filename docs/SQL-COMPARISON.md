@@ -1416,7 +1416,7 @@ Measured on 2026-12-22 by `bench/clickhouse` (`docs/DEVELOPER.md`, section "Clic
 
 ### Text of the values
 
-In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, then the rows. Tabs, line breaks and backslashes are escaped by a backslash, in the types too (`DateTime(\'UTC\')`); NULL is `\N`, the text `\N` is `\\N`. The other bytes go as they are, those that are not UTF-8 included (`unhex('00ff80')` gives `\0` then the bytes `ff 80`).
+In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, then the rows. Tabs, line breaks and backslashes are escaped by a backslash, in the types too (`DateTime(\'UTC\')`); NULL is `\N`, the text `\N` is `\\N`. The other bytes go as they are, those that are not UTF-8 included (`unhex('00ff80')` gives `\0` then the bytes `ff 80`). A nested value (`Array`, `Tuple`, `Map`) is written as is: its strings carry the escapes of its own text only, `['it\'s','n\nl']`, where `toString()` of the same value escapes them twice; a `Variant` that holds one writes it so too, a `Dynamic` escapes it as a text (25.3.1.2703, 26.8.72.6 and 26.12.4.14, measured on 2026-12-23).
 
 | Type | Text |
 |---|---|
