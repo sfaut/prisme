@@ -1547,5 +1547,6 @@ servers/           data of the development servers (compose.yaml)
 - [IDEAS-EXPORTS.md](IDEAS-EXPORTS.md): ideas for copying and exporting results.
 - [IDEAS-VIZ.md](IDEAS-VIZ.md): ideas for drawing a database and its relations as a graph.
 - [IDEAS-EXPLAIN.md](IDEAS-EXPLAIN.md): ideas for showing the plan of a query, the same for every engine.
+- [IDEAS-PARSER.md](IDEAS-PARSER.md): ideas for a SQL parser of Prisme's own, its trees, and the plan of a query over several sources.
 - [CHANGELOG.md](CHANGELOG.md): changelogs of the published versions.
 - [CLAUDE.md](../CLAUDE.md): working rules of the repository.
