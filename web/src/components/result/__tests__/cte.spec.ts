@@ -39,6 +39,7 @@ function options(changes: Partial<CteOptions> = {}): CteOptions {
     ansiQuotes: false,
     backslashEscapes: true,
     reserved: new Set(['SELECT']),
+    unicodeNames: true,
     indentSize: 4,
     ...changes,
   }

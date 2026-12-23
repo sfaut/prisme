@@ -145,6 +145,11 @@ export interface CteOptions extends LiteralOptions {
    */
   reserved: ReadonlySet<string>
   /**
+   * Does a name without quotes hold letters beyond ASCII in the dialect
+   * (`LexicalRules.unicode_names`)?
+   */
+  unicodeNames: boolean
+  /**
    * Width of an indentation level, in spaces.
    */
   indentSize: number
@@ -419,7 +424,14 @@ export async function cteText(
 ): Promise<string> {
   const indent = ' '.repeat(options.indentSize)
   const names = frame.fields
-    .map((field) => quoteIfNeeded(columns[field] ?? '', options.ansiQuotes, options.reserved))
+    .map((field) =>
+      quoteIfNeeded(
+        columns[field] ?? '',
+        options.ansiQuotes,
+        options.reserved,
+        options.unicodeNames,
+      ),
+    )
     .join(', ')
   const families = frame.fields.map((field) => types[field]?.family)
   const typeNames = frame.fields.map((field) => types[field]?.name)

@@ -1308,19 +1308,30 @@ export function quoteIdentifier(name: string, ansiQuotes: boolean): string {
 const PLAIN_IDENTIFIER = /^[a-z_$\xa1-￿][\w$\xa1-￿]*$/i
 
 /**
+ * Plain identifier of a dialect whose names without quotes hold ASCII
+ * letters only (`LexicalRules.unicode_names`).
+ */
+const ASCII_IDENTIFIER = /^[a-z_$][\w$]*$/i
+
+/**
  * Writes a MySQL name, quoted only when needed: when it is not a plain
  * identifier, or when it is a reserved word of the server, whatever its case.
  *
  * @param name Name to write.
  * @param ansiQuotes Is the `ANSI_QUOTES` mode active on the session?
  * @param reserved Reserved words of the server, in capitals.
+ * @param unicodeNames
+ *     Does a name without quotes hold letters beyond ASCII
+ *     (`LexicalRules.unicode_names`)?
  */
 export function quoteIfNeeded(
   name: string,
   ansiQuotes: boolean,
   reserved: ReadonlySet<string>,
+  unicodeNames = true,
 ): string {
-  return PLAIN_IDENTIFIER.test(name) && !reserved.has(name.toUpperCase())
+  const plain = unicodeNames ? PLAIN_IDENTIFIER : ASCII_IDENTIFIER
+  return plain.test(name) && !reserved.has(name.toUpperCase())
     ? name
     : quoteIdentifier(name, ansiQuotes)
 }

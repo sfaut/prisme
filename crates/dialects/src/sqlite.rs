@@ -35,6 +35,7 @@ pub(crate) static SQLITE: DialectSpec = DialectSpec {
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,
+        unicode_names: true,
     },
     rules: &SqliteRules,
     keywords: include_str!("../keywords/sqlite.yaml"),

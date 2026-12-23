@@ -588,6 +588,7 @@ mod tests {
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,
+        unicode_names: true,
     };
 
     /// Rules of SQLite (`prisme_dialects`).
@@ -605,6 +606,7 @@ mod tests {
         nested_comments: false,
         dollar_quoted_strings: false,
         escape_strings: false,
+        unicode_names: true,
     };
 
     /// Rules of DuckDB (`prisme_dialects`).
@@ -622,6 +624,7 @@ mod tests {
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,
+        unicode_names: true,
     };
 
     /// Queries of a MySQL text.

@@ -43,6 +43,7 @@ pub(crate) static POSTGRESQL: DialectSpec = DialectSpec {
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,
+        unicode_names: true,
     },
     rules: &PostgresqlRules,
     keywords: include_str!("../keywords/postgresql.yaml"),

@@ -42,6 +42,7 @@ pub(crate) static CLICKHOUSE: DialectSpec = DialectSpec {
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: false,
+        unicode_names: false,
     },
     rules: &ClickhouseRules,
     keywords: include_str!("../keywords/clickhouse.yaml"),

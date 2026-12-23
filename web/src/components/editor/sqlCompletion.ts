@@ -39,6 +39,22 @@ interface Quoting {
    * valid everywhere.
    */
   reserved: ReadonlySet<string>
+  /**
+   * Does a name without quotes hold letters beyond ASCII
+   * (`LexicalRules.unicode_names`)?
+   */
+  unicodeNames: boolean
+}
+
+/**
+ * How the completion names the objects of a source. What is not given is
+ * that of MySQL, no reserved word being known.
+ */
+export interface CompletionOptions extends Quoting {
+  /**
+   * Level of the namespaces, which names them.
+   */
+  level: NamespaceLevel
 }
 
 /**
@@ -60,7 +76,7 @@ function nameCompletion(
   rest: Omit<Completion, 'label'>,
 ): Completion {
   const completion: Completion = { label: name, ...rest }
-  const written = quoteIfNeeded(name, quoting.ansiQuotes, quoting.reserved)
+  const written = quoteIfNeeded(name, quoting.ansiQuotes, quoting.reserved, quoting.unicodeNames)
   if (written !== name) {
     completion.apply = written
   }
@@ -72,19 +88,18 @@ function nameCompletion(
  * part not received yet is simply not offered.
  *
  * @param schemas Databases of the catalog.
- * @param ansiQuotes Is the `ANSI_QUOTES` mode active on the session?
- * @param reserved
- *     Reserved words of the server, in capitals; none while they are not
- *     received.
- * @param level Level of the namespaces, which names them.
+ * @param options How the objects are named.
  */
 export function completionSchema(
   schemas: CatalogSchema[],
-  ansiQuotes = false,
-  reserved: ReadonlySet<string> = new Set(),
-  level: NamespaceLevel = 'database',
+  options: Partial<CompletionOptions> = {},
 ): SQLNamespace {
-  const quoting: Quoting = { ansiQuotes, reserved }
+  const { level = 'database' } = options
+  const quoting: Quoting = {
+    ansiQuotes: options.ansiQuotes ?? false,
+    reserved: options.reserved ?? new Set(),
+    unicodeNames: options.unicodeNames ?? true,
+  }
   const namespace: Record<string, SQLNamespace> = {}
   for (const schema of schemas) {
     const children: Record<string, SQLNamespace> = {}
