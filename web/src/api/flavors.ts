@@ -40,6 +40,34 @@ export interface EditorSyntax {
 }
 
 /**
+ * How the values of a CTE are cast from their text.
+ */
+export interface CteCasts {
+  /**
+   * Type of the flavor each family of another flavor is cast to, the
+   * families left out being written as literals. A result of the flavor
+   * itself casts each value to the type of its column, by its name
+   * (`'{1,2}'::integer[]`).
+   */
+  types: Partial<Record<TypeFamily, string>>
+  /**
+   * Families whose values stay texts even in a result of the flavor itself:
+   * the cast refuses their text, or gives back another value.
+   */
+  texts: readonly TypeFamily[]
+  /**
+   * Are the types above cast from NULL (`NULL::date`)? A type that refuses
+   * it leaves a bare `NULL` (ClickHouse).
+   */
+  nullable: boolean
+  /**
+   * Are bytes cast from their hexadecimal text (`'\x616263'::bytea`,
+   * PostgreSQL), rather than from a literal (`X'616263'`)?
+   */
+  hexText: boolean
+}
+
+/**
  * How the CTE of a result (`cte.ts`) is written for a flavor.
  */
 export interface CteSyntax {
@@ -82,14 +110,17 @@ export interface CteSyntax {
    */
   castsNested: boolean
   /**
-   * Types of the flavor that every value is cast to from its text
-   * (`'1.5'::double precision`), the flavor reading back the text it gives
-   * each of its types (PostgreSQL); `null` for literals by family. A result
-   * of the flavor casts each value to the type of its column, by its name
-   * (`'{1,2}'::integer[]`); one of another flavor to the type of its
-   * family here, the families left out being written as literals.
+   * How every value is cast from its text (`'1.5'::double precision`), the
+   * flavor reading back the text it gives each of its types (PostgreSQL,
+   * ClickHouse); `null` for literals by family.
    */
-  castTypes: Partial<Record<TypeFamily, string>> | null
+  casts: CteCasts | null
+  /**
+   * Are the rows those of the table function `VALUES`
+   * (`SELECT * FROM VALUES (…)`, ClickHouse), rather than those of the
+   * statement?
+   */
+  valuesFunction: boolean
   /**
    * First version of the flavor that reads its CTE (major, minor, patch),
    * `null` when every supported version does.
@@ -154,7 +185,8 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: true,
       castsBits: false,
       castsNested: false,
-      castTypes: null,
+      casts: null,
+      valuesFunction: false,
       readSince: [8, 0, 19],
     },
   },
@@ -171,7 +203,8 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: true,
       castsBits: false,
       castsNested: false,
-      castTypes: null,
+      casts: null,
+      valuesFunction: false,
       readSince: null,
     },
   },
@@ -200,15 +233,21 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: false,
       castsBits: false,
       castsNested: false,
-      castTypes: {
-        float: 'double precision',
-        date: 'date',
-        datetime: 'timestamp',
-        time: 'time',
-        json: 'json',
-        binary: 'bytea',
-        bit: 'bit varying',
+      casts: {
+        types: {
+          float: 'double precision',
+          date: 'date',
+          datetime: 'timestamp',
+          time: 'time',
+          json: 'json',
+          binary: 'bytea',
+          bit: 'bit varying',
+        },
+        texts: [],
+        nullable: true,
+        hexText: true,
       },
+      valuesFunction: false,
       readSince: null,
     },
   },
@@ -224,8 +263,37 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '',
     },
     valuesTyped: false,
-    // Its literals are not measured yet.
-    cte: null,
+    // Measured (`docs/SQL-COMPARISON.md`, section 9, "CTE of a result"): the
+    // text of each value cast back to the type of its column gives the same
+    // value and the same type, but for a map, which refuses it, a variant,
+    // which may change its member, and a tuple or a point, spread over the
+    // columns when it is alone in a row. A bare number beyond 64 bits or
+    // with decimals becomes a `Float64`: those of another engine are cast,
+    // to types that are not `Nullable`, which would turn a value out of
+    // their range into NULL without an error.
+    cte: {
+      rowConstructor: false,
+      zeroDatesAsStrings: true,
+      castsJson: false,
+      typedTemporals: false,
+      binaryStrings: false,
+      castsBits: false,
+      castsNested: false,
+      casts: {
+        types: {
+          integer: 'Int256',
+          decimal: 'Decimal(76, 38)',
+          float: 'Float64',
+          date: 'Date32',
+          datetime: 'DateTime64(6)',
+        },
+        texts: ['struct', 'map', 'variant', 'geometry'],
+        nullable: false,
+        hexText: false,
+      },
+      valuesFunction: true,
+      readSince: null,
+    },
   },
   sqlite: {
     name: 'SQLite',
@@ -245,7 +313,8 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: false,
       castsBits: false,
       castsNested: false,
-      castTypes: null,
+      casts: null,
+      valuesFunction: false,
       readSince: null,
     },
   },
@@ -272,7 +341,8 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       binaryStrings: false,
       castsBits: true,
       castsNested: true,
-      castTypes: null,
+      casts: null,
+      valuesFunction: false,
       readSince: null,
     },
   },

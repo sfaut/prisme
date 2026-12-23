@@ -319,14 +319,14 @@ mod tests {
     fn sums_up_the_server_messages_with_their_numbers_and_counts() {
         assert_eq!(
             server(ServerMessage::Ready {
-                server: SourceInfo {
+                server: Box::new(SourceInfo {
                     flavor: Flavor::MariaDb,
                     version: "10.6.28-MariaDB".to_string(),
                     dialect_options: DialectOptions::default(),
                     oldest_supported: None,
                     capabilities: drivers::of(Engine::Mysql).capabilities(),
                     databases: Vec::new(),
-                },
+                }),
                 namespace: Namespace::single("shop"),
                 transaction: TransactionState::None,
             }),

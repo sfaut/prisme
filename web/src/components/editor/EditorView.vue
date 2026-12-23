@@ -1128,6 +1128,7 @@ defineExpose({
           :dialect-options="dialectOptions"
           :schemas="catalogSchemas"
           :level="innerLevel(state.server?.capabilities)"
+          :types-as-written="state.server?.capabilities.case_sensitive_types"
           :default-schema="currentName"
           :indent-size="indentSize"
           :engine-errors="engineErrors"

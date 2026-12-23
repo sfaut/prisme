@@ -21,6 +21,7 @@ const MYSQL: LexicalRules = {
   nested_comments: false,
   dollar_quoted_strings: false,
   escape_strings: false,
+  unicode_names: true,
 }
 
 /**
@@ -40,6 +41,7 @@ const SQLITE: LexicalRules = {
   nested_comments: false,
   dollar_quoted_strings: false,
   escape_strings: false,
+  unicode_names: true,
 }
 
 /**

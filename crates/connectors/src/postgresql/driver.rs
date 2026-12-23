@@ -124,6 +124,10 @@ pub(super) fn capabilities() -> Capabilities {
         namespace_levels: vec![NamespaceLevel::Database, NamespaceLevel::Schema],
         object_kinds: OBJECT_KINDS.to_vec(),
         object_depths: vec![0, 1, 2],
+        server_kinds: Vec::new(),
+        foreign_keys: true,
+        triggers: true,
+        case_sensitive_types: false,
         // The switches of the statements of the catalog in its dialects
         // (`prisme_dialects::write_kinds`, `crates/dialects/write_kinds.yaml`).
         write_kinds: kinds_of(&[Dialect::Postgresql]),

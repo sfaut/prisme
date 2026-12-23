@@ -69,4 +69,9 @@ export type LexicalRules = {
    * an ordinary character of the other strings?
    */
   escape_strings: boolean;
+  /**
+   * Does a name written without quotes hold letters beyond ASCII (`été`)?
+   * The interface quotes such a name otherwise (ClickHouse).
+   */
+  unicode_names: boolean;
 };

@@ -325,7 +325,7 @@ impl Session<'_> {
         };
         self.outbox
             .send(ServerMessage::Ready {
-                server: info,
+                server: Box::new(info),
                 namespace,
                 transaction: TransactionState::None,
             })

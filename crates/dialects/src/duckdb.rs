@@ -40,6 +40,7 @@ pub(crate) static DUCKDB: DialectSpec = DialectSpec {
         nested_comments: true,
         dollar_quoted_strings: true,
         escape_strings: true,
+        unicode_names: true,
     },
     rules: &DuckdbRules,
     keywords: include_str!("../keywords/duckdb.yaml"),

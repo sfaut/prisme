@@ -610,6 +610,7 @@ async function cteOf(flavor: Flavor): Promise<{ query: string; rows: number } | 
     ansiQuotes: own ? server.ansi_quotes : !lexical.double_quoted_strings,
     backslashEscapes: own ? !server.no_backslash_escapes : lexical.backslash_escapes,
     reserved: new Set(keywords.reserved),
+    unicodeNames: lexical.unicode_names,
     indentSize: props.indentSize,
   })
   return { query, rows: frame.rows.length }

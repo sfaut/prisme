@@ -43,7 +43,8 @@ import type { TableDetails } from '@/api/generated/TableDetails'
 import { type Message, describe } from '@/api/messages'
 
 /**
- * Kinds of objects that have columns, and so details: tables and views.
+ * Kinds of objects that have columns, and so details: tables, views and
+ * dictionaries.
  */
 export const RELATION_KINDS: readonly ObjectKind[] = [
   'table',
@@ -52,6 +53,7 @@ export const RELATION_KINDS: readonly ObjectKind[] = [
   'partitioned_table',
   'materialized_view',
   'foreign_table',
+  'dictionary',
 ]
 
 /**

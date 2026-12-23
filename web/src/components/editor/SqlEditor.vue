@@ -111,6 +111,11 @@ const props = defineProps<{
    */
   level: NamespaceLevel
   /**
+   * Does the case of the types count (`Capabilities.case_sensitive_types`)?
+   * The completion then shows them as the source writes them.
+   */
+  typesAsWritten?: boolean
+  /**
    * Gap between two tab stops, in spaces.
    */
   indentSize: number
@@ -254,10 +259,22 @@ let syntax: DialectSyntax | null = null
 const reserved = shallowRef<ReadonlySet<string>>(new Set())
 
 /**
+ * Does a name without quotes hold letters beyond ASCII in the server's
+ * dialect? Assumed so as long as its syntax is not received.
+ */
+const unicodeNames = shallowRef(true)
+
+/**
  * Databases, tables and columns offered by completion, quoted when needed.
  */
 const completion = computed(() =>
-  completionSchema(props.schemas, props.dialectOptions.ansi_quotes, reserved.value, props.level),
+  completionSchema(props.schemas, {
+    ansiQuotes: props.dialectOptions.ansi_quotes,
+    reserved: reserved.value,
+    unicodeNames: unicodeNames.value,
+    level: props.level,
+    typesAsWritten: props.typesAsWritten,
+  }),
 )
 
 /**
@@ -280,6 +297,7 @@ async function loadKeywords(): Promise<void> {
     }
     syntax = received
     reserved.value = new Set(received.reserved)
+    unicodeNames.value = received.lexical.unicode_names
     view?.dispatch({ effects: language.reconfigure(currentLanguage()) })
   } catch {
     // Server unreachable: lang-sql's highlighting stays in place.

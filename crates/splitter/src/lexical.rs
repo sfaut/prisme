@@ -51,6 +51,9 @@ pub struct LexicalRules {
     /// escapes the next character (`E'it\'s'`, DuckDB), the backslash being
     /// an ordinary character of the other strings?
     pub escape_strings: bool,
+    /// Does a name written without quotes hold letters beyond ASCII (`été`)?
+    /// The interface quotes such a name otherwise (ClickHouse).
+    pub unicode_names: bool,
 }
 
 /// Where a statement stands with respect to the body of a trigger, word after

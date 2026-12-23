@@ -53,5 +53,8 @@ results:
   none: 'Kein Ergebnis'
 backed_up: 'Datenbank „{alias}“ gespeichert in {address}'
 completion:
+  table: 'Tabelle'
+  view: 'Ansicht'
+  dictionary: 'Wörterbuch'
   function: 'Funktion'
   procedure: 'Prozedur'

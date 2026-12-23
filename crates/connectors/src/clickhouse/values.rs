@@ -5,7 +5,8 @@
 //! values").
 //!
 //! The server writes the text of every type; Prisme only undoes the escapes
-//! of the format, writes the floating-point numbers in plain decimal, and
+//! of the format, but for those of the strings of a nested value, which are
+//! part of its text (`['it\'s']`), writes the floating-point numbers in plain decimal, and
 //! the states of the aggregates, which are bytes, in hexadecimal. A `String`
 //! holds any bytes: a text, in hexadecimal only when it is not UTF-8.
 
@@ -99,6 +100,11 @@ fn parts(name: &str) -> (&str, &str) {
 pub(super) enum CellForm {
     /// The text of the server.
     Text,
+    /// A list, a tuple or a map: its strings are escaped once, for its own
+    /// text and not for the format, which stays as is.
+    Nested,
+    /// A value of one of several types: a text or a nested value.
+    Variant,
     /// A floating-point number, in plain decimal.
     Float,
     /// Bytes, in hexadecimal.
@@ -111,6 +117,10 @@ impl CellForm {
         match family {
             TypeFamily::Float => Self::Float,
             TypeFamily::Binary => Self::Bytes,
+            TypeFamily::List | TypeFamily::Struct | TypeFamily::Map | TypeFamily::Geometry => {
+                Self::Nested
+            }
+            TypeFamily::Variant => Self::Variant,
             _ => Self::Text,
         }
     }
@@ -121,9 +131,17 @@ pub(super) fn cell(field: &[u8], form: CellForm) -> Cell {
     if field == NULL {
         return None;
     }
+    let as_is = match form {
+        CellForm::Nested => true,
+        CellForm::Variant => has_bare_quote(field),
+        CellForm::Text | CellForm::Float | CellForm::Bytes => false,
+    };
+    if as_is {
+        return Some(text_or_hex(field.to_vec()));
+    }
     let bytes = unescaped(field);
     Some(match form {
-        CellForm::Text => text_or_hex(bytes),
+        CellForm::Text | CellForm::Nested | CellForm::Variant => text_or_hex(bytes),
         CellForm::Float => {
             let text = text_or_hex(bytes);
             plain_decimal(&text).into_owned()
@@ -142,6 +160,17 @@ pub(super) fn texts(line: &[u8]) -> Vec<Option<String>> {
     fields(line)
         .map(|field| cell(field, CellForm::Text))
         .collect()
+}
+
+/// Does the field `field` hold a quote without a backslash before it? The
+/// format escapes every quote of a text: only a nested value holds one.
+fn has_bare_quote(field: &[u8]) -> bool {
+    let mut escaped = false;
+    field.iter().any(|&byte| {
+        let bare = byte == b'\'' && !escaped;
+        escaped = byte == b'\\' && !escaped;
+        bare
+    })
 }
 
 /// Bytes of the field `field`, the escapes of `TabSeparated` undone.
@@ -226,6 +255,19 @@ mod tests {
         assert_eq!(cell(b"1e-7", CellForm::Float).as_deref(), Some("0.0000001"));
         assert_eq!(cell(b"nan", CellForm::Float).as_deref(), Some("nan"));
         assert_eq!(cell(b"\\0a", CellForm::Bytes).as_deref(), Some("0x0061"));
+    }
+
+    #[test]
+    fn keeps_the_escapes_of_the_strings_of_a_nested_value() {
+        let read = |field: &[u8], family| cell(field, CellForm::of(family)).unwrap();
+        let list = br"['it\'s','n\nl']";
+        assert_eq!(read(list, TypeFamily::List), r"['it\'s','n\nl']");
+        assert_eq!(read(br"(1,'a\\')", TypeFamily::Struct), r"(1,'a\\')");
+        assert_eq!(read(br"{'k\'':1}", TypeFamily::Map), r"{'k\'':1}");
+        // A variant holds a list, or a text that reads as one.
+        assert_eq!(read(list, TypeFamily::Variant), r"['it\'s','n\nl']");
+        assert_eq!(read(br"[\'it\\\'s\']", TypeFamily::Variant), r"['it\'s']");
+        assert_eq!(read(br"q\'", TypeFamily::Variant), "q'");
     }
 
     #[test]

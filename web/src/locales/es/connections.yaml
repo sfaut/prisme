@@ -86,6 +86,7 @@ source:
     files_access: 'Las lecturas y escrituras de archivos (read_csv, read_parquet, COPY … TO, ATTACH…) solo alcanzan los archivos de estas carpetas y las bases de datos de la conexión. DuckDB fija este ajuste al abrirse: un cambio cierra las sesiones de la conexión.'
   clickhouse:
     description: 'Servidor ClickHouse, base de datos en columnas.'
+    url_placeholder: "clickhouse://cuenta{'@'}host/base?secure"
   csv:
     description: 'Texto delimitado, leído íntegramente como texto.'
   excel:

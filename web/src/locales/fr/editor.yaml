@@ -53,5 +53,8 @@ results:
   none: 'Pas de résultat'
 backed_up: 'Base « {alias} » enregistrée dans {address}'
 completion:
+  table: 'table'
+  view: 'vue'
+  dictionary: 'dictionnaire'
   function: 'fonction'
   procedure: 'procédure'

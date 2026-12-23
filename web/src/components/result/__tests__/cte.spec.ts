@@ -39,19 +39,22 @@ function options(changes: Partial<CteOptions> = {}): CteOptions {
     ansiQuotes: false,
     backslashEscapes: true,
     reserved: new Set(['SELECT']),
+    unicodeNames: true,
     indentSize: 4,
     ...changes,
   }
 }
 
 /**
- * CTE of the reference of PostgreSQL (`input-postgresql.json`), with the
- * lexical settings of a PostgreSQL session: double quotes for the names, no
- * backslash escapes.
+ * CTE of the reference of a flavor whose values are cast to the type of
+ * their column (`input-<flavor>.json`).
+ *
+ * @param flavor Flavor of the reference.
+ * @param lexical Lexical settings of a session of the flavor.
  */
-async function postgresqlCte(): Promise<string> {
+async function typedCte(flavor: Flavor, lexical: Partial<CteOptions>): Promise<string> {
   const reference = JSON.parse(
-    readFileSync(resolve(FIXTURES, 'input-postgresql.json'), 'utf-8'),
+    readFileSync(resolve(FIXTURES, `input-${flavor}.json`), 'utf-8'),
   ) as { columns: string[]; declared: string[]; families: TypeFamily[]; rows: Cell[][] }
   const types = reference.families.map((family, index) => ({
     family,
@@ -61,13 +64,7 @@ async function postgresqlCte(): Promise<string> {
     reference.rows.map((_, index) => index),
     reference.columns.map((_, index) => index),
   )
-  return cteText(
-    frame,
-    reference.rows,
-    reference.columns,
-    types,
-    options({ flavor: 'postgresql', ansiQuotes: true, backslashEscapes: false }),
-  )
+  return cteText(frame, reference.rows, reference.columns, types, options({ flavor, ...lexical }))
 }
 
 describe('CTE', () => {
@@ -126,10 +123,31 @@ describe('CTE', () => {
     )
   })
 
-  it('writes the reference file of postgresql byte for byte, each value cast to its type', async () => {
-    expect(`${cteStatement(await postgresqlCte(), ';')}\n`).toBe(
-      readFileSync(resolve(FIXTURES, 'expected-postgresql.sql'), 'utf-8'),
+  it.each<[Flavor, Partial<CteOptions>]>([
+    // Double quotes for the names, no backslash escapes.
+    ['postgresql', { ansiQuotes: true, backslashEscapes: false }],
+    // Double quotes and backslash escapes, plain names in ASCII only.
+    ['clickhouse', { ansiQuotes: true, unicodeNames: false }],
+  ])(
+    'writes the reference file of %s byte for byte, each value cast to its type',
+    async (flavor, lexical) => {
+      expect(`${cteStatement(await typedCte(flavor, lexical), ';')}\n`).toBe(
+        readFileSync(resolve(FIXTURES, `expected-${flavor}.sql`), 'utf-8'),
+      )
+    },
+  )
+
+  it('casts the values of another engine to a type that refuses what it cannot hold, for clickhouse', () => {
+    const clickhouse = options({ flavor: 'clickhouse', source: 'mysql' })
+    expect(cteLiteral('12', 'integer', clickhouse, 'INT')).toBe("'12'::Int256")
+    expect(cteLiteral('1.50', 'decimal', clickhouse, 'DECIMAL(10,2)')).toBe(
+      "'1.50'::Decimal(76, 38)",
     )
+    // `Nullable(…)` would turn a value out of range into NULL.
+    expect(cteLiteral(null, 'date', clickhouse, 'DATE')).toBe('NULL')
+    expect(cteLiteral('0x6162', 'binary', clickhouse, 'BLOB')).toBe("X'6162'")
+    expect(cteLiteral('12:00:00', 'time', clickhouse, 'TIME')).toBe("'12:00:00'")
+    expect(cteLiteral('[1]', 'json', clickhouse, 'JSON')).toBe("'[1]'")
   })
 
   it('casts the values of another engine to the type of their family for postgresql', () => {

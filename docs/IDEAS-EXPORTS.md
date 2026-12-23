@@ -22,7 +22,7 @@ Each format is a pure serialiser (columns, types, rows, options → text), teste
 | NDJSON | `null` | One object per line. |
 | HTML | empty cell, `null` class | `<table>` with `<thead>`, escaped entities. |
 | XML | `xsi:nil="true"` | Form of `mysql --xml`: `<row><field name="…">`, which accepts any column name. |
-| CTE | `NULL` | `WITH ds (…) AS (VALUES …)` for MySQL, MariaDB or SQLite, each value a literal of its type (section 4.5) **[decided]**. |
+| CTE | `NULL` | `WITH ds (…) AS (VALUES …)` for MySQL, MariaDB or SQLite, `SELECT * FROM VALUES (…)` for ClickHouse, each value a literal of its type (section 4.5) **[decided]**. |
 
 Common rules:
 

@@ -10,7 +10,7 @@ describe('completionSchema', () => {
     const schemas: CatalogSchema[] = [schema('main', [])]
     type Named = Record<string, { self: { detail: string } }>
     expect((completionSchema(schemas) as Named).main!.self.detail).toBe('base')
-    const sqlite = completionSchema(schemas, false, new Set(), 'schema') as Named
+    const sqlite = completionSchema(schemas, { level: 'schema' }) as Named
     expect(sqlite.main!.self.detail).toBe('schéma')
   })
 
@@ -18,7 +18,7 @@ describe('completionSchema', () => {
     const schemas: CatalogSchema[] = [schema('ma base', [table('clients', 0)])]
     const backticks = completionSchema(schemas) as Record<string, { self: { apply?: string } }>
     expect(backticks['ma base']!.self.apply).toBe('`ma base`')
-    const ansi = completionSchema(schemas, true) as Record<
+    const ansi = completionSchema(schemas, { ansiQuotes: true }) as Record<
       string,
       { self: { apply?: string }; children: Record<string, { self: { apply?: string } }> }
     >
@@ -37,6 +37,28 @@ describe('completionSchema', () => {
     expect(names['été_2026']!.self.apply).toBeUndefined()
     expect(names['$total']!.self.apply).toBeUndefined()
     expect(names['t1']!.self.apply).toBeUndefined()
+    // A dialect whose plain names are in ASCII letters only (ClickHouse).
+    const ascii = completionSchema(schemas, { unicodeNames: false }) as typeof names
+    expect(ascii['été_2026']!.self.apply).toBe('`été_2026`')
+    expect(ascii['$total']!.self.apply).toBeUndefined()
+  })
+
+  it('shows the types as written when their case counts', () => {
+    const column = { name: 'id', column_type: 'UInt32', nullable: false, key: '' }
+    const details = { table: 't', columns: [column], indexes: [], foreign_keys: [], triggers: [] }
+    const schemas: CatalogSchema[] = [
+      schema('shop', [
+        table('t', 0, {
+          ...details,
+          columns: [{ ...column, auto_increment: false, comment: '' }],
+        }),
+      ]),
+    ]
+    type Tables = Record<string, { children: Record<string, { children: { detail: string }[] }> }>
+    const detail = (typesAsWritten: boolean) =>
+      (completionSchema(schemas, { typesAsWritten }) as unknown as Tables).shop!.children.t!
+        .children[0]!.detail
+    expect([detail(true), detail(false)]).toEqual(['UInt32', 'UINT32'])
   })
 
   it('quotes the names that are reserved words of the server, whatever their case', () => {
@@ -58,7 +80,7 @@ describe('completionSchema', () => {
         }),
       ]),
     ]
-    const namespace = completionSchema(schemas, false, new Set(['ORDER', 'SELECT']))
+    const namespace = completionSchema(schemas, { reserved: new Set(['ORDER', 'SELECT']) })
     expect(namespace).toMatchObject({
       shop: {
         children: {

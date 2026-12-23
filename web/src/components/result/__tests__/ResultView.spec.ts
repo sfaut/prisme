@@ -265,6 +265,7 @@ describe('ResultView', () => {
       'MariaDB',
       'MySQL',
       'PostgreSQL',
+      'ClickHouse',
       'SQLite',
       'DuckDB',
     ])

@@ -8,18 +8,21 @@
  * ├─ base             (un catalogue, puis ses schémas, pour DuckDB et PostgreSQL)
  * │  ├─ Tables (n)     ── table ─┬─ Colonnes (n)
  * │  │                           ├─ Index (n)
+ * │  │                           ├─ Projections (n), Stockage (n)  (ClickHouse)
  * │  │                           ├─ Clefs étrangères (n)
  * │  │                           ├─ Références (n)
  * │  │                           ├─ Déclencheurs (n)
  * │  │                           └─ Partitions (n)  (PostgreSQL) ── table ── …
  * │  ├─ Vues (n)       ── vue ─── Colonnes (n)
+ * │  ├─ Dictionnaires (n)  (ClickHouse) ── dictionnaire ─── Colonnes (n)
  * │  ├─ Procédures (n)
  * │  ├─ Fonctions (n)
  * │  ├─ Événements (n)
  * │  ├─ Séquences (n)  (DuckDB, PostgreSQL)
  * │  ├─ Macros (n)     (DuckDB: macros et macros de table)
  * │  └─ Types (n)      (DuckDB, PostgreSQL)
- * ├─ Rôles (n), Tablespaces (n)   (PostgreSQL, après les bases)
+ * ├─ Fonctions (n)  (ClickHouse, après les bases)
+ * ├─ Rôles (n), Tablespaces (n)   (PostgreSQL, ClickHouse: rôles, après les bases)
  * └─ Fichiers (n)     (DuckDB, SQLite: les dossiers autorisés, `fileNodes.ts`)
  *    └─ dossier ─┬─ sous-dossier ── …
  *                ├─ fichier ─── colonnes
@@ -219,12 +222,15 @@ export type EntryKind =
   | 'partitioned-table'
   | 'materialized-view'
   | 'foreign-table'
+  | 'dictionary'
   | 'role'
   | 'tablespace'
   | 'extension'
   | 'event-trigger'
   | 'column'
   | 'index'
+  | 'projection'
+  | 'storage'
   | 'foreign-key'
   | 'trigger'
   | 'file'
@@ -557,7 +563,7 @@ export function catalogNodes(
               schema.objects,
               references.get(pathKey(schema.namespace)) ?? new Map(),
               tablesByRows,
-              capabilities?.object_kinds ?? null,
+              capabilities,
             ),
     }
   })
@@ -609,6 +615,7 @@ export function catalogNodes(
  * order, with their labels and the entry of their objects.
  */
 const LEVEL_FOLDERS: { kind: ObjectKind; label: () => string; entry: EntryKind }[] = [
+  { kind: 'function', label: () => t('navigator.folder.functions'), entry: 'function' },
   { kind: 'role', label: () => t('navigator.folder.roles'), entry: 'role' },
   { kind: 'tablespace', label: () => t('navigator.folder.tablespaces'), entry: 'tablespace' },
   { kind: 'extension', label: () => t('navigator.folder.extensions'), entry: 'extension' },
@@ -620,7 +627,7 @@ const LEVEL_FOLDERS: { kind: ObjectKind; label: () => string; entry: EntryKind }
 ]
 
 /**
- * Folders of the objects of the server or of a database (roles,
+ * Folders of the objects of the server or of a database (functions, roles,
  * tablespaces, extensions, event triggers), the non-empty ones only: they
  * follow the children of their level. A disabled event trigger says so.
  *
@@ -738,7 +745,15 @@ function placeKey(place: Place): string {
  * Folder of a namespace.
  */
 type Folder =
-  'tables' | 'views' | 'procedures' | 'functions' | 'events' | 'sequences' | 'macros' | 'types'
+  | 'tables'
+  | 'views'
+  | 'dictionaries'
+  | 'procedures'
+  | 'functions'
+  | 'events'
+  | 'sequences'
+  | 'macros'
+  | 'types'
 
 /**
  * Folder of a namespace that receives each kind of object: a new kind of an
@@ -789,7 +804,7 @@ const FOLDER_OF: Record<ObjectKind, Folder | null> = {
   text_search_parser: null,
   text_search_template: null,
   conversion: null,
-  dictionary: null,
+  dictionary: 'dictionaries',
 }
 
 /**
@@ -805,29 +820,33 @@ const LEAF_ENTRY: Partial<Record<ObjectKind, EntryKind>> = {
 }
 
 /**
- * Folders of a namespace: tables, views, procedures, functions, events,
- * sequences, macros, types, those of the kinds of objects of the source
- * only.
+ * Folders of a namespace: tables, views, dictionaries, procedures,
+ * functions, events, sequences, macros, types, those of the kinds of objects
+ * that the source keeps in its namespaces only.
  *
  * @param place Connection and namespace.
  * @param objects Objects of the namespace.
  * @param references Foreign keys that reference the tables of the namespace, by table.
  * @param tablesByRows Keys of the "Tables" folders sorted by row count.
- * @param kinds Kinds of objects of the source, `null` while unknown: every folder.
+ * @param capabilities Capabilities of the source, `null` while unknown: every folder.
  */
 function schemaFolders(
   place: Place,
   objects: CatalogObject[],
   references: Map<string, Reference[]>,
   tablesByRows: ReadonlySet<string>,
-  kinds: readonly ObjectKind[] | null,
+  capabilities: Capabilities | null,
 ): NavigatorNode[] {
   const base = placeKey(place)
   // A partition shows under its table only.
   const partitions = partitionsByTable(objects)
   const inFolder = (name: Folder) =>
     objects.filter((object) => FOLDER_OF[object.kind] === name && object.parent === undefined)
-  const offered = (name: Folder) => kinds === null || kinds.some((kind) => FOLDER_OF[kind] === name)
+  const offered = (name: Folder) =>
+    capabilities === null ||
+    capabilities.object_kinds.some(
+      (kind) => FOLDER_OF[kind] === name && !capabilities.server_kinds.includes(kind),
+    )
   // An object of a namespace listed by its name alone: a routine, a
   // sequence, a macro, a type.
   const leafNode = (object: CatalogObject): NavigatorNode => ({
@@ -848,14 +867,28 @@ function schemaFolders(
     comment: event.comment,
   })
   const folders: [Folder, NavigatorNode][] = [
-    ['tables', tablesFolder(place, inFolder('tables'), references, tablesByRows, partitions)],
+    [
+      'tables',
+      tablesFolder(place, inFolder('tables'), references, tablesByRows, partitions, capabilities),
+    ],
     [
       'views',
       folder(
         `views:${base}`,
         t('navigator.folder.views'),
         place,
-        inFolder('views').map((view) => tableNode(place, view, [], partitions)),
+        inFolder('views').map((view) => tableNode(place, view, [], partitions, capabilities)),
+      ),
+    ],
+    [
+      'dictionaries',
+      folder(
+        `dictionaries:${base}`,
+        t('navigator.folder.dictionaries'),
+        place,
+        inFolder('dictionaries').map((dictionary) =>
+          tableNode(place, dictionary, [], partitions, capabilities),
+        ),
       ),
     ],
     [
@@ -938,6 +971,7 @@ function partitionsByTable(objects: CatalogObject[]): Map<string, CatalogObject[
  * @param references Foreign keys that reference the tables of the database, by table.
  * @param tablesByRows Keys of the "Tables" folders sorted by row count.
  * @param partitions Partitions of the tables of the namespace, by table.
+ * @param capabilities Capabilities of the source, `null` while unknown.
  */
 function tablesFolder(
   place: Place,
@@ -945,6 +979,7 @@ function tablesFolder(
   references: Map<string, Reference[]>,
   tablesByRows: ReadonlySet<string>,
   partitions: Map<string, CatalogObject[]>,
+  capabilities: Capabilities | null,
 ): NavigatorNode {
   const key = `tables:${placeKey(place)}`
   const sort: TableSort = tablesByRows.has(`folder:${key}`) ? 'rows' : 'name'
@@ -954,7 +989,9 @@ function tablesFolder(
     key,
     t('navigator.folder.tables'),
     place,
-    sorted.map((table) => tableNode(place, table, references.get(table.name) ?? [], partitions)),
+    sorted.map((table) =>
+      tableNode(place, table, references.get(table.name) ?? [], partitions, capabilities),
+    ),
   )
   return sorted.length < 2 ? node : { ...node, tableSort: sort }
 }
@@ -967,6 +1004,7 @@ const RELATION_ENTRY: Partial<Record<ObjectKind, EntryKind>> = {
   partitioned_table: 'partitioned-table',
   materialized_view: 'materialized-view',
   foreign_table: 'foreign-table',
+  dictionary: 'dictionary',
 }
 
 /**
@@ -978,12 +1016,14 @@ const RELATION_ENTRY: Partial<Record<ObjectKind, EntryKind>> = {
  * @param table Table or view.
  * @param references Foreign keys that reference the table.
  * @param partitions Partitions of the tables of the namespace, by table.
+ * @param capabilities Capabilities of the source, `null` while unknown.
  */
 function tableNode(
   place: Place,
   table: CatalogObject,
   references: Reference[],
   partitions: Map<string, CatalogObject[]>,
+  capabilities: Capabilities | null,
 ): NavigatorNode {
   const key = `table:${placeKey(place)}.${table.name}`
   const below = partitions.get(table.name) ?? []
@@ -1004,7 +1044,7 @@ function tableNode(
       table.details === null
         ? [loadingNode(key, place)]
         : [
-            ...tableFolders(place, table.kind, table.details, references),
+            ...tableFolders(place, table.kind, table.details, references, capabilities),
             ...(below.length === 0
               ? []
               : [
@@ -1012,7 +1052,9 @@ function tableNode(
                     `partitions:${placeKey(place)}.${table.name}`,
                     t('navigator.folder.partitions'),
                     place,
-                    below.map((partition) => tableNode(place, partition, [], partitions)),
+                    below.map((partition) =>
+                      tableNode(place, partition, [], partitions, capabilities),
+                    ),
                   ),
                 ]),
           ],
@@ -1020,25 +1062,29 @@ function tableNode(
 }
 
 /**
- * Kinds of tables that have indexes, keys and triggers; the others (views)
- * only have their columns.
+ * Kinds of tables that have indexes, keys and triggers; the others (views,
+ * dictionaries) only have their columns, and their storage.
  */
 const TABLE_KINDS: readonly ObjectKind[] = ['table', 'partitioned_table', 'foreign_table']
 
 /**
- * Detail folders of a table: columns, indexes, foreign keys, references,
- * triggers. A view only has its columns.
+ * Detail folders of a table: columns, indexes, projections, foreign keys,
+ * references, triggers, storage. The keys, the references and the triggers
+ * are those of an engine that has them, the projections and the storage those
+ * the engine tells of the table. A view only has its columns and its storage.
  *
  * @param place Connection and database.
  * @param kind Kind of the table.
  * @param details Details received from the server.
  * @param references Foreign keys that reference the table.
+ * @param capabilities Capabilities of the source, `null` while unknown: every folder.
  */
 function tableFolders(
   place: Place,
   kind: ObjectKind,
   details: TableDetails,
   references: Reference[],
+  capabilities: Capabilities | null,
 ): NavigatorNode[] {
   const base = `${placeKey(place)}.${details.table}`
   const item = (entry: EntryKind, prefix: string, name: string, label: string): NavigatorNode => ({
@@ -1047,6 +1093,18 @@ function tableFolders(
     isLeaf: true,
     entry,
     ...place,
+  })
+  // A name and its text on one line, as a column and its type.
+  const textItem = (entry: EntryKind, name: string, text: string, nameWidth: number) => ({
+    ...item(entry, entry, name, `${name} ${text}`),
+    column: {
+      name,
+      details: text,
+      nameWidth,
+      primaryKey: false,
+      indexed: false,
+      foreignKey: false,
+    },
   })
   const foreignKeyColumns = new Set(details.foreign_keys.flatMap((key) => key.columns))
   const indexedColumns = new Set(details.indexes.flatMap((index) => index.columns))
@@ -1057,23 +1115,27 @@ function tableFolders(
     place,
     details.columns.map((column) => {
       const foreignKey = foreignKeyColumns.has(column.name)
+      const text = columnDetails(column, capabilities?.case_sensitive_types)
       return {
-        ...item('column', 'column', column.name, `${column.name} ${columnDetails(column)}`),
+        ...item('column', 'column', column.name, `${column.name} ${text}`),
         comment: column.comment,
         column: {
           name: column.name,
-          details: columnDetails(column),
+          details: text,
           nameWidth,
           primaryKey: column.key === 'PRI',
-          indexed: indexedColumns.has(column.name),
+          indexed: indexedColumns.has(column.name) || column.key !== '',
           foreignKey,
         },
       }
     }),
   )
   if (!TABLE_KINDS.includes(kind)) {
-    return [columns]
+    return [columns, ...storageFolder(details, base, place, textItem)]
   }
+  const projections = details.projections ?? []
+  const projectionWidth = Math.max(0, ...projections.map((projection) => projection.name.length))
+  const keys = capabilities?.foreign_keys ?? true
   return [
     columns,
     folder(
@@ -1088,35 +1150,95 @@ function tableFolders(
         index: { table: details.table, name: index.name },
       })),
     ),
+    ...(projections.length === 0
+      ? []
+      : [
+          folder(
+            `projections:${base}`,
+            t('navigator.folder.projections'),
+            place,
+            projections.map(({ name, definition }) =>
+              textItem('projection', name, definition, projectionWidth),
+            ),
+          ),
+        ]),
+    ...(keys
+      ? [
+          folder(
+            `foreign-keys:${base}`,
+            t('navigator.folder.foreign_keys'),
+            place,
+            details.foreign_keys.map((key) =>
+              item('foreign-key', 'fk', key.name, foreignKeyLabel(innermost(place.namespace), key)),
+            ),
+          ),
+          folder(
+            `references:${base}`,
+            t('navigator.folder.references'),
+            place,
+            references.map((reference) =>
+              item(
+                'foreign-key',
+                'reference',
+                `${reference.schema}.${reference.table}.${reference.key.name}`,
+                referenceLabel(innermost(place.namespace), reference),
+              ),
+            ),
+          ),
+        ]
+      : []),
+    ...((capabilities?.triggers ?? true)
+      ? [
+          folder(
+            `triggers:${base}`,
+            t('navigator.folder.triggers'),
+            place,
+            details.triggers.map((trigger) => ({
+              ...item('trigger', 'trigger', trigger.name, triggerLabel(trigger)),
+              comment: trigger.comment,
+            })),
+          ),
+        ]
+      : []),
+    ...storageFolder(details, base, place, textItem),
+  ]
+}
+
+/**
+ * Folder of the storage of a table, for an engine that tells it: its engine,
+ * its partitioning, its keys and its expiry, each clause as written in a
+ * `CREATE TABLE`.
+ *
+ * @param details Details received from the server.
+ * @param base Start of the keys of the table's items.
+ * @param place Connection and database.
+ * @param textItem Makes the line of a name and its text.
+ * @returns The folder, or nothing for an engine that does not tell the storage.
+ */
+function storageFolder(
+  details: TableDetails,
+  base: string,
+  place: Place,
+  textItem: (entry: EntryKind, name: string, text: string, nameWidth: number) => NavigatorNode,
+): NavigatorNode[] {
+  if (details.storage === undefined) {
+    return []
+  }
+  const clauses: [string, string | undefined][] = [
+    ['ENGINE', details.storage],
+    ['PARTITION BY', details.partition_key],
+    ['PRIMARY KEY', details.sparse_primary_key],
+    ['ORDER BY', details.sorting_key],
+    ['TTL', details.ttl],
+  ]
+  const told = clauses.flatMap(([name, text]) => (text === undefined ? [] : [{ name, text }]))
+  const nameWidth = Math.max(...told.map((clause) => clause.name.length))
+  return [
     folder(
-      `foreign-keys:${base}`,
-      t('navigator.folder.foreign_keys'),
+      `storage:${base}`,
+      t('navigator.folder.storage'),
       place,
-      details.foreign_keys.map((key) =>
-        item('foreign-key', 'fk', key.name, foreignKeyLabel(innermost(place.namespace), key)),
-      ),
-    ),
-    folder(
-      `references:${base}`,
-      t('navigator.folder.references'),
-      place,
-      references.map((reference) =>
-        item(
-          'foreign-key',
-          'reference',
-          `${reference.schema}.${reference.table}.${reference.key.name}`,
-          referenceLabel(innermost(place.namespace), reference),
-        ),
-      ),
-    ),
-    folder(
-      `triggers:${base}`,
-      t('navigator.folder.triggers'),
-      place,
-      details.triggers.map((trigger) => ({
-        ...item('trigger', 'trigger', trigger.name, triggerLabel(trigger)),
-        comment: trigger.comment,
-      })),
+      told.map(({ name, text }) => textItem('storage', name, text, nameWidth)),
     ),
   ]
 }
@@ -1165,17 +1287,27 @@ export function loadingNode(parent: string, place: Place): NavigatorNode {
 /**
  * Detail of a column, in capitals as in a `CREATE TABLE`: displayed type,
  * nullability and auto-increment (`VARCHAR(20) NULL`,
- * `INT AUTO_INCREMENT`). The role in the indexes
+ * `INT AUTO_INCREMENT`), then the expression that gives its value, its
+ * compression and its expiry, for an engine that tells them (`Date
+ * MATERIALIZED toDate(at)`). The nullability is left to a type that says it
+ * itself (`Nullable(Int32)`). The role in the indexes
  * (PRI, UNI, MUL) is not repeated: the indexed columns are in bold and the
  * indexes have their own folder.
  *
  * @param column Column.
+ * @param typeAsWritten
+ *     Does the case of the types count (`Capabilities.case_sensitive_types`)?
+ *     The type is then shown as the engine writes it.
  */
-export function columnDetails(column: ColumnInfo): string {
+export function columnDetails(column: ColumnInfo, typeAsWritten = false): string {
+  const { column_type: type, expression } = column
   return [
-    upperType(displayedType(column.column_type)),
-    column.nullable ? 'NULL' : '',
+    typeAsWritten ? type : upperType(displayedType(type)),
+    column.nullable && !type.includes('Nullable(') ? 'NULL' : '',
     column.auto_increment ? 'AUTO_INCREMENT' : '',
+    expression === undefined ? '' : `${expression.kind.toUpperCase()} ${expression.text}`.trimEnd(),
+    column.codec ?? '',
+    column.ttl === undefined ? '' : `TTL ${column.ttl}`,
   ]
     .filter(Boolean)
     .join(' ')
@@ -1207,23 +1339,32 @@ export function displayedType(columnType: string): string {
 }
 
 /**
- * Label of an index: name and columns.
+ * Label of an index: name and columns. A computed part comes in its own
+ * parentheses (`IndexInfo.columns`), which those of the list replace when it
+ * is alone.
  *
  * @param index Index.
  */
 export function indexLabel(index: IndexInfo): string {
-  return `${index.name} (${index.columns.join(', ')})`
+  const [first = '', ...others] = index.columns
+  const parts = others.length === 0 ? first.replace(/^\((.*)\)$/s, '$1') : index.columns.join(', ')
+  return `${index.name} (${parts})`
 }
 
 /**
  * Note of an index: `PRIMARY KEY` for the primary key (named `PRIMARY`),
- * `UNIQUE` for another unique index, nothing otherwise.
+ * `UNIQUE` for another unique index, the type and the granularity of an
+ * index that skips blocks of rows (`set(100) GRANULARITY 4`), nothing
+ * otherwise.
  *
  * @param index Index.
  */
 export function indexNote(index: IndexInfo): string | undefined {
   if (index.name === 'PRIMARY') {
     return 'PRIMARY KEY'
+  }
+  if (index.granularity !== undefined) {
+    return `${index.method ?? ''} GRANULARITY ${index.granularity}`.trimStart()
   }
   return index.unique ? 'UNIQUE' : undefined
 }
@@ -1308,19 +1449,30 @@ export function quoteIdentifier(name: string, ansiQuotes: boolean): string {
 const PLAIN_IDENTIFIER = /^[a-z_$\xa1-￿][\w$\xa1-￿]*$/i
 
 /**
+ * Plain identifier of a dialect whose names without quotes hold ASCII
+ * letters only (`LexicalRules.unicode_names`).
+ */
+const ASCII_IDENTIFIER = /^[a-z_$][\w$]*$/i
+
+/**
  * Writes a MySQL name, quoted only when needed: when it is not a plain
  * identifier, or when it is a reserved word of the server, whatever its case.
  *
  * @param name Name to write.
  * @param ansiQuotes Is the `ANSI_QUOTES` mode active on the session?
  * @param reserved Reserved words of the server, in capitals.
+ * @param unicodeNames
+ *     Does a name without quotes hold letters beyond ASCII
+ *     (`LexicalRules.unicode_names`)?
  */
 export function quoteIfNeeded(
   name: string,
   ansiQuotes: boolean,
   reserved: ReadonlySet<string>,
+  unicodeNames = true,
 ): string {
-  return PLAIN_IDENTIFIER.test(name) && !reserved.has(name.toUpperCase())
+  const plain = unicodeNames ? PLAIN_IDENTIFIER : ASCII_IDENTIFIER
+  return plain.test(name) && !reserved.has(name.toUpperCase())
     ? name
     : quoteIdentifier(name, ansiQuotes)
 }

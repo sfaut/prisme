@@ -73,6 +73,10 @@ fn shown_capabilities(capabilities: &Capabilities) {
         namespace_levels: _,
         object_kinds: _,
         object_depths: _,
+        server_kinds: _,
+        foreign_keys: _,
+        triggers: _,
+        case_sensitive_types: _,
         write_kinds: _,
         session_settings: _,
         notices: _,
@@ -162,6 +166,18 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`object_depths`", &|c| {
         let depths: Vec<String> = c.object_depths.iter().map(u8::to_string).collect();
         depths.join(", ")
+    });
+    text += &field("`server_kinds`", &|c| {
+        if c.server_kinds.is_empty() {
+            NO.to_string()
+        } else {
+            names(&c.server_kinds)
+        }
+    });
+    text += &field("`foreign_keys`", &|c| mark(c.foreign_keys).into());
+    text += &field("`triggers`", &|c| mark(c.triggers).into());
+    text += &field("`case_sensitive_types`", &|c| {
+        mark(c.case_sensitive_types).into()
     });
     text += &field("`session_settings`", &|c| {
         if c.session_settings.is_empty() {

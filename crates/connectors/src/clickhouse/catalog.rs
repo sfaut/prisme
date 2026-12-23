@@ -124,11 +124,21 @@ impl<'a> ClickhouseCatalog<'a> {
         let database = literal(database);
         let mut builder = TableDetailsBuilder::default();
         let columns = format!(
-            "SELECT table, name, type, default_kind, default_expression, compression_codec, comment \
+            "SELECT table, name, type, default_kind, default_expression, compression_codec, comment, \
+             if(is_in_primary_key, 'MUL', '') \
              FROM system.columns WHERE database = {database} ORDER BY table, position"
         );
         for row in self.rows(&columns).await? {
-            let [table, name, column_type, kind, expression, codec, comment] = texts(row);
+            let [
+                table,
+                name,
+                column_type,
+                kind,
+                expression,
+                codec,
+                comment,
+                key,
+            ] = texts(row);
             let column = ColumnInfo {
                 name,
                 nullable: nullable(&column_type),
@@ -136,6 +146,9 @@ impl<'a> ClickhouseCatalog<'a> {
                 comment,
                 expression: expression_of(&kind, expression),
                 codec: some(codec),
+                // The sparse primary key may repeat: the role of an index
+                // that is not unique.
+                key,
                 ..ColumnInfo::default()
             };
             builder.column(&table, column);

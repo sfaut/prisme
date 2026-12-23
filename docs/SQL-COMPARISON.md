@@ -1416,7 +1416,7 @@ Measured on 2026-12-22 by `bench/clickhouse` (`docs/DEVELOPER.md`, section "Clic
 
 ### Text of the values
 
-In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, then the rows. Tabs, line breaks and backslashes are escaped by a backslash, in the types too (`DateTime(\'UTC\')`); NULL is `\N`, the text `\N` is `\\N`. The other bytes go as they are, those that are not UTF-8 included (`unhex('00ff80')` gives `\0` then the bytes `ff 80`).
+In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, then the rows. Tabs, line breaks and backslashes are escaped by a backslash, in the types too (`DateTime(\'UTC\')`); NULL is `\N`, the text `\N` is `\\N`. The other bytes go as they are, those that are not UTF-8 included (`unhex('00ff80')` gives `\0` then the bytes `ff 80`). A nested value (`Array`, `Tuple`, `Map`) is written as is: its strings carry the escapes of its own text only, `['it\'s','n\nl']`, where `toString()` of the same value escapes them twice; a `Variant` that holds one writes it so too, a `Dynamic` escapes it as a text (25.3.1.2703, 26.8.72.6 and 26.12.4.14, measured on 2026-12-23).
 
 | Type | Text |
 |---|---|
@@ -1435,6 +1435,24 @@ In `TabSeparatedWithNamesAndTypes`: a line of the names, a line of the types, th
 | `AggregateFunction(sum, UInt8)` | the bytes of the state |
 
 `Variant(String, UInt64)` holding 42 gives `42`; a bare `NULL` is a column `Nullable(Nothing)`; `Time64(3)` is known to 26.12 and not to 25.3 (measured on 25.3.14.14 and 26.12.4.14).
+
+### CTE of a result
+
+Measured on 25.3.1.2703, 26.8.72.6 and 26.12.4.14 on 2026-12-23, for the CTE of a result (`web/src/components/result/cte.ts`); `clickhouse_reads_back_the_cte` (`crates/connectors/tests/integration/cte.rs`) runs its reference on the three servers.
+
+| Form | 25.3 | 26.8, 26.12 |
+| --- | --- | --- |
+| `WITH ds (a, b) AS (VALUES (1, 'x'), (2, 'y')) SELECT ...` | syntax error | read |
+| `WITH ds (a, b) AS (SELECT * FROM VALUES ((1, 'x'), (2, 'y'))) SELECT ...` | read | read |
+| `SELECT 1 AS réel` | syntax error: a name without quotes holds ASCII letters only, `$` accepted | the same |
+| `'1500-01-01'::Date32`, `'1800-01-01 00:00:00'::DateTime64(6)` | brought back to 1900 without an error | kept |
+
+- The text of a value cast back to the type of its column gives the same value and the same type: integers up to 256 bits, `Decimal`, floats (`nan`, `inf`), dates, `UUID`, `IPv6`, `Enum`, `Array`, `Interval`, `LowCardinality`, `Nullable`.
+- `'{\'k\':1}'::Map(String, UInt8)` is an error (53), though the same map is read inside an `Array`. `'1'::Variant(String, UInt8)` gives the member `UInt8`, whatever the member of the value. A `Tuple` or a `Point` alone in its row is spread over the columns, an error (36). Their values are written as texts.
+- A bare number changes type: `340282366920938463463374607431768211455` and `12345678901234567.89` become `Float64`.
+- A cast to `Nullable(...)` of a value out of range gives NULL without an error (a number of 45 digits to `Nullable(Decimal(76, 38))`); the types without `Nullable` are the ones cast to for the values of another engine.
+- A statement holds 262144 bytes (`max_query_size`): the CTE of a larger result is refused, with an error that names the setting.
+- A `String` whose bytes are not UTF-8 shows in hexadecimal (`0xFF00`): its CTE holds that text, not the bytes.
 
 ### Impossible dates
 

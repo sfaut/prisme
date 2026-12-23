@@ -53,5 +53,8 @@ results:
   none: 'Nessun risultato'
 backed_up: 'Database «{alias}» salvato in {address}'
 completion:
+  table: 'tabella'
+  view: 'vista'
+  dictionary: 'dizionario'
   function: 'funzione'
   procedure: 'procedura'

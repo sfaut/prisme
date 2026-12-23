@@ -86,6 +86,7 @@ source:
     files_access: 'Das Lesen und Schreiben von Dateien (read_csv, read_parquet, COPY … TO, ATTACH …) erreicht nur die Dateien dieser Ordner und die Datenbanken der Verbindung. DuckDB friert diese Einstellung beim Öffnen ein: Eine Änderung schließt die Sitzungen der Verbindung.'
   clickhouse:
     description: 'ClickHouse-Server, spaltenorientierte Datenbank.'
+    url_placeholder: "clickhouse://konto{'@'}host/datenbank?secure"
   csv:
     description: 'Getrennter Text, vollständig als Text gelesen.'
   excel:

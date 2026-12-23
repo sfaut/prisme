@@ -10,9 +10,9 @@
 //! PostgreSQL has a reference of its own too (`input-postgresql.json`):
 //! its CTE casts each value to the type of its column, which the table it
 //! fills and the CTE alone must both give back, names of the types
-//! included.
+//! included. So does ClickHouse (`input-clickhouse.json`).
 //!
-//! The tests of MySQL, MariaDB and PostgreSQL are ignored by default, as they
+//! The tests of MySQL, MariaDB, PostgreSQL and ClickHouse are ignored by default, as they
 //! require these servers started (`docker compose up --detach --wait`). To
 //! run them:
 //! `cargo test -p prisme-connectors --test integration cte:: --
@@ -81,10 +81,10 @@ struct SqliteReference {
     rows: Vec<Vec<Cell>>,
 }
 
-/// Reference of PostgreSQL: names, declared types and rows of a table, as
+/// Reference of an engine whose CTE casts its values: names, declared types and rows of a table, as
 /// the connector gives them, with the families of the columns.
 #[derive(Deserialize)]
-struct PostgresqlReference {
+struct TypedReference {
     columns: Vec<String>,
     declared: Vec<String>,
     families: Vec<TypeFamily>,
@@ -288,12 +288,12 @@ async fn sqlite_reads_back_the_cte() {
     session.close().await;
 }
 
+/// A result: names, types (names and families) and rows.
+type TypedResult = (Vec<String>, Vec<(String, TypeFamily)>, Vec<Vec<Cell>>);
+
 /// Runs `sql` on a session: names, types (names and families) and rows of
 /// its result.
-async fn typed_result(
-    session: &mut dyn Session,
-    sql: &str,
-) -> (Vec<String>, Vec<(String, TypeFamily)>, Vec<Vec<Cell>>) {
+async fn typed_result(session: &mut dyn Session, sql: &str) -> TypedResult {
     let mut stream = session.execute(sql).await.unwrap();
     let names = stream
         .columns()
@@ -313,18 +313,73 @@ async fn typed_result(
     (names, types, rows)
 }
 
+impl TypedReference {
+    /// Reads the reference `file`.
+    fn read(file: &str) -> Self {
+        let input = std::fs::read_to_string(references().join(file)).unwrap();
+        serde_json::from_str(&input).unwrap()
+    }
+
+    /// Its columns as a table declares them, their names quoted.
+    fn declarations(&self) -> String {
+        let columns: Vec<String> = self
+            .columns
+            .iter()
+            .zip(&self.declared)
+            .map(|(name, declared)| format!("\"{name}\" {declared}"))
+            .collect();
+        columns.join(", ")
+    }
+
+    /// The result that gives it back, as `typed_result` reads it.
+    fn result(&self) -> TypedResult {
+        let families = self.families.iter().copied();
+        let types = self.declared.iter().cloned().zip(families).collect();
+        (self.columns.clone(), types, self.rows.clone())
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires the development servers (docker compose up --detach --wait)"]
+async fn clickhouse_reads_back_the_cte() {
+    let reference = TypedReference::read("input-clickhouse.json");
+    let expected = reference.result();
+    let cte = query("expected-clickhouse.sql");
+    for server in test_servers::of(Flavor::Clickhouse) {
+        server
+            .with_database("cte", async |target| {
+                let source = server.source(&target.settings.database_name);
+                let mut session = drivers::of(Engine::Clickhouse)
+                    .open(&source, OpenOptions::default())
+                    .await
+                    .unwrap();
+                // A table of the declared types, filled by the CTE.
+                let create = format!(
+                    "CREATE TABLE source ({}) ENGINE = Memory",
+                    reference.declarations()
+                );
+                typed_result(session.as_mut(), &create).await;
+                typed_result(session.as_mut(), &format!("INSERT INTO source {cte}")).await;
+                // Then its CTE alone.
+                for sql in ["SELECT * FROM source", &cte] {
+                    assert_eq!(
+                        typed_result(session.as_mut(), sql).await,
+                        expected,
+                        "{}: {sql}",
+                        server.name
+                    );
+                }
+                session.close().await;
+            })
+            .await;
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn postgresql_reads_back_the_cte() {
-    let input = std::fs::read_to_string(references().join("input-postgresql.json")).unwrap();
-    let reference: PostgresqlReference = serde_json::from_str(&input).unwrap();
-    let types: Vec<(String, TypeFamily)> = reference
-        .declared
-        .iter()
-        .cloned()
-        .zip(reference.families.iter().copied())
-        .collect();
-    let expected = (reference.columns.clone(), types, reference.rows.clone());
+    let reference = TypedReference::read("input-postgresql.json");
+    let expected = reference.result();
     let cte = query("expected-postgresql.sql");
     for server in test_servers::of(Flavor::Postgresql) {
         server
@@ -336,13 +391,10 @@ async fn postgresql_reads_back_the_cte() {
                     .unwrap();
                 // The rows of the reference are those of a table of the
                 // declared types, filled by the CTE.
-                let columns: Vec<String> = reference
-                    .columns
-                    .iter()
-                    .zip(&reference.declared)
-                    .map(|(name, declared)| format!("\"{name}\" {declared}"))
-                    .collect();
-                let create = format!("CREATE TABLE source (n serial, {})", columns.join(", "));
+                let create = format!(
+                    "CREATE TABLE source (n serial, {})",
+                    reference.declarations()
+                );
                 typed_result(session.as_mut(), &create).await;
                 let names: Vec<String> = reference
                     .columns

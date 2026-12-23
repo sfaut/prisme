@@ -52,8 +52,13 @@
  * keeps the type and the value, bytes from their hexadecimal text
  * (`'\x616263'::bytea`), `X'…'` being a bit string there. A result of
  * another engine casts its floats, temporals, JSON, bytes and bits to the
- * type of their family (`CteSyntax.castTypes`), and writes the other values
+ * type of their family (`CteCasts.types`), and writes the other values
  * as literals (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result").
+ *
+ * ClickHouse casts the same way, and reads its rows from the table function
+ * `VALUES` (`SELECT * FROM VALUES (…)`), its versions before 26 having no
+ * statement `VALUES`. Its tuples, maps, variants and geometries stay texts
+ * (`docs/SQL-COMPARISON.md`, section 9, "CTE of a result").
  *
  * A value of a numeric column that does not read as a number is written as a
  * string, never as is. Strings double their quotes, and their backslashes
@@ -61,7 +66,7 @@
  * when needed (`quoteIfNeeded`).
  */
 
-import { type CteSyntax, FLAVORS } from '@/api/flavors'
+import { type CteCasts, type CteSyntax, FLAVORS } from '@/api/flavors'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Flavor } from '@/api/generated/Flavor'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
@@ -144,6 +149,11 @@ export interface CteOptions extends LiteralOptions {
    * quoted.
    */
   reserved: ReadonlySet<string>
+  /**
+   * Does a name without quotes hold letters beyond ASCII in the dialect
+   * (`LexicalRules.unicode_names`)?
+   */
+  unicodeNames: boolean
   /**
    * Width of an indentation level, in spaces.
    */
@@ -299,19 +309,21 @@ function temporalLiteral(keyword: string, cell: string, options: LiteralOptions)
 
 /**
  * Value cast from its text to a type (`'12.50'::numeric(10,2)`), for a
- * flavor that reads back its text (`CteSyntax.castTypes`); bytes from their
- * hexadecimal text (`'\x616263'::bytea`). A date whose month or day is zero,
+ * flavor that reads back its text (`CteSyntax.casts`); bytes from their
+ * hexadecimal text (`'\x616263'::bytea`) or literal (`X'616263'::…`). A date whose month or day is zero,
  * of another engine, has no value there: it stays a string.
  *
  * @param cell Value, `null` for NULL.
  * @param family Family of the column's type, absent if unknown.
  * @param type Type cast to.
+ * @param casts How the flavor casts its values.
  * @param options How the literal is written.
  */
 function castLiteral(
   cell: Cell,
   family: TypeFamily | undefined,
   type: string,
+  casts: CteCasts,
   options: LiteralOptions,
 ): string {
   if (cell === null) {
@@ -319,6 +331,9 @@ function castLiteral(
   }
   if ((family === 'date' || family === 'datetime') && ZERO_IN_DATE.test(cell)) {
     return cteString(cell, options.backslashEscapes)
+  }
+  if (family === 'binary' && !casts.hexText) {
+    return `${hexLiteral(cellBytes(cell))}::${type}`
   }
   const text =
     family === 'binary'
@@ -347,16 +362,21 @@ export function cteLiteral(
   const syntax = cteSyntax(options.flavor)
   // The names of the types are those of the source's dialect.
   const ownType = options.source === options.flavor ? typeName : undefined
-  if (syntax.castTypes !== null) {
-    const type = ownType || (family === undefined ? undefined : syntax.castTypes[family])
-    if (type) {
-      return castLiteral(cell, family, type, options)
+  const { casts } = syntax
+  const staysText = family !== undefined && (casts?.texts.includes(family) ?? false)
+  if (casts !== null && !staysText) {
+    const type = ownType || (family === undefined ? undefined : casts.types[family])
+    if (type && (cell !== null || ownType || casts.nullable)) {
+      return castLiteral(cell, family, type, casts, options)
     }
   }
   if (cell === null) {
     return 'NULL'
   }
   const string = cteString(cell, options.backslashEscapes)
+  if (staysText) {
+    return string
+  }
   switch (family) {
     case 'integer':
     case 'decimal':
@@ -419,11 +439,22 @@ export async function cteText(
 ): Promise<string> {
   const indent = ' '.repeat(options.indentSize)
   const names = frame.fields
-    .map((field) => quoteIfNeeded(columns[field] ?? '', options.ansiQuotes, options.reserved))
+    .map((field) =>
+      quoteIfNeeded(
+        columns[field] ?? '',
+        options.ansiQuotes,
+        options.reserved,
+        options.unicodeNames,
+      ),
+    )
     .join(', ')
   const families = frame.fields.map((field) => types[field]?.family)
   const typeNames = frame.fields.map((field) => types[field]?.name)
-  const row = cteSyntax(options.flavor).rowConstructor ? 'ROW ' : ''
+  const { rowConstructor, valuesFunction } = cteSyntax(options.flavor)
+  const row = rowConstructor ? 'ROW ' : ''
+  const [opening, closing] = valuesFunction
+    ? ['SELECT * FROM VALUES (', `${indent})\n`]
+    : ['VALUES', '']
   const last = frame.rows.length - 1
   const lines = await writeByChunks(frame.rows.length, (index) => {
     const values = families.map((family, column) =>
@@ -432,9 +463,9 @@ export async function cteText(
     return `${indent}${indent}${row}(${values.join(', ')})${index < last ? ',' : ''}\n`
   })
   return [
-    `WITH ${NAME} (${names}) AS (\n${indent}VALUES\n`,
+    `WITH ${NAME} (${names}) AS (\n${indent}${opening}\n`,
     ...lines,
-    `)\nSELECT ALL ${names}\nFROM ${NAME}`,
+    `${closing})\nSELECT ALL ${names}\nFROM ${NAME}`,
   ].join('')
 }
 
