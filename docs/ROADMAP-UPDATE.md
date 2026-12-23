@@ -65,5 +65,11 @@ Decided on 2026-12-20.
 
 Asked on 2026-12-22, at the publication of v0.21.0. A release is published before the CI attaches its files (about 25 minutes, longer or never when a job fails). Meanwhile Prisme announces the version, without its size nor **Download**, gives no reason, and keeps that state until its next check, 24 hours later. The version must not be announced before it is complete: the three executables and `SHA256SUMS`.
 
-- ⬜ Prisme ignores a release that lacks one of these files, in the pill, the popover, the automatic mode and the history of the versions, on every platform and in the installations that only warn.
-- ⬜ Publication as a pre-release, turned into a release by the CI once the files are attached. Prisme already ignores pre-releases, so this also covers v0.21.0, which the step above cannot change. To check first: the CI starts on the publication of a pre-release; the publication of the plugin `github-release` can create one.
+Decided on 2026-12-23: the end of the pre-release, which only the CI brings, tells that a release is complete; the presence of `SHA256SUMS`, attached last, is the safety net. Prisme does not check the list of the executables: such a list, fixed in the versions installed, would block all their updates the day a platform is dropped.
+
+- ✅ Prisme ignores a release without `SHA256SUMS`, in the pill, the popover, the automatic mode and the history of the versions, on every platform and in the installations that only warn.
+- ⬜ Publication as a pre-release, turned into a release by the CI once the files are attached. Prisme already ignores pre-releases, so this also covers v0.21.0, which the step above cannot change. GitHub documents that `published` covers the pre-releases, and that a change made with the token of a run starts no other run.
+    - ✅ Job `release` of the CI: the executables, then `SHA256SUMS`, then the end of the pre-release.
+    - ⬜ Plugin `github-release`: optional setting `ci.prerelease`, published in a new version of the plugin.
+    - ⬜ `.claude/github-release.yaml`: `prerelease: true`, and `SHA256SUMS` among the files expected, once the plugin is updated (its schema refuses an unknown key until then).
+    - ⬜ Whole sequence checked at the publication of the next version.

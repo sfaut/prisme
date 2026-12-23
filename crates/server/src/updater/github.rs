@@ -4,8 +4,9 @@
 //!
 //! A release carries the notes of its version and, from the job `release` of
 //! the CI, one executable per platform (`prisme-v0.20.0-windows-x86_64.exe`)
-//! and the file of their digests (`SHA256SUMS`). Drafts, pre-releases and
-//! tags that are no `vX.Y.Z` are left out.
+//! and the file of their digests (`SHA256SUMS`), attached last: a release that
+//! has it is complete. The incomplete releases, the drafts, the pre-releases
+//! and the tags that are no `vX.Y.Z` are left out.
 
 use std::time::Duration;
 
@@ -20,7 +21,8 @@ pub(crate) const API_URL: &str = "https://api.github.com";
 /// Repository of Prisme.
 pub(crate) const REPOSITORY: &str = "sfaut/prisme";
 
-/// Name of the file of the digests, attached to each release by the CI.
+/// Name of the file of the digests, attached to each release by the CI once
+/// the executables are.
 pub(crate) const CHECKSUMS_NAME: &str = "SHA256SUMS";
 
 /// Most releases read by a check: GitHub's largest page. Prisme has
@@ -93,13 +95,14 @@ pub(crate) struct Release {
 
 impl Release {
     /// The executable of this platform, `None` if the release has none (the
-    /// CI has not attached them yet, or the platform is not published).
+    /// platform is not published).
     pub(crate) fn executable(&self) -> Option<&Asset> {
         let name = format!("prisme-{}-{}", self.version.tag(), PLATFORM?);
         self.assets.iter().find(|asset| asset.name == name)
     }
 
-    /// The file of the digests, `None` for a release made before it existed.
+    /// The file of the digests, `None` for an incomplete release (the CI has
+    /// not attached its files yet) or one made before the file existed.
     pub(crate) fn checksums(&self) -> Option<&Asset> {
         self.assets
             .iter()
@@ -136,7 +139,7 @@ struct ApiAsset {
 }
 
 /// Reads the releases from the text the API answered: the published ones with
-/// a tag `vX.Y.Z`, the most recent version first.
+/// a tag `vX.Y.Z` and all their files, the most recent version first.
 pub(crate) fn parse_releases(body: &[u8]) -> Result<Vec<Release>, GithubError> {
     let mut releases: Vec<Release> = serde_json::from_slice::<Vec<ApiRelease>>(body)?
         .into_iter()
@@ -157,6 +160,7 @@ pub(crate) fn parse_releases(body: &[u8]) -> Result<Vec<Release>, GithubError> {
                     .collect(),
             })
         })
+        .filter(|release| release.checksums().is_some())
         .collect();
     releases.sort_by_key(|release| std::cmp::Reverse(release.version));
     Ok(releases)
@@ -191,8 +195,10 @@ pub(crate) mod fixtures {
     use axum::http::StatusCode;
     use axum::routing::get;
 
-    /// Answer of the API: a draft, a pre-release, a tag that is no version, a
-    /// release with a null body and two published ones, out of order.
+    /// Answer of the API, out of order: a draft, a pre-release and a tag that is
+    /// no version, all three with their digests, two releases whose files are
+    /// not all attached (none, then the executable alone), and two complete
+    /// ones, one with a null body.
     pub(crate) const ANSWER: &str = r#"
         [
           {"tag_name": "v0.20.0", "body": "Notes 20", "published_at": "2026-12-18T09:00:00Z",
@@ -200,13 +206,22 @@ pub(crate) mod fixtures {
              {"name": "prisme-v0.20.0-linux-x86_64", "size": 10, "browser_download_url": "https://example.test/linux"},
              {"name": "SHA256SUMS", "size": 3, "browser_download_url": "https://example.test/sums"}]},
           {"tag_name": "v0.21.0", "body": "Draft", "published_at": null,
-           "draft": true, "prerelease": false, "assets": []},
+           "draft": true, "prerelease": false, "assets": [
+             {"name": "SHA256SUMS", "size": 3, "browser_download_url": "https://example.test/sums"}]},
           {"tag_name": "v0.22.0-rc.1", "body": "Candidate", "published_at": "2026-12-19T09:00:00Z",
-           "draft": false, "prerelease": true, "assets": []},
+           "draft": false, "prerelease": true, "assets": [
+             {"name": "SHA256SUMS", "size": 3, "browser_download_url": "https://example.test/sums"}]},
           {"tag_name": "nightly", "body": "", "published_at": "2026-12-19T09:00:00Z",
+           "draft": false, "prerelease": false, "assets": [
+             {"name": "SHA256SUMS", "size": 3, "browser_download_url": "https://example.test/sums"}]},
+          {"tag_name": "v99.1.0", "body": "No file", "published_at": "2026-12-21T09:00:00Z",
            "draft": false, "prerelease": false, "assets": []},
+          {"tag_name": "v99.0.0", "body": "No digests", "published_at": "2026-12-20T09:00:00Z",
+           "draft": false, "prerelease": false, "assets": [
+             {"name": "prisme-v99.0.0-linux-x86_64", "size": 10, "browser_download_url": "https://example.test/linux"}]},
           {"tag_name": "v0.19.0", "body": null, "published_at": "2026-12-13T09:00:00Z",
-           "draft": false, "prerelease": false, "assets": []}
+           "draft": false, "prerelease": false, "assets": [
+             {"name": "SHA256SUMS", "size": 3, "browser_download_url": "https://example.test/sums"}]}
         ]
     "#;
 
@@ -231,7 +246,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn keeps_the_published_versions_most_recent_first() {
+    fn keeps_the_complete_published_versions_most_recent_first() {
         let releases = parse_releases(ANSWER.as_bytes()).unwrap();
         let versions: Vec<String> = releases
             .iter()
