@@ -21,6 +21,7 @@ This file is short. Detailed decisions are in `docs/`:
 - `docs/IDEAS-SECRETS.md`: ideas for a management of the secrets common to the engines.
 - `docs/IDEAS-ICONS.md`: ideas for illustrating the connectors with the logos of their engines.
 - `docs/IDEAS-INSTALL.md`: ideas for installing Prisme (winget, Docker) and running it as a service.
+- `docs/IDEAS-PARSER.md`: ideas for a SQL parser of Prisme's own in place of `sqlparser`, its trees, and the plan of a query over several sources.
 - `docs/CHANGELOG.md`: changelogs of the published versions, most recent first (see "Publishing a version").
 - `docs/ROADMAP-PIVOTER.md`, `docs/ROADMAP-SQLITE.md`, `docs/ROADMAP-DUCKDB.md`, `docs/ROADMAP-POSTGRESQL.md`, `docs/ROADMAP-CLICKHOUSE.md`, `docs/ROADMAP-I18N.md`, `docs/ROADMAP-UPDATE.md`: plans of the work on the Pivoteur, SQLite, DuckDB, PostgreSQL, ClickHouse, the translation of the interface and the update of Prisme, their decisions and their steps, ticked as they are done. Every new plan of implementation goes into a file `docs/ROADMAP-<SUBJECT>.md` of the same form.
 - `docs/upstream/`: drafts of tickets for the dependencies, posted by the maintainer.
