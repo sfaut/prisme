@@ -53,5 +53,8 @@ results:
   none: 'Sin resultado'
 backed_up: 'Base de datos «{alias}» guardada en {address}'
 completion:
+  table: 'tabla'
+  view: 'vista'
+  dictionary: 'diccionario'
   function: 'función'
   procedure: 'procedimiento'

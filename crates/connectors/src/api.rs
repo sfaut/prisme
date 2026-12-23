@@ -369,6 +369,17 @@ pub struct Capabilities {
     /// level for every engine; the server (roles) and the databases
     /// (extensions) too for an engine that defines objects there.
     pub object_depths: Vec<u8>,
+    /// Kinds of `object_kinds` that belong to the server, in no namespace,
+    /// where another engine keeps them in its namespaces (the functions of
+    /// ClickHouse).
+    pub server_kinds: Vec<ObjectKind>,
+    /// The tables have foreign keys, and so references.
+    pub foreign_keys: bool,
+    /// The tables have triggers.
+    pub triggers: bool,
+    /// The case of the name of a type counts (`UInt8`): the interface shows
+    /// the types as the engine writes them, in capitals otherwise.
+    pub case_sensitive_types: bool,
     /// Kinds of write the engine knows: the settings name the engines of each
     /// switch.
     pub write_kinds: Vec<WriteKind>,

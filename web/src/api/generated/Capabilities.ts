@@ -57,6 +57,25 @@ export type Capabilities = {
    */
   object_depths: Array<number>;
   /**
+   * Kinds of `object_kinds` that belong to the server, in no namespace,
+   * where another engine keeps them in its namespaces (the functions of
+   * ClickHouse).
+   */
+  server_kinds: Array<ObjectKind>;
+  /**
+   * The tables have foreign keys, and so references.
+   */
+  foreign_keys: boolean;
+  /**
+   * The tables have triggers.
+   */
+  triggers: boolean;
+  /**
+   * The case of the name of a type counts (`UInt8`): the interface shows
+   * the types as the engine writes them, in capitals otherwise.
+   */
+  case_sensitive_types: boolean;
+  /**
    * Kinds of write the engine knows: the settings name the engines of each
    * switch.
    */

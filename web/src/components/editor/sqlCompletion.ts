@@ -55,6 +55,10 @@ export interface CompletionOptions extends Quoting {
    * Level of the namespaces, which names them.
    */
   level: NamespaceLevel
+  /**
+   * Does the case of the types count (`Capabilities.case_sensitive_types`)?
+   */
+  typesAsWritten: boolean
 }
 
 /**
@@ -94,7 +98,7 @@ export function completionSchema(
   schemas: CatalogSchema[],
   options: Partial<CompletionOptions> = {},
 ): SQLNamespace {
-  const { level = 'database' } = options
+  const { level = 'database', typesAsWritten = false } = options
   const quoting: Quoting = {
     ansiQuotes: options.ansiQuotes ?? false,
     reserved: options.reserved ?? new Set(),
@@ -105,7 +109,7 @@ export function completionSchema(
     const children: Record<string, SQLNamespace> = {}
     for (const object of schema.objects ?? []) {
       if (isRelation(object)) {
-        children[object.name] = tableNamespace(object, quoting)
+        children[object.name] = tableNamespace(object, quoting, typesAsWritten)
       } else if (object.kind === 'procedure' || object.kind === 'function') {
         children[object.name] = routineNamespace(object, quoting)
       }
@@ -145,17 +149,27 @@ function routineNamespace(routine: CatalogObject, quoting: Quoting): SQLNamespac
  *
  * @param table Table or view of the catalog.
  * @param quoting How the names are quoted.
+ * @param typesAsWritten Does the case of the types count?
  */
-function tableNamespace(table: CatalogObject, quoting: Quoting): SQLNamespace {
+function tableNamespace(
+  table: CatalogObject,
+  quoting: Quoting,
+  typesAsWritten: boolean,
+): SQLNamespace {
   return {
     self: nameCompletion(table.name, quoting, {
       type: 'type',
-      detail: table.kind === 'table' ? 'table' : 'vue',
+      detail:
+        table.kind === 'table'
+          ? i18n.global.t('editor.completion.table')
+          : table.kind === 'dictionary'
+            ? i18n.global.t('editor.completion.dictionary')
+            : i18n.global.t('editor.completion.view'),
     }),
     children: (table.details?.columns ?? []).map((column) =>
       nameCompletion(column.name, quoting, {
         type: 'property',
-        detail: upperType(displayedType(column.column_type)),
+        detail: typesAsWritten ? column.column_type : upperType(displayedType(column.column_type)),
       }),
     ),
   }

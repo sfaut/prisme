@@ -20,6 +20,10 @@ export const MYSQL_CAPABILITIES: Capabilities = {
   namespace_levels: ['database'],
   object_kinds: ['table', 'view', 'system_table', 'procedure', 'function', 'event'],
   object_depths: [1],
+  server_kinds: [],
+  foreign_keys: true,
+  triggers: true,
+  case_sensitive_types: false,
   write_kinds: [
     'insert',
     'update',

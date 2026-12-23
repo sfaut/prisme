@@ -438,6 +438,7 @@ describe('catalogNodes', () => {
     expect(labels(shop)).toEqual([
       'Tables (2)',
       'Vues (1)',
+      'Dictionnaires (0)',
       'Procédures (1)',
       'Fonctions (1)',
       'Événements (2)',
@@ -445,8 +446,8 @@ describe('catalogNodes', () => {
       'Macros (0)',
       'Types (0)',
     ])
-    expect(labels(shop?.children?.[2])).toEqual(['purge'])
-    expect(labels(shop?.children?.[4])).toEqual(['nettoyage', 'archive · désactivé'])
+    expect(labels(shop?.children?.[3])).toEqual(['purge'])
+    expect(labels(shop?.children?.[5])).toEqual(['nettoyage', 'archive · désactivé'])
     expect(labels(pending)).toEqual(['chargement…'])
   })
 
@@ -500,6 +501,83 @@ describe('catalogNodes', () => {
     expect(catalogNodes(1, catalog, null, new Set(), MYSQL_CAPABILITIES)[0]?.usable).toBe(true)
   })
 
+  it('shows a table of ClickHouse: its types, keys, projections and storage', () => {
+    const column = (name: string, column_type: string, more = {}) => ({
+      name,
+      column_type,
+      nullable: false,
+      key: '',
+      auto_increment: false,
+      comment: '',
+      ...more,
+    })
+    const details = {
+      table: 'visits',
+      columns: [
+        column('page', 'LowCardinality(String)', { key: 'MUL' }),
+        column('day', 'Date', {
+          expression: { kind: 'materialized' as const, text: 'toDate(at)' },
+        }),
+        column('price', 'Nullable(Decimal(10, 2))', { nullable: true, codec: 'CODEC(ZSTD(1))' }),
+        column('ip', 'IPv4', { ttl: 'at + toIntervalYear(10)' }),
+      ],
+      indexes: [
+        {
+          name: 'by_page',
+          columns: ['(lower(page))'],
+          unique: false,
+          comment: '',
+          method: 'set(100)',
+          granularity: 4,
+        },
+      ],
+      foreign_keys: [],
+      triggers: [],
+      storage: 'MergeTree',
+      sorting_key: 'page, day',
+      sparse_primary_key: 'page',
+      projections: [{ name: 'by_day', definition: 'SELECT day, count() GROUP BY day' }],
+    }
+    const object = (name: string, kind: CatalogObject['kind']) => ({ ...table(name, null), kind })
+    const [analytics, functions, roles] = catalogNodes(
+      1,
+      [schema('analytics', [table('visits', 3, details), object('countries', 'dictionary')])],
+      null,
+      new Set(),
+      {
+        ...MYSQL_CAPABILITIES,
+        object_kinds: ['function', 'role', 'table', 'view', 'dictionary'],
+        server_kinds: ['function'],
+        foreign_keys: false,
+        triggers: false,
+        case_sensitive_types: true,
+      },
+      null,
+      { '': [object('minutes_of', 'function'), object('reader', 'role')] },
+    )
+    // The functions are those of the server: no folder of the database.
+    expect(labels(analytics)).toEqual(['Tables (1)', 'Vues (0)', 'Dictionnaires (1)'])
+    expect([functions?.label, roles?.label]).toEqual(['Fonctions (1)', 'Rôles (1)'])
+    const visits = analytics?.children?.[0]?.children?.[0]
+    expect(labels(visits)).toEqual(['Colonnes (4)', 'Index (1)', 'Projections (1)', 'Stockage (3)'])
+    const [columns, indexes, projections, storage] = visits?.children ?? []
+    expect(labels(columns)).toEqual([
+      'page LowCardinality(String)',
+      'day Date MATERIALIZED toDate(at)',
+      'price Nullable(Decimal(10, 2)) CODEC(ZSTD(1))',
+      'ip IPv4 TTL at + toIntervalYear(10)',
+    ])
+    // The sparse primary key: in bold, without the icon of a unique key.
+    const page = columns?.children?.[0]?.column
+    expect([page?.indexed, page?.primaryKey]).toEqual([true, false])
+    expect(columns?.children?.[1]?.column?.indexed).toBe(false)
+    expect(labels(indexes)).toEqual(['by_page (lower(page))'])
+    expect(indexes?.children?.[0]?.note).toBe('set(100) GRANULARITY 4')
+    expect(labels(projections)).toEqual(['by_day SELECT day, count() GROUP BY day'])
+    expect(labels(storage)).toEqual(['ENGINE MergeTree', 'PRIMARY KEY page', 'ORDER BY page, day'])
+    expect(storage?.children?.[0]?.column?.nameWidth).toBe('PRIMARY KEY'.length)
+  })
+
   it('notes the estimated row count of a table, not of a view', () => {
     const [tables, views] = catalogNodes(1, catalog)[0]?.children ?? []
     expect(tables?.children?.map((node) => node.note)).toEqual(['1,3 k', '0'])
@@ -533,7 +611,7 @@ describe('catalogNodes', () => {
     ]
     const [shop] = catalogNodes(1, schemas)
     expect(shop?.comment).toBe('Shop')
-    const [tables, views, procedures, , events] = shop?.children ?? []
+    const [tables, views, , procedures, , events] = shop?.children ?? []
     const t = tables?.children?.[0]
     expect(t?.comment).toBe('Orders')
     expect(views?.children?.[0]?.comment).toBe('Open orders')

@@ -111,6 +111,11 @@ const props = defineProps<{
    */
   level: NamespaceLevel
   /**
+   * Does the case of the types count (`Capabilities.case_sensitive_types`)?
+   * The completion then shows them as the source writes them.
+   */
+  typesAsWritten?: boolean
+  /**
    * Gap between two tab stops, in spaces.
    */
   indentSize: number
@@ -268,6 +273,7 @@ const completion = computed(() =>
     reserved: reserved.value,
     unicodeNames: unicodeNames.value,
     level: props.level,
+    typesAsWritten: props.typesAsWritten,
   }),
 )
 

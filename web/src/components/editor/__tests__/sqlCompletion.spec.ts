@@ -43,6 +43,24 @@ describe('completionSchema', () => {
     expect(ascii['$total']!.self.apply).toBeUndefined()
   })
 
+  it('shows the types as written when their case counts', () => {
+    const column = { name: 'id', column_type: 'UInt32', nullable: false, key: '' }
+    const details = { table: 't', columns: [column], indexes: [], foreign_keys: [], triggers: [] }
+    const schemas: CatalogSchema[] = [
+      schema('shop', [
+        table('t', 0, {
+          ...details,
+          columns: [{ ...column, auto_increment: false, comment: '' }],
+        }),
+      ]),
+    ]
+    type Tables = Record<string, { children: Record<string, { children: { detail: string }[] }> }>
+    const detail = (typesAsWritten: boolean) =>
+      (completionSchema(schemas, { typesAsWritten }) as unknown as Tables).shop!.children.t!
+        .children[0]!.detail
+    expect([detail(true), detail(false)]).toEqual(['UInt32', 'UINT32'])
+  })
+
   it('quotes the names that are reserved words of the server, whatever their case', () => {
     const schemas: CatalogSchema[] = [
       schema('shop', [

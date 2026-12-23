@@ -555,6 +555,8 @@ async fn reads_the_details_of_the_tables() {
         assert_eq!(kind("country"), None);
         assert!(column("price").nullable && column("referrer").nullable);
         assert!(!column("tags").nullable);
+        let keys = ["country", "page", "at"].map(|name| column(name).key.as_str());
+        assert_eq!(keys, ["MUL", "MUL", ""]);
         assert_eq!(
             column("ip").ttl.as_deref(),
             Some("toDateTime(at) + toIntervalYear(10)")
