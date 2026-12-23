@@ -135,8 +135,8 @@
   --badge-mariadb-bg: --alpha(var(--badge-mariadb) / 16%);
   --badge-postgresql: light-dark(var(--color-sky-800), var(--color-sky-300));
   --badge-postgresql-bg: --alpha(var(--badge-postgresql) / 14%);
-  --badge-clickhouse: light-dark(var(--color-yellow-800), var(--color-yellow-300));
-  --badge-clickhouse-bg: --alpha(var(--badge-clickhouse) / 16%);
+  --badge-clickhouse: light-dark(var(--color-yellow-300), var(--color-yellow-300));
+  --badge-clickhouse-bg: light-dark(var(--color-zinc-800), var(--color-black));
   --badge-sqlite: light-dark(var(--color-teal-800), var(--color-teal-300));
   --badge-sqlite-bg: --alpha(var(--badge-sqlite) / 14%);
   --badge-duckdb: light-dark(var(--color-black), var(--color-black));
