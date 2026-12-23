@@ -215,7 +215,7 @@ impl Relay {
             return Ok(());
         };
         let ready = ServerMessage::Ready {
-            server: server.clone(),
+            server: Box::new(server.clone()),
             namespace: replay.namespace.clone(),
             transaction: replay.transaction,
         };
@@ -279,7 +279,7 @@ impl Relay {
                 namespace,
                 transaction,
             } => {
-                replay.server = Some(server.clone());
+                replay.server = Some(SourceInfo::clone(server));
                 replay.namespace = namespace.clone();
                 replay.transaction = *transaction;
             }

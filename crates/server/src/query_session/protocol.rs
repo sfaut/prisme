@@ -182,7 +182,9 @@ pub(crate) enum LimitReport {
 pub(crate) enum ServerMessage {
     /// The connection to the target server is open.
     Ready {
-        server: SourceInfo,
+        /// Identity of the server, boxed as it is much larger than the other
+        /// messages.
+        server: Box<SourceInfo>,
         /// Current namespace of the session, empty if none.
         namespace: Namespace,
         /// State of the transaction of the session's connection: none when

@@ -19,6 +19,10 @@ import type { TransactionState } from "./TransactionState";
 export type ServerMessage =
   | {
     "type": "ready";
+    /**
+     * Identity of the server, boxed as it is much larger than the other
+     * messages.
+     */
     server: SourceInfo;
     /**
      * Current namespace of the session, empty if none.
