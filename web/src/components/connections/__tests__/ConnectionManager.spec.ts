@@ -255,7 +255,8 @@ describe('ConnectionManager', () => {
     await openManager('new')
     expect(document.body.textContent).toContain('Quel type de source ?')
     // The kinds not supported yet cannot be chosen.
-    expect(card('ClickHouse').disabled).toBe(true)
+    expect(card('ClickHouse').disabled).toBe(false)
+    expect(card('Excel').disabled).toBe(true)
     expect(card('MySQL / MariaDB').getAttribute('aria-pressed')).toBe('true')
 
     await click('Suivant')

@@ -263,9 +263,8 @@ export const DUCKDB: ReadySourceType = {
 }
 
 /**
- * Kind of the ClickHouse connections: a server, reached over HTTP. Its
- * engine serves it; the manager offers it once its form is drawn
- * (`docs/ROADMAP-CLICKHOUSE.md`, step 5).
+ * Kind of the ClickHouse connections: a server, reached over HTTP
+ * (`docs/ROADMAP-CLICKHOUSE.md`).
  */
 export const CLICKHOUSE: ReadySourceType = {
   key: 'clickhouse',
@@ -274,7 +273,7 @@ export const CLICKHOUSE: ReadySourceType = {
     return t('connections.source.clickhouse.description')
   },
   icon: ChartNoAxesColumn,
-  ready: false,
+  ready: true,
   engine: 'clickhouse',
   connection: {
     get initDescription() {
@@ -284,7 +283,9 @@ export const CLICKHOUSE: ReadySourceType = {
     systemNamespaces: 'INFORMATION_SCHEMA, information_schema, system.',
     statistics: null,
     locationPlaceholder: null,
-    urlPlaceholder: null,
+    get urlPlaceholder() {
+      return t('connections.source.clickhouse.url_placeholder')
+    },
     filesAccess: null,
   },
 }
