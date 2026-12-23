@@ -70,6 +70,6 @@ Decided on 2026-12-23: the end of the pre-release, which only the CI brings, tel
 - ✅ Prisme ignores a release without `SHA256SUMS`, in the pill, the popover, the automatic mode and the history of the versions, on every platform and in the installations that only warn.
 - ⬜ Publication as a pre-release, turned into a release by the CI once the files are attached. Prisme already ignores pre-releases, so this also covers v0.21.0, which the step above cannot change. GitHub documents that `published` covers the pre-releases, and that a change made with the token of a run starts no other run.
     - ✅ Job `release` of the CI: the executables, then `SHA256SUMS`, then the end of the pre-release.
-    - ⬜ Plugin `github-release`: optional setting `ci.prerelease`, published in a new version of the plugin.
-    - ⬜ `.claude/github-release.yaml`: `prerelease: true`, and `SHA256SUMS` among the files expected, once the plugin is updated (its schema refuses an unknown key until then).
+    - ✅ Plugin `github-release`: optional setting `ci.prerelease`, published in its version 0.4.0.
+    - ✅ `.claude/github-release.yaml`: `prerelease: true`, and `SHA256SUMS` among the files expected (plugin 0.4.0 or later: the schema of the older ones refuses the key).
     - ⬜ Whole sequence checked at the publication of the next version.

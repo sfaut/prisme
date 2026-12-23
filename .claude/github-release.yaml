@@ -59,7 +59,9 @@ docs:                               # "file#section", empty to skip
   upstream_drafts: docs/upstream    # ticket drafts reproducing the bugs worked around
 ci:
   skip_push: true                   # "[skip ci]" in the preparation commit: only the release runs the CI
+  prerelease: true                  # published as a pre-release, turned into a release by the CI once its files are attached
   artifacts:                        # files the CI must attach to the release; {tag} is vX.Y.Z
     - "prisme-{tag}-windows-x86_64.exe"
     - "prisme-{tag}-linux-x86_64"
     - "prisme-{tag}-macos-universal"
+    - SHA256SUMS                    # digests of the executables, attached last
