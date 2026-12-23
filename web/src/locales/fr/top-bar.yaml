@@ -53,7 +53,7 @@ preferences:
       description: 'Une requête sans LIMIT s’arrête là, et le résultat se signale comme tronqué. Chaque cellule SQL peut changer cette limite.'
     time_zone:
       label: 'Fuseau horaire des sessions'
-      description: 'Fuseau des sessions de DuckDB, qui en gardent un par session : un nom comme Europe/Paris ou UTC. Vide, celui du système. Un changement vaut pour les sessions ouvertes ensuite.'
+      description: 'Fuseau des sessions de PostgreSQL, DuckDB et ClickHouse, qui en gardent un par session : un nom comme Europe/Paris ou UTC. Vide, celui du système (DuckDB) ou du serveur. Un changement vaut pour les sessions ouvertes ensuite.'
     zoned_text:
       label: 'Horodatages avec fuseau'
       description: 'Texte d’un TIMESTAMPTZ dans les résultats et les exports : dans le fuseau de la session, comme l’écrit CAST (… AS VARCHAR), ou en UTC.'

@@ -53,7 +53,7 @@ preferences:
       description: 'A query without LIMIT stops there, and the result is reported as truncated. Each SQL cell can change this limit.'
     time_zone:
       label: 'Time zone of the sessions'
-      description: 'Time zone of the DuckDB sessions, which keep one per session: a name such as Europe/Paris or UTC. Empty, that of the system. A change applies to the sessions opened afterwards.'
+      description: 'Time zone of the PostgreSQL, DuckDB and ClickHouse sessions, which keep one per session: a name such as Europe/Paris or UTC. Empty, that of the system (DuckDB) or of the server. A change applies to the sessions opened afterwards.'
     zoned_text:
       label: 'Timestamps with time zone'
       description: 'Text of a TIMESTAMPTZ in the results and the exports: in the time zone of the session, as CAST (… AS VARCHAR) writes it, or in UTC.'
