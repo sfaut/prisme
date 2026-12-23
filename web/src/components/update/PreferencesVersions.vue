@@ -113,17 +113,12 @@ onMounted(async () => {
       :key="entry.version"
       class="grid grid-cols-[auto_1fr] gap-x-4"
     >
-      <div class="flex flex-col items-center gap-1">
-        <span
-          class="size-3 shrink-0 rounded-full border-2"
-          :class="nodeClass(entry.status)"
-          aria-hidden="true"
-        />
-        <span
-          v-if="index < shown.length - 1 || hidden > 0"
-          class="flex-1 border-s border-line"
-          aria-hidden="true"
-        />
+      <div class="flex flex-col items-center" aria-hidden="true">
+        <!-- One line of the title high (`text-lg`), which centers the node on the version. -->
+        <span class="flex h-lh items-center text-lg">
+          <span class="size-3 rounded-full border-2" :class="nodeClass(entry.status)" />
+        </span>
+        <span v-if="index < shown.length - 1 || hidden > 0" class="flex-1 border-s border-line" />
       </div>
       <div class="flex min-w-0 flex-col gap-3 pb-6">
         <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
