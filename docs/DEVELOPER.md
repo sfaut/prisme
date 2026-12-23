@@ -1424,10 +1424,10 @@ A version is published through a GitHub release, whose changelog is written by h
 ```
 git tag --annotate v0.1.0 --message "Prisme v0.1.0" origin/master
 git push origin v0.1.0
-gh release create v0.1.0 --verify-tag --title v0.1.0 --notes-file changelog.md
+gh release create v0.1.0 --verify-tag --prerelease --title v0.1.0 --notes-file changelog.md
 ```
 
-The published release runs the CI on that commit. It checks the versions, then attaches `prisme-v0.1.0-windows-x86_64.exe`, `prisme-v0.1.0-linux-x86_64` and `prisme-v0.1.0-macos-universal` to the release, about ten minutes after publication. Past changelogs are in [CHANGELOG.md](CHANGELOG.md).
+The published pre-release runs the CI on that commit. It checks the versions, then attaches `prisme-v0.1.0-windows-x86_64.exe`, `prisme-v0.1.0-linux-x86_64` and `prisme-v0.1.0-macos-universal` to it, then `SHA256SUMS`, and turns the pre-release into a release marked "Latest". This took 9 to 39 minutes from v0.16.0 to v0.20.0. Until then, Prisme does not announce the version (see "Complete releases only" above). If a job fails, the release stays a pre-release: running the failed jobs again completes it. Past changelogs are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Held-back dependencies
 
