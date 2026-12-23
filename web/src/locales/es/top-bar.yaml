@@ -53,7 +53,7 @@ preferences:
       description: 'Una consulta sin LIMIT se detiene ahí, y el resultado se señala como truncado. Cada celda SQL puede cambiar este límite.'
     time_zone:
       label: 'Zona horaria de las sesiones'
-      description: 'Zona horaria de las sesiones de DuckDB, que mantienen una por sesión: un nombre como Europe/Paris o UTC. Vacía, la del sistema. Un cambio vale para las sesiones abiertas después.'
+      description: 'Zona horaria de las sesiones de PostgreSQL, DuckDB y ClickHouse, que mantienen una por sesión: un nombre como Europe/Paris o UTC. Vacía, la del sistema (DuckDB) o la del servidor. Un cambio vale para las sesiones abiertas después.'
     zoned_text:
       label: 'Marcas de tiempo con zona horaria'
       description: 'Texto de un TIMESTAMPTZ en los resultados y las exportaciones: en la zona horaria de la sesión, como lo escribe CAST (… AS VARCHAR), o en UTC.'

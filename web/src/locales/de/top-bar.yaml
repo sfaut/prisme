@@ -53,7 +53,7 @@ preferences:
       description: 'Eine Abfrage ohne LIMIT endet dort, und das Ergebnis wird als abgeschnitten gemeldet. Jede SQL-Zelle kann dieses Limit ändern.'
     time_zone:
       label: 'Zeitzone der Sitzungen'
-      description: 'Zeitzone der DuckDB-Sitzungen, die je Sitzung eine behalten: ein Name wie Europe/Paris oder UTC. Leer gilt die des Systems. Eine Änderung gilt für die danach geöffneten Sitzungen.'
+      description: 'Zeitzone der Sitzungen von PostgreSQL, DuckDB und ClickHouse, die je Sitzung eine behalten: ein Name wie Europe/Paris oder UTC. Leer gilt die des Systems (DuckDB) oder des Servers. Eine Änderung gilt für die danach geöffneten Sitzungen.'
     zoned_text:
       label: 'Zeitstempel mit Zeitzone'
       description: 'Text eines TIMESTAMPTZ in den Ergebnissen und Exporten: in der Zeitzone der Sitzung, wie CAST (… AS VARCHAR) ihn schreibt, oder in UTC.'

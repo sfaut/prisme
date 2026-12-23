@@ -53,7 +53,7 @@ preferences:
       description: 'Una query senza LIMIT si ferma lì, e il risultato viene segnalato come troncato. Ogni cella SQL può cambiare questo limite.'
     time_zone:
       label: 'Fuso orario delle sessioni'
-      description: 'Fuso orario delle sessioni di DuckDB, che ne mantengono uno per sessione: un nome come Europe/Paris o UTC. Vuoto, quello del sistema. Una modifica vale per le sessioni aperte in seguito.'
+      description: 'Fuso orario delle sessioni di PostgreSQL, DuckDB e ClickHouse, che ne mantengono uno per sessione: un nome come Europe/Paris o UTC. Vuoto, quello del sistema (DuckDB) o del server. Una modifica vale per le sessioni aperte in seguito.'
     zoned_text:
       label: 'Timestamp con fuso orario'
       description: 'Testo di un TIMESTAMPTZ nei risultati e nelle esportazioni: nel fuso orario della sessione, come lo scrive CAST (… AS VARCHAR), o in UTC.'
