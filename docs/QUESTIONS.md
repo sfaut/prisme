@@ -13,6 +13,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 7. **Choice of stack**: Rust, then a Vue 3 + TypeScript + Vite frontend "the industry way".
 8. **Second engine** (from 2026-11-22): SQLite, the first source held in files, on contracts that any engine fills (connector, dialect, storage, catalog, interface; `docs/ROADMAP-SQLITE.md`), so that PostgreSQL, DuckDB and ClickHouse only fill them in turn.
 9. **Third engine** (from 2026-12-02): DuckDB 2.0, the second source held in files, after a factoring of the connectors, the dialects, the server and the interface that left the contracts of SQLite neutral (`docs/ROADMAP-DUCKDB.md`). Its features shared with the other engines (settings, extensions, secrets, summary of a table, export as Parquet) wait for a design common to the engines (`docs/IDEAS-*.md`).
+10. **ClickHouse** (from 2026-12-22): the fifth engine, after PostgreSQL (`docs/ROADMAP-POSTGRESQL.md`), read over HTTP (`docs/ROADMAP-CLICKHOUSE.md`). It is the first one without transactions, foreign keys nor triggers.
 
 ## 2. Ideas kept
 
@@ -67,6 +68,9 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Replication of PostgreSQL (slots, publications, subscriptions shown and followed) | Postponed | Publications and subscriptions are read by the connector, not shown (decision 50 of `docs/ROADMAP-POSTGRESQL.md`); their statements are under the switch **Réplication**. |
 | SSH tunnels to the servers | Postponed | Common to the server engines: a server reachable only through a bastion needs a tunnel opened by hand today. |
 | Kerberos / GSSAPI authentication of PostgreSQL | Postponed | The client of Prisme authenticates by `trust`, password, md5 and SCRAM; a server that asks for GSSAPI or SSPI is refused by a message that names the method. |
+| chDB, ClickHouse embedded as a library | Postponed | It would read local files as DuckDB does, without a server, but `libchdb` has no build for Windows (<https://github.com/chdb-io/chdb-core/issues/378>, read on 2026-12-22). |
+| Transactions of ClickHouse | Postponed | Experimental, refused by a server that has not turned them on: the engine is declared without transactions. To look at again when its vendor supports them. |
+| Administration of the ClickHouse clusters (replicas, shards, distributed queue) | Postponed | The connector reads one server. The statements `ON CLUSTER` and `SYSTEM` run, without a view of their own. |
 | Deterministic sort added on its own | Dropped | Without `ORDER BY` the order is not guaranteed, by design. |
 | Typing or schema declared per CSV file | Dropped | Would complicate the tool. Casts in the query. Only the source declaration (path, separator, encoding, header) is kept. |
 | Type inference in CSVs (booleans, empty = NULL, quotes = text) | Dropped | No consensus across tools, quotes carry no reliable meaning, risk of false positives. |

@@ -1113,7 +1113,7 @@ What the interface knows of PostgreSQL (`web/src/api/flavors.ts`, `FLAVORS.postg
 
 ## ClickHouse engine
 
-ClickHouse is the third engine reached over the network, in the family `server`. Its connector is `crates/connectors/src/clickhouse/`, over its HTTP interface (`http.rs`, on `reqwest`); its dialect is the `Dialect::Clickhouse` of `crates/dialects`. Its behaviours are measured in `docs/SQL-COMPARISON.md`, section 9; the decisions are in `docs/ROADMAP-CLICKHOUSE.md`. The interface does not offer it yet (step 5).
+ClickHouse is the third engine reached over the network, in the family `server`. Its connector is `crates/connectors/src/clickhouse/`, over its HTTP interface (`http.rs`, on `reqwest`); its dialect is the `Dialect::Clickhouse` of `crates/dialects`. Its behaviours are measured in `docs/SQL-COMPARISON.md`, section 9; the decisions are in `docs/ROADMAP-CLICKHOUSE.md`.
 
 - **Version**: from 25.3 (decision 17), one flavor. No query of the connector depends on the version; only the count of an `INSERT` does (26.3).
 - **Session** (`link.rs`, `session.rs`): a `session_id` drawn at random, asked by every request with `session_check=1`, so that a lost session is told and never created again without its temporary tables. A request every quarter of its delay keeps it; `close_session=1` ends it. A session opens on its database, then runs its initialisation statements, its time zone (`session_timezone`) and `SET readonly = 2` when it is read-only. An account in `readonly=1` gets no setting.
@@ -1123,6 +1123,24 @@ ClickHouse is the third engine reached over the network, in the family `server`.
 - **Outcome** (`outcome.rs`): the header `X-ClickHouse-Summary`; `prisme_dialects::clickhouse::mutation` tells the statements that go on after their answer. What a statement reads is not told (decision 30).
 - **Progress** (`progress.rs`): the share read, from `system.processes`, by the identifier of the statement; nothing for an account that may not read it.
 - **Catalog** (`catalog.rs`): the database `system`; the engine, the TTL and the constraints of a table are read in the text of its definition (`server_text.rs`).
+- **Errors** (`failure.rs`, `http.rs`): the code of ClickHouse and its name (`60 UNKNOWN_TABLE`), read in the header, else in the text of the exception. Only a syntax error gives a position, counted in bytes in its message, which Prisme turns into that of the editor.
+- **TLS**: a port of its own (`ServerRules::tls_port`), hence no `prefer` mode; the default port of the form follows the mode. The URL `clickhouse://` reads `secure` and `s` (decision 33).
+
+Dialect (`crates/dialects/src/clickhouse/`):
+
+- **Lexical rules**: comments by `--`, `#`, `#!` and `//`, block comments that nest, backslash escapes in the strings; a name without quotes holds ASCII letters only (`LexicalRules::unicode_names`, false for ClickHouse alone).
+- **Reading**: Prisme reads every statement itself (`statements.rs`, `query.rs`), `sqlparser` serving its tokens and the beautifier only (decision 23), so a syntax error inside a query is told by the server when it runs. The forms of the statements are in `tests/fixtures/clickhouse/commands.sql`, the keywords of the servers in `keywords.tsv`.
+- **Default limit**: before `SETTINGS`, apart from `LIMIT BY`; none for a set operation, whose reading stops after the extra row (decision 24).
+- **Writes** (`classify.rs`): decisions 11 and 25. `FORMAT`, `INTO OUTFILE` and `FROM INFILE` are refused (`Need::Output`, decision 22).
+
+Interface, besides the capabilities (`web/src/api/flavors.ts`, `FLAVORS.clickhouse`):
+
+- **What ClickHouse lacks or adds** goes through neutral capabilities: `transactions`, `foreign_keys` and `triggers` false, `server_kinds` (the functions, shown on the server), `case_sensitive_types` (the types shown as the engine writes them). The folders of the projections and of the storage show when the details of a table hold them.
+- **CTE of a result** (`web/src/components/result/cte.ts`): `SELECT * FROM VALUES (...)`, as 25.3 reads no `VALUES` statement in a CTE; each value cast from its text to the type of its column, those of another engine to types that are not `Nullable`, which would turn a value out of range into NULL without an error (`docs/SQL-COMPARISON.md`, section 9, "CTE of a result").
+- **Operations on an index** (`indexOperations.ts`): `ALTER TABLE ... ADD INDEX`, `MATERIALIZE INDEX` and `DROP INDEX`.
+- **Badge**: yellow on black (`--badge-clickhouse`, `--badge-clickhouse-bg`).
+
+ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.
 
 ## Connections in the internal database
 
@@ -1131,11 +1149,11 @@ A connection is split by family of settings (migration `0037_connections_by_fami
 | Table | Content |
 |---|---|
 | `setting_families` | Families of settings: `server`, `files`. Each one names the table of the settings of its connections. |
-| `engines` | Engines of the sources, one row per connector (`Engine`): `mysql`, `sqlite`, `duckdb` (migration `0052_engine_duckdb.sql`), each with its family. |
-| `flavors` | Flavors an engine detects on connection (`Flavor`): `mysql` and `mariadb` of the engine `mysql`, `sqlite`, `duckdb`. |
+| `engines` | Engines of the sources, one row per connector (`Engine`): `mysql`, `postgresql`, `clickhouse`, `sqlite`, `duckdb`, each with its family. |
+| `flavors` | Flavors an engine detects on connection (`Flavor`): `mysql` and `mariadb` of the engine `mysql`, then one of the name of each other engine. |
 | `schemes` | Protocols of the locations Prisme serves (`Scheme`): `file`, `http`, `https`, `memory`. |
 | `connections` | Name, engine, SQL run at connection (`init_sql`), session kept (`session_timeout_minutes`), system namespaces shown (`show_system_schemas`), date of creation. |
-| `connection_servers` | Family `server` (MySQL, MariaDB): host, port, account, password encrypted (AES-256-GCM, `password_secret`), database, TLS mode (`tls_mode`, `prefer` by default) and certificates of authority (`tls_authority`, PEM text, empty for the built-in roots). Only the password is encrypted, so that the connections are listed without decrypting anything. |
+| `connection_servers` | Family `server` (MySQL, MariaDB, PostgreSQL, ClickHouse): host, port, account, password encrypted (AES-256-GCM, `password_secret`), database, TLS mode (`tls_mode`, `prefer` by default) and certificates of authority (`tls_authority`, PEM text, empty for the built-in roots). Only the password is encrypted, so that the connections are listed without decrypting anything. |
 | `connection_files` | Family `files` (SQLite, DuckDB): one row per database, the main one at position 0, then the databases attached, in their order of attachment; alias (its name in the sessions, unique in the connection; the rules of the engine, `FilesRules`, are checked by the server), protocol, location (empty for `memory`). |
 | `connection_file_options` | Family `files`: the options of the whole connection, one row per connection (migration `0043_connection_file_options.sql`): statistics refreshed when a session opens (`optimize`), statements restricted to the allowed folders (`allowed_folders_only`, DuckDB, and the CSV files and the `ATTACH` of SQLite, migration `0053_connection_allowed_folders.sql`). A connection without a row has the defaults: no refresh, the allowed folders only. |
 | `connection_allowed_folders` | Family `files`: the folders the statements of DuckDB reach besides the files of the databases, absolute paths, in the order of the user (migration `0053_connection_allowed_folders.sql`). |
@@ -1224,7 +1242,7 @@ Interface (`web/`), where the compiler names each missing entry (`Record<Flavor,
 
 Documentation:
 
-17. A section of this guide on the specifics of the engine, as "SQLite engine" and "DuckDB engine"; `docs/ROADMAP-V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/SQL-COMPARISON.md`.
+17. A section of this guide on the specifics of the engine, as "SQLite engine" and "PostgreSQL engine"; `docs/ROADMAP-V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/SQL-COMPARISON.md`.
 
 ## Adding a protocol
 
@@ -1525,7 +1543,7 @@ servers/           data of the development servers (compose.yaml)
 - [CAPABILITIES.md](CAPABILITIES.md): capabilities of the engines side by side, generated by `cargo test`.
 - [TYPE-FAMILIES.md](TYPE-FAMILIES.md): types of the engines and their families, generated by the ignored test `type_families::`.
 - [ROADMAP-UPDATE.md](ROADMAP-UPDATE.md): the update of Prisme from the interface.
-- [ROADMAP-PIVOTER.md](ROADMAP-PIVOTER.md), [ROADMAP-SQLITE.md](ROADMAP-SQLITE.md), [ROADMAP-DUCKDB.md](ROADMAP-DUCKDB.md): plans of the Pivoteur (see "Pivoteur"), SQLite and DuckDB, decisions and steps; every new plan of implementation is a `ROADMAP-<SUBJECT>.md`.
+- [ROADMAP-PIVOTER.md](ROADMAP-PIVOTER.md), [ROADMAP-SQLITE.md](ROADMAP-SQLITE.md), [ROADMAP-DUCKDB.md](ROADMAP-DUCKDB.md), [ROADMAP-POSTGRESQL.md](ROADMAP-POSTGRESQL.md), [ROADMAP-CLICKHOUSE.md](ROADMAP-CLICKHOUSE.md): plans of the Pivoteur (see "Pivoteur"), SQLite, DuckDB, PostgreSQL and ClickHouse, decisions and steps; every new plan of implementation is a `ROADMAP-<SUBJECT>.md`.
 - [IDEAS-EXPORTS.md](IDEAS-EXPORTS.md): ideas for copying and exporting results.
 - [IDEAS-VIZ.md](IDEAS-VIZ.md): ideas for drawing a database and its relations as a graph.
 - [IDEAS-EXPLAIN.md](IDEAS-EXPLAIN.md): ideas for showing the plan of a query, the same for every engine.
