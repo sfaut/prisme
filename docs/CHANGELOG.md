@@ -2,6 +2,38 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
 
+## v0.22.0 (2026-12-23)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v0.22.0. ClickHouse joins MySQL, MariaDB, PostgreSQL, SQLite and DuckDB: its servers from 25.3, their databases, tables and dictionaries in the navigator, sessions that keep their settings and temporary tables, and changes that go on after the answer of the server told as such. Prisme also announces a new version only once its files can be downloaded.
+
+### ✨ New features
+
+- ClickHouse: **ClickHouse** is offered among the kinds of source, over its HTTP interface, on port 8123, or 8443 with TLS, for servers from 25.3 (an older one works with a warning; ClickHouse Cloud has not been tested). An editor keeps one session on the server, with its `SET`s, its current database and its temporary tables; if the server loses it, the editor says so and never replaces it silently. ClickHouse has no transactions here: each statement takes effect by itself. The user guide has a section "ClickHouse databases".
+- ClickHouse in the navigator: databases, tables, views, materialized views, **Dictionnaires** (Dictionaries) and functions of the users. A table shows its columns with their default expression, codec and expiry, its skipping indexes, its **Projections** and its **Stockage** (Storage): engine, partitioning, keys and expiry.
+- ClickHouse values: each one is shown as the server writes it, arrays, tuples and maps included, integers up to 256 bits with every digit, numbers in plain decimal. The CTE of a result can be written for ClickHouse, each value cast to the type of its column.
+- ClickHouse writes: its statements are classified under the write switches, and a read-only session asks the server to refuse them too. `ALTER TABLE ... UPDATE` and `DELETE` answer before the rows have changed: the result then says **Modification lancée, encore en cours sur le serveur** (Change started, still running on the server).
+- ClickHouse in the editor: keywords, comments opened by `//`, default limit, **Enjoliver** (Beautify), errors with their number and name, the place of a syntax error underlined, progress by the share of the rows read, and **Annuler** (Cancel), which stops the statement on the server. `FORMAT`, `INTO OUTFILE` and `FROM INFILE`, which belong to `clickhouse-client`, are refused by a message that names them.
+- Connection URL: `clickhouse://` URLs fill the fields of the form, TLS included.
+
+### 🐞 Bug fixes
+
+- Updates: a version was announced as soon as it was published, without its size nor **Télécharger** (Download) until its executables were attached, and stayed so until the next daily check. A version is now published as a pre-release, which Prisme ignores, v0.21.0 included, and becomes a release once all its files are attached; Prisme also leaves out a release that lacks its digests.
+- Versions: in the preferences, the nodes of the timeline are aligned with their version and its date ([#64](https://github.com/sfaut/prisme/issues/64)).
+- Preferences: **Fuseau horaire des sessions** (Time zone of the sessions) names every engine it applies to, PostgreSQL included, where it named DuckDB alone.
+
+### ⚙️ Internal improvements
+
+- Connections: longer names of account and of database are accepted, as ClickHouse takes databases of more than 200 characters.
+- Engines: each one chooses the TLS modes it offers and its port over TLS, and the clients written by Prisme share their TLS configuration.
+- Development: three ClickHouse servers join those of `compose.yaml`, and the contract suite of the engines runs on them, in the CI too.
+- Dependencies: `axum-extra` 0.12.6 → 0.12.7, `thiserror` 2.0.21 → 2.0.24, `@lucide/vue` 1.95.0 → 1.96.0.
+
+### 📝 Documentation
+
+- The developer guide describes the ClickHouse engine; `docs/SQL-COMPARISON.md` and `docs/PERFORMANCES.md` hold its measures, and the roadmap of ClickHouse is closed. Ideas for a SQL parser of Prisme's own are gathered in `docs/IDEAS-PARSER.md`.
+
 ## v0.21.0 (2026-12-22)
 
 ### 🚀 Launch
