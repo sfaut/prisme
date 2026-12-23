@@ -166,12 +166,15 @@ function countsSummary(counts: OutcomeCounts): string | null {
  * number of affected rows named by the verb ("3 rows inserted"). A number
  * whose meaning depends on the engine (a `REPLACE`, an upsert, a change of
  * the schema that copies rows) says "affected"; without any count,
- * "Query run".
+ * "Query run". A change only started, which may still fail, is told as such.
  *
  * @param verb What the statement does to the data.
  * @param outcome What its engine reported.
  */
 export function outcomeSummary(verb: StatementVerb, outcome: StatementOutcome): string {
+  if (outcome.started_only) {
+    return t('results.started')
+  }
   const affected = outcome.affected
   if (verb === 'truncate') {
     return t('results.truncated_table')

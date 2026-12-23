@@ -857,6 +857,10 @@ describe('durations', () => {
     expect(outcomeSummary('other', reported(0))).toBe('Requête exécutée')
     // An engine that reports no count.
     expect(outcomeSummary('delete', reported(null))).toBe('Requête exécutée')
+    // A change that goes on after the answer of the engine (ClickHouse).
+    expect(outcomeSummary('update', { ...reported(null), started_only: true })).toBe(
+      'Modification lancée, encore en cours sur le serveur',
+    )
   })
 
   it('sums up the outcome of a statement without rows from its counts', () => {
