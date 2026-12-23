@@ -96,6 +96,12 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 33. **Settings of a connection** (2026-12-23, measured in `docs/SQL-COMPARISON.md`, section 9, "Connections: TLS and accounts"):
     - the names of account and of database take 255 characters, on every server engine, in place of 80 and 64, the limits of MariaDB and MySQL: ClickHouse takes more. A server that takes less refuses the name by itself;
     - the URL `clickhouse://` reads TLS from `secure` or `s`, written alone as `clickhouse-client` does, or with a value (`true`, `1`, `false`, `0`) as other clients do; TLS then checks the certificate, as they do. Without a port, that of HTTP goes with the mode: 8123 or 8443. A port written is kept: that of the native protocol (9000) is refused by the server, whose message names the port to use.
+34. **Interface** (2026-12-23, mockups validated before the code):
+    - badge in the colors of ClickHouse, yellow on black, apart from the amber of MariaDB; the form is that of the other servers;
+    - navigator: the types as the engine writes them, a column with its expression, its codec and its expiry on its line, the columns of the sparse primary key in bold without the icon of a unique key, a folder for the projections, one for the storage, one for the dictionaries, the functions at the level of the server; no folder for the foreign keys, the references and the triggers;
+    - these differences are neutral capabilities (`server_kinds`, `foreign_keys`, `triggers`, `case_sensitive_types`) and a lexical rule (`unicode_names`), read by the components;
+    - the CTE casts each value from its text, as that of PostgreSQL, its rows read by the table function `VALUES`, which 25.3 reads too;
+    - the memory of a running statement (`ExecutionProgress::memory`) is not shown: the grid tells the number of rows alone.
 
 ## 0. Measures
 
@@ -122,7 +128,7 @@ Nothing visible changes for the other engines; the contract suite stays green.
 - ✅ TLS modes and port by mode in `ServerRules` (decision 9)
 - ✅ Interface checked with `Capabilities::transactions` false: nothing to change, as the badge follows the state of the session (`none`) and the interface sends no `BEGIN` of its own
 - ✅ Fields of the catalog (decision 13): `ColumnInfo::expression`, `codec` and `ttl`, `IndexInfo::granularity`, `TableDetails::storage`, `sorting_key`, `sparse_primary_key`, `ttl` and `projections`, `ObjectKind::Dictionary` (its folder in the navigator comes with step 5)
-- ✅ Additions of decision 15: `ExecutionProgress::memory`, `StatementOutcome::started_only`; their display comes with step 5
+- ✅ Additions of decision 15: `ExecutionProgress::memory`, `StatementOutcome::started_only`, shown since step 5; the memory is not shown (decision 34)
 
 ## 2. ClickHouse dialect
 
@@ -149,11 +155,12 @@ Nothing visible changes for the other engines; the contract suite stays green.
 
 Mockups of the structure first, validated before the code: form with TLS and port, details of a table, dictionaries.
 
-- ⬜ `FLAVORS`, badge, icons, form
-- ⬜ Navigator and details of a table
-- ⬜ CTE of a result
-- ⬜ Texts in the five languages
-- ⬜ ClickHouse ready in the choice of the type of a connection
+- ✅ `FLAVORS`, badge, icons, form
+- ✅ Navigator and details of a table
+- ✅ CTE of a result
+- ✅ Outcome of a mutation that goes on after its answer (`StatementOutcome::started_only`)
+- ✅ Texts in the five languages
+- ✅ ClickHouse ready in the choice of the type of a connection
 
 ## 6. Documentation
 
