@@ -2460,3 +2460,33 @@ Three rounds of 300 updates, one engine then the other in turn.
 The speed of small writes does not stand against DuckDB as the internal
 database: about 0.6 ms more per write, invisible in use. The times come from
 the drivers of Node.js, to measure again through `duckdb-neo` and `rusqlite`.
+
+## 24. Results stored in DuckDB, or in SQLite read by DuckDB
+
+Measure made on 2026-12-25 for `docs/ideas/INTERNAL-DATABASE.md`: where to
+store the results that the cells of a notebook query?
+
+### 24.1 Method
+
+One table of 1,000,000 rows (`BIGINT`, `INTEGER`, `DECIMAL(12,2)`, `DATE`, a
+short text) and one of 50,000, without an index, written by DuckDB in its own
+file, and in a SQLite file through its extension `sqlite`, the types declared
+in SQLite. DuckDB 2.0.1 through `@duckdb/node-api` 2.0.1-r.1, SQLite 3.53.4
+through `node:sqlite`, on an Intel Core Ultra 7 155H. Median of 5 runs, the
+engines in turn.
+
+### 24.2 Numbers
+
+| | DuckDB | DuckDB over SQLite | SQLite alone |
+|---|---|---|---|
+| Write of 1,000,000 rows (one run) | 278 ms | 1,036 ms | |
+| File | 8.9 MB | 47.0 MB | 47.0 MB |
+| Sum by date | 3 ms | 53 ms | 394 ms |
+| Join, then sum | 7 ms | 56 ms | 655 ms |
+| `row_number()` by client | 40 ms | 86 ms | 795 ms |
+| 100 rows after the first 900,000 | 3 ms | 195 ms | 31 ms |
+
+### 24.3 Decision
+
+**The results go into DuckDB's own file.** It is the fastest on every query
+and five times smaller, and it alone keeps the exact decimals.
