@@ -118,7 +118,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 4. **DDL**: leave it in the native dialect in v1 (proposal)? **[to confirm]**
 5. **v1 metrics**: which ones exactly (size, estimated row count, cardinality, NULL rate, per-column statistics)? And how often to refresh them?
 6. **Authentication in v1**: settled. The v1 targets the workstation (a single user, `me@local` by default, asked on first launch, without authentication, listening on `127.0.0.1`) and must evolve easily towards a multi-user server. Roles come after the v1 (see `docs/roadmaps/V1.md`, section 2.8).
-7. **Notebook persistence**: cells, order, and results kept or recomputed?
+7. **Notebook persistence**: cells, order, and results kept or recomputed? Taken up by `docs/ideas/NOTEBOOK.md`.
 8. **Versioned dialects**: the version is detected on connection; what does it change (highlighting, autocompletion, translation warnings)?
 9. **Parallel and transactions**: parallel execution on distinct connections, hence outside the session's transaction. Behaviour and message to set.
 10. **Tutorial D in v1**: placed last, as a subset on a single source. Is that fine?

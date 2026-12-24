@@ -1,0 +1,91 @@
+# Notebook over several databases
+
+This document gathers the ideas for a notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, and the questions still open. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
+
+## 1. Aim
+
+- One document serves three uses that follow one another **[decided]**: explore and cross data, write an analysis others can read, run the same work again later.
+- The notebook stands beside the SQL editor, which stays as it is **[decided]**: the menu **Nouveau** offers **Carnet** next to **Éditeur**, and a notebook opens in a tab of its own kind.
+- Cells chain **[decided]**: a cell can query the result of another one. This crosses the databases without an optimizer, as the user chooses what is fetched from each source. A single query over several sources stays the subject of `docs/ideas/FEDERATED.md`.
+- What Prisme already does is reused, and what the notebook brings also serves the editors whenever it can **[decided]** (section 7).
+
+## 2. Cells
+
+| Kind | Role | State |
+|---|---|---|
+| SQL | gives a result, which carries a name | **[decided]** |
+| Text | Markdown; HTML asked too (section 8) | **[decided]** |
+| Chart | draws a named result | **[decided]** |
+| Pivot table | the Pivoteur on a named result | proposal |
+| Parameter | a value (date, country) that the queries read, so that the same notebook runs again on another period | proposal |
+
+A chart only draws: its computations are written in SQL or made by the Pivoteur (proposal).
+
+## 3. Source of a cell
+
+A SQL cell has one source, a connection or the notebook itself **[decided]**:
+
+- **a connection**: the query runs on that database, in its dialect, as in an editor;
+- **Carnet**: the query runs in a DuckDB of the notebook, and reads the results of the other cells by their names.
+
+```sql
+-- Cell "clients", source: a MySQL connection
+SELECT id, nom, pays FROM customers;
+
+-- Cell "ventes", source: a ClickHouse connection
+SELECT client_id, sum(montant) AS total FROM sales GROUP BY client_id;
+
+-- Cell "ca_par_pays", source: Carnet
+SELECT c.pays, sum(v.total) AS ca
+FROM clients c JOIN ventes v ON v.client_id = c.id
+GROUP BY c.pays;
+```
+
+The rows of a database are thus never sent to another one. The cells of one connection share one session (proposal): temporary tables and transactions work across them.
+
+## 4. Local engine
+
+DuckDB is the engine of the notebook **[decided]**, in place of the SQLite workspace of `docs/ideas/FEDERATED.md` (section 9): it has more types, and it is made for analysis. A Prisme built without the feature `duckdb` has no chaining.
+
+- A column takes the DuckDB type of its original type. The connectors must hand typed values: a cell today is a text or NULL, and a text cast to `VARIANT` stays a `VARCHAR` (`docs/reference/SQL-COMPARISON.md`, section 7).
+- `VARIANT` holds the columns without a single type: the values of SQLite, the `Variant` and `Dynamic` of ClickHouse. For JSON, it is to compare with the type `JSON`.
+
+`VARIANT` exists since DuckDB 1.5.0 (2026-03-09, [release notes](https://github.com/duckdb/duckdb/releases/tag/v1.5.0)), and 2.0.0 extended it ([release notes](https://github.com/duckdb/duckdb/releases/tag/v2.0.0)). Measured on 2026-12-24 with `@duckdb/node-api` 2.0.1-r.1 (DuckDB 2.0.1), on a column holding `1`, `2.50`, `'abc'`, a date and NULL:
+
+- each value keeps its type (`variant_typeof`: `INT32`, `DECIMAL(5, 2)`, `VARCHAR`, `DATE`, `VARIANT_NULL`);
+- `v = i` joins with an `INTEGER` without a cast, and `ORDER BY v` and `GROUP BY v` run;
+- `sum(v)` fails on the date ("Can't convert VARIANT(DATE) value"), where `sum(TRY_CAST(v AS DECIMAL(18,2)))` gives `3.50`;
+- the field of a JSON object is read by its path (`v.a.b`) and has a type of its own.
+
+The cost of `VARIANT` against native types is not measured.
+
+## 5. Running
+
+- A notebook adds no row limit **[decided]**; a limit written by the user goes through as is.
+- A query can be stopped **[decided]**, as in the editors. A result stopped stays shown, marked as incomplete, and the other cells cannot read it (proposal).
+- While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
+- Running a cell runs that cell alone and marks the cells that depend on it as out of date; **Tout exécuter** follows the order of the dependencies (proposal).
+
+## 6. Report
+
+- A notebook is exported as PDF **[decided]**, first through the print dialog of the browser **[decided]**: no dependency, and the charts of the screen.
+- The styles must therefore provide for printing **[decided]**: Prisme has no print style today.
+- The grid only holds the visible rows in the page: a report needs plain tables, in light colors, with a number of rows chosen per cell (proposal).
+
+## 7. Shared with the editors
+
+| Subject | Existing part reused | Gain for the editors |
+|---|---|---|
+| Queries | session, splitter, SQL editor, stop | |
+| Progress | progress of the engines, counters of the exports | the same display for a result without a limit |
+| Results | grid, Pivoteur, data explorer, exports | results larger than the page can hold, if they take the same store |
+| Charts | | a chart of a result tab, beside the Pivoteur |
+| Saving | library, folders, badges | |
+
+## 8. Open questions
+
+1. **Store of the results**: the editors save their rows as chunks of JSON (`result_chunks`), and the notebook needs them in DuckDB. `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans a third form, in the page. How many stores in the end, and which one serves the grid?
+2. **HTML in the text cells**: a script would reach the API of Prisme from its page. Markdown alone, or HTML cleaned of its scripts?
+3. **Writes**: does **Tout exécuter** run the cells that write, and does it ask first?
+4. **Saved results**: are the results kept with the notebook when it closes, and for how long?
+5. **Parameters**: how does a query read one, in each dialect?
