@@ -303,7 +303,6 @@ These features are planned. They are not drawn now, but the designs leave room f
 
 - translation between SQL dialects: the input dialect of an editor can differ from the dialect of its source, with a preview of the translated query that marks the emulated functions, and emulated or untranslatable functions underlined in the editor;
 - notebooks, several languages per notebook (Tutorial D, later PRQL and Kusto), one per query;
-- metrics on databases, tables and columns (size, estimated row count, NULL rate);
+- metrics on databases, tables and columns (size, NULL rate), beside the estimated row count of the tables, already in the navigator;
 - a graph of a database's tables and their foreign keys;
-- copy and export of a result in several formats (tabular, CSV, TSV, JSON, HTML, XML, box-drawn table);
-- a multilingual interface (English, Spanish, German, Italian).
+- other formats to copy and export a result (TSV, JSON, HTML, XML, box-drawn table), beside the tabular copy, the CSV and the CTE.
