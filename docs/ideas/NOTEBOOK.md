@@ -69,7 +69,7 @@ The cost of `VARIANT` against native types is not measured.
 - While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
 - Running a cell runs that cell alone and marks the cells that depend on it as out of date; **Tout exécuter** follows the order of the dependencies (proposal).
 - **Tout exécuter** asks for a confirmation when a cell writes in the database of a connection, and names these cells; the writes in the DuckDB of the notebook run without asking **[decided]**. The switches of the writes apply as in the editors.
-- An option of the notebook, **Repartir de zéro**, empties its DuckDB before **Tout exécuter**, so that an `INSERT` run again does not double its rows. Without it, the tables created by the user stay: a notebook can then gather a history, one more day at each run, or load only what is new. Checked by default (proposal). The result of a cell is always replaced by its new run, whatever the option.
+- Two buttons run the whole notebook **[decided]**: **Tout exécuter** keeps the tables created by the user in its DuckDB, so that a notebook can gather a history, one more day at each run, or load only what is new; **Réinitialiser et tout exécuter** empties its DuckDB first, so that an `INSERT` run again does not double its rows. The result of a cell is replaced by its new run in both cases.
 - A statement of a Carnet cell that writes a file (`COPY ... TO`) or attaches another database reaches outside the notebook: it counts as an external write (proposal).
 
 ### Saved results
@@ -89,6 +89,8 @@ The cost of `VARIANT` against native types is not measured.
 
 - The dependencies of a Carnet cell are the results its query names, read from its SQL. They are listed both ways, what the cell reads and what reads it, to know what to refresh and to find a fault **[decided]**.
 - Each dependency shows its state and the reason (proposal): up to date, never run, query changed, dependency run again since, failed, incomplete.
+- **Out of date** is said only of what Prisme knows for certain (proposal). Each run saves what it ran, the text of the query, its connection, the values of its parameters, and the number of the run of each result it read. A cell is out of date when one of them differs from the present state, or when a cell it reads is itself out of date. The numbers of the runs are compared, never the dates.
+- **A change in the source database is unknown to Prisme**: a table changed since the run leaves the cell up to date, and only the date of its data tells its age (proposal).
 - An action refreshes a cell with what it depends on, and runs only the dependencies out of date (proposal).
 - The cell shows its state and the date of its data; the other dates and the list are in its details (proposal).
 - A cycle is refused, with the names of its cells (proposal).
