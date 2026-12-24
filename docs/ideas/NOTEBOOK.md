@@ -100,7 +100,7 @@ The cost of `VARIANT` against native types is not measured.
 ### Saved results
 
 - The results are saved with the notebook, which opens again without running anything **[decided]**.
-- No result is deleted automatically; the size of a notebook is shown, and an action empties its results while its queries stay **[decided]**. A run that fails keeps the last successful result, shown with its date and the error (proposal). A button at the top of the notebook empties them all, another one on a cell empties its own, for a very large result or after an error (proposal). An emptied cell reads as never run for those that depend on it (proposal).
+- No result is deleted automatically; the size of a notebook is shown, and an action empties its results while its queries stay **[decided]**. A run that fails keeps the last successful result, shown with its date and the error **[decided]**; the editors should do the same **[decided]** (section 8). A button at the top of the notebook empties them all but those of the locked cells **[decided]**, another one on a cell empties its own, for a very large result or after an error. An emptied cell reads as never run for those that depend on it (proposal).
 - Each cell carries its dates and its dependencies **[decided]** (section 6).
 - The PDF report prints these dates (proposal).
 
@@ -135,8 +135,13 @@ The cost of `VARIANT` against native types is not measured.
 | Progress | progress of the engines, counters of the exports | the same display for a result without a limit |
 | Results | grid, Pivoteur, data explorer, exports | results larger than the page can hold, if they take the same store |
 | Charts | | a chart of a result tab, beside the Pivoteur |
-| Parameters | | the same `$name` in the queries of an editor (proposal) |
+| Parameters | | the same `$name` in the queries of an editor (proposal, below) |
+| Failed run | a failed **Rafraîchir** keeps the result of its tab | the same for a new run (below) |
 | Saving | library, folders, badges | |
+
+**Parameters in an editor** (proposal): Prisme finds the `$name` of the text and shows a field for each, in a **Paramètres** bar above the SQL editor: name, type (text, number, date, boolean), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the editor. Without a `$name`, the bar is absent. A `$name` without a value stops the run, with a message that names it. The Parameter cell of a notebook uses the same fields, whose values serve every cell.
+
+**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. Proposal: these tabs leave only once a query of the new run succeeds; until then, they stay beside the tab of the error.
 
 ## 9. Store of the results
 
@@ -147,4 +152,5 @@ The cost of `VARIANT` against native types is not measured.
 
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Locked cells and emptying**: does the general button keep the results of the locked cells?
+3. **Parameters in an editor**: a bar of fields fed by the `$name` found in the text?
+4. **Failed run in an editor**: when do the tabs of the previous run leave?
