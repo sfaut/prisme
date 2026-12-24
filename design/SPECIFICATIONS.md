@@ -8,7 +8,7 @@ This document is the prompt given to Claude Design. It describes the interface o
 
 ## 1. The product
 
-Prisme is a multi-database client shaped like a SQL notebook: several sources, one view. A single executable runs on the user's computer and opens in the browser, on a desktop screen, used with mouse and keyboard, often at a Windows scale of 150%. Today it queries MySQL and MariaDB; PostgreSQL, SQLite, DuckDB and translation between SQL dialects come next.
+Prisme is a multi-database client shaped like a SQL notebook: several sources, one view. A single executable runs on the user's computer and opens in the browser, on a desktop screen, used with mouse and keyboard, often at a Windows scale of 150%. It queries MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse; translation between SQL dialects comes next.
 
 Its users write SQL all day: developers, database administrators, data analysts. The interface is a dense working tool, in the family of DataGrip, DBeaver, TablePlus or DuckDB UI: a lot of data on screen, small text, quiet chrome, the content first (SQL, grids, trees).
 
@@ -71,7 +71,7 @@ Other variables of the theme:
 
 - Selection of the grid: `primary` at 18%. Hover band of the resize handles: `primary` at 30%.
 - Tooltips: background zinc-800 (light) / zinc-700 (dark), text zinc-100, in both modes.
-- Flavor badges of the sources: MySQL, text blue-600 / blue-300 on the same color at 14%; MariaDB, text amber-700 / amber-300 on the same color at 16%.
+- Flavor badges of the sources (light / dark): MySQL, text blue-700 / blue-300 on the same color at 14%; MariaDB, text amber-800 / amber-300 on the same color at 16%; PostgreSQL, text sky-800 / sky-300 on the same color at 14%; SQLite, text teal-800 / teal-300 on the same color at 14%; DuckDB, black text on yellow-300 / yellow-400; ClickHouse, text yellow-300 on zinc-800 / black.
 - SQL highlighting (light / dark): keyword violet-600 / violet-300, type cyan-700 / cyan-300, string amber-700 / amber-300, number green-700 / green-300, variable pink-700 / pink-300, comment zinc-500 / zinc-400. JSON and XML add member and element names blue-600 / blue-300, attributes cyan-700 / cyan-300.
 - Highlights of the code editors: cursor line `fg` at 4% and its gutter at 8%; selection `primary` at 25%, its other occurrences at 12%; matching bracket `success` at 25%, unmatched `error` at 25%; query that Ctrl+Enter would run `primary` at 7%; search results lemonchiffon (light), lemonchiffon at 12% (dark).
 - Scrollbars: thin (2 steps), without arrows, transparent track, rounded thumb zinc-300 / zinc-600, hovered zinc-400 / zinc-500.
@@ -301,7 +301,6 @@ GROUP BY country;
 
 These features are planned. They are not drawn now, but the designs leave room for them:
 
-- other engines: PostgreSQL, SQLite, DuckDB, each with its flavor badge and its color;
 - translation between SQL dialects: the input dialect of an editor can differ from the dialect of its source, with a preview of the translated query that marks the emulated functions, and emulated or untranslatable functions underlined in the editor;
 - notebooks, several languages per notebook (Tutorial D, later PRQL and Kusto), one per query;
 - metrics on databases, tables and columns (size, estimated row count, NULL rate);
