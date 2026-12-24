@@ -80,29 +80,29 @@ Other variables of the theme:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ Prisme v0.7.0                                                 (sync)  [Système ▾]  (M) │
+│ Prisme v0.22.0                  [+ Nouveau|▾] (exports) (sync) [light|system|dark] (M) │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
-│ [boutique ×] [prod ×]  [+]                                                      [s][^] │
-├─────────────────┬────────────────────────────────────────────────────────────┬─────────┤
-│ Navigateur  [«] │ [▶ Exécuter] [Exécuter précisément] [Exécuter tout]        │ [»]     │
-│ d’objets        │ [Enjoliver] [1 000 lignes ▾]         (Transaction ouverte) │ Explo-  │
-│                 │ ┌─ SQL editor ───────────────────────────────────────────┐ │ rateur  │
-│ ▾ local         │ │ 1  SELECT c.id, c.name, c.email …                      │ │ de      │
-│   ▸ shop        │ └────────────────────────────────────────────────────────┘ │ données │
-│   ▸ crm         │ ═════════════════════════ handle ═════════════════════════ │ (rail,  │
-│ ▸ prod          │ [● 1 · SELECT c.id… * ×] [● 2 · SELECT …]        [r][f][v] │ closed  │
-│                 │ ┌─ result grid ──────────────────────────────────────────┐ │ by      │
-│                 │ │    123 id   Aa name        {} attributes               │ │ default)│
-│                 │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │         │
-│                 │ └────────────────────────────────────────────────────────┘ │         │
-│                 │ 1 000 lignes · exécution 4 ms · transfert 6 ms · …         │         │
-├─────────────────┴────────────────────────────────────────────────────────────┴─────────┤
-│ [Historique] [Debug]                                                         [f][c][v] │
-│ #    Heure     Action          Message                                      Lignes …   │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+│ [● boutique ×] [● prod]                                                            [s] │
+├─────┬─────────────────────┬────────────────────────────────────────────────────────────┤
+│ [N] │ Navigateur   [m][r] │ Éditeur [▶ Exécuter] [Exécuter précisément]                │
+│ ─── │ d’objets            │ [Exécuter tout] [Enjoliver]               [1 000 lignes ▾] │
+│ [E] │                     │ ┌─ SQL editor ───────────────────────────────────────────┐ │
+│ [R] │ ▾ local (mariadb)   │ │ 1  SELECT c.id, c.name, c.email …                      │ │
+│ [P] │   ▸ crm             │ └────────────────────────────────────────────────────────┘ │
+│ ─── │   ▾ shop            │ ═════════════════════════ handle ═════════════════════════ │
+│ [X] │     ▾ Tables (4)    │ Résultat [● Résultat No 1 * ×]                   [r][f][e] │
+│ [C] │       ▸ customer    │ ┌─ result grid ──────────────────────────────────────────┐ │
+│     │     ▸ Vues (1)      │ │    123 id   Aa name        {} attributes               │ │
+│     │ ▸ prod (mysql)      │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │
+│     │                     │ └────────────────────────────────────────────────────────┘ │
+│     │                     │ 1 000 lignes · exécution 5 ms · transfert 170 ms · …       │
+│     ├─────────────────────┴────────────────────────────────────────────────────────────┤
+│ [0] │ Console [Historique] [Debug]                        [ ] Tous les éditeurs [f][c] │
+│ [=] │ #    Heure     Action          Message                                  Lignes … │
+└─────┴──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[s]` save the editor in the library (`Save`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
+Legend: `[N]`, `[E]`, `[R]`, `[P]`, `[X]`, `[C]` buttons of the activity bar, by the key of their shortcut (navigator, editor, results, Pivoteur, data explorer, console), then `[0]` reset the display (`RotateCcw`) and `[=]` share the room (`LayoutDashboard`); `[+ Nouveau|▾]` new editor, and the menu of what else to create; `(exports)` export manager; `(sync)` synchronisation icon; `[light|system|dark]` theme switch (`Sun`, `Monitor`, `Moon`); `(M)` avatar; `[s]` save the editor in the library (`Save`); `[m]` comments of the objects (`MessageSquareText`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[e]` export (`Share`); `[c]` clear the console (`MessageCircleOff`); `●` progress dot; `*` pin; `×` close. The buttons of the editor stand on a single line; the diagram wraps them. The data explorer, closed here, opens on the right of the view; the Pivoteur, closed too, under the results.
 
 - **Top bar** across the whole width. Below it, the frame of the editors: their tabs across the whole width, then three columns that share the width in splitters: the object navigator on the left (default width 100 steps, smallest 67), the view of the active editor in the middle (smallest width 213 steps), the data explorer on the right (default width 140 steps, smallest 120, enough for its header on one line; closed by default). Both side panels go from the editors' tabs down to the console, the activity bar down to the bottom of the tab.
 - **Console** at the bottom of each editor's tab, under the three columns and as wide as them, right of the activity bar (default height 73 steps, smallest 40); the columns and the console share the height in a splitter. It shows the elements of its editor; **Tous les éditeurs**, a checkbox in its header before the filter button, shows those of all the editors.
