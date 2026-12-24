@@ -46,6 +46,16 @@ GROUP BY c.pays;
 
 The rows of a database are thus never sent to another one. The cells of one connection share one session (proposal): temporary tables and transactions work across them.
 
+### Several queries in a cell
+
+A cell may need several queries for one result: `CREATE TABLE`, `INSERT`, then `SELECT`, in a locked cell that holds a dictionary. Its name stands for one result, so two `SELECT` in a cell would mislead: which one do the other cells read? Proposal: any number of queries, of which one at most returns rows; a second one is refused before the run, with an action that splits the cell in two.
+
+### Parameters
+
+A query reads a parameter by `:name` **[decided]**, provided that every dialect allows it. SQLite reads `:name` itself ([documentation](https://www.sqlite.org/lang_expr.html#parameters)); DuckDB does not, and names its parameters `$name`: Prisme translates.
+
+The colon already has other uses. Measured on 2026-12-25 with DuckDB 2.0.1, all of them valid: `[10, 20, 30][1:n]` (slice), `{'a':n}` (structure), `total:n` (alias), `'5'::INTEGER` (cast). In each one, the colon follows a value, a name or another colon. Proposal: `:name` is a parameter only when a parameter of the notebook has this name, outside the strings and the comments, and when no value, name or colon stands right before it. A slice without a start (`[:n]`) stays ambiguous. To measure on the other engines.
+
 ## 4. Local engine
 
 DuckDB is the engine of the notebook **[decided]**, in place of the SQLite workspace of `docs/ideas/FEDERATED.md` (section 9): it has more types, and it is made for analysis (compared in `docs/ideas/INTERNAL-DATABASE.md`, sections 2 and 4). A Prisme built without the feature `duckdb` has no chaining.
@@ -79,6 +89,7 @@ The cost of `VARIANT` against native types is not measured.
 ### Saved results
 
 - The results are saved with the notebook, which opens again without running anything **[decided]**.
+- No result is deleted automatically; the size of a notebook is shown, and an action empties its results while its queries stay **[decided]**. A button at the top of the notebook empties them all, another one on a cell empties its own, for a very large result or after an error (proposal). An emptied cell reads as never run for those that depend on it (proposal).
 - Each cell carries its dates and its dependencies **[decided]** (section 6).
 - The PDF report prints these dates (proposal).
 
@@ -122,7 +133,6 @@ The cost of `VARIANT` against native types is not measured.
 
 ## 10. Open questions
 
-1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each?
+1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Retention**: how long are the results of a notebook kept, and within which size on disk?
-4. **Parameters**: how does a query read one, in each dialect?
+3. **Locked cells and emptying**: does the general button keep the results of the locked cells?
