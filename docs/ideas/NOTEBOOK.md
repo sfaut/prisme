@@ -48,7 +48,7 @@ The rows of a database are thus never sent to another one. The cells of one conn
 
 ## 4. Local engine
 
-DuckDB is the engine of the notebook **[decided]**, in place of the SQLite workspace of `docs/ideas/FEDERATED.md` (section 9): it has more types, and it is made for analysis. A Prisme built without the feature `duckdb` has no chaining.
+DuckDB is the engine of the notebook **[decided]**, in place of the SQLite workspace of `docs/ideas/FEDERATED.md` (section 9): it has more types, and it is made for analysis (compared in `docs/ideas/INTERNAL-DATABASE.md`, sections 2 and 4). A Prisme built without the feature `duckdb` has no chaining.
 
 - A column takes the DuckDB type of its original type. The connectors must hand typed values: a cell today is a text or NULL, and a text cast to `VARIANT` stays a `VARCHAR` (`docs/reference/SQL-COMPARISON.md`, section 7).
 - `VARIANT` holds the columns without a single type: the values of SQLite, the `Variant` and `Dynamic` of ClickHouse. For JSON, it is to compare with the type `JSON`.
@@ -67,9 +67,13 @@ The cost of `VARIANT` against native types is not measured.
 - A notebook adds no row limit **[decided]**; a limit written by the user goes through as is.
 - A query can be stopped **[decided]**, as in the editors. A result stopped stays shown, marked as incomplete, and the other cells cannot read it (proposal).
 - While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
-- Running a cell runs that cell alone and marks the cells that depend on it as out of date; **Tout exécuter** follows the order of the dependencies (proposal).
+- **Exécuter** on a cell runs that cell alone **[decided]**, on the results its dependencies have, and tells which ones are out of date. The cells that depend on it become out of date.
+- Two more actions run its dependencies with it, over all their levels **[decided]**: those out of date only, or the whole branch. They stand in a menu beside **Exécuter**, so that a cell shows one button (proposal).
+- **Tout exécuter** follows the order of the dependencies (proposal).
 - **Tout exécuter** asks for a confirmation when a cell writes in the database of a connection, and names these cells; the writes in the DuckDB of the notebook run without asking **[decided]**. The switches of the writes apply as in the editors.
 - Two buttons run the whole notebook **[decided]**: **Tout exécuter** keeps the tables created by the user in its DuckDB, so that a notebook can gather a history, one more day at each run, or load only what is new; **Réinitialiser et tout exécuter** empties its DuckDB first, so that an `INSERT` run again does not double its rows. The result of a cell is replaced by its new run in both cases.
+- **Réinitialiser et tout exécuter** asks for a confirmation when the notebook holds tables created by the user, and names them **[decided]**.
+- A cell can be locked (proposal). A locked cell never runs, whatever the button, until it is unlocked: the other cells read its result as it is, it is shown as locked rather than out of date, and the reset keeps the tables it created. A cell that creates a history table is locked, the one that adds a day to it is not.
 - A statement of a Carnet cell that writes a file (`COPY ... TO`) or attaches another database reaches outside the notebook: it counts as an external write (proposal).
 
 ### Saved results
@@ -91,7 +95,6 @@ The cost of `VARIANT` against native types is not measured.
 - Each dependency shows its state and the reason (proposal): up to date, never run, query changed, dependency run again since, failed, incomplete.
 - **Out of date** is said only of what Prisme knows for certain (proposal). Each run saves what it ran, the text of the query, its connection, the values of its parameters, and the number of the run of each result it read. A cell is out of date when one of them differs from the present state, or when a cell it reads is itself out of date. The numbers of the runs are compared, never the dates.
 - **A change in the source database is unknown to Prisme**: a table changed since the run leaves the cell up to date, and only the date of its data tells its age (proposal).
-- An action refreshes a cell with what it depends on, and runs only the dependencies out of date (proposal).
 - The cell shows its state and the date of its data; the other dates and the list are in its details (proposal).
 - A cycle is refused, with the names of its cells (proposal).
 - Limit: what the cells of one connection share through its session (temporary tables, variables) is not read from the SQL; these cells keep the order of the document (proposal).
