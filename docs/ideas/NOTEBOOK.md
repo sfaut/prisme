@@ -68,7 +68,7 @@ The cost of `VARIANT` against native types is not measured.
 - A query can be stopped **[decided]**, as in the editors. A result stopped stays shown, marked as incomplete, and the other cells cannot read it (proposal).
 - While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
 - **Exécuter** on a cell runs that cell alone **[decided]**, on the results its dependencies have, and tells which ones are out of date. The cells that depend on it become out of date.
-- Two more actions run its dependencies with it, over all their levels **[decided]**: those out of date only, or the whole branch. They stand in a menu beside **Exécuter**, so that a cell shows one button **[decided]**. This button belongs to the cell, and differs from those that run the whole notebook, which stand in the header of the notebook.
+- Two more actions run its dependencies with it, over all their levels (proposal): those out of date only, or the whole branch. Their place is open (section 10, question 1): the buttons of a cell would differ from those that run the whole notebook.
 - **Tout exécuter** follows the order of the dependencies (proposal).
 - **Tout exécuter** asks for a confirmation when a cell writes in the database of a connection, and names these cells; the writes in the DuckDB of the notebook run without asking **[decided]**. The switches of the writes apply as in the editors.
 - Two buttons run the whole notebook **[decided]**: **Tout exécuter** keeps the tables created by the user in its DuckDB, so that a notebook can gather a history, one more day at each run, or load only what is new; **Réinitialiser et tout exécuter** empties its DuckDB first, so that an `INSERT` run again does not double its rows. The result of a cell is replaced by its new run in both cases.
@@ -122,6 +122,7 @@ The cost of `VARIANT` against native types is not measured.
 
 ## 10. Open questions
 
-1. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-2. **Retention**: how long are the results of a notebook kept, and within which size on disk?
-3. **Parameters**: how does a query read one, in each dialect?
+1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each?
+2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
+3. **Retention**: how long are the results of a notebook kept, and within which size on disk?
+4. **Parameters**: how does a query read one, in each dialect?
