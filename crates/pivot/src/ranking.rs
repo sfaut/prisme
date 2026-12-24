@@ -28,7 +28,8 @@ pub(crate) fn ranks_of(order: &[u32]) -> Vec<u32> {
 /// Each code keeps, in the same order, the key that reads its value: the
 /// place of its text, or the row of its number. A comparison reads the keys
 /// one after the other, and the values alone in the column, without going
-/// through the first row of each code (`docs/PERFORMANCES.md`, chapter 17).
+/// through the first row of each code (`docs/reference/PERFORMANCES.md`,
+/// chapter 17).
 #[derive(Debug)]
 pub(crate) struct Ranking<K> {
     /// Codes, in the order of their values.

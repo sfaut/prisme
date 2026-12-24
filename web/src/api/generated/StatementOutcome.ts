@@ -8,8 +8,8 @@ import type { OutcomeCounts } from "./OutcomeCounts";
 export type StatementOutcome = {
   /**
    * Number of rows affected, as the engine counts them (its meaning
-   * differs between engines: see `docs/SQL-COMPARISON.md`); absent when
-   * the engine does not report it.
+   * differs between engines: see `docs/reference/SQL-COMPARISON.md`); absent
+   * when the engine does not report it.
    */
   affected: number | null;
   /**

@@ -8,7 +8,7 @@
   thumb's size, `size-8` like the buttons and the avatar of the top bar, and
   the thumb, a circle as large as a choice, carries the only line. Choices
   and icons (`size-4`) are multiples of 4 steps, whole screen pixels at 125%
-  and 150% (`docs/DEVELOPER.md`, section "Lines"), so that the circle is
+  and 150% (`docs/guides/DEVELOPER.md`, section "Lines"), so that the circle is
   drawn round. The thumb moves by whole widths, placed by `--switch-index`,
   the rank of the checked choice.
 -->

@@ -164,7 +164,7 @@ pub struct Request {
 /// counts, sums and averages, and divides the value of a cell by that of its
 /// total, rounded away from zero, as `100.0 * value / total` would be. A total
 /// of 0 or NULL gives NULL, as MySQL, MariaDB and SQLite divide by zero
-/// (`div.by_zero`, `docs/SQL-COMPARISON.md`, section 3.4). The text of a share
+/// (`div.by_zero`, `docs/reference/SQL-COMPARISON.md`, section 3.4). The text of a share
 /// ends with a narrow no-break space and `%` (`12.5 %`), and a sort compares
 /// the shares as they are written.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]

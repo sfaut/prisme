@@ -1,11 +1,11 @@
 //! Classification of a query: read or write, from its AST.
 //!
-//! Serves the write switches (see `docs/ROADMAP-V1.md`, section 2.4). Classification
+//! Serves the write switches (see `docs/roadmaps/V1.md`, section 2.4). Classification
 //! works on the AST, never on the text: `WITH ... DELETE` or
 //! `SELECT ... INTO` are writes, even though they start like a read. An allow
 //! list decides what a read is: everything else is a write. A write nested
 //! in a statement counts too: `WITH x AS (DELETE ... RETURNING *) SELECT ...`
-//! deletes in DuckDB (`docs/SQL-COMPARISON.md`, section 7).
+//! deletes in DuckDB (`docs/reference/SQL-COMPARISON.md`, section 7).
 //!
 //! A write has the kinds of the switches it needs (`WriteKind`): `REPLACE`
 //! inserts and deletes, `MERGE` does the actions of its clauses, `INSERT ... ON DUPLICATE KEY UPDATE` inserts and
@@ -16,7 +16,7 @@
 //! The structure of the temporary tables has its own switches, their data
 //! stays under the switches of the data. `CREATE OR REPLACE TABLE` drops
 //! the table it replaces, with its data: it needs the switch of the `DROP`
-//! too (`docs/ROADMAP-DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
+//! too (`docs/roadmaps/DUCKDB.md`, decision 26). `CREATE TEMPORARY TABLE` and
 //! `DROP TEMPORARY TABLE` need them by their syntax; `ALTER`, `RENAME` and
 //! `DROP TABLE` need them when all the tables they name are temporary tables
 //! known to the session (`classify_with`, `temporary.rs`). `TRUNCATE TABLE`
@@ -25,7 +25,7 @@
 //! A setting of the session (`SET @v = 1`, `SET SESSION sql_mode = ...`,
 //! `SET NAMES`) writes nothing in the database: it is always allowed.
 //!
-//! SQLite follows the same switches (`docs/ROADMAP-SQLITE.md`, decisions 2,
+//! SQLite follows the same switches (`docs/roadmaps/SQLITE.md`, decisions 2,
 //! 3, 10 and 11), with its own forms: `INSERT OR REPLACE` and `REPLACE`
 //! need `INSERT` and `DELETE`, `UPDATE OR REPLACE` needs `UPDATE` and
 //! `DELETE`, `ON CONFLICT DO UPDATE` needs `INSERT` and `UPDATE`; a table of
@@ -38,20 +38,20 @@
 //! new file, and triggers are refused.
 //!
 //! PostgreSQL follows the same switches too (`postgresql/classify.rs`,
-//! `docs/ROADMAP-POSTGRESQL.md`, decisions 22 and 23).
+//! `docs/roadmaps/POSTGRESQL.md`, decisions 22 and 23).
 //!
 //! ClickHouse follows the same switches too (`clickhouse/classify.rs`,
-//! `docs/ROADMAP-CLICKHOUSE.md`, decision 11).
+//! `docs/roadmaps/CLICKHOUSE.md`, decision 11).
 //!
 //! DuckDB follows the same switches, with its own forms and switches
-//! (`duckdb/classify.rs`, `docs/ROADMAP-DUCKDB.md`, decisions 3, 13, 14 and 23
+//! (`duckdb/classify.rs`, `docs/roadmaps/DUCKDB.md`, decisions 3, 13, 14 and 23
 //! to 31): files written, extensions, secrets kept, settings of security,
 //! schemas. A `CALL` needs its switch, for every engine. The functions a
 //! statement calls add the switches of their roles, per dialect
 //! (`DialectSpec::function_kinds`: `pragma_optimize` of SQLite, `checkpoint`
 //! or `postgres_execute` of DuckDB).
 //!
-//! The control of transactions is always allowed too (`docs/ROADMAP-V1.md`,
+//! The control of transactions is always allowed too (`docs/roadmaps/V1.md`,
 //! section 2.5): `START TRANSACTION`, `BEGIN`, `COMMIT`, `ROLLBACK`,
 //! savepoints, `SET TRANSACTION`, `SET autocommit`. Its forms that can lift
 //! the read-only mode of the session (`READ WRITE`, the variables
@@ -385,7 +385,7 @@ impl WriteKind {
     /// Does a read-only session still allow the kind, under its switch? Only
     /// `ATTACH` / `DETACH`: a file attached by a read-only connection is
     /// read-only too, and a missing one is not created
-    /// (`docs/SQL-COMPARISON.md`, section 6).
+    /// (`docs/reference/SQL-COMPARISON.md`, section 6).
     pub fn allowed_read_only(self) -> bool {
         matches!(self, Self::Attach)
     }
@@ -1463,7 +1463,7 @@ mod tests {
         ] {
             assert_eq!(kind(sql), StatementKind::Unparsed, "query: {sql}");
         }
-        // A procedure called needs the switch CALL (`docs/ROADMAP-DUCKDB.md`,
+        // A procedure called needs the switch CALL (`docs/roadmaps/DUCKDB.md`,
         // decision 28).
         assert_eq!(
             kind("CALL p()"),

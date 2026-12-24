@@ -6,11 +6,11 @@
 //! (`prisme-pivot`), native, on one thread.
 //!
 //! The rows and the pivots are those of the benchmark of the engine
-//! (`bench/pivot`, `docs/PERFORMANCES.md`, chapter 9): the same generator and
-//! seed, columns by year and month of `d`, rows on 4 levels, "high" (`pays`,
-//! `region`, `categorie`, `produit`) and "low" (`canal` in place of
-//! `produit`), 12 measures, every subtotal and total. Each step keeps the
-//! fastest of 3 passes.
+//! (`bench/pivot`, `docs/reference/PERFORMANCES.md`, chapter 9): the same
+//! generator and seed, columns by year and month of `d`, rows on 4 levels,
+//! "high" (`pays`, `region`, `categorie`, `produit`) and "low" (`canal` in
+//! place of `produit`), 12 measures, every subtotal and total. Each step keeps
+//! the fastest of 3 passes.
 //!
 //! `cargo run --release --manifest-path bench/widths/Cargo.toml --target-dir
 //! target/widths-bench -- [rows]`, from the root of the repository,

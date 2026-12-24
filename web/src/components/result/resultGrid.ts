@@ -363,7 +363,7 @@ export function createViewMemory(): ViewMemory {
  * by the grid until 2026-10-31, computes again the position of every row
  * whenever their number changes: at each batch of a reception, a cost that
  * grows with the rows received, 7.6 s of the 32 s of work of the main thread
- * for 1 million rows (`docs/PERFORMANCES.md`, chapter 12).
+ * for 1 million rows (`docs/reference/PERFORMANCES.md`, chapter 12).
  *
  * @param scrollTop Scroll position of the grid, in pixels.
  * @param viewportHeight Height of the visible area, in pixels.
@@ -423,7 +423,7 @@ export function sameColumns(a: string[], b: string[]): boolean {
  *     array when the view starts again or merges a sorted chunk. The caller
  *     tells Vue of the change (`triggerRef`). A copy at each call costs the
  *     whole view at each batch of a reception: 0.7 s of the main thread for
- *     1 million rows, measured on 2026-10-31 (`docs/PERFORMANCES.md`,
+ *     1 million rows, measured on 2026-10-31 (`docs/reference/PERFORMANCES.md`,
  *     chapter 12).
  */
 export function updateView(

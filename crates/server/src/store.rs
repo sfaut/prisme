@@ -242,7 +242,7 @@ mod tests {
     }
 
     /// Number of migrations of the oldest published version, v0.1.0: an
-    /// update may start from a database that old (`docs/ROADMAP-UPDATE.md`).
+    /// update may start from a database that old (`docs/roadmaps/UPDATE.md`).
     const OLDEST_PUBLISHED_MIGRATIONS: usize = 8;
 
     #[test]

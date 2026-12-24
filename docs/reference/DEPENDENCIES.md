@@ -1,14 +1,14 @@
 # Dependencies
 
-This document lists the dependencies of Prisme: those of the crates of the workspace (`crates/*/Cargo.toml`) and those of the interface (`web/package.json`). Each dependency has its entry, with its role in Prisme and, as far as they apply, its features, the options it was chosen over, its constraint of version and what to check on an upgrade. A dependency that enters a manifest gets its entry in the same change; a dependency that leaves the manifests moves to `docs/DROPPED-DEPENDENCIES.md`, in the same change.
+This document lists the dependencies of Prisme: those of the crates of the workspace (`crates/*/Cargo.toml`) and those of the interface (`web/package.json`). Each dependency has its entry, with its role in Prisme and, as far as they apply, its features, the options it was chosen over, its constraint of version and what to check on an upgrade. A dependency that enters a manifest gets its entry in the same change; a dependency that leaves the manifests moves to `docs/reference/DROPPED-DEPENDENCIES.md`, in the same change.
 
-The benchmarks (`bench/*`) have manifests of their own, outside this inventory: each one is described in `docs/DEVELOPER.md`, section "Benchmarks".
+The benchmarks (`bench/*`) have manifests of their own, outside this inventory: each one is described in `docs/guides/DEVELOPER.md`, section "Benchmarks".
 
-Related records, in `docs/DEVELOPER.md`: the dependencies kept at an older version after a failed upgrade ("Held-back dependencies"), the security advisories that no update fixes ("Known advisories"), and the code that makes up for a bug or a missing capability of a dependency ("Workarounds", "Lengths in pixels").
+Related records, in `docs/guides/DEVELOPER.md`: the dependencies kept at an older version after a failed upgrade ("Held-back dependencies"), the security advisories that no update fixes ("Known advisories"), and the code that makes up for a bug or a missing capability of a dependency ("Workarounds", "Lengths in pixels").
 
 ## Form of an entry
 
-An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/ROADMAP-V1.md` where it entered (section 4). Its text says what Prisme does with it, then, in a list, as far as they apply:
+An entry is a heading of the third level that names the dependency, or the dependencies that go together (`tracing`, `tracing-subscriber`). Its first line gives the link to its official repository, then, for a crate, the stage of `docs/roadmaps/V1.md` where it entered (section 4). Its text says what Prisme does with it, then, in a list, as far as they apply:
 
 - **Features**: the features turned on or off, and why;
 - **Chosen over**: the options set aside, with the decision or the measure that set them aside;
@@ -20,13 +20,13 @@ The versions themselves are those of the manifests and of the lock files (`Cargo
 
 ## Pinned versions
 
-Most dependencies accept any compatible version (`^` in `web/package.json`, the default in `Cargo.toml`). The ones below are fixed on purpose, to an exact version or to a minor version (`~`). They are not left behind: the update of the dependencies before each release moves them too, deliberately, under all the checks (see `docs/DEVELOPER.md`, section "Held-back dependencies").
+Most dependencies accept any compatible version (`^` in `web/package.json`, the default in `Cargo.toml`). The ones below are fixed on purpose, to an exact version or to a minor version (`~`). They are not left behind: the update of the dependencies before each release moves them too, deliberately, under all the checks (see `docs/guides/DEVELOPER.md`, section "Held-back dependencies").
 
 | Dependency | Constraint | Reason |
 |---|---|---|
 | Rust (`rust-toolchain.toml`) | `1.100.1` | Every machine and the CI build with the same compiler, `clippy` and `rustfmt`: each Rust version brings new `clippy` lints, which would otherwise break the "no warning" rule on one machine and not on another. |
 | `sqlparser` | `=0.64.0` | `crates/dialects/src/mysql/parser.rs` takes over methods of `MySqlDialect` written for this version, to parse the compound time units of MySQL and MariaDB (`YEAR_MONTH`...). An upgrade compares them first (see its module comment and the entry of `sqlparser`). |
-| `duckdb-neo` | `=0.20001.0` | In beta: its interface can change with any version. Its version follows that of DuckDB (0.20001.0 ships DuckDB 2.0.1), which Prisme reviews as a whole, its behaviours measured again (`docs/SQL-COMPARISON.md`, section 7). |
+| `duckdb-neo` | `=0.20001.0` | In beta: its interface can change with any version. Its version follows that of DuckDB (0.20001.0 ships DuckDB 2.0.1), which Prisme reviews as a whole, its behaviours measured again (`docs/reference/SQL-COMPARISON.md`, section 7). |
 | `prettier` | `3.10.3` | Exact version, as Prettier recommends: a new version, even a patch, can format differently, and the CI checks the formatting. |
 | `typescript` | `~6.0.0` | TypeScript does not follow semantic versioning: a minor version can add type errors. `typescript-eslint` also requires a version below 6.1. |
 | `oxlint`, `eslint-plugin-oxlint` | `~1.99.0` | Both are released together and must keep the same version: the plugin turns off in ESLint the rules that Oxlint checks. A minor version adds rules. |
@@ -139,9 +139,9 @@ MySQL and MariaDB driver, asynchronous, row-by-row reads. TLS by rustls, with th
 
 [Repository](https://github.com/rust-postgres/rust-postgres/tree/master/postgres-protocol) · stage 5
 
-Messages of the protocol of PostgreSQL, written and read, and its authentications (md5, SCRAM-SHA-256 with its channel binding), under the client of Prisme (`crates/connectors/src/postgresql/wire.rs`): each statement in one round trip of the extended protocol, its values as the text of the server, the types and origins of its columns, the transaction state of each `ReadyForQuery` (`docs/ROADMAP-POSTGRESQL.md`, decision 3).
+Messages of the protocol of PostgreSQL, written and read, and its authentications (md5, SCRAM-SHA-256 with its channel binding), under the client of Prisme (`crates/connectors/src/postgresql/wire.rs`): each statement in one round trip of the extended protocol, its values as the text of the server, the types and origins of its columns, the transaction state of each `ReadyForQuery` (`docs/roadmaps/POSTGRESQL.md`, decision 3).
 
-- **Chosen over**: `tokio-postgres`, which fails on the bytes that are not UTF-8 and does not tell the transaction state (measured at step 0 of `docs/ROADMAP-POSTGRESQL.md`, `docs/SQL-COMPARISON.md`, section 8).
+- **Chosen over**: `tokio-postgres`, which fails on the bytes that are not UTF-8 and does not tell the transaction state (measured at step 0 of `docs/roadmaps/POSTGRESQL.md`, `docs/reference/SQL-COMPARISON.md`, section 8).
 
 ### `fallible-iterator`
 
@@ -178,7 +178,7 @@ Certificates of authority known to Prisme (those of Mozilla), for a PostgreSQL c
 SQLite driver, synchronous, run in dedicated blocking tasks. Serves Prisme's internal database and SQLite as a source (`crates/connectors`, each connection on a thread of its own). In the beautifier's tests, checks that a beautified query returns the same rows as the original.
 
 - **Features**: `bundled`, the library compiled in. In `prisme-connectors`: `column_decltype` and `column_metadata`, the declared types and the origins of the columns of a result; `backup`, the copy of a database into a file; `vtab`, the module `csv` of the connector, which reads CSV files; `hooks`, the authorizer that checks the files a connection with allowed folders attaches.
-- **Version**: one version for every crate, as they share a single `libsqlite3-sys` (see `docs/DEVELOPER.md`, section "Held-back dependencies").
+- **Version**: one version for every crate, as they share a single `libsqlite3-sys` (see `docs/guides/DEVELOPER.md`, section "Held-back dependencies").
 
 ### `csv`
 
@@ -199,7 +199,7 @@ Versioned migrations of the internal database.
 DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckDB 2.0: results read as data chunks, statements run step by step, errors typed by their code (`crates/connectors`). Behind the Cargo feature `duckdb`, on by default, as it compiles the whole of DuckDB (about half an hour the first time): `--no-default-features` builds without it.
 
 - **Features**: no default feature, with `bundled-json`, `bundled-parquet` and `bundled-icu`.
-- **Chosen over**: `duckdb`, whose public interface reaches neither the data chunks nor the steps (`docs/ROADMAP-DUCKDB.md`, decision 38, `docs/DROPPED-DEPENDENCIES.md`).
+- **Chosen over**: `duckdb`, whose public interface reaches neither the data chunks nor the steps (`docs/roadmaps/DUCKDB.md`, decision 38, `docs/reference/DROPPED-DEPENDENCIES.md`).
 - **Version**: pinned, in beta (see "Pinned versions").
 
 ### `reqwest`
@@ -208,7 +208,7 @@ DuckDB driver, synchronous, embedded engine, through the C interface v2 of DuckD
 
 HTTP client of the web locations (`http`, `https`) of the databases held in files: the state of a remote file (`HEAD`), its download into the cache, revalidated by `If-None-Match` / `If-Modified-Since`, with the timeouts, the largest size and the redirects of the preferences (`crates/connectors/src/location/http.rs`).
 
-It also reads the releases of Prisme on the API of GitHub, for the update from the interface (`crates/server/src/updater/github.rs`, `docs/ROADMAP-UPDATE.md`), and will download the new executable.
+It also reads the releases of Prisme on the API of GitHub, for the update from the interface (`crates/server/src/updater/github.rs`, `docs/roadmaps/UPDATE.md`), and will download the new executable.
 
 The ClickHouse connector sends its statements with it, over HTTP or HTTPS, the TLS set by the mode of the connection (`crates/connectors/src/clickhouse/http.rs`, `tls_backend_preconfigured`).
 
@@ -218,7 +218,7 @@ The ClickHouse connector sends its statements with it, over HTTP or HTTPS, the T
 
 [Repository](https://github.com/wooorm/markdown-rs) · update of Prisme
 
-Renders as HTML the release notes of an update and the changelog embedded in the executable (`crates/server/src/updater/notes.rs`, `docs/ROADMAP-UPDATE.md`, decision 9): CommonMark, on the server, so that the interface receives HTML ready to show in one place, the component `ReleaseNotes.vue`.
+Renders as HTML the release notes of an update and the changelog embedded in the executable (`crates/server/src/updater/notes.rs`, `docs/roadmaps/UPDATE.md`, decision 9): CommonMark, on the server, so that the interface receives HTML ready to show in one place, the component `ReleaseNotes.vue`.
 
 - **Features**: none (`json`, `log` and `serde` are for tooling). Options by default, which are the safe ones: the raw HTML of a text is escaped (`allow_dangerous_html` off) and a link of a dangerous protocol, `javascript:`, loses its target (`allow_dangerous_protocol` off). Tests check a `<script>`, an `<img onerror>` and a `javascript:` link.
 - **Chosen over**: `pulldown-cmark`, which lets raw HTML through and would need `ammonia` to clean it; `comrak`, heavier, for the extensions of GitHub Flavored Markdown that the changelog does not use; `micromark` and a converter of the interface, which would have put the rendering on the page's side, outside `cargo test`.
@@ -227,7 +227,7 @@ Renders as HTML the release notes of an update and the changelog embedded in the
 
 [Repository](https://github.com/RustCrypto/hashes) · update of Prisme
 
-SHA-256 of the executable downloaded for an update, computed as the file arrives and compared with the digest the release lists in `SHA256SUMS` (`crates/server/src/updater/download.rs`, `docs/ROADMAP-UPDATE.md`, decision 4).
+SHA-256 of the executable downloaded for an update, computed as the file arrives and compared with the digest the release lists in `SHA256SUMS` (`crates/server/src/updater/download.rs`, `docs/roadmaps/UPDATE.md`, decision 4).
 
 - **Features**: the default ones.
 - **Chosen over**: `ring` and `aws-lc-rs`, already built for TLS but without a hash of a stream that reads as a plain function; `sha2` is of the RustCrypto family that `aes-gcm` and `argon2` belong to.
@@ -260,7 +260,7 @@ Reads the dates of the web servers (`Last-Modified`, RFC 9110 format), shown in 
 
 [Repository](https://github.com/apache/datafusion-sqlparser-rs) (`sqlparser-rs`) · stage 1
 
-Multi-dialect SQL parser: text to AST, visitor, AST to text. Basis of the default limit, the write switches, the beautifier and the translation. The MySQL and MariaDB statements that `sqlparser` does not parse at all (stored routines, events, operations of `ALTER TABLE` on an existing index) are parsed by Prisme with the primitives of `sqlparser` (`crates/dialects/src/mysql/statements.rs`), so that the write switches can tell them apart; every gap of `sqlparser` is listed in `docs/DEVELOPER.md`, section "Workarounds".
+Multi-dialect SQL parser: text to AST, visitor, AST to text. Basis of the default limit, the write switches, the beautifier and the translation. The MySQL and MariaDB statements that `sqlparser` does not parse at all (stored routines, events, operations of `ALTER TABLE` on an existing index) are parsed by Prisme with the primitives of `sqlparser` (`crates/dialects/src/mysql/statements.rs`), so that the write switches can tell them apart; every gap of `sqlparser` is listed in `docs/guides/DEVELOPER.md`, section "Workarounds".
 
 - **Features**: `visitor`, the walk of the whole AST (subqueries included), used by the beautifier to find aliases and by the analysis of queries to find the position of each identifier.
 - **Version**: pinned (see "Pinned versions"). `sqlparser` does not know the compound time units of MySQL and MariaDB (`YEAR_MONTH`, `DAY_HOUR`...), so Prisme parses with its own dialect (`crates/dialects/src/mysql/parser.rs`). It wraps `MySqlDialect`, delegates the methods it overrides, and parses `EXTRACT` and `INTERVAL` with these units. On an upgrade, compare these methods, or drop the dialect if `sqlparser` knows the units (reported in [issue 2693](https://github.com/apache/datafusion-sqlparser-rs/issues/2693)).
@@ -365,7 +365,7 @@ Reads the manifests (`Cargo.toml`, `rust-toolchain.toml`) in the test that check
 
 ## npm: interface
 
-These packages reach the page: Vite bundles them into `web/dist`, embedded in the executable. The choices of the components and of the search of the data explorer are explained in `docs/ROADMAP-V1.md`, section 3.1.
+These packages reach the page: Vite bundles them into `web/dist`, embedded in the executable. The choices of the components and of the search of the data explorer are explained in `docs/roadmaps/V1.md`, section 3.1.
 
 ### `vue`
 
@@ -385,7 +385,7 @@ Stores of the state shared by the components (`web/src/stores/`): connections, c
 
 Behaviour of the components, without any style: keyboard, focus, positioning of menus and tooltips, accessibility of menus, dialogs, select lists, tabs, toasts and the tree. The rendering is that of the components of Prisme (`web/src/components/ui/`), in Tailwind classes. Its documentation is read from <https://reka-ui.com/llms.txt> first.
 
-- **Chosen over**: PrimeVue, Naive UI and Nuxt UI (`docs/ROADMAP-V1.md`, section 3.1, `docs/DROPPED-DEPENDENCIES.md`); its Splitter, replaced by the splitter of Prisme (`docs/QUESTIONS.md`, idea 34).
+- **Chosen over**: PrimeVue, Naive UI and Nuxt UI (`docs/roadmaps/V1.md`, section 3.1, `docs/reference/DROPPED-DEPENDENCIES.md`); its Splitter, replaced by the splitter of Prisme (`docs/ideas/QUESTIONS.md`, idea 34).
 
 ### `tailwindcss`, `@tailwindcss/vite`
 
@@ -399,7 +399,7 @@ Utility classes of the components, drawn from the theme (`web/src/assets/main.cs
 
 Icons of the interface, as Vue components: only the imported icons reach the bundle.
 
-- **Chosen over**: `lucide-vue-next`, the same package under its former name, which stopped at 1.0.0 (`docs/DROPPED-DEPENDENCIES.md`).
+- **Chosen over**: `lucide-vue-next`, the same package under its former name, which stopped at 1.0.0 (`docs/reference/DROPPED-DEPENDENCIES.md`).
 
 ### `json-p3`
 
@@ -407,16 +407,16 @@ Icons of the interface, as Vue components: only the imported icons reach the bun
 
 JSONPath of the search of the data explorer (`web/src/components/explorer/dataSearch.ts`), after RFC 9535, in its strict mode: its filters are an expression language, never JavaScript run.
 
-- **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/ROADMAP-V1.md`, section 3.1).
+- **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/roadmaps/V1.md`, section 3.1).
 
 ### `vue-i18n`
 
 [Repository](https://github.com/intlify/vue-i18n)
 
-Translation of the interface (`web/src/i18n/`, `docs/ROADMAP-I18N.md`): the messages of each language, their parameters and plurals, the language shown. It ships without its message compiler: the messages are compiled at build.
+Translation of the interface (`web/src/i18n/`, `docs/roadmaps/I18N.md`): the messages of each language, their parameters and plurals, the language shown. It ships without its message compiler: the messages are compiled at build.
 
 - **Features**: composition API only, no legacy API (`compositionOnly`).
-- **Weight**: about 20 kB gzip, and 8 kB gzip a language of 1,100 texts, loaded on demand (`docs/PERFORMANCES.md`, section 21).
+- **Weight**: about 20 kB gzip, and 8 kB gzip a language of 1,100 texts, loaded on demand (`docs/reference/PERFORMANCES.md`, section 21).
 
 ## npm: editor
 
@@ -426,7 +426,7 @@ CodeMirror 6, in its packages: the SQL editor of the cells (`web/src/components/
 
 [Repository](https://github.com/codemirror/basic-setup)
 
-The editor and its `basicSetup`, which `sqlSetup.ts` copies without its fold gutter (`docs/DEVELOPER.md`, section "Workarounds").
+The editor and its `basicSetup`, which `sqlSetup.ts` copies without its fold gutter (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 ### `@codemirror/state`, `@codemirror/view`
 
@@ -504,7 +504,7 @@ Vue DevTools in the page of the development server.
 
 Type checking of the interface, templates of the `.vue` files included (`npm run type-check`).
 
-- **Version**: `typescript` pinned to a minor version (see "Pinned versions"), held back at 6.0 (`docs/DEVELOPER.md`, section "Held-back dependencies").
+- **Version**: `typescript` pinned to a minor version (see "Pinned versions"), held back at 6.0 (`docs/guides/DEVELOPER.md`, section "Held-back dependencies").
 
 ### `@vue/tsconfig`, `@tsconfig/node24`, `@types/node`
 
@@ -558,7 +558,7 @@ Lint of the interface (`npm run lint`), configured by `web/eslint.config.ts`.
 
 [Repository](https://github.com/intlify/eslint-plugin-vue-i18n)
 
-Rule `no-raw-text`: a text written in a template or an attribute of a file whose texts are extracted is refused (`EXTRACTED_FILES` in `web/eslint.config.ts`, `docs/ROADMAP-I18N.md`, decision 15).
+Rule `no-raw-text`: a text written in a template or an attribute of a file whose texts are extracted is refused (`EXTRACTED_FILES` in `web/eslint.config.ts`, `docs/roadmaps/I18N.md`, decision 15).
 
 ### `jiti`
 

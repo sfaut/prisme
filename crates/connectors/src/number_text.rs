@@ -1,8 +1,8 @@
 //! Writing of the numbers that Prisme shows: plain decimal, whatever the
-//! engine (`docs/ROADMAP-SQLITE.md`, decision 14). An engine may send a
+//! engine (`docs/roadmaps/SQLITE.md`, decision 14). An engine may send a
 //! floating-point number in scientific notation: MySQL and MariaDB write a
-//! `DOUBLE` of 10²⁰ as `1e20` (`docs/SQL-COMPARISON.md`, section 3.10).
-//! Every connector gives its floating-point cells to this module, which
+//! `DOUBLE` of 10²⁰ as `1e20` (`docs/reference/SQL-COMPARISON.md`, section
+//! 3.10). Every connector gives its floating-point cells to this module, which
 //! moves the decimal point instead of the exponent, digit for digit: the
 //! value stays the one the engine wrote, only its writing changes.
 

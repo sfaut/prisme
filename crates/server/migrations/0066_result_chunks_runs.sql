@@ -1,5 +1,5 @@
--- A result tab refreshes again (docs/QUESTIONS.md, section 3): the chunks of
--- each tab carry their run again, as migration 0024 made them, and 0065
+-- A result tab refreshes again (docs/ideas/QUESTIONS.md, section 3): the chunks
+-- of each tab carry their run again, as migration 0024 made them, and 0065
 -- undid. The saved rows of each tab become those of its run 0.
 --
 -- result_tabs.run: run of the tab whose chunks make its saved result. A

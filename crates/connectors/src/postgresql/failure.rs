@@ -1,10 +1,10 @@
 //! Errors of the PostgreSQL connector, in the neutral form of
 //! `ConnectorError`: why a connection could not open, said by what to
-//! check (`docs/ROADMAP-POSTGRESQL.md`, decision 27), and the answers of
+//! check (`docs/roadmaps/POSTGRESQL.md`, decision 27), and the answers of
 //! the server on an open connection, with their code named
 //! (`FailureCause::Engine`, `sqlstate.rs`).
 //!
-//! Measured on the six versions (`docs/SQL-COMPARISON.md`, section 8,
+//! Measured on the six versions (`docs/reference/SQL-COMPARISON.md`, section 8,
 //! "Connections: TLS, authentication, cancellation"): a wrong password
 //! answers 28P01, and so does an unknown account under a rule
 //! `scram-sha-256` or `md5` of `pg_hba.conf`; an unknown account under

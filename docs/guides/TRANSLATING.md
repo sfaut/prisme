@@ -1,6 +1,6 @@
 # Translating Prisme
 
-Guide for correcting a text or adding a language of the interface. For the mechanics (keys, plurals, tests), see `docs/DEVELOPER.md`, section "Translation of the interface"; for the plan and its decisions, `docs/ROADMAP-I18N.md`.
+Guide for correcting a text or adding a language of the interface. For the mechanics (keys, plurals, tests), see `docs/guides/DEVELOPER.md`, section "Translation of the interface"; for the plan and its decisions, `docs/roadmaps/I18N.md`.
 
 ## Where the texts are
 

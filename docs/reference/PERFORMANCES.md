@@ -150,7 +150,7 @@ matters to redraw the grid.
 
 ### 1.7 Measuring again
 
-1. Start the latest MariaDB LTS of the development servers: `docker compose up --detach --wait mariadb-lts` (`docs/DEVELOPER.md`, section "Development servers").
+1. Start the latest MariaDB LTS of the development servers: `docker compose up --detach --wait mariadb-lts` (`docs/guides/DEVELOPER.md`, section "Development servers").
 2. Start an isolated Prisme: `cargo run -- --listen 127.0.0.1:8599 --data-dir ./tmp/perf`, then save a connection to `127.0.0.1:3322` in it (user `root` without a password, database `shop`).
 3. Start Vite on another port, with a proxy to `127.0.0.1:8599`.
 4. With Playwright (`playwright-core`, `msedge` or `chrome` browser already installed): open the interface, choose the connection, type several queries on `seq_1_to_200000` (MariaDB's sequence table), click **Exécuter tout** (Run all), then click on the tabs during the run while measuring the delay, and collect the long tasks with a `PerformanceObserver` of type `longtask`.
@@ -227,7 +227,7 @@ The principle is the same as for the grid's rows (section 1.5):
 - **Test with a realistic volume.** A catalog of a few tables reveals nothing.
 - **Remaining limit**: the whole tree is rebuilt on each revision (0.4 s at
   most over 1,000 tables). With many sources and tables, only the modified
-  databases will have to be rebuilt (question 26 of `docs/QUESTIONS.md`).
+  databases will have to be rebuilt (question 26 of `docs/ideas/QUESTIONS.md`).
 
 ### 2.6 Measuring again
 
@@ -536,7 +536,7 @@ list, flat by nature, cannot give.
 - **The catalog itself weighs at this volume**, virtual scrolling or not:
   279 MB of JSON, received in 27 to 63 s, about 1.4 GB of memory, and blocking
   tasks of 4.7 to 10 s during the reception (question 26 of
-  `docs/QUESTIONS.md`).
+  `docs/ideas/QUESTIONS.md`).
 
 ### 8.6 Measuring again
 
@@ -545,7 +545,7 @@ list, flat by nature, cannot give.
    `VARCHAR(50)`, `DECIMAL(12,2)`, `DATETIME`).
 2. Load it into the latest MariaDB LTS of the development servers
    (`docker compose up --detach --wait mariadb-lts`, port 3322;
-   `docs/DEVELOPER.md`, section "Development servers"): first
+   `docs/guides/DEVELOPER.md`, section "Development servers"): first
    `SET GLOBAL innodb_flush_log_at_trx_commit = 0, innodb_file_per_table = OFF, table_definition_cache = 40000, table_open_cache = 40000`,
    then the ten files in parallel
    (`docker exec -i prisme-mariadb-lts mariadb < perfNN.sql`): about 15
@@ -566,7 +566,7 @@ list, flat by nature, cannot give.
 ## 9. Engine of the Pivoteur: native, WebAssembly, JavaScript
 
 Benchmark of 2026-10-31, before the specification of the Pivoteur (the local
-pivot table under the result grid, `docs/ROADMAP-PIVOTER.md`).
+pivot table under the result grid, `docs/roadmaps/PIVOTER.md`).
 
 ### 9.1 Question
 
@@ -577,7 +577,7 @@ both run by V8?
 
 ### 9.2 Measurement
 
-- `node bench/pivot/run.mjs [rows]` (`docs/DEVELOPER.md`, section "Engine of
+- `node bench/pivot/run.mjs [rows]` (`docs/guides/DEVELOPER.md`, section "Engine of
   the Pivoteur"): three sides, in processes of their own, on the same rows.
 - Intel Core Ultra 7 155H (22 logical cores), 33.8 GB, Windows 11, Node
   26.7.0, Rust 1.99.1.
@@ -664,7 +664,7 @@ crate independent of its target (native and `wasm32`), as in `bench/pivot`
   side is lost (2.3 s against 4.9 s for "high" at 10 million rows).
 - **The copy of the cells is the remaining cost**: it goes once the rows
   reach the memory of the module directly (single store of the results,
-  `docs/QUESTIONS.md`, section 2).
+  `docs/ideas/QUESTIONS.md`, section 2).
 
 ### 9.6 Measuring again
 
@@ -692,7 +692,7 @@ this reading cost, for large results?
 
 ### 10.2 Measurement
 
-- `node bench/reload/run.mjs [rows...]` (`docs/DEVELOPER.md`, section "Saved
+- `node bench/reload/run.mjs [rows...]` (`docs/guides/DEVELOPER.md`, section "Saved
   results"): Prisme v0.8.0 built in release, on a throwaway data folder;
   MariaDB 12.3.3 of the development servers (port 3322); a query of N rows
   of 10 columns like those of chapter 9 (`seq_1_to_N` of the sequence
@@ -731,7 +731,7 @@ twice.
 
 ### 10.4 Decision
 
-Question 32 of `docs/QUESTIONS.md`, first left for later, settled on
+Question 32 of `docs/ideas/QUESTIONS.md`, first left for later, settled on
 2026-11-04 after a query of several million rows stopped Prisme (ticket
 [#31](https://github.com/sfaut/prisme/issues/31)): the rows are saved in
 chunks as they arrive, and read again chunk by chunk (section 10.7). For the
@@ -830,7 +830,7 @@ Takeaways:
 ## 11. Reception of a result, and a store of the rows in a Worker
 
 Benchmark of 2026-10-31, on the real server and in Chrome, before the
-specification of the single store of the results (`docs/QUESTIONS.md`,
+specification of the single store of the results (`docs/ideas/QUESTIONS.md`,
 section 2).
 
 ### 11.1 Question
@@ -841,7 +841,7 @@ enough, when it asks for the rows it shows?
 
 ### 11.2 Measurement
 
-- `node bench/store/run.mjs [rows...]` (`docs/DEVELOPER.md`, section "Store of
+- `node bench/store/run.mjs [rows...]` (`docs/guides/DEVELOPER.md`, section "Store of
   the results"): Prisme v0.8.0 built in release, on a throwaway data folder;
   MariaDB 12.3.3 of the development servers; Chrome 156 without a window,
   1,600 × 1,000, driven over the DevTools protocol; same machine as
@@ -942,7 +942,7 @@ Main thread of the interface while it receives 200,000 rows (last rows after
   values, typed values that give back their exact text) is set with the lot 1
   of the Pivoteur.
 
-These points are open in `docs/QUESTIONS.md` (section 2, single store of the
+These points are open in `docs/ideas/QUESTIONS.md` (section 2, single store of the
 results).
 
 ### 11.5 Takeaways
@@ -980,7 +980,7 @@ change save?
 
 ### 12.2 Measurement
 
-- `node bench/store/profile.mjs` (`docs/DEVELOPER.md`, section "Store of the
+- `node bench/store/profile.mjs` (`docs/guides/DEVELOPER.md`, section "Store of the
   results"): the interface built without minification, sampled every 200 µs
   from Ctrl+Enter to the drawing after `done`; own time and total time of
   each function. The sampling slows the reception down (31.6 s against 25 to
@@ -1099,7 +1099,7 @@ outside JavaScript 5.1 s (39 %), `parseMessage` 4.5 s (34 %), updates of Vue
 - The save of the result before `done` is a lead of the server, apart.
 
 The changes made are in section 12.5. The save of the result before `done`
-stays open in `docs/QUESTIONS.md` (section 5, question 33).
+stays open in `docs/ideas/QUESTIONS.md` (section 5, question 33).
 
 ### 12.5 Changes made
 
@@ -1225,7 +1225,7 @@ Performance panel of DevTools opens.
 
 ## 13. Parser of the Pivoteur: sqlparser compiled to WebAssembly
 
-Benchmark of 2026-11-01, step 3 of `docs/ROADMAP-PIVOTER.md`.
+Benchmark of 2026-11-01, step 3 of `docs/roadmaps/PIVOTER.md`.
 
 ### 13.1 Question
 
@@ -1237,7 +1237,7 @@ in a WebAssembly module, and how long does a parse take there?
 
 ### 13.2 Measurement
 
-- `node bench/parser/run.mjs` (`docs/DEVELOPER.md`, section "Parser of the
+- `node bench/parser/run.mjs` (`docs/guides/DEVELOPER.md`, section "Parser of the
   Pivoteur"): a module holding `sqlparser` 0.63.0 alone, with the features of
   Prisme (`visitor`) and its generic dialect, target `wasm32-unknown-unknown`;
   it parses one expression, and refuses a text with tokens left after it.
@@ -1365,7 +1365,7 @@ both cases.
 - **MySQL stays in the same range for both reads**, its data dictionary
   being indexed.
 - With 2,000 tables, opening every table costs MariaDB seconds when they are
-  cold (`docs/IDEAS-VIZ.md`, the estimates of the counts of rows); a server
+  cold (`docs/ideas/VIZ.md`, the estimates of the counts of rows); a server
   of that size was not measured for this read.
 
 ### 14.4 Consequences
@@ -1406,7 +1406,7 @@ SELECT TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME
 ## 15. Default widths of the Pivoteur: the lengths of the texts of the columns
 
 Benchmark of 2026-11-03, step "Widths of the columns" of
-`docs/ROADMAP-PIVOTER.md`.
+`docs/roadmaps/PIVOTER.md`.
 
 ### 15.1 Question
 
@@ -1421,7 +1421,7 @@ again?
 ### 15.2 Measurement
 
 - `cargo run --release --manifest-path bench/widths/Cargo.toml --target-dir
-  target/widths-bench -- [rows]` (`docs/DEVELOPER.md`, section "Widths of the
+  target/widths-bench -- [rows]` (`docs/guides/DEVELOPER.md`, section "Widths of the
   Pivoteur"): the engine of Prisme (`prisme-pivot`), native, on one thread.
   The WebAssembly module of the Worker runs as fast as native on one thread
   (chapter 9).
@@ -1525,7 +1525,7 @@ page.
 
 ### 16.2 Measurement
 
-- `node bench/batches/run.mjs [--interface]` (`docs/DEVELOPER.md`, section
+- `node bench/batches/run.mjs [--interface]` (`docs/guides/DEVELOPER.md`, section
   "Batches of rows"): Prisme built in release, without `--verbose`, on a
   throwaway data folder; MariaDB 12.3.3 of the development servers; a client
   under Node 26.7.0, and the interface in Chrome 156 without a window. Five
@@ -1678,7 +1678,7 @@ compare two builds, name each one by `PRISME_EXECUTABLE` with its own
 ## 17. Streaming of the rows to the Pivoteur: incremental aggregates
 
 Benchmark of 2026-11-15, step "Measures" of section 5 of
-`docs/ROADMAP-PIVOTER.md`, on the local branch `pivot-streaming`; the engine
+`docs/roadmaps/PIVOTER.md`, on the local branch `pivot-streaming`; the engine
 streamed, 2026-11-16 (section 17.6).
 
 ### 17.1 Question
@@ -1698,7 +1698,7 @@ Worker as they arrive?
 
 ### 17.2 Measurement
 
-- `node bench/streaming/run.mjs [rows] [slice] [passes]` (`docs/DEVELOPER.md`,
+- `node bench/streaming/run.mjs [rows] [slice] [passes]` (`docs/guides/DEVELOPER.md`,
   section "Streaming of the rows to the Pivoteur"). It runs natively and in
   WebAssembly under Node (V8), on one thread.
 - Intel Core Ultra 7 155H (22 logical cores), 33.8 GB, Windows 11, Node
@@ -1804,7 +1804,7 @@ Other measures:
   than here.
 - **The main thread pays 0.7 to 0.8 s per million rows** to send them to the
   Worker, about 5 to 8 % of a reception. The Worker owning the WebSocket
-  (step 2 of the single store, `docs/QUESTIONS.md`, section 2) would remove
+  (step 2 of the single store, `docs/ideas/QUESTIONS.md`, section 2) would remove
   this cost.
 - **Memory follows the groups.** The kept state of a table (its index of 15
   sets, its states, its parents) is to be measured alone, at 2 million groups,
@@ -1834,10 +1834,10 @@ Other measures:
 
 ### 17.6 The engine streamed
 
-Benchmark of 2026-11-16, step "Engine" of section 5 of `docs/ROADMAP-PIVOTER.md`.
+Benchmark of 2026-11-16, step "Engine" of section 5 of `docs/roadmaps/PIVOTER.md`.
 
 **Measurement.** The engine of Prisme follows the reception itself
-(`bench/streaming/src/engine.rs`, `docs/DEVELOPER.md`, section "Streaming of
+(`bench/streaming/src/engine.rs`, `docs/guides/DEVELOPER.md`, section "Streaming of
 the rows to the Pivoteur"):
 
 - each slice of 100,000 rows is appended to its store;
@@ -1943,7 +1943,7 @@ each, are within their noise: the narrow types do not change the speed.
 ### 17.7 A real reception, the Pivoteur open
 
 Measure of 2026-11-16, steps "Client and Worker" and "Panel" of section 5 of
-`docs/ROADMAP-PIVOTER.md`: the effect of sending the rows to the Worker during
+`docs/roadmaps/PIVOTER.md`: the effect of sending the rows to the Worker during
 the reception, announced in section 17.2.
 
 **Measurement.** Prisme in development (`cargo run`, Vite), Chrome, the latest
@@ -2007,7 +2007,7 @@ A first run in a throwaway project gave 425 ms and 466 ms: between +10 % and
 The connector does not use the hook. Its cost is not the reason: the hook
 reports nothing for a `WITHOUT ROWID` table nor for a `DELETE` without
 `WHERE`, and mixes the rows of the triggers with those of the statement
-(`docs/SQL-COMPARISON.md`, section 6), so the counts it would give could be
+(`docs/reference/SQL-COMPARISON.md`, section 6), so the counts it would give could be
 false without telling it. The connector reports what `changes()` tells.
 
 
@@ -2174,7 +2174,7 @@ without it: such a command goes to a target folder of its own.
 sccache 0.21.0 as the wrapper of `rustc` (`build.rustc-wrapper`), which the
 `cc` crate of the build scripts also takes for the C and C++ of DuckDB,
 SQLite and `aws-lc-sys`; local disk cache, the target folders stripped from
-the paths before hashing (`basedirs`), settings of `docs/DEVELOPER.md`,
+the paths before hashing (`basedirs`), settings of `docs/guides/DEVELOPER.md`,
 "Build times". The settings of sections 19.4 to 19.6, cold builds of the
 test binaries from an empty target folder:
 
@@ -2226,7 +2226,7 @@ executables, against those of v0.17.0.
 ## 20. Protocol of the PostgreSQL connector: one round trip per statement
 
 Measure made on 2026-12-13 to choose the protocol of the PostgreSQL
-connector (`docs/ROADMAP-POSTGRESQL.md`, decision 3), before it is written.
+connector (`docs/roadmaps/POSTGRESQL.md`, decision 3), before it is written.
 
 ### 20.1 Options
 
@@ -2274,13 +2274,13 @@ on an empty table, 1000 times; a large result,
 ### 20.4 Decision
 
 Proposed: (c), which also gives the transaction state without a query
-(`docs/ROADMAP-POSTGRESQL.md`, decision 3). Its cost is the code of the
+(`docs/roadmaps/POSTGRESQL.md`, decision 3). Its cost is the code of the
 connection that `tokio-postgres` would have given: authentication, TLS,
 cancellation, to measure at the next boxes of step 0.
 
 ## 21. Translation of the interface: weight of `vue-i18n` and of a language
 
-Measure made on 2026-12-20 for step 0 of `docs/ROADMAP-I18N.md` (decision 11),
+Measure made on 2026-12-20 for step 0 of `docs/roadmaps/I18N.md` (decision 11),
 before `vue-i18n` is added to the interface. `bench/i18n/run.mjs` builds, with
 Vite 8.4.4, two entries in a temporary folder: a Vue application alone
 (Vue 3.5.48), and the same one with `vue-i18n` 11.5.2 and
@@ -2341,7 +2341,7 @@ of step 3 covers about 1,100 texts, cut by area as above.
 ## 22. Protocol of the ClickHouse connector: text over HTTP
 
 Measure made on 2026-12-22 to choose the protocol of the ClickHouse
-connector (`docs/ROADMAP-CLICKHOUSE.md`, decisions 3 and 4), before it is
+connector (`docs/roadmaps/CLICKHOUSE.md`, decisions 3 and 4), before it is
 written.
 
 ### 22.1 Options
@@ -2393,7 +2393,7 @@ then the fastest and the slowest round:
 ### 22.4 What the times do not tell
 
 Measured by the other parts of `bench/clickhouse`
-(`docs/SQL-COMPARISON.md`, section 9):
+(`docs/reference/SQL-COMPARISON.md`, section 9):
 
 | Subject | HTTP, text | Native TCP |
 |---|---|---|

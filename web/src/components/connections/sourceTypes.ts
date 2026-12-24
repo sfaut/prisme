@@ -232,7 +232,7 @@ export const SQLITE: ReadySourceType = {
 
 /**
  * Kind of the DuckDB connections: a main database and those attached to it,
- * in files or in memory (`docs/ROADMAP-DUCKDB.md`).
+ * in files or in memory (`docs/roadmaps/DUCKDB.md`).
  */
 export const DUCKDB: ReadySourceType = {
   key: 'duckdb',
@@ -264,7 +264,7 @@ export const DUCKDB: ReadySourceType = {
 
 /**
  * Kind of the ClickHouse connections: a server, reached over HTTP
- * (`docs/ROADMAP-CLICKHOUSE.md`).
+ * (`docs/roadmaps/CLICKHOUSE.md`).
  */
 export const CLICKHOUSE: ReadySourceType = {
   key: 'clickhouse',

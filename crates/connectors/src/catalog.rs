@@ -21,8 +21,8 @@ pub struct NamespaceInfo {
     /// `performance_schema`, `sys` for MySQL)? The navigator reads it last,
     /// and shows it only when the connection asks for it.
     pub system: bool,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 
@@ -58,8 +58,8 @@ pub struct ObjectInfo {
     /// Is a scheduled object running on its schedule (`ENABLED` event), or
     /// paused? `None` for an object without a schedule.
     pub enabled: Option<bool>,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 
@@ -195,8 +195,8 @@ pub struct ColumnInfo {
     pub key: String,
     /// Value assigned automatically on insert (`AUTO_INCREMENT`)?
     pub auto_increment: bool,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
     /// Expression that gives its value, for an engine that tells it.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -255,8 +255,8 @@ pub struct IndexInfo {
     pub columns: Vec<String>,
     /// Unique index?
     pub unique: bool,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
     /// Access method, as the engine names it (`btree`, `gin`, `brin`),
     /// for an engine that has several; `None` otherwise.
@@ -355,8 +355,8 @@ pub struct ConstraintInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub deferral: Option<Deferral>,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 
@@ -381,8 +381,8 @@ pub struct RuleInfo {
     pub event: String,
     /// Rule as the engine writes it.
     pub definition: String,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 
@@ -408,8 +408,8 @@ pub struct PolicyInfo {
     /// Condition of the rows a statement writes (`WITH CHECK`), as the
     /// engine writes it.
     pub check: Option<String>,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 
@@ -435,8 +435,8 @@ pub struct TriggerInfo {
     pub timing: String,
     /// Event: `INSERT`, `UPDATE` or `DELETE`.
     pub event: String,
-    /// Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-    /// section "Comments of the objects").
+    /// Comment the source keeps for it, empty if none
+    /// (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
     pub comment: String,
 }
 

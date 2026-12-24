@@ -3,7 +3,7 @@
 Draft of a ticket for [Chromium](https://issues.chromium.org/issues/new) (component to choose
 when posting: Blink>Paint or Blink>Compositing), to post from the maintainer's account, with the
 three images of this folder attached. Prisme has no workaround: the limit is documented in
-`docs/DEVELOPER.md`, section "Lines". The closest ticket,
+`docs/guides/DEVELOPER.md`, section "Lines". The closest ticket,
 [401693546](https://issues.chromium.org/issues/401693546) ("position: sticky elements are shifted
 1px to the left"), was fixed in M135 by
 [Avoid rounding inconsistency between Blink and cc](https://chromium-review.googlesource.com/c/chromium/src/+/6340249),

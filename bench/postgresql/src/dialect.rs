@@ -1,5 +1,5 @@
 //! Measures of the dialect of PostgreSQL against the `PostgreSqlDialect` of
-//! `sqlparser`, at the version of Prisme (`docs/ROADMAP-POSTGRESQL.md`,
+//! `sqlparser`, at the version of Prisme (`docs/roadmaps/POSTGRESQL.md`,
 //! decision 20): a corpus of statements, each read by `sqlparser` (the kind
 //! of statement, and whether its text, printed again, reads the same) and
 //! run on every server (accepted, or the SQLSTATE code of its refusal);

@@ -1,12 +1,12 @@
 //! A session on a ClickHouse server, over requests that share nothing else:
 //! its identifier (`session_id`), under which the server keeps the current
 //! database, the settings and the temporary tables from one request to the
-//! next (`docs/SQL-COMPARISON.md`, section 9, "Sessions").
+//! next (`docs/reference/SQL-COMPARISON.md`, section 9, "Sessions").
 //!
 //! The first request creates the session; each one after it asks for an
 //! existing one (`session_check`), so that an expired session is told (372),
 //! never replaced in silence by a new one without its temporary tables
-//! (`docs/ROADMAP-CLICKHOUSE.md`, decision 5). The server forgets a session
+//! (`docs/roadmaps/CLICKHOUSE.md`, decision 5). The server forgets a session
 //! idle for longer than its delay: an hour is asked for, the most it grants
 //! by default, and `Link::KEEP_ALIVE` renews it.
 

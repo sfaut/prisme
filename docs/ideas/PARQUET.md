@@ -5,7 +5,7 @@ This document gathers the ideas kept for exporting results as Parquet files, and
 ## 1. Scope
 
 - Every source exports as Parquet: MySQL, MariaDB, SQLite and DuckDB **[decided]**.
-- The export menu offers Parquet wherever it offers CSV: the selection, the displayed result, the full result **[decided]**. Columns sharing a name refuse the export, as in CSV (`docs/IDEAS-EXPORTS.md`, section 2).
+- The export menu offers Parquet wherever it offers CSV: the selection, the displayed result, the full result **[decided]**. Columns sharing a name refuse the export, as in CSV (`docs/ideas/EXPORTS.md`, section 2).
 
 ## 2. Writer
 
@@ -34,7 +34,7 @@ Each column takes the Parquet type of its original type, nullable (a NULL is an 
 | JSON | `JSON` |
 | text and the rest (enum, set, bit, geometry, interval) | `STRING`, the text the grid shows |
 
-- The nested types of DuckDB keep their structure **[decided]**: a list becomes a `LIST`, a map a `MAP`, a structure a group, as DuckDB writes them. Their text, the one the grid shows, reads back without ambiguity once the full type of the column is known (`STRUCT(a INTEGER, b DECIMAL(2,1)[])[]`): a string is quoted when it holds a special character, its quote escaped by a backslash, and a NULL stays bare where the string `'NULL'` is quoted (`docs/SQL-COMPARISON.md`, section 7).
+- The nested types of DuckDB keep their structure **[decided]**: a list becomes a `LIST`, a map a `MAP`, a structure a group, as DuckDB writes them. Their text, the one the grid shows, reads back without ambiguity once the full type of the column is known (`STRUCT(a INTEGER, b DECIMAL(2,1)[])[]`): a string is quoted when it holds a special character, its quote escaped by a backslash, and a NULL stays bare where the string `'NULL'` is quoted (`docs/reference/SQL-COMPARISON.md`, section 7).
 - The union and variant types are kept too **[decided]**: DuckDB writes a union as a group, the tag of its member then a field per member, and a variant as the `VARIANT` of Parquet (a binary value, its metadata and a typed value, section 7). Their text does not tell the member of a union (`3` for the integer 3 as for the string `'3'` of a `UNION(n INTEGER, s VARCHAR)`), nor the type of a variant (`42`), which changes from one row to the other: the column type alone does not give them.
 
 ## 5. Open questions
@@ -43,4 +43,4 @@ Each column takes the Parquet type of its original type, nullable (a NULL is an 
    - (a) beside the text: a cell of these columns carries its text and its type (`{ text: '3', type: 'n' }`), the grid showing `3`, the exports reading the type; the cells change in the connector, the store of the results and the page, for these two families alone;
    - (b) in the text, as DuckDB writes a literal (`union_value(n := 3)`, `42::INTEGER`): the grid shows the longer text, nothing else changes.
 2. The route of the formats: its name, the size of the selection it takes (a displayed result of a million cells), and whether the page sends the cells or the server reads them again from the rows of the result saved in the internal database (`crates/server/src/recorder.rs`).
-3. The size of a row group of the full export, written as the rows arrive (DuckDB writes 122,880 rows per group, `docs/SQL-COMPARISON.md`, section 7).
+3. The size of a row group of the full export, written as the rows arrive (DuckDB writes 122,880 rows per group, `docs/reference/SQL-COMPARISON.md`, section 7).

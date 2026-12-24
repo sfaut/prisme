@@ -1,6 +1,6 @@
--- A result tab no longer refreshes (docs/QUESTIONS.md, section 3): its rows
--- are those of its single run, and the runs of its chunks go. The chunks of
--- the saved run of each tab are kept; those of a refresh that never ended,
+-- A result tab no longer refreshes (docs/ideas/QUESTIONS.md, section 3): its
+-- rows are those of its single run, and the runs of its chunks go. The chunks
+-- of the saved run of each tab are kept; those of a refresh that never ended,
 -- Prisme stopped during it, are dropped.
 --
 -- tab_id: result tab whose saved result the chunk holds.

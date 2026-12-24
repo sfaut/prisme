@@ -1,15 +1,15 @@
 //! Measures of PostgreSQL through `tokio-postgres`, before its connector is
-//! written (`docs/ROADMAP-POSTGRESQL.md`, step 0). Each measure runs the
+//! written (`docs/roadmaps/POSTGRESQL.md`, step 0). Each measure runs the
 //! driver as the connector would, on every server of `SERVERS`, and prints a
 //! Markdown table, one column per version: the text of each type through
 //! the simple protocol, the types and origins of the columns a `prepare`
 //! describes, the transaction state, the cancellation and the end of a
 //! session, the counts of the writes, the notices, the fields of the errors,
-//! the read-only mode. The results go to `docs/SQL-COMPARISON.md`, section
-//! "PostgreSQL through Prisme".
+//! the read-only mode. The results go to `docs/reference/SQL-COMPARISON.md`,
+//! section "PostgreSQL through Prisme".
 //!
 //! The servers are the containers of the version research
-//! (`docs/DEVELOPER.md`, section "Containers of the version research"),
+//! (`docs/guides/DEVELOPER.md`, section "Containers of the version research"),
 //! started first. From the root of the repository:
 //! `cargo run --release --manifest-path bench/postgresql/Cargo.toml --target-dir target/postgresql-measures [measure]`
 

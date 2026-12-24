@@ -1,6 +1,6 @@
 //! Beautifier layout: line breaks, indentation and spaces.
 //!
-//! Rules (see `docs/ROADMAP-V1.md`, section 2.9):
+//! Rules (see `docs/roadmaps/V1.md`, section 2.9):
 //!
 //! - each main clause starts a line: `SELECT`, `FROM`, joins, `WHERE`,
 //!   `GROUP BY`, `HAVING`, `ORDER BY`, `LIMIT`, `UNION`...;

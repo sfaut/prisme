@@ -3,7 +3,7 @@
 //! announced (`QueryProgressTracker` of `duckdb-neo`). DuckDB names no
 //! stages. It estimates most plans (a scan, an aggregate, a write), but not
 //! all: a recursive CTE stays at 0 %, a total it never moves
-//! (`docs/SQL-COMPARISON.md`, section 7).
+//! (`docs/reference/SQL-COMPARISON.md`, section 7).
 //!
 //! A tracker reads only the statements of its own connection: each
 //! connection of a session, the parallel ones included, follows its own.

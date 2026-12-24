@@ -1,6 +1,6 @@
 //! The restart of Prisme after an installation or a revert, and the return
 //! to the previous executable when the new one does not start
-//! (`docs/ROADMAP-UPDATE.md`, decisions 6 and 10).
+//! (`docs/roadmaps/UPDATE.md`, decisions 6 and 10).
 //!
 //! `main` runs the plan once the web server has let go of its port: the new
 //! executable is started with the same arguments (but `--setup`), on the same

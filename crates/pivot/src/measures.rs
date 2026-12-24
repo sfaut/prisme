@@ -40,7 +40,7 @@
 //!   hold, then `…` and the number of values left out.
 //!
 //! The behaviours of the engines these rules follow are measured in
-//! `docs/SQL-COMPARISON.md`, section 3.6 (cases `agg.*`).
+//! `docs/reference/SQL-COMPARISON.md`, section 3.6 (cases `agg.*`).
 
 use std::cmp::Ordering;
 use std::hash::Hash;

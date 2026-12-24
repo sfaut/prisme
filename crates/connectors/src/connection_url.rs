@@ -1,6 +1,6 @@
 //! Connection URLs of the servers (`postgresql://app@db.example:5432/shop`,
 //! `mysql://root@localhost/shop?ssl-mode=REQUIRED`), read into the fields of
-//! a connection (`docs/ROADMAP-POSTGRESQL.md`, decision 12). The engine comes
+//! a connection (`docs/roadmaps/POSTGRESQL.md`, decision 12). The engine comes
 //! from the scheme, its default port, its schemes and its parameter of TLS
 //! from the rules of its driver (`ServerRules`): the reading itself is the
 //! same for every engine.

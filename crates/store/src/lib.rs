@@ -4,7 +4,7 @@
 //!
 //! The rows of a result never change once received, and arrive block after
 //! block: the Pivoteur's Worker copies them into the store as the page
-//! receives them (`docs/QUESTIONS.md`, section 2, single store of the
+//! receives them (`docs/ideas/QUESTIONS.md`, section 2, single store of the
 //! results), then reads them as often as its tables need. The derived forms
 //! extend to the rows appended since they were built (`Encoder`,
 //! `Exact::extend`, `Approx::extend`), without reading the others again. The

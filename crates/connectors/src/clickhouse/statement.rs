@@ -4,7 +4,7 @@
 //! The answer to a statement is a stream of lines: the names of the columns,
 //! their types, then the rows; an empty body is that of a statement without
 //! rows. The totals of `WITH TOTALS` and the extremes are ordinary last rows
-//! (`docs/ROADMAP-CLICKHOUSE.md`, decision 15): the empty line before them is
+//! (`docs/roadmaps/CLICKHOUSE.md`, decision 15): the empty line before them is
 //! left out. An empty text is an empty line too, in a result of one column:
 //! the rows are asked with the line break `\r\n`
 //! (`output_format_tsv_crlf_end_of_line`), which the line before the totals

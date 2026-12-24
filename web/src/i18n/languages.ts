@@ -2,7 +2,7 @@
  * Languages of the interface and choice of the one that is shown.
  *
  * A language is a folder of `src/locales/` with its `meta.json`: it registers itself, nothing in
- * the code names it (`docs/ROADMAP-I18N.md`, decision 14). The language shown is the choice of
+ * the code names it (`docs/roadmaps/I18N.md`, decision 14). The language shown is the choice of
  * the user if Prisme has it, otherwise the first language of the browser that Prisme has (a
  * region is dropped: `fr-CA` gives `fr`), otherwise English, the language the missing messages of
  * any other fall back on.

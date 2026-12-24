@@ -376,7 +376,7 @@ export interface SessionState {
   namespace: Namespace
   /**
    * State of the transaction of the session's connection: none, open, or
-   * failed (`docs/ROADMAP-POSTGRESQL.md`, decision 51). Told by the server
+   * failed (`docs/roadmaps/POSTGRESQL.md`, decision 51). Told by the server
    * at the end of each batch; none once the WebSocket closes, until a
    * `ready` tells it again.
    */

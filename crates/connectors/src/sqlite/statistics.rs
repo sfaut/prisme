@@ -5,7 +5,7 @@
 //! lasts. It analyzes the tables that need it (never analyzed, or whose size
 //! changed much), within a limit of rows it sets itself, and writes their
 //! statistics into `sqlite_stat1`; the catalog reads the row counts there
-//! (`docs/SQL-COMPARISON.md`, section 6).
+//! (`docs/reference/SQL-COMPARISON.md`, section 6).
 //!
 //! `PRAGMA optimize` writes, and fails on a connection opened read-only, as
 //! the sessions are by default: each local file is refreshed on a

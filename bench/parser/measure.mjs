@@ -1,7 +1,7 @@
 /**
- * Benchmark of `sqlparser` compiled to WebAssembly (`docs/PERFORMANCES.md`, chapter 13), one
- * module: compiles and instantiates it under Node (V8, the engine of Chrome), then times the parse
- * of expressions such as the Pivoteur writes them.
+ * Benchmark of `sqlparser` compiled to WebAssembly (`docs/reference/PERFORMANCES.md`, chapter 13),
+ * one module: compiles and instantiates it under Node (V8, the engine of Chrome), then times the
+ * parse of expressions such as the Pivoteur writes them.
  *
  * Each module runs in a process of its own, so that its first compilation and its first parse
  * start cold: V8 compiles the functions of a module lazily, on their first call

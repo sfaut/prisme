@@ -145,7 +145,7 @@ struct ForeignKeyRow {
 /// the rows of the table, or the largest when they differ. The count is that
 /// of the last `ANALYZE`: the changes made since do not show. A table never
 /// analyzed has none, nor do the tables of a schema without `sqlite_stat1`
-/// (`docs/SQL-COMPARISON.md`, section 6).
+/// (`docs/reference/SQL-COMPARISON.md`, section 6).
 fn row_estimates(connection: &Connection, schema: &str) -> rusqlite::Result<BTreeMap<String, u64>> {
     let exists = format!(
         "SELECT 1 FROM {}.sqlite_schema WHERE type = 'table' AND name = 'sqlite_stat1'",

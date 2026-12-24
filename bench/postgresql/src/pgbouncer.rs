@@ -1,11 +1,11 @@
-//! Measures through PgBouncer in transaction mode (`docs/ROADMAP-POSTGRESQL.md`,
-//! decision 3): the container `prisme-probe-pgbouncer-1.26.1` in front of
-//! the server 18.7, with `max_prepared_statements = 0`, then set to 200 by
-//! its console. What a session of Prisme keeps or loses there: the server
-//! process of each statement, the settings and the temporary tables of a
-//! session, `prepare` of `tokio-postgres` (named statements) against the
-//! unnamed statements of the prototype, the transaction state, the notices,
-//! the cancellation.
+//! Measures through PgBouncer in transaction mode
+//! (`docs/roadmaps/POSTGRESQL.md`, decision 3): the container
+//! `prisme-probe-pgbouncer-1.26.1` in front of the server 18.7, with
+//! `max_prepared_statements = 0`, then set to 200 by its console. What a
+//! session of Prisme keeps or loses there: the server process of each
+//! statement, the settings and the temporary tables of a session, `prepare` of
+//! `tokio-postgres` (named statements) against the unnamed statements of the
+//! prototype, the transaction state, the notices, the cancellation.
 
 use std::time::{Duration, Instant};
 

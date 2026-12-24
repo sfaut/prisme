@@ -1,5 +1,5 @@
 //! Catalog of a ClickHouse server, from its database `system`
-//! (`docs/ROADMAP-CLICKHOUSE.md`, decision 13): its databases, their tables,
+//! (`docs/roadmaps/CLICKHOUSE.md`, decision 13): its databases, their tables,
 //! views, materialized views and dictionaries, and, on the server itself,
 //! the functions of the users and the accounts.
 //!

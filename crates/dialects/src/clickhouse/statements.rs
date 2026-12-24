@@ -1,6 +1,6 @@
 //! Statements of ClickHouse, read by Prisme: the action of each one, its
-//! object, and the names Prisme needs (`docs/SQL-COMPARISON.md`, section 9;
-//! `tests/fixtures/clickhouse/commands.sql`).
+//! object, and the names Prisme needs (`docs/reference/SQL-COMPARISON.md`,
+//! section 9; `tests/fixtures/clickhouse/commands.sql`).
 //!
 //! The first words of a statement tell what it does; what follows them
 //! (definitions, options, expressions) is skipped, brackets balanced. No

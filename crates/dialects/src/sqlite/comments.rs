@@ -1,8 +1,8 @@
 //! Comments of the objects of a SQLite database, read in the text of their
 //! `CREATE` statement: SQLite has no `COMMENT` clause, and keeps that text in
 //! `sqlite_schema.sql`, its comments included, from `CREATE` to the end of
-//! the statement (`docs/SQL-COMPARISON.md`, section 3.18). Prisme reads
-//! the comments placed where the object and its columns are named, as DB
+//! the statement (`docs/reference/SQL-COMPARISON.md`, section 3.18). Prisme
+//! reads the comments placed where the object and its columns are named, as DB
 //! Browser for SQLite does for the columns:
 //!
 //! - an object (table, view, index, trigger) takes the comments written right

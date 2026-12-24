@@ -1,7 +1,7 @@
 //! Groups of a table: the finest ones, found through a hash table, the tree
 //! of each axis, then the groups of the subtotals and of the totals, each
 //! set built from a finer one (the method of the benchmark of the engine,
-//! `docs/PERFORMANCES.md`, chapter 9).
+//! `docs/reference/PERFORMANCES.md`, chapter 9).
 //!
 //! The finest groups keep their index (`Finest`): the rows that arrive later
 //! join the groups already found, which keep their numbers, or make new ones

@@ -22,7 +22,7 @@ import UpdatePopover from './UpdatePopover.vue'
 
 /**
  * Gap with the pill, in pixels (`--popup-offset` of the theme): Reka UI's `side-offset` only takes
- * pixels (`docs/DEVELOPER.md`, section "Lengths in pixels").
+ * pixels (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
  */
 const OFFSET = cssPixels('--popup-offset', 4)
 

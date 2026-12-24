@@ -128,7 +128,7 @@ const UTF8_PIECE = Math.floor(UTF8_BUFFER.length / 3)
  * into a buffer of a fixed size. Over a reception of 1 million rows, a loop
  * over the characters in JavaScript took 1.7 s of the main thread, the
  * encoder 0.7 s, and the scripts of the page run 0.35 to 0.70 s less
- * (`docs/PERFORMANCES.md`, chapter 12).
+ * (`docs/reference/PERFORMANCES.md`, chapter 12).
  *
  * @param text Text of the message.
  */

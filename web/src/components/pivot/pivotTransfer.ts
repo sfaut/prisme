@@ -2,7 +2,7 @@
  * Copy of a block of rows of a result into the memory of the engine of the Pivoteur
  * (`crates/web-engine`, `append`): the cells of one column, encoded in UTF-8 end to end, with the
  * offset of each cell and its validity. The layout of `bench/pivot/js/transfer.mjs`, whose copy of
- * a million rows takes 0.63 s (`docs/PERFORMANCES.md`, chapter 9).
+ * a million rows takes 0.63 s (`docs/reference/PERFORMANCES.md`, chapter 9).
  *
  * The cells of the block are joined and encoded in one call. Their offsets, counted in UTF-16
  * units, are those in bytes as long as the block is ASCII; otherwise they are counted again, cell

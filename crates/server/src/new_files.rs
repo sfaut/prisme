@@ -1,8 +1,8 @@
 //! Files created when a connection is saved: the empty databases its user
 //! asked for (`NewFileDatabase::create`), each at a location that must not
-//! exist yet (`docs/ROADMAP-SQLITE.md`, decision 5), written by the driver of
-//! its engine (`docs/ROADMAP-DUCKDB.md`, decision 11). They are created before the
-//! connection is written, and removed again if it cannot be: a session then
+//! exist yet (`docs/roadmaps/SQLITE.md`, decision 5), written by the driver of
+//! its engine (`docs/roadmaps/DUCKDB.md`, decision 11). They are created before
+//! the connection is written, and removed again if it cannot be: a session then
 //! only opens files that exist.
 
 use std::path::PathBuf;

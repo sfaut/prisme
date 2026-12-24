@@ -7,7 +7,7 @@
  * fold its JSON and XML nodes.
  *
  * Workaround: `basicSetup` takes no options; this copy follows it when it
- * changes (`docs/DEVELOPER.md`, section "Workarounds").
+ * changes (`docs/guides/DEVELOPER.md`, section "Workarounds").
  */
 import {
   autocompletion,

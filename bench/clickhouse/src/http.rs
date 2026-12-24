@@ -1,4 +1,4 @@
-//! Prototype of the way (a) of `docs/ROADMAP-CLICKHOUSE.md`, decision 3: a
+//! Prototype of the way (a) of `docs/roadmaps/CLICKHOUSE.md`, decision 3: a
 //! client of the HTTP interface over `reqwest`. The statement goes in the
 //! body, the settings in the parameters of the URL, the account in headers.
 

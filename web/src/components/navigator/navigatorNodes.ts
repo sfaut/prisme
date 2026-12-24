@@ -759,12 +759,12 @@ type Folder =
  * Folder of a namespace that receives each kind of object: a new kind of an
  * engine gets its folder here, which the compiler asks for; `null` for a
  * kind the navigator does not show in a namespace. The kinds of PostgreSQL
- * share the folder of their family (`docs/ROADMAP-POSTGRESQL.md`, decision
+ * share the folder of their family (`docs/roadmaps/POSTGRESQL.md`, decision
  * 50): partitioned and foreign tables with the tables, materialized views
  * with the views, aggregate and window functions with the functions. The
  * objects of the server and of a database have their folders after the
  * children of their level (`levelFolders`); the other kinds of a schema
- * wait for a later version (`docs/QUESTIONS.md`, section 3).
+ * wait for a later version (`docs/ideas/QUESTIONS.md`, section 3).
  */
 const FOLDER_OF: Record<ObjectKind, Folder | null> = {
   table: 'tables',

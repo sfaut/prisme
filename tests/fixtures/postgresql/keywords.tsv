@@ -1,6 +1,6 @@
 # Keywords of PostgreSQL, as pg_get_keywords() lists them on PostgreSQL
 # 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0, read on 2026-12-15
-# (docs/SQL-COMPARISON.md, section 8): the word, its category (R reserved,
+# (docs/reference/SQL-COMPARISON.md, section 8): the word, its category (R reserved,
 # U unreserved, C column name, T type or function name), the first of these
 # versions that lists it, and the first that no longer does (empty: none).
 # crates/dialects/src/keywords.rs checks keywords/postgresql.yaml against it.

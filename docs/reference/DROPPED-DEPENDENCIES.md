@@ -6,8 +6,8 @@ dependency, or per group dropped together, the most recent first. A dependency t
 manifests (`web/package.json`, a `Cargo.toml` of the workspace) gets its entry in the same change;
 a dependency only removed from one crate while another one keeps it does not.
 
-Related records: the dependencies still used are in `docs/DEPENDENCIES.md`; the options set aside before any installation are in `docs/QUESTIONS.md`, section 3
-"Ideas dropped or postponed"; the dependencies kept at an older version, in `docs/DEVELOPER.md`,
+Related records: the dependencies still used are in `docs/reference/DEPENDENCIES.md`; the options set aside before any installation are in `docs/ideas/QUESTIONS.md`, section 3
+"Ideas dropped or postponed"; the dependencies kept at an older version, in `docs/guides/DEVELOPER.md`,
 section "Held-back dependencies"; the workarounds of the dependencies still used, in the section
 "Workarounds" of the same guide.
 
@@ -45,13 +45,13 @@ An entry gives, as far as they apply:
   the engine and the version of its library; dropped the same day, before any session of DuckDB
   went through it.
 - **Why it left**: the connector reads its results as the data chunks of DuckDB, every type as
-  DuckDB holds it (`docs/ROADMAP-DUCKDB.md`, decision 16), runs a statement step by step, and tells
+  DuckDB holds it (`docs/roadmaps/DUCKDB.md`, decision 16), runs a statement step by step, and tells
   an error by its type; the public interface of the crate reaches none of them:
     - the handles of the C interface (the connection, the prepared statement) are private fields:
       reading the data chunks meant opening the databases through the C interface beside the crate;
     - its results come as rows (`Row`, whose conversion of several types panics) or as batches of
       Arrow, which lose `UHUGEINT` (`-1`), the offset of `TIMETZ`, and cannot read `VARIANT`
-      (`docs/SQL-COMPARISON.md`, section 7);
+      (`docs/reference/SQL-COMPARISON.md`, section 7);
     - a statement runs by one blocking call (`duckdb_execute_prepared_streaming`), never step by
       step, and its type of result (rows, rows changed, nothing) is not told: a write given up
       before its end is aborted in 2.0, its transaction with it, so the connector must tell a write
@@ -68,7 +68,7 @@ An entry gives, as far as they apply:
   text DuckDB writes for a value, statements run step by step and interrupted at any step, `drain`,
   the types of statement and of result, the errors typed by their code, the instances built with
   their options, and no Arrow in the build. Measured before the switch (`bench/duckdb`, argument
-  `neo`, `docs/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`").
+  `neo`, `docs/reference/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`").
 - **What is lost**: the maturity of the crate (published since 2021, widely used) against a crate
   in beta (0.x since 2026-10-22, written for the most part by one author, little used yet), whose
   interface may change from one version to the next: its version is pinned and reviewed with each
@@ -97,7 +97,7 @@ An entry gives, as far as they apply:
   allocates arrays of the size of the list. A reception adds a batch every 100 ms: its total cost
   grows with the square of the rows. At 1 million rows, 7.6 s of the 32.3 s of main thread of the
   reception (24 %); at 200,000 rows, 0.40 s: 5 times more rows, 19 times more time
-  (`docs/PERFORMANCES.md`, chapter 12). Same code in 3.19.9.
+  (`docs/reference/PERFORMANCES.md`, chapter 12). Same code in 3.19.9.
 - **Replaced by**: the windowing of the grid (`drawnRange` in `web/src/components/result/resultGrid.ts`).
   Its rows have a fixed height: the first row drawn is the scroll position divided by the height of
   a row, the last one adds the height of the visible area, with 20 rows of margin on each side. A
@@ -178,5 +178,5 @@ An entry gives, as far as they apply:
 - **Replaced by**: Nuxt UI.
 - **Lessons**: its layout component, `NLayout`, takes the height of its content by default, not that
   of the window: the result grid was left without a bound on its height and drew all its rows
-  (`docs/PERFORMANCES.md`, chapter 1). The defaults of a layout component are checked with a large
+  (`docs/reference/PERFORMANCES.md`, chapter 1). The defaults of a layout component are checked with a large
   result, in a real browser.

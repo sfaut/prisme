@@ -4,8 +4,8 @@
 -- 2026-12-15, as an account without privileges, which reports a syntax error
 -- (1064) before any refusal of privilege: none raised one on both versions;
 -- 10.6.3 refused the forms of later versions, 13.0.2 the old forms that it
--- removed (`docs/SQL-COMPARISON.md`, section 3.23). Prisme parses every one
--- (`crates/dialects/src/mysql.rs`) and classifies it
+-- removed (`docs/reference/SQL-COMPARISON.md`, section 3.23). Prisme parses
+-- every one (`crates/dialects/src/mysql.rs`) and classifies it
 -- (`crates/dialects/src/mysql/classify.rs`).
 ALTER USER u IDENTIFIED BY 'x'
 ALTER USER IF EXISTS 'u'@'%' IDENTIFIED VIA ed25519 USING PASSWORD('x') OR unix_socket

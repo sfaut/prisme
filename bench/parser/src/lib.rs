@@ -1,7 +1,7 @@
 //! Benchmark of `sqlparser` compiled to WebAssembly: the parser that the
 //! Worker of the Pivoteur runs on the expressions of its virtual columns and
-//! measures (`docs/PERFORMANCES.md`, chapter 13). The module parses one
-//! expression at a time with the generic dialect of `sqlparser`, the one
+//! measures (`docs/reference/PERFORMANCES.md`, chapter 13). The module parses
+//! one expression at a time with the generic dialect of `sqlparser`, the one
 //! nearest to ANSI SQL, where the dialect of the Pivoteur starts.
 //!
 //! The functions are exported without `wasm-bindgen`: JavaScript reserves

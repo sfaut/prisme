@@ -1,4 +1,4 @@
-// Inventory of the texts written in the interface (bench/i18n, docs/ROADMAP-I18N.md, step 0):
+// Inventory of the texts written in the interface (bench/i18n, docs/roadmaps/I18N.md, step 0):
 // template text nodes, text attributes,
 // and string literals of the scripts that look like prose. Usage: node bench/i18n/inventory.cjs web
 const path = require('path')

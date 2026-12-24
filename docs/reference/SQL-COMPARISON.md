@@ -1,6 +1,6 @@
 # Comparison of the SQL engines
 
-Reference of the behaviours that vary from one SQL engine to another: the SQL standard, MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse. The dialect of the Pivoteur (ANSI SQL first, the rest borrowed from the other engines, `docs/ROADMAP-PIVOTER.md`) decides its rules from it, and the translation between dialects finds its differences in it.
+Reference of the behaviours that vary from one SQL engine to another: the SQL standard, MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse. The dialect of the Pivoteur (ANSI SQL first, the rest borrowed from the other engines, `docs/roadmaps/PIVOTER.md`) decides its rules from it, and the translation between dialects finds its differences in it.
 
 Each value is measured on the engine (`node bench/sql/run.mjs`, section 2) or quoted from a source given with its link (section 5): nothing is written from memory. The file is a reference kept up to date: a new case, a new version of an engine or a new source updates its entry, with the date of the measure.
 
@@ -281,7 +281,7 @@ The standard `LISTAGG` aggregates a text, takes a literal separator and `WITHIN 
 
 The standard rounds only in `CAST` and assignments, rounding or truncating as the implementation chooses (SQL-92 4.6, 6.10). In floating point, `ROUND(1.005, 2)` gives 1 to two decimals wherever it runs (PostgreSQL has no `ROUND` with digits for a `DOUBLE PRECISION`), as the double nearest 1.005 lies below it; the three versions of MySQL write the same value differently.
 
-Text of a `DOUBLE` as the server sends it (text protocol), measured on 2026-11-22 on MySQL 8.0.11 and 26.10.0 and MariaDB 10.6.3 and 13.0.2, the same on the four: `1e20` gives `1e20`, `1.5e300` gives `1.5e300`, `123456789012345678e0` gives `1.2345678901234568e17`, `1e-7` gives `0.0000001`, `100e0` gives `100`, `PI()` gives `3.141592653589793`. SQLite writes its real numbers otherwise (`1.0e+20`, `100.0`, section 6). Prisme shows every number in plain decimal, without scientific notation (`docs/ROADMAP-SQLITE.md`, decision 14).
+Text of a `DOUBLE` as the server sends it (text protocol), measured on 2026-11-22 on MySQL 8.0.11 and 26.10.0 and MariaDB 10.6.3 and 13.0.2, the same on the four: `1e20` gives `1e20`, `1.5e300` gives `1.5e300`, `123456789012345678e0` gives `1.2345678901234568e17`, `1e-7` gives `0.0000001`, `100e0` gives `100`, `PI()` gives `3.141592653589793`. SQLite writes its real numbers otherwise (`1.0e+20`, `100.0`, section 6). Prisme shows every number in plain decimal, without scientific notation (`docs/roadmaps/SQLITE.md`, decision 14).
 
 ### 3.11 Dates
 
@@ -417,7 +417,7 @@ MySQL knows a closed list of options: any other name is a syntax error. MariaDB 
 
 ### 3.18 Comments of the objects
 
-Where each engine keeps the comment of an object, read by the navigator (`docs/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/src/mysql/tests.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
+Where each engine keeps the comment of an object, read by the navigator (`docs/guides/DEVELOPER.md`, section "Comments of the objects"). Measured on 2026-11-24: MySQL and MariaDB with their clients on the six servers of `compose.yaml`, and by the test `reads_the_catalog_schema_by_schema` of `crates/connectors/src/mysql/tests.rs`; SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by the test `reads_the_comments_of_the_create_statements` of `crates/connectors/src/sqlite/catalog.rs`. Sources: [MySQL `INFORMATION_SCHEMA` tables](https://dev.mysql.com/doc/refman/8.4/en/information-schema-introduction.html), [MariaDB `CREATE DATABASE`, `COMMENT`](https://mariadb.com/kb/en/create-database/#comment), [SQLite `sqlite_schema`](https://www.sqlite.org/schematab.html).
 
 | Object | MySQL 8.0.11, 9.7.4, 26.10.0 | MariaDB 10.6.3, 12.3.3, 13.0.2 | SQLite 3.54.1 |
 |---|---|---|---|
@@ -468,7 +468,7 @@ PostgreSQL, measured on 2026-12-17 by `bench/sql/progress-postgresql.mjs` on 12.
 
 ### 3.20 Summary of a table
 
-What the statistics of a summary of a table need on each engine (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 over the values 1, 2, 4, 8 and NULL (`summary.*`). MySQL and MariaDB measured as the six servers of `compose.yaml` answered, the same on the three versions of each; the window form (`... OVER ()`) for MariaDB, which has `PERCENTILE_CONT`, `PERCENTILE_DISC` and `MEDIAN` as window functions only. SQLite is that of Node (3.53.4), whose library has the percentile functions; the SQLite that Prisme ships has none of them (section 6).
+What the statistics of a summary of a table need on each engine (`docs/ideas/SUMMARY.md`), measured on 2026-12-05 over the values 1, 2, 4, 8 and NULL (`summary.*`). MySQL and MariaDB measured as the six servers of `compose.yaml` answered, the same on the three versions of each; the window form (`... OVER ()`) for MariaDB, which has `PERCENTILE_CONT`, `PERCENTILE_DISC` and `MEDIAN` as window functions only. SQLite is that of Node (3.53.4), whose library has the percentile functions; the SQLite that Prisme ships has none of them (section 6).
 
 | Case | Expression | Standard | MySQL | MariaDB | PostgreSQL | SQLite | DuckDB | ClickHouse |
 |---|---|---|---|---|---|---|---|---|
@@ -588,7 +588,7 @@ ClickHouse, current documentation, read on 2026-11-01, for what its column says 
 
 ## 6. SQLite embedded in Prisme
 
-Behaviours of the SQLite library that the SQLite connector relies on (`docs/ROADMAP-SQLITE.md`): those of the engine Prisme ships, measured through `rusqlite` as the connector will call it, rather than SQL compared between engines. Measured on 2026-11-22 with SQLite 3.54.1 (`rusqlite` 0.41.1, `bundled`), on Windows 11, by `bench/sqlite/` (`docs/DEVELOPER.md`, section "SQLite embedded in Prisme"). Measured again on 2026-11-24 with `rusqlite` 0.43.0 (`libsqlite3-sys` 0.40.0, the same SQLite 3.54.1): the same results, but for the `prepare` of a comment alone (below).
+Behaviours of the SQLite library that the SQLite connector relies on (`docs/roadmaps/SQLITE.md`): those of the engine Prisme ships, measured through `rusqlite` as the connector will call it, rather than SQL compared between engines. Measured on 2026-11-22 with SQLite 3.54.1 (`rusqlite` 0.41.1, `bundled`), on Windows 11, by `bench/sqlite/` (`docs/guides/DEVELOPER.md`, section "SQLite embedded in Prisme"). Measured again on 2026-11-24 with `rusqlite` 0.43.0 (`libsqlite3-sys` 0.40.0, the same SQLite 3.54.1): the same results, but for the `prepare` of a comment alone (below).
 
 Read-only and attachments:
 
@@ -744,7 +744,7 @@ The update hook (`sqlite3_update_hook`, feature `hooks` of `rusqlite`), called f
 | Upsert, then `INSERT OR REPLACE`, into the `WITHOUT ROWID` table | 1 each | none |
 | `DELETE FROM log`, without `WHERE` | 1 | none |
 
-The hook tells the rows inserted from the rows updated of an upsert, but it reports nothing for a `WITHOUT ROWID` table nor for a `DELETE` without `WHERE` (truncate optimization), nothing of the rows a replacement deletes, and it mixes the rows of the triggers with those of the statement: its counts would be false without telling it, so the connector does not use it. The pre-update hook (`sqlite3_preupdate_hook`), which would give the depth of a trigger and the old and new values, needs a SQLite built with `SQLITE_ENABLE_PREUPDATE_HOOK`: the feature `preupdate_hook` of `rusqlite` 0.41.1 then generates its bindings with `bindgen`, whose build stops without libclang ("Unable to find libclang"); it is not measured. Cost of the update hook: `docs/PERFORMANCES.md`, chapter 18.
+The hook tells the rows inserted from the rows updated of an upsert, but it reports nothing for a `WITHOUT ROWID` table nor for a `DELETE` without `WHERE` (truncate optimization), nothing of the rows a replacement deletes, and it mixes the rows of the triggers with those of the statement: its counts would be false without telling it, so the connector does not use it. The pre-update hook (`sqlite3_preupdate_hook`), which would give the depth of a trigger and the old and new values, needs a SQLite built with `SQLITE_ENABLE_PREUPDATE_HOOK`: the feature `preupdate_hook` of `rusqlite` 0.41.1 then generates its bindings with `bindgen`, whose build stops without libclang ("Unable to find libclang"); it is not measured. Cost of the update hook: `docs/reference/PERFORMANCES.md`, chapter 18.
 
 A session stays on `main`: SQLite has no statement that changes the current database. A name without a schema is searched in `temp`, then `main`, then the attached databases in the order of their attachment, and an object created without a schema goes into `main` (`temp` for a temporary one) ([ATTACH DATABASE](https://sqlite.org/lang_attach.html)). The connector refuses `switch_namespace` (`Capabilities::switch_namespace` false), and the navigator shows no **Utiliser cette base** on the schemas of SQLite.
 
@@ -791,9 +791,9 @@ Operations on an index, which the navigator writes (`web/src/components/navigato
 | `ALTER INDEX other.u RENAME TO v` | error: syntax, near `INDEX` |
 
 `pragma_index_list` gives the index of a constraint under the name `sqlite_autoindex_<table>_<n>`, with its origin (`u` for `UNIQUE`, `pk` for a primary key that is not an `INTEGER PRIMARY KEY`), and the others with the origin `c` and `partial` 1 for a partial index. SQLite reserves the names that start with `sqlite_`: an index of that name is always one of a constraint. Its `ALTER TABLE` neither adds nor drops a key ([ALTER TABLE](https://sqlite.org/lang_altertable.html)), and an index is neither renamed nor hidden.
-Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`), measured on 2026-12-05 with SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by `bench/sqlite/`, over 1, 2, 4, 8 and NULL: `COUNT(DISTINCT k)` gives `4`, `COUNT(*) - COUNT(k)` `1`, `AVG(k)` `3.75`; `STDDEV_SAMP`, `STDDEV`, `median`, `percentile`, `percentile_cont` and `percentile_disc` fail with "no such function". The SQLite of Node has the percentile functions and `median` (section 3.20); the library built by `rusqlite` has none of them.
+Functions of a summary of a table (`docs/ideas/SUMMARY.md`), measured on 2026-12-05 with SQLite 3.54.1 (`rusqlite` 0.43.0, `bundled`) by `bench/sqlite/`, over 1, 2, 4, 8 and NULL: `COUNT(DISTINCT k)` gives `4`, `COUNT(*) - COUNT(k)` `1`, `AVG(k)` `3.75`; `STDDEV_SAMP`, `STDDEV`, `median`, `percentile`, `percentile_cont` and `percentile_disc` fail with "no such function". The SQLite of Node has the percentile functions and `median` (section 3.20); the library built by `rusqlite` has none of them.
 
-CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/ROADMAP-SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
+CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://github.com/sqlite/sqlite/blob/master/ext/misc/csv.c), read on 2026-12-03 in its master branch, functions `csvtabNext` and `csvtabColumn`); the extension is not built into the library, Prisme has a module of its own (`docs/roadmaps/SQLITE.md`, decision 22) which reads the rows as it does by default (`flexible = yes`), and refuses a row of another width with `flexible = no`:
 
 - the width of the table is `columns = N`, or the count of values of the first line, whatever `schema` declares;
 - a row with fewer values than the width is read, each missing value an empty text (`''`), not `NULL`;
@@ -803,7 +803,7 @@ CSV files, read by the extension `csv` of SQLite ([`ext/misc/csv.c`](https://git
 
 ## 7. DuckDB embedded in Prisme
 
-Behaviours of the DuckDB library that the DuckDB connector will rely on (`docs/ROADMAP-DUCKDB.md`, step 0): those of the engine Prisme will ship, measured through the crate `duckdb` as the connector will call it. Measured on 2026-12-02 with DuckDB 2.0.1 (`duckdb` 1.20001.0, features `bundled`, `json`, `parquet`, `bundled-icu`), on Windows 11, by `bench/duckdb/` (`docs/DEVELOPER.md`, section "DuckDB embedded in Prisme"), and `sqlparser` 0.64.0 for its DuckDB dialect.
+Behaviours of the DuckDB library that the DuckDB connector will rely on (`docs/roadmaps/DUCKDB.md`, step 0): those of the engine Prisme will ship, measured through the crate `duckdb` as the connector will call it. Measured on 2026-12-02 with DuckDB 2.0.1 (`duckdb` 1.20001.0, features `bundled`, `json`, `parquet`, `bundled-icu`), on Windows 11, by `bench/duckdb/` (`docs/guides/DEVELOPER.md`, section "DuckDB embedded in Prisme"), and `sqlparser` 0.64.0 for its DuckDB dialect.
 
 Build: the first build of the crate (`release`, 22 threads) takes 27 minutes, nearly all of it the C++ of DuckDB (`libduckdb-sys`); the next builds reuse it. A `--target-dir` of 33 characters (`target/duckdb-measures`, under `C:\dev\projects\app-prisme`) builds without the error of the long paths of MSVC.
 
@@ -978,7 +978,7 @@ Extensions once the external access is off (`SET allowed_directories = ['<data>'
 - `duckdb_functions()` answers: the reading function of an extension (`read_xlsx`) is listed once the extension is loaded, before the restriction (Prisme, `crates/connectors/src/duckdb/folder_files.rs`, test `installs_and_loads_excel_before_the_restriction`).
 - `SELECT current_setting('extension_directory')`, `pragma_version()`, `pragma_platform()` answer.
 
-Nested values as text and as Parquet (measured on 2026-12-05, DuckDB 2.0.1 through `@duckdb/node-api`; for `docs/IDEAS-PARQUET.md`):
+Nested values as text and as Parquet (measured on 2026-12-05, DuckDB 2.0.1 through `@duckdb/node-api`; for `docs/ideas/PARQUET.md`):
 
 - `CAST(... AS VARCHAR)` of a nested value quotes a string only when it holds a special character, its quote escaped by a backslash: `['a', 'b,c', 'd''e', '[x]', 'NULL', NULL, '', ' sp ']` gives `[a, 'b,c', 'd\'e', '[x]', 'NULL', NULL, '', ' sp ']`; a backslash is doubled inside quotes (`'back\\slash'`), a tab or a line feed stays bare and raw. A structure gives `{'k': 'v,w', 'n': NULL}`, a map `{'a=b'='c, d', e=NULL}`, a list of dates `[2026-01-02, NULL]`.
 - A union gives the text of its member alone: `union_value(n := 3)::UNION(n INTEGER, s VARCHAR)` gives `3`, as the string `'3'` would.
@@ -1051,7 +1051,7 @@ The same probe gives `true` for lists of `DATE`, `TIME`, `TIMESTAMP WITH TIME ZO
 
 ### Through `duckdb-neo`
 
-The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/ROADMAP-DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
+The same library read through `duckdb-neo` 0.20001.0 (features `bundled-json`, `bundled-parquet`, `bundled-icu`), the crate of the connector (`docs/roadmaps/DUCKDB.md`, decision 38), which wraps the C interface v2 of DuckDB 2.0: `duckdb-measures neo`, measured on 2026-12-02 with DuckDB 2.0.1, on Windows 11.
 
 Text of the values, read from the data chunks of a result (`get_value_slow`, then `duckdb_v2_value_to_string`), against `CAST (... AS VARCHAR)`: the same text for every value of the list measured through Arrow above, `UHUGEINT`, `BIT`, `TIMETZ`, `BIGNUM`, `GEOMETRY`, `VARIANT` (`42`, `{'a': [1, 2]}`), the dates before the era (`0045-03-15 (BC)`), `infinity`, the nested lists, structs, maps and unions included, but one: `TIMESTAMPTZ '2026-12-02 13:45:30+00'` gives `2026-12-02 13:45:30+00` (in UTC), where `CAST` gives `2026-12-02 14:45:30+01`, in the time zone of the session (`SET TimeZone = 'Europe/Paris'`). Every column tells its logical type (`LogicalTypeID` and its text, `DECIMAL(38,9)`, `ENUM('sad', 'happy')`, `STRUCT(a INTEGER, b VARCHAR)`, `JSON` as a `VARCHAR` of alias `JSON`).
 
@@ -1113,7 +1113,7 @@ Progress of a running query (`QueryProgressTracker`, read from another thread ev
 
 ## 8. PostgreSQL through Prisme
 
-Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgresql-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
+Measured on 2026-12-13 by `bench/postgresql` (`tokio-postgres` 0.7.19, `docs/guides/DEVELOPER.md`, section "PostgreSQL through Prisme"), on the containers of the version research `prisme-probe-postgresql-<version>` of PostgreSQL 12.22, 13.23, 14.25, 15.20, 18.7 and 19.0 (images `postgres:<version>`), on the database `postgres`, without TLS. One value means the same value on the six versions.
 
 ### Settings of a new server
 
@@ -1215,14 +1215,14 @@ After `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`:
 
 ### Protocols
 
-`bench/postgresql protocols` compares, on the six servers, the way (a) of `docs/ROADMAP-POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgresql/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
+`bench/postgresql protocols` compares, on the six servers, the way (a) of `docs/roadmaps/POSTGRESQL.md`, decision 3 (`prepare` of `tokio-postgres`, then the simple protocol, then `SELECT now() <> statement_timestamp()` for the transaction state), with the way (c), a prototype of Prisme over `postgres-protocol` 0.6.13 (`bench/postgresql/src/protocol.rs`): `Parse`, `Bind` with every result as text, `Describe` of the portal, `Execute` and `Sync` sent at once, read up to `ReadyForQuery`.
 
 - **Text of the values**: the 50 expressions of "Text of the values, simple protocol" give the same text through both ways, on every version.
 - **Statements**: the way (c) runs `SHOW`, `EXPLAIN` (a column `QUERY PLAN`), `VACUUM`, `CREATE DATABASE` and `DROP DATABASE`, `LISTEN`, `DO`, and gives the tag of each (`SHOW`, `VACUUM`, `COPY 1`...); `RowDescription` gives the type OID, the table OID and the column number of each column. A text of two statements fails (42601 "cannot insert multiple commands into a prepared statement"); an empty text gives `EmptyQueryResponse`, without a tag. `COPY (SELECT 1) TO STDOUT` sends its data as `CopyData` (tag `COPY 1`), not as rows.
 - **Transaction state**: `ReadyForQuery` gives `I` after `SHOW`, `T` after `BEGIN`, `E` after `SELECT 1 / 0` and the next statement (25P02), `I` after `ROLLBACK`.
 - **`money`**: `scale(1::money::numeric)` gives `2`; the texts `$1,234.50`, `-$5.00`, `$0.00`, `$9.00`, `-$1,000.00`, `$0.01` (with `lc_monetary` `en_US.utf8` and `C` alike) read as `1234.50`, `-5.00`, `0.00`, `9.00`, `-1000.00`, `0.01` by keeping their digits, the last 2 after the point, negative with a `-` or parentheses (`protocol::money_decimal`).
 
-Times (`docs/PERFORMANCES.md`, section 20).
+Times (`docs/reference/PERFORMANCES.md`, section 20).
 
 ### Connections: TLS, authentication, cancellation
 
@@ -1412,7 +1412,7 @@ The CTE therefore casts every value; a result of another engine casts its floats
 
 ## 9. ClickHouse through Prisme
 
-Measured on 2026-12-22 by `bench/clickhouse` (`docs/DEVELOPER.md`, section "ClickHouse through Prisme"), on the containers of the version research `prisme-probe-clickhouse-<version>` of ClickHouse 25.3.14.14, 25.8.33.6, 26.3.83.10, 26.8.72.6 and 26.12.4.14 (images `clickhouse/clickhouse-server:<version>`), account `default`. One value means the same value on the five versions.
+Measured on 2026-12-22 by `bench/clickhouse` (`docs/guides/DEVELOPER.md`, section "ClickHouse through Prisme"), on the containers of the version research `prisme-probe-clickhouse-<version>` of ClickHouse 25.3.14.14, 25.8.33.6, 26.3.83.10, 26.8.72.6 and 26.12.4.14 (images `clickhouse/clickhouse-server:<version>`), account `default`. One value means the same value on the five versions.
 
 ### Text of the values
 
@@ -1547,7 +1547,7 @@ The other sources of the count:
 
 ### Protocols
 
-Statement of 1 million rows of 5 columns, and its times: `docs/PERFORMANCES.md`, section 22. The native protocol cancels in about 100 ms on its own connection, and sends its errors as packets. It names a type differently from one version to another: `DateTime` on 26.3, `DateTime('UTC')` on 26.12 for the same expression, which stopped the prototype.
+Statement of 1 million rows of 5 columns, and its times: `docs/reference/PERFORMANCES.md`, section 22. The native protocol cancels in about 100 ms on its own connection, and sends its errors as packets. It names a type differently from one version to another: `DateTime` on 26.3, `DateTime('UTC')` on 26.12 for the same expression, which stopped the prototype.
 
 ### Connections: TLS and accounts
 

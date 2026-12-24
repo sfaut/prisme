@@ -18,19 +18,19 @@ Decided on 2026-12-20.
 8. **Breaking changes**: the list of the releases is read in one call; the popover shows a block "Breaking changes" built from the lines `Breaking:` of the intermediate versions not installed, if any. The user can always refuse ("Later", "Ignore this version").
 9. **Markdown**: no library exists in the project. The crate `markdown` (markdown-rs, CommonMark, raw HTML and `javascript:` links refused by default) renders on the server the body of a release and the embedded changelog; the interface receives HTML. A single `v-html`, isolated in the component `ReleaseNotes.vue`; the options by default are checked in the documentation of the crate when it is added.
 10. **Several tabs**: during the installation the other tabs show that Prisme restarts, then reconnect by themselves. The new executable restarts with the same arguments.
-11. **Offline installation** from an executable already downloaded: set aside (`docs/QUESTIONS.md`).
+11. **Offline installation** from an executable already downloaded: set aside (`docs/ideas/QUESTIONS.md`).
 
 ## Steps
 
 ### 1. Documents
 
 - ✅ This file, listed in `CLAUDE.md`.
-- ✅ Entry in `docs/QUESTIONS.md`: installation from an executable already downloaded.
+- ✅ Entry in `docs/ideas/QUESTIONS.md`: installation from an executable already downloaded.
 
 ### 2. Releases and versions (server)
 
 - ✅ Module `updater`: reads the releases of GitHub, compares the versions (semver), chooses the asset of the platform.
-- ✅ Crate `markdown`: rendering of the notes, tests (a `<script>` and a `javascript:` link come out inert), entry in `docs/DEPENDENCIES.md`.
+- ✅ Crate `markdown`: rendering of the notes, tests (a `<script>` and a `javascript:` link come out inert), entry in `docs/reference/DEPENDENCIES.md`.
 - ✅ Settings in the internal database: check enabled, mode of installation, version ignored, last version whose notes were seen.
 - ✅ Check at the start then once a day while Prisme runs (again within the hour after a failure), never blocking, silent when offline; option `--no-update-check`.
 - ✅ Routes `GET /api/update` (available version, notes, size, breaking changes, date of the last check) and the settings.
@@ -59,7 +59,7 @@ Decided on 2026-12-20.
 
 ### 5. Close
 
-- ✅ `docs/DEVELOPER.md` and `README.md` up to date (`docs/CHANGELOG.md` gets its entry when the version is published); checks of the repository (`cargo fmt`, `cargo clippy` with and without `--all-targets`, `cargo test`, `npm run format`, `lint`, `type-check`, `test:unit`).
+- ✅ `docs/guides/DEVELOPER.md` and `README.md` up to date (`docs/CHANGELOG.md` gets its entry when the version is published); checks of the repository (`cargo fmt`, `cargo clippy` with and without `--all-targets`, `cargo test`, `npm run format`, `lint`, `type-check`, `test:unit`).
 
 ### 6. A release announced only once complete (next version)
 

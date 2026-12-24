@@ -2,7 +2,7 @@
 //! misreads, measured on MySQL 8.0.11 and 26.10.0 and on MariaDB 10.6.3 and
 //! 13.0.2 on a form or more of each command that `HELP` lists
 //! (`tests/fixtures/mysql/commands.sql`, `tests/fixtures/mariadb/commands.sql`,
-//! `docs/SQL-COMPARISON.md`, section 3.23).
+//! `docs/reference/SQL-COMPARISON.md`, section 3.23).
 //!
 //! Most are recognised by their first words, the rest skipped up to the end
 //! of the statement, parentheses balanced: what follows the words holds
@@ -36,7 +36,8 @@
 //! `RESET MASTER` for settings of the session, and so is `SET PASSWORD`,
 //! which it takes for a variable.
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::ast::ObjectName;
 use sqlparser::parser::{Parser, ParserError};

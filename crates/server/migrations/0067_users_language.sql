@@ -1,5 +1,5 @@
 -- Language of the interface, set in the preferences of the user
--- (src/settings.rs; docs/ROADMAP-I18N.md, decision 3).
+-- (src/settings.rs; docs/roadmaps/I18N.md, decision 3).
 
 -- Language of the interface: its code (fr, en, es, de, it, or the code of a
 -- language that a contributor added); empty string: the first language of the

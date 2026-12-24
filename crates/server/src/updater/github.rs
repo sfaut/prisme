@@ -1,6 +1,6 @@
 //! The releases of Prisme on GitHub: read through the public API, without a
 //! token (60 requests per hour and per address, far above one check a day;
-//! `docs/ROADMAP-UPDATE.md`, decision 1).
+//! `docs/roadmaps/UPDATE.md`, decision 1).
 //!
 //! A release carries the notes of its version and, from the job `release` of
 //! the CI, one executable per platform (`prisme-v0.20.0-windows-x86_64.exe`)

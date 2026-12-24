@@ -14,7 +14,7 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Rust benchmark, on one thread and on all cores
 - ✅ JavaScript benchmark under Node (V8)
 - ✅ Same checksums on both sides
-- ✅ One command reproduces it all, from the root of the repository: `node bench/pivot/run.mjs` (see `docs/DEVELOPER.md`, section "Benchmarks")
+- ✅ One command reproduces it all, from the root of the repository: `node bench/pivot/run.mjs` (see `docs/guides/DEVELOPER.md`, section "Benchmarks")
 - ✅ Runs on 10 million rows, both profiles, with memory
 - ✅ Results submitted to the maintainer
 - ✅ Rust compiled to WebAssembly (`wasm32-unknown-unknown`), run by V8 in the page: no transfer of the pivot, one copy of the cells into the memory of WebAssembly
@@ -27,13 +27,13 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 
 ## 3. Corrections of the specification
 
-- ✅ Single store of the results (`docs/QUESTIONS.md`, section 2): the lot 1 builds it in the Worker, fed by a copy of the rows, as the future single store
+- ✅ Single store of the results (`docs/ideas/QUESTIONS.md`, section 2): the lot 1 builds it in the Worker, fed by a copy of the rows, as the future single store
 - ✅ Expression language: the dialect of the Pivoteur, ANSI SQL first, the rest borrowed from MySQL, MariaDB, PostgreSQL, DuckDB, ClickHouse or another engine, with functions of its own; parsed by `sqlparser` with a dialect of Prisme; conversions (`CONCAT`, date literals), invalid data
-- ✅ Behaviours of the engines measured on their servers or sourced, in a reference kept up to date: `docs/SQL-COMPARISON.md` (`node bench/sql/run.mjs`)
+- ✅ Behaviours of the engines measured on their servers or sourced, in a reference kept up to date: `docs/reference/SQL-COMPARISON.md` (`node bench/sql/run.mjs`)
 - ✅ New section on the cases that diverge from one database to another (D1 to D31), each with a recommendation to decide
 - ✅ Catalog: ANSI functions, then the others with their origin; `CAST(x AS DATE)`, `CAST(x AS TIMESTAMP)`
 - ✅ Conformance: reference file, binary collations without padding on the servers, functions absent from MySQL or MariaDB
-- ✅ `sqlparser` compiled to WebAssembly measured: size of the module, time of a parse (`node bench/parser/run.mjs`, `docs/PERFORMANCES.md`, chapter 13)
+- ✅ `sqlparser` compiled to WebAssembly measured: size of the module, time of a parse (`node bench/parser/run.mjs`, `docs/reference/PERFORMANCES.md`, chapter 13)
 - ✅ A1 with the benchmark, and the heading of the points to decide
 - ✅ Mockup of the panel in three columns, search in the field list (F-10)
 - ✅ Minor fixes: "clefs" (C-03), N-03, TypeScript block in English, checks and expected outputs of the acceptance, N-14, sources
@@ -61,11 +61,11 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Checks of these measures: `cargo test`, tests of the interface, screen in light and dark modes
 - ✅ The editor, the results, the Pivoteur and the console can all be folded at once; folding a panel leaves the others as they are
 - ✅ The configuration is saved with its tab: it survives a page reload and a refresh; a new run gives each new tab that of the tab of the same text, else of the same rank; an element follows its column by name, the element of a lost column leaves, `COUNT(*)` stays
-- ✅ A column of a primary key dropped into the measures gives `COUNT(*)`, a column of a foreign key `COUNT(col)`: the metadata of the result name the column of a table it reads (`docs/SQL-COMPARISON.md`, section 3.15), and the catalog tells its foreign keys
+- ✅ A column of a primary key dropped into the measures gives `COUNT(*)`, a column of a foreign key `COUNT(col)`: the metadata of the result name the column of a table it reads (`docs/reference/SQL-COMPARISON.md`, section 3.15), and the catalog tells its foreign keys
 - ✅ A dragged element frames in blue every zone it passes over; released outside the zones, it leaves its zone, in place of the entries "Retirer", "Monter" and "Descendre" of its menu; the aggregates of a measure read counts, sums, averages, extremes
 - ✅ The menu of a level of a `date` or `datetime` column sets its precision: ISO year (`2026`), quarter (`2026-T2`), month (`2026-01`), ISO week (`2026-S53`), date (`2026-01-15`). The engine groups the dates, in the order of time; a date without a day in the calendar keeps its fields, and gives NULL for the ISO year and week; a cell without a date stops the computation. A column that holds no dates any more gives its values as they are
 - ✅ Checks of the precision: `cargo test`, tests of the interface, screen in light and dark modes, on a `datetime`, a `date` and a `time` column; the message of a cell without a date is not reachable yet, the connectors of MySQL and MariaDB always writing a date
-- ✅ First slice documented: `README.md`, `docs/DEVELOPER.md` (section "Pivoteur") and the specification (requirements, section "Lots", acceptance)
+- ✅ First slice documented: `README.md`, `docs/guides/DEVELOPER.md` (section "Pivoteur") and the specification (requirements, section "Lots", acceptance)
 - ✅ The forbidden cursor no longer blinks over the zones while a field is dragged: `dragenter` is accepted as `dragover` is, and the room between two zones belongs to the upper one
 
 ### Sort of the table
@@ -100,44 +100,44 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 ### Next slices and lots
 
 - ✅ A date outside of the calendar stops the computation under a precision (A7, D25, D26) when a row taken into account holds it: the table empties, and the message gives the value and the number of its row, as for every error of calculation
-- ✅ Filters of lot 1 on the columns of the result (F-19, F-20, F-21, F-44): a source column by the list of its values with a search, a measure at a level chosen in the filter's menu (by default the deepest of the rows). Totals count the groups that remain, unlike `WITH ROLLUP … HAVING` (`agg.having_rollup_total`, `docs/SQL-COMPARISON.md`, section 3.6)
+- ✅ Filters of lot 1 on the columns of the result (F-19, F-20, F-21, F-44): a source column by the list of its values with a search, a measure at a level chosen in the filter's menu (by default the deepest of the rows). Totals count the groups that remain, unlike `WITH ROLLUP … HAVING` (`agg.having_rollup_total`, `docs/reference/SQL-COMPARISON.md`, section 3.6)
 - ✅ A column can be placed several times in a zone and on both axes; a column of the list always adds an element, an element dragged moves (F-19)
 - ✅ One panel beside the element sets a filter, at its drop and from its ⋮, with its name at its foot (F-21, F-44): the menu and the inline value of a filter leave, with the nine aggregates, their refusal and the levels kept
-- ✅ Twelve conditions on a column (`IN`, `NOT IN`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `NOT BETWEEN`, `IS NULL`, `IS NOT NULL`), the same without the lists on a measure; numbers and dates start on `BETWEEN`, the other columns on the list. Measured: `null.not_in_*`, `null.between_*`, `null.not_between_*`, `agg.group_by_repeated` (`docs/SQL-COMPARISON.md`, sections 3.5 and 3.6)
+- ✅ Twelve conditions on a column (`IN`, `NOT IN`, `=`, `<>`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `NOT BETWEEN`, `IS NULL`, `IS NOT NULL`), the same without the lists on a measure; numbers and dates start on `BETWEEN`, the other columns on the list. Measured: `null.not_in_*`, `null.between_*`, `null.not_between_*`, `agg.group_by_repeated` (`docs/reference/SQL-COMPARISON.md`, sections 3.5 and 3.6)
 - ✅ Precision of a column of dates in a filter: the list reads the periods, a level dragged there keeps its precision, a comparison keeps whole periods
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes, reload
 - ✅ "Retirer" comes back to the menu of the elements of each zone, beside the release outside the zones; a filter gets the same menu, whose first entry, "Réglages…", opens its settings
 - ✅ Precision of the dates of a measure: `COUNT(DISTINCT col)`, `MIN(col)` and `MAX(col)` of a `date` or `datetime` column take a precision in their menu, as a level does; `COUNT(DISTINCT vendue_le (Mois))` counts the months, `MIN(vendue_le (Mois))` gives `2026-01`. A date outside of the calendar stops such a measure when a row taken into account holds it; the other aggregates take none, and a change to one of them drops it
 - ✅ A filter on such a measure keeps its precision and compares periods (`MAX(vendue_le (Mois)) >= '2026-03'`); a measure dragged into the filters, and a filter dragged into the measures or onto an axis, keep it
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes and at a real 150%
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: requirement F-46, after F-43, its lots and its acceptance
 - ✅ Precisions of the time of a `datetime` column, after "Date", for the levels, the filters and the measures: "Horodatage (hh)" (`2026-01-15 10:00:00`), "Horodatage (hh:mm)", "Horodatage (hh:mm:ss)", "Horodatage (hh:mm:ss.ms)" (as a `TIMESTAMP(3)`) and "Horodatage (hh:mm:ss.µs)" (as a `TIMESTAMP(6)`); the time is truncated to the unit, as `DATE_TRUNC` does, and a filter compares instants of that form (`TIMESTAMP'2026-01-15 10:00:00'`)
 - ✅ A date written without a time, such as `2026-01-15` in a `DATETIME` column of SQLite, falls at midnight at a precision of the time (`2026-01-15 00:00:00`); a time that is not one of the day (`25:00:00`) stops the computation
 - ✅ The name of an element gives only the unit of a precision of the time, by its SI symbol: `vue_le (Horodatage (h))`, `(min)`, `(s)`, `(ms)`, `(µs)`; the menus keep the whole form, "Horodatage (hh:mm:ss.µs)"
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes and at a real 150%
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification (F-43, table "Précision")
 - ✅ The default width of a column of values fits its longest text, among its values on every line the layout shows, out of sight included, and its header with its sort button, within the bounds of the estimate of the result grid; the columns of labels keep their width
-- ✅ The engine reads the lengths of the texts once per table and keeps them with it, so that a layout only combines them; measured: `bench/widths`, `docs/PERFORMANCES.md`, chapter 15
+- ✅ The engine reads the lengths of the texts once per table and keeps them with it, so that a layout only combines them; measured: `bench/widths`, `docs/reference/PERFORMANCES.md`, chapter 15
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes and at a real 150%
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification (F-45 and its acceptance)
 - ✅ The values of a `datetime` column as they are, as the result grid shows them, are named "Horodatage" and come right after "Date", before its precisions of the time; documented in `README.md` and in the specification (F-43, table "Précision")
-- ✅ `GROUP_CONCAT(col)`, brought forward from lot 3 (ticket #34): the text aggregate of the menu, in place of `LISTAGG`, which has no `LIMIT`; on any column, with the precision of its dates; its settings open beside it when it is chosen, and by "Réglages…": `DISTINCT`, keys of the order on any column of the result (`ASC`, `DESC`, `NULL` first in ascending order, as MariaDB), separator (`, ` by default), `LIMIT` and `OFFSET` (after a `LIMIT` only). `NULL` ignored, a group without a value gives `NULL`, a window beyond the values an empty text; a total joins its whole group. Measured: `agg.group_concat_*`, `agg.cut_bytes` (`docs/SQL-COMPARISON.md`, section 3.6)
+- ✅ `GROUP_CONCAT(col)`, brought forward from lot 3 (ticket #34): the text aggregate of the menu, in place of `LISTAGG`, which has no `LIMIT`; on any column, with the precision of its dates; its settings open beside it when it is chosen, and by "Réglages…": `DISTINCT`, keys of the order on any column of the result (`ASC`, `DESC`, `NULL` first in ascending order, as MariaDB), separator (`, ` by default), `LIMIT` and `OFFSET` (after a `LIMIT` only). `NULL` ignored, a group without a value gives `NULL`, a window beyond the values an empty text; a total joins its whole group. Measured: `agg.group_concat_*`, `agg.cut_bytes` (`docs/reference/SQL-COMPARISON.md`, section 3.6)
 - ✅ A text longer than a setting of the user (100 to 1,000,000 bytes, 1,000 by default, in **Paramètres**) is cut between whole values and ends with `…(N)`, N the values left out
 - ✅ A sort by a `GROUP_CONCAT` compares its texts by code points; it gives no filter for now
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification (lot 3 brought forward): F-47, catalogue, D30, A10, recipe, saved types
-- ✅ Share of a total (ticket #35, F-48): `COUNT`, `SUM` and `AVG`, with or without `DISTINCT`, show each value as the percentage of the total of its line or of its column, group **Affichage** of their menu, with 0 (by default) to 6 decimals, group **Décimales**; rounded away from zero, written `12.5 %` (narrow no-break space), a total of 0 or NULL giving NULL (`div.by_zero`, `docs/SQL-COMPARISON.md`, section 3.4); a sort follows the shares, a filter the values; the zones write `SUM(montant) (% ligne)`
+- ✅ Share of a total (ticket #35, F-48): `COUNT`, `SUM` and `AVG`, with or without `DISTINCT`, show each value as the percentage of the total of its line or of its column, group **Affichage** of their menu, with 0 (by default) to 6 decimals, group **Décimales**; rounded away from zero, written `12.5 %` (narrow no-break space), a total of 0 or NULL giving NULL (`div.by_zero`, `docs/reference/SQL-COMPARISON.md`, section 3.4); a sort follows the shares, a filter the values; the zones write `SUM(montant) (% ligne)`
 - ✅ Checks: `cargo test`, tests of the interface, screen in light mode
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-48, its acceptance
 - ✅ Hidden elements (ticket #39, F-49): an element of the rows, the columns, the measures or the filters is hidden and shown again by its eye or by its menu ⋮ (**Masquer**, **Afficher**, group **Élément**); the engine computes as if it were removed, the element keeping its place, its name, its settings, its sorts and its widths; a hidden filter has no effect, and with every measure hidden the table shows as without measures
 - ✅ Saved with the tab (`tab_pivot.rs`, generated types): a configuration saved before reads with every element shown
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes, reload
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-49, its acceptance, A12
 - ⬜ Filters by an expression (F-19), with the dialect: an expression without an aggregate filters the rows, with one the groups; later, a custom expression in a filter on values (F-21), `LIKE` and relative dates
 - ⬜ Lot 1, next slices (ANSI SQL): dialect (parsed by `sqlparser`, typing, ANSI catalog), calendar, editor, nested date levels, computed columns, filters, fold, caches, copy, CSV, conformance
@@ -149,15 +149,15 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 Today the Pivoteur waits for the end of the query (F-07), then copies all the rows into its Worker before its first computation. Here, the rows go to the Worker as they arrive, and the table is updated during the reception: the new rows are added to the states of the groups (incremental aggregates), a computation starting as soon as the previous one has ended, at most once per delay, set by the user (1 s by default, window of the settings), then a last one at the end of the query. Work on the local branch `pivot-streaming`, merged into `master` only with the maintainer's agreement.
 
 - ✅ Branch `pivot-streaming`, this section
-- ✅ Measures, 1 and 10 million rows, natively and in WebAssembly, with a prototype of incremental aggregates (`bench/streaming`, chapter 17 of `docs/PERFORMANCES.md`): cost of sending the blocks to the Worker on the main thread; cost of adding a slice to the store; full computation, new engine or caches kept, against an incremental update per slice of 100,000 rows, profiles "high" and "low". The effect of the sending on the duration of a real reception is measured with the client (step "Client and Worker")
+- ✅ Measures, 1 and 10 million rows, natively and in WebAssembly, with a prototype of incremental aggregates (`bench/streaming`, chapter 17 of `docs/reference/PERFORMANCES.md`): cost of sending the blocks to the Worker on the main thread; cost of adding a slice to the store; full computation, new engine or caches kept, against an incremental update per slice of 100,000 rows, profiles "high" and "low". The effect of the sending on the duration of a real reception is measured with the client (step "Client and Worker")
 - ✅ Results submitted to the maintainer: incremental aggregates kept, delay in the window of the settings (2026-11-15)
 - ✅ Specification: F-07 (the table is computed on the rows received and follows the reception, at the set delay, from 0.2 to 60 s, 1 s by default), C-01 (rows kept among the new rows), N-03 (the rows grow during the reception, then never change; the caches grow with them), N-01 / N-02 (target of an update, kept state, full computation of the measures that need all the rows), section "Architecture" and the measures of chapter 17
 - ✅ Engine: store and caches that grow (dictionaries, exact numbers rescaled, derived date levels, ranks), kept state of the last computation (finest groups, `COUNT`, `SUM`, `AVG` as sum and count, `MIN` / `MAX`), incremental update; full computation for a new request, a new grid filter, `DISTINCT`, `GROUP_CONCAT` and filters on measures; Rust tests, incremental equal to full
-- ⬜ Engine, later: `Engine::grow` takes 0.7 to 1 s per slice at 10 million rows (section 17.6 of `docs/PERFORMANCES.md`); measure where this time goes, then reduce it
+- ⬜ Engine, later: `Engine::grow` takes 0.7 to 1 s per slice at 10 million rows (section 17.6 of `docs/reference/PERFORMANCES.md`); measure where this time goes, then reduce it
 - ✅ Client and Worker: `begin` at the columns, then only the new rows at each flush, `update` message, rows kept by the grid filter among the new rows only, ranks sent again when a dictionary grows; tests
 - ✅ Setting of the delay: migration, `settings.rs`, generated types, window of the settings; tests of the server and of the interface
 - ✅ Panel: adaptive pace, partial table shown in the status bar, values of a filter read on the rows received, scroll position kept; tests, screen in light and dark modes on 1 million rows
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md`, module comments, `docs/QUESTIONS.md`
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`, module comments, `docs/ideas/QUESTIONS.md`
 - ✅ The table no longer blinks at each update: the answer of a computation carries the window of the area drawn, and the table and its values are drawn at once
 - ✅ The status bar no longer blinks at each update: "Calcul…" shows only once a computation has lasted 500 ms (`delayedFlag`)
 
@@ -173,5 +173,5 @@ The settings of a `GROUP_CONCAT` and of a filter opened in a panel beside the el
 - ✅ Filters: group **Condition** as radio choices; lines **Agrégat** and **Niveau** of a filter on a measure (group **Filtre**), group **Précision** of a column of dates, and the value, the bounds or the list of the values, each opening its submenu; the drop of a filter opens its menu, the submenu of its value open and its first field ready to type; "Réglages…" and both panels leave; tests
 - ✅ A text typed applies at Enter or on leaving its field, a refused value showing why and changing nothing; Escape closes the submenu and forgets what is being typed
 - ✅ Checks: tests of the interface, screen in light and dark modes and at a real 150%, keyboard alone and pointer
-- ✅ Documented: `README.md`, `docs/DEVELOPER.md` (components of the Pivoteur, lengths in pixels, tests), module comments
+- ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md` (components of the Pivoteur, lengths in pixels, tests), module comments
 - ✅ Documented in the specification: F-21, F-44, F-47, F-48

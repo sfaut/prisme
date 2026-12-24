@@ -1,6 +1,6 @@
 //! The installation of an update: its download, its installation and the
 //! return to the previous version, followed by the interface through the
-//! state of the `Updater` (`docs/ROADMAP-UPDATE.md`, decisions 2 and 6).
+//! state of the `Updater` (`docs/roadmaps/UPDATE.md`, decisions 2 and 6).
 //!
 //! The steps, each a phase of `InstallPhase`: `download` (written into the
 //! update folder, its digest checked), `install` (copy of the database, the

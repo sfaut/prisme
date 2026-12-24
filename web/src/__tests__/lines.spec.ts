@@ -3,8 +3,8 @@
  * outline), never by a box one line wide filled by its background. The
  * browser rounds the width of a border to whole pixels of the screen; a box
  * of one CSS pixel covers one and a half at a scale of 150% and is painted
- * one or two pixels thick according to its position (`docs/DEVELOPER.md`,
- * section "Lines").
+ * one or two pixels thick according to its position
+ * (`docs/guides/DEVELOPER.md`, section "Lines").
  */
 import { readFileSync } from 'node:fs'
 

@@ -8,8 +8,8 @@
 //! defaults below then apply, as for a field missing from a document saved
 //! by an older version. The page reads the whole display at startup
 //! (`GET /api/display`) and sends it whole on each change
-//! (`PUT /api/display`). The schema is documented in `docs/DEVELOPER.md`,
-//! section "Saved display".
+//! (`PUT /api/display`). The schema is documented in
+//! `docs/guides/DEVELOPER.md`, section "Saved display".
 //!
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
 

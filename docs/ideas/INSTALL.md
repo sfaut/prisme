@@ -9,7 +9,7 @@ This document gathers the ideas for making Prisme easier to install and to run: 
 - Prisme listens on `127.0.0.1` only; `--listen` refuses a non-local address.
 - The data folder is `%APPDATA%\Prisme` on Windows (`--data-dir` to change it).
 - On first launch Prisme asks its port and the email address of the user in the terminal (`--setup` asks again). Without an interactive terminal the defaults apply (port 10000, `me@local`).
-- The update from the interface (`docs/ROADMAP-UPDATE.md`) replaces the executable, keeps `prisme.old`, and restarts Prisme with the same arguments. It is disabled under Docker and in a folder Prisme cannot write (`crates/server/src/updater/platform.rs`): only the warning stays.
+- The update from the interface (`docs/roadmaps/UPDATE.md`) replaces the executable, keeps `prisme.old`, and restarts Prisme with the same arguments. It is disabled under Docker and in a folder Prisme cannot write (`crates/server/src/updater/platform.rs`): only the warning stays.
 
 ## 2. Need
 
@@ -83,7 +83,7 @@ Order proposed:
 3. Docker, after the decision on the non-local address.
 4. Scoop and Homebrew.
 
-Documents to update when the work starts: a new `docs/ROADMAP-INSTALL.md` (decisions and boxes ⬜ / ✅) listed in `CLAUDE.md`, the section "Installation" of `README.md`, `docs/DEVELOPER.md` (CI and release), `docs/QUESTIONS.md`.
+Documents to update when the work starts: a new `docs/roadmaps/INSTALL.md` (decisions and boxes ⬜ / ✅) listed in `CLAUDE.md`, the section "Installation" of `README.md`, `docs/guides/DEVELOPER.md` (CI and release), `docs/ideas/QUESTIONS.md`.
 
 ## 7. Open questions
 

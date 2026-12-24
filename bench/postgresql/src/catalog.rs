@@ -1,5 +1,5 @@
 //! Measures of the catalog of PostgreSQL, for the object navigator of its
-//! connector (`docs/ROADMAP-POSTGRESQL.md`, decisions 18 and 19): the
+//! connector (`docs/roadmaps/POSTGRESQL.md`, decisions 18 and 19): the
 //! columns of the system catalogs the navigator reads, version by version;
 //! then a demonstration database holding every kind of object, read on
 //! every server by the query of each kind; then the same on a server with

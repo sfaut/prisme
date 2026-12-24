@@ -1,5 +1,5 @@
 // Weight of `vue-i18n` in the bundle of the interface, and of one language loaded on demand
-// (docs/ROADMAP-I18N.md, step 0; docs/PERFORMANCES.md, section 21).
+// (docs/roadmaps/I18N.md, step 0; docs/reference/PERFORMANCES.md, section 21).
 //
 // Builds, in a temporary folder, two entries with Vite: (a) a Vue application alone, (b) the same
 // application with `vue-i18n`, its Vite plugin (messages precompiled, runtime only) and a language

@@ -1,5 +1,5 @@
 //! DuckDB statements that `sqlparser` (0.64) does not parse, or misreads,
-//! measured on DuckDB 2.0.1 (`docs/SQL-COMPARISON.md`, section 7): variables
+//! measured on DuckDB 2.0.1 (`docs/reference/SQL-COMPARISON.md`, section 7): variables
 //! (`SET VARIABLE`), `RESET` with a scope, `PIVOT` and `UNPIVOT` as
 //! statements, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`,
 //! `ALTER SEQUENCE`, `ATTACH` with its options, `CONNECT`, the installation
@@ -8,7 +8,7 @@
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
-//! `docs/ROADMAP-V1.md`, section 2.4). They are parsed with the primitives of
+//! `docs/roadmaps/V1.md`, section 2.4). They are parsed with the primitives of
 //! `sqlparser` (names, queries, table factors), on its tokens, as the grammar
 //! of DuckDB writes them (<https://duckdb.org/docs/2.0/sql/statements/overview>).
 //! The options in parentheses (`ATTACH ... (READ_ONLY)`,
@@ -16,7 +16,8 @@
 //! of a `PIVOT` hold values and expressions, never a statement: they are
 //! skipped, parentheses balanced.
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements (`docs/guides/DEVELOPER.md`, section
+//! "Workarounds").
 
 use sqlparser::ast::{ObjectName, Query, Statement, TableFactor};
 use sqlparser::parser::{Parser, ParserError};
@@ -90,7 +91,7 @@ pub enum DuckdbStatement {
 
 /// Does the statement, other than a query, return rows that no `LIMIT` can
 /// follow? `DESCRIBE`, `EXPLAIN`, `SHOW`, `SUMMARIZE`, `CALL`, `PRAGMA`,
-/// `EXECUTE` (measured, `docs/SQL-COMPARISON.md`, section 7): their reading
+/// `EXECUTE` (measured, `docs/reference/SQL-COMPARISON.md`, section 7): their reading
 /// stops by itself after the extra row. `PIVOT` takes a `LIMIT`, as a query.
 pub(crate) fn returns_rows_without_limit(statement: &crate::parse::Parsed) -> bool {
     use crate::parse::Parsed;

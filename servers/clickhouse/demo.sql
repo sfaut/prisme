@@ -1,7 +1,7 @@
 -- Demo database of the ClickHouse development servers (`compose.yaml`),
 -- loaded on their first start: `analytics`, the visits of a shop on the web,
 -- with the kinds of objects and the types the navigator and the grid show
--- (docs/ROADMAP-CLICKHOUSE.md, decisions 12 and 13), written for every
+-- (docs/roadmaps/CLICKHOUSE.md, decisions 12 and 13), written for every
 -- version from 25.3.
 
 CREATE DATABASE analytics COMMENT 'Visits of a shop on the web';

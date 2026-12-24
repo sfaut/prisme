@@ -1,4 +1,4 @@
-//! Default row limit (see `docs/ROADMAP-V1.md`, section 2.3).
+//! Default row limit (see `docs/roadmaps/V1.md`, section 2.3).
 //!
 //! If the user wrote no limit, Prisme adds `LIMIT N + 1`: it shows N rows,
 //! and the extra row, if it arrives, reports a truncated result. A limit
@@ -11,16 +11,16 @@
 //! `FOR SHARE`, `LOCK IN SHARE MODE` or `PROCEDURE ANALYSE()` (MariaDB),
 //! and never inside a trailing comment.
 //!
-//! SQLite refuses a `LIMIT` after a `VALUES` (`docs/SQL-COMPARISON.md`,
-//! section 6), DuckDB after a `DESCRIBE`, a `SHOW`, a `SUMMARIZE`, a `CALL`
-//! or a `PRAGMA` (section 7), PostgreSQL after a `SHOW`, an `EXPLAIN` or a
-//! `FETCH`: such a statement goes as is, and reading stops by itself after
-//! the extra row. A `PIVOT` of DuckDB, a statement of its own, takes a
-//! `LIMIT` at its end, as a query; so does a `TABLE t` of PostgreSQL, whose
-//! `LIMIT ALL` is a limit written. In ClickHouse, the `LIMIT` goes before
-//! `OFFSET` and `SETTINGS`, `LIMIT n BY` is none, and a set operation, whose
-//! last `LIMIT` is that of its last `SELECT` alone, goes as is
-//! (`clickhouse/query.rs`).
+//! SQLite refuses a `LIMIT` after a `VALUES`
+//! (`docs/reference/SQL-COMPARISON.md`, section 6), DuckDB after a `DESCRIBE`,
+//! a `SHOW`, a `SUMMARIZE`, a `CALL` or a `PRAGMA` (section 7), PostgreSQL
+//! after a `SHOW`, an `EXPLAIN` or a `FETCH`: such a statement goes as is, and
+//! reading stops by itself after the extra row. A `PIVOT` of DuckDB, a
+//! statement of its own, takes a `LIMIT` at its end, as a query; so does a
+//! `TABLE t` of PostgreSQL, whose `LIMIT ALL` is a limit written. In
+//! ClickHouse, the `LIMIT` goes before `OFFSET` and `SETTINGS`, `LIMIT n BY` is
+//! none, and a set operation, whose last `LIMIT` is that of its last `SELECT`
+//! alone, goes as is (`clickhouse/query.rs`).
 
 use sqlparser::ast::{Expr, LimitClause, SetExpr, Statement, Value};
 use sqlparser::keywords::Keyword;

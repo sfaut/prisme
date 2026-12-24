@@ -1,6 +1,6 @@
 //! What Prisme is doing that an installation must not cut: the statements
 //! running, the transactions open and the exports running
-//! (`docs/ROADMAP-UPDATE.md`, decision 6). The installation restarts Prisme:
+//! (`docs/roadmaps/UPDATE.md`, decision 6). The installation restarts Prisme:
 //! it waits until none of them is left, or asks the user to confirm.
 //!
 //! The counters are moved by the sessions of the queries

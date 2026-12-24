@@ -1,6 +1,6 @@
 //! Classification of the statements of PostgreSQL, for the write switches
 //! (`classify.rs`), from the decisions 22 and 23 of
-//! `docs/ROADMAP-POSTGRESQL.md`:
+//! `docs/roadmaps/POSTGRESQL.md`:
 //!
 //! - `TRUNCATE`: "TRUNCATE TABLE", beside "DELETE", as for every engine;
 //! - `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`,

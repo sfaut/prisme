@@ -1,4 +1,4 @@
-//! Measures of the encodings of PostgreSQL (`docs/ROADMAP-POSTGRESQL.md`,
+//! Measures of the encodings of PostgreSQL (`docs/roadmaps/POSTGRESQL.md`,
 //! decision 26): databases in `LATIN1` and `SQL_ASCII` beside the usual
 //! `UTF8`, read with `client_encoding = UTF8`, and a session that changes
 //! its `client_encoding`; each value read three ways: the simple protocol

@@ -1,5 +1,5 @@
 //! Role of each pragma and of each setting of DuckDB, for the write switches
-//! (`classify.rs`), measured on DuckDB 2.0.1 (`docs/SQL-COMPARISON.md`,
+//! (`classify.rs`), measured on DuckDB 2.0.1 (`docs/reference/SQL-COMPARISON.md`,
 //! section 7).
 //!
 //! DuckDB reads two forms of `PRAGMA`. `PRAGMA name = value` sets the
@@ -14,7 +14,7 @@
 //! Almost every setting of DuckDB is global, shared by the connections of
 //! the instance, hence by the editors of a connection: a `SET` changes it for
 //! all of them. The settings of security (decision 3 of
-//! `docs/ROADMAP-DUCKDB.md`) are those that open the files, the extensions, the
+//! `docs/roadmaps/DUCKDB.md`) are those that open the files, the extensions, the
 //! secrets or the network beyond what Prisme set when the instance opened:
 //! changing them needs the switch "Réglages de sécurité".
 
@@ -82,7 +82,7 @@ const SETTING_PRAGMAS: [&str; 19] = [
 ];
 
 /// Pragma functions of the extensions that write in the database
-/// (`docs/SQL-COMPARISON.md`, section 7): full-text search, vector search.
+/// (`docs/reference/SQL-COMPARISON.md`, section 7): full-text search, vector search.
 const EXTENSION_PRAGMAS: [&str; 3] = ["create_fts_index", "drop_fts_index", "hnsw_compact_index"];
 
 /// Pragma functions of the library that write or copy a database, each

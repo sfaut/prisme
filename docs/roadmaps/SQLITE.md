@@ -15,7 +15,7 @@ Functional:
 7. Step 3 of a creation, **Vérification**, database by database: correct (size, journal, read-only), to create, in memory, not found ("create it" / "remove"). A database not found does not prevent saving; the session opens without it and says so.
 8. Detaching: in the navigator, **Détacher pour la session** (`DETACH`, back at the next session) and **Retirer de la connexion…** (opens the connections manager); in the manager, removal for good, the line struck through and restorable until saved, with the warning of the sessions closed and transactions rolled back; the file stays on the disk.
 9. Attaching from the navigator: "⋮" menu of the source, window **Attacher une base** (origin, schema, location), for this session only or in the connection (attached at once, without closing the session).
-10. `ATTACH` / `DETACH` written in SQL: allowed for the session under an `ATTACH / DETACH` switch, read-only sessions included (the database attached is read-only too). The file of an `ATTACH` is a literal absolute path, `':memory:'`, or the URI of a file in the default file system of SQLite (`file:///D:/data/v.db?vfs=win32`, `vfs=unix` on Linux and macOS), its only parameter: a computed name, a relative path or any other URI is refused. On a main database in memory (`memdb`), a path alone is refused too, the message giving the URI to write (`docs/DEVELOPER.md`, section "SQLite databases in memory").
+10. `ATTACH` / `DETACH` written in SQL: allowed for the session under an `ATTACH / DETACH` switch, read-only sessions included (the database attached is read-only too). The file of an `ATTACH` is a literal absolute path, `':memory:'`, or the URI of a file in the default file system of SQLite (`file:///D:/data/v.db?vfs=win32`, `vfs=unix` on Linux and macOS), its only parameter: a computed name, a relative path or any other URI is refused. On a main database in memory (`memdb`), a path alone is refused too, the message giving the URI to write (`docs/guides/DEVELOPER.md`, section "SQLite databases in memory").
 11. `VACUUM`, `REINDEX`, `ANALYZE` under a **Maintenance** switch, with the pragmas that write in the file (decision 4); `VACUUM INTO` always refused. `CREATE VIRTUAL TABLE` needs `CREATE TABLE`, a table of the schema `temp` is a temporary table, triggers are refused.
 12. A database in memory has **Enregistrer dans un fichier…** (SQLite's backup API), an existing file refused.
 13. The interface is coded with the `frontend-design` skill, in Prisme's theme and rules.
@@ -30,8 +30,8 @@ Architecture:
 19. Connectors through **traits and a registry**, no dispatch enum.
 20. Settings of an engine in **columns and tables** of the internal database, with their `CHECK`s; reference tables `engines`, `flavors`, `schemes`.
 21. Catalog of the navigator in **namespaces of variable depth** and **open kinds of objects**, labels given by the engine.
-22. CSV files are read by a module `csv` of Prisme (`CREATE VIRTUAL TABLE temp.t USING csv(filename = 'D:\data\t.csv', header = yes)`), every value as text (rule 6), adapted from the module `csvtab` of `rusqlite`. With **Dossiers autorisés**, the module checks the path of the file against the allowed folders and the files of the connection each time a table opens: when it is created, and when a table kept in a database file is read, described or dropped, wherever it was written. The alternative, the module of `rusqlite` as it is with a check of the text of `CREATE VIRTUAL TABLE` by Prisme, was set aside: it leaves unchecked the tables kept in a file written by another tool or a session without the restriction, and the module of `rusqlite` stops the process on `USING CSV` in capitals (a `debug_assert` in a function that cannot unwind). A row of another width than the table is read by default as the extension `csv` of SQLite reads it (`docs/SQL-COMPARISON.md`, section 6): a missing value is an empty text, the values beyond the width are ignored. `flexible = no`, a parameter of the table kept with it, makes such a row fail the read; the name comes from the option of the crate `csv` the module sets (`ReaderBuilder::flexible`). The alternative can come back if the module of `rusqlite` gains a hook on the path; a table kept in a file out of the allowed folders is then dropped from a session without the restriction, as today.
-23. With **Dossiers autorisés**, an `ATTACH` reaches the same files as the module `csv`: the allowed folders and the databases of the connection, whether it is written in SQL or asked from the navigator; a database in memory is always attached. An authorizer of SQLite checks the name of the file once the databases of the connection are attached, and refuses an `ATTACH` whose name it cannot read (an expression). The switch is on by default, as for DuckDB (`docs/ROADMAP-DUCKDB.md`, decision 43).
+22. CSV files are read by a module `csv` of Prisme (`CREATE VIRTUAL TABLE temp.t USING csv(filename = 'D:\data\t.csv', header = yes)`), every value as text (rule 6), adapted from the module `csvtab` of `rusqlite`. With **Dossiers autorisés**, the module checks the path of the file against the allowed folders and the files of the connection each time a table opens: when it is created, and when a table kept in a database file is read, described or dropped, wherever it was written. The alternative, the module of `rusqlite` as it is with a check of the text of `CREATE VIRTUAL TABLE` by Prisme, was set aside: it leaves unchecked the tables kept in a file written by another tool or a session without the restriction, and the module of `rusqlite` stops the process on `USING CSV` in capitals (a `debug_assert` in a function that cannot unwind). A row of another width than the table is read by default as the extension `csv` of SQLite reads it (`docs/reference/SQL-COMPARISON.md`, section 6): a missing value is an empty text, the values beyond the width are ignored. `flexible = no`, a parameter of the table kept with it, makes such a row fail the read; the name comes from the option of the crate `csv` the module sets (`ReaderBuilder::flexible`). The alternative can come back if the module of `rusqlite` gains a hook on the path; a table kept in a file out of the allowed folders is then dropped from a session without the restriction, as today.
+23. With **Dossiers autorisés**, an `ATTACH` reaches the same files as the module `csv`: the allowed folders and the databases of the connection, whether it is written in SQL or asked from the navigator; a database in memory is always attached. An authorizer of SQLite checks the name of the file once the databases of the connection are attached, and refuses an `ATTACH` whose name it cannot read (an expression). The switch is on by default, as for DuckDB (`docs/roadmaps/DUCKDB.md`, decision 43).
 
 ## Contracts
 
@@ -43,7 +43,7 @@ Architecture:
 - **Storage**: `engines`, `flavors`, `schemes`; `connections` with the common columns; `connection_servers`, `connection_files`, `connection_probes`.
 - **Interface**: the registry of the flavors (`web/src/api/flavors.ts`, `Record<Flavor, FlavorSpec>`), components that test capabilities, never a flavor; one form per family of settings.
 - **Contract suite** (`crates/connectors/tests/integration/contract/`): generic tests over a `Fixture` per engine.
-- **Checklists**: `docs/DEVELOPER.md`, sections "Adding an engine" and "Adding a protocol".
+- **Checklists**: `docs/guides/DEVELOPER.md`, sections "Adding an engine" and "Adding a protocol".
 
 ## 0. Measures
 
@@ -55,7 +55,7 @@ Architecture:
 - ✅ `is_autocommit` after an error inside a transaction
 - ✅ `DETACH` during a transaction and during a read
 - ✅ Paths with `/` and `\` on Windows
-- ✅ Measures recorded in `docs/SQL-COMPARISON.md`, with their date
+- ✅ Measures recorded in `docs/reference/SQL-COMPARISON.md`, with their date
 
 ## 1. Connector contracts, MySQL alone
 
@@ -105,7 +105,7 @@ Architecture:
 - ✅ Navigator and exports of an editor: their connection opens on the databases of the session of that editor, those in memory and those it attached
 - ✅ Parallel queries of a session: their connections attach the databases of the session's connection, listed when it opens and after each `ATTACH` / `DETACH`; a database private to it (`ATTACH ':memory:'` in SQL) runs the batches in sequence on it
 - ✅ API of the attachments of the navigator, for the session: `attach` and `detach` requests, without a switch
-- ✅ `ATTACH` written in SQL on a main database in memory: a path alone refused (`attach_path_in_memory`), the message giving the URI of the file for the system; the URI naming the file system of the disk accepted (`docs/DEVELOPER.md`, section "SQLite databases in memory")
+- ✅ `ATTACH` written in SQL on a main database in memory: a path alone refused (`attach_path_in_memory`), the message giving the URI of the file for the system; the URI naming the file system of the disk accepted (`docs/guides/DEVELOPER.md`, section "SQLite databases in memory")
 - ✅ API of the attachments of the navigator, in the connection: `attach` with `save`, the database also saved in `connection_files`, without closing the session
 - ✅ Saving a database in memory to a file: `backup` request of the session, without a switch, allowed in a read-only session; `databases` action of the console
 - ✅ Schemas read again after `ATTACH` / `DETACH` written in SQL: `databases` message, the page reads the catalog again
@@ -128,9 +128,9 @@ Architecture:
 
 ## 7. Documentation
 
-- ✅ `docs/DEVELOPER.md`: "Adding an engine", "Adding a protocol", schema, API, tests, and the specifics of the engine ("SQLite engine")
-- ✅ `docs/ROADMAP-V1.md`: SQLite, sections 2.3, 2.4, 2.5 and 2.10; section 3.2 already lists every crate of SQLite (`rusqlite` and its features, `reqwest`, `url`, `sha2`, `httpdate`, `futures-util`)
-- ✅ `README.md` (section "SQLite databases", writes, transactions, data folder), `docs/QUESTIONS.md` (timeline, ideas kept and dropped)
+- ✅ `docs/guides/DEVELOPER.md`: "Adding an engine", "Adding a protocol", schema, API, tests, and the specifics of the engine ("SQLite engine")
+- ✅ `docs/roadmaps/V1.md`: SQLite, sections 2.3, 2.4, 2.5 and 2.10; section 3.2 already lists every crate of SQLite (`rusqlite` and its features, `reqwest`, `url`, `sha2`, `httpdate`, `futures-util`)
+- ✅ `README.md` (section "SQLite databases", writes, transactions, data folder), `docs/ideas/QUESTIONS.md` (timeline, ideas kept and dropped)
 
 ## Open points, settled at their step
 

@@ -262,7 +262,7 @@
      `text-sm`), the borders of the grid, its header and two rows, and its
      horizontal scrollbar (2 steps); rounded up to a multiple of 4 steps,
      so that it stays a whole number of screen pixels at 125% and 150%
-     (`docs/DEVELOPER.md`, section "Lines"). The editor and the Pivoteur
+     (`docs/guides/DEVELOPER.md`, section "Lines"). The editor and the Pivoteur
      (whose zones and table scroll) take the same. The three hold it in
      the browser too (`holdMinSize`). Smallest
      area of the editors: the editor and the results, plus the tab bar of
@@ -305,7 +305,7 @@
      125% or 150% (Windows, zoom of the browser) a box of one CSS pixel
      covers a pixel and a quarter or a half, and is painted one or two
      pixels thick according to its position, which changes with the size of
-     the window (`docs/DEVELOPER.md`, section "Lines";
+     the window (`docs/guides/DEVELOPER.md`, section "Lines";
      `__tests__/lines.spec.ts`). The focus outline covers the border of
      its field: it starts inside it, by the width of a line. */
   --line-width: 1px;

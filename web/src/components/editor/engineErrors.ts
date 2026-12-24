@@ -1,6 +1,6 @@
 /**
  * Errors that the engine placed in the text of the editor
- * (`docs/ROADMAP-POSTGRESQL.md`, decision 49): each one underlines the word
+ * (`docs/roadmaps/POSTGRESQL.md`, decision 49): each one underlines the word
  * that starts at its place, as a syntax error found by the analysis, with
  * the message of the engine when the pointer rests on it.
  */

@@ -1,5 +1,5 @@
 //! Measures of the DuckDB embedded in Prisme, before its connector is written
-//! (`docs/ROADMAP-DUCKDB.md`, step 0). Each measure runs the library as the
+//! (`docs/roadmaps/DUCKDB.md`, step 0). Each measure runs the library as the
 //! connector will, and prints what it does: instances and their clones, a
 //! file opened twice in one process, empty and missing files, the name of
 //! the catalogs, read-only inherited by an attachment, interruption, the
@@ -7,8 +7,8 @@
 //! (Arrow against DuckDB's own `CAST (... AS VARCHAR)`), the lexical rules,
 //! the keywords, the folders allowed with the configuration locked, the
 //! extensions, the errors, what the DuckDB dialect of `sqlparser` reads
-//! of DuckDB 2.0, and the pragmas, settings and table functions. The results go to `docs/SQL-COMPARISON.md`, section
-//! "DuckDB embedded in Prisme".
+//! of DuckDB 2.0, and the pragmas, settings and table functions. The results go to
+//! `docs/reference/SQL-COMPARISON.md`, section "DuckDB embedded in Prisme".
 //!
 //! From the root of the repository:
 //! `cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/duckdb-measures`

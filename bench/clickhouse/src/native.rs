@@ -1,4 +1,4 @@
-//! Prototype of the way (b) of `docs/ROADMAP-CLICKHOUSE.md`, decision 3: a
+//! Prototype of the way (b) of `docs/roadmaps/CLICKHOUSE.md`, decision 3: a
 //! client of the native protocol over TCP. It asks the revision 54429, the
 //! first whose settings go as text, and decodes the types that the measure of
 //! the times reads; the others are reported by their name.

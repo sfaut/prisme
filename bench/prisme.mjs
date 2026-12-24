@@ -123,8 +123,8 @@ async function serverUp() {
  * it fails to start.
  *
  * With `--verbose`, the server also saves each line of its log in its internal database: one line
- * per message sent, which slows down the reception of a large result (`docs/PERFORMANCES.md`,
- * section 10.7).
+ * per message sent, which slows down the reception of a large result
+ * (`docs/reference/PERFORMANCES.md`, section 10.7).
  *
  * @param {string} dataDir Data folder.
  * @param {{ verbose?: boolean }} [options] Start with the log of the messages (true by default).

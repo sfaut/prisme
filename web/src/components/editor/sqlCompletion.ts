@@ -66,7 +66,7 @@ export interface CompletionOptions extends Quoting {
  * identifier or if it is a reserved word (`quoteIfNeeded`).
  *
  * Workaround: `lang-sql` does not quote the names given as `Completion`
- * objects (`docs/DEVELOPER.md`, section "Workarounds"). It has its own rule
+ * objects (`docs/guides/DEVELOPER.md`, section "Workarounds"). It has its own rule
  * (`^[a-z_][a-z_\d]*$`), which it only applies to the names it receives as
  * plain strings.
  *

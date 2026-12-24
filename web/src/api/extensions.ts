@@ -11,7 +11,7 @@
  * databases, and every engine has extensions (MySQL and MariaDB plugins,
  * PostgreSQL extensions, SQLite loadable extensions), so their display
  * waits for a place common to the engines, probably that of their settings
- * (`docs/IDEAS-EXTENSIONS.md`, `docs/IDEAS-SETTINGS.md`). This module, the
+ * (`docs/ideas/EXTENSIONS.md`, `docs/ideas/SETTINGS.md`). This module, the
  * `extensions` store (`web/src/stores/extensions.ts`) and the route stay
  * for that place.
  *

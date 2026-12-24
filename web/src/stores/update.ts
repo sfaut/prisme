@@ -1,7 +1,7 @@
 /**
  * Updates of Prisme: the version published after the executable, the
  * installation, the settings of the user and the history of the versions
- * (`docs/ROADMAP-UPDATE.md`).
+ * (`docs/roadmaps/UPDATE.md`).
  *
  * The store asks the server for its state every `IDLE_POLL_MS`, as long as
  * the page is visible, and faster while a download or an installation runs.

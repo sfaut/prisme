@@ -1,6 +1,6 @@
 # ClickHouse: progress
 
-Steps of the work on ClickHouse as a source, the fifth engine after MySQL / MariaDB, SQLite, DuckDB and PostgreSQL, and the third one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`clickhouse-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'clickhouse-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
+Steps of the work on ClickHouse as a source, the fifth engine after MySQL / MariaDB, SQLite, DuckDB and PostgreSQL, and the third one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`clickhouse-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'clickhouse-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/reference/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 The target is the ClickHouse server (validated on 2026-12-22). chDB, ClickHouse embedded as a library, is left for later: `libchdb` has no build for Windows (<https://github.com/chdb-io/chdb-core/issues/378>, read on 2026-12-22).
 
@@ -14,7 +14,7 @@ Proposed on 2026-12-22. Each one is validated with the maintainer at the step th
 
 Version, product and protocol:
 
-1. **Oldest supported version** (measured): 26.3, the oldest version its vendor still supports. 25.8 and 25.3 are measured, and kept if they only cost branches on the version in a few queries of the catalog (rule of `docs/DEVELOPER.md`, section "Adding an engine").
+1. **Oldest supported version** (measured): 26.3, the oldest version its vendor still supports. 25.8 and 25.3 are measured, and kept if they only cost branches on the version in a few queries of the catalog (rule of `docs/guides/DEVELOPER.md`, section "Adding an engine").
 2. **One flavor, `clickhouse`**: `Engine::Clickhouse`, `Flavor::Clickhouse`, `Dialect::Clickhouse`, family `server`. ClickHouse Cloud is a ClickHouse.
 3. **Protocol** (measured): two prototypes compared on the values, the time and the code to maintain.
     - (a) **HTTP**, the favorite: the server writes the text of the values, and `reqwest` is there already; the session, the cancellation and the progress take requests of their own.
@@ -48,13 +48,13 @@ Values, catalog and contracts:
     - cost of the reading of a result, rows and bytes read, shown with it (validated on 2026-12-22, then dropped by decision 30);
     - the row of `WITH TOTALS` is an ordinary last row of the result, as those of `ROLLUP` and `CUBE` on every engine (validated on 2026-12-22): no contract, no display of its own. The user who writes the clause answers for the use of its result.
 
-Out of scope, for `docs/QUESTIONS.md`: chDB, experimental transactions, translation between dialects (paused), administration of the clusters.
+Out of scope, for `docs/ideas/QUESTIONS.md`: chDB, experimental transactions, translation between dialects (paused), administration of the clusters.
 
 Models among the engines already served: MySQL and MariaDB for a database that holds its tables without a schema, `USE` in place, `KILL QUERY` and the names between backticks; PostgreSQL for TLS by `rustls` and the split of the connector into files; DuckDB for the nested types.
 
-Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.md`, section 9), to validate:
+Amendments proposed by the measures of step 0 (2026-12-22, `docs/reference/SQL-COMPARISON.md`, section 9), to validate:
 
-16. **Protocol and format** (validated on 2026-12-22): HTTP and `TabSeparatedWithNamesAndTypes` (settles decisions 3 and 4). ClickHouse writes the text of each type, where the native protocol asks Prisme for a decoder of each one, to follow at each version of the server; tests, times and reasons in `docs/PERFORMANCES.md`, section 22.
+16. **Protocol and format** (validated on 2026-12-22): HTTP and `TabSeparatedWithNamesAndTypes` (settles decisions 3 and 4). ClickHouse writes the text of each type, where the native protocol asks Prisme for a decoder of each one, to follow at each version of the server; tests, times and reasons in `docs/reference/PERFORMANCES.md`, section 22.
 17. **Oldest supported version** (validated on 2026-12-22): 25.3, although its vendor no longer supports it (settles decision 1). The queries of the catalog, the values, the sessions and the cancellation answer alike from 25.3 to 26.12. The end of a result cut short is recognized the same way on all of them, by the broken connection and the last `__exception__` of the body; the tag of 26.3 (decision 7) only frames the message.
 18. **Read-only**: `readonly=2` lets `INSERT INTO FUNCTION file(...)` write a file on the server until 26.8: the classification refuses it in a read-only session (completes decision 8). For an account in `readonly=1`, read by `getSetting('readonly')`, the connector sends none of the settings it refuses.
 19. **Mutations**: `ALTER TABLE ... UPDATE` answers before its mutation runs, and a mutation that fails is only told by `system.mutations`. The outcome says that the mutation is started, without a count, which the server does not give (completes decision 15).
@@ -68,7 +68,7 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 27. **Rows of a result** (2026-12-22): asked with the line break `\r\n` (`output_format_tsv_crlf_end_of_line`), so that the empty line before the totals is told from an empty text. An account in `readonly=1` refuses the setting: only a result of one column of texts then shows an empty row before its totals.
 28. **Stop of a result left** (2026-12-22): `KILL QUERY` while its answer is still received, as the server answers the stop only once it can write its rows (up to 30 s otherwise). An account that may not read `system.processes` can stop nothing: **Annuler** tells the right it lacks, and a result left closes its connection.
 29. **Counts of a write** (2026-12-22): an `INSERT` tells the rows inserted from 26.3; before, the server also counts those its materialized views write, so Prisme tells them as rows written only. A mutation tells that it is started, unless the statement or the session waits for it (`mutations_sync`).
-30. **No reading cost** (2026-12-22): Prisme tells neither the rows nor the bytes ClickHouse reads to answer, during the statement or after it; the count shown is that of the rows of the grid. This replaces what decision 15 had validated: a figure that is right for a `GROUP BY`, partial for a `SELECT *`, and that changes from one run to the next, would mislead. The cases are measured in `docs/SQL-COMPARISON.md`, section 9, "Rows read by a statement". Solutions examined:
+30. **No reading cost** (2026-12-22): Prisme tells neither the rows nor the bytes ClickHouse reads to answer, during the statement or after it; the count shown is that of the rows of the grid. This replaces what decision 15 had validated: a figure that is right for a `GROUP BY`, partial for a `SELECT *`, and that changes from one run to the next, would mislead. The cases are measured in `docs/reference/SQL-COMPARISON.md`, section 9, "Rows read by a statement". Solutions examined:
 
     | Solution | What it gives | Why it is set aside |
     |---|---|---|
@@ -90,10 +90,10 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 
     `clickhouse-native-client` 0.1.0 was not read. The official crate `clickhouse` 0.15.3 goes over HTTP; its README announces the native protocol over TCP as a plan. Whatever the crate, it returns Rust values: Prisme would write their text itself, where ClickHouse writes it over HTTP.
 
-    The native protocol is to be looked at again if the need shows (`docs/QUESTIONS.md`, point 38), where a driver of Prisme's own is under consideration for later. The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
-31. **Compression** (2026-12-22): none (`docs/PERFORMANCES.md`, section 22.6).
+    The native protocol is to be looked at again if the need shows (`docs/ideas/QUESTIONS.md`, point 38), where a driver of Prisme's own is under consideration for later. The share of the progress, common to the engines, stays: it says that the statement goes on, not what it cost.
+31. **Compression** (2026-12-22): none (`docs/reference/PERFORMANCES.md`, section 22.6).
 32. **Development servers** (2026-12-22): 25.3.1.2703, the first 25.3, 26.8.72.6 and 26.12.4.14, on the ports 8121, 8122 and 8124, and 8441, 8442 and 8444 over TLS, with a certificate for `localhost` made on their first start: no key goes into the repository.
-33. **Settings of a connection** (2026-12-23, measured in `docs/SQL-COMPARISON.md`, section 9, "Connections: TLS and accounts"):
+33. **Settings of a connection** (2026-12-23, measured in `docs/reference/SQL-COMPARISON.md`, section 9, "Connections: TLS and accounts"):
     - the names of account and of database take 255 characters, on every server engine, in place of 80 and 64, the limits of MariaDB and MySQL: ClickHouse takes more. A server that takes less refuses the name by itself;
     - the URL `clickhouse://` reads TLS from `secure` or `s`, written alone as `clickhouse-client` does, or with a value (`true`, `1`, `false`, `0`) as other clients do; TLS then checks the certificate, as they do. Without a port, that of HTTP goes with the mode: 8123 or 8443. A port written is kept: that of the native protocol (9000) is refused by the server, whose message names the port to use.
 34. **Interface** (2026-12-23, mockups validated before the code):
@@ -105,7 +105,7 @@ Amendments proposed by the measures of step 0 (2026-12-22, `docs/SQL-COMPARISON.
 
 ## 0. Measures
 
-Validated on 2026-12-22. Through `bench/clickhouse/` and `bench/sql/cases.mjs`, on the containers `prisme-probe-clickhouse-<version>` of 25.3, 25.8, 26.3, 26.8 and 26.12, recorded in `docs/SQL-COMPARISON.md` with their date.
+Validated on 2026-12-22. Through `bench/clickhouse/` and `bench/sql/cases.mjs`, on the containers `prisme-probe-clickhouse-<version>` of 25.3, 25.8, 26.3, 26.8 and 26.12, recorded in `docs/reference/SQL-COMPARISON.md` with their date.
 
 - ✅ Protocol of the connector: prototypes over HTTP and native TCP (decision 3)
 - ✅ Text of every type; format of the results
@@ -143,7 +143,7 @@ Nothing visible changes for the other engines; the contract suite stays green.
 
 - ✅ `src/clickhouse/`: client of the protocol chosen, `driver`, `session`, `statement`, `values`, `outcome`, `catalog`, `failure`, `progress`
 - ✅ `compose.yaml`: `clickhouse-oldest`, `clickhouse-lts`, `clickhouse-latest`, demo database `servers/clickhouse/demo.sql`, account `reader`; CI
-- ✅ `Fixture` in the contract suite; `docs/CAPABILITIES.md` and `docs/TYPE-FAMILIES.md` generated again
+- ✅ `Fixture` in the contract suite; `docs/reference/CAPABILITIES.md` and `docs/reference/TYPE-FAMILIES.md` generated again
 
 ## 4. Server
 
@@ -164,6 +164,6 @@ Mockups of the structure first, validated before the code: form with TLS and por
 
 ## 6. Documentation
 
-- ✅ `docs/DEVELOPER.md` ("ClickHouse engine", development servers), `README.md`, `docs/ROADMAP-V1.md`, `docs/DEPENDENCIES.md`, `docs/QUESTIONS.md`
+- ✅ `docs/guides/DEVELOPER.md` ("ClickHouse engine", development servers), `README.md`, `docs/roadmaps/V1.md`, `docs/reference/DEPENDENCIES.md`, `docs/ideas/QUESTIONS.md`
 
 ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.

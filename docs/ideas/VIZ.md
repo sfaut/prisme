@@ -112,7 +112,7 @@ A custom shape (`ctxRenderer`) draws an unfolded table: header with its name and
 
 ## 7. Exports
 
-The graph can be exported as an image **[decided, to note]**: SVG (vector, selectable text) and PNG, following the principles of `docs/IDEAS-EXPORTS.md` (section 2.1): drawing with the theme's variables, sharpness through `devicePixelRatio`. vis-network draws on a canvas: PNG through `canvas.toBlob()`; SVG would need its own rendering from the positions.
+The graph can be exported as an image **[decided, to note]**: SVG (vector, selectable text) and PNG, following the principles of `docs/ideas/EXPORTS.md` (section 2.1): drawing with the theme's variables, sharpness through `devicePixelRatio`. vis-network draws on a canvas: PNG through `canvas.toBlob()`; SVG would need its own rendering from the positions.
 
 ## 8. Open questions
 

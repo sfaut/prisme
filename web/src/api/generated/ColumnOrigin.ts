@@ -2,7 +2,7 @@
 
 /**
  * Column of a table a result column reads, as the metadata of the result
- * tell it (`docs/SQL-COMPARISON.md`, section 3.15).
+ * tell it (`docs/reference/SQL-COMPARISON.md`, section 3.15).
  */
 export type ColumnOrigin = {
   /**

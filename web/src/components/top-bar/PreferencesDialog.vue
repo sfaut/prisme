@@ -5,14 +5,14 @@
   (`ProfileDialog`).
 
   - Langue: French only for now, the interface staying in French until it is
-    made multilingual (see `docs/QUESTIONS.md`); the planned languages are
+    made multilingual (see `docs/ideas/QUESTIONS.md`); the planned languages are
     listed, inactive, and the choice is not saved yet.
   - Requêtes: the default row limit (shared with the choice in each SQL
     cell); under "Dates et heures", the time zone of the sessions of the
     engines that keep one per session (DuckDB), a name of the IANA database
     offered from those the browser knows, empty for that of the system, and
     the text of a timestamp with time zone, in that zone or in UTC
-    (`docs/ROADMAP-DUCKDB.md`, decision 41).
+    (`docs/roadmaps/DUCKDB.md`, decision 41).
   - Protections: the read-only sessions, the statements (`DROP`, `TRUNCATE`)
     that must name the database of their object, and the writes allowed by
     kind (greyed out while the sessions are read-only: the database would

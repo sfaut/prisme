@@ -1,7 +1,7 @@
 //! Contract suite of the connectors: the same tests, written once against
 //! the traits of `prisme_connectors::api`, run on every engine. An engine
 //! joins the suite with its `Fixture` (a module of the folder `contract/`)
-//! and a line of `contract_tests!` below (`docs/DEVELOPER.md`, section
+//! and a line of `contract_tests!` below (`docs/guides/DEVELOPER.md`, section
 //! "Adding an engine"). Each capability an engine declares (`Capabilities`)
 //! is checked against what its sessions do, both ways: what it claims works,
 //! what it denies is refused.

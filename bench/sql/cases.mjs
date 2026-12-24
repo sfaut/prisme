@@ -1,6 +1,6 @@
 /**
- * Cases of the comparison of the SQL engines (`docs/SQL-COMPARISON.md`): one expression each,
- * whose value and type `run.mjs` measures on every engine.
+ * Cases of the comparison of the SQL engines (`docs/reference/SQL-COMPARISON.md`): one expression
+ * each, whose value and type `run.mjs` measures on every engine.
  *
  * Each case gives a shared form, run by every engine that has no form of its own; an engine form
  * replaces it where the engine spells the same question otherwise (`SIGNED` for `INTEGER` in
@@ -565,7 +565,7 @@ export const CASES = [
         "(SELECT COUNT(*) FROM (SELECT g FROM (SELECT 'a' AS g, NULL AS v UNION ALL SELECT 'b', 1) AS t GROUP BY g HAVING SUM(v) <> 0) AS r)",
     },
   },
-  // Summary of a table (docs/IDEAS-SUMMARY.md), over 1, 2, 4, 8 and NULL
+  // Summary of a table (docs/ideas/SUMMARY.md), over 1, 2, 4, 8 and NULL
   {
     key: 'summary.count_distinct',
     forms: {

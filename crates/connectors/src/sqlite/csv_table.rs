@@ -25,7 +25,7 @@
 //!
 //! The alternative, a check of the text of `CREATE VIRTUAL TABLE` by Prisme
 //! with the module of rusqlite as it is, left the tables kept in a file
-//! unchecked (`docs/ROADMAP-SQLITE.md`, decision 22).
+//! unchecked (`docs/roadmaps/SQLITE.md`, decision 22).
 //!
 //! Parameters, each `name = value`, the value quoted or not:
 //!
@@ -46,8 +46,8 @@
 //! skipped. A value that is not UTF-8 fails the read. The width of the
 //! table is `columns`, or the count of values of the first row (header
 //! included). By default, the rows are read as the extension `csv` of
-//! SQLite reads them (`ext/misc/csv.c`, `docs/SQL-COMPARISON.md`, section
-//! 6): a missing value is an empty text, a value beyond the width is
+//! SQLite reads them (`ext/misc/csv.c`, `docs/reference/SQL-COMPARISON.md`,
+//! section 6): a missing value is an empty text, a value beyond the width is
 //! ignored, and a column a `schema` declares beyond the width is `NULL`.
 //! With `flexible = no`, a row of another count of values than the first,
 //! or a table wider than its rows, fails the read. The table is read-only.

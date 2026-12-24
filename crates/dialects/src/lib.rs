@@ -1,6 +1,6 @@
 //! Prisme's SQL dialects: analysis and rewriting of queries per dialect.
 //!
-//! Relies on `sqlparser` (see `docs/DEPENDENCIES.md`), with a MySQL
+//! Relies on `sqlparser` (see `docs/reference/DEPENDENCIES.md`), with a MySQL
 //! dialect of its own for the compound time units (`mysql::parser` module).
 //! For now: the default row limit (`limit` module), the read / write
 //! classification (`classify` module), whether a result tab can run its
@@ -57,7 +57,8 @@ pub enum Dialect {
     MySql,
     /// MariaDB. `sqlparser` has no MariaDB dialect: the MySQL one serves as a base.
     ///
-    /// Workaround: the missing MariaDB dialect of `sqlparser` (`docs/DEVELOPER.md`, section "Workarounds").
+    /// Workaround: the missing MariaDB dialect of `sqlparser` (`docs/guides/DEVELOPER.md`, section
+    /// "Workarounds").
     MariaDb,
     /// SQLite.
     Sqlite,

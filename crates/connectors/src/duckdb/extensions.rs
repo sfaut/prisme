@@ -1,10 +1,10 @@
-//! Extensions of DuckDB, for the navigator (`docs/ROADMAP-DUCKDB.md`,
+//! Extensions of DuckDB, for the navigator (`docs/roadmaps/DUCKDB.md`,
 //! decision 53): every extension it knows, read in `duckdb_extensions()`,
 //! those installed first, built in or from the repository `core`.
 //!
 //! An instance restricted to its allowed folders cannot run
 //! `duckdb_extensions()`, which reads the folder of the extensions
-//! (`docs/SQL-COMPARISON.md`, section 7): its list is read when it is
+//! (`docs/reference/SQL-COMPARISON.md`, section 7): its list is read when it is
 //! restricted, before its external access goes off, and kept with the
 //! instance (`Shared::keep_extensions`). It stays exact for the life of the
 //! instance, which can then neither install nor load an extension.

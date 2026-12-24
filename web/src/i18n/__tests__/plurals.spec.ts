@@ -1,9 +1,9 @@
 // @vitest-environment node
 /**
- * Plurals of the messages (`docs/DEVELOPER.md`, section "Translation of the interface"): a message
- * lists its forms after `|`, at most three (none | one | many; two forms are one | many), none
- * empty; and every call that reads a message with forms passes the number that picks one, as its
- * third argument: without it, the whole text with its bars shows.
+ * Plurals of the messages (`docs/guides/DEVELOPER.md`, section "Translation of the interface"): a
+ * message lists its forms after `|`, at most three (none | one | many; two forms are one | many),
+ * none empty; and every call that reads a message with forms passes the number that picks one, as
+ * its third argument: without it, the whole text with its bars shows.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'

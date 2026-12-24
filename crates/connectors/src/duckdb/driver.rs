@@ -33,8 +33,8 @@ pub(super) type DuckdbDriver = FilesDriver<DuckdbFiles>;
 const MAIN_SCHEMA: &str = "main";
 
 /// Lexical settings of every DuckDB session: double quotes delimit names,
-/// and the backslash escapes nothing in a string (`docs/SQL-COMPARISON.md`,
-/// section 7).
+/// and the backslash escapes nothing in a string
+/// (`docs/reference/SQL-COMPARISON.md`, section 7).
 const DIALECT_OPTIONS: DialectOptions = DialectOptions {
     ansi_quotes: true,
     no_backslash_escapes: true,
@@ -133,9 +133,9 @@ impl FileEngine for DuckdbFiles {
         //
     }
 
-    /// An empty file is not a DuckDB database (`docs/SQL-COMPARISON.md`,
-    /// section 7): it gives way to the database DuckDB writes there, at
-    /// once checkpointed and closed.
+    /// An empty file is not a DuckDB database
+    /// (`docs/reference/SQL-COMPARISON.md`, section 7): it gives way to the
+    /// database DuckDB writes there, at once checkpointed and closed.
     fn initialize(path: &Path) -> Result<(), String> {
         std::fs::remove_file(path).map_err(|error| error.to_string())?;
         let environment = Environment::new().map_err(|error| error.to_string())?;

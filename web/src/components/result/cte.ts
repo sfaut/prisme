@@ -1,7 +1,7 @@
 /**
  * Data as a CTE: the rows of a result written as a `WITH` query that gives
  * them back, to query them again on the same server or on another one
- * (`docs/IDEAS-EXPORTS.md`, section 4.5).
+ * (`docs/ideas/EXPORTS.md`, section 4.5).
  *
  * ```sql
  * WITH ds (id, name, created_at) AS (
@@ -35,30 +35,31 @@
  * - every other value as a string.
  *
  * SQLite has no typed literal of a date or a time, nor binary strings or bit
- * values (`docs/SQL-COMPARISON.md`, section 6): dates, date-times and times
- * are written as strings, which it stores as such, and bytes and bits in
+ * values (`docs/reference/SQL-COMPARISON.md`, section 6): dates, date-times and
+ * times are written as strings, which it stores as such, and bytes and bits in
  * hexadecimal (`X'616263'`), read as a BLOB. Its decimal numbers come back as
  * `REAL`, the class a `NUMERIC` column gives them too.
  *
  * DuckDB gives a list, a structure or a map as the text of its
  * `CAST(… AS VARCHAR)` (`[1, 2]`, `{'a': 1}`, `{k=1}`), which it casts back
  * to the same value: they are written `CAST('[1, 2]' AS INTEGER[])`, with
- * the type of their column, nested types included (`docs/SQL-COMPARISON.md`,
- * section 7). A union or a variant cast back from its text loses its member
- * or its type: they stay strings, and their column becomes text.
- * PostgreSQL reads back the text it gives every type: each value of one of
- * its results is cast from its text to the type of its column
+ * the type of their column, nested types included
+ * (`docs/reference/SQL-COMPARISON.md`, section 7). A union or a variant cast
+ * back from its text loses its member or its type: they stay strings, and their
+ * column becomes text. PostgreSQL reads back the text it gives every type: each
+ * value of one of its results is cast from its text to the type of its column
  * (`'12.50'::numeric(10,2)`, `'{1,2}'::integer[]`, `NULL::date`), which
  * keeps the type and the value, bytes from their hexadecimal text
  * (`'\x616263'::bytea`), `X'…'` being a bit string there. A result of
  * another engine casts its floats, temporals, JSON, bytes and bits to the
  * type of their family (`CteCasts.types`), and writes the other values
- * as literals (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result").
+ * as literals (`docs/reference/SQL-COMPARISON.md`, section 8, "CTE of a
+ * result").
  *
  * ClickHouse casts the same way, and reads its rows from the table function
  * `VALUES` (`SELECT * FROM VALUES (…)`), its versions before 26 having no
  * statement `VALUES`. Its tuples, maps, variants and geometries stay texts
- * (`docs/SQL-COMPARISON.md`, section 9, "CTE of a result").
+ * (`docs/reference/SQL-COMPARISON.md`, section 9, "CTE of a result").
  *
  * A value of a numeric column that does not read as a number is written as a
  * string, never as is. Strings double their quotes, and their backslashes

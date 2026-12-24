@@ -1,6 +1,6 @@
 # SQL parser of Prisme
 
-This document gathers the ideas for a SQL parser written for Prisme, in place of `sqlparser` (`sqlparser-rs`), for every engine, and for the trees it would feed, up to the plan of a query over several sources. Nothing is implemented nor decided: the forms below are sketches, to be tried on hard cases first. The question itself, with its gains and its costs, is question 31 of `docs/QUESTIONS.md`; the federated engine is described in `docs/FEDERATED.md`.
+This document gathers the ideas for a SQL parser written for Prisme, in place of `sqlparser` (`sqlparser-rs`), for every engine, and for the trees it would feed, up to the plan of a query over several sources. Nothing is implemented nor decided: the forms below are sketches, to be tried on hard cases first. The question itself, with its gains and its costs, is question 31 of `docs/ideas/QUESTIONS.md`; the federated engine is described in `docs/ideas/FEDERATED.md`.
 
 ## 1. Starting point: `sqlparser`
 
@@ -29,7 +29,7 @@ The tree can be walked, changed and printed back as SQL. Printing loses the comm
 
 ### 1.2 Why Prisme works around it
 
-It is flexible on names, as `name(...)` has one form for every function: `ROUND(price, 2, 7, 'x')` and `any_name(1, 2)` are accepted. Its grammar is fixed: a statement or a keyword it does not expect is an error. The workarounds (`docs/DEVELOPER.md`, section "Workarounds") are of two sorts.
+It is flexible on names, as `name(...)` has one form for every function: `ROUND(price, 2, 7, 'x')` and `any_name(1, 2)` are accepted. Its grammar is fixed: a statement or a keyword it does not expect is an error. The workarounds (`docs/guides/DEVELOPER.md`, section "Workarounds") are of two sorts.
 
 It refuses what the server accepts, and Prisme does not run what it cannot analyse:
 
@@ -84,7 +84,7 @@ What comes after it, from its tree: the resolution of the names, the types and t
 `sqlparser` mixes two needs. Two linked trees would serve each one fully:
 
 - the **tree of the text**, per dialect, which loses nothing: switches, limit, beautifier, errors;
-- the **tree of the meaning**, independent of the dialect: translation and federated engine. It is the logical plan of `docs/FEDERATED.md` (section 5.1), whose names of nodes prevail over those of the sketches.
+- the **tree of the meaning**, independent of the dialect: translation and federated engine. It is the logical plan of `docs/ideas/FEDERATED.md` (section 5.1), whose names of nodes prevail over those of the sketches.
 
 `#n` is the number of a node in the tree of the text, `a..b` its position; `from: #n` in the tree of the meaning points to it. A clause that is absent is not written.
 
@@ -187,7 +187,7 @@ Plan {
 }
 ```
 
-`CONCAT` shows why the second tree is needed. `CONCAT('a', NULL)` is NULL on MySQL and `a` on PostgreSQL (`docs/SQL-COMPARISON.md`, `null.concat_function`): a query written the same way on both sides gives two results. `nulls: Propagate` tells Prisme to write `name || 'x'` for PostgreSQL. The collation of the comparison is told too: it is reproduced, or the translation is refused.
+`CONCAT` shows why the second tree is needed. `CONCAT('a', NULL)` is NULL on MySQL and `a` on PostgreSQL (`docs/reference/SQL-COMPARISON.md`, `null.concat_function`): a query written the same way on both sides gives two results. `nulls: Propagate` tells Prisme to write `name || 'x'` for PostgreSQL. The collation of the comparison is told too: it is reproduced, or the translation is refused.
 
 ### 3.2 A CTE, a join and a correlated subquery
 
@@ -393,7 +393,7 @@ How the rules would be checked:
 1. each rule has its conditions written and its tests, traps included;
 2. queries drawn at random run with and without the optimisation, on data full of NULLs and duplicates: any difference is a bug;
 3. each rule can be turned off alone, to find the one at fault;
-4. an `EXPLAIN` shows which filter went where, and why another one stayed (`docs/IDEAS-EXPLAIN.md`).
+4. an `EXPLAIN` shows which filter went where, and why another one stayed (`docs/ideas/EXPLAIN.md`).
 
 ## 6. A gradual replacement
 
@@ -412,8 +412,8 @@ The main risk of the first step is a write classified as a read: the old reader 
 
 ## 7. Open questions
 
-1. **Start**: is the plan of the gradual replacement written (`docs/ROADMAP-PARSER.md`), and when does it start?
+1. **Start**: is the plan of the gradual replacement written (`docs/roadmaps/PARSER.md`), and when does it start?
 2. **Unknown syntax**: does a statement the parser does not know stay refused at the run, as today? Proposed: yes, as it guarantees the first aim.
 3. **Forms of the trees**: to be tried on window functions, recursive CTEs, nested values, and the statements that write.
-4. **Comparison of the texts** between sources: `'EU' = 'eu'` is true on MySQL by default and false on ClickHouse. A single rule is needed, as for the time zone of the dates (`docs/FEDERATED.md`, section 6) and the NULLs (its section 7).
+4. **Comparison of the texts** between sources: `'EU' = 'eu'` is true on MySQL by default and false on ClickHouse. A single rule is needed, as for the time zone of the dates (`docs/ideas/FEDERATED.md`, section 6) and the NULLs (its section 7).
 5. **Speed**: which time of analysis is acceptable at each keystroke, on which size of text?

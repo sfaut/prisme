@@ -6,7 +6,8 @@
 //! The server names an error by the header `X-ClickHouse-Exception-Code`
 //! when it fails before its first rows; after them, the status is 200
 //! already: the exception ends the body, after a line `__exception__`, and
-//! the connection breaks (`docs/SQL-COMPARISON.md`, section 9, "Errors").
+//! the connection breaks (`docs/reference/SQL-COMPARISON.md`, section 9,
+//! "Errors").
 
 use std::error::Error;
 use std::io;

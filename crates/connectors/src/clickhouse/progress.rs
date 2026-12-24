@@ -1,7 +1,7 @@
 //! Progress of the running statement of a ClickHouse session, as
-//! `system.processes` tells it (`docs/SQL-COMPARISON.md`, section 9,
+//! `system.processes` tells it (`docs/reference/SQL-COMPARISON.md`, section 9,
 //! "Progress"): the share read of what it expects to read, and its memory.
-//! The rows read are not told (`docs/ROADMAP-CLICKHOUSE.md`, decision 30),
+//! The rows read are not told (`docs/roadmaps/CLICKHOUSE.md`, decision 30),
 //! nor anything when the server expects no count. The readings go beside the session, which its statement holds,
 //! and stay out of the history of the queries (`sql_log`): Prisme sends
 //! them, not the user.

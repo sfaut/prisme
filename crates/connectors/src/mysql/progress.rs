@@ -4,7 +4,7 @@
 //! statement, from its stages (`STAGE`, `MAX_STAGE`) and the share of the
 //! current one (`PROGRESS`). MariaDB counts stages only for some statements
 //! (an `ALTER TABLE` by copy, an index added); MySQL tells the stage alone
-//! (`docs/SQL-COMPARISON.md`, section 3.19).
+//! (`docs/reference/SQL-COMPARISON.md`, section 3.19).
 //!
 //! The connection of the statement is busy with it: the readings go through
 //! a side connection of the same account (`server::SideConnection`), which

@@ -17,9 +17,10 @@ use crate::rules::DialectRules;
 use crate::words::expect_end;
 use crate::{Dialect, DialectOptions, DialectSpec};
 
-/// SQLite, as measured on the library Prisme ships (`docs/SQL-COMPARISON.md`,
-/// section 6): `--` without a space, no backslash escape, names in double
-/// quotes, backticks or square brackets, bodies of the triggers.
+/// SQLite, as measured on the library Prisme ships
+/// (`docs/reference/SQL-COMPARISON.md`, section 6): `--` without a space, no
+/// backslash escape, names in double quotes, backticks or square brackets,
+/// bodies of the triggers.
 pub(crate) static SQLITE: DialectSpec = DialectSpec {
     lexical: LexicalRules {
         hash_comments: false,
@@ -62,7 +63,7 @@ impl DialectRules for SqliteRules {
     /// any module arguments, else a statement of `sqlparser`.
     ///
     /// Workaround: the statements `sqlparser` does not parse
-    /// (`docs/DEVELOPER.md`, section "Workarounds").
+    /// (`docs/guides/DEVELOPER.md`, section "Workarounds").
     fn parse_statement(
         &self,
         parser: &mut Parser,

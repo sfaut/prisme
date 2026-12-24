@@ -75,7 +75,7 @@ export function csvCell(cell: Cell | undefined, family: TypeFamily | undefined):
 
 /**
  * Names given to several columns: the export is refused rather than producing
- * columns that cannot be told apart (`docs/IDEAS-EXPORTS.md`, section 2).
+ * columns that cannot be told apart (`docs/ideas/EXPORTS.md`, section 2).
  *
  * @param names Names of the exported columns.
  * @returns Each duplicate name once, in the order of the columns.

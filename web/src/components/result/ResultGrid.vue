@@ -166,7 +166,7 @@ const props = defineProps<{
  * theme's variable itself, in CSS.
  *
  * Fixed size: the scroll position is in pixels, so this theme length is read
- * once (`docs/DEVELOPER.md`, section "Lengths in pixels").
+ * once (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
  */
 const ROW_HEIGHT = cssPixels('--grid-row-height', 22)
 
@@ -220,7 +220,7 @@ const viewMemory = createViewMemory()
  * new rows at once, since each chunk costs an update of the grid and a drawing
  * (three per batch of rows, during the reception of a large result). Measured
  * on 2026-10-31 for 1 million rows: received in 10 to 12 s at once, 18 to 20 s
- * by chunks (`docs/PERFORMANCES.md`, chapter 12).
+ * by chunks (`docs/reference/PERFORMANCES.md`, chapter 12).
  */
 const VIEW_CHUNK = 2000
 
@@ -425,7 +425,7 @@ function onResizeStart(event: PointerEvent, column: number): void {
   handle.setPointerCapture(event.pointerId)
   // Fixed sizes: the pointer only gives pixels; the drag starts from the
   // width drawn, in pixels too, and the width it reaches converts into `rem`
-  // with the root's font size (`docs/DEVELOPER.md`, section "Lengths in pixels").
+  // with the root's font size (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
   const width = handle.parentElement?.getBoundingClientRect().width ?? 0
   resizing = { column, x: event.clientX, width, rootSize: rootFontPixels() }
 }

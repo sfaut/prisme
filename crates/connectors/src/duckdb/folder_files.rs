@@ -1,5 +1,5 @@
 //! Files of the allowed folders, read on a DuckDB connection: the columns of
-//! a file, and what DuckDB lacks to read it (`docs/ROADMAP-DUCKDB.md`,
+//! a file, and what DuckDB lacks to read it (`docs/roadmaps/DUCKDB.md`,
 //! decisions 49 to 51).
 //!
 //! A file is read as the navigator writes its reading, `FROM '<path>'`:
@@ -11,12 +11,13 @@
 //!
 //! Excel files need the extension `excel`, which the library does not
 //! bundle. An instance restricted to its allowed folders can neither install
-//! nor load an extension (measured on DuckDB 2.0.1, `docs/SQL-COMPARISON.md`,
-//! section 7): it loads `excel` when it opens, before its restriction,
-//! installing it first under the switch **Extensions** (decision 52). An
-//! extension is missing while its reading function is absent from the
-//! catalog of the instance, which the restriction does not hide, where
-//! `duckdb_extensions()` reads the folder of the extensions.
+//! nor load an extension (measured on DuckDB 2.0.1,
+//! `docs/reference/SQL-COMPARISON.md`, section 7): it loads `excel` when it
+//! opens, before its restriction, installing it first under the switch
+//! **Extensions** (decision 52). An extension is missing while its reading
+//! function is absent from the catalog of the instance, which the restriction
+//! does not hide, where `duckdb_extensions()` reads the folder of the
+//! extensions.
 
 use std::path::Path;
 

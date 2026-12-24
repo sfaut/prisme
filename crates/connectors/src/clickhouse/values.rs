@@ -1,7 +1,7 @@
 //! Values and types of ClickHouse, in the neutral forms of
 //! `crate::columns`: the family of a type from its name, wrappers left aside
 //! (`Nullable`, `LowCardinality`), and the text of a cell from its field of
-//! `TabSeparated` (`docs/SQL-COMPARISON.md`, section 9, "Text of the
+//! `TabSeparated` (`docs/reference/SQL-COMPARISON.md`, section 9, "Text of the
 //! values").
 //!
 //! The server writes the text of every type; Prisme only undoes the escapes

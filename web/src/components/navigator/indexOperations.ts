@@ -16,13 +16,13 @@
  *   error 4174), and named `PRIMARY` for good: it is removed by
  *   `DROP PRIMARY KEY`.
  *
- * SQLite has no `ALTER TABLE` of the keys (`docs/SQL-COMPARISON.md`, section
- * 6): its block adds a unique index or an index by `CREATE [UNIQUE] INDEX`,
- * the schema on the index and the table unqualified, which it requires, then
- * rebuilds this one (`REINDEX`, under the "Maintenance" switch) and drops it
- * (`DROP INDEX`). The primary key of a table is never added afterwards; an
- * index of a constraint (`sqlite_autoindex_…`, a name SQLite reserves) is
- * never dropped; no index is renamed nor hidden.
+ * SQLite has no `ALTER TABLE` of the keys (`docs/reference/SQL-COMPARISON.md`,
+ * section 6): its block adds a unique index or an index by
+ * `CREATE [UNIQUE] INDEX`, the schema on the index and the table unqualified,
+ * which it requires, then rebuilds this one (`REINDEX`, under the "Maintenance"
+ * switch) and drops it (`DROP INDEX`). The primary key of a table is never
+ * added afterwards; an index of a constraint (`sqlite_autoindex_…`, a name
+ * SQLite reserves) is never dropped; no index is renamed nor hidden.
  */
 
 import type { Flavor } from '@/api/generated/Flavor'
@@ -279,7 +279,7 @@ function postgresqlIndexOperations(target: IndexTarget, server: IndexServer): st
  * Operations of DuckDB: creating a unique index, an index, then, for an
  * index other than the primary key, its removal. Its index is named
  * unqualified, in the schema of its table; it renames none and rebuilds
- * none (`docs/SQL-COMPARISON.md`, section 7).
+ * none (`docs/reference/SQL-COMPARISON.md`, section 7).
  *
  * @param target Index the operations act on.
  * @param server Server the operations are written for.

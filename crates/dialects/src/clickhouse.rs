@@ -22,11 +22,11 @@ use crate::rules::DialectRules;
 use crate::temporary::TableName;
 use crate::{Dialect, DialectOptions, DialectSpec};
 
-/// ClickHouse, as measured on 25.3 to 26.12 (`docs/SQL-COMPARISON.md`,
-/// section 9): comments opened by `--` without a space, `#`, `#!` and `//`,
-/// block comments that nest, backslash escapes in the strings, names in
-/// double quotes or backticks, strings in dollars. Its databases are its
-/// schemas, and its names are case-sensitive.
+/// ClickHouse, as measured on 25.3 to 26.12
+/// (`docs/reference/SQL-COMPARISON.md`, section 9): comments opened by `--`
+/// without a space, `#`, `#!` and `//`, block comments that nest, backslash
+/// escapes in the strings, names in double quotes or backticks, strings in
+/// dollars. Its databases are its schemas, and its names are case-sensitive.
 pub(crate) static CLICKHOUSE: DialectSpec = DialectSpec {
     lexical: LexicalRules {
         hash_comments: true,

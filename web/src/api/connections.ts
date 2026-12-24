@@ -117,7 +117,7 @@ export function serverLabel(info: SourceInfo): string {
 
 /**
  * Warning on a server older than the oldest version Prisme supports
- * (`docs/ROADMAP-V1.md`, section 2.10), `null` for a supported server.
+ * (`docs/roadmaps/V1.md`, section 2.10), `null` for a supported server.
  *
  * @param info Identity of the server.
  */
@@ -132,7 +132,7 @@ export function versionWarning(info: SourceInfo): string | null {
 
 /**
  * Warning on the databases of a source held in files that could not be
- * opened, each with why: the sessions open without them (`docs/ROADMAP-SQLITE.md`,
+ * opened, each with why: the sessions open without them (`docs/roadmaps/SQLITE.md`,
  * decision 7); `null` when every one opened.
  *
  * @param info Identity of the source, with the state of its databases.

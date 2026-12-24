@@ -2,13 +2,13 @@
 
 This document gathers the ideas for illustrating the connectors with the logos of their engines, and the questions still open. Nothing is implemented: the files are in the repository, their use in the interface comes later. The subject was raised on 2026-12-05.
 
-![Every logo, engine by engine, on a light and a dark ground](IDEAS-ICONS.png)
+![Every logo, engine by engine, on a light and a dark ground](ICONS.png)
 
-`IDEAS-ICONS.png` shows every logo of `web/src/assets/engines/`, engine by engine: the small icon first, then each file of the vendor, each on a light and a dark ground, with its file name. The formats a browser does not show (EPS, AI) are only named under their engine.
+`ICONS.png` shows every logo of `web/src/assets/engines/`, engine by engine: the small icon first, then each file of the vendor, each on a light and a dark ground, with its file name. The formats a browser does not show (EPS, AI) are only named under their engine.
 
 ## 1. Files in the repository
 
-`web/src/assets/engines/` holds two folders (`docs/DEVELOPER.md`, section "Logos of the engines"):
+`web/src/assets/engines/` holds two folders (`docs/guides/DEVELOPER.md`, section "Logos of the engines"):
 
 - `mini/`: one small icon per engine or service, drawn on a 16 × 16 grid in its own colors, named after it (`postgresql.svg`, `sql-server.svg`...). 15 icons: Amazon Athena, Amazon Redshift, BigQuery, ClickHouse, Databricks, Druid, MongoDB, MySQL, PostgreSQL, Presto, Snowflake, Spark SQL, SQL Server, SQLite, Starburst (Trino). They were cleaned without any change to their drawing (identical rendering, pixel for pixel, at 16 and 512 px). MariaDB and DuckDB have none.
 - `press/<engine>/`: the official files of the engines Prisme serves or plans, as their vendors published them on 2026-12-05, under their original names, the archives unpacked.

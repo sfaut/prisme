@@ -5,7 +5,7 @@
 //! of a string (`'C:\'`).
 //!
 //! Workaround: `sqlparser` does not parse the compound units, and has no
-//! MariaDB dialect (`docs/DEVELOPER.md`, section "Workarounds").
+//! MariaDB dialect (`docs/guides/DEVELOPER.md`, section "Workarounds").
 //!
 //! `sqlparser` (0.64) knows the simple units (`DAY`, `MONTH`...), not the
 //! compound units of MySQL and MariaDB (`YEAR_MONTH`, `DAY_HOUR`...): it

@@ -113,7 +113,7 @@ export type Capabilities = {
   server: ServerRules | null;
   /**
    * The engine has extensions, read by `Session::extensions`
-   * (`docs/IDEAS-EXTENSIONS.md`).
+   * (`docs/ideas/EXTENSIONS.md`).
    */
   extensions: boolean;
 };

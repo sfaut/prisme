@@ -1,5 +1,5 @@
 //! Contracts of the connectors: what the server asks of any engine, whatever
-//! its driver (`docs/ROADMAP-SQLITE.md`, section "Contracts").
+//! its driver (`docs/roadmaps/SQLITE.md`, section "Contracts").
 //!
 //! An engine is reached through its `Driver`, which the registry gives
 //! (`drivers::of`): the driver tests a source (`probe`) and opens sessions on
@@ -196,7 +196,7 @@ pub struct FilesSettings {
 
 /// Files and extensions the statements of a source held in files reach,
 /// besides its databases: read by DuckDB, which sets them when its instance
-/// opens, for the life of the instance (`docs/ROADMAP-DUCKDB.md`, decisions 1,
+/// opens, for the life of the instance (`docs/roadmaps/DUCKDB.md`, decisions 1,
 /// 2 and 43). SQLite reads no file in SQL but the databases it attaches.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FilesAccess {
@@ -213,7 +213,7 @@ pub struct FilesAccess {
     /// Can the instance install the extensions it needs to read the files
     /// of its allowed folders, when it opens (switch **Extensions**)? A
     /// restricted instance can neither install nor load an extension
-    /// afterwards (`docs/ROADMAP-DUCKDB.md`, decision 52).
+    /// afterwards (`docs/roadmaps/DUCKDB.md`, decision 52).
     pub install_extensions: bool,
 }
 
@@ -245,7 +245,7 @@ pub struct OpenOptions {
     pub session_key: Option<String>,
     /// Name of the resources that the sessions of one saved connection
     /// share, for an engine that shares them between its editors: the
-    /// instance of DuckDB of a main database in memory (`docs/ROADMAP-DUCKDB.md`,
+    /// instance of DuckDB of a main database in memory (`docs/roadmaps/DUCKDB.md`,
     /// decisions 8 and 42). `None`: those of the session.
     pub source_key: Option<String>,
     /// Is this the opening of a query session, the moment its source
@@ -262,7 +262,7 @@ pub struct OpenOptions {
 }
 
 /// How a timestamp with time zone is written in a result
-/// (`docs/ROADMAP-DUCKDB.md`, decision 41).
+/// (`docs/roadmaps/DUCKDB.md`, decision 41).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
@@ -403,7 +403,7 @@ pub struct Capabilities {
     /// family.
     pub server: Option<ServerRules>,
     /// The engine has extensions, read by `Session::extensions`
-    /// (`docs/IDEAS-EXTENSIONS.md`).
+    /// (`docs/ideas/EXTENSIONS.md`).
     pub extensions: bool,
 }
 
@@ -499,7 +499,7 @@ pub struct FilesRules {
     pub statistics: bool,
     /// Formats of the files its statements read, besides its databases:
     /// those the navigator lists in the allowed folders
-    /// (`docs/ROADMAP-DUCKDB.md`, decision 49).
+    /// (`docs/roadmaps/DUCKDB.md`, decision 49).
     pub file_formats: Vec<FileFormat>,
     /// Extensions of the names of its database files, in lower case and
     /// without their dot (`db`, `sqlite`).
@@ -701,7 +701,7 @@ pub trait Driver: Send + Sync {
 
     /// Statements that read the file at `path`, of the format `format`, in
     /// their order, as the navigator appends them to an editor
-    /// (`docs/ROADMAP-DUCKDB.md`, decision 50): DuckDB reads a file by its
+    /// (`docs/roadmaps/DUCKDB.md`, decision 50): DuckDB reads a file by its
     /// path, SQLite through a virtual table of its module `csv`.
     ///
     /// # Errors
@@ -717,7 +717,7 @@ pub trait Driver: Send + Sync {
     -> BoxFuture<'a, Result<SourceInfo, ConnectorError>>;
 
     /// Creates the empty database of `location`, which must not exist yet,
-    /// as the engine opens it (`docs/ROADMAP-DUCKDB.md`, decision 11): an empty
+    /// as the engine opens it (`docs/roadmaps/DUCKDB.md`, decision 11): an empty
     /// file for SQLite, a database written by the engine for DuckDB. Only
     /// for a source held in files: a server refuses (`NotCreatable`).
     ///
@@ -741,7 +741,7 @@ pub trait Driver: Send + Sync {
     ) -> BoxFuture<'a, Result<Box<dyn Session>, ConnectorError>>;
 }
 
-/// State of the transaction of a session (`docs/ROADMAP-POSTGRESQL.md`,
+/// State of the transaction of a session (`docs/roadmaps/POSTGRESQL.md`,
 /// decision 51).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -910,7 +910,7 @@ pub trait Canceller: Send + Sync {
 }
 
 /// How far the running statement of a session has gone, as its engine
-/// tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
+/// tells it: what each engine tells is in `docs/reference/SQL-COMPARISON.md`
 /// (section 3.19, and section 7 for DuckDB).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, TS)]
 #[ts(export)]

@@ -16,7 +16,7 @@
 //! it has no period, and stops the computation when a row taken into account
 //! holds it: a date without a day in the calendar, which MySQL and MariaDB can
 //! hold (`0000-00-00`, `2026-03-00`, `2026-02-30`) and which the servers read
-//! each in their own way (`docs/SQL-COMPARISON.md`, section 3.12), a date before
+//! each in their own way (`docs/reference/SQL-COMPARISON.md`, section 3.12), a date before
 //! the Christian era (PostgreSQL, DuckDB), `infinity`, any other text.
 //!
 //! A filter compares dates, instants, hours and periods as their text, once their

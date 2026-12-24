@@ -2,8 +2,8 @@
 -- more per command, with the clauses and options of each, one statement per
 -- line. Each was checked on PostgreSQL 19.0 and 12.22 on 2026-12-15, inside
 -- BEGIN ... ROLLBACK: none raised a syntax error on 19; on 12, the forms of
--- later versions did (`docs/SQL-COMPARISON.md`, section 8). Prisme parses
--- every one (`crates/dialects/src/postgresql.rs`).
+-- later versions did (`docs/reference/SQL-COMPARISON.md`, section 8). Prisme
+-- parses every one (`crates/dialects/src/postgresql.rs`).
 ALTER AGGREGATE a(int) RENAME TO b
 ALTER AGGREGATE a(int) OWNER TO r
 ALTER AGGREGATE a(int) SET SCHEMA s

@@ -1,5 +1,5 @@
 //! ClickHouse connector, through its HTTP interface
-//! (`docs/ROADMAP-CLICKHOUSE.md`, decisions 3 and 16): each statement is a
+//! (`docs/roadmaps/CLICKHOUSE.md`, decisions 3 and 16): each statement is a
 //! request, its rows the text the server writes
 //! (`TabSeparatedWithNamesAndTypes`), its settings the parameters of the URL.
 //!

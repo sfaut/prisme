@@ -1,6 +1,6 @@
-//! Matrix of the capabilities of the engines, `docs/CAPABILITIES.md`: what
-//! each engine declares (`Driver::capabilities`), side by side, so that the
-//! work on an engine and the gaps between them are read at a glance, and
+//! Matrix of the capabilities of the engines, `docs/reference/CAPABILITIES.md`:
+//! what each engine declares (`Driver::capabilities`), side by side, so that
+//! the work on an engine and the gaps between them are read at a glance, and
 //! that each change of a capability shows in the diff of a commit.
 //!
 //! The test writes the matrix, as `ts-rs` writes the TypeScript types: the
@@ -227,7 +227,7 @@ fn files_rows(all: &[Capabilities]) -> String {
     text
 }
 
-/// The matrix, as `docs/CAPABILITIES.md` holds it.
+/// The matrix, as `docs/reference/CAPABILITIES.md` holds it.
 fn matrix() -> String {
     let all: Vec<Capabilities> = Engine::ALL
         .iter()
@@ -243,7 +243,7 @@ fn matrix() -> String {
          `Capabilities` each driver declares (`crates/connectors/src/api.rs`, where each field is \
          documented): not edited by hand, committed with the change that modifies it. The contract \
          suite checks each capability against what the sessions of the engine do \
-         (`crates/connectors/tests/integration/contract.rs`); `docs/DEVELOPER.md`, section \
+         (`crates/connectors/tests/integration/contract.rs`); `docs/guides/DEVELOPER.md`, section \
          \"Adding an engine\", lists the steps of a new engine.\n\n",
     );
 
@@ -298,7 +298,7 @@ fn matrix() -> String {
 
 #[test]
 fn writes_the_matrix_of_the_capabilities() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/CAPABILITIES.md");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/CAPABILITIES.md");
     let matrix = matrix();
     if std::fs::read_to_string(&path).ok().as_deref() != Some(matrix.as_str()) {
         std::fs::write(&path, matrix).unwrap();

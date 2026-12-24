@@ -24,7 +24,7 @@
 //! appended to its store (`Engine::store_mut`), then taken into account
 //! (`Engine::grow`). The forms already derived from the columns (dictionaries,
 //! numbers, date levels) then read only the new rows, as a table is to follow
-//! the reception (`docs/PERFORMANCES.md`, chapter 17). The engine keeps the
+//! the reception (`docs/reference/PERFORMANCES.md`, chapter 17). The engine keeps the
 //! finest groups and the states of the last table it updates
 //! (`Engine::update`), and its next update of the same table adds only the
 //! rows taken in since.

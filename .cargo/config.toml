@@ -9,8 +9,8 @@ TS_RS_LARGE_INT = "number"
 # SQLite is compiled without its memory statistics, as SQLite recommends:
 # they take a global mutex on every allocation, which the threads of a
 # process then wait for (the parallel tests of the server ran ten times
-# slower, docs/PERFORMANCES.md, section 19). Prisme reads none of them, and
-# sets no heap limit, which they would enforce.
+# slower, docs/reference/PERFORMANCES.md, section 19). Prisme reads none of
+# them, and sets no heap limit, which they would enforce.
 LIBSQLITE3_FLAGS = "-DSQLITE_DEFAULT_MEMSTATUS=0"
 
 # On Windows (MSVC), the C runtime is built into prisme.exe: the executable no

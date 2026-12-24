@@ -2,8 +2,8 @@
 //! byte while the dictionary holds 256 values at most, two up to 65,536,
 //! four beyond. Most levels of a pivot table hold few values (a country, a
 //! category, a month), and their codes then weigh a quarter of what four
-//! bytes would (`docs/PERFORMANCES.md`, chapter 17). The codes widen once, in
-//! place of their array, when the dictionary outgrows their width.
+//! bytes would (`docs/reference/PERFORMANCES.md`, chapter 17). The codes widen
+//! once, in place of their array, when the dictionary outgrows their width.
 
 use crate::growth;
 

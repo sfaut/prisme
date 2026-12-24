@@ -190,7 +190,7 @@ const emit = defineEmits<{
  * labels per level, in pixels, to turn the scroll position into the lines and
  * the columns to draw.
  *
- * Fixed sizes: read once (`docs/DEVELOPER.md`, section "Lengths in
+ * Fixed sizes: read once (`docs/guides/DEVELOPER.md`, section "Lengths in
  * pixels").
  */
 const LINE_HEIGHT = cssPixels('--grid-row-height', 22)
@@ -202,7 +202,7 @@ const LEVEL_WIDTH = cssPixels('--pivot-level-width', 120)
  * steps: the smallest width and the cap of a width fitted to the content, those of the result
  * grid.
  *
- * Fixed sizes: read once (`docs/DEVELOPER.md`, section "Lengths in pixels").
+ * Fixed sizes: read once (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
  */
 const STEP = cssPixels('--spacing', 3)
 const BOUNDS: WidthBounds = {
@@ -215,7 +215,7 @@ const BOUNDS: WidthBounds = {
  * Room of the texts of a column of values, and bounds of its default width, those of the
  * estimate of the result grid: an `em` of the table's font (`--text-base`) is one of the root.
  *
- * Fixed sizes: read once (`docs/DEVELOPER.md`, section "Lengths in pixels").
+ * Fixed sizes: read once (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
  */
 const TEXT_ROOM: TextRoom = {
   character: cssPixels('--grid-char-width', 7.2),
@@ -787,7 +787,7 @@ function columnElements(resized: Resized): HTMLElement[] {
  */
 function fitWidth(resized: Resized): void {
   // Fixed sizes: the elements give pixels, the width keeps whole steps
-  // (`docs/DEVELOPER.md`, section "Lengths in pixels").
+  // (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
   const current = columnPixels(resized)
   const needs = columnElements(resized).map(
     (element) => current + wholeWidth(element) - element.getBoundingClientRect().width,

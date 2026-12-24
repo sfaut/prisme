@@ -1,5 +1,5 @@
-//! Inventory of the dependencies, `docs/DEPENDENCIES.md`, checked against
-//! the manifests: every dependency of `crates/*/Cargo.toml` and of
+//! Inventory of the dependencies, `docs/reference/DEPENDENCIES.md`, checked
+//! against the manifests: every dependency of `crates/*/Cargo.toml` and of
 //! `web/package.json` has its entry, every entry names a dependency still
 //! there, and every constraint fixed on purpose (`=` in a `Cargo.toml`, an
 //! exact version or `~` in `web/package.json`, the channel of
@@ -162,8 +162,8 @@ fn within(constraint: &str, listed: &str) -> bool {
     constraint == listed || constraint.starts_with(&format!("{listed}."))
 }
 
-/// What `docs/DEPENDENCIES.md` holds: the names of its entries, and the
-/// rows of its table "Pinned versions" (name, constraint).
+/// What `docs/reference/DEPENDENCIES.md` holds: the names of its entries, and
+/// the rows of its table "Pinned versions" (name, constraint).
 struct Inventory {
     entries: BTreeSet<String>,
     pinned: BTreeMap<String, String>,
@@ -172,7 +172,7 @@ struct Inventory {
 impl Inventory {
     /// Reads the document.
     fn read() -> Self {
-        let text = read(&root().join("docs/DEPENDENCIES.md"));
+        let text = read(&root().join("docs/reference/DEPENDENCIES.md"));
         let entries = text
             .lines()
             .filter_map(|line| line.strip_prefix("### "))
@@ -181,7 +181,7 @@ impl Inventory {
         let section = text
             .split("\n## ")
             .find(|section| section.starts_with("Pinned versions\n"))
-            .expect("section \"Pinned versions\" of docs/DEPENDENCIES.md");
+            .expect("section \"Pinned versions\" of docs/reference/DEPENDENCIES.md");
         let mut pinned = BTreeMap::new();
         for row in section
             .lines()
@@ -240,7 +240,7 @@ fn inventory_follows_the_manifests() {
 
     assert!(
         errors.is_empty(),
-        "docs/DEPENDENCIES.md does not follow the manifests:\n- {}",
+        "docs/reference/DEPENDENCIES.md does not follow the manifests:\n- {}",
         errors.join("\n- ")
     );
 }

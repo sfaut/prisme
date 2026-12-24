@@ -226,7 +226,7 @@ function errorLine(statement: string, position: number): string {
  * Text of the answer of an engine, as `psql` writes it after the level of
  * the error: its message, the line of the statement where the error is with
  * its caret, then the detail and the hint of the engine
- * (`docs/ROADMAP-POSTGRESQL.md`, decision 52).
+ * (`docs/roadmaps/POSTGRESQL.md`, decision 52).
  *
  * @param answer Answer of the engine.
  * @param statement Statement that failed, `''` when unknown.

@@ -6,7 +6,7 @@
 //!
 //! The connection never creates a file: it opens without
 //! `SQLITE_OPEN_CREATE`, which its attachments inherit
-//! (`docs/SQL-COMPARISON.md`, section 6). It names every database by a URI:
+//! (`docs/reference/SQL-COMPARISON.md`, section 6). It names every database by a URI:
 //! a file in the default file system of SQLite, which the URI names, as an
 //! attachment would otherwise open in that of the main database (`memdb`
 //! for a main database in memory); a remote copy read-only (`mode=ro`); a
@@ -118,7 +118,7 @@ pub(super) fn attach(connection: &Connection, database: &Planned, key: &str) -> 
 /// their attachment, `temp` left out, each with the file SQLite lists for
 /// it: empty for a database in memory, and for any database of a connection
 /// whose main database is in `memdb`, unless its `ATTACH` named a file
-/// system (`docs/SQL-COMPARISON.md`, section 6).
+/// system (`docs/reference/SQL-COMPARISON.md`, section 6).
 pub(super) fn listed(connection: &Connection) -> rusqlite::Result<Vec<(String, String)>> {
     let sql = "SELECT name, file FROM pragma_database_list WHERE name <> 'temp' ORDER BY seq";
     traced_blocking(sql, || {

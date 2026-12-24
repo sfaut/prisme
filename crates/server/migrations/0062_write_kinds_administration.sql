@@ -1,5 +1,5 @@
 -- Adds the switches of what no switch allowed, for every engine (WriteKind,
--- crates/dialects/src/classify.rs; docs/ROADMAP-POSTGRESQL.md, decision 22):
+-- crates/dialects/src/classify.rs; docs/roadmaps/POSTGRESQL.md, decision 22):
 -- the triggers (and the event triggers and rules of PostgreSQL), the roles
 -- and their privileges, the servers (and the foreign data wrappers and user
 -- mappings of PostgreSQL), the replication, the tablespaces, and the

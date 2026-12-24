@@ -42,7 +42,8 @@ pub fn syntax_error(sql: &str, dialect: impl Into<SessionDialect>) -> Option<Syn
 /// Separates a `sqlparser` message from its final position, if it has one.
 ///
 /// Workaround: `ParserError` only gives its position in its text, in
-/// English; a change of the wording gives line 0 (`docs/DEVELOPER.md`, section "Workarounds").
+/// English; a change of the wording gives line 0 (`docs/guides/DEVELOPER.md`, section
+/// "Workarounds").
 fn with_location(text: &str) -> SyntaxError {
     let parsed = text
         .rsplit_once(LOCATION_MARK)

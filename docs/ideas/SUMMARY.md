@@ -1,6 +1,6 @@
 # Summary of a table
 
-This document gathers the ideas for a summary of a table, the same for every engine, and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for the `SUMMARIZE` of DuckDB (`docs/ROADMAP-DUCKDB.md`, step 7), then moved here: the other engines have no such statement, and a summary common to the engines is designed once for all of them. The measures are in `docs/SQL-COMPARISON.md`, section 3.20, and section 6 for the SQLite that Prisme ships.
+This document gathers the ideas for a summary of a table, the same for every engine, and the questions still open. Nothing is implemented. The subject was raised on 2026-12-05 for the `SUMMARIZE` of DuckDB (`docs/roadmaps/DUCKDB.md`, step 7), then moved here: the other engines have no such statement, and a summary common to the engines is designed once for all of them. The measures are in `docs/reference/SQL-COMPARISON.md`, section 3.20, and section 6 for the SQLite that Prisme ships.
 
 ## 1. What `SUMMARIZE` of DuckDB gives
 
@@ -34,7 +34,7 @@ SELECT 'nom', 'varchar(50)', MIN(nom), MAX(nom), COUNT(DISTINCT nom),
 FROM t
 ```
 
-What each engine computes (section 3.20 of `docs/SQL-COMPARISON.md`):
+What each engine computes (section 3.20 of `docs/reference/SQL-COMPARISON.md`):
 
 | Statistic | MySQL | MariaDB | PostgreSQL | SQLite of Prisme | DuckDB |
 |---|---|---|---|---|---|

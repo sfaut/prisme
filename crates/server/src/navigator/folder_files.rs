@@ -1,5 +1,5 @@
 //! Files of the allowed folders of a connection, for the object navigator
-//! (`docs/ROADMAP-DUCKDB.md`, decisions 49 to 51).
+//! (`docs/roadmaps/DUCKDB.md`, decisions 49 to 51).
 //!
 //! Routes, each with `?editor=` as the catalog:
 //!

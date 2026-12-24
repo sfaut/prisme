@@ -5,7 +5,7 @@
 
   The server's renderer is `markdown` with its default options, which escape the raw HTML of a
   text and take their target from the links of a dangerous protocol, so that what arrives here is
-  safe to insert (`docs/ROADMAP-UPDATE.md`, decision 9). A link to the web opens in another tab,
+  safe to insert (`docs/roadmaps/UPDATE.md`, decision 9). A link to the web opens in another tab,
   out of the page of Prisme.
 
   The styles of the elements the renderer produces (titles, lists, code, links) are here: the

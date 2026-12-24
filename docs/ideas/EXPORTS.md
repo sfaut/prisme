@@ -47,7 +47,7 @@ The table can also be exported as an image **[decided]**: PNG and WebP, plus SVG
 
 Prisme has not used the right click so far, and it is better to keep it that way. Leads:
 
-- **Ctrl+C** copies in the default format (tabular at first). This default format joins the profile setting already planned for headers (`docs/QUESTIONS.md`, point 27).
+- **Ctrl+C** copies in the default format (tabular at first). This default format joins the profile setting already planned for headers (`docs/ideas/QUESTIONS.md`, point 27).
 - **"Presse-papiers" group** of the export menu (section 4.4), which already copies the CTE: one format per entry, plus "without headers".
 - **Ctrl+Shift+C** copies again in the last format chosen from this group.
 
@@ -87,7 +87,7 @@ The full export runs as a background task, and an export manager tells when the 
 - Stopping an export closes its connection on the server (`KILL CONNECTION`): a `KILL QUERY` leaves the rows already on their way to be read, nearly a million rows through the ports of Docker Desktop. The partial file stays, and the manager offers to download it, as that of a failed or interrupted export.
 - The folder is cleaned from the manager only, never automatically: "Retirer" stops a running export, deletes its file, then its row. An export left running by a stop of Prisme becomes "interrupted" at the next start, its partial file kept. Its counters are saved every half second while it runs: at the next start, the rows written after the last save are counted in its file, and its last write gives its end.
 - The folder and the table are compared on each reading of the list. Only the files named by Prisme (`<id>-<milliseconds>.csv`) count. An export whose file is missing is listed as such, its download refused, its removal allowed. A file that no export references (copied into the folder, internal database replaced) is counted apart, with a removal of its own.
-- This mechanism foreshadows the `Export` node of the federated engine (`docs/FEDERATED.md`, section 8).
+- This mechanism foreshadows the `Export` node of the federated engine (`docs/ideas/FEDERATED.md`, section 8).
 
 ### 4.3 Duplicate serialisers
 
@@ -146,7 +146,7 @@ FROM ds
 
   A value of a numeric column that does not read as a number is written as a string, never as is.
 
-  SQLite has no typed literal of a date or a time, nor binary strings or bit values (`docs/SQL-COMPARISON.md`, section 6): dates, date-times and times are written as strings (`'2026-10-12'`), read back as text, as SQLite stores them; bytes and bits in hexadecimal (`X'616263'`), read back as a BLOB; JSON as a string. Its decimal numbers come back as `REAL` (`12.50` gives `12.5`), the class that a `NUMERIC` column gives them too, and its columns take the class of their first value.
+  SQLite has no typed literal of a date or a time, nor binary strings or bit values (`docs/reference/SQL-COMPARISON.md`, section 6): dates, date-times and times are written as strings (`'2026-10-12'`), read back as text, as SQLite stores them; bytes and bits in hexadecimal (`X'616263'`), read back as a BLOB; JSON as a string. Its decimal numbers come back as `REAL` (`12.50` gives `12.5`), the class that a `NUMERIC` column gives them too, and its columns take the class of their first value.
 - **Zero dates**: under its default modes (`NO_ZERO_DATE`, `NO_ZERO_IN_DATE`), MySQL refuses a typed date whose month or day is zero (`DATE'0000-00-00'`, `DATE'2026-10-00'`; a year 0000 alone is accepted), and `CAST('0000-00-00' AS DATE)` gives `NULL`. Such a date is therefore written as a string for MySQL: the value stays, its column becomes text. MariaDB reads it typed.
 - **Modes of the session**: a name is quoted only when it is not a plain identifier or is a reserved word of the dialect (the completion's rule), with double quotes under `ANSI_QUOTES` and in SQLite, backticks otherwise. A string doubles its quotes; unless `NO_BACKSLASH_ESCAPES` is active, it also doubles its backslashes and writes NUL `\0`; in SQLite, where the backslash escapes nothing, it never does. The modes of the editor's session apply to the CTE of its dialect, to the three destinations; the CTE of another dialect is written as that dialect reads by default (its lexical rules), the server where it will run being unknown.
 - **Refusals**: columns sharing a name refuse the CTE, as they refuse the CSV; a discontinuous selection too, since an unselected cell has no value to write, and `NULL` would confuse it with a NULL. The choices wait for the end of the query, for the session, and for a row: `VALUES` needs one.
