@@ -87,13 +87,13 @@ Other variables of the theme:
 │ Navigateur  [«] │ [▶ Exécuter] [Exécuter précisément] [Exécuter tout]        │ [»]     │
 │ d’objets        │ [Enjoliver] [1 000 lignes ▾]         (Transaction ouverte) │ Explo-  │
 │                 │ ┌─ SQL editor ───────────────────────────────────────────┐ │ rateur  │
-│ ▾ Sources de    │ │ 1  SELECT c.id, c.name, c.email …                      │ │ de      │
-│   données       │ └────────────────────────────────────────────────────────┘ │ données │
-│   ▾ local       │ ═════════════════════════ handle ═════════════════════════ │ (rail,  │
-│     ▸ shop      │ [● 1 · SELECT c.id… * ×] [● 2 · SELECT …]        [r][f][v] │ closed  │
-│     ▸ crm       │ ┌─ result grid ──────────────────────────────────────────┐ │ by      │
-│   ▸ prod        │ │    123 id   Aa name        {} attributes               │ │ default)│
-│ ▸ Notebooks     │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │         │
+│ ▾ local         │ │ 1  SELECT c.id, c.name, c.email …                      │ │ de      │
+│   ▸ shop        │ └────────────────────────────────────────────────────────┘ │ données │
+│   ▸ crm         │ ═════════════════════════ handle ═════════════════════════ │ (rail,  │
+│ ▸ prod          │ [● 1 · SELECT c.id… * ×] [● 2 · SELECT …]        [r][f][v] │ closed  │
+│                 │ ┌─ result grid ──────────────────────────────────────────┐ │ by      │
+│                 │ │    123 id   Aa name        {} attributes               │ │ default)│
+│                 │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │         │
 │                 │ └────────────────────────────────────────────────────────┘ │         │
 │                 │ 1 000 lignes · exécution 4 ms · transfert 6 ms · …         │         │
 ├─────────────────┴────────────────────────────────────────────────────────────┴─────────┤
@@ -147,26 +147,27 @@ Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `P
 
 ### 7.2 Object navigator (left panel)
 
-Header **Navigateur d’objets** (Object navigator), then a tree with virtual scrolling, `gap-3`.
+Header **Navigateur d’objets** (Object navigator), with two ghost small buttons, **Afficher les commentaires** (Show the comments, `MessageSquareText`, `primary` once pressed) and **Rafraîchir** (Refresh, `RefreshCw`, reads again the catalogs already read), then a tree with virtual scrolling, `gap-3`. Without any connection, **Aucune connexion.** (No connection) takes the place of the tree.
 
-- Rows all of the same height (`--row-height`, 8 steps), `rounded-control`, `gap-1`, hover `bg-surface-sunken`; each level indented by 4 steps. A row: chevron (`ChevronRight` / `ChevronDown`, `size-4 fg-faint`; an empty box of the same size without children), icon of its level (`size-5 fg-secondary`), label truncated with "…", optional note (`text-sm fg-faint`: `PRIMARY KEY` or `UNIQUE` on an index, `chargement…` (loading) on the root), then the buttons that show on hover.
+- Rows all of the same height (`--row-height`, 8 steps), `rounded-control`, `gap-1`, hover `bg-surface-sunken`; each level indented by 4 steps. A row: chevron (`ChevronRight` / `ChevronDown`, `size-4 fg-faint`; an empty box of the same size without children), icon of its level (`size-5 fg-secondary`), label truncated with "…", optional note (`text-sm fg-faint`: `PRIMARY KEY` or `UNIQUE` on an index, the estimated row count on a table: `345`, `1,3 k`), the comment of the object when the comments are shown (`text-sm fg-faint`, italic), then the buttons that show on hover.
 - Structure and icons:
-  - **Sources de données** (Data sources, `Server`, bold): one branch per saved connection;
-    - source (`Cable`), with its flavor badge right after the name (`mysql`, `mariadb`, `sqlite`: `rounded-full px-2 text-xs` medium, as tall as its line height, in the engine's colors; tooltip: name and version of the server; the pill of a protocol, `file`, `https`, `memdb`..., has the same dimensions and font, `text-fg-secondary` on `bg-fg-secondary/15`); the source of the active editor is highlighted (`bg-surface-raised`);
-      - database (`Database`); the current database of the active editor in bold;
-        - folders (`Folder` / `FolderOpen`) with their count: **Tables (n)**, **Vues (n)** (Views), **Procédures (n)**, **Fonctions (n)** (Functions), **Événements (n)** (Events);
+  - the saved connections are the roots of the tree, one branch each;
+    - source, with the icon of its kind (`Server` for MySQL, MariaDB and PostgreSQL, `HardDrive` for SQLite and DuckDB, `ChartNoAxesColumn` for ClickHouse) and its flavor badge right after the name (`mysql`, `mariadb`, `postgresql`, `sqlite`, `duckdb`, `clickhouse`: `rounded-full px-2 text-xs` medium, as tall as its line height, in the engine's colors; tooltip: name and version of the server; the pill of a protocol, `file`, `https`, `memdb`..., on a database held in files, has the same dimensions and font, `text-fg-secondary` on `bg-fg-secondary/15`); the source of the active editor in bold;
+      - database (`Database`), with its schemas below it (`Layers2`) in DuckDB and PostgreSQL; the current one of the active editor in bold;
+        - folders (`Folder` / `FolderOpen`) with their count: **Tables (n)**, **Vues (n)** (Views), **Procédures (n)**, **Fonctions (n)** (Functions), **Événements (n)** (Events), and those of the other engines (**Séquences**, **Macros**, **Types**, **Dictionnaires**...);
         - table (`Table`), view (`Eye`), procedure (`ScrollText`), function (`SquareFunction`), event (`CalendarClock`);
           - folders of a table: **Colonnes (n)** (Columns), **Index (n)**, **Clefs étrangères (n)** (Foreign keys), **Références (n)** (References, foreign keys of every database that point to the table), **Déclencheurs (n)** (Triggers);
           - column on three aligned parts: icon (`KeyRound` primary key, `Link` foreign key, `Columns3` otherwise), name (bold if indexed, the names of a table aligned on the longest), details `text-sm fg-faint`: type in capitals, `NULL` when nullable, `AUTO_INCREMENT` (`INT UNSIGNED AUTO_INCREMENT`, `VARCHAR(200) NULL`);
           - index (`ListOrdered`, label `name (columns)`, note `PRIMARY KEY` or `UNIQUE`), foreign key (`Link`), reference (`Link`, label `id ← orders.customer_id`), trigger (`Zap`);
-  - **Notebooks** (`Notebook`, bold): empty for now; its menu offers **Créer un notebook** (Create a notebook, `NotebookPen`), inactive.
-- While loading: a spinning `LoaderCircle` row **chargement…**.
+      - after the databases, the folders of the objects of the server (**Rôles**, **Tablespaces**, by engine), and **Fichiers** (Files), the allowed folders of a DuckDB or SQLite source.
+- While loading: a spinning `LoaderCircle` row **chargement…** (loading), and the same circle in place of the icon of the source.
 - Buttons on hover, at the right of the row (small ghost):
-  - database: `PlugZap`, **Utiliser cette base (USE)** (Use this database); on the current database, `Unplug`, which closes the session;
-  - table or view: `Rows3`, **Afficher le contenu (SELECT)** (Show the content);
+  - database: `DatabaseZap`, **Utiliser cette base** (Use this database); on the current database, `Unplug`, which closes the session;
+  - folder **Tables**: `ArrowUpAZ` and `ArrowDownWideNarrow`, which sort its tables by name or by row count, the order chosen in `primary`;
+  - table, view or data file: `Rows3`, **Afficher le contenu** (Show the content);
   - index: `PencilRuler`, writes the operations on the index in the editor, commented out;
   - source: `Unplug` **Déconnecter** (Disconnect), enabled on the active editor's source once its session is open;
-  - "⋮" menu: on the root, **Ajouter une connexion** (Add a connection, `Plus`), **Tout rafraîchir** (Refresh all, `RefreshCw`); on a source, **Modifier** (Edit, `Pencil`), **Rafraîchir** (Refresh), **Tester** (Test), **Déconnecter** (Disconnect, `Unplug`), **Supprimer** (Delete, `Trash2`, in `error`).
+  - "⋮" menu: on a source, **Modifier** (Edit, `Pencil`), **Rafraîchir** (Refresh, `RefreshCw`), **Tester** (Test, `PlugZap`), **Attacher une base…** (Attach a database, `Plus`, where the engine attaches databases), **Déconnecter** (Disconnect, `Unplug`), **Supprimer** (Delete, `Trash2`, in `error`); on a database held in files, the actions its place allows (save to a file, detach, import, remove from the connection).
 - A click opens or closes a row; Ctrl+click or Enter acts on it, like its button (choose the source, `USE` the database, show the table).
 - Sticky rows: while the tree scrolls, the source, the database and the table of the rows on screen stay pinned at the top, over a `border-b border-line` on `bg-surface`.
 - Banners above the tree: result of a connection test, reading errors of a source (warning, prefixed with its name).
@@ -302,7 +303,7 @@ These features are planned. They are not drawn now, but the designs leave room f
 
 - other engines: PostgreSQL, SQLite, DuckDB, each with its flavor badge and its color;
 - translation between SQL dialects: the input dialect of an editor can differ from the dialect of its source, with a preview of the translated query that marks the emulated functions, and emulated or untranslatable functions underlined in the editor;
-- notebooks (the **Notebooks** root of the navigator), several languages per notebook (Tutorial D, later PRQL and Kusto), one per query;
+- notebooks, several languages per notebook (Tutorial D, later PRQL and Kusto), one per query;
 - metrics on databases, tables and columns (size, estimated row count, NULL rate);
 - a graph of a database's tables and their foreign keys;
 - copy and export of a result in several formats (tabular, CSV, TSV, JSON, HTML, XML, box-drawn table);
