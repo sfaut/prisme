@@ -13,7 +13,7 @@ changelog:
 dependencies:                       # one entry per ecosystem and folder
   - ecosystem: cargo
     cwd: .                          # folder to run the commands from, the root of the project by default
-    outdated: cargo update --verbose
+    outdated: cargo update --dry-run --verbose   # only reads: also run by --dry-run
     update: cargo update
     audit: ""                       # empty: no audit for this ecosystem
     manifests: [Cargo.toml, "crates/*/Cargo.toml"]   # constraints to raise, major versions included
