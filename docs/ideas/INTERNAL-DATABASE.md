@@ -7,7 +7,7 @@ Measures of 2026-12-24 and 2026-12-25: `@duckdb/node-api` 2.0.1-r.1 (DuckDB 2.0.
 ## 1. Decision
 
 - **SQLite keeps the data of the application** **[decided]**: users, connections, editors, notebooks, settings, history. Its schema relies on `ON DELETE CASCADE` and `ON DELETE SET NULL`, which DuckDB lacks (section 3).
-- **DuckDB stores the results, and them alone** **[decided]**: those of the notebooks first, then those of the editors (`docs/ideas/NOTEBOOK.md`, section 9). It keeps their types, and computes on them 9 to 130 times faster (section 4).
+- **DuckDB stores the results, and them alone** **[decided]**: those of the notebooks first, then those of the editors (`docs/ideas/NOTEBOOK.md`, section 9). It keeps their types, and computes on them 20 to 130 times faster (section 4).
 - **A single engine, DuckDB, stays the aim** **[decided]**: the move of the rest waits for the cascades (section 6).
 
 The results are not under the foreign keys of SQLite any more: deleting an editor or a notebook must also delete its results in DuckDB. With one DuckDB file per notebook, it is the deletion of a file (proposal).
