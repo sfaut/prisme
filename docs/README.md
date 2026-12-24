@@ -8,6 +8,7 @@ How to work on Prisme.
 
 - [guides/DEVELOPER.md](guides/DEVELOPER.md): developer guide (build, tests, API, CI, releases).
 - [guides/TRANSLATING.md](guides/TRANSLATING.md): correct a text of the interface, or add a language.
+- [guides/engines/SQLITE.md](guides/engines/SQLITE.md), [guides/engines/DUCKDB.md](guides/engines/DUCKDB.md), [guides/engines/POSTGRESQL.md](guides/engines/POSTGRESQL.md), [guides/engines/CLICKHOUSE.md](guides/engines/CLICKHOUSE.md): specifics of each engine: sessions, values, transactions, errors, catalog, dialect, interface.
 
 ## Reference
 

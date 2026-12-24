@@ -1,6 +1,6 @@
 # PostgreSQL: progress
 
-**Closed on 2026-12-17.** Steps 0 to 8 are done, and merged into `master`. Two possibilities of step 7 leave this roadmap for later, as features common to the engines: the display of the extensions (`docs/ideas/EXTENSIONS.md`) and the plans of a query (`docs/ideas/EXPLAIN.md`). The last open point, the settings of a session behind a pooler, goes to `docs/ideas/QUESTIONS.md` (question 37). What the connector is and does is described in `docs/guides/DEVELOPER.md`, section "PostgreSQL engine", and for the user in the README, section "PostgreSQL databases"; this file stays as the record of the decisions and of the steps.
+**Closed on 2026-12-17.** Steps 0 to 8 are done, and merged into `master`. Two possibilities of step 7 leave this roadmap for later, as features common to the engines: the display of the extensions (`docs/ideas/EXTENSIONS.md`) and the plans of a query (`docs/ideas/EXPLAIN.md`). The last open point, the settings of a session behind a pooler, goes to `docs/ideas/QUESTIONS.md` (question 37). What the connector is and does is described in `docs/guides/engines/POSTGRESQL.md`, and for the user in the README, section "PostgreSQL databases"; this file stays as the record of the decisions and of the steps.
 
 Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/reference/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
@@ -223,7 +223,7 @@ Left for later on 2026-12-17, the facts gathered here recorded with the ideas:
 
 ## 8. Documentation
 
-- ✅ `docs/guides/DEVELOPER.md`: "PostgreSQL engine", development servers
+- ✅ `docs/guides/engines/POSTGRESQL.md`; `docs/guides/DEVELOPER.md`: development servers
 - ✅ `docs/roadmaps/V1.md` (sections 2.4, 2.5, 2.10; section 3.2 sends to `docs/reference/DEPENDENCIES.md`, where `postgres-protocol` replaced `tokio-postgres`, decision 3), `README.md` (section "PostgreSQL databases"), `docs/ideas/QUESTIONS.md` (out of scope)
 - ✅ CI (`.github/workflows/ci.yaml`): the PostgreSQL servers of `compose.yaml` start with the others, their tests run (with step 4)
 

@@ -15,7 +15,7 @@
 [![pinia](https://img.shields.io/github/package-json/dependency-version/sfaut/prisme/pinia?filename=web%2Fpackage.json&label=pinia)](../../web/package.json)
 [![lucide](https://img.shields.io/github/package-json/dependency-version/sfaut/prisme/@lucide/vue?filename=web%2Fpackage.json&label=lucide)](../../web/package.json)
 
-How to build Prisme from source, run it in development, test it, and how it is delivered. For using Prisme, see the [README](../../README.md). The other documents are listed in [docs/README.md](../README.md).
+How to build Prisme from source, run it in development, test it, and how it is delivered. For using Prisme, see the [README](../../README.md). The specifics of each engine are in [guides/engines/](engines/), and the other documents are listed in [docs/README.md](../README.md).
 
 The backend is written in Rust (`tokio`, `axum`), the interface in Vue 3 and TypeScript (Vite). Both are delivered as a single executable that embeds the compiled interface. Design decisions are in the [other documents](#design-documents) of this folder.
 
@@ -761,387 +761,6 @@ cargo run --release --manifest-path bench/duckdb/Cargo.toml --target-dir target/
 
 The first build compiles DuckDB (27 minutes on 22 threads); the keywords of the library go to `target/duckdb-measures/keywords.tsv`, the names of its types to `types.tsv`, from which `crates/dialects/keywords/duckdb.yaml` is written. `duckdb-measures splitting` runs only the measures of where a text ends a statement, `duckdb-measures parser` only those of `sqlparser`, `duckdb-measures keywords` only the keywords and the names of the types (`target/duckdb-measures/keywords.tsv`, `types.tsv`), and `duckdb-measures dialect` only what the dialect of Prisme needs (limits, samples, `ASOF`, the catalog `temp`), and `duckdb-measures pragmas` only the pragmas, the settings and the table functions (which write, which run a text). `target/duckdb-measures/release/duckdb-measures.exe instances <n>` opens `n` instances instead, then waits 20 seconds, for their memory and their threads to be read from outside (`Get-Process`). The program works in a temporary folder of its own, deleted at the end, and prints each measure with what DuckDB answered.
 
-## SQLite engine
-
-SQLite is the library that Prisme embeds (`rusqlite` 0.43.0, `bundled`: SQLite 3.54.1), the first engine of the family of the sources held in files. Its connector is `crates/connectors/src/sqlite/`, its dialect the `Dialect::Sqlite` of `crates/dialects`. Each behaviour of the library that a rule below relies on is measured by `bench/sqlite` and recorded in `docs/reference/SQL-COMPARISON.md`, section 6; the decisions are in `docs/roadmaps/SQLITE.md`.
-
-### Version
-
-The version is that of the library shipped, read by `sqlite_version()` when a session opens: no oldest supported version (`docs/roadmaps/V1.md`, section 2.10), no keyword limited to a version. `rusqlite` serves both the internal database and the sources: every crate takes the same version, as they share a single `libsqlite3-sys`. It is compiled without its memory statistics (`SQLITE_DEFAULT_MEMSTATUS=0`, set by `LIBSQLITE3_FLAGS` in `.cargo/config.toml`), as SQLite recommends: they take a global mutex on every allocation (`docs/reference/PERFORMANCES.md`, section 19). The heap limits of SQLite, which need them, are only read by the pragmas `soft_heap_limit` and `hard_heap_limit`, never set.
-
-### Source and locations
-
-A connection is a main database (schema `main`) and 0 to 10 databases attached to it, each one a schema and a location (`connection_files`, `Settings::Files`). Ten is the limit of SQLite (`SQLITE_MAX_ATTACHED`), given by its rules (`FilesRules::attached_max`); an engine without limit gives none, and the form then attaches as many databases as asked. The schema `temp` is reserved, and two databases cannot share a schema, whatever its case. A location (`crates/connectors/src/location.rs`) is:
-
-| Protocol | Typed | Opened |
-|---|---|---|
-| `file` | an absolute path, with `\` or `/` (`D:\data\v.db`, `D:/data/v.db`, `/srv/v.db`), or a `file:///` URL | as it is, read-write unless the session is read-only |
-| `http`, `https` | a public URL, without an account | a copy downloaded into the cache of the data folder (`cache/locations/<user>/`), always read-only (`mode=ro`); downloaded again only when the server says the file changed (`ETag`, `Last-Modified`), within the limits of the preferences (**Bases distantes**) |
-| `memory` | `:memory:` | a database in memory of the session (`memdb`, see "SQLite databases in memory") |
-
-A protocol Prisme knows without serving it yet (`s3`, `ftp`...) is refused by a message that names it; a relative path, too. **Nouveau fichier** (new file) is only for `file`: the server asks the driver of the engine to create the database when the connection is saved (`Driver::create`): it reserves the file, refuses one that exists, and lets the engine write it (`FileEngine::initialize`: the empty file stays for SQLite, DuckDB writes its database there); the file is deleted again if the engine cannot write it or the connection is not saved (`crates/server/src/new_files.rs`).
-
-### Opening a session
-
-`crates/connectors/src/sqlite/databases.rs`. The connection:
-
-1. computes the local form of each database on the async side (`files::plan`, shared with DuckDB): the path of a file, the copy of a remote file, found in the cache or downloaded, or the name of a database in memory;
-2. opens the main database without `SQLITE_OPEN_CREATE`: a session never creates a file, and its attachments inherit the flag. A missing file, a file that is not a database or a file that cannot be read fails the opening, with its own failure (`ConnectFailure::FileNotFound`, `NotADatabase`, `FileUnreadable`, `Location` for a protocol or a download);
-3. attaches the other databases, each by a URI that names its file system (`file:///D:/data/v.db?vfs=win32`, `vfs=unix` elsewhere; `file_uri`, `crates/dialects/src/sqlite/files.rs`), so that a file is read from the disk even on a main database in memory. A database that cannot be attached is left out: the session opens without it, and the identity of the source tells why (`SourceInfo::databases`, a state per database, the main one included). The interface shows it in a banner of the editor and in the **Vérification** (Check) step of the connections manager;
-4. runs the SQL of the connection (**À la connexion**), whose statements may only change a setting of the connection: the pragmas of `SESSION_PRAGMAS` (`busy_timeout`, `cache_size`, `case_sensitive_like`, `defer_foreign_keys`, `foreign_keys`, `recursive_triggers`, `temp_store`), which the capabilities of the engine carry (`session_settings`) and the field states.
-
-A read-only session (**Sessions en lecture seule**) opens its connection with `SQLITE_OPEN_READ_ONLY`, which its attachments inherit: the library refuses every write ("attempt to write a readonly database"), whatever the switches.
-
-**Statistics of the query planner.** When the connection asks for it (**Mettre à jour les statistiques**, `FilesSettings::optimize`, off by default), the opening of a query session (`OpenOptions::refresh_statistics`, set by the server for the session's own connection only, not for its parallel connections, the navigator, the exports or a test) also runs `PRAGMA optimize=0x10002` on each file of the source, the form SQLite recommends when a connection that lasts opens: it analyzes the tables that need it, within a limit of rows it sets itself, and writes `sqlite_stat1`, where the catalog reads the row counts. `PRAGMA optimize` fails on a read-only connection, as the sessions are by default (`docs/reference/SQL-COMPARISON.md`, section 6): each file is refreshed on a read-write connection of its own, opened for that alone, on a thread of its own, without delaying the session (`crates/connectors/src/sqlite/statistics.rs`). Only the statistics are written there. The databases in memory and the copies of the remote databases are left out; a failure (file read-only on the disk, locked beyond 5 seconds) only shows in the history of the queries, where the statement is traced.
-
-Testing a connection (`probe`) opens it the same way, then reads the identity. A main database that cannot be opened gets its state, the other databases theirs, attached to a database in memory in its place; a session, though, does not open without its main database.
-
-### Sessions and connections
-
-- **A thread per connection** (`crates/connectors/src/blocking.rs`): the library blocks, so each connection lives on a thread of its own, which runs the orders of the async side one after the other. A result sends its rows through a bounded channel, which holds the thread while the reader is behind.
-- **Several connections per session**: the editor's, one per query run in parallel, the navigator's, the exports'. Each one opens the databases of the session, with the same key (`OpenOptions::session_key`): the databases in memory (`memdb`) are shared, and the databases attached to the session's connection, from the navigator or by an `ATTACH` written in SQL, are attached by the other connections too (`crates/server/src/query_session/shared.rs`). A database private to its connection (`ATTACH ':memory:'`) cannot be: the session then runs its batches in sequence, on its own connection.
-- **Current schema**: SQLite has no statement that changes it. A session stays on `main` (`switch_namespace` refused, **Utiliser cette base** absent); a name without a schema is searched in `temp`, then `main`, then the attached databases in the order of their attachment, and an object created without a schema goes into `main` (`temp` for a temporary one).
-- **Attaching and detaching** from the navigator (`Attachments::attach`, `detach`; WebSocket messages `attach`, `detach`), without a switch: **Attacher une base…** in the **⋮** menu of the source (an existing file or a database in memory, for the session or in the connection), **Détacher pour la session** and **Retirer de la connexion…** in the menu of an attached database. A `DETACH` fails while a transaction or a read uses the database ("database other is locked").
-- **Copy of a database into a file** (`Attachments::backup`, WebSocket message `backup`): **Enregistrer dans un fichier…** in the menu of a database in memory, through the backup API of SQLite; a file that exists is refused. No switch: the copy writes no database of the session, so a read-only session copies too.
-- **Import of a remote database** (`POST /api/connections/{id}/imports`): **Importer dans un fichier…** in the menu of a remote database, and **Importer…** beside its location in the form of the connection, saved and unchanged. Both ask for the new file in the window shared with the copy (`ConnectionNewFileDialog`); once downloaded, the file is the location of the database in the connection and in the input of the form, and the sessions of the connection close.
-
-### Values and types
-
-`crates/connectors/src/sqlite/statement.rs`. The first row of a result is read before its columns are sent: a statement fails at its first step as at its preparation (a broken constraint, a read-only database), and a column without a declared type takes the type of its first value.
-
-- **Type of a column**: its declared type (`column_decltype`). A name of a type of another engine gives its family, as the user declared it: `BOOLEAN` / `BOOL`, `UUID` / `GUID`, `JSON` / `JSONB`, `ENUM`, `INTERVAL`, `DATE`, `DATETIME` / `TIMESTAMP`, `TIME`, `BIT`, the geometries (`GEOMETRY`, `POINT`, `LINESTRING`, `POLYGON`, their `MULTI` forms, `GEOMETRYCOLLECTION`). Any other name follows the rules of the affinity of SQLite: a name holding `INT` is an integer; `CHAR`, `CLOB` or `TEXT` a text; `BLOB` binary data; `REAL`, `FLOA` or `DOUB` a floating-point number; else a decimal. The CTE of a result writes a value of a column of bits or of a geometry by its class (`FlavorSpec.valuesTyped`): an integer as a number, a text as a string, bytes in hexadecimal. Without a declared type (an expression), the storage class of the first value: `INTEGER`, `REAL`, `TEXT`, `BLOB`, or `Other` when it is `NULL`. The value of a cell keeps its own class: SQLite types values, not columns.
-- **Origin of a column**: its database, its table and its column (`column_metadata`), for the navigator and the grid.
-- **Text of a value**: an integer in decimal; a real number in plain decimal, with the fewest digits that read back the same value (`100`, `100000000000000000000`, `0.0000001`; SQLite itself writes `100.0` and `1.0e+20`; `crates/connectors/src/number_text.rs`, `docs/roadmaps/SQLITE.md`, decision 14); a text as it is; a blob in hexadecimal (`0x...`), as MySQL shows its binary data.
-
-### Outcome of a write
-
-From `changes()` and `last_insert_rowid()`, once the statement ran. `changes()` keeps the count of the last write after a statement that writes nothing: it counts only when `total_changes()` grew. SQLite counts the rows a statement wrote itself, triggers left out: an `UPDATE` counts its rows found, changed or not; an upsert its rows inserted and updated together; a replacement its rows written, without those it deleted. The tab therefore tells the rows inserted, found or deleted (`sqlite::statement::outcome`), an upsert and a replacement their rows written together (**lignes concernées**, rows affected), and the row id of the row inserted when a statement inserted a single one. SQLite sends no warning: the engine has no notices (`notices` false), and the tab never shows any.
-
-### Transactions
-
-- Statements: `BEGIN [DEFERRED | IMMEDIATE | EXCLUSIVE] [TRANSACTION]`, `COMMIT` / `END`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`, `ROLLBACK TO`. `START TRANSACTION` is not SQLite: the library refuses it as a syntax error.
-- State: read after each request by `is_autocommit()`, without a statement. A failed statement (a broken constraint, a syntax error) leaves the transaction open; `INSERT OR ROLLBACK` that fails rolls it back.
-- An interruption inside a transaction rolls the whole transaction back: the rows written before the interrupted statement are gone.
-
-### Cancellation
-
-The canceller calls `sqlite3_interrupt` (`InterruptHandle` of `rusqlite`), from any thread: the running statement stops at once with "interrupted", and the connection stays usable. An interruption sent while no statement runs stops nothing; ending the session marks it ended too, so that the orders still waiting fail instead of running.
-
-### Errors
-
-An error of the library is an answer of the engine (`FailureCause::Engine`, `crates/connectors/src/sqlite/failure.rs`): its extended code, the name of that code and its message. The interface writes "SQLite a répondu (SQLITE_CONSTRAINT_UNIQUE, code 2067)". The other errors of `rusqlite` (a value it cannot convert, a statement it refuses) are the driver's, which the interface names "Le pilote de connexion (rusqlite) a signalé".
-
-### Catalog
-
-`crates/connectors/src/sqlite/catalog.rs`, read on the thread of the connection by the pragmas of the library:
-
-- one level of namespaces, the schemas (`NamespaceLevel::Schema`): `main`, the attached databases, and `temp` once the connection created a temporary object. `temp` is a schema of the system, hidden when the connection hides its system schemas. Each schema of the navigator carries the protocol of its location (`file`, `https`), `memdb` or `memory` (see "SQLite databases in memory");
-- tables, views, and tables of the system (`sqlite_schema`, `sqlite_sequence`, `sqlite_stat1`..., and the shadow tables of the virtual tables) in their own folder; no procedure, function nor event, which SQLite does not have;
-- the row count of each table that `ANALYZE` measured, read in `sqlite_stat1` (`rows_estimate`): that of its last `ANALYZE`; a table never analyzed shows none;
-- the comments of the tables, views, columns, indexes and triggers, read in the text of their `CREATE` (see "Comments of the objects");
-- columns, indexes, foreign keys, references and triggers, in the neutral forms of MySQL: the primary key is an index named `PRIMARY`, even that of a rowid table; the column `INTEGER PRIMARY KEY` is `auto_increment`, as SQLite fills it; a foreign key, which SQLite does not name, is named by its number in its table (`fk_0`); the index of a constraint keeps the name SQLite gives it (`sqlite_autoindex_t_1`).
-
-### Dialect
-
-- **Lexical rules** (`crates/dialects/src/lib.rs`, read by the splitter and the editor): `--` opens a comment without a space after it, `#` opens none; a block comment does not nest; the backslash escapes nothing; a quote is doubled (`'it''s'`); names in double quotes, backticks or square brackets (`[a b]`); the body of a trigger (`BEGIN ... END;`) holds its `;` without a `DELIMITER` command.
-- **Keywords**: `crates/dialects/keywords/sqlite.yaml`, the 147 keywords of the library, checked against `sqlite3_keyword_name` by the test `sqlite_keywords_are_those_of_the_library`.
-- **Parser**: the `SQLiteDialect` of `sqlparser`, with the statements Prisme parses itself: `PRAGMA`, `DETACH`, `VACUUM`, `REINDEX`, and `CREATE VIRTUAL TABLE` with any module arguments (`crates/dialects/src/sqlite/statements.rs`).
-- **Default limit** (`crates/dialects/src/limit.rs`): `LIMIT -1` and `LIMIT a, b` are limits written. A `LIMIT` belongs to a `SELECT`: a query whose last term is a `VALUES` takes none (`capped`), and Prisme stops reading it after the extra row.
-- **Session settings**: the pragmas of the connection (`SESSION_PRAGMAS`), with a value, change like a `SET SESSION` of MySQL, in the editor and in the SQL of the connection.
-
-### Writes and pragmas
-
-The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/roadmaps/V1.md`, section 2.4). What SQLite adds:
-
-- two switches of its own: **ATTACH / DETACH** (an `ATTACH` or `DETACH` written in SQL, for the session, read-only sessions included; the file within the restrictions of "SQLite databases in memory") and **Maintenance** (`VACUUM`, `REINDEX`, `ANALYZE`, and the pragmas that write in the file: `optimize`, `wal_checkpoint`, `incremental_vacuum`, and the function `pragma_optimize()`);
-- the switches SQLite does not need: `TRUNCATE`, `RENAME` of the tables, the functions, procedures and events. The settings show every switch for every engine, and the tooltip of each one names the engines it concerns (`GET /api/write-kinds`);
-- `INSERT OR REPLACE` and `REPLACE` need `INSERT` and `DELETE`, `UPDATE OR REPLACE` needs `UPDATE` and `DELETE`, `ON CONFLICT DO UPDATE` needs `INSERT` and `UPDATE`; `CREATE VIRTUAL TABLE` needs `CREATE TABLE`; `CREATE INDEX` and `DROP INDEX` need `ALTER TABLE`, `REINDEX` needs **Maintenance**;
-- a table of the schema `temp`, written `temp.t` or created by `CREATE TEMP TABLE`, is a temporary table, and an index named in `temp` an operation on a temporary table;
-- pragmas: SQLite runs an unknown pragma without an error, and reads `name = value` and `name(value)` alike, so the text alone cannot tell a read from a setting. A closed list of the pragmas of the library gives each its role (`crates/dialects/src/sqlite/pragmas.rs`): a read without a value; a read with an argument (`table_info(t)`); a setting of the connection; a write in the file, under **Maintenance**. Any other assignment, and a pragma out of the list, are refused. The `pragma_*()` functions read in a `SELECT`;
-- always refused: `VACUUM INTO` (a file written outside the switches), triggers (`CREATE TRIGGER`, whose body would write later under no switch), and an `ATTACH` of a computed name or a relative path.
-
-CSV files are read by the module `csv` of the connector (`crates/connectors/src/sqlite/csv_table.rs`, `docs/roadmaps/SQLITE.md`, decision 22), registered on every connection once its databases are attached: `CREATE VIRTUAL TABLE temp.t USING csv(filename = 'D:\data\t.csv', header = yes)`, with the parameters `filename`, `header`, `columns`, `schema`, `delimiter`, `quote` and `flexible` listed at the top of the module. Every value is a text, read-only; a value that is not UTF-8 fails the read. A row of another width than the table is read as the extension `csv` of SQLite reads it (`docs/reference/SQL-COMPARISON.md`, section 6): a missing value is an empty text, the values beyond the width are ignored; `flexible = no` makes it fail the read instead (`ReaderBuilder::flexible` of the crate `csv`, kept with the table). With **Dossiers autorisés** (`FilesAccess::allowed_folders`), the module reads only the files of `files::Reach`: those of the allowed folders, by an absolute path without `..`, and those of the databases of the connection. It checks the path each time a table opens, so a table kept in a database file is checked too, whoever wrote it; one out of the allowed folders cannot be read, described nor dropped in such a session.
-
-With **Dossiers autorisés**, an `ATTACH` reaches the same files (`docs/roadmaps/SQLITE.md`, decision 23), written in SQL or asked from the navigator: an authorizer of SQLite (`restrict`, `crates/connectors/src/sqlite/databases.rs`) refuses the name of any other file, read as a path or as a URI of the default file system, and an `ATTACH` by an expression, whose name it cannot read; SQLite answers "not authorized". Prisme attaches the databases of the connection by a literal for the authorizer to read their names, and a database in memory (`':memory:'`, `memdb`) is always attached. The tests of the server give `files_connection` its folder as allowed folder, and turn the switch off for `memory_connection`, whose tests attach files of temporary folders.
-
-### Interface
-
-What the interface knows of SQLite (`web/src/api/flavors.ts`, `FLAVORS.sqlite`), besides its capabilities:
-
-- **Editor**: operators `*+-%<>!=&|/~`, parameters `@`, `:`, `?`, `$`; no `_charset` cast nor unquoted bit literal; names in square brackets highlighted as names (`editorDialect`, `web/src/components/editor/sqlDialect.ts`).
-- **CTE and `IN` clause of a result** (`web/src/components/result/cte.ts`, `inClause.ts`): rows written `(…)` without `ROW`, dates and times as texts (SQLite has no typed literal of a date), bytes in hexadecimal (`X'FF001A'`), names in double quotes, the backslash doubled nowhere. A CTE for another dialect follows that dialect's default lexical rules.
-- **Operations on an index** (`web/src/components/navigator/indexOperations.ts`): `CREATE [UNIQUE] INDEX "s".new_index_name ON "t" (...)`, the schema on the index name; `REINDEX "s"."i"`; `DROP INDEX "s"."i"`, never for `PRIMARY` nor an index whose name starts with `sqlite_`. SQLite has no `ALTER INDEX`: no renaming.
-- **Badge**: teal (`--badge-sqlite`, `web/src/assets/main.css`).
-- **Connections manager**: the form of the sources held in files (`ConnectionFormFiles.vue`: main database, attached databases, SQL run at connection with the pragmas it accepts, schema `temp` in the navigator), and the **Vérification** step database by database (`ConnectionCheckFiles.vue`).
-
-## SQLite databases in memory
-
-Decided on 2026-11-23. The measures behind each point are in `docs/reference/SQL-COMPARISON.md`, section 6.
-
-### Why the main database in memory is a `memdb` database
-
-A SQLite connection whose main database is **En mémoire** (or a `:memory:` database of its settings, or one attached from the navigator) holds a scratch database that lives with its session. A session opens several connections on the same source: the editor's, one per query run in parallel (Ctrl+Shift+Enter), the navigator's, the exports'. A database opened as `:memory:` belongs to its connection alone: a table created in the editor would be missing from the navigator, the parallel queries and the exports. The connector therefore opens these databases in the file system (VFS) `memdb` of SQLite, under a name of the session (`file:/prisme/<session key>/<schema>?vfs=memdb`, `crates/connectors/src/sqlite/databases.rs`): every connection of the session sees the same database, freed once the last one closes.
-
-Two kinds of databases in memory follow, which the navigator tells apart by their badge (`docs/roadmaps/SQLITE.md`, step 6):
-
-| Badge | Database | Seen by |
-|---|---|---|
-| `memdb` | Main database **En mémoire**, `:memory:` database of the settings or attached from the navigator | Every connection of the session |
-| `memory` | `ATTACH ':memory:'` written in SQL | Its connection alone: the batches of the session then run in sequence on it |
-
-### Why `ATTACH` written in SQL has restrictions
-
-SQLite opens an attached database in the file system of the main database, unless the `ATTACH` names another one. On a main database in `memdb`, `ATTACH 'D:\data\sales.db' AS sales` thus attaches an empty database in memory named after the path, and never reads the file: `SELECT * FROM sales.orders` answers "no such table", and a `CREATE TABLE sales.t` writes into memory, lost with the session. On a main database held in a file, the same `ATTACH` reads the file. The behaviour comes from the choice of `memdb`, which the user does not see; the same text works in SQLite alone (`sqlite3 :memory:`). Prisme answers for it.
-
-The file of an `ATTACH` written in SQL is therefore (`crates/dialects/src/sqlite/files.rs`):
-
-- a literal absolute path (`D:\data\sales.db`, `D:/data/sales.db`, `/srv/sales.db`), refused on a main database in memory;
-- `':memory:'`;
-- the URI of a file in the file system of the disk, its only parameter `vfs`, which names it: `vfs=win32` on Windows, `vfs=unix` on Linux and macOS (`file:///D:/data/sales.db?vfs=win32`, `file:/D:/data/sales.db?vfs=win32`, `file:D:/data/sales.db?vfs=win32`, `file://localhost/D:/data/sales.db?vfs=win32`). Naming the file system opens the file on the disk whatever the main database.
-
-Refused, before anything runs:
-
-- a computed name (`'/srv/' || 'sales.db'`) and a relative path, read from the folder where Prisme runs: the classification of the statement (`crates/dialects/src/classify.rs`), a write that no switch allows (`write_forbidden`);
-- any other URI: `vfs=memdb` would name a database in memory of another session, of the same user or of another, and the parameters `mode` and `cache` would change the opening that the connector chose (read-only, no creation of a file). Same refusal;
-- a path alone on a connection whose main database is in memory: the connector (`check_attached_paths`, `crates/connectors/src/sqlite/driver.rs`) gives `attach_path_in_memory`, whose message gives the URI to write for the system Prisme runs on (`file:///D:/data/sales.db?vfs=win32` on Windows, `file:///srv/sales.db?vfs=unix` elsewhere).
-
-The attachments of the navigator and of the settings go through that URI already (`file_uri`, `crates/dialects/src/sqlite/files.rs`): only the `ATTACH` written in SQL meets these restrictions.
-
-### Solutions considered
-
-| Solution | Decision | Reason |
-|---|---|---|
-| One connection shared by the editor, the parallel queries, the navigator and the exports | Dropped | A SQLite connection runs one statement at a time: the parallel queries would run in sequence, the navigator and the exports would wait for a long query, and an interruption stops every statement of its connection. |
-| `:memory:` on each connection | Dropped | Each connection would get a database of its own: a table created in the editor would be missing elsewhere. |
-| Shared cache (`file::memory:?cache=shared`) instead of `memdb` | Dropped | SQLite discourages the shared cache, and its locks between the connections of a session were never measured; `memdb` gives the same sharing. |
-| Prisme rewrites the path of the `ATTACH` into its URI, the editor unchanged | Dropped | The user types one text and Prisme runs another. |
-| Prisme rewrites the text of the editor before running it | Dropped | The editor would hold a form tied to one system (`vfs=win32` fails on Linux), and its text would change under the user's eyes. |
-| Let the path alone through, the limit documented | Dropped | It attaches an empty database without a word, against rule 2 of `CLAUDE.md` (never a silent approximation). |
-| A badge on the main database alone, without a refusal | Dropped | It warns the user beforehand, but does not prevent the empty database. Kept alongside the refusal. |
-| Refuse the path alone, the message giving the URI for the system, and a badge `memdb` / `memory` in the navigator | **Kept** | The user writes what runs, the refusal explains the cause and the fix, the badge shows the file system beforehand. |
-
-## DuckDB engine
-
-DuckDB is the second library that Prisme embeds (DuckDB 2.0.1, through its C interface v2: the crate `duckdb-neo` =0.20001.0, features `bundled-json`, `bundled-parquet`, `bundled-icu`), the second engine of the family of the sources held in files, behind the Cargo feature `duckdb`, on by default (`cargo build --no-default-features` builds without it: the engine exists, its sessions answer `Unsupported`). Its connector is `crates/connectors/src/duckdb/` (`duckdb.rs` for what holds without the library), its dialect the `Dialect::Duckdb` of `crates/dialects`. Each behaviour of the library that a rule below relies on is measured by `bench/duckdb` and recorded in `docs/reference/SQL-COMPARISON.md`, section 7; the decisions are in `docs/roadmaps/DUCKDB.md`, decision 38 for the choice of `duckdb-neo` over the crate `duckdb`.
-
-### Version
-
-The version is that of the library shipped, read by `SELECT version()` when a session opens: no oldest supported version, as for SQLite. `duckdb-neo` is in beta: its version is pinned (`=`) and reviewed with each version of DuckDB, its behaviours measured again by `bench/duckdb` (`neo`) before the connector relies on them. `crates/connectors/src/duckdb/library.rs` tests the lists of the dialect against the library (keywords, pragmas, settings of security, functions): a new version that changes one of them fails there.
-
-### Source and locations
-
-The same as SQLite (see "SQLite engine"): a main database and the databases attached to it, each at a location `file`, `http`, `https` or `memory`, a remote one a read-only copy in the cache. What differs:
-
-- **Names of the catalogs**: each database is a catalog. The main one takes the name DuckDB gives its file, up to the first dot of its name (`D:\data\shop.duckdb` gives `shop`, `sales.2026.duckdb` gives `sales`), `_db` added to `main`, `temp` and `system`, `memory` in memory; the copy of a remote file keeps the name of the file of its URL. The form shows it, not editable (`Driver::namespace`). `main`, `system`, `temp` and `memory` are refused as names of attached databases, whatever their case. No limit of databases attached (`FilesRules::attached_max` is `None`).
-- **Nouveau fichier**: the driver lets DuckDB write the database in the file it reserved (`FileEngine::initialize`): an empty file is not a DuckDB database.
-- **Allowed folders** (**Dossiers autorisés**, `connection_file_options.allowed_folders_only`, `connection_allowed_folders`): a setting of the connection, on by default. The statements reach the files of the databases of the connection and of its allowed folders only, which DuckDB enforces itself (see "Opening a session").
-
-### Opening a session
-
-`crates/connectors/src/duckdb/databases.rs` and `instances.rs`. A session does not open its own instance of DuckDB: the instance belongs to a key, shared by every connection opened under it (see "Sessions and connections").
-
-1. The local form of each database is computed as for SQLite (`files::plan`).
-2. The instance of the key is taken from the registry (`instances.rs`), or opened: its settings first, before any file (a SQLite file opened by DuckDB would install its extension from the network), then its main database attached as its default catalog. Settings: `autoinstall_known_extensions = false`, `autoload_known_extensions = true`, `allow_community_extensions = false`, `allow_unsigned_extensions = false`; `extension_directory` (`duckdb/extensions` in the data folder, shared by the users) and `secret_directory` (`duckdb/secrets/<user>`), given by the server (`FilesAccess`); `access_mode = READ_ONLY` for a read-only session, whose attachments are read-only too.
-3. The other databases are attached to the instance, each under its alias; a database another session of the key attached already, to the same file, is the same.
-4. With **Dossiers autorisés**, the instance is restricted once, by the first session that finds its external access on (`Shared::restriction`, a lock: two sessions opened together would both find it on, and DuckDB refuses the second setting): the extension `excel` loaded, installed first under the switch **Extensions** (`folder_files.rs`, decision 52); the list of the extensions kept (`duckdb_extensions()` is refused afterwards); then `allowed_directories` (the allowed folders), `allowed_paths` (the files of the databases) and `enable_external_access = false`, for the life of the instance: DuckDB changes none of them once the access is off, and neither installs nor loads an extension then. Changing the allowed folders of a connection therefore opens its instance again.
-5. The SQL of the connection (**À la connexion**) runs as for every engine: `SET GLOBAL` and `RESET GLOBAL` refused, any other `SET` accepted, though most settings of DuckDB are global to the instance (decision 46, see "Writes, pragmas and functions").
-
-### Sessions and connections
-
-- **One instance per key and mode** (`instances.rs`, decisions 8 and 42): the key of a main database held in a file is that file, as one instance of the process holds a file; that of a main database in memory is the key of its source (`OpenOptions::source_key`), shared by the editors of the connection. The mode (read-only or not) is part of the key. Every connection of a session (the editor's, the parallel ones, the navigator's, the exports') is a connection of that instance: the databases attached, in memory included, the extensions loaded, the secrets and the global settings (`threads`, `memory_limit`) are common to the editors of a connection; the temporary tables, the current namespace and `TimeZone` are those of each connection. The registry keeps a weak reference: an instance lives while a session holds it. A session in the other mode on a file an instance holds gets a clear error.
-- **A thread per connection**, as for SQLite (`crates/connectors/src/blocking.rs`).
-- **Current namespace**: a catalog and a schema (`NamespaceLevel::Catalog`, `Schema`), read by `current_database()` and `current_schema()`, changed by `USE catalog.schema` (`switch_namespace`, **Utiliser ce schéma**).
-- **Attaching, detaching, copying**: as for SQLite, through the navigator (`Attachments::attach`, `detach`, `backup`). A copy into a file attaches the new file, runs `COPY FROM DATABASE`, then detaches it (decision 22).
-
-### Values and types
-
-`crates/connectors/src/duckdb/values.rs` and `statement.rs`. A result comes as the data chunks of DuckDB, read column by column through the C interface v2: every type in its native form, `VARIANT`, `UHUGEINT` and `TIMETZ` included, which the batches of Arrow of the crate `duckdb` lose or cannot read.
-
-- **Text of a value**: the one DuckDB writes (`duckdb_v2_value_to_string`), the same as `CAST (... AS VARCHAR)` for every type measured but `TIMESTAMPTZ`, cast to `VARCHAR` by the connection in the time zone of the session, unless the user asks for UTC (a setting of the user, `ZonedText`, decision 41); the time zone of the session is a setting of the user too (migration `0054_users_time_zone.sql`). A floating-point number in plain decimal (`number_text`); a `BLOB` in hexadecimal (`columns::hex`), from its bytes (`BlobValue`), where DuckDB writes `\xFF`; nested values (`LIST`, `STRUCT`, `MAP`, `UNION`) as DuckDB writes them.
-- **Type of a column**: its logical type, named as DuckDB names it (`DECIMAL(38,9)`, `STRUCT(a INTEGER, b VARCHAR)`), in the families `Boolean`, `Uuid`, `Interval`, `List`, `Struct`, `Map`, `Union`, `Variant` besides those of MySQL, each with its icon in the grid. DuckDB gives no origin of a result column.
-- **Reading**: the head of a result (its columns and first row) comes back at once, then the rows one data chunk after the other through a bounded channel. A statement whose result is a count of rows or nothing runs to its end (`drain`) before its head is sent. When the reader goes away (limit of rows, editor closed), a read is dropped; any other statement is drained to its end, never dropped: DuckDB 2.0 aborts a write given up before its end, and the transaction around it (decision 36).
-
-### Outcome of a write
-
-`crates/connectors/src/duckdb/outcome.rs`: the count of rows changed that DuckDB returns as the result of `INSERT`, `UPDATE`, `DELETE`, `COPY ... TO` (`ResultType::ChangedRows`). A write with `RETURNING` gives its rows instead, and no count. No identifier of the row inserted, no notices (`notices` false).
-
-### Transactions
-
-- Statements: `BEGIN [TRANSACTION]`, `COMMIT` / `END`, `ROLLBACK` / `ABORT`.
-- State: `is_autocommit()` of the library always answers true. The state is read after each request by `txid_current()` twice: the same identifier inside an explicit transaction, two outside (decision 17).
-- An error inside a transaction aborts it (DuckDB 2.0): every next statement fails until its `ROLLBACK`, and the state stays open. A conflict of writes between two editors aborts the second transaction at once ("Conflict on update!"), shown as DuckDB answers it (decision 48).
-
-### Cancellation
-
-The canceller calls the `InterruptHandle` of `duckdb-neo`, from any thread: the statement stops at its next step, and the connection stays usable; an interruption once the connection is closed does nothing. Ending the session marks it ended too, as for SQLite.
-
-### Progress
-
-`crates/connectors/src/duckdb/progress.rs`: the share of the rows DuckDB processed out of those it announced (`QueryProgressTracker`), one tracker per connection, the parallel ones included, read by the server while a query runs (`docs/reference/SQL-COMPARISON.md`, section 7). DuckDB names no stages, and does not estimate every plan: a recursive CTE stays at 0 %.
-
-### Errors
-
-An error of the library is an answer of the engine (`FailureCause::Engine`, `crates/connectors/src/duckdb/failure.rs`): its code from the C interface (`DuckDBError`, `DatabaseCatalog`), its name from the start of its message (`Catalog Error`). The interface writes "DuckDB a répondu (Catalog Error)". An error of the C interface itself (a handle misused) is the driver's.
-
-### Catalog
-
-`crates/connectors/src/duckdb/catalog.rs`, read on the thread of the connection by the functions of the library:
-
-- two levels of namespaces, the catalogs then their schemas (`duckdb_schemas()`): the main database first, then the databases attached, in their order; the catalogs `system` and `temp`, the schemas `information_schema` and `pg_catalog`, are of the system;
-- tables, views (`duckdb_tables()`, `duckdb_views()`), sequences (`duckdb_sequences()`), macros and table macros (`duckdb_functions()`), types (`duckdb_types()`): `ObjectKind::Sequence`, `Macro`, `TableMacro`, `Type`;
-- the rows of a table, the estimate DuckDB keeps (`estimated_size`); the comments of `COMMENT ON`;
-- columns (`duckdb_columns()`), keys (`duckdb_constraints()`), indexes (`duckdb_indexes()`) and triggers (`duckdb_triggers()`, 2.0), in the neutral forms of MySQL: the primary key is an index named `PRIMARY`, a unique constraint an index of its name, a column filled by a sequence (`DEFAULT nextval(...)`) is `auto_increment`.
-
-The files of the allowed folders are listed in the navigator under **Fichiers**, read by `FROM '<path>'` and described by `DESCRIBE` (`crates/connectors/src/duckdb/folder_files.rs`, decisions 49 to 52).
-
-### Dialect
-
-- **Lexical rules** (`crates/dialects/src/lib.rs`, `docs/reference/SQL-COMPARISON.md`, section 7): block comments nest; `--` opens a comment without a space after it, `#` opens none; strings in dollars, tagged or not (`$$it's$$`, `$tag$...$tag$`); the backslash escapes in an `E''` string only; a quote is doubled; names in double quotes or backticks, `[a]` being a list.
-- **Keywords**: `crates/dialects/keywords/duckdb.yaml`, the 502 keywords of `duckdb_keywords()` and the names of `duckdb_types()`, checked against the library by the test `keywords_are_those_of_the_library`.
-- **Parser**: the `DuckDbDialect` of `sqlparser`, with the statements Prisme parses itself (`crates/dialects/src/duckdb/statements.rs`: variables, `RESET` with a scope, `PIVOT` and `UNPIVOT`, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`, `ALTER SEQUENCE`, `ATTACH` with its options, `CONNECT`, `INSTALL`, `COPY FROM DATABASE`, `EXPORT` / `IMPORT DATABASE`, `CHECKPOINT`, `VACUUM`, `PRAGMA` with several arguments) and its tokens (`duckdb/tokens.rs`). A statement left unparsed is refused.
-- **Default limit** (`crates/dialects/src/limit.rs`): added to `FROM t` (`FROM` first), `VALUES`, `PIVOT` and `UNPIVOT`, a `USING SAMPLE` or `TABLESAMPLE` kept; `LIMIT 10%` is a limit written; `DESCRIBE`, `SHOW`, `SUMMARIZE`, `CALL`, `PRAGMA`, `EXPLAIN`, `EXECUTE` take none (`capped`).
-
-### Writes, pragmas and functions
-
-The classification (`crates/dialects/src/classify.rs`) gives each statement its switches, as for MySQL (`docs/roadmaps/V1.md`, section 2.4). DuckDB brings its rules through two methods of `DialectRules` (`crates/dialects/src/rules.rs`), whose defaults are the rules shared by the dialects: `need` (`crates/dialects/src/duckdb/classify.rs`), what a statement needs when DuckDB differs from the shared rules, and `function_kinds`, the switches of the functions a statement calls. What DuckDB adds:
-
-- switches of its own: **Écriture de fichiers**, **Extensions**, **Secrets enregistrés**, **Réglages de sécurité**; `USE`, `ATTACH`, `DETACH`, `CONNECT` under **ATTACH / DETACH**, `CHECKPOINT`, `VACUUM`, `ANALYZE` under **Maintenance**. `CALL` has its switch for every engine;
-- pragmas (`crates/dialects/src/duckdb/pragmas.rs`): `PRAGMA name = value` sets the setting `name`, as `SET`; `PRAGMA name` and `PRAGMA name(arguments)` call a pragma function, whose role a closed list gives (the 38 of the library, measured by `duckdb-measures pragmas`, and three of the extensions); a pragma out of the list is refused;
-- settings of security (same module): a closed list of the settings that open the files, the extensions, the secrets or the network. Their `SET`, `RESET`, `PRAGMA name = value`, and `RESET ALL`, need **Réglages de sécurité**; every other setting is free. Almost every setting of DuckDB is global to its instance, hence to the editors of a connection;
-- functions (`crates/dialects/src/duckdb/functions.rs`): each function that does more than compute a value has a role, read wherever it is called, in a `FROM`, an expression or a `CALL`. `checkpoint`, `force_checkpoint`: **Maintenance**; the functions of the journal and of the profiling: **Réglages de sécurité**; the functions of extensions that write outside DuckDB or run a text on another engine (`postgres_execute`, `postgres_query`, `mysql_execute`, `mysql_query`, the maintenance of `ducklake` and the changes of a catalog of `iceberg`), and those that change the parser (`add_grammar_extension`): **Extensions**; `query('...')`: its text is classified in turn, refused when computed; `json_execute_serialized_sql` and `arrow_scan`: refused.
-- functions free by decision, listed with the role `Free` (`docs/roadmaps/DUCKDB.md`, decisions 32 and 33): `nextval` and `setval`, which change a sequence; the functions of the external resources of 2.0 (`register_external_resource_type`, `create_external_resource`, `destroy_external_resource`, `register_external_resource`, `deregister_external_resource`). To put them under a switch, change their role in `duckdb/functions.rs` and map it in `Functions::called` (`duckdb/classify.rs`), then update the tests `reads` and `asks_the_switches_of_duckdb`. An external resource runs the callbacks of its type (table functions or macros, named when the type is registered) on an internal connection of DuckDB: those calls escape the classification, whatever the function they name. The statements of the resources (`CREATE EXTERNAL RESOURCE`...) are not parsed, hence refused; parsing them is the way to classify them.
-
-Queries run when a connection opens (`init_sql`): checked as for every engine (`session_setting_refusal`): `SET GLOBAL` and `RESET GLOBAL` are refused, any other `SET` is accepted, whatever the scope DuckDB gives the setting. Most settings of DuckDB are global to the instance (`threads`, `memory_limit`), and the instance is shared by the editors of a connection: a `SET threads = 1` among these queries changes it for all of them, each time a session opens (`docs/roadmaps/DUCKDB.md`, decision 46).
-
-The functions of the extensions are not in the executable: their list comes from the documentation of DuckDB (<https://duckdb.org/docs/2.0/core_extensions/overview>), and a function missing from it is read as a computation. With each new version of DuckDB, before its release: read again the pages of the extensions `postgres`, `mysql`, `sqlite`, `ducklake`, `iceberg`, `full_text_search`, `vss` and `httpfs` for new functions or pragmas that write, run `duckdb-measures pragmas` for those of the library, and update the lists, `docs/reference/SQL-COMPARISON.md` (section 7) and the README.
-
-### Interface
-
-What the interface knows of DuckDB (`web/src/api/flavors.ts`, `FLAVORS.duckdb`), besides its capabilities:
-
-- **Editor**: operators `*+-/%<>!=&|^~@`, parameters `$` and `?`; no `_charset` cast nor unquoted bit literal.
-- **CTE and `IN` clause of a result** (`web/src/components/result/cte.ts`): rows in `VALUES (...)` without `ROW`, typed temporal literals (`DATE '...'`), a type `JSON`, bytes in `X'...'`, lists, structures and maps written as their text cast back to their type (`castsNested`).
-- **Operations on an index** (`web/src/components/navigator/indexOperations.ts`): `CREATE [UNIQUE] INDEX new_index_name ON "c"."s"."t" (...)`, the index unqualified, in the schema of its table; `DROP INDEX "c"."s"."i"`, never for `PRIMARY`. DuckDB neither renames nor rebuilds an index.
-- **Badge**: black on yellow (`--badge-duckdb`, `--badge-duckdb-bg`, `web/src/assets/main.css`).
-- **Connections manager**: the form of the sources held in files, shared with SQLite (`ConnectionFormFiles.vue`), with the name of the main catalog shown, the allowed folders and their switch; the **Vérification** step database by database.
-- **Navigator**: catalogs then schemas, **Utiliser ce schéma**, the folders of the sequences, macros and types, and **Fichiers** for the files of the allowed folders.
-
-## PostgreSQL engine
-
-PostgreSQL is the second engine reached over the network, after MySQL and MariaDB, in the family `server`. Its connector is `crates/connectors/src/postgresql/`, over Prisme's own client of its protocol (`wire.rs`, on the crate `postgres-protocol`, TLS by `rustls` in `tls.rs`); its dialect is the `Dialect::Postgresql` of `crates/dialects`. Each behaviour of the server that a rule below relies on is measured by `bench/postgresql` or `bench/sql` and recorded in `docs/reference/SQL-COMPARISON.md`, sections 3.19 and 8; the decisions are in `docs/roadmaps/POSTGRESQL.md`, decision 3 for the choice of a client of its own over `tokio-postgres`.
-
-### Version
-
-From 12.0 (`docs/roadmaps/POSTGRESQL.md`, decision 1), tested on the development servers `postgresql-oldest` (12.0) and `postgresql-latest` (see "Development servers"). One flavor, `postgresql`; a hosted PostgreSQL is a PostgreSQL, the products derived from it are not supported. The catalog branches on the major version for the columns a later version adds (15, 18) and for `reltuples` before 14; the progress reads the views a version has (`pg_stat_progress_analyze` from 13, `_copy` from 14).
-
-### Opening a session
-
-`crates/connectors/src/postgresql/driver.rs`, `wire.rs`:
-
-1. A connection, within `CONNECT_TIMEOUT`, on the database of the namespace, else that of the account: TLS as its mode asks (`crate::tls`), then the authentication the server asks (`trust`, password in clear, md5, SCRAM bound to the TLS channel when the server offers it), with `application_name = Prisme` and `client_encoding = UTF8`. Each refusal has its `ConnectFailure`, which says what to check (`failure.rs`).
-2. Its statements, in order: those of **À la connexion**, the schema of the namespace (`SET search_path TO "s", public`), the time zone of the user (`SET TimeZone`, unless the timestamps are asked in UTC), then `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY` for a read-only session.
-3. The identity of the server (`server_version`, `version()`), the digits of its currency (`money`), and all of `pg_type`, which names the types of the columns (`values::TYPES_QUERY`).
-
-### Sessions and connections
-
-- **One connection per session**, bound to its database: the namespace has two levels, the database then the schema (`NamespaceLevel::Database`, `Schema`). The schema changes in place (`switch_namespace`, `SET search_path`); a `SET search_path` written in SQL changes the namespace of the editor too. The database does not: **Utiliser cette base** opens the session again on it (`Capabilities::reopened_levels`), refused while a transaction is open.
-- **Connections beside it**, opened on their first need, each through `ServerTarget::bare` (without the initialisation statements nor the read-only mode), and given up after a failure (`server::SideConnection`): the lookups of the types and relations a result names that the session does not know yet (`statement.rs`, `Lookup`), as the connection of the session is busy sending the rows; the readings of the progress; the cancel requests and the end of the process.
-- The statements have no name: a session works through PgBouncer in transaction mode, whatever its `max_prepared_statements`, though its `SET`s and temporary tables then stay on a process other clients get (decision 43).
-
-### Values and types
-
-`crates/connectors/src/postgresql/values.rs`. Every value is asked as text (`Bind`), and written as PostgreSQL writes it (`docs/roadmaps/V1.md`, section 2.11), but for the families Prisme writes the same for every engine: `bytea` in hexadecimal (`columns::hex`), a floating-point number in plain decimal (`number_text`), `money` in plain decimal (decision 32), and bytes that are not UTF-8 in hexadecimal (`columns::text_or_hex`). Booleans stay `t` and `f`, the geometries of PostGIS their hexadecimal EWKB.
-
-- **Type of a column**: its OID, named by the types of the database and its modifier written as `format_type` writes it (`varchar(20)`, `numeric(10,2)`); its family from its category (`typcategory`), its OID and its name: arrays in `List`, composites in `Struct`, ranges and multiranges in `Range`, `inet`, `cidr` and `macaddr` in `Network`, `hstore` in `Map`, the text types of the extensions in `Text`, a domain in the family of its base type ([reference/TYPE-FAMILIES.md](../reference/TYPE-FAMILIES.md)). The types of an extension are known by their name and schema, their OIDs changing from one database to the next.
-- **Origin of a column**: `table_oid` and `column_id` of `RowDescription`, resolved into its schema, table and column (`RELATIONS_QUERY`); the relations read are forgotten after a statement whose tag is `ALTER`, `DROP`, `COMMIT` or `ROLLBACK`.
-- **Reading**: each statement in one round trip (`Parse`, `Bind`, `Describe`, `Execute`, `Sync`); its columns, then its rows as they come from the socket, then its tag and the transaction state. A statement without rows is read to its end by `execute`. A reading given up (`discard`) cancels the statement, then drains its messages.
-
-### Outcome of a write
-
-`crates/connectors/src/postgresql/outcome.rs`: the tag of `CommandComplete` gives the count of rows (`INSERT 0 5`, `UPDATE 3`, `MERGE 2`, `COPY 10`). No identifier of the row inserted (`RETURNING` gives it). The notices (`NOTICE`, `WARNING`, `RAISE NOTICE`) come with the statement and are read by `Session::notices`.
-
-### Transactions
-
-- Statements: `BEGIN` / `START TRANSACTION`, `COMMIT` / `END`, `ROLLBACK` / `ABORT`, `SAVEPOINT`, `RELEASE`, `ROLLBACK TO`. Prepared transactions (`PREPARE TRANSACTION`) are refused, as the XA transactions of MySQL.
-- State: from each `ReadyForQuery` (`I`, `T`, `E`), without a statement. `E` is a failed transaction (`TransactionState::Failed`): every statement is refused until its `ROLLBACK`, shown by the red badge **Transaction en échec** (decision 51).
-- The DDL is transactional. A read-only session refuses `CREATE TEMPORARY TABLE` and `nextval()` too; the classification refuses what would lift the mode (`BEGIN READ WRITE`, `SET default_transaction_read_only`, `set_config(...)`, decision 23).
-
-### Cancellation
-
-`session.rs`, `PostgresqlCanceller`: `interrupt` sends a cancel request through a connection of its own, with the key of the session (`BackendKeyData`): the statement fails with 57014, the session goes on. `terminate` runs `pg_terminate_backend(pid)` from another connection, which ends the process of the session whether a statement runs or not.
-
-### Progress
-
-`crates/connectors/src/postgresql/progress.rs`, through a second connection of the account, opened at the first reading and kept out of the history of the queries: the line of `pg_stat_activity` of the process of the session, joined to the view `pg_stat_progress_*` that has it (`CREATE INDEX`, `VACUUM`, `CLUSTER` and `VACUUM FULL`, `ANALYZE`, `COPY`). The stage is the phase of the view, else what the statement waits for (`Lock: relation`, `IO: DataFileRead`); the share is that of the phase, from the counters of its work, none for a phase that counts nothing. No view tells the share of a read (`docs/reference/SQL-COMPARISON.md`, section 3.19, decision 24).
-
-### Errors
-
-An answer of the server is an answer of the engine (`FailureCause::Engine`, `failure.rs`): its SQLSTATE code, named by `sqlstate.rs` (generated from `errcodes.txt`), its message, and `EngineAnswer` with its `position`, `detail` and `hint`. The interface writes "PostgreSQL a répondu (23505 unique_violation)", then the line of the statement with its caret, `DETAIL:` and `HINT:`, as `psql` does (decision 52); the editor underlines the word at the position (decision 49).
-
-### Catalog
-
-`crates/connectors/src/postgresql/catalog.rs`, read in `pg_catalog`, one query per level and part, valid from 12 (decisions 18, 19, 39, 40 and 50):
-
-- the server (the empty namespace): its databases (`pg_database`, without the templates and those that refuse connections), roles and tablespaces;
-- a database: its schemas, extensions and event triggers; a database other than the session's is read through a connection of the catalog opened on it;
-- a schema: tables (partitioned, foreign; a partition under its partitioned table), views (materialized), functions, aggregates, window functions, procedures, sequences and types (by sort, `ObjectSubkind`), the objects of an extension marked by its name (`ObjectInfo::extension`); rows estimated by `reltuples`;
-- a table: its columns (identity, generated, collation, default), keys and indexes (method, predicate, `INCLUDE`, expressions, `NULLS NOT DISTINCT`), `CHECK` and `EXCLUDE` constraints, foreign keys with their deferral, triggers, rules, row security and its policies, the key of a partitioned table and the bound of a partition. A `NOT NULL` constraint of 18 is the nullability of its column.
-
-The schemas of the system: `pg_catalog`, `information_schema`, `pg_toast`, `pg_temp_*`. The extensions: `pg_extension` (created, `Loaded`) and `pg_available_extensions` (`Installed`, `extensions.rs`).
-
-### Dialect
-
-- **Lexical rules**: block comments nest; strings in dollars (`$tag$...$tag$`), `E''` (the backslash escapes there, and in every string when `standard_conforming_strings` is off), `U&''`, `B''`, `X''`; `::` casts; names in double quotes.
-- **Keywords**: `crates/dialects/keywords/postgresql.yaml`, tested against `pg_get_keywords()` of the servers (`tests/fixtures/postgresql/`).
-- **Parser**: the `PostgreSqlDialect` of `sqlparser`, with the statements Prisme parses itself (`crates/dialects/src/postgresql/statements.rs`: `TABLE`, `DO`, `MOVE`, `CLUSTER`, `REINDEX`, `CHECKPOINT`, `VACUUM (...)`, `CREATE EVENT TRIGGER`, `CREATE PUBLICATION`, `CREATE STATISTICS`, `ALTER SYSTEM`...) and the syntax it misses inside a statement, rewritten on the tokens (`postgresql/tokens.rs`); every command of `tests/fixtures/postgresql/commands.sql` is parsed. A statement left unparsed is refused, a command of `psql` (`\d`) by a message that names it.
-- **Default limit**: `LIMIT ALL` and `FETCH FIRST` are written limits; `TABLE t` and `VALUES` get one; `SHOW`, `EXPLAIN` and `FETCH` are read with a capped reading.
-
-### Writes
-
-The classification (`crates/dialects/src/postgresql/classify.rs`) puts each command under the switches of its nearest kind (decision 22): `TRUNCATE` under **TRUNCATE TABLE**; `REFRESH MATERIALIZED VIEW`, `VACUUM`, `ANALYZE`, `CLUSTER`, `REINDEX`, `CHECKPOINT` under **Maintenance**; `DO` under **CALL**; `CREATE` and `DROP EXTENSION` under **Extensions**; `COPY ... FROM` under **INSERT**, `COPY ... TO 'file'` under **Écriture de fichiers**, `COPY ... TO STDOUT` refused and `COPY ... FROM STDIN` refused by the connector (`CopyFail`); `MERGE` by its actions; sequences, types, domains and the other objects of a schema as tables, aggregates and operators as functions; roles and rights, triggers, foreign servers, replication, tablespaces under their switches, `ALTER SYSTEM` under **GLOBAL**. `LISTEN`, `NOTIFY`, `LOCK`, `DISCARD`, `PREPARE`, `DECLARE CURSOR` are free. Each statement under a switch has its entry in `crates/dialects/write_kinds.yaml`.
-
-### Interface
-
-What the interface knows of PostgreSQL (`web/src/api/flavors.ts`, `FLAVORS.postgresql`), besides its capabilities:
-
-- **Editor**: operators `+-*/<>=~!@#%^&|`?`, parameters `$1`.
-- **CTE and `IN` clause of a result** (`web/src/components/result/cte.ts`): rows in `VALUES (...)`, each value cast from its text to the type of its column (`'12.50'::numeric(10,2)`), bytes from their hexadecimal text (`'\x616263'::bytea`, decision 47).
-- **Operations on an index** (`web/src/components/navigator/indexOperations.ts`): `CREATE [UNIQUE] INDEX new_index_name ON "s"."t" (...)`, then, but for the primary key, `REINDEX INDEX`, `ALTER INDEX ... RENAME TO` and `DROP INDEX`, named by their schema; an object of another database first makes it the current one (decision 53).
-- **Badge**: sky blue (`--badge-postgresql`, `--badge-postgresql-bg`, `web/src/assets/main.css`).
-- **Connections manager**: the form of the servers (`ConnectionFormServer.vue`), with the **URL de connexion** (`postgresql://`, its `sslmode`, decision 48) and TLS.
-- **Navigator**: databases then schemas, **Utiliser cette base** and **Utiliser ce schéma**, the folders of the server (roles, tablespaces) and of a database (extensions, event triggers) after their children.
-
-## ClickHouse engine
-
-ClickHouse is the third engine reached over the network, in the family `server`. Its connector is `crates/connectors/src/clickhouse/`, over its HTTP interface (`http.rs`, on `reqwest`); its dialect is the `Dialect::Clickhouse` of `crates/dialects`. Its behaviours are measured in `docs/reference/SQL-COMPARISON.md`, section 9; the decisions are in `docs/roadmaps/CLICKHOUSE.md`.
-
-- **Version**: from 25.3 (decision 17), one flavor. No query of the connector depends on the version; only the count of an `INSERT` does (26.3).
-- **Session** (`link.rs`, `session.rs`): a `session_id` drawn at random, asked by every request with `session_check=1`, so that a lost session is told and never created again without its temporary tables. A request every quarter of its delay keeps it; `close_session=1` ends it. A session opens on its database, then runs its initialisation statements, its time zone (`session_timezone`) and `SET readonly = 2` when it is read-only. An account in `readonly=1` gets no setting.
-- **Rows** (`statement.rs`): `TabSeparatedWithNamesAndTypes`, read line by line as it arrives. The line `__exception__`, or the empty line before it, holds the lines that follow until the end of the body, which tells a failure from a row of that text. The totals and the extremes are ordinary rows.
-- **Values** (`values.rs`): the text of the server, its escapes undone; floating-point numbers in plain decimal, states of aggregates in hexadecimal, a `String` too when it is not UTF-8.
-- **Stop**: `KILL QUERY` by a request beside the session. A result left is received while its statement is stopped (decision 28).
-- **Outcome** (`outcome.rs`): the header `X-ClickHouse-Summary`; `prisme_dialects::clickhouse::mutation` tells the statements that go on after their answer. What a statement reads is not told (decision 30).
-- **Progress** (`progress.rs`): the share read, from `system.processes`, by the identifier of the statement; nothing for an account that may not read it.
-- **Catalog** (`catalog.rs`): the database `system`; the engine, the TTL and the constraints of a table are read in the text of its definition (`server_text.rs`).
-- **Errors** (`failure.rs`, `http.rs`): the code of ClickHouse and its name (`60 UNKNOWN_TABLE`), read in the header, else in the text of the exception. Only a syntax error gives a position, counted in bytes in its message, which Prisme turns into that of the editor.
-- **TLS**: a port of its own (`ServerRules::tls_port`), hence no `prefer` mode; the default port of the form follows the mode. The URL `clickhouse://` reads `secure` and `s` (decision 33).
-
-Dialect (`crates/dialects/src/clickhouse/`):
-
-- **Lexical rules**: comments by `--`, `#`, `#!` and `//`, block comments that nest, backslash escapes in the strings; a name without quotes holds ASCII letters only (`LexicalRules::unicode_names`, false for ClickHouse alone).
-- **Reading**: Prisme reads every statement itself (`statements.rs`, `query.rs`), `sqlparser` serving its tokens and the beautifier only (decision 23), so a syntax error inside a query is told by the server when it runs. The forms of the statements are in `tests/fixtures/clickhouse/commands.sql`, the keywords of the servers in `keywords.tsv`.
-- **Default limit**: before `SETTINGS`, apart from `LIMIT BY`; none for a set operation, whose reading stops after the extra row (decision 24).
-- **Writes** (`classify.rs`): decisions 11 and 25. `FORMAT`, `INTO OUTFILE` and `FROM INFILE` are refused (`Need::Output`, decision 22).
-
-Interface, besides the capabilities (`web/src/api/flavors.ts`, `FLAVORS.clickhouse`):
-
-- **What ClickHouse lacks or adds** goes through neutral capabilities: `transactions`, `foreign_keys` and `triggers` false, `server_kinds` (the functions, shown on the server), `case_sensitive_types` (the types shown as the engine writes them). The folders of the projections and of the storage show when the details of a table hold them.
-- **CTE of a result** (`web/src/components/result/cte.ts`): `SELECT * FROM VALUES (...)`, as 25.3 reads no `VALUES` statement in a CTE; each value cast from its text to the type of its column, those of another engine to types that are not `Nullable`, which would turn a value out of range into NULL without an error (`docs/reference/SQL-COMPARISON.md`, section 9, "CTE of a result").
-- **Operations on an index** (`indexOperations.ts`): `ALTER TABLE ... ADD INDEX`, `MATERIALIZE INDEX` and `DROP INDEX`.
-- **Badge**: yellow on black (`--badge-clickhouse`, `--badge-clickhouse-bg`).
-
-ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.
-
 ## Connections in the internal database
 
 A connection is split by family of settings (migration `0037_connections_by_family.sql`): what every engine shares in `connections`, the settings of its family in a table of their own, keyed by the connection. The engines, their flavors and the protocols of the locations are reference tables, which a new engine, flavor or protocol joins by an `INSERT` of its migration, without rebuilding `connections`.
@@ -1242,7 +861,7 @@ Interface (`web/`), where the compiler names each missing entry (`Record<Flavor,
 
 Documentation:
 
-17. A section of this guide on the specifics of the engine, as "SQLite engine" and "PostgreSQL engine"; `docs/roadmaps/V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/reference/SQL-COMPARISON.md`.
+17. A guide on the specifics of the engine, `docs/guides/engines/<ENGINE>.md`, as `SQLITE.md` and `POSTGRESQL.md`, and its line in `docs/README.md`; `docs/roadmaps/V1.md` (sections 2.4, 2.5, 2.10, 3.2 for its crate), `README.md` (connections, navigator, writes, transactions), `docs/reference/SQL-COMPARISON.md`.
 
 ## Adding a protocol
 
@@ -1254,7 +873,7 @@ A protocol is a way to reach a database held in files (`crates/connectors/src/lo
 4. A migration that inserts it into `schemes`. A protocol that needs secrets (`s3`, `sftp`) gets a table of them per location, encrypted as the passwords (`crates/server/src/secrets.rs`), never in clear nor in the logs.
 5. Tests of the provider, on a local server of the tests when the protocol is remote (`axum` serves the web files of the tests of `prisme-connectors`: `ETag`, redirects, missing file).
 6. Interface: its pill shows as it is (`ConnectionSchemeBadge.vue`), read from the typing by `schemeOf` (`src/components/connections/connectionForm.ts`); **Nouveau fichier** stays reserved to a creatable protocol.
-7. Documentation: the table of the locations of "SQLite engine", `README.md`, `docs/reference/DEPENDENCIES.md` (for a crate).
+7. Documentation: the table of the locations of `docs/guides/engines/SQLITE.md`, `README.md`, `docs/reference/DEPENDENCIES.md` (for a crate).
 
 ## Testing the API by hand
 
@@ -1391,7 +1010,7 @@ A statement that gives several results (`CALL` of a procedure, compound statemen
 
 On failure or cancellation, an `error` message replaces the rest of that query, and the session goes on. `batch_done` ends the batch. In parallel, messages of different queries interleave.
 
-An `ATTACH` written in SQL names its file within the restrictions of "SQLite databases in memory"; a path alone on a main database in memory gets `attach_path_in_memory`, with the URI to write. A session of a source held in files tells its databases in `databases` right after `ready`, and again after a batch that attached or detached one (`ATTACH`, `DETACH` of SQLite) and changed them, before `batch_done`: the databases of the session's connection, the main one first, each with its `alias` and its `location` (`null` for a database private to the connection, as an `ATTACH ':memory:'`). The page then reads the catalog of the navigator again (not after the first one, which follows the opening), and the navigator shows where each database lies. The parallel queries, the navigator and the exports of the editor open their connections on these databases; a database private to the connection runs the batches in sequence on it.
+An `ATTACH` written in SQL names its file within the restrictions of `docs/guides/engines/SQLITE.md`, section "Databases in memory"; a path alone on a main database in memory gets `attach_path_in_memory`, with the URI to write. A session of a source held in files tells its databases in `databases` right after `ready`, and again after a batch that attached or detached one (`ATTACH`, `DETACH` of SQLite) and changed them, before `batch_done`: the databases of the session's connection, the main one first, each with its `alias` and its `location` (`null` for a database private to the connection, as an `ATTACH ':memory:'`). The page then reads the catalog of the navigator again (not after the first one, which follows the opening), and the navigator shows where each database lies. The parallel queries, the navigator and the exports of the editor open their connections on these databases; a database private to the connection runs the batches in sequence on it.
 
 The session of an editor (`ws://127.0.0.1:10000/api/editors/{id}/session`) outlives its WebSocket, and saves its results in chunks of rows. A WebSocket that reattaches to it receives `ready`, `databases` for a source held in files, then `resume`: the last batch where it stands, each query with the number of rows it received so far (`resumed_rows`). These rows follow in `resumed_rows` messages, a saved chunk each, then the next messages of the batch.
 
@@ -1527,6 +1146,7 @@ bench/             benchmarks, outside the workspace
   widths/          default widths of the columns of values of the Pivoteur (cargo run)
 docs/              documents: README.md, their index, and CHANGELOG.md
   guides/          how to work on Prisme: this guide, translation
+    engines/       specifics of each engine, one guide per engine
   reference/       behaviours of the engines, capabilities, types, performances, dependencies
   roadmaps/        plans of work: decisions and steps
   ideas/           ideas and open questions

@@ -164,6 +164,6 @@ Mockups of the structure first, validated before the code: form with TLS and por
 
 ## 6. Documentation
 
-- ✅ `docs/guides/DEVELOPER.md` ("ClickHouse engine", development servers), `README.md`, `docs/roadmaps/V1.md`, `docs/reference/DEPENDENCIES.md`, `docs/ideas/QUESTIONS.md`
+- ✅ `docs/guides/engines/CLICKHOUSE.md`, `docs/guides/DEVELOPER.md` (development servers), `README.md`, `docs/roadmaps/V1.md`, `docs/reference/DEPENDENCIES.md`, `docs/ideas/QUESTIONS.md`
 
 ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.

@@ -159,7 +159,7 @@ Nothing visible changes.
 
 - ✅ `Dialect::Duckdb`, `DialectSpec`, `LexicalRules` (new flags: nested comments, strings in dollars, `E` strings)
 - ✅ `duckdb/statements.rs`: the statements `sqlparser` does not read, from the corpus of step 0 and the forms measured since (`SET VARIABLE`, `RESET GLOBAL`, `PIVOT`, `SUMMARIZE`, `COMMENT ON`, `CREATE TRIGGER`, `DROP MACRO`, `ALTER SEQUENCE`, `ATTACH`, `CONNECT`, `INSTALL`, `COPY FROM DATABASE`, `EXPORT` / `IMPORT DATABASE`, `CHECKPOINT`, `VACUUM`); `duckdb/tokens.rs`: the syntax inside a query (`ASOF`, `POSITIONAL`, `**`, samples, `LIMIT 10%`, `#1`, `GLOB`, list comprehensions, `AT (VERSION => ...)`)
-- ✅ `duckdb/pragmas.rs` (pragmas, settings of security); `duckdb/functions.rs` (functions of the library and of the extensions that write outside DuckDB, reviewed with each version: `docs/guides/DEVELOPER.md`, section "DuckDB engine")
+- ✅ `duckdb/pragmas.rs` (pragmas, settings of security); `duckdb/functions.rs` (functions of the library and of the extensions that write outside DuckDB, reviewed with each version: `docs/guides/engines/DUCKDB.md`)
 - ✅ Default limit: added to `FROM` first, `VALUES`, `PIVOT`, `UNPIVOT`; capped reading for `DESCRIBE`, `EXPLAIN`, `SHOW`, `SUMMARIZE`, `CALL`, `PRAGMA`, `EXECUTE`, which take no `LIMIT`
 - ✅ Classification (`duckdb/classify.rs`): `Call`, `Schemas`, `FileWrite`, `Extensions`, `PersistentSecrets`, `SecuritySettings` (migrations 0050 and 0051), `Attach`, `Maintenance`, settings of the session, functions by their role, `ends_transaction`, `changes_database`, verbs; `CALL` of MySQL and MariaDB under its switch
 - ✅ `keywords/duckdb.yaml`, written from `duckdb_keywords()` and `duckdb_types()` (`bench/duckdb`)
@@ -243,7 +243,7 @@ Each one proposed and validated on its own before it starts.
 
 ## 8. Documentation
 
-- ✅ `docs/guides/DEVELOPER.md`: "DuckDB engine", "Adding an engine" after the factoring, tables of the internal database
+- ✅ `docs/guides/engines/DUCKDB.md`; `docs/guides/DEVELOPER.md`: "Adding an engine" after the factoring, tables of the internal database
 - ✅ `docs/roadmaps/V1.md` (sections 2.4, 2.5, 2.10, 3.2), `README.md`, `docs/ideas/QUESTIONS.md`, `CLAUDE.md` (feature on by default)
 - ✅ CI (`.github/workflows/ci.yaml`): cache, short `--target-dir` on Windows
 
