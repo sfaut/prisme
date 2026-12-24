@@ -76,7 +76,9 @@ function start(bin, args, stdio) {
 }
 
 /**
- * Waits until an address answers.
+ * Waits until an address answers. A program that ended without an error may
+ * have handed over to another process, as Chrome does on Windows: the wait
+ * goes on.
  *
  * @param {string} url Address polled.
  * @param {import('node:child_process').ChildProcess} program Program that should answer.
@@ -85,7 +87,7 @@ function start(bin, args, stdio) {
 async function answering(url, program, timeout = 20000) {
   const end = Date.now() + timeout
   while (Date.now() < end) {
-    if (program.exitCode !== null) {
+    if (program.exitCode !== null && program.exitCode !== 0) {
       throw new Error(`${program.spawnfile} stopped, code ${program.exitCode}`)
     }
     try {
@@ -130,24 +132,32 @@ async function api(method, path, body) {
 async function prepare() {
   const local = await api('POST', '/api/connections', {
     name: 'local',
-    host: '127.0.0.1',
-    port: MARIADB_PORT,
-    username: 'root',
-    password: PASSWORD,
-    database_name: 'shop',
+    engine: 'mysql',
+    settings: {
+      family: 'server',
+      host: '127.0.0.1',
+      port: MARIADB_PORT,
+      username: 'root',
+      password: PASSWORD,
+      database_name: 'shop',
+    },
     init_sql: 'SET NAMES utf8mb4',
     show_system_schemas: false,
   })
   const prod = await api('POST', '/api/connections', {
     name: 'prod',
-    host: '127.0.0.1',
-    port: MYSQL_PORT,
-    username: 'root',
-    password: PASSWORD,
-    database_name: 'billing',
+    engine: 'mysql',
+    settings: {
+      family: 'server',
+      host: '127.0.0.1',
+      port: MYSQL_PORT,
+      username: 'root',
+      password: PASSWORD,
+      database_name: 'billing',
+    },
     show_system_schemas: false,
   })
-  const boutique = await api('POST', '/api/editors', { connection_id: local.id })
+  const boutique = await api('POST', '/api/editors', { connection_id: local.id, namespace: [] })
   await api('PUT', `/api/editors/${boutique.id}`, {
     name: 'boutique',
     connection_id: local.id,
@@ -163,7 +173,7 @@ async function prepare() {
       '',
     ].join('\n'),
   })
-  const failing = await api('POST', '/api/editors', { connection_id: prod.id })
+  const failing = await api('POST', '/api/editors', { connection_id: prod.id, namespace: [] })
   await api('PUT', `/api/editors/${failing.id}`, {
     name: '',
     connection_id: prod.id,
@@ -173,7 +183,7 @@ async function prepare() {
     ['', 'SELECT name, price\nFROM product\nWHERE price > 100;\n'],
     ['brouillon', 'SELECT COUNT(*) FROM `order`;\n'],
   ]) {
-    const closed = await api('POST', '/api/editors', { connection_id: local.id })
+    const closed = await api('POST', '/api/editors', { connection_id: local.id, namespace: [] })
     await api('PUT', `/api/editors/${closed.id}`, { name, connection_id: local.id, sql })
     await api('DELETE', `/api/editors/${closed.id}`)
   }
@@ -199,7 +209,7 @@ async function press(page, text) {
 /**
  * Brings the page to the main screen: the query of "prod" failed, both
  * queries of "boutique" run, the tree open down to the columns of
- * `customer`, the first result shown.
+ * `customer`, the first result shown, the console open on its history.
  *
  * @param {Awaited<ReturnType<typeof connect>>} page Page of Prisme.
  */
@@ -218,10 +228,11 @@ async function mainScreen(page) {
   await page.until(`document.querySelectorAll('.progress-dot.done').length >= 2`)
 
   for (const label of ['shop', 'Tables (4)', 'customer', 'Colonnes (7)']) {
-    await page.clickOn('[role="treeitem"]', label, { exact: true })
+    await page.clickOn('[role="treeitem"] .tree-label .text-trim', label, { exact: true })
     await page.wait(700)
   }
-  await page.clickOn('[role="tab"]', '1 · SELECT c.id')
+  await page.clickOn('[role="tab"]', 'Résultat No 1')
+  await page.clickOn('button', 'Console')
   await page.wait(500)
 }
 
@@ -249,7 +260,7 @@ async function explorerScreen(page) {
   await page.click(first.x, first.y)
   await page.click(last.x, last.y, { modifiers: 8 })
   await page.wait(300)
-  await page.clickOn('button', 'Déplier : Explorateur de données')
+  await page.clickOn('button', 'Explorateur de données')
   await page.wait(1500)
 }
 
@@ -363,22 +374,20 @@ async function menuShots(page, name, trigger, context = trigger) {
 
 /**
  * Takes each menu and list of choices of the main screen open: account
- * menu of the top bar; "⋮" menus of the root, of a source and of the
- * notebooks, with their row; row limit of the SQL cell;
- * column of the result filter, with the filter's field.
+ * menu of the top bar; "⋮" menu of a source, with its row; row limit of the
+ * SQL cell; column of the result filter, with the filter's field.
  *
  * @param {Awaited<ReturnType<typeof connect>>} page Page of Prisme.
  */
 async function menusScreen(page) {
   await menuShots(page, 'menu-account', visible('button[aria-label="Compte"]'))
-  for (const [name, label] of [
-    ['menu-sources', 'Sources de données'],
-    ['menu-source', 'local'],
-    ['menu-notebooks', 'Notebooks'],
-  ]) {
-    const row = treeRow(label)
-    await menuShots(page, name, `(${row}).querySelector('button[aria-label="Actions"]')`, row)
-  }
+  const source = treeRow('local')
+  await menuShots(
+    page,
+    'menu-source',
+    `(${source}).querySelector('button[aria-label="Actions"]')`,
+    source,
+  )
   await menuShots(page, 'menu-limit', visible('button[aria-label="Limite de lignes"]'))
 
   await page.clickOn('button[aria-label="Filtrer"]')
