@@ -87,7 +87,7 @@ const running = computed(() => update.active)
       <popover-content
         align="start"
         :side-offset="OFFSET"
-        class="z-50 flex max-h-(--reka-popover-content-available-height) w-120 flex-col rounded-overlay border border-line bg-surface text-base shadow-lg"
+        class="z-50 flex max-h-(--reka-popover-content-available-height) w-200 max-w-(--reka-popover-content-available-width) flex-col rounded-overlay border border-line bg-surface text-base shadow-lg"
       >
         <update-popover />
       </popover-content>
