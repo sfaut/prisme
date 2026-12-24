@@ -49,7 +49,7 @@ Measured on 2026-12-24 and 2026-12-25:
 
 ## 4. DuckDB over a SQLite file: set aside
 
-DuckDB reads and writes a SQLite file through its [extension `sqlite`](https://duckdb.org/docs/2.0/core_extensions/sqlite). Everything could then be stored in SQLite, DuckDB only running the queries. Set aside for the results (proposal), for these reasons:
+DuckDB reads and writes a SQLite file through its [extension `sqlite`](https://duckdb.org/docs/2.0/core_extensions/sqlite). Everything could then be stored in SQLite, DuckDB only running the queries. Set aside for the results **[decided]**, for these reasons:
 
 - **The types are lost.** The extension reads a `DECIMAL` as a `DOUBLE` ([rules of the types](https://duckdb.org/docs/2.0/core_extensions/sqlite#data-types)): the sum of 1 million amounts gives `500044360.900001`, where DuckDB gives `500044360.90`. Lists, structures and `VARIANT` have no equivalent.
 - **It is slower**: 2 to 18 times on the computations, 195 ms against 3 ms for a page of 100 rows far in the result (`docs/reference/PERFORMANCES.md`, chapter 24).
