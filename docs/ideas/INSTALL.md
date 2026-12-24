@@ -83,7 +83,7 @@ Order proposed:
 3. Docker, after the decision on the non-local address.
 4. Scoop and Homebrew.
 
-Documents to update when the work starts: a new `docs/roadmaps/INSTALL.md` (decisions and boxes ⬜ / ✅) listed in `docs/README.md`, the section "Installation" of `README.md`, `docs/guides/DEVELOPER.md` (CI and release), `docs/ideas/QUESTIONS.md`.
+Documents to update when the work starts: a new roadmap `INSTALL.md` in `docs/roadmaps/` (decisions and boxes ⬜ / ✅) listed in `docs/README.md`, the section "Installation" of `README.md`, `docs/guides/DEVELOPER.md` (CI and release), `docs/ideas/QUESTIONS.md`.
 
 ## 7. Open questions
 

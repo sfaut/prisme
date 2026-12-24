@@ -412,7 +412,7 @@ The main risk of the first step is a write classified as a read: the old reader 
 
 ## 7. Open questions
 
-1. **Start**: is the plan of the gradual replacement written (`docs/roadmaps/PARSER.md`), and when does it start?
+1. **Start**: is the plan of the gradual replacement written (a roadmap `PARSER.md` in `docs/roadmaps/`), and when does it start?
 2. **Unknown syntax**: does a statement the parser does not know stay refused at the run, as today? Proposed: yes, as it guarantees the first aim.
 3. **Forms of the trees**: to be tried on window functions, recursive CTEs, nested values, and the statements that write.
 4. **Comparison of the texts** between sources: `'EU' = 'eu'` is true on MySQL by default and false on ClickHouse. A single rule is needed, as for the time zone of the dates (`docs/ideas/FEDERATED.md`, section 6) and the NULLs (its section 7).

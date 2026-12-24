@@ -560,6 +560,8 @@ The ignored test `type_families::` (`crates/connectors/tests/integration/type_fa
 
 `cargo test` also checks the inventory of the dependencies, [reference/DEPENDENCIES.md](../reference/DEPENDENCIES.md), against the manifests (`crates/server/tests/integration/dependencies.rs`): a dependency added, removed or pinned fails it until its entry follows.
 
+`cargo test` also checks the documents (`crates/server/tests/integration/documents.rs`): every path of `docs/` cited in the repository leads to a file, every relative link of a document too, and [docs/README.md](../README.md) lists every document. The entries of the changelog, which keep the paths of their time, are left out of the first check.
+
 ### Interface
 
 In `web/`:
