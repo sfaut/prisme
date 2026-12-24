@@ -239,7 +239,21 @@ Own component with virtual scrolling (tens of thousands of rows). Frame: 1px `li
 - Selection: cells, rows, columns or ranges, with `primary` at 18%, on the header of a whole column and the number of a whole row too. Copy (Ctrl+C) gives tab-separated text, the column names on the first line; a single cell, its value alone.
 - Column edges: dragging the right edge of a header resizes the column (hover band `primary` at 30%), a double click fits it to its content; dragging a name moves the column, with a 2px `primary` insertion marker.
 
-### 7.7 Data explorer (right panel, closed by default)
+### 7.7 Pivoteur (under the results, closed by default)
+
+A pivot table of the result shown, after the filter of its grid; each result tab keeps its own settings.
+
+- Header **Pivoteur**; at its end, **Disposition** (Layout, `SlidersHorizontal`, small ghost), which opens a popover (`w-80 p-3 gap-3`): **Mode** (list: **Compact**, **Plan**, outline, **Tabulaire**, tabular), **Répéter les libellés** (Repeat the labels), then for the rows and the columns **Total général** (Grand total) and **Sous-totaux** (Subtotals), check boxes, with **Tout** (All) and **Aucun** (None).
+- Three parts side by side in a splitter: the columns of the result (default width 58 steps, smallest 42), the zones (68, smallest 52), the table, which takes the rest.
+- **Columns of the result**: a small search field (**Rechercher une colonne**), then a list, rows `h-8 px-2 gap-2 rounded-control`, hover `bg-surface-sunken`: mark of the type as in the grid, name, and on hover a `Plus` button, whose menu adds the column to a zone. A column is also dragged into a zone.
+- **Zones**, stacked, scrolling: **Lignes** (Rows, `Rows3`), **Colonnes** (Columns, `Columns3`), **Mesures** (Measures, `Sigma`), **Filtres** (Filters, `Funnel`). Title `text-sm` medium `fg-secondary`, its icon `size-4`; under it a `rounded-control` frame with a dashed `line` border, `primary` while an element is dragged over it, **Glisser une colonne ici** (Drag a column here, `text-sm fg-faint`) when empty.
+- **Element** of a zone: `h-8 px-2 rounded-control border-line bg-surface`, mark of the type, label (`SUM(price)`, or the name given to it), an eye (`Eye`; hidden, `EyeOff` in `primary` and the label in `fg-faint`), a "⋮" menu; `error` border when its settings are not valid. Dragging it moves it, with a 2px `primary` insertion marker; a double click renames it.
+- **Menu of an element**, in groups: **Agrégat** (Aggregate: `COUNT`, `SUM`, `AVG`, `MIN`, `MAX`, `GROUP_CONCAT`...) for a measure, **Précision** (year, quarter, month... of a date), **Concaténation** for a `GROUP_CONCAT`, **Affichage** (Display: value, share of the total of the row or of the column), **Condition** for a filter, then **Élément**: **Nommer…** (Name), **Filtrer sur cette mesure** (Filter on this measure), **Passer en colonnes** / **Passer en lignes** (Move to the columns / rows), **Masquer** / **Afficher** (Hide / Show), **Retirer** (Remove).
+- **Table**: the look of the result grid (frame, `h-8` rows, `NULL`, sort buttons, resize handles). Headers of the columns on top and labels of the rows on the left, both sticky, `bg-surface-raised` for the headers; the corner names the levels, with their sort buttons; values right-aligned; subtotals semibold; the grand total last, a `line` above it. In compact mode, the labels stand in one column, indented by 4 steps per level; in the other modes, one column per level.
+- Status bar: **1 000 lignes** · **8 groupes** (groups) · **calculé en 3 ms** (computed in); **Calcul…** while a computation lasts, **Calcul partiel** (Partial computation) while rows still arrive.
+- Without a result, **Pas de données** (No data); without any element, "Glissez des colonnes dans les zones Lignes, Colonnes et Mesures, ou ajoutez-les par leur menu « + »" (Drag columns into the zones, or add them from their "+" menu), centered, `fg-secondary`.
+
+### 7.8 Data explorer (right panel, closed by default)
 
 Shows the values selected in the grid: those of one JSON or XML column in a read-only code editor, any others as text.
 
@@ -250,7 +264,7 @@ Shows the values selected in the grid: those of one JSON or XML column in a read
 - Values as text: `rounded-control border-line`, one block per row, a `line` between two; the number of the row in a gutter like that of the grid, then the names of the columns (`text-sm` semibold `fg-secondary`) aligned on the longest, and their values, line breaks kept. A value is cut at six lines, **Voir plus** / **Voir moins** (Show more / less, `text-sm` semibold `primary`) under it.
 - Without a selection, a message in `fg-secondary`: "Sélectionnez des valeurs dans la grille." (Select values in the grid.)
 
-### 7.8 Console (bottom panel)
+### 7.9 Console (bottom panel)
 
 - Header: the title **Console**, the tabs **Historique** (History) and **Debug** (document tabs, `px-3`, without buttons), then at the right end the check box **Tous les éditeurs** (All editors), the filters toggle (`Funnel`) and the button that clears the list shown (`MessageCircleOff`: **Effacer l’historique**, Clear the history, or **Effacer le debug**, Clear the debug log).
 - Filters, when shown: **Action** (Session, Exécuter, Exécuter tout, Exécuter précisément, Rafraîchir, Base courante, Interruption, Navigateur, Test de connexion, Export, Diagnostic, Bases de la session) for the history; **Niveau** (Level: Erreur, Avertissement, Info, Debug, Trace) and **Source** (Serveur, Interface) for the debug log; label `text-sm fg-secondary`, then a toggle group.
@@ -259,7 +273,7 @@ Shows the values selected in the grid: those of one JSON or XML column in a read
   - Debug: **#**, **Heure**, **Niveau** (Erreur in `error`, Avertissement in `warning`, Info in `fg`, Debug in `fg-secondary`, Trace in `fg-faint`), **Source**, **Message** (`font-mono fg-strong`).
 - Empty list: centered `fg-secondary` text, **Aucune requête envoyée pour le moment** (No query sent yet) or **Aucun message pour le moment** (No message yet), and with filters **Aucune requête ne correspond aux filtres** (No query matches the filters) or **Aucun message ne correspond aux filtres** (No message matches the filters).
 
-### 7.9 Windows
+### 7.10 Windows
 
 - **Connexions** (Connections): a `wide` window, opened from the account menu, **Nouveau** then **Connexion**, or **Modifier** in the navigator.
   - On the left (`w-70 p-3 gap-3`, on `surface-sunken`, a `line` border on its right): the field **Filtrer** (Filter), the button **Nouvelle connexion** (New connection, `Plus`, outline), then the connections under two sections that fold, **Serveurs** (Servers) and **Fichiers** (Files), each with its count. A connection: icon of its kind, name (medium), address in `font-mono text-xs fg-secondary`, and a dot `size-2` at the end: `success` once connected, `fg-faint` never connected, `warning` changed and not saved. The one shown has its icon in `primary`.
@@ -297,6 +311,7 @@ Shows the values selected in the grid: those of one JSON or XML column in a read
 10. Closed panels: navigator, editor and console closed, their buttons released in the activity bar, the results taking the whole height; then the three panels of the view closed.
 11. Empty states: editor without a connection, results without a tab, empty console, data explorer without a selection, first launch without any connection.
 12. Windows: connections (a server shown after a successful test, another one changed and not saved), preferences on **Protections** (read-only sessions on, writes greyed out).
+13. Pivoteur open under the results of the first query: `country` in the rows, the year and month of `created_at` in the columns, a count in the measures, a hidden filter, grand totals.
 
 ## 9. Sample data
 
