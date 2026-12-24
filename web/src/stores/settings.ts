@@ -77,7 +77,7 @@ export const useSettingsStore = defineStore('settings', () => {
       pivot_refresh_ms: current.pivot_refresh_ms,
       remote_connect_timeout_seconds: current.remote_connect_timeout_seconds,
       remote_download_timeout_minutes: current.remote_download_timeout_minutes,
-      remote_max_mebibytes: current.remote_max_mebibytes,
+      remote_max_megabytes: current.remote_max_megabytes,
       remote_cache_days: current.remote_cache_days,
       time_zone: current.time_zone,
       zoned_text: current.zoned_text,

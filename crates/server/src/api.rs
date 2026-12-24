@@ -1384,7 +1384,7 @@ mod tests {
         assert_eq!(settings["editor_max_megabytes"], 10);
         assert_eq!(settings["concat_max_bytes"], 1000);
         assert_eq!(settings["pivot_refresh_ms"], 1000);
-        assert_eq!(settings["remote_max_mebibytes"], 1024);
+        assert_eq!(settings["remote_max_megabytes"], 1000);
         assert_eq!(settings["language"], "");
 
         let update = |row_limit: u32, history_retention_days: u16| {
@@ -1403,7 +1403,7 @@ mod tests {
                 "pivot_refresh_ms": 2500,
                 "remote_connect_timeout_seconds": 10,
                 "remote_download_timeout_minutes": 5,
-                "remote_max_mebibytes": 1024,
+                "remote_max_megabytes": 1000,
                 "remote_cache_days": 30,
                 "time_zone": "Europe/Paris",
                 "zoned_text": "utc",

@@ -54,7 +54,7 @@ const FIELD_LABELS: Record<Field, () => string> = {
   pivot_refresh_ms: () => t('errors.field.pivot_refresh_ms'),
   remote_connect_timeout_seconds: () => t('errors.field.remote_connect_timeout_seconds'),
   remote_download_timeout_minutes: () => t('errors.field.remote_download_timeout_minutes'),
-  remote_max_mebibytes: () => t('errors.field.remote_max_mebibytes'),
+  remote_max_megabytes: () => t('errors.field.remote_max_megabytes'),
   remote_cache_days: () => t('errors.field.remote_cache_days'),
   alias: () => t('errors.field.alias'),
   allowed_folder: () => t('errors.field.allowed_folder'),
@@ -78,7 +78,7 @@ const FIELD_UNITS: Partial<Record<Field, () => string>> = {
   pivot_refresh_ms: () => t('errors.unit.milliseconds'),
   remote_connect_timeout_seconds: () => t('errors.unit.seconds'),
   remote_download_timeout_minutes: () => t('errors.unit.minutes'),
-  remote_max_mebibytes: () => t('errors.unit.mebibytes'),
+  remote_max_megabytes: () => t('errors.unit.megabytes'),
   remote_cache_days: () => t('errors.unit.days'),
 }
 
@@ -412,7 +412,7 @@ export function locationMessage(error: LocationError): Message {
     case 'already_exists':
       return plain(t('errors.location.already_exists', { address: error.address }))
     case 'too_large':
-      return plain(t('errors.location.too_large', { max_bytes: error.max_bytes }))
+      return plain(t('errors.location.too_large', { max: megabytes(error.max_bytes) }))
     case 'not_creatable':
       return plain(t('errors.location.not_creatable', { scheme: error.scheme }))
     case 'unreachable':

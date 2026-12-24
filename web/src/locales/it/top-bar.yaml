@@ -46,7 +46,6 @@ preferences:
     days: 'giorni'
     bytes: 'byte'
     megabytes: 'MB'
-    mebibytes: 'MiB'
   row:
     row_limit:
       label: 'Limite di righe predefinito'
@@ -97,7 +96,7 @@ preferences:
       description: 'Oltre, il download di un database si interrompe. Da 1 a 1.440 minuti.'
     largest:
       label: 'Dimensione massima'
-      description: 'Un database più grande non viene scaricato. Da 1 MiB a 100 GiB.'
+      description: 'Un database più grande non viene scaricato. Da 1 MB a 100 GB.'
     cache:
       label: 'Copie inutilizzate'
       description: 'Prisme conserva una copia di ogni database remoto, e la elimina quando nessuna sessione l’ha aperta per questo tempo. Da 1 a 3.650 giorni.'

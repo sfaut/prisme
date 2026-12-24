@@ -24,7 +24,7 @@ export type Field =
   | "pivot_refresh_ms"
   | "remote_connect_timeout_seconds"
   | "remote_download_timeout_minutes"
-  | "remote_max_mebibytes"
+  | "remote_max_megabytes"
   | "remote_cache_days"
   | "alias"
   | "allowed_folder"

@@ -79,9 +79,9 @@ export type Settings = {
    */
   remote_download_timeout_minutes: number;
   /**
-   * Largest remote database downloaded, in mebibytes, 1024 by default.
+   * Largest remote database downloaded, in megabytes, 1000 by default.
    */
-  remote_max_mebibytes: number;
+  remote_max_megabytes: number;
   /**
    * Days after which a copy of a remote database no session opened is
    * deleted from the cache, 30 by default.

@@ -76,7 +76,7 @@ vi.mock('@/api/settings', () => ({
     pivot_refresh_ms: 1000,
     remote_connect_timeout_seconds: 10,
     remote_download_timeout_minutes: 5,
-    remote_max_mebibytes: 1024,
+    remote_max_megabytes: 1000,
     remote_cache_days: 30,
     time_zone: '',
     zoned_text: 'session',

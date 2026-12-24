@@ -80,6 +80,17 @@ describe('messages of the errors', () => {
     ).toBe('Taille du texte : valeur attendue entre 1 et 50 Mo.')
   })
 
+  it('tells the largest remote file in megabytes, as the preferences set it', () => {
+    expect(locationMessage({ code: 'too_large', max_bytes: 1_000_000_000 }).text).toBe(
+      `Le fichier dépasse ${(1000).toLocaleString('fr')} Mo, la taille permise par les préférences.`,
+    )
+    expect(
+      describeError({ code: 'field_range', field: 'remote_max_megabytes', min: 1, max: 100_000 }),
+    ).toBe(
+      `Taille la plus grande : valeur attendue entre 1 et ${(100_000).toLocaleString('fr')} Mo.`,
+    )
+  })
+
   it('writes a size in megabytes, to the tenth', () => {
     expect([
       megabytes(1_000_000),

@@ -754,7 +754,7 @@ fn saves_and_loads_the_databases_held_in_files() {
                 .join(user_id.to_string())
         )
     );
-    assert_eq!(files.remote.limits.max_bytes, 1 << 30);
+    assert_eq!(files.remote.limits.max_bytes, 1_000_000_000);
     // The statistics are not refreshed by default.
     assert!(!saved.optimize);
     assert!(!files.optimize);

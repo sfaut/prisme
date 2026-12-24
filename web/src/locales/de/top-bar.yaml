@@ -46,7 +46,6 @@ preferences:
     days: 'Tage'
     bytes: 'Bytes'
     megabytes: 'MB'
-    mebibytes: 'MiB'
   row:
     row_limit:
       label: 'Standardzeilenlimit'
@@ -97,7 +96,7 @@ preferences:
       description: 'Darüber hinaus wird der Download einer Datenbank abgebrochen. Von 1 bis 1.440 Minuten.'
     largest:
       label: 'Größte Größe'
-      description: 'Eine größere Datenbank wird nicht heruntergeladen. Von 1 MiB bis 100 GiB.'
+      description: 'Eine größere Datenbank wird nicht heruntergeladen. Von 1 MB bis 100 GB.'
     cache:
       label: 'Ungenutzte Kopien'
       description: 'Prisme behält eine Kopie jeder entfernten Datenbank und löscht sie, wenn keine Sitzung sie in dieser Zeit geöffnet hat. Von 1 bis 3.650 Tage.'

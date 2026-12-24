@@ -252,13 +252,13 @@ const REFRESH_STEP_SECONDS = 0.1
 /**
  * Default values and bounds of the reading of the remote databases: wait
  * for the connection in seconds, for a download in minutes, largest file in
- * mebibytes, days of an unused copy in the cache. The server checks the same
+ * megabytes, days of an unused copy in the cache. The server checks the same
  * bounds.
  */
 const REMOTE = {
   connect: { default: 10, min: 1, max: 300 },
   download: { default: 5, min: 1, max: 1_440 },
-  size: { default: 1_024, min: 1, max: 102_400 },
+  size: { default: 1_000, min: 1, max: 100_000 },
   cache: { default: 30, min: 1, max: 3_650 },
 }
 
@@ -300,7 +300,7 @@ const form = reactive({
   closed_editors_retention_days: DEFAULT_CLOSED_EDITORS_RETENTION,
   remote_connect_timeout_seconds: REMOTE.connect.default,
   remote_download_timeout_minutes: REMOTE.download.default,
-  remote_max_mebibytes: REMOTE.size.default,
+  remote_max_megabytes: REMOTE.size.default,
   remote_cache_days: REMOTE.cache.default,
   time_zone: '',
   zoned_text: 'session' as ZonedText,
@@ -393,7 +393,7 @@ watch(open, async (isOpen) => {
     settings.settings?.remote_connect_timeout_seconds ?? REMOTE.connect.default
   form.remote_download_timeout_minutes =
     settings.settings?.remote_download_timeout_minutes ?? REMOTE.download.default
-  form.remote_max_mebibytes = settings.settings?.remote_max_mebibytes ?? REMOTE.size.default
+  form.remote_max_megabytes = settings.settings?.remote_max_megabytes ?? REMOTE.size.default
   form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
   form.time_zone = settings.settings?.time_zone ?? ''
   const saved = settings.settings?.language ?? ''
@@ -752,7 +752,7 @@ async function save(): Promise<void> {
             >
               <ui-input
                 id="preferences-remote-size"
-                v-model="form.remote_max_mebibytes"
+                v-model="form.remote_max_megabytes"
                 type="number"
                 :min="REMOTE.size.min"
                 :max="REMOTE.size.max"
@@ -760,7 +760,7 @@ async function save(): Promise<void> {
                 class="w-27"
               />
               <span class="w-18 text-fg-secondary">{{
-                $t('top-bar.preferences.unit.mebibytes')
+                $t('top-bar.preferences.unit.megabytes')
               }}</span>
             </ui-setting-row>
             <ui-setting-row

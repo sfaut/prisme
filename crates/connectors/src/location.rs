@@ -333,7 +333,7 @@ impl Default for RemoteLimits {
         Self {
             connect_timeout: Duration::from_secs(10),
             download_timeout: Duration::from_secs(5 * 60),
-            max_bytes: 1 << 30,
+            max_bytes: 1_000_000_000,
         }
     }
 }

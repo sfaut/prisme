@@ -70,9 +70,9 @@ export type SettingsUpdate = {
    */
   remote_download_timeout_minutes: number;
   /**
-   * New largest remote file, in mebibytes (`REMOTE_MAX_MEBIBYTES`).
+   * New largest remote file, in megabytes (`REMOTE_MAX_MEGABYTES`).
    */
-  remote_max_mebibytes: number;
+  remote_max_megabytes: number;
   /**
    * New delay of the purge of the cache, in days (`REMOTE_CACHE_DAYS`).
    */
