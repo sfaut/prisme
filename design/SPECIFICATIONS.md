@@ -8,7 +8,7 @@ This document is the prompt given to Claude Design. It describes the interface o
 
 ## 1. The product
 
-Prisme is a multi-database client shaped like a SQL notebook: several sources, one view. A single executable runs on the user's computer and opens in the browser, on a desktop screen, used with mouse and keyboard, often at a Windows scale of 150%. Today it queries MySQL and MariaDB; PostgreSQL, SQLite, DuckDB and translation between SQL dialects come next.
+Prisme is a multi-database client shaped like a SQL notebook: several sources, one view. A single executable runs on the user's computer and opens in the browser, on a desktop screen, used with mouse and keyboard, often at a Windows scale of 150%. It queries MySQL, MariaDB, PostgreSQL, SQLite, DuckDB and ClickHouse; translation between SQL dialects comes next.
 
 Its users write SQL all day: developers, database administrators, data analysts. The interface is a dense working tool, in the family of DataGrip, DBeaver, TablePlus or DuckDB UI: a lot of data on screen, small text, quiet chrome, the content first (SQL, grids, trees).
 
@@ -71,7 +71,7 @@ Other variables of the theme:
 
 - Selection of the grid: `primary` at 18%. Hover band of the resize handles: `primary` at 30%.
 - Tooltips: background zinc-800 (light) / zinc-700 (dark), text zinc-100, in both modes.
-- Flavor badges of the sources: MySQL, text blue-600 / blue-300 on the same color at 14%; MariaDB, text amber-700 / amber-300 on the same color at 16%.
+- Flavor badges of the sources (light / dark): MySQL, text blue-700 / blue-300 on the same color at 14%; MariaDB, text amber-800 / amber-300 on the same color at 16%; PostgreSQL, text sky-800 / sky-300 on the same color at 14%; SQLite, text teal-800 / teal-300 on the same color at 14%; DuckDB, black text on yellow-300 / yellow-400; ClickHouse, text yellow-300 on zinc-800 / black.
 - SQL highlighting (light / dark): keyword violet-600 / violet-300, type cyan-700 / cyan-300, string amber-700 / amber-300, number green-700 / green-300, variable pink-700 / pink-300, comment zinc-500 / zinc-400. JSON and XML add member and element names blue-600 / blue-300, attributes cyan-700 / cyan-300.
 - Highlights of the code editors: cursor line `fg` at 4% and its gutter at 8%; selection `primary` at 25%, its other occurrences at 12%; matching bracket `success` at 25%, unmatched `error` at 25%; query that Ctrl+Enter would run `primary` at 7%; search results lemonchiffon (light), lemonchiffon at 12% (dark).
 - Scrollbars: thin (2 steps), without arrows, transparent track, rounded thumb zinc-300 / zinc-600, hovered zinc-400 / zinc-500.
@@ -80,29 +80,29 @@ Other variables of the theme:
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ Prisme v0.7.0                                                 (sync)  [Système ▾]  (M) │
+│ Prisme v0.22.0                  [+ Nouveau|▾] (exports) (sync) [light|system|dark] (M) │
 ├────────────────────────────────────────────────────────────────────────────────────────┤
-│ [boutique ×] [prod ×]  [+]                                                      [s][^] │
-├─────────────────┬────────────────────────────────────────────────────────────┬─────────┤
-│ Navigateur  [«] │ [▶ Exécuter] [Exécuter précisément] [Exécuter tout]        │ [»]     │
-│ d’objets        │ [Enjoliver] [1 000 lignes ▾]         (Transaction ouverte) │ Explo-  │
-│                 │ ┌─ SQL editor ───────────────────────────────────────────┐ │ rateur  │
-│ ▾ local         │ │ 1  SELECT c.id, c.name, c.email …                      │ │ de      │
-│   ▸ shop        │ └────────────────────────────────────────────────────────┘ │ données │
-│   ▸ crm         │ ═════════════════════════ handle ═════════════════════════ │ (rail,  │
-│ ▸ prod          │ [● 1 · SELECT c.id… * ×] [● 2 · SELECT …]        [r][f][v] │ closed  │
-│                 │ ┌─ result grid ──────────────────────────────────────────┐ │ by      │
-│                 │ │    123 id   Aa name        {} attributes               │ │ default)│
-│                 │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │         │
-│                 │ └────────────────────────────────────────────────────────┘ │         │
-│                 │ 1 000 lignes · exécution 4 ms · transfert 6 ms · …         │         │
-├─────────────────┴────────────────────────────────────────────────────────────┴─────────┤
-│ [Historique] [Debug]                                                         [f][c][v] │
-│ #    Heure     Action          Message                                      Lignes …   │
-└────────────────────────────────────────────────────────────────────────────────────────┘
+│ [● boutique ×] [● prod]                                                            [s] │
+├─────┬─────────────────────┬────────────────────────────────────────────────────────────┤
+│ [N] │ Navigateur   [m][r] │ Éditeur [▶ Exécuter] [Exécuter précisément]                │
+│ ─── │ d’objets            │ [Exécuter tout] [Enjoliver]               [1 000 lignes ▾] │
+│ [E] │                     │ ┌─ SQL editor ───────────────────────────────────────────┐ │
+│ [R] │ ▾ local (mariadb)   │ │ 1  SELECT c.id, c.name, c.email …                      │ │
+│ [P] │   ▸ crm             │ └────────────────────────────────────────────────────────┘ │
+│ ─── │   ▾ shop            │ ═════════════════════════ handle ═════════════════════════ │
+│ [X] │     ▾ Tables (4)    │ Résultat [● Résultat No 1 * ×]                   [r][f][e] │
+│ [C] │       ▸ customer    │ ┌─ result grid ──────────────────────────────────────────┐ │
+│     │     ▸ Vues (1)      │ │    123 id   Aa name        {} attributes               │ │
+│     │ ▸ prod (mysql)      │ │  1   1042   Ada Martin     {"plan":"pro",…}            │ │
+│     │                     │ └────────────────────────────────────────────────────────┘ │
+│     │                     │ 1 000 lignes · exécution 5 ms · transfert 170 ms · …       │
+│     ├─────────────────────┴────────────────────────────────────────────────────────────┤
+│ [0] │ Console [Historique] [Debug]                        [ ] Tous les éditeurs [f][c] │
+│ [=] │ #    Heure     Action          Message                                  Lignes … │
+└─────┴──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Legend: `[«]`, `[^]`, `[v]` fold buttons (`PanelLeftClose`, `PanelTopClose`, `PanelBottomClose`); `[»]` icon of the explorer's rail (`PanelRightOpen`); `[+]` new editor; `[s]` save the editor in the library (`Save`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[c]` clear the console (`MessageCircleOff`); `(sync)` synchronisation icon; `(M)` avatar; `●` progress dot; `*` pin; `×` close. The buttons of the SQL cell stand on a single line; the diagram wraps them.
+Legend: `[N]`, `[E]`, `[R]`, `[P]`, `[X]`, `[C]` buttons of the activity bar, by the key of their shortcut (navigator, editor, results, Pivoteur, data explorer, console), then `[0]` reset the display (`RotateCcw`) and `[=]` share the room (`LayoutDashboard`); `[+ Nouveau|▾]` new editor, and the menu of what else to create; `(exports)` export manager; `(sync)` synchronisation icon; `[light|system|dark]` theme switch (`Sun`, `Monitor`, `Moon`); `(M)` avatar; `[s]` save the editor in the library (`Save`); `[m]` comments of the objects (`MessageSquareText`); `[r]` refresh (`RefreshCw`); `[f]` filters (`Funnel`); `[e]` export (`Share`); `[c]` clear the console (`MessageCircleOff`); `●` progress dot; `*` pin; `×` close. The buttons of the editor stand on a single line; the diagram wraps them. The data explorer, closed here, opens on the right of the view; the Pivoteur, closed too, under the results.
 
 - **Top bar** across the whole width. Below it, the frame of the editors: their tabs across the whole width, then three columns that share the width in splitters: the object navigator on the left (default width 100 steps, smallest 67), the view of the active editor in the middle (smallest width 213 steps), the data explorer on the right (default width 140 steps, smallest 120, enough for its header on one line; closed by default). Both side panels go from the editors' tabs down to the console, the activity bar down to the bottom of the tab.
 - **Console** at the bottom of each editor's tab, under the three columns and as wide as them, right of the activity bar (default height 73 steps, smallest 40); the columns and the console share the height in a splitter. It shows the elements of its editor; **Tous les éditeurs**, a checkbox in its header before the filter button, shows those of all the editors.
@@ -301,10 +301,8 @@ GROUP BY country;
 
 These features are planned. They are not drawn now, but the designs leave room for them:
 
-- other engines: PostgreSQL, SQLite, DuckDB, each with its flavor badge and its color;
 - translation between SQL dialects: the input dialect of an editor can differ from the dialect of its source, with a preview of the translated query that marks the emulated functions, and emulated or untranslatable functions underlined in the editor;
 - notebooks, several languages per notebook (Tutorial D, later PRQL and Kusto), one per query;
-- metrics on databases, tables and columns (size, estimated row count, NULL rate);
+- metrics on databases, tables and columns (size, NULL rate), beside the estimated row count of the tables, already in the navigator;
 - a graph of a database's tables and their foreign keys;
-- copy and export of a result in several formats (tabular, CSV, TSV, JSON, HTML, XML, box-drawn table);
-- a multilingual interface (English, Spanish, German, Italian).
+- other formats to copy and export a result (TSV, JSON, HTML, XML, box-drawn table), beside the tabular copy, the CSV and the CTE.
