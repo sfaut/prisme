@@ -238,7 +238,7 @@ const EDITOR_SIZE = { default: 10, min: 1, max: 50 }
  * Bounds of the longest text of a `GROUP_CONCAT`, in bytes: the server checks the same.
  */
 const CONCAT_MIN = 100
-const CONCAT_MAX = 1_048_576
+const CONCAT_MAX = 1_000_000
 
 /**
  * Bounds of the delay between two computations of the Pivoteur, in seconds,

@@ -78,7 +78,7 @@ preferences:
       description: 'Un éditeur fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours.'
     concat:
       label: 'Longueur d’un GROUP_CONCAT'
-      description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mio.'
+      description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mo.'
     refresh:
       label: 'Mise à jour pendant la réception'
       description: 'Pendant que les lignes arrivent, délai le plus court entre deux calculs du tableau. De 0,2 à 60 secondes.'

@@ -295,7 +295,7 @@ describe('longest text of a GROUP_CONCAT', () => {
 
     const field = find<HTMLInputElement>('#preferences-concat')
     expect(field.value).toBe('2000')
-    expect([field.min, field.max]).toEqual(['100', '1048576'])
+    expect([field.min, field.max]).toEqual(['100', '1000000'])
 
     type(field, '4000')
     await submit()

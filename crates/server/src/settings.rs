@@ -22,8 +22,9 @@
 //! `migrations/0056_users_editor_save_ms.sql`,
 //! `migrations/0059_users_editor_max_mebibytes.sql`, renamed by
 //! `migrations/0060_users_editor_max_megabytes.sql`,
-//! `migrations/0067_users_language.sql` and
-//! `migrations/0071_users_remote_max_megabytes.sql`), the allowed writes in the
+//! `migrations/0067_users_language.sql`,
+//! `migrations/0071_users_remote_max_megabytes.sql` and
+//! `migrations/0072_users_concat_max_bytes_bound.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -65,9 +66,9 @@ pub(crate) const EDITOR_MAX_MEGABYTES: std::ops::RangeInclusive<u32> = 1..=50;
 pub(crate) const MEGABYTE: usize = 1_000_000;
 
 /// Bounds of the longest text of a `GROUP_CONCAT`, in bytes: from room for a
-/// few values to the default `group_concat_max_len` of MariaDB (1 MiB). The
-/// database checks the same.
-pub(crate) const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_048_576;
+/// few values to 1 MB, about the default `group_concat_max_len` of MariaDB
+/// (1,048,576 bytes). The database checks the same.
+pub(crate) const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_000_000;
 
 /// Bounds of the shortest delay between the starts of two computations of the
 /// Pivoteur during the reception of the rows, in milliseconds: from 0.2 s to
@@ -883,7 +884,7 @@ mod tests {
         assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1000);
 
         let mut changed = update_of(1_000);
-        for bytes in [100, 4000, 1_048_576] {
+        for bytes in [100, 4000, 1_000_000] {
             changed.concat_max_bytes = bytes;
             assert_eq!(
                 update(&db, user_id, &changed).unwrap().concat_max_bytes,
@@ -891,14 +892,14 @@ mod tests {
             );
         }
 
-        for bytes in [99, 1_048_577] {
+        for bytes in [99, 1_000_001] {
             changed.concat_max_bytes = bytes;
             assert!(matches!(
                 update(&db, user_id, &changed),
                 Err(SettingsError::ConcatMaxBytesOutOfRange)
             ));
         }
-        assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1_048_576);
+        assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1_000_000);
 
         // The database refuses the same bounds.
         let refused = db.execute("UPDATE users SET concat_max_bytes = 99", []);

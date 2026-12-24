@@ -78,7 +78,7 @@ preferences:
       description: 'Ein geschlossener Editor bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
-      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MiB.'
+      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'
     refresh:
       label: 'Aktualisierung während des Empfangs'
       description: 'Während die Zeilen eintreffen, die kürzeste Zeit zwischen zwei Berechnungen der Tabelle. Von 0,2 bis 60 Sekunden.'

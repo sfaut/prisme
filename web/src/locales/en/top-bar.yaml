@@ -78,7 +78,7 @@ preferences:
       description: 'A closed editor can be reopened for this time, then it is deleted with its results. From 1 to 3,650 days.'
     concat:
       label: 'Length of a GROUP_CONCAT'
-      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MiB.'
+      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'
     refresh:
       label: 'Update during the reception'
       description: 'While the rows arrive, the shortest delay between two computations of the table. From 0.2 to 60 seconds.'
