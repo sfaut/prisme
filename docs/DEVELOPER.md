@@ -347,6 +347,7 @@ rows: "no rows | {count} row | {count} rows"
 - **Parameters** are named, `{count}`, and the same in every language. A plural lists its forms after `|` and takes the number with the call: `t('console.rows', { count: 2 }, 2)`. In a message, `@`, `|`, `{`, `}` and `$` are special: a literal one is written `{'@'}`.
 - **Every language is complete**: a text added or changed is written in the five languages in the same commit. `npm run test:unit` refuses a key that English lacks, a key that another language lacks (a `partial` language excepted), parameters that differ from English, a key of the code that no file holds, a key that is not a literal, and a message of English that nothing uses.
 - **The language shown**: the choice of the user, otherwise the first language of the browser that Prisme has, otherwise English; the messages a `partial` language lacks fall back to English.
+- **Sizes are in units of the SI**, in every language: 1 kB = 1,000 bytes, 1 MB = 1,000 kB, and so on, never by 1,024. The symbols follow the language (o, ko, Mo, Go, To in French; B, kB, MB, GB, TB elsewhere, `format.unit.*`), and `formatBytes` (`src/utils/format.ts`) writes a size. A setting or a limit shown to the user is a whole number of these units. The tests refuse KiB, MiB, Mio and their like in the languages.
 - **No text written in a template**: ESLint refuses it (`@intlify/vue-i18n/no-raw-text`) in every `.vue` file of `src` (`EXTRACTED_FILES` of `eslint.config.ts`).
 
 ### Lines
