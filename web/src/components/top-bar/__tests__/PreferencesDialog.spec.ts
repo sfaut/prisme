@@ -28,7 +28,7 @@ const SAVED: Settings = {
   pivot_refresh_ms: 1000,
   remote_connect_timeout_seconds: 10,
   remote_download_timeout_minutes: 5,
-  remote_max_mebibytes: 1024,
+  remote_max_megabytes: 1000,
   remote_cache_days: 30,
   time_zone: '',
   zoned_text: 'session',
@@ -295,7 +295,7 @@ describe('longest text of a GROUP_CONCAT', () => {
 
     const field = find<HTMLInputElement>('#preferences-concat')
     expect(field.value).toBe('2000')
-    expect([field.min, field.max]).toEqual(['100', '1048576'])
+    expect([field.min, field.max]).toEqual(['100', '1000000'])
 
     type(field, '4000')
     await submit()
@@ -381,15 +381,15 @@ describe('reading of the remote databases', () => {
   })
 
   it('shows the saved limits, then saves those typed', async () => {
-    await openWindow({ ...SAVED, remote_max_mebibytes: 2048 })
+    await openWindow({ ...SAVED, remote_max_megabytes: 2000 })
     await showSection('Bases distantes')
 
     const size = find<HTMLInputElement>('#preferences-remote-size')
-    expect(size.value).toBe('2048')
-    expect([size.min, size.max]).toEqual(['1', '102400'])
+    expect(size.value).toBe('2000')
+    expect([size.min, size.max]).toEqual(['1', '100000'])
     expect(find<HTMLInputElement>('#preferences-remote-connect').value).toBe('10')
 
-    type(size, '512')
+    type(size, '500')
     type(find<HTMLInputElement>('#preferences-remote-cache'), '7')
     await submit()
 
@@ -397,7 +397,7 @@ describe('reading of the remote databases', () => {
       expect.objectContaining({
         remote_connect_timeout_seconds: 10,
         remote_download_timeout_minutes: 5,
-        remote_max_mebibytes: 512,
+        remote_max_megabytes: 500,
         remote_cache_days: 7,
       }),
     )

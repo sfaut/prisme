@@ -46,7 +46,6 @@ preferences:
     days: 'jours'
     bytes: 'octets'
     megabytes: 'Mo'
-    mebibytes: 'Mio'
   row:
     row_limit:
       label: 'Limite de lignes par défaut'
@@ -79,7 +78,7 @@ preferences:
       description: 'Un éditeur fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours.'
     concat:
       label: 'Longueur d’un GROUP_CONCAT'
-      description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mio.'
+      description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mo.'
     refresh:
       label: 'Mise à jour pendant la réception'
       description: 'Pendant que les lignes arrivent, délai le plus court entre deux calculs du tableau. De 0,2 à 60 secondes.'
@@ -97,7 +96,7 @@ preferences:
       description: 'Au-delà, le téléchargement d’une base s’arrête. De 1 à 1 440 minutes.'
     largest:
       label: 'Taille la plus grande'
-      description: 'Une base plus grande n’est pas téléchargée. De 1 Mio à 100 Gio.'
+      description: 'Une base plus grande n’est pas téléchargée. De 1 Mo à 100 Go.'
     cache:
       label: 'Copies inutilisées'
       description: 'Prisme garde une copie de chaque base distante, et la supprime quand aucune session ne l’a ouverte pendant ce temps. De 1 à 3 650 jours.'

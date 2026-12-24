@@ -66,8 +66,8 @@ pub(crate) enum Field {
     RemoteConnectTimeoutSeconds,
     /// Longest wait for a whole download, in minutes.
     RemoteDownloadTimeoutMinutes,
-    /// Largest remote file downloaded, in mebibytes.
-    RemoteMaxMebibytes,
+    /// Largest remote file downloaded, in megabytes.
+    RemoteMaxMegabytes,
     /// Days after which an unused copy of a remote file is deleted.
     RemoteCacheDays,
     /// Alias of a database of a source held in files, its name in the

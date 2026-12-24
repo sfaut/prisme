@@ -144,6 +144,12 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0070_connection_servers_names.sql"
         )),
+        M::up(include_str!(
+            "../migrations/0071_users_remote_max_megabytes.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/0072_users_concat_max_bytes_bound.sql"
+        )),
     ])
 });
 
@@ -264,6 +270,70 @@ mod tests {
             usize::from(MIGRATIONS.current_version(&latest).unwrap())
         );
         assert!(!is_newer_than_known(&raised).unwrap());
+    }
+
+    #[test]
+    fn migration_71_counts_the_largest_remote_file_in_megabytes() {
+        let mut connection = at_version(70);
+        // The former default, a value converted, the smallest and the largest.
+        for (email, mebibytes) in [
+            ("a@example.com", 1024),
+            ("b@example.com", 2048),
+            ("c@example.com", 1),
+            ("d@example.com", 102_400),
+        ] {
+            let user = ensure_user(&connection, email).unwrap();
+            connection
+                .execute(
+                    "UPDATE users SET remote_max_mebibytes = ?1 WHERE id = ?2",
+                    params![mebibytes, user],
+                )
+                .unwrap();
+        }
+
+        MIGRATIONS.to_version(&mut connection, 71).unwrap();
+
+        let megabytes: Vec<u32> = connection
+            .prepare("SELECT remote_max_megabytes FROM users ORDER BY email")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(megabytes, [1000, 2148, 2, 100_000]);
+    }
+
+    #[test]
+    fn migration_72_bounds_the_longest_group_concat_to_a_megabyte() {
+        let mut connection = at_version(71);
+        for (email, bytes) in [
+            ("a@example.com", 1000),
+            ("b@example.com", 1_000_000),
+            ("c@example.com", 1_048_576),
+        ] {
+            let user = ensure_user(&connection, email).unwrap();
+            connection
+                .execute(
+                    "UPDATE users SET concat_max_bytes = ?1 WHERE id = ?2",
+                    params![bytes, user],
+                )
+                .unwrap();
+        }
+
+        MIGRATIONS.to_version(&mut connection, 72).unwrap();
+
+        let bytes: Vec<u32> = connection
+            .prepare("SELECT concat_max_bytes FROM users ORDER BY email")
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        assert_eq!(bytes, [1000, 1_000_000, 1_000_000]);
+
+        // The new column keeps a check on its bounds.
+        let refused = connection.execute("UPDATE users SET concat_max_bytes = 1000001", []);
+        assert!(refused.is_err());
     }
 
     #[test]

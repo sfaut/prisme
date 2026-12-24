@@ -46,7 +46,6 @@ preferences:
     days: 'Tage'
     bytes: 'Bytes'
     megabytes: 'MB'
-    mebibytes: 'MiB'
   row:
     row_limit:
       label: 'Standardzeilenlimit'
@@ -79,7 +78,7 @@ preferences:
       description: 'Ein geschlossener Editor bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
-      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MiB.'
+      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'
     refresh:
       label: 'Aktualisierung während des Empfangs'
       description: 'Während die Zeilen eintreffen, die kürzeste Zeit zwischen zwei Berechnungen der Tabelle. Von 0,2 bis 60 Sekunden.'
@@ -97,7 +96,7 @@ preferences:
       description: 'Darüber hinaus wird der Download einer Datenbank abgebrochen. Von 1 bis 1.440 Minuten.'
     largest:
       label: 'Größte Größe'
-      description: 'Eine größere Datenbank wird nicht heruntergeladen. Von 1 MiB bis 100 GiB.'
+      description: 'Eine größere Datenbank wird nicht heruntergeladen. Von 1 MB bis 100 GB.'
     cache:
       label: 'Ungenutzte Kopien'
       description: 'Prisme behält eine Kopie jeder entfernten Datenbank und löscht sie, wenn keine Sitzung sie in dieser Zeit geöffnet hat. Von 1 bis 3.650 Tage.'

@@ -46,7 +46,6 @@ preferences:
     days: 'days'
     bytes: 'bytes'
     megabytes: 'MB'
-    mebibytes: 'MiB'
   row:
     row_limit:
       label: 'Default row limit'
@@ -79,7 +78,7 @@ preferences:
       description: 'A closed editor can be reopened for this time, then it is deleted with its results. From 1 to 3,650 days.'
     concat:
       label: 'Length of a GROUP_CONCAT'
-      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MiB.'
+      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'
     refresh:
       label: 'Update during the reception'
       description: 'While the rows arrive, the shortest delay between two computations of the table. From 0.2 to 60 seconds.'
@@ -97,7 +96,7 @@ preferences:
       description: 'Beyond it, the download of a database stops. From 1 to 1,440 minutes.'
     largest:
       label: 'Largest size'
-      description: 'A larger database is not downloaded. From 1 MiB to 100 GiB.'
+      description: 'A larger database is not downloaded. From 1 MB to 100 GB.'
     cache:
       label: 'Unused copies'
       description: 'Prisme keeps a copy of each remote database, and deletes it when no session has opened it for this time. From 1 to 3,650 days.'

@@ -19,10 +19,12 @@
 //! `migrations/0039_users_remote_locations.sql`,
 //! `migrations/0044_users_closed_editors_retention.sql`,
 //! `migrations/0054_users_time_zone.sql`,
-//! `migrations/0056_users_editor_save_ms.sql` and
+//! `migrations/0056_users_editor_save_ms.sql`,
 //! `migrations/0059_users_editor_max_mebibytes.sql`, renamed by
-//! `migrations/0060_users_editor_max_megabytes.sql`) and
-//! `migrations/0067_users_language.sql`, the allowed writes in the
+//! `migrations/0060_users_editor_max_megabytes.sql`,
+//! `migrations/0067_users_language.sql`,
+//! `migrations/0071_users_remote_max_megabytes.sql` and
+//! `migrations/0072_users_concat_max_bytes_bound.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -64,9 +66,9 @@ pub(crate) const EDITOR_MAX_MEGABYTES: std::ops::RangeInclusive<u32> = 1..=50;
 pub(crate) const MEGABYTE: usize = 1_000_000;
 
 /// Bounds of the longest text of a `GROUP_CONCAT`, in bytes: from room for a
-/// few values to the default `group_concat_max_len` of MariaDB (1 MiB). The
-/// database checks the same.
-pub(crate) const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_048_576;
+/// few values to 1 MB, about the default `group_concat_max_len` of MariaDB
+/// (1,048,576 bytes). The database checks the same.
+pub(crate) const CONCAT_MAX_BYTES: std::ops::RangeInclusive<u32> = 100..=1_000_000;
 
 /// Bounds of the shortest delay between the starts of two computations of the
 /// Pivoteur during the reception of the rows, in milliseconds: from 0.2 s to
@@ -81,9 +83,9 @@ pub(crate) const REMOTE_CONNECT_TIMEOUT_SECONDS: std::ops::RangeInclusive<u32> =
 /// database checks the same.
 pub(crate) const REMOTE_DOWNLOAD_TIMEOUT_MINUTES: std::ops::RangeInclusive<u32> = 1..=1_440;
 
-/// Bounds of the largest remote file downloaded, in mebibytes: up to
-/// 100 GiB. The database checks the same.
-pub(crate) const REMOTE_MAX_MEBIBYTES: std::ops::RangeInclusive<u32> = 1..=102_400;
+/// Bounds of the largest remote file downloaded, in megabytes: up to
+/// 100 GB. The database checks the same.
+pub(crate) const REMOTE_MAX_MEGABYTES: std::ops::RangeInclusive<u32> = 1..=100_000;
 
 /// Bounds of the days after which an unused copy of a remote file is
 /// deleted. The database checks the same.
@@ -143,8 +145,8 @@ pub(crate) struct Settings {
     /// Longest wait for the whole download of a remote database, in
     /// minutes, 5 by default.
     pub remote_download_timeout_minutes: u32,
-    /// Largest remote database downloaded, in mebibytes, 1024 by default.
-    pub remote_max_mebibytes: u32,
+    /// Largest remote database downloaded, in megabytes, 1000 by default.
+    pub remote_max_megabytes: u32,
     /// Days after which a copy of a remote database no session opened is
     /// deleted from the cache, 30 by default.
     pub remote_cache_days: u32,
@@ -212,8 +214,8 @@ pub(crate) struct SettingsUpdate {
     /// New wait for a whole download, in minutes
     /// (`REMOTE_DOWNLOAD_TIMEOUT_MINUTES`).
     pub remote_download_timeout_minutes: u32,
-    /// New largest remote file, in mebibytes (`REMOTE_MAX_MEBIBYTES`).
-    pub remote_max_mebibytes: u32,
+    /// New largest remote file, in megabytes (`REMOTE_MAX_MEGABYTES`).
+    pub remote_max_megabytes: u32,
     /// New delay of the purge of the cache, in days (`REMOTE_CACHE_DAYS`).
     pub remote_cache_days: u32,
     /// New time zone of the sessions; empty, that of the system.
@@ -411,9 +413,9 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
             REMOTE_DOWNLOAD_TIMEOUT_MINUTES,
         ),
         (
-            Field::RemoteMaxMebibytes,
-            update.remote_max_mebibytes,
-            REMOTE_MAX_MEBIBYTES,
+            Field::RemoteMaxMegabytes,
+            update.remote_max_megabytes,
+            REMOTE_MAX_MEGABYTES,
         ),
         (
             Field::RemoteCacheDays,
@@ -459,7 +461,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
     let settings = db.query_row(
         "SELECT row_limit, read_only_session, history_retention_days, debug_retention_days,
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
-                remote_download_timeout_minutes, remote_max_mebibytes, remote_cache_days,
+                remote_download_timeout_minutes, remote_max_megabytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
                 editor_max_megabytes, language
          FROM users WHERE id = ?1",
@@ -481,7 +483,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 pivot_refresh_ms: row.get(6)?,
                 remote_connect_timeout_seconds: row.get(7)?,
                 remote_download_timeout_minutes: row.get(8)?,
-                remote_max_mebibytes: row.get(9)?,
+                remote_max_megabytes: row.get(9)?,
                 remote_cache_days: row.get(10)?,
                 time_zone: row.get(12)?,
                 zoned_text: ZonedText::from_key(&row.get::<_, String>(13)?).unwrap_or_default(),
@@ -547,7 +549,7 @@ pub(crate) fn update(
         "UPDATE users SET row_limit = ?1, read_only_session = ?2,
                 history_retention_days = ?3, debug_retention_days = ?4, indent_size = ?5,
                 concat_max_bytes = ?6, pivot_refresh_ms = ?7, remote_connect_timeout_seconds = ?8,
-                remote_download_timeout_minutes = ?9, remote_max_mebibytes = ?10,
+                remote_download_timeout_minutes = ?9, remote_max_megabytes = ?10,
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
                 editor_max_megabytes = ?16, language = ?17
@@ -562,7 +564,7 @@ pub(crate) fn update(
             update.pivot_refresh_ms,
             update.remote_connect_timeout_seconds,
             update.remote_download_timeout_minutes,
-            update.remote_max_mebibytes,
+            update.remote_max_megabytes,
             update.remote_cache_days,
             update.closed_editors_retention_days,
             update.time_zone,
@@ -604,14 +606,14 @@ pub(crate) fn update(
 /// preferences set them.
 pub(crate) fn remote_limits(db: &Connection, user_id: i64) -> rusqlite::Result<RemoteLimits> {
     db.query_row(
-        "SELECT remote_connect_timeout_seconds, remote_download_timeout_minutes, remote_max_mebibytes
+        "SELECT remote_connect_timeout_seconds, remote_download_timeout_minutes, remote_max_megabytes
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
             Ok(RemoteLimits {
                 connect_timeout: Duration::from_secs(row.get::<_, u32>(0)?.into()),
                 download_timeout: Duration::from_secs(60 * u64::from(row.get::<_, u32>(1)?)),
-                max_bytes: u64::from(row.get::<_, u32>(2)?) << 20,
+                max_bytes: u64::from(row.get::<_, u32>(2)?) * MEGABYTE as u64,
             })
         },
     )
@@ -639,7 +641,7 @@ mod tests {
             pivot_refresh_ms: 1000,
             remote_connect_timeout_seconds: 10,
             remote_download_timeout_minutes: 5,
-            remote_max_mebibytes: 1024,
+            remote_max_megabytes: 1000,
             remote_cache_days: 30,
             time_zone: String::new(),
             zoned_text: ZonedText::Session,
@@ -718,23 +720,23 @@ mod tests {
             (
                 saved.remote_connect_timeout_seconds,
                 saved.remote_download_timeout_minutes,
-                saved.remote_max_mebibytes,
+                saved.remote_max_megabytes,
                 saved.remote_cache_days
             ),
-            (10, 5, 1024, 30)
+            (10, 5, 1000, 30)
         );
 
         let mut changed = update_of(1_000);
         changed.remote_connect_timeout_seconds = 3;
         changed.remote_download_timeout_minutes = 60;
-        changed.remote_max_mebibytes = 10;
+        changed.remote_max_megabytes = 10;
         changed.remote_cache_days = 7;
         let saved = update(&db, user_id, &changed).unwrap();
         assert_eq!(
             (
                 saved.remote_connect_timeout_seconds,
                 saved.remote_download_timeout_minutes,
-                saved.remote_max_mebibytes,
+                saved.remote_max_megabytes,
                 saved.remote_cache_days
             ),
             (3, 60, 10, 7)
@@ -749,11 +751,11 @@ mod tests {
             })
         ));
         changed.remote_cache_days = 7;
-        changed.remote_max_mebibytes = 102_401;
+        changed.remote_max_megabytes = 100_001;
         assert!(matches!(
             check_update(&changed),
             Err(SettingsError::RemoteOutOfRange {
-                field: Field::RemoteMaxMebibytes,
+                field: Field::RemoteMaxMegabytes,
                 ..
             })
         ));
@@ -882,7 +884,7 @@ mod tests {
         assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1000);
 
         let mut changed = update_of(1_000);
-        for bytes in [100, 4000, 1_048_576] {
+        for bytes in [100, 4000, 1_000_000] {
             changed.concat_max_bytes = bytes;
             assert_eq!(
                 update(&db, user_id, &changed).unwrap().concat_max_bytes,
@@ -890,14 +892,14 @@ mod tests {
             );
         }
 
-        for bytes in [99, 1_048_577] {
+        for bytes in [99, 1_000_001] {
             changed.concat_max_bytes = bytes;
             assert!(matches!(
                 update(&db, user_id, &changed),
                 Err(SettingsError::ConcatMaxBytesOutOfRange)
             ));
         }
-        assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1_048_576);
+        assert_eq!(load(&db, user_id).unwrap().concat_max_bytes, 1_000_000);
 
         // The database refuses the same bounds.
         let refused = db.execute("UPDATE users SET concat_max_bytes = 99", []);

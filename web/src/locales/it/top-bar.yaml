@@ -46,7 +46,6 @@ preferences:
     days: 'giorni'
     bytes: 'byte'
     megabytes: 'MB'
-    mebibytes: 'MiB'
   row:
     row_limit:
       label: 'Limite di righe predefinito'
@@ -79,7 +78,7 @@ preferences:
       description: 'Un editor chiuso resta riapribile per questo tempo, poi viene eliminato con i suoi risultati. Da 1 a 3.650 giorni.'
     concat:
       label: 'Lunghezza di un GROUP_CONCAT'
-      description: 'Oltre, il Pivoteur mantiene i valori interi che ci stanno, seguiti da «…» e dal numero di valori omessi. Da 100 byte a 1 MiB.'
+      description: 'Oltre, il Pivoteur mantiene i valori interi che ci stanno, seguiti da «…» e dal numero di valori omessi. Da 100 byte a 1 MB.'
     refresh:
       label: 'Aggiornamento durante la ricezione'
       description: 'Mentre le righe arrivano, intervallo più breve tra due calcoli della tabella. Da 0,2 a 60 secondi.'
@@ -97,7 +96,7 @@ preferences:
       description: 'Oltre, il download di un database si interrompe. Da 1 a 1.440 minuti.'
     largest:
       label: 'Dimensione massima'
-      description: 'Un database più grande non viene scaricato. Da 1 MiB a 100 GiB.'
+      description: 'Un database più grande non viene scaricato. Da 1 MB a 100 GB.'
     cache:
       label: 'Copie inutilizzate'
       description: 'Prisme conserva una copia di ogni database remoto, e la elimina quando nessuna sessione l’ha aperta per questo tempo. Da 1 a 3.650 giorni.'
