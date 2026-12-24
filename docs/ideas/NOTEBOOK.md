@@ -115,7 +115,7 @@ The cost of `VARIANT` against native types is not measured.
 ## 9. Store of the results
 
 - The results of the notebooks go into DuckDB first, behind an interface of storage common to the notebooks and the editors; the editors follow once it has proved itself **[decided]**. Until then, their rows stay in chunks of JSON (`result_chunks`).
-- DuckDB then replaces the SQLite of the whole internal database **[decided]** (`docs/ideas/INTERNAL-DATABASE.md`).
+- DuckDB stores the results alone, the rest of the internal database staying in SQLite **[decided]**: the reasons, their measures and their sources are in `docs/ideas/INTERNAL-DATABASE.md`.
 
 ## 10. Open questions
 
