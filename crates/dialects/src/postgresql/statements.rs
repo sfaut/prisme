@@ -1,8 +1,8 @@
 //! PostgreSQL statements that Prisme parses itself, `sqlparser` (0.64)
 //! parsing them in part or not at all, measured on PostgreSQL 12 to 19 on a
 //! form or more of each command that psql lists (`\h`;
-//! `tests/fixtures/postgresql/commands.sql`, `docs/SQL-COMPARISON.md`,
-//! section 8):
+//! `tests/fixtures/postgresql/commands.sql`,
+//! `docs/reference/SQL-COMPARISON.md`, section 8):
 //!
 //! - the statements on an object: every `CREATE`, `ALTER`, `COMMENT ON` and
 //!   `SECURITY LABEL`, and the `DROP` of the kinds whose names nothing else
@@ -23,7 +23,7 @@
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
-//! `docs/ROADMAP-V1.md`, section 2.4). They are read with the primitives of
+//! `docs/roadmaps/V1.md`, section 2.4). They are read with the primitives of
 //! `sqlparser` (names, queries), on its tokens, as the reference of
 //! PostgreSQL writes them (<https://www.postgresql.org/docs/current/sql-commands.html>).
 //! What they hold beside the names they write is skipped, parentheses
@@ -35,7 +35,8 @@
 //! A command of `psql` (`\d t`) is no statement of PostgreSQL: its error
 //! names it.
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::ast::{ObjectName, Query};
 use sqlparser::parser::{Parser, ParserError};

@@ -14,7 +14,7 @@
  * editors store hands over the display received with each editor (`seed`);
  * an editor without a saved display, a new one for example, starts from the
  * defaults (`defaultEditorDisplay`). The schema is documented in
- * `docs/DEVELOPER.md`, section "Saved display".
+ * `docs/guides/DEVELOPER.md`, section "Saved display".
  *
  * The reset of an editor (`reset`, button of its activity bar) brings its
  * panels and its navigator back to the defaults, in place, so that the

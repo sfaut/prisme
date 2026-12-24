@@ -1,7 +1,7 @@
 //! The files of an installation: the copy of the internal database and the
 //! old executable kept to go back, the replacement of the executable, and the
 //! restoration of the database when it is newer than the executable
-//! (`docs/ROADMAP-UPDATE.md`, decision 6).
+//! (`docs/roadmaps/UPDATE.md`, decision 6).
 //!
 //! In the data folder, `updates/` holds the downloads (`updates/v0.21.0/`) and
 //! `updates/previous/` the copy of the database made before the last

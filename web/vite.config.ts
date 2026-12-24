@@ -128,7 +128,7 @@ export default defineConfig({
     pivotEngine(),
     vue(),
     // Messages of the languages (`src/locales/<language>/<area>.yaml`), precompiled: the page ships
-    // `vue-i18n` without its compiler (`docs/ROADMAP-I18N.md`, decision 11).
+    // `vue-i18n` without its compiler (`docs/roadmaps/I18N.md`, decision 11).
     vueI18n({
       include: [fileURLToPath(new URL('./src/locales/*/*.yaml', import.meta.url))],
       runtimeOnly: true,

@@ -3,7 +3,7 @@
 //! check, and the exceptions of the server on an open session, with their
 //! code named (`FailureCause::Engine`).
 //!
-//! Measured on five versions (`docs/SQL-COMPARISON.md`, section 9,
+//! Measured on five versions (`docs/reference/SQL-COMPARISON.md`, section 9,
 //! "Connections: TLS and accounts"): a wrong password, an unknown account, a
 //! host refused and an expired account get the same answer, 516; an unknown
 //! database, 81. TLS has its own port: a connection over TLS to the port in

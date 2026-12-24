@@ -1,8 +1,8 @@
 /**
  * Progress of a running statement on PostgreSQL, as a second connection of the same account reads
  * it: what the progress bar of a query can show while the server runs it, before its first row
- * (`docs/ROADMAP-POSTGRESQL.md`, decision 24). The counterpart of `progress.mjs` for MySQL and
- * MariaDB; its results go to `docs/SQL-COMPARISON.md`, section 3.19.
+ * (`docs/roadmaps/POSTGRESQL.md`, decision 24). The counterpart of `progress.mjs` for MySQL and
+ * MariaDB; its results go to `docs/reference/SQL-COMPARISON.md`, section 3.19.
  *
  * On the two PostgreSQL servers of `compose.yaml`, an account that owns its own database only, as
  * Prisme connects, runs long statements on a table of 2,000,000 rows: the commands that have a view

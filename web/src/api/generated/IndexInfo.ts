@@ -21,8 +21,8 @@ export type IndexInfo = {
    */
   unique: boolean;
   /**
-   * Comment the source keeps for it, empty if none (`docs/DEVELOPER.md`,
-   * section "Comments of the objects").
+   * Comment the source keeps for it, empty if none
+   * (`docs/guides/DEVELOPER.md`, section "Comments of the objects").
    */
   comment: string;
   /**

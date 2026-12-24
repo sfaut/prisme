@@ -1,7 +1,7 @@
 -- Statements of ClickHouse, one per line: forms of its queries and of its
 -- commands. Each was read by the parser of the servers (`EXPLAIN AST`) from
 -- 25.3 to 26.12 on 2026-12-22, some by part of these versions only
--- (docs/SQL-COMPARISON.md, section 9). Prisme parses every one
+-- (docs/reference/SQL-COMPARISON.md, section 9). Prisme parses every one
 -- (`crates/dialects/src/clickhouse.rs`).
 SELECT 1
 SELECT a, count() FROM t PREWHERE a > 1 WHERE b = 2 GROUP BY a WITH TOTALS HAVING count() > 1 ORDER BY a LIMIT 10

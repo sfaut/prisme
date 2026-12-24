@@ -11,8 +11,8 @@
 //! `LIMIT n BY a` keeps `n` rows per value of `a`: it is no limit of the
 //! query, and a `LIMIT` can follow it. In a set operation, the clauses that
 //! follow a `SELECT` are its own, the last one's too (measured,
-//! `docs/SQL-COMPARISON.md`, section 9): no `LIMIT` can be added for the
-//! whole, whose reading stops by itself.
+//! `docs/reference/SQL-COMPARISON.md`, section 9): no `LIMIT` can be added for
+//! the whole, whose reading stops by itself.
 
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Location, Token};

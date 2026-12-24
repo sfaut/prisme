@@ -10,7 +10,7 @@ workspace = true
 [dependencies]
 # Driver of DuckDB, through its C interface v2: the engine compiled in
 # (`bundled-*`) with the extensions json, parquet and icu, results read as
-# data chunks (docs/ROADMAP-DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
+# data chunks (docs/roadmaps/DUCKDB.md, decisions 1, 4, 6, 16 and 38); behind the
 # feature `duckdb`, as its first build is long. In beta: pinned, reviewed with
 # each version of DuckDB.
 duckdb-neo = { version = "=0.20001.0", default-features = false, features = ["bundled-json", "bundled-parquet", "bundled-icu"], optional = true }
@@ -30,7 +30,7 @@ mysql_async = { version = "0.37.1", default-features = false, features = ["defau
 # The parts of a connection URL decoded (connection_url.rs).
 percent-encoding = "2.3.2"
 # Messages and authentication of the protocol of PostgreSQL, under the client of Prisme
-# (postgresql/wire.rs, docs/ROADMAP-POSTGRESQL.md, decision 3).
+# (postgresql/wire.rs, docs/roadmaps/POSTGRESQL.md, decision 3).
 postgres-protocol = "0.6.13"
 # The verb of a statement, which tells what the counts of its OK packet mean.
 prisme-dialects = { path = "../dialects" }
@@ -67,7 +67,7 @@ webpki-roots = "1.0.12"
 [features]
 default = ["duckdb"]
 # DuckDB compiled in: without it, its sessions are not supported
-# (docs/ROADMAP-DUCKDB.md, decision 4).
+# (docs/roadmaps/DUCKDB.md, decision 4).
 duckdb = ["dep:duckdb-neo"]
 # The development servers of compose.yaml (src/test_servers.rs), for the
 # tests on real servers only.
@@ -82,7 +82,7 @@ prisme-connectors = { path = ".", default-features = false, features = ["test-se
 tempfile = "3.27.0"
 # Generated TypeScript types formatted (dprint), only in the tests that write them.
 ts-rs = { version = "12.0.1", features = ["format"] }
-# Multi-line texts indented with the code (the head of docs/TYPE-FAMILIES.md).
+# Multi-line texts indented with the code (the head of docs/reference/TYPE-FAMILIES.md).
 indoc = "2.0.9"
 tokio = { version = "1.54.1", features = ["macros", "net", "rt-multi-thread", "time"] }
 

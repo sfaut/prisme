@@ -28,7 +28,8 @@ impl BlockingSession for Connection {
     }
 
     /// SQLite tells nothing of a running statement: its progress handler
-    /// only says that it works (`docs/SQL-COMPARISON.md`, section 3.19).
+    /// only says that it works (`docs/reference/SQL-COMPARISON.md`, section
+    /// 3.19).
     fn progress_reader(&self) -> Result<Arc<dyn ProgressReader>, ConnectorError> {
         Ok(Arc::new(NoProgress))
     }

@@ -1,6 +1,6 @@
 //! Progress of the running statement of a PostgreSQL connection, as the
-//! server tells it (`docs/SQL-COMPARISON.md`, section 3.19): the phase and
-//! the share of that phase done, for the commands that have a view of
+//! server tells it (`docs/reference/SQL-COMPARISON.md`, section 3.19): the
+//! phase and the share of that phase done, for the commands that have a view of
 //! their progress (`pg_stat_progress_create_index`, `_vacuum`, `_cluster`,
 //! `_analyze` since 13, `_copy` since 14); else what the statement waits
 //! for (`wait_event_type` and `wait_event` of `pg_stat_activity`: a lock

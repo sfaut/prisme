@@ -251,7 +251,8 @@ const navigatorStore = useNavigatorStore()
  * (`--row-height` of the theme).
  *
  * Fixed size: the `estimate-size` of Reka UI's `TreeVirtualizer` only takes
- * pixels, so this theme length is read once (`docs/DEVELOPER.md`, section "Lengths in pixels").
+ * pixels, so this theme length is read once (`docs/guides/DEVELOPER.md`, section "Lengths in
+ * pixels").
  */
 const ROW_HEIGHT = cssPixels('--row-height', 24)
 

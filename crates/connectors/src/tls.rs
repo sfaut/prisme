@@ -1,4 +1,4 @@
-//! TLS of the connections to a server (`docs/ROADMAP-POSTGRESQL.md`,
+//! TLS of the connections to a server (`docs/roadmaps/POSTGRESQL.md`,
 //! decision 11): how a connection protects itself (`TlsMode`, the modes of
 //! libpq, which MySQL's `--ssl-mode` shares), and the certificate of
 //! authority that checks the server (`TlsSettings::authority`). Every server

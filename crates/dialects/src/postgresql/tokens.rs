@@ -1,7 +1,8 @@
 //! Syntax of PostgreSQL that `sqlparser` (0.64) does not parse, rewritten on
 //! the tokens into a form it parses, with the same reads and the same
 //! writes, before the statement is parsed (`parse.rs`). The forms are those
-//! measured on PostgreSQL 12 to 19 (`docs/SQL-COMPARISON.md`, section 8).
+//! measured on PostgreSQL 12 to 19 (`docs/reference/SQL-COMPARISON.md`, section
+//! 8).
 //!
 //! In a query:
 //!
@@ -34,7 +35,8 @@
 //! Only the classification, the default limit and the syntax errors read
 //! the tree that comes out; the query runs as the user wrote it.
 //!
-//! Workaround: `sqlparser` does not parse this syntax (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse this syntax
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 

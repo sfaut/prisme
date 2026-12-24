@@ -7,7 +7,7 @@
 //! or a number beyond 38 digits, is an error: a wrong value would lead to a
 //! wrong total. They are kept on 64 bits while they all hold there, as most
 //! columns do, and on 128 bits from the first one that does not: half the
-//! bytes for the numbers of a large result (`docs/PERFORMANCES.md`, chapter
+//! bytes for the numbers of a large result (`docs/reference/PERFORMANCES.md`, chapter
 //! 17).
 //!
 //! The numbers of a column extend to the rows appended to it since they were

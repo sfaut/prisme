@@ -2,6 +2,6 @@
 
 /**
  * How a timestamp with time zone is written in a result
- * (`docs/ROADMAP-DUCKDB.md`, decision 41).
+ * (`docs/roadmaps/DUCKDB.md`, decision 41).
  */
 export type ZonedText = "session" | "utc";

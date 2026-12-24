@@ -1,6 +1,7 @@
 /**
  * Comparison of the SQL engines: runs each case of `cases.mjs` on every engine Prisme compares,
- * and notes its value, its type, its warnings and its error, for `docs/SQL-COMPARISON.md`.
+ * and notes its value, its type, its warnings and its error, for
+ * `docs/reference/SQL-COMPARISON.md`.
  *
  * - MySQL and MariaDB: the six servers of `compose.yaml`, through the client of each container,
  *   as `root`: values, warnings and errors in batch mode, types by `--column-type-info`;
@@ -182,7 +183,7 @@ async function onProbe(engine, answers, measureOn) {
     .at(-1)
   if (!container) {
     throw new Error(
-      `no container prisme-probe-${engine}-<version> (docs/DEVELOPER.md, "Containers of the version research")`,
+      `no container prisme-probe-${engine}-<version> (docs/guides/DEVELOPER.md, "Containers of the version research")`,
     )
   }
   const running =

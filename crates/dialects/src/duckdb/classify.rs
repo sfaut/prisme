@@ -1,6 +1,6 @@
 //! Classification of the statements of DuckDB, for the write switches
 //! (`classify.rs`), from the decisions 3, 13, 14 and 23 to 31 of
-//! `docs/ROADMAP-DUCKDB.md`:
+//! `docs/roadmaps/DUCKDB.md`:
 //!
 //! - `USE`, `ATTACH`, `DETACH`, `CONNECT`: "ATTACH / DETACH";
 //! - `CHECKPOINT`, `VACUUM`, `ANALYZE`, the functions `checkpoint` and
@@ -285,8 +285,8 @@ impl Functions {
             Some(FunctionRole::SecuritySettings) => WriteKind::SecuritySettings,
             Some(FunctionRole::Extensions) => WriteKind::Extensions,
             Some(FunctionRole::Query) => return self.query(first),
-            // By decision, without a switch (`docs/ROADMAP-DUCKDB.md`, decisions
-            // 32 and 33): a switch here would put them under it.
+            // By decision, without a switch (`docs/roadmaps/DUCKDB.md`,
+            // decisions 32 and 33): a switch here would put them under it.
             Some(FunctionRole::Free) => return ControlFlow::Continue(()),
             Some(FunctionRole::Forbidden) => return ControlFlow::Break(()),
         };
@@ -379,7 +379,8 @@ mod tests {
             "EXPLAIN SELECT 1",
             "SELECT * FROM query('SELECT 1')",
             "SELECT * FROM duckdb_settings()",
-            // Free by decision (`docs/ROADMAP-DUCKDB.md`, decisions 32 and 33).
+            // Free by decision (`docs/roadmaps/DUCKDB.md`, decisions 32 and
+            // 33).
             "SELECT nextval('q'), setval('q', 1)",
             "SELECT * FROM register_external_resource('t', 'r', MAP {})",
             "SELECT * FROM duckdb_external_resources()",

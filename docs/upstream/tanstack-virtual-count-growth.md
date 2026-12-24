@@ -3,7 +3,7 @@
 Draft of a ticket for [TanStack/virtual](https://github.com/TanStack/virtual/issues), following its bug
 template, to post from the maintainer's account. The result grid of Prisme placed its rows with
 `@tanstack/vue-virtual` until 2026-10-31: during the reception of 1 million rows, by batches every
-100 ms, `getMeasurements` took 7.6 s of the 32 s of work of the main thread (`docs/PERFORMANCES.md`,
+100 ms, `getMeasurements` took 7.6 s of the 32 s of work of the main thread (`docs/reference/PERFORMANCES.md`,
 chapter 12). All the rows of the grid have the same height: the grid now computes the rows to draw
 itself (`drawnRange` in `web/src/components/result/resultGrid.ts`), and needs the virtualizer no more,
 whatever the answer to the ticket. The tree of the navigator keeps it, through the `TreeVirtualizer`

@@ -20,11 +20,12 @@ use crate::temporary::TableName;
 use crate::words::expect_end;
 use crate::{Dialect, DialectOptions, DialectSpec};
 
-/// DuckDB, as measured on the library Prisme ships (`docs/SQL-COMPARISON.md`,
-/// section 7): `--` without a space, no backslash escape but in an `E`
-/// string, names in double quotes or backticks, block comments that nest,
-/// strings in dollars. A trigger has a single statement for body. Tables
-/// are temporary in the catalog `temp`, and a `LIMIT` follows a `VALUES`.
+/// DuckDB, as measured on the library Prisme ships
+/// (`docs/reference/SQL-COMPARISON.md`, section 7): `--` without a space, no
+/// backslash escape but in an `E` string, names in double quotes or backticks,
+/// block comments that nest, strings in dollars. A trigger has a single
+/// statement for body. Tables are temporary in the catalog `temp`, and a
+/// `LIMIT` follows a `VALUES`.
 pub(crate) static DUCKDB: DialectSpec = DialectSpec {
     lexical: LexicalRules {
         hash_comments: false,
@@ -65,7 +66,7 @@ impl DialectRules for DuckdbRules {
     /// A statement of `statements`, else a statement of `sqlparser`.
     ///
     /// Workaround: the statements `sqlparser` does not parse
-    /// (`docs/DEVELOPER.md`, section "Workarounds").
+    /// (`docs/guides/DEVELOPER.md`, section "Workarounds").
     fn parse_statement(
         &self,
         parser: &mut Parser,

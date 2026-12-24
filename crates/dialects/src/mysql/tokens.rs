@@ -3,8 +3,8 @@
 //! the same writes, before the statement is parsed (`parse.rs`). The forms
 //! are those of the commands measured on MySQL 8.0.11 and 26.10.0, and on
 //! MariaDB 10.6.3 and 13.0.2 (`tests/fixtures/mysql/commands.sql`,
-//! `tests/fixtures/mariadb/commands.sql`, `docs/SQL-COMPARISON.md`, section
-//! 3.23).
+//! `tests/fixtures/mariadb/commands.sql`, `docs/reference/SQL-COMPARISON.md`,
+//! section 3.23).
 //!
 //! In a query:
 //!
@@ -40,7 +40,8 @@
 //! Only the classification, the default limit and the syntax errors read
 //! the tree that comes out; the query runs as the user wrote it.
 //!
-//! Workaround: `sqlparser` does not parse this syntax (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse this syntax
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 

@@ -1,5 +1,5 @@
 //! Download of the executable of an update, checked against the digests the
-//! CI attaches to the release (`SHA256SUMS`, `docs/ROADMAP-UPDATE.md`,
+//! CI attaches to the release (`SHA256SUMS`, `docs/roadmaps/UPDATE.md`,
 //! decision 4).
 //!
 //! The file is written as a stream into a folder of the data folder, under

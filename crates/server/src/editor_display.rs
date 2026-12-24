@@ -8,7 +8,7 @@
 //! (`PUT /api/editors/{id}/display`, `editors.rs`); the server stores it as
 //! JSON in `editors.display` and gives it back with the open editors. The
 //! page holds the defaults, used as long as an editor has saved none. The
-//! schema is documented in `docs/DEVELOPER.md`, section "Saved display".
+//! schema is documented in `docs/guides/DEVELOPER.md`, section "Saved display".
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

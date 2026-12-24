@@ -91,7 +91,7 @@ impl DialectRules for MySqlRules {
     ///
     /// Workaround: the bugs of `sqlparser` on `DROP INDEX IF EXISTS` and on
     /// the scope of `SET TRANSACTION`, and the statements and table options
-    /// it does not parse (`docs/DEVELOPER.md`, section "Workarounds").
+    /// it does not parse (`docs/guides/DEVELOPER.md`, section "Workarounds").
     fn parse_statement(
         &self,
         parser: &mut Parser,

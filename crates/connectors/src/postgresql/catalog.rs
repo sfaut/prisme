@@ -1,5 +1,5 @@
 //! Catalog of a PostgreSQL server, read in `pg_catalog`, in the neutral
-//! form of `crate::catalog` (`docs/ROADMAP-POSTGRESQL.md`, decisions 18,
+//! form of `crate::catalog` (`docs/roadmaps/POSTGRESQL.md`, decisions 18,
 //! 19, 39 and 40): one query per level and part, valid from 12, the
 //! columns of a later version read on that version only, and every
 //! `"char"` cast to `text` (from 15, `name || "char"` is ambiguous).
@@ -49,7 +49,7 @@ impl<'a> PostgresqlCatalog<'a> {
     }
 
     /// Fails unless `database` is the database of the session: another
-    /// one is read by a session of its own (`docs/ROADMAP-POSTGRESQL.md`,
+    /// one is read by a session of its own (`docs/roadmaps/POSTGRESQL.md`,
     /// decision 9).
     async fn check_database(&mut self, database: &str) -> Result<(), ConnectorError> {
         let current = self.rows("SELECT current_database()").await?;

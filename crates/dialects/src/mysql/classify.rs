@@ -1,11 +1,11 @@
 //! Classification of the statements of MySQL and MariaDB, for the write
 //! switches (`classify.rs`), every command of both measured
 //! (`tests/fixtures/mysql/commands.sql`, `tests/fixtures/mariadb/commands.sql`,
-//! `docs/SQL-COMPARISON.md`, section 3.23):
+//! `docs/reference/SQL-COMPARISON.md`, section 3.23):
 //!
 //! - reads: `SHOW`, `HELP`, `DESCRIBE`, `CHECKSUM TABLE`, `CHECK VIEW`,
 //!   `HANDLER ... READ`, and `EXECUTE` of a statement prepared, checked by
-//!   its `PREPARE`, as in PostgreSQL (`docs/ROADMAP-POSTGRESQL.md`,
+//!   its `PREPARE`, as in PostgreSQL (`docs/roadmaps/POSTGRESQL.md`,
 //!   decision 22); `NEXT VALUE FOR` of a sequence, as `nextval`;
 //! - settings of the session: `SELECT ... INTO @v`, `DO`, `LOCK TABLES`,
 //!   `UNLOCK TABLES`, `HANDLER ... OPEN` and `CLOSE`, `DEALLOCATE PREPARE`,
@@ -197,7 +197,7 @@ fn write_kinds(
     Some(match statement {
         // The driver reads no file of the client: asked for one, it closes
         // the session (measured on MariaDB 12.3.3, whose `local_infile` is
-        // on by default; `docs/SQL-COMPARISON.md`, section 3.22).
+        // on by default; `docs/reference/SQL-COMPARISON.md`, section 3.22).
         MySqlStatement::LoadData { local: true, .. } => return None,
         // The rows of the same key are deleted first.
         MySqlStatement::LoadData { replace: true, .. } => vec![Insert, Delete],

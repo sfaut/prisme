@@ -178,8 +178,8 @@ mod tests {
     #[test]
     fn parses_the_duckdb_statements_sqlparser_misses() {
         // The 23 statements of the corpus of `bench/duckdb` that `sqlparser`
-        // 0.64 does not read (`docs/SQL-COMPARISON.md`, section 7), then the
-        // other forms measured since.
+        // 0.64 does not read (`docs/reference/SQL-COMPARISON.md`, section 7),
+        // then the other forms measured since.
         for sql in [
             "SET VARIABLE x = 1",
             "SELECT * FROM t1 ASOF JOIN t2 USING (k, ts)",

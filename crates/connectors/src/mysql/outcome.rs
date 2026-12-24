@@ -9,8 +9,8 @@
 //! `INSERT IGNORE`, replaced rows for a `REPLACE` and updated rows for an
 //! upsert: the verb of the statement (`StatementVerb`) tells which. The
 //! affected rows count the rows changed, not those found, and twice a row
-//! that an upsert updates (`docs/SQL-COMPARISON.md`, section "Outcome of a
-//! write"). This module turns all of it into the neutral counts of
+//! that an upsert updates (`docs/reference/SQL-COMPARISON.md`, section "Outcome
+//! of a write"). This module turns all of it into the neutral counts of
 //! `StatementOutcome`, and leaves empty what the packet does not tell.
 //!
 //! The packet only counts the warnings: their text is read by

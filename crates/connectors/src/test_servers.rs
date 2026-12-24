@@ -1,7 +1,7 @@
 //! The servers of the tests on real servers: the six MySQL and MariaDB
 //! development servers of `compose.yaml`, its two PostgreSQL servers and
 //! its three ClickHouse servers, started beforehand by `docker compose up --detach --wait`
-//! (`docs/DEVELOPER.md`, section "Development servers"). For MySQL and
+//! (`docs/guides/DEVELOPER.md`, section "Development servers"). For MySQL and
 //! MariaDB and for ClickHouse: the oldest version Prisme supports, the
 //! latest LTS and the latest version; for PostgreSQL, which has no LTS, the
 //! oldest and the latest.

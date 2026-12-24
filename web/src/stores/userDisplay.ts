@@ -10,7 +10,7 @@
  * nothing is saved. The theme is applied by `utils/colorMode.ts`, which keeps
  * a copy of it in the browser for the first paint of the next visit: the
  * two stay in step both ways. The schema is documented in
- * `docs/DEVELOPER.md`, section "Saved display".
+ * `docs/guides/DEVELOPER.md`, section "Saved display".
  */
 
 import { defineStore } from 'pinia'

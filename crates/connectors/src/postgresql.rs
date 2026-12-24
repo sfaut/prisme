@@ -1,5 +1,5 @@
 //! PostgreSQL connector, through Prisme's own client of its protocol, over
-//! `postgres-protocol` (`docs/ROADMAP-POSTGRESQL.md`, decision 3): each
+//! `postgres-protocol` (`docs/roadmaps/POSTGRESQL.md`, decision 3): each
 //! statement in one round trip, its values as the text of the server, the
 //! types and origins of its columns, the transaction state of each
 //! `ReadyForQuery`.

@@ -1,6 +1,6 @@
 # Keywords of ClickHouse, as system.keywords lists them on ClickHouse
 # 25.3.14.14, 25.8.33.6, 26.3.83.10, 26.8.72.6 and 26.12.4.14, read on
-# 2026-12-22 (docs/SQL-COMPARISON.md, section 9): the keyword, of one word or
+# 2026-12-22 (docs/reference/SQL-COMPARISON.md, section 9): the keyword, of one word or
 # more, the first of these versions that lists it, and the first that no
 # longer does (empty: none).
 ABI	26.3	

@@ -1,7 +1,7 @@
 -- Demo database of the PostgreSQL development servers (`compose.yaml`), loaded
 -- on their first start: `warehouse`, its schemas `inventory` and `sales`, with
 -- the kinds of objects and the types the navigator and the grid show
--- (docs/ROADMAP-POSTGRESQL.md, decisions 16 and 18), written for every
+-- (docs/roadmaps/POSTGRESQL.md, decisions 16 and 18), written for every
 -- version from 12.
 
 CREATE DATABASE warehouse;

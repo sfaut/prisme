@@ -1,5 +1,5 @@
 //! The dialect of PostgreSQL, read by the `PostgreSqlDialect` of
-//! `sqlparser` (`docs/ROADMAP-POSTGRESQL.md`, decision 20): the statements
+//! `sqlparser` (`docs/roadmaps/POSTGRESQL.md`, decision 20): the statements
 //! `sqlparser` misses (`statements`), and the syntax it misses inside a
 //! statement, rewritten on the tokens into a form it parses (`tokens`).
 
@@ -68,7 +68,7 @@ impl DialectRules for PostgresqlRules {
     /// A statement of `statements`, else a statement of `sqlparser`.
     ///
     /// Workaround: the statements `sqlparser` does not parse
-    /// (`docs/DEVELOPER.md`, section "Workarounds").
+    /// (`docs/guides/DEVELOPER.md`, section "Workarounds").
     fn parse_statement(
         &self,
         parser: &mut Parser,
@@ -96,7 +96,7 @@ impl DialectRules for PostgresqlRules {
     }
 
     /// `SHOW`, `EXPLAIN` and `FETCH` return rows that no `LIMIT` can follow
-    /// (`docs/ROADMAP-POSTGRESQL.md`, decision 21): their reading stops by
+    /// (`docs/roadmaps/POSTGRESQL.md`, decision 21): their reading stops by
     /// itself after the extra row.
     fn rows_without_limit(&self, statement: &Parsed) -> bool {
         matches!(

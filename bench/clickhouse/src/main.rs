@@ -1,10 +1,10 @@
-//! Measures of ClickHouse for its connector (`docs/ROADMAP-CLICKHOUSE.md`,
+//! Measures of ClickHouse for its connector (`docs/roadmaps/CLICKHOUSE.md`,
 //! step 0), on the containers of the version research
 //! `prisme-probe-clickhouse-<version>`, started first. A first argument runs
 //! one measure only (`MEASURES`, `all` for every one), a second one measures
 //! one server only (`SERVERS`), so that the servers can be measured side by
 //! side. The results are recorded in
-//! `docs/SQL-COMPARISON.md`.
+//! `docs/reference/SQL-COMPARISON.md`.
 
 mod catalog;
 mod dialect;

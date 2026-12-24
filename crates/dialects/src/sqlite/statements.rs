@@ -9,11 +9,12 @@
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
-//! `docs/ROADMAP-V1.md`, section 2.4). They are parsed with the primitives of
+//! `docs/roadmaps/V1.md`, section 2.4). They are parsed with the primitives of
 //! `sqlparser` (names, expressions), on its tokens, as the grammar of SQLite
 //! writes them (<https://sqlite.org/lang.html>).
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::ast::{Insert, SqliteOnConflict, Statement};
 use sqlparser::parser::{Parser, ParserError};

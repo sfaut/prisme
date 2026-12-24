@@ -1,7 +1,7 @@
 /**
  * Exports of full results: the server runs a query again, without the limit
  * of Prisme, and writes its rows to a CSV file for Excel in French, in its
- * exports folder (`docs/DEVELOPER.md`, routes `/api/exports`).
+ * exports folder (`docs/guides/DEVELOPER.md`, routes `/api/exports`).
  *
  * The list of the user's exports is read once (`listExports`), with the use
  * of the folder, then followed through server-sent events

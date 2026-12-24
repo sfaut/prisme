@@ -1,7 +1,7 @@
 //! Fixture of PostgreSQL: each development server of `compose.yaml`
 //! (`test_servers`), in a database of its own per test, the second
 //! namespace being a schema of that database: a session changes its schema
-//! in place, not its database (`docs/ROADMAP-POSTGRESQL.md`, decision 8).
+//! in place, not its database (`docs/roadmaps/POSTGRESQL.md`, decision 8).
 
 use prisme_connectors::api::{Engine, FileDatabase, Namespace, OpenOptions, Session, Target};
 use prisme_connectors::drivers;

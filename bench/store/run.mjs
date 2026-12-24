@@ -1,7 +1,8 @@
 /**
  * Benchmark of the store of the results: where the time of the reception of a large result goes
  * (database, server, transport, page), and the round trip of the visible rows between the page
- * and a Worker that holds the rows (single store of the results, `docs/QUESTIONS.md`, section 2).
+ * and a Worker that holds the rows (single store of the results, `docs/ideas/QUESTIONS.md`, section
+ * 2).
  *
  * Builds Prisme, starts it on a throwaway data folder with a connection to the latest MariaDB LTS
  * of the development servers (`compose.yaml`), then Chrome without a window (`cdp.mjs`). For each

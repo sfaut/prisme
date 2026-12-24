@@ -21,7 +21,7 @@
 //! (`catalog`), the errors of the library (`failure`), and the databases of
 //! a connection (`databases`); `statistics` refreshes the statistics of the
 //! files, its own. The behaviours of the library it relies on are
-//! measured by `bench/sqlite` (`docs/SQL-COMPARISON.md`, section 6).
+//! measured by `bench/sqlite` (`docs/reference/SQL-COMPARISON.md`, section 6).
 
 mod catalog;
 mod csv_table;

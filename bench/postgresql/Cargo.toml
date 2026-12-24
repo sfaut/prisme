@@ -1,6 +1,6 @@
 # Measures of PostgreSQL through the crates its connector will use (see
 # src/main.rs): the behaviours of the servers and of the driver that the
-# PostgreSQL connector will rely on (docs/ROADMAP-POSTGRESQL.md, step 0).
+# PostgreSQL connector will rely on (docs/roadmaps/POSTGRESQL.md, step 0).
 # Workspace of its own, outside the one of Prisme, plus sqlparser at the
 # version of Prisme, to measure its PostgreSQL dialect.
 

@@ -19,7 +19,7 @@
 //! the tables at once. The objects carry the row count estimated by the
 //! server (`TABLE_ROWS`): fast while the tables are warm, it costs seconds on
 //! a server whose tables are cold, which MariaDB then opens one by one; this
-//! cost is accepted (`docs/IDEAS-VIZ.md`, section 9.2). Database names are
+//! cost is accepted (`docs/ideas/VIZ.md`, section 9.2). Database names are
 //! passed as parameters of prepared statements, never concatenated to the
 //! SQL text.
 

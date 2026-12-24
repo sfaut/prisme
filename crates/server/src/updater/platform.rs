@@ -1,7 +1,7 @@
 //! Where the installation of an update is possible: not under Docker, not in
 //! a folder Prisme cannot write (an installation managed by a package), and
 //! only on a platform whose executable the CI publishes
-//! (`docs/ROADMAP-UPDATE.md`, decision 5). Elsewhere Prisme only warns.
+//! (`docs/roadmaps/UPDATE.md`, decision 5). Elsewhere Prisme only warns.
 
 use std::io;
 use std::path::{Path, PathBuf};

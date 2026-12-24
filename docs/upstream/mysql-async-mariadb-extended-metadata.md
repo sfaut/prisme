@@ -2,9 +2,9 @@
 
 Draft of a ticket for [blackbeam/mysql_async](https://github.com/blackbeam/mysql_async/issues),
 to post from the maintainer's account. Prisme gives each column a family from its type
-(`docs/TYPE-FAMILIES.md`); through `mysql_async`, a MariaDB `UUID`, `INET4`, `INET6` or `VECTOR`
+(`docs/reference/TYPE-FAMILIES.md`); through `mysql_async`, a MariaDB `UUID`, `INET4`, `INET6` or `VECTOR`
 column cannot be told from a `CHAR` or a `VARBINARY` one. A client of Prisme's own for MariaDB is
-the later path (`docs/QUESTIONS.md`).
+the later path (`docs/ideas/QUESTIONS.md`).
 
 ---
 

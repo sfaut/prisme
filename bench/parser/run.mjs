@@ -1,6 +1,6 @@
 /**
- * Benchmark of `sqlparser` compiled to WebAssembly (`docs/PERFORMANCES.md`, chapter 13): the
- * parser that the Worker of the Pivoteur runs on its expressions. Builds the module of
+ * Benchmark of `sqlparser` compiled to WebAssembly (`docs/reference/PERFORMANCES.md`, chapter 13):
+ * the parser that the Worker of the Pivoteur runs on its expressions. Builds the module of
  * `bench/parser/` twice, in the release profile of Prisme and with the optimizations across
  * crates (`lto` profile), gives the size of each, raw and compressed, then measures each one in a
  * process of its own (`measure.mjs`): compilation, instantiation, first parse, parse of each

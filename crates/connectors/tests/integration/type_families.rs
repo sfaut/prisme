@@ -1,6 +1,6 @@
 //! Inventory of the types of each engine and of what Prisme gives each one,
-//! `docs/TYPE-FAMILIES.md`: the name of the type of its column and its
-//! family (`TypeFamily`), read through the connector as the interface reads
+//! `docs/reference/TYPE-FAMILIES.md`: the name of the type of its column and
+//! its family (`TypeFamily`), read through the connector as the interface reads
 //! them, on every server of `compose.yaml` and on SQLite and DuckDB
 //! embedded. A type Prisme leaves in `other` shows there, beside those it
 //! sorts.
@@ -586,7 +586,7 @@ const HEADER: &str = indoc! {"
 
 /// Path of the inventory.
 fn document() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/TYPE-FAMILIES.md")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference/TYPE-FAMILIES.md")
 }
 
 #[tokio::test]

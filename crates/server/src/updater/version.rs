@@ -2,7 +2,7 @@
 //! compared.
 //!
 //! A version has three numbers and no suffix, as the tags of the repository
-//! (`docs/ROADMAP-UPDATE.md`): a tag that has another form is no version of
+//! (`docs/roadmaps/UPDATE.md`): a tag that has another form is no version of
 //! Prisme and is ignored.
 
 use std::fmt;

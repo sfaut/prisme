@@ -4,7 +4,7 @@
  * (`--badge-<flavor>` and `--badge-<flavor>-bg` in `assets/main.css`), each
  * with its light and its dark value, and its rule in
  * `ConnectionFlavorBadge.vue`. A new flavor that forgets one would show an
- * untinted pill (`docs/DEVELOPER.md`, section "Adding an engine").
+ * untinted pill (`docs/guides/DEVELOPER.md`, section "Adding an engine").
  */
 import { readFileSync } from 'node:fs'
 

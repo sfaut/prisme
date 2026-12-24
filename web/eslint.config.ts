@@ -12,7 +12,7 @@ import skipFormatting from 'eslint-config-prettier/flat'
 // More info at https://github.com/vuejs/eslint-config-typescript/#advanced-setup
 
 /**
- * Files whose texts are all extracted to `src/locales/` (`docs/ROADMAP-I18N.md`, step 3): a text
+ * Files whose texts are all extracted to `src/locales/` (`docs/roadmaps/I18N.md`, step 3): a text
  * written in one of them, in a template or an attribute, is refused. The list grows with each area
  * extracted, until it is `src/**`.
  */

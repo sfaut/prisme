@@ -1,6 +1,6 @@
 //! Release notes: the Markdown of a release or of `docs/CHANGELOG.md`,
 //! rendered as HTML on the server, the breaking changes it announces and the
-//! changelog split by version (`docs/ROADMAP-UPDATE.md`, decisions 7 to 9).
+//! changelog split by version (`docs/roadmaps/UPDATE.md`, decisions 7 to 9).
 //!
 //! The rendering is that of the crate `markdown` with its default options:
 //! raw HTML of the text is escaped and the links of a dangerous protocol

@@ -1,6 +1,6 @@
 //! TLS of the prototype of `protocol.rs`, through `rustls` and its provider
 //! `aws-lc-rs`, those Prisme already ships with `reqwest`: the modes of
-//! `docs/ROADMAP-POSTGRESQL.md`, decision 11, the certificate of the
+//! `docs/roadmaps/POSTGRESQL.md`, decision 11, the certificate of the
 //! server checked against a certificate of authority, its name or not.
 
 use std::path::Path;

@@ -1,6 +1,6 @@
 # Development database servers: for MySQL, MariaDB and ClickHouse, the oldest
-# version Prisme supports (docs/ROADMAP-V1.md, section 2.10;
-# docs/ROADMAP-CLICKHOUSE.md, decision 17), the latest LTS and the latest
+# version Prisme supports (docs/roadmaps/V1.md, section 2.10;
+# docs/roadmaps/CLICKHOUSE.md, decision 17), the latest LTS and the latest
 # version; for PostgreSQL, which has no LTS, the oldest version and the
 # latest one. The tests on real servers and the CI connect to them, the
 # screenshots of design/ and the checks by hand use them too.
@@ -18,7 +18,7 @@
 #   docker compose rm --stop --force --volumes mariadb-lts
 #   docker compose up --detach --wait mariadb-lts
 #
-# Accounts, data and research containers: docs/DEVELOPER.md, section
+# Accounts, data and research containers: docs/guides/DEVELOPER.md, section
 # "Development servers".
 
 # Name of the Compose project, whatever the folder of the clone (otherwise

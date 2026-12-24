@@ -1,9 +1,9 @@
 //! The protocol of PostgreSQL, through `postgres-protocol`: Prisme's own
-//! client (`docs/ROADMAP-POSTGRESQL.md`, decision 3, the way (c), measured
-//! in `docs/PERFORMANCES.md`, section 20). A `Wire` is one connection: it
-//! opens, with or without TLS (`tls.rs`), authenticates by `trust`, a
-//! password in clear, md5 or SCRAM (bound to the TLS channel when the
-//! server offers it), then runs each statement in one round trip: `Parse`,
+//! client (`docs/roadmaps/POSTGRESQL.md`, decision 3, the way (c), measured
+//! in `docs/reference/PERFORMANCES.md`, section 20). A `Wire` is one
+//! connection: it opens, with or without TLS (`tls.rs`), authenticates by
+//! `trust`, a password in clear, md5 or SCRAM (bound to the TLS channel when
+//! the server offers it), then runs each statement in one round trip: `Parse`,
 //! `Bind` with every result as text, `Describe` of the portal, `Execute`
 //! and `Sync` sent at once. The transaction state comes with each
 //! `ReadyForQuery`, the notices and the parameters of the server between
@@ -11,9 +11,9 @@
 //!
 //! The statements have no name: they work through PgBouncer in
 //! transaction mode, whatever its `max_prepared_statements`
-//! (`docs/SQL-COMPARISON.md`, section 8, "PgBouncer in transaction mode").
-//! A cancellation goes through a connection of its own (`cancel`), as the
-//! protocol wants.
+//! (`docs/reference/SQL-COMPARISON.md`, section 8, "PgBouncer in transaction
+//! mode"). A cancellation goes through a connection of its own (`cancel`), as
+//! the protocol wants.
 
 use std::collections::HashMap;
 use std::io;

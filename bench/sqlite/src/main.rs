@@ -1,5 +1,5 @@
 //! Measures of the SQLite embedded in Prisme, before its connector is written
-//! (`docs/ROADMAP-SQLITE.md`, step 0). Each measure runs the library as the
+//! (`docs/roadmaps/SQLITE.md`, step 0). Each measure runs the library as the
 //! connector will, and prints what it does: read-only inherited by an
 //! attachment, files created by an attachment, databases in memory shared
 //! between connections (`memdb`), text of the real numbers, interruption,
@@ -11,7 +11,7 @@
 //! connector opens its databases (flags of a database in memory, `ATTACH` with
 //! parameters, `database_list`), the rows the update hook reports for each
 //! write and its cost. The results go to
-//! `docs/SQL-COMPARISON.md`, section "SQLite embedded in Prisme".
+//! `docs/reference/SQL-COMPARISON.md`, section "SQLite embedded in Prisme".
 //!
 //! From the root of the repository:
 //! `cargo run --release --manifest-path bench/sqlite/Cargo.toml --target-dir target/sqlite-measures`
@@ -1177,7 +1177,7 @@ fn index_operations() {
     );
 }
 
-/// Functions of a summary of a table (`docs/IDEAS-SUMMARY.md`): those that
+/// Functions of a summary of a table (`docs/ideas/SUMMARY.md`): those that
 /// the SQLite Prisme ships offers, over 1, 2, 4, 8 and NULL.
 fn summary_functions() {
     println!("Functions of a summary:");

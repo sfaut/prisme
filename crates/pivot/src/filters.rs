@@ -15,11 +15,11 @@
 //! A filter on a measure keeps or drops rows, and the table is computed from the
 //! rows that remain: its totals count the groups that remain and add up, unlike
 //! `GROUP BY ROLLUP … HAVING`, which computes them first
-//! (`docs/SQL-COMPARISON.md`, section 3.6).
+//! (`docs/reference/SQL-COMPARISON.md`, section 3.6).
 //!
 //! A value compares as a condition of SQL does: NULL, like an empty group, gives
 //! neither true nor false, and its row or its group leaves
-//! (`docs/SQL-COMPARISON.md`, section 3.5). `IN` also reads NULL here: the list of
+//! (`docs/reference/SQL-COMPARISON.md`, section 3.5). `IN` also reads NULL here: the list of
 //! values writes it `col IS NULL`. It tells values apart as the levels group them,
 //! by their text: a date outside of the calendar is a value like any other, which
 //! a list can keep or leave out.

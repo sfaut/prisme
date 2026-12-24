@@ -1,10 +1,10 @@
 //! What a statement of PostgreSQL did, in the neutral form of
 //! `crate::outcome`, from the tag of its `CommandComplete`
-//! (`docs/ROADMAP-POSTGRESQL.md`, decision 15; `docs/SQL-COMPARISON.md`,
-//! section 8, "Counts of a statement"): `INSERT 0 5`, `UPDATE 3`,
-//! `DELETE 1`, `MERGE 2`, `COPY 10`, `SELECT 4`. The rows a statement
-//! writes are its count; PostgreSQL tells no id of an inserted row
-//! (`RETURNING` gives it), and sends the notices of a statement along with
+//! (`docs/roadmaps/POSTGRESQL.md`, decision 15;
+//! `docs/reference/SQL-COMPARISON.md`, section 8, "Counts of a statement"):
+//! `INSERT 0 5`, `UPDATE 3`, `DELETE 1`, `MERGE 2`, `COPY 10`, `SELECT 4`. The
+//! rows a statement writes are its count; PostgreSQL tells no id of an inserted
+//! row (`RETURNING` gives it), and sends the notices of a statement along with
 //! it.
 
 use prisme_dialects::verb::StatementVerb;

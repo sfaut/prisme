@@ -1,5 +1,5 @@
 -- Settings of the update of Prisme, set in the preferences of the user
--- (src/updater/settings.rs; docs/ROADMAP-UPDATE.md, decisions 2 and 8).
+-- (src/updater/settings.rs; docs/roadmaps/UPDATE.md, decisions 2 and 8).
 
 -- Does Prisme check for a newer version, at its start then once a day?
 -- 1 (default): yes; 0: no, only the button "check for updates" asks.

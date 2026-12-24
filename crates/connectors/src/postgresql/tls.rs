@@ -1,10 +1,10 @@
-//! TLS of the connections to PostgreSQL (`docs/ROADMAP-POSTGRESQL.md`,
+//! TLS of the connections to PostgreSQL (`docs/roadmaps/POSTGRESQL.md`,
 //! decision 11), beside the configuration every client of Prisme shares
 //! (`crate::tls::client_config`): the name of the server for the handshake,
 //! and the hash of its certificate, which binds a SCRAM authentication to
 //! the TLS channel (`tls-server-end-point`, RFC 5929).
 //!
-//! Measured on the six versions (`docs/SQL-COMPARISON.md`, section 8,
+//! Measured on the six versions (`docs/reference/SQL-COMPARISON.md`, section 8,
 //! "Connections: TLS, authentication, cancellation"), through the prototype
 //! of `bench/postgresql/src/tls.rs`.
 

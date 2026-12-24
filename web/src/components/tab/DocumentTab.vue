@@ -22,7 +22,7 @@
     of rows, made the page compute its layout and paint at every frame of a
     reception. Measured on 2026-10-31 for 1 million rows: received in 17 to
     20 s with the transform, 22 to 23 s with the width
-    (`docs/PERFORMANCES.md`, chapter 12).
+    (`docs/reference/PERFORMANCES.md`, chapter 12).
   - Content: the dot, what the bar puts in the default slot (label), then
     the tab's buttons side by side: those of the `actions` slot, then the
     cross. The buttons show on hovering the tab or on the active tab.

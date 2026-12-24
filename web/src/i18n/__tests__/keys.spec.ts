@@ -1,8 +1,8 @@
 // @vitest-environment node
 /**
- * Keys written in the code (`docs/ROADMAP-I18N.md`, decisions 13 and 15): every call `t('area.key')`
- * names a message that English has, in a literal text that a search finds; every message of
- * English is used somewhere. The failure lists the keys.
+ * Keys written in the code (`docs/roadmaps/I18N.md`, decisions 13 and 15): every call
+ * `t('area.key')` names a message that English has, in a literal text that a search finds; every
+ * message of English is used somewhere. The failure lists the keys.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'

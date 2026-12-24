@@ -2,9 +2,9 @@
 //! library doubles the room of a full array: the arrays of a large result
 //! would then reserve up to twice the bytes they hold, one row of a result
 //! weighing tens of bytes in all its forms, under the 4 GB of a WebAssembly
-//! module (`docs/PERFORMANCES.md`, chapter 17). They grow here by a quarter
-//! of what they hold: at most a quarter of their room stays empty, and each
-//! value is copied four times on average as they grow.
+//! module (`docs/reference/PERFORMANCES.md`, chapter 17). They grow here by a
+//! quarter of what they hold: at most a quarter of their room stays empty, and
+//! each value is copied four times on average as they grow.
 
 /// Share of its length that a full array gains.
 const STEP: usize = 4;

@@ -104,8 +104,8 @@ jobs:
   # too.
   #
   # The feature duckdb, on by default, builds the C++ of DuckDB
-  # (libduckdb-sys, docs/PERFORMANCES.md, section 19): the cache of the
-  # target folder keeps it, and a change of Cargo.lock builds it again, its
+  # (libduckdb-sys, docs/reference/PERFORMANCES.md, section 19): the cache of
+  # the target folder keeps it, and a change of Cargo.lock builds it again, its
   # objects then read from the compiler cache (sccache, in the cache of
   # GitHub Actions) as long as DuckDB and the compiler are the same.
   rust:
@@ -134,7 +134,7 @@ jobs:
       - name: Static analysis (cargo clippy)
         run: cargo clippy --all-targets -- --deny warnings
       # Prisme also builds without DuckDB (cargo build --no-default-features,
-      # docs/ROADMAP-DUCKDB.md, decision 4): checked here, so that it stays so.
+      # docs/roadmaps/DUCKDB.md, decision 4): checked here, so that it stays so.
       - name: Static analysis without DuckDB (cargo clippy)
         run: cargo clippy --all-targets --no-default-features -- --deny warnings
       - name: Database servers (ready)
@@ -146,7 +146,7 @@ jobs:
       # the repository, otherwise a commit forgot them.
       - name: Generated files up to date
         run: |
-          generated="web/src/api/generated docs/CAPABILITIES.md"
+          generated="web/src/api/generated docs/reference/CAPABILITIES.md"
           if [ -n "$(git status --porcelain -- $generated)" ]; then
             git status --short -- $generated
             git diff -- $generated
@@ -158,7 +158,8 @@ jobs:
   # (crt-static, in .cargo/config.toml): no VCRUNTIME140.dll to install. The
   # C++ of DuckDB builds there in the default target folder: its path,
   # D:\a\prisme\prisme\target, is shorter than those measured without the
-  # error of the long paths of MSVC (docs/SQL-COMPARISON.md, section 7).
+  # error of the long paths of MSVC (docs/reference/SQL-COMPARISON.md, section
+  # 7).
   #
   # No cache of the target folder nor of npm: these builds run for a
   # release, on its tag, whose caches no other release can read, or by hand,
@@ -171,7 +172,7 @@ jobs:
   # DuckDB; the universal binary joins them afterwards (macos-universal).
   #
   # TODO: sign the Windows (SignPath Foundation) and macOS (Apple Developer
-  # account, notarization) executables, see docs/QUESTIONS.md, section 3.
+  # account, notarization) executables, see docs/ideas/QUESTIONS.md, section 3.
   build:
     name: Executable ${{ matrix.name }}
     # For a release, or on demand; never for a mere push. Builds the
@@ -291,7 +292,7 @@ jobs:
           cp artifacts/prisme-macos-universal/prisme "dist/prisme-$TAG-macos-universal"
           chmod +x dist/prisme-*
           # Digests of the executables: the update of Prisme checks the file it
-          # downloads against this one (docs/ROADMAP-UPDATE.md, decision 4).
+          # downloads against this one (docs/roadmaps/UPDATE.md, decision 4).
           (cd dist && sha256sum prisme-* > SHA256SUMS)
           # The digests go last: Prisme takes a release that has them for a
           # complete one (crates/server/src/updater/github.rs).

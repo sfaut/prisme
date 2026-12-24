@@ -249,7 +249,7 @@ async fn reads_a_vector_as_a_list() {
         .await
         .unwrap();
         // An expression is a vector of the largest dimension, `VECTOR(16383)`;
-        // a column of a table has its own (`docs/TYPE-FAMILIES.md`).
+        // a column of a table has its own (`docs/reference/TYPE-FAMILIES.md`).
         let families: Vec<_> = super::statement::columns_of(&stream)
             .iter()
             .map(|column| column.type_info.family)

@@ -17,9 +17,10 @@
 //! still names its line and column. Only the classification, the default
 //! limit and the syntax errors read the tree that comes out; the query runs
 //! as the user wrote it. The forms are those measured on DuckDB 2.0.1
-//! (`docs/SQL-COMPARISON.md`, section 7).
+//! (`docs/reference/SQL-COMPARISON.md`, section 7).
 //!
-//! Workaround: `sqlparser` does not parse this syntax (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse this syntax
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::tokenizer::{Token, TokenWithSpan};
 

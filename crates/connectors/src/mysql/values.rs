@@ -227,7 +227,7 @@ pub(super) enum CellForm {
 /// Form of the values of a result column, from its metadata: a byte string
 /// is told by its character set `binary`, as `describe` does, never by the
 /// flag `BINARY`, which a text of a binary collation also carries
-/// (`docs/SQL-COMPARISON.md`, section 3.21).
+/// (`docs/reference/SQL-COMPARISON.md`, section 3.21).
 pub(super) fn form(column: &mysql_async::Column) -> CellForm {
     let length = column.column_length();
     let info = describe(
@@ -454,7 +454,7 @@ mod tests {
     #[test]
     fn tells_the_form_of_a_column_by_its_character_set() {
         let binary = ColumnFlags::BINARY_FLAG;
-        // Metadata measured on the six servers (`docs/SQL-COMPARISON.md`,
+        // Metadata measured on the six servers (`docs/reference/SQL-COMPARISON.md`,
         // section 3.21).
         assert_eq!(
             form_of(

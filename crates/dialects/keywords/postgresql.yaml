@@ -1,7 +1,7 @@
 # PostgreSQL keywords (base: the keywords of PostgreSQL 12 to 19, as
 # `pg_get_keywords()` lists them, and the names of the types of the schema
-# `pg_catalog`; docs/SQL-COMPARISON.md, section 8). The oldest version
-# Prisme supports is 12.0 (docs/ROADMAP-POSTGRESQL.md, decision 1): a word
+# `pg_catalog`; docs/reference/SQL-COMPARISON.md, section 8). The oldest version
+# Prisme supports is 12.0 (docs/roadmaps/POSTGRESQL.md, decision 1): a word
 # added later carries its version (`since`), a word dropped the version that
 # dropped it (`until`).
 #

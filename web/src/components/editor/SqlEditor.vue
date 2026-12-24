@@ -327,7 +327,7 @@ function currentLanguage(): LanguageSupport {
     syntax === null ? fallback : editorDialect(syntax, props.flavor, props.dialectOptions)
   // Workaround: language assembled by hand, because `sql()` always adds the
   // completion of keywords; only the names of the catalog are offered
-  // (`docs/DEVELOPER.md`, section "Workarounds").
+  // (`docs/guides/DEVELOPER.md`, section "Workarounds").
   const names = schemaCompletionSource({
     dialect,
     schema: completion.value,

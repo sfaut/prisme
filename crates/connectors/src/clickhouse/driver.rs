@@ -103,7 +103,7 @@ const DEFAULT_DATABASE: &str = "default";
 fn capabilities() -> Capabilities {
     Capabilities {
         // Its transactions are experimental, refused by default
-        // (`docs/SQL-COMPARISON.md`, section 9, "Dialect").
+        // (`docs/reference/SQL-COMPARISON.md`, section 9, "Dialect").
         transactions: false,
         cancellation: true,
         parallel_sessions: true,
@@ -131,7 +131,7 @@ fn capabilities() -> Capabilities {
         execution_progress: true,
         files: None,
         // TLS has a port of its own: no mode can try it, then go in clear
-        // (`docs/ROADMAP-CLICKHOUSE.md`, decision 9).
+        // (`docs/roadmaps/CLICKHOUSE.md`, decision 9).
         server: Some(ServerRules {
             default_port: 8123,
             tls_port: Some(8443),
@@ -167,7 +167,7 @@ fn capabilities() -> Capabilities {
 /// Statements run when a session of `target` opens, in order: its database,
 /// its initialisation statements, its time zone (UTC when its timestamps are
 /// written in UTC; none, that of the server), then its read-only mode, so
-/// that none of them lifts it (`docs/ROADMAP-CLICKHOUSE.md`, decision 18).
+/// that none of them lifts it (`docs/roadmaps/CLICKHOUSE.md`, decision 18).
 /// An account already limited (`readonly` of `readonly`) refuses the
 /// writes by itself, and, at 1, any change of a setting.
 fn opening_statements(target: &ServerTarget, options: &OpenOptions, readonly: &str) -> Vec<String> {

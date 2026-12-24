@@ -148,7 +148,7 @@ pub struct ColumnTypeInfo {
 }
 
 /// Column of a table a result column reads, as the metadata of the result
-/// tell it (`docs/SQL-COMPARISON.md`, section 3.15).
+/// tell it (`docs/reference/SQL-COMPARISON.md`, section 3.15).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct ColumnOrigin {

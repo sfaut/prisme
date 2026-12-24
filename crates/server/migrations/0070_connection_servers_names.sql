@@ -1,5 +1,5 @@
 -- Longer names of account and of database in the connections to a server
--- (docs/ROADMAP-CLICKHOUSE.md, decision 33): ClickHouse takes databases of
+-- (docs/roadmaps/CLICKHOUSE.md, decision 33): ClickHouse takes databases of
 -- more than 200 characters, and accounts of any length. SQLite changes no
 -- CHECK in place: the table is rebuilt, with the foreign keys off
 -- (src/store.rs) as for 0037; no other table refers to it.

@@ -9,7 +9,7 @@
 //! in `result_tabs.grid`. It applies only to a result with the same columns,
 //! in the same order (`columns`): a query whose columns changed starts again
 //! from the defaults of the grid. The schema is documented in
-//! `docs/DEVELOPER.md`, section "Saved display".
+//! `docs/guides/DEVELOPER.md`, section "Saved display".
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;

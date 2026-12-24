@@ -1,5 +1,5 @@
 //! Classification of the statements of ClickHouse, for the write switches
-//! (`classify.rs`), from the decision 11 of `docs/ROADMAP-CLICKHOUSE.md`:
+//! (`classify.rs`), from the decision 11 of `docs/roadmaps/CLICKHOUSE.md`:
 //!
 //! - `ALTER TABLE ... UPDATE` / `DELETE`: "UPDATE" and "DELETE", as the
 //!   statements of these names; the other commands: "ALTER TABLE";

@@ -1,7 +1,7 @@
 # DuckDB keywords (base: the 502 keywords of DuckDB 2.0.1, as
 # `duckdb_keywords()` lists them, six of them in two of its categories, and
 # the names of its types, as `duckdb_types()` lists them;
-# docs/SQL-COMPARISON.md, section 7).
+# docs/reference/SQL-COMPARISON.md, section 7).
 #
 # A single list per dialect, read by the SQL editor's highlighting and by
 # the beautifier (keywords put in capitals). Each category maps to a

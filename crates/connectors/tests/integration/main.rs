@@ -1,13 +1,13 @@
 //! Integration tests of the connectors, in a single binary: each test binary
 //! links the whole crate, DuckDB included, and one link is cheaper than
-//! three (`docs/PERFORMANCES.md`, section 19).
+//! three (`docs/reference/PERFORMANCES.md`, section 19).
 //!
 //! - `capabilities`: the matrix of the capabilities of the engines,
-//!   written into `docs/CAPABILITIES.md`.
+//!   written into `docs/reference/CAPABILITIES.md`.
 //! - `contract`: the contract suite, the same tests run on every engine.
 //! - `cte`: the CTE export of the interface read back by each engine.
 //! - `type_families`: the types of each engine and their families, written
-//!   into `docs/TYPE-FAMILIES.md`.
+//!   into `docs/reference/TYPE-FAMILIES.md`.
 //!
 //! The tests on the development servers are ignored by default: `cargo test
 //! -p prisme-connectors --test integration -- --include-ignored` after

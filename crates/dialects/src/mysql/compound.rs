@@ -20,7 +20,8 @@
 //!   MariaDB, which also insert the parts of the rows outside the portion
 //!   (<https://mariadb.com/docs/server/reference/sql-structure/temporal-tables/application-time-periods>).
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::{Token, TokenWithSpan};

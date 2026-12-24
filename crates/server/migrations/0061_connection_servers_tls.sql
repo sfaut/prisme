@@ -1,4 +1,4 @@
--- TLS of the connections to a server (docs/ROADMAP-POSTGRESQL.md,
+-- TLS of the connections to a server (docs/roadmaps/POSTGRESQL.md,
 -- decision 11), for every engine of the family 'server'.
 
 -- How the connections use TLS (TlsMode, crates/connectors/src/tls.rs):

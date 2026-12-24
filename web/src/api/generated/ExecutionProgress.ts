@@ -2,7 +2,7 @@
 
 /**
  * How far the running statement of a session has gone, as its engine
- * tells it: what each engine tells is in `docs/SQL-COMPARISON.md`
+ * tells it: what each engine tells is in `docs/reference/SQL-COMPARISON.md`
  * (section 3.19, and section 7 for DuckDB).
  */
 export type ExecutionProgress = {

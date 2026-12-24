@@ -1,5 +1,5 @@
 //! Update of Prisme: knows whether a version newer than the executable is
-//! published, and tells the interface (`docs/ROADMAP-UPDATE.md`).
+//! published, and tells the interface (`docs/roadmaps/UPDATE.md`).
 //!
 //! `github` reads the releases, `version` compares them. The `Updater` of the
 //! state keeps the result of the last check in memory: `GET /api/update`

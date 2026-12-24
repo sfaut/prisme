@@ -23,13 +23,14 @@
 //! The appending of each slice to the store of the rows (`prisme-store`) is
 //! measured apart: both ways need it.
 //!
-//! The rows and the tables are those of `bench/widths` (`docs/PERFORMANCES.md`,
-//! chapter 15): the same generator and seed; rows on 4 levels, "high"
-//! (`pays`, `region`, `categorie`, `produit`) and "low" (`canal` in place of
-//! `produit`); columns by year and month of `d`; 12 measures (`COUNT(*)`,
-//! `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` on integers, decimals, a float,
-//! datetimes and texts), every subtotal and total. These measures are all
-//! decomposable: a state per group holds them, and a new row only adds to it.
+//! The rows and the tables are those of `bench/widths`
+//! (`docs/reference/PERFORMANCES.md`, chapter 15): the same generator and seed;
+//! rows on 4 levels, "high" (`pays`, `region`, `categorie`, `produit`) and
+//! "low" (`canal` in place of `produit`); columns by year and month of `d`; 12
+//! measures (`COUNT(*)`, `COUNT`, `SUM`, `AVG`, `MIN`, `MAX` on integers,
+//! decimals, a float, datetimes and texts), every subtotal and total. These
+//! measures are all decomposable: a state per group holds them, and a new row
+//! only adds to it.
 //!
 //! At the end, the prototype checks itself: the states it kept up to date
 //! slice by slice equal those of one pass on all the rows, and it found as

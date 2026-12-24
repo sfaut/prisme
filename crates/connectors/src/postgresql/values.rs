@@ -1,9 +1,9 @@
 //! Values and types of the columns of PostgreSQL, in the neutral forms of
-//! `crate::columns` (`docs/ROADMAP-POSTGRESQL.md`, decisions 16, 17, 32,
+//! `crate::columns` (`docs/roadmaps/POSTGRESQL.md`, decisions 16, 17, 32,
 //! 37 and 41).
 //!
 //! Every value comes as the text of the server (`Bind` asks every result as
-//! text), written as PostgreSQL writes it (`docs/SQL-COMPARISON.md`,
+//! text), written as PostgreSQL writes it (`docs/reference/SQL-COMPARISON.md`,
 //! section 8, "Text of the values"), but for the families whose text
 //! Prisme writes the same for every engine: `bytea` in hexadecimal (`0x…`,
 //! `columns::hex`), a floating-point number in plain decimal
@@ -27,7 +27,8 @@ use crate::number_text::plain_decimal;
 
 /// Types of a database, with their name, their kind (`typtype`) and their
 /// category (`typcategory`), cast to `text`: a `"char"` joins a text by
-/// `||` no more from 15 (`docs/SQL-COMPARISON.md`, section 8, "Catalog").
+/// `||` no more from 15 (`docs/reference/SQL-COMPARISON.md`, section 8,
+/// "Catalog").
 pub(super) const TYPES_QUERY: &str =
     "SELECT oid, format_type(oid, NULL), typtype::text, typcategory::text FROM pg_type";
 
@@ -187,7 +188,7 @@ fn family(oid: u32, known: &PgType) -> TypeFamily {
         'T' => TypeFamily::Interval,
         'V' => TypeFamily::Bit,
         // `bytea` and the MAC addresses are of the category of the types of
-        // the user (`docs/TYPE-FAMILIES.md`).
+        // the user (`docs/reference/TYPE-FAMILIES.md`).
         'U' if oid == BYTEA => TypeFamily::Binary,
         'U' if oid == MACADDR || oid == MACADDR8 => TypeFamily::Network,
         // `"char"`, of the category of strings until version 14, internal
@@ -284,7 +285,7 @@ pub(super) fn cell(bytes: &[u8], form: CellForm, money_scale: usize) -> Cell {
 }
 
 /// Value of a `money` as PostgreSQL writes it in any locale, in plain
-/// decimal (`docs/ROADMAP-POSTGRESQL.md`, decision 32): its digits, read
+/// decimal (`docs/roadmaps/POSTGRESQL.md`, decision 32): its digits, read
 /// whatever the symbol and the separators, the last `scale` of them after
 /// the point, negative when the text has a `-` or parentheses.
 pub(super) fn money_decimal(text: &str, scale: usize) -> String {

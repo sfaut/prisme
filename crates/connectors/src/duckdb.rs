@@ -1,6 +1,6 @@
 //! Connector of DuckDB, the library embedded in Prisme through its C
-//! interface v2 (`duckdb-neo`, `docs/ROADMAP-DUCKDB.md`, decision 38), with the
-//! feature `duckdb` (decision 4).
+//! interface v2 (`duckdb-neo`, `docs/roadmaps/DUCKDB.md`, decision 38), with
+//! the feature `duckdb` (decision 4).
 //!
 //! A source of DuckDB is a main database and the databases attached to it,
 //! each at a location (`Settings::Files`), as for SQLite. Its engine exists
@@ -152,7 +152,7 @@ pub(crate) fn capabilities() -> Capabilities {
 
 /// Rules of the databases of DuckDB: no limit of attachments, names
 /// compared without their case, the names DuckDB keeps for itself refused
-/// (`docs/ROADMAP-DUCKDB.md`, decision 10). The main database is named after
+/// (`docs/roadmaps/DUCKDB.md`, decision 10). The main database is named after
 /// its file (`databases::main_catalog`), `memory` in memory. Its
 /// statements read Parquet, CSV, JSON and, with the extension `excel`,
 /// Excel files; it attaches its own databases, and those of SQLite
@@ -178,7 +178,7 @@ fn files_rules() -> FilesRules {
 /// Statements that read the file at `path`: DuckDB chooses its reader by
 /// the extension of its name (`SELECT ALL * FROM 'D:\data\ventes.parquet'`),
 /// an Excel file with the extension `excel`, which its instance loads when
-/// it opens (`docs/ROADMAP-DUCKDB.md`, decisions 50 and 52).
+/// it opens (`docs/roadmaps/DUCKDB.md`, decisions 50 and 52).
 ///
 /// # Errors
 ///

@@ -46,7 +46,7 @@ export function saveUrl(url: string): void {
 
 /**
  * Name of a downloaded file: `<label> YYYYMMDD-HHMMSS.<extension>`, in local
- * time (`docs/IDEAS-EXPORTS.md`, section 4). The characters a file name
+ * time (`docs/ideas/EXPORTS.md`, section 4). The characters a file name
  * cannot hold become `_`.
  *
  * @param label Name of what is downloaded (result tab).

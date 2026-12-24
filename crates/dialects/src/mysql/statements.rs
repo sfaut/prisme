@@ -21,7 +21,7 @@
 //!
 //! Prisme refuses a query it cannot parse, as nothing proves what it does:
 //! these statements need their own tree for the write switches (see
-//! `docs/ROADMAP-V1.md`, section 2.4) to tell them apart. They are parsed with the
+//! `docs/roadmaps/V1.md`, section 2.4) to tell them apart. They are parsed with the
 //! primitives of `sqlparser` (names, data types, expressions), on its tokens.
 //!
 //! The header of a routine or an event is parsed to the end: definer, name,
@@ -45,7 +45,8 @@
 //! system versioning of MariaDB, `ADD ... IF NOT EXISTS`) are skipped up to
 //! the next operation: any of them needs the switch of `ALTER TABLE`.
 //!
-//! Workaround: `sqlparser` does not parse these statements (`docs/DEVELOPER.md`, section "Workarounds").
+//! Workaround: `sqlparser` does not parse these statements (`docs/guides/DEVELOPER.md`, section
+//! "Workarounds").
 
 use sqlparser::ast::{ObjectName, Query, TransactionAccessMode, TransactionMode};
 use sqlparser::parser::{Parser, ParserError};
@@ -287,7 +288,7 @@ pub(crate) fn parse_alter_table(
 /// (nothing consumed) if the statement is not one.
 ///
 /// Workaround: `sqlparser` drops the scope of `SET TRANSACTION`
-/// (`docs/DEVELOPER.md`, section "Workarounds").
+/// (`docs/guides/DEVELOPER.md`, section "Workarounds").
 pub(crate) fn parse_set_transaction(
     parser: &mut Parser,
 ) -> Option<Result<MySqlStatement, ParserError>> {
@@ -322,7 +323,7 @@ fn set_transaction(parser: &mut Parser, global: bool) -> Result<MySqlStatement, 
 /// statement is not a `START TRANSACTION`.
 ///
 /// Workaround: `sqlparser` does not parse `WITH CONSISTENT SNAPSHOT`
-/// (`docs/DEVELOPER.md`, section "Workarounds").
+/// (`docs/guides/DEVELOPER.md`, section "Workarounds").
 pub(crate) fn parse_start_transaction(
     parser: &mut Parser,
 ) -> Option<Result<MySqlStatement, ParserError>> {
@@ -357,7 +358,7 @@ fn start_transaction(parser: &mut Parser) -> Result<MySqlStatement, ParserError>
 /// if the statement is neither.
 ///
 /// Workaround: `sqlparser` does not parse `RELEASE`
-/// (`docs/DEVELOPER.md`, section "Workarounds").
+/// (`docs/guides/DEVELOPER.md`, section "Workarounds").
 pub(crate) fn parse_end_transaction(
     parser: &mut Parser,
 ) -> Option<Result<MySqlStatement, ParserError>> {

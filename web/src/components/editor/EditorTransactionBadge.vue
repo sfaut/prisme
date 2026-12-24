@@ -3,7 +3,7 @@
   end of the editor's header, at the height of its buttons, until its
   COMMIT or ROLLBACK (`EditorView.vue`). A transaction where a statement
   failed, which the engine keeps refusing until its ROLLBACK (PostgreSQL,
-  DuckDB), shows in red (`docs/ROADMAP-POSTGRESQL.md`, decision 51).
+  DuckDB), shows in red (`docs/roadmaps/POSTGRESQL.md`, decision 51).
 -->
 <script setup lang="ts">
 import { computed } from 'vue'

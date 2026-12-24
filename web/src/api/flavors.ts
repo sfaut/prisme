@@ -4,11 +4,12 @@
  * Each flavor declares here its name, what the editor reads beyond the
  * lexical rules of its dialect, and the syntax of the CTE that the interface
  * writes for it (also that of the `IN` clause of a selection), if it writes
- * one: only once its literals are measured (`docs/SQL-COMPARISON.md`). The
- * components read this registry and the capabilities of the source, and never
- * test a flavor themselves: a new flavor that forgets an entry is reported by
- * the compiler (`Record<Flavor, …>`). The colors of its badge come from the
- * theme (`ConnectionFlavorBadge.vue`).
+ * one: only once its literals are measured
+ * (`docs/reference/SQL-COMPARISON.md`). The components read this registry and
+ * the capabilities of the source, and never test a flavor themselves: a new
+ * flavor that forgets an entry is reported by the compiler
+ * (`Record<Flavor, …>`). The colors of its badge come from the theme
+ * (`ConnectionFlavorBadge.vue`).
  */
 
 import type { Flavor } from './generated/Flavor'
@@ -220,11 +221,11 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '$',
     },
     valuesTyped: false,
-    // Measured (`docs/SQL-COMPARISON.md`, section 8, "CTE of a result"): the text of each
-    // value cast back to the type of its column gives the same value, and
-    // the same type; `X'…'` being a bit string, bytes are cast from their
-    // text (`'\x616263'::bytea`), and a decimal with an exponent stays a
-    // `numeric`: floats are cast too.
+    // Measured (`docs/reference/SQL-COMPARISON.md`, section 8, "CTE of a
+    // result"): the text of each value cast back to the type of its column
+    // gives the same value, and the same type; `X'…'` being a bit string, bytes
+    // are cast from their text (`'\x616263'::bytea`), and a decimal with an
+    // exponent stays a `numeric`: floats are cast too.
     cte: {
       rowConstructor: false,
       zeroDatesAsStrings: true,
@@ -263,12 +264,12 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '',
     },
     valuesTyped: false,
-    // Measured (`docs/SQL-COMPARISON.md`, section 9, "CTE of a result"): the
-    // text of each value cast back to the type of its column gives the same
-    // value and the same type, but for a map, which refuses it, a variant,
-    // which may change its member, and a tuple or a point, spread over the
-    // columns when it is alone in a row. A bare number beyond 64 bits or
-    // with decimals becomes a `Float64`: those of another engine are cast,
+    // Measured (`docs/reference/SQL-COMPARISON.md`, section 9, "CTE of a
+    // result"): the text of each value cast back to the type of its column
+    // gives the same value and the same type, but for a map, which refuses it,
+    // a variant, which may change its member, and a tuple or a point, spread
+    // over the columns when it is alone in a row. A bare number beyond 64 bits
+    // or with decimals becomes a `Float64`: those of another engine are cast,
     // to types that are not `Nullable`, which would turn a value out of
     // their range into NULL without an error.
     cte: {
@@ -328,11 +329,11 @@ export const FLAVORS: Record<Flavor, FlavorSpec> = {
       specialVar: '$?',
     },
     valuesTyped: false,
-    // Measured (`docs/SQL-COMPARISON.md`, section 7): rows in `VALUES (…)`,
-    // typed temporal literals, a type `JSON`, bytes in `X'…'` only, bits
-    // read back from their digits (section 7, "Through `duckdb-neo`"); the
-    // text of a list, a structure or a map cast back to its type gives the
-    // same value.
+    // Measured (`docs/reference/SQL-COMPARISON.md`, section 7): rows in
+    // `VALUES (…)`, typed temporal literals, a type `JSON`, bytes in `X'…'`
+    // only, bits read back from their digits (section 7, "Through
+    // `duckdb-neo`"); the text of a list, a structure or a map cast back to its
+    // type gives the same value.
     cte: {
       rowConstructor: false,
       zeroDatesAsStrings: false,

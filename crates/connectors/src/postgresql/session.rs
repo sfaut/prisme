@@ -3,7 +3,7 @@
 //! (`ReadyForQuery`), the notices of its last statement, the types and the
 //! relations its results name, and the stop of its statements
 //! (`Canceller`): a cancel request, or the end of its process on the server
-//! (`docs/ROADMAP-POSTGRESQL.md`, decisions 4, 5, 8 and 10).
+//! (`docs/roadmaps/POSTGRESQL.md`, decisions 4, 5, 8 and 10).
 
 use std::sync::Arc;
 

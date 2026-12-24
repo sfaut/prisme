@@ -32,9 +32,9 @@ pub(crate) static DRIVER: SqliteDriver = FilesDriver::new();
 pub(crate) type SqliteDriver = FilesDriver<SqliteFiles>;
 
 /// Lexical settings of every SQLite session: double quotes delimit names,
-/// and the backslash escapes nothing (`docs/SQL-COMPARISON.md`, section 6).
-/// The interface quotes names and writes its literals (CTE, `IN` clause)
-/// accordingly.
+/// and the backslash escapes nothing (`docs/reference/SQL-COMPARISON.md`,
+/// section 6). The interface quotes names and writes its literals (CTE, `IN`
+/// clause) accordingly.
 const DIALECT_OPTIONS: DialectOptions = DialectOptions {
     ansi_quotes: true,
     no_backslash_escapes: true,

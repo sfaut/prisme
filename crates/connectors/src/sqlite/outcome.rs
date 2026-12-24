@@ -1,7 +1,7 @@
 //! What a SQLite statement wrote, read once it ran, and the outcome a
 //! session tells of it. It comes from `changes()`, which keeps the count of
 //! the last write after a statement that writes nothing: it counts only
-//! when `total_changes()` grew (`docs/SQL-COMPARISON.md`, section 6).
+//! when `total_changes()` grew (`docs/reference/SQL-COMPARISON.md`, section 6).
 
 use prisme_dialects::verb::StatementVerb;
 use rusqlite::Connection;

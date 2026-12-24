@@ -33,8 +33,8 @@ import UiButton from '@/components/ui/UiButton.vue'
  * Height of a value, in pixels (`--row-height` of the theme).
  *
  * Fixed size: `estimate-size` of Reka UI's `ListboxVirtualizer` only takes
- * pixels, so this theme length is read once (`docs/DEVELOPER.md`, section
- * "Lengths in pixels").
+ * pixels, so this theme length is read once (`docs/guides/DEVELOPER.md`,
+ * section "Lengths in pixels").
  */
 const ROW_HEIGHT = cssPixels('--row-height', 32)
 

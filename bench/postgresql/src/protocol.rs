@@ -1,4 +1,4 @@
-//! Prototype of the way (c) of `docs/ROADMAP-POSTGRESQL.md`, decision 3: a
+//! Prototype of the way (c) of `docs/roadmaps/POSTGRESQL.md`, decision 3: a
 //! client of Prisme over `postgres-protocol`, that runs each statement
 //! through the extended protocol in one round trip (`Parse`, `Bind` with
 //! every result as text, `Describe` of the portal, `Execute`, `Sync`) and

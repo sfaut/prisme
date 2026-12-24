@@ -5,7 +5,7 @@
 //! (`table_info(t)`), that of any other pragma changes a setting
 //! (`journal_mode(WAL)`). The text alone cannot tell them apart: Prisme keeps
 //! a closed list of the pragmas of the library it ships, each with its role,
-//! and refuses any other (`docs/SQL-COMPARISON.md`, section 6).
+//! and refuses any other (`docs/reference/SQL-COMPARISON.md`, section 6).
 //!
 //! Only the settings of the connection itself can change, as a `SET SESSION`
 //! of MySQL: in the editor and in the queries run when a connection opens.
@@ -139,7 +139,7 @@ pub(crate) fn role(name: &str) -> Option<PragmaRole> {
 
 /// Does the table function of the pragma named `name` (`pragma_optimize`,
 /// in lowercase) write in the file? Only `optimize`, of the pragmas that
-/// write, has a table function (measured, `docs/SQL-COMPARISON.md`,
+/// write, has a table function (measured, `docs/reference/SQL-COMPARISON.md`,
 /// section 6).
 fn function_writes(name: &str) -> bool {
     name.strip_prefix("pragma_")

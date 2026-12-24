@@ -4,7 +4,7 @@
 -- as an account without privileges, which reports a syntax error (1064)
 -- before any refusal of privilege: none raised one on both versions; 26.10.0
 -- refused the old forms that it removed, 8.0.11 the forms of later versions
--- (`docs/SQL-COMPARISON.md`, section 3.23). Prisme parses every one
+-- (`docs/reference/SQL-COMPARISON.md`, section 3.23). Prisme parses every one
 -- (`crates/dialects/src/mysql.rs`) and classifies it
 -- (`crates/dialects/src/mysql/classify.rs`).
 ALTER RESOURCE GROUP g VCPU = 0-1 THREAD_PRIORITY = 5

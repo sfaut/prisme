@@ -1,6 +1,6 @@
 //! Statements of a PostgreSQL session, read row by row (`execute`, then
 //! `ResultStream`), never loading the whole result in memory
-//! (`docs/ROADMAP-POSTGRESQL.md`, decision 6).
+//! (`docs/roadmaps/POSTGRESQL.md`, decision 6).
 //!
 //! A statement goes in one round trip (`Wire::send`); its columns come
 //! first (`RowDescription`), then its rows, its tag (`CommandComplete`) and

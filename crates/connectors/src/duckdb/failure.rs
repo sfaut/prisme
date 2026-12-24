@@ -1,14 +1,14 @@
 //! Errors of DuckDB in the neutral forms of `crate::failure`
-//! (`docs/ROADMAP-DUCKDB.md`, decisions 21 and 37).
+//! (`docs/roadmaps/DUCKDB.md`, decisions 21 and 37).
 //!
 //! An error of the library carries a code of the C interface v2
 //! (`DuckDBError`, `DatabaseCatalog`), which types it, and a message that
 //! starts with the name DuckDB gives its type (`Catalog Error: ...`,
-//! `docs/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`"): an answer of
-//! the engine (`FailureCause::Engine`), its code from the C interface, its
-//! name from the message, which the interface shows ("DuckDB a répondu
-//! (Catalog Error)"). An error of the C interface itself (`Api`, a handle
-//! misused) is the driver's.
+//! `docs/reference/SQL-COMPARISON.md`, section 7, "Through `duckdb-neo`"): an
+//! answer of the engine (`FailureCause::Engine`), its code from the C
+//! interface, its name from the message, which the interface shows ("DuckDB a
+//! répondu (Catalog Error)"). An error of the C interface itself (`Api`, a
+//! handle misused) is the driver's.
 
 use duckdb_neo::Error;
 use duckdb_neo::error::DuckDBError;

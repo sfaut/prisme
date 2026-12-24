@@ -1,7 +1,7 @@
 /**
  * Update of Prisme: the version published after the executable, its download
  * and installation, the return to the previous version, the history of the
- * versions and the settings of the user (`docs/ROADMAP-UPDATE.md`).
+ * versions and the settings of the user (`docs/roadmaps/UPDATE.md`).
  *
  * The reads of the state are not counted in the synchronisation state of the
  * top bar (`sync: false`): the page asks for them every few seconds, and they

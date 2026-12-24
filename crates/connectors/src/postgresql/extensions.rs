@@ -1,4 +1,4 @@
-//! Extensions of a PostgreSQL server (`docs/ROADMAP-POSTGRESQL.md`,
+//! Extensions of a PostgreSQL server (`docs/roadmaps/POSTGRESQL.md`,
 //! decision 25), in the neutral form of `api::ExtensionInfo`: those
 //! created in the database of the session are loaded (`pg_extension`),
 //! those whose files the server has are installed

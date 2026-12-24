@@ -1,5 +1,5 @@
 //! Registry of the DuckDB instances: one per key and mode, shared by the
-//! connections opened under that key (`docs/ROADMAP-DUCKDB.md`, decision 8).
+//! connections opened under that key (`docs/roadmaps/DUCKDB.md`, decision 8).
 //! The key of an instance whose main database is a file is that file, as
 //! one instance of the process holds a file; that of a database in memory
 //! is the key of its source, shared by its editors
@@ -8,8 +8,8 @@
 //! An instance of DuckDB holds its databases, those in memory included, its
 //! limit of memory and its threads; its connections see its databases and
 //! their writes. Two instances of one process cannot open the same file for
-//! writing (`docs/SQL-COMPARISON.md`, section 7): the connections that share
-//! a key share an instance instead, the key given by the server
+//! writing (`docs/reference/SQL-COMPARISON.md`, section 7): the connections
+//! that share a key share an instance instead, the key given by the server
 //! (`OpenOptions::source_key`, else `OpenOptions::session_key`, else one of
 //! the connection alone). The mode
 //! is part of the key, as a read-only instance (`access_mode = READ_ONLY`)

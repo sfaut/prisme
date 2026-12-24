@@ -1,5 +1,5 @@
 //! Connection URLs pasted into the connection form
-//! (`docs/ROADMAP-POSTGRESQL.md`, decision 12): the server reads them with
+//! (`docs/roadmaps/POSTGRESQL.md`, decision 12): the server reads them with
 //! the rules of each engine (`prisme_connectors::connection_url`), and gives
 //! back the fields of the form.
 //!

@@ -106,7 +106,7 @@ export function compareCatalogs(reference: FlatCatalog, language: FlatCatalog): 
  * `$t('area.key')`, `te(...)` and in the attribute `keypath` of `<i18n-t>`.
  *
  * A key is always a literal text, so that a search in the code finds where each message is used
- * (`docs/ROADMAP-I18N.md`, decision 13): a call whose first argument is anything else is counted
+ * (`docs/roadmaps/I18N.md`, decision 13): a call whose first argument is anything else is counted
  * in `dynamic`, and the tests refuse it.
  *
  * @param source Text of a `.vue` or `.ts` file.

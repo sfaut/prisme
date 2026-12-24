@@ -708,14 +708,14 @@ The interface is available in five languages: French, English, Spanish, German a
 Help is welcome:
 
 - **Correct a text**: a wording that reads badly, a term that is not the one your field uses, a typo. A correction is a pull request on the file of your language.
-- **Add a language** (guide: [`docs/TRANSLATING.md`](docs/TRANSLATING.md)): a new language is a folder of text files, copied from English and translated. It appears in the preferences once merged, and the texts it lacks show in English meanwhile.
+- **Add a language** (guide: [`docs/guides/TRANSLATING.md`](docs/guides/TRANSLATING.md)): a new language is a folder of text files, copied from English and translated. It appears in the preferences once merged, and the texts it lacks show in English meanwhile.
 - **Keep one voice**: a text names an action by an infinitive or a noun and addresses the reader only when it must; the same term names the same thing everywhere.
 
 The values of the result grids are never translated: they stay as the database holds them.
 
 ## Developers
 
-Building from source, tests, internal API, continuous integration and releases: see [docs/DEVELOPER.md](docs/DEVELOPER.md).
+Building from source, tests, internal API, continuous integration and releases: see [guides/DEVELOPER.md](docs/guides/DEVELOPER.md).
 
 ## License
 

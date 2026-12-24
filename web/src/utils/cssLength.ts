@@ -9,7 +9,7 @@
  * once: the theme stays the only source of these lengths. These variables are registered as lengths (`@property` in
  * `main.css`), so that the browser gives them in pixels. The list of these
  * APIs, to drop a reading once one accepts relative lengths, is in
- * `docs/DEVELOPER.md`, section "Lengths in pixels".
+ * `docs/guides/DEVELOPER.md`, section "Lengths in pixels".
  */
 
 /**

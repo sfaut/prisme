@@ -4,7 +4,7 @@
 //!
 //! The options differ between the two engines, as their grammars give them
 //! and as measured on their development servers (MySQL 8.0.11, 9.7.4,
-//! 26.10.0; MariaDB 10.6.3, 12.3.3, 13.0.2; `docs/SQL-COMPARISON.md`,
+//! 26.10.0; MariaDB 10.6.3, 12.3.3, 13.0.2; `docs/reference/SQL-COMPARISON.md`,
 //! section 3.17):
 //!
 //! - MySQL knows a closed list: any other name is a syntax error.
@@ -23,8 +23,8 @@
 //! <https://mariadb.com/kb/en/create-table/#table-options>,
 //! <https://mariadb.com/kb/en/alter-table/>.
 //!
-//! Workaround: `sqlparser` does not parse these options (`docs/DEVELOPER.md`,
-//! section "Workarounds").
+//! Workaround: `sqlparser` does not parse these options
+//! (`docs/guides/DEVELOPER.md`, section "Workarounds").
 
 use sqlparser::parser::{Parser, ParserError};
 use sqlparser::tokenizer::Token;

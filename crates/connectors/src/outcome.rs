@@ -6,7 +6,7 @@
 //! each connector fills it from what its engine reports, and leaves a field
 //! empty rather than guess it. The interface draws only the fields present,
 //! without knowing the engine. The meaning of each counter, per engine, is
-//! recorded in `docs/SQL-COMPARISON.md`.
+//! recorded in `docs/reference/SQL-COMPARISON.md`.
 //!
 //! The warnings of a statement (`notices`) come with it when its engine
 //! sends them along; when the engine only counts them (`warnings`), the
@@ -23,8 +23,8 @@ use ts_rs::TS;
 #[serde(default)]
 pub struct StatementOutcome {
     /// Number of rows affected, as the engine counts them (its meaning
-    /// differs between engines: see `docs/SQL-COMPARISON.md`); absent when
-    /// the engine does not report it.
+    /// differs between engines: see `docs/reference/SQL-COMPARISON.md`); absent
+    /// when the engine does not report it.
     pub affected: Option<u64>,
     /// Rows counted by what happened to them, each count absent when the
     /// engine does not tell it.

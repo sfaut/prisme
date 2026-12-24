@@ -1,6 +1,6 @@
 # Measures of ClickHouse through the crates its connector will use (see
 # src/main.rs): the behaviours of the servers that the ClickHouse connector
-# will rely on (docs/ROADMAP-CLICKHOUSE.md, step 0). Workspace of its own,
+# will rely on (docs/roadmaps/CLICKHOUSE.md, step 0). Workspace of its own,
 # outside the one of Prisme, plus sqlparser at the version of Prisme, to
 # measure its ClickHouse dialect.
 

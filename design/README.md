@@ -10,7 +10,7 @@ Material for Claude Design, which draws proposals of interface from a brief:
   the DevTools protocol (`devtools.mjs`).
 
 The test databases are those of the latest MariaDB and MySQL LTS among the development servers
-(`compose.yaml`, see `docs/DEVELOPER.md`, section "Development servers"), loaded by
+(`compose.yaml`, see `docs/guides/DEVELOPER.md`, section "Development servers"), loaded by
 `servers/mariadb.sql` and `servers/mysql.sql`.
 
 ## Retaking the screenshots

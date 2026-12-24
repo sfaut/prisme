@@ -1,7 +1,7 @@
 //! Values of SQLite as Prisme shows them, and the columns of a result. A
 //! value becomes the text Prisme shows: an integer in decimal, a real with
 //! the fewest digits that read back the same value, in plain decimal
-//! (`docs/ROADMAP-SQLITE.md`, decision 14), a text as it is, a blob in
+//! (`docs/roadmaps/SQLITE.md`, decision 14), a text as it is, a blob in
 //! hexadecimal (`0x...`), as MySQL shows its binary data. A column is typed
 //! by its declared type, else by the class of its first value.
 
@@ -85,7 +85,7 @@ pub(super) fn columns(described: Vec<Described>, classes: Option<&[Type]>) -> Ve
 /// Family of a declared type: that of its name when it names a type of
 /// another engine (`BOOLEAN`, `UUID`, `JSON`, `JSONB`, `ENUM`, `INTERVAL`,
 /// `DATE`, `DATETIME`, `TIMESTAMP`, `TIME`, `BIT`, the geometries), as the
-/// user declared it (`docs/TYPE-FAMILIES.md`); else by the
+/// user declared it (`docs/reference/TYPE-FAMILIES.md`); else by the
 /// rules of the affinity of SQLite (section 3.1 of its documentation of the
 /// types): `INT` gives an integer; `CHAR`, `CLOB` or `TEXT` a text; `BLOB`
 /// binary data; `REAL`, `FLOA` or `DOUB` a floating-point number; anything

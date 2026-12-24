@@ -1,14 +1,14 @@
 //! Settings of the user: the default row limit, added to the queries that do
-//! not write one (see `docs/ROADMAP-V1.md`, section 2.3), the read-only mode of the
-//! query sessions and the writes they allow (`docs/ROADMAP-V1.md`, section 2.4), the
+//! not write one (see `docs/roadmaps/V1.md`, section 2.3), the read-only mode of the
+//! query sessions and the writes they allow (`docs/roadmaps/V1.md`, section 2.4), the
 //! retention of the console's history and debug log, the retention of the
 //! closed editors, the indentation of the SQL editor, the delay before the
 //! save of the text of an SQL editor, the largest text of an SQL editor that
 //! is saved, the longest text of a `GROUP_CONCAT` of the Pivoteur,
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows, and the time zone of the sessions with the text of
-//! a timestamp with time zone (`docs/ROADMAP-DUCKDB.md`, decision 41), and the
-//! language of the interface (`docs/ROADMAP-I18N.md`, decision 3).
+//! a timestamp with time zone (`docs/roadmaps/DUCKDB.md`, decision 41), and the
+//! language of the interface (`docs/roadmaps/I18N.md`, decision 3).
 //!
 //! The settings are stored in the `users` table (see `migrations/0003_users_row_limit.sql`,
 //! `migrations/0011_users_read_only_session.sql`,
@@ -715,7 +715,7 @@ mod tests {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "a@example.com").unwrap();
         let saved = load(&db, user_id).unwrap();
-        // The defaults of decision 15 (docs/ROADMAP-SQLITE.md).
+        // The defaults of decision 15 (docs/roadmaps/SQLITE.md).
         assert_eq!(
             (
                 saved.remote_connect_timeout_seconds,

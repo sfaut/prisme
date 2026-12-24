@@ -2,7 +2,7 @@
 //! opens on a server (`ServerEngine`, under the driver of the family,
 //! `server::ServerDriver`): the connection, within
 //! `server::CONNECT_TIMEOUT`, on the database of its namespace
-//! (`docs/ROADMAP-POSTGRESQL.md`, decision 8), then its initialisation
+//! (`docs/roadmaps/POSTGRESQL.md`, decision 8), then its initialisation
 //! statements, the schema of its namespace, its time zone and its
 //! read-only mode, then the identity of the server and the types of the
 //! database (`values::TYPES_QUERY`).
@@ -100,11 +100,11 @@ impl ServerEngine for PostgresqlServer {
 
 /// Statement that puts a connection in read-only mode: its transactions
 /// then refuse the writes, temporary tables and `nextval()` included
-/// (`docs/ROADMAP-POSTGRESQL.md`, decisions 23 and 33).
+/// (`docs/roadmaps/POSTGRESQL.md`, decisions 23 and 33).
 const READ_ONLY_STATEMENT: &str = "SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY";
 
 /// Query of the digits of the currency of the session, after its point
-/// (`docs/ROADMAP-POSTGRESQL.md`, decision 32).
+/// (`docs/roadmaps/POSTGRESQL.md`, decision 32).
 const MONEY_SCALE_QUERY: &str = "SELECT scale(1::money::numeric)";
 
 /// Schema a namespace of a settings without one opens on: the first of the
@@ -162,7 +162,7 @@ pub(super) fn capabilities() -> Capabilities {
 }
 
 /// Kinds of objects of PostgreSQL, by level, in the order of the interface
-/// (`docs/ROADMAP-POSTGRESQL.md`, decision 18): the server, a database, a
+/// (`docs/roadmaps/POSTGRESQL.md`, decision 18): the server, a database, a
 /// schema.
 const OBJECT_KINDS: [ObjectKind; 33] = [
     ObjectKind::Database,
@@ -201,7 +201,7 @@ const OBJECT_KINDS: [ObjectKind; 33] = [
 ];
 
 /// Statements of the options of a session, run after the initialisation
-/// statements of its target: its time zone (`docs/ROADMAP-DUCKDB.md`,
+/// statements of its target: its time zone (`docs/roadmaps/DUCKDB.md`,
 /// decision 41, through `SET TimeZone`), UTC when its timestamps with a
 /// time zone are written in UTC; none, that of the server.
 fn session_statements(options: &OpenOptions) -> Vec<String> {
@@ -232,7 +232,7 @@ fn connection_statements(target: &ServerTarget, session: &[String]) -> Vec<Strin
 }
 
 /// Statement that makes `schema` the current one, `public` after it
-/// (`docs/ROADMAP-POSTGRESQL.md`, decision 10).
+/// (`docs/roadmaps/POSTGRESQL.md`, decision 10).
 pub(super) fn search_path(schema: &str) -> String {
     if schema == DEFAULT_SCHEMA {
         format!("SET search_path TO {}", quoted_name(schema))

@@ -1,7 +1,7 @@
 -- Statements of PostgreSQL that Prisme reads, one per line: the corpus of
--- `bench/postgresql corpus` (docs/SQL-COMPARISON.md, section 8), without
--- the command of psql. Each is accepted by the servers of PostgreSQL 12 to
--- 19, or by those from a version, and parsed by the dialect of Prisme
+-- `bench/postgresql corpus` (docs/reference/SQL-COMPARISON.md, section 8),
+-- without the command of psql. Each is accepted by the servers of PostgreSQL 12
+-- to 19, or by those from a version, and parsed by the dialect of Prisme
 -- (crates/dialects/src/postgresql.rs).
 SELECT DISTINCT ON (a) a, b FROM t ORDER BY a, b
 SELECT * FROM t LIMIT ALL

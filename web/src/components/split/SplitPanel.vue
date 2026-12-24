@@ -84,7 +84,7 @@ const shown = ref<number | null>(null)
 /**
  * Size of the panel along the group. Without a smallest size (`0`) unless
  * the open panel holds it (`holdMinSize`): its content never keeps it from
- * shrinking (`docs/DEVELOPER.md`, section "Splitters").
+ * shrinking (`docs/guides/DEVELOPER.md`, section "Splitters").
  */
 const style = computed(() => {
   const property = group.direction() === 'vertical' ? 'minBlockSize' : 'minInlineSize'

@@ -1,11 +1,12 @@
 //! What a statement of ClickHouse did, in the neutral form of
 //! `crate::outcome`, from the header `X-ClickHouse-Summary` of its answer
-//! (`docs/SQL-COMPARISON.md`, section 9, "Outcome of a write, mutations").
+//! (`docs/reference/SQL-COMPARISON.md`, section 9, "Outcome of a write,
+//! mutations").
 //!
 //! The header leaves with the first bytes of the answer. A statement without
 //! rows has then ended: its count of the rows written is whole. What a
 //! statement read is told nowhere, as the header often gives a part of it
-//! alone (`docs/ROADMAP-CLICKHOUSE.md`, decision 30).
+//! alone (`docs/roadmaps/CLICKHOUSE.md`, decision 30).
 
 use prisme_dialects::verb::StatementVerb;
 use reqwest::Response;
