@@ -32,7 +32,11 @@ Small writes cost about the same as with SQLite (`docs/reference/PERFORMANCES.md
 | No foreign key, trigger `AFTER DELETE ON p FOR EACH ROW DELETE FROM k WHERE p = OLD.id` | the children are deleted |
 | The same trigger with the foreign key kept | refused |
 
-The way found is therefore **triggers in place of the foreign keys** (proposal). The cascade is kept; the refusal of a child without its parent is lost, and is to be checked by the code or by another trigger (not measured). A cascade over several levels (editor, result tabs, chunks) is not measured either.
+SQLite runs both `ON DELETE CASCADE`, over several levels, and `ON UPDATE CASCADE` (measured on 2026-12-25 with SQLite 3.53.4, `foreign_keys` on); the schema of Prisme uses no `ON UPDATE`.
+
+No support is announced: the [roadmap of DuckDB](https://duckdb.org/roadmap) (November 2026, read on 2026-12-25) plans `ALTER TABLE` to add a foreign key, without a word on the cascades, and the [request](https://github.com/duckdb/duckdb/discussions/10851) for `ON DELETE CASCADE` (15 votes) has no answer of the maintainers among its comments.
+
+A way around is triggers in place of the foreign keys, which does not convince (section 5, question 1). The cascade is kept; the refusal of a child without its parent is lost, and is to be checked by the code or by another trigger (not measured). A cascade over several levels (editor, result tabs, chunks) is not measured either.
 
 Partial indexes do not exist; the schema uses none.
 
@@ -48,6 +52,7 @@ The internal database holds the encrypted credentials and the data of every user
 
 ## 5. Open questions
 
-1. Resistance to a crash or a power cut in the middle of a write: to measure before any move.
-2. Memory and size of the file after many small writes and deletions.
-3. Cascade of the triggers over several levels, and refusal of an orphan by a trigger.
+1. When to move, without cascades: stay on SQLite for everything but the results until DuckDB has them (proposal: SQLite stays in Prisme as a source anyway), go through triggers, or delete the children in the code?
+2. Resistance to a crash or a power cut in the middle of a write: to measure before any move.
+3. Memory and size of the file after many small writes and deletions.
+4. Cascade of the triggers over several levels, and refusal of an orphan by a trigger.
