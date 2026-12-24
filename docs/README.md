@@ -40,6 +40,7 @@ What is not decided, or not started.
 
 - [ideas/QUESTIONS.md](ideas/QUESTIONS.md): ideas kept, dropped or postponed, and questions still open.
 - [ideas/FEDERATED.md](ideas/FEDERATED.md): vision after the v1: a single query over several sources (logical plan, optimizer, languages, NULL, CSV, workspace).
+- [ideas/NOTEBOOK.md](ideas/NOTEBOOK.md): a notebook over several databases, whose cells build on one another, with texts, charts and a PDF report.
 - [ideas/PARSER.md](ideas/PARSER.md): a SQL parser of Prisme's own in place of `sqlparser`, its trees, and the plan of a query over several sources.
 - [ideas/EXPORTS.md](ideas/EXPORTS.md): copying and exporting results.
 - [ideas/PARQUET.md](ideas/PARQUET.md): exporting results as Parquet, and one path for every export format.
