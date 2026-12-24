@@ -195,14 +195,14 @@ const barWidth = computed(() => `${Math.round(update.progress * 100)}%`)
         <span class="text-sm text-fg-secondary">{{ formatPercent(update.progress) }}</span>
       </div>
 
-      <div class="flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <ui-button
           v-if="!working"
           :label="$t('update.popover.ignore')"
           variant="ghost"
           @click="update.ignore()"
         />
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <ui-button
             v-if="!working"
             :label="$t('update.popover.later')"
