@@ -1,6 +1,6 @@
 # DuckDB as the internal database
 
-This document gathers the ideas for replacing SQLite by DuckDB in the internal database of Prisme (users, connections, editors, settings, results), so that a single engine stores everything, and the questions still open. Nothing is implemented. The aim is set: everything moves to DuckDB in the end **[decided]**, after the results of the notebooks, then those of the editors (`docs/ideas/NOTEBOOK.md`, section 8).
+This document gathers the ideas for replacing SQLite by DuckDB in the internal database of Prisme (users, connections, editors, settings, results), so that a single engine stores everything, and the questions still open. Nothing is implemented. The aim is set: everything moves to DuckDB in the end **[decided]**, after the results of the notebooks, then those of the editors (`docs/ideas/NOTEBOOK.md`, section 9).
 
 Measures of 2026-12-24 and 2026-12-25, `@duckdb/node-api` 2.0.1-r.1 (DuckDB 2.0.1), Windows 11.
 
