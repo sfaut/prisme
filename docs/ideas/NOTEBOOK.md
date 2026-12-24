@@ -18,7 +18,7 @@ This document gathers the ideas for a notebook (**Carnet** in the French interfa
 | HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme (proposal) | **[decided]** |
 | Chart | draws a named result | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
-| Parameter | a value (date, country) that the queries read, so that the same notebook runs again on another period | proposal |
+| Parameter | a value (date, country) that the queries read by `$name`, so that the same notebook runs again on another period | proposal |
 
 A text cell is written in one language, Markdown or HTML, never both **[decided]**.
 
@@ -48,13 +48,24 @@ The rows of a database are thus never sent to another one. The cells of one conn
 
 ### Several queries in a cell
 
-A cell may need several queries for one result: `CREATE TABLE`, `INSERT`, then `SELECT`, in a locked cell that holds a dictionary. Its name stands for one result, so two `SELECT` in a cell would mislead: which one do the other cells read? Proposal: any number of queries, of which one at most returns rows; a second one is refused before the run, with an action that splits the cell in two.
+A cell may need several queries for one result: `CREATE TABLE`, `INSERT`, then `SELECT`, in a locked cell that holds a dictionary. Its name stands for one result, so two `SELECT` in a cell would mislead: which one do the other cells read? A cell therefore holds any number of queries, of which one at most returns rows; a second one is refused before the run, by a message that says so **[decided]**. No action splits the cell: the user does it.
 
 ### Parameters
 
-A query reads a parameter by `:name` **[decided]**, provided that every dialect allows it. SQLite reads `:name` itself ([documentation](https://www.sqlite.org/lang_expr.html#parameters)); DuckDB does not, and names its parameters `$name`: Prisme translates.
+A query reads a parameter by `$name` **[decided]**, the form of DuckDB, the local engine. Reasons:
 
-The colon already has other uses. Measured on 2026-12-25 with DuckDB 2.0.1, all of them valid: `[10, 20, 30][1:n]` (slice), `{'a':n}` (structure), `total:n` (alias), `'5'::INTEGER` (cast). In each one, the colon follows a value, a name or another colon. Proposal: `:name` is a parameter only when a parameter of the notebook has this name, outside the strings and the comments, and when no value, name or colon stands right before it. A slice without a start (`[:n]`) stays ambiguous. To measure on the other engines.
+- DuckDB and SQLite read it themselves (measured on 2026-12-25 with DuckDB 2.0.1 and SQLite 3.53.4; [documentation of SQLite](https://www.sqlite.org/lang_expr.html#parameters)).
+- It stands beside the other uses of the colon in DuckDB without ambiguity: `[10, 20, 30][1:$n]`, `[10, 20, 30][:$n]`, `{'a':$n}` (measured). `:name`, considered first, is an error in DuckDB, and `[:n]` would read as a slice or as a parameter.
+
+The dollar has other uses, told apart as follows (proposal):
+
+| Use | Engines | Rule |
+|---|---|---|
+| Inside a name (`a$n`) | [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html), [MariaDB](https://mariadb.com/docs/server/reference/sql-structure/sql-language-structure/identifier-names), [ClickHouse](https://clickhouse.com/docs/sql-reference/syntax), DuckDB (measured) | no parameter right after a character of a name |
+| Quoted text (`$n$text$n$`) | PostgreSQL and ClickHouse (same pages), DuckDB (measured) | no parameter when a second dollar closes the tag |
+| Start of a name (`$n`) | to measure on MySQL and MariaDB | a parameter only when one of the notebook has this name |
+
+A `$name` in a string or a comment is text. On the engines that do not read `$name`, Prisme writes the parameter in their own form, as a value, never pasted into the text of the query (proposal).
 
 ## 4. Local engine
 
@@ -89,7 +100,7 @@ The cost of `VARIANT` against native types is not measured.
 ### Saved results
 
 - The results are saved with the notebook, which opens again without running anything **[decided]**.
-- No result is deleted automatically; the size of a notebook is shown, and an action empties its results while its queries stay **[decided]**. A button at the top of the notebook empties them all, another one on a cell empties its own, for a very large result or after an error (proposal). An emptied cell reads as never run for those that depend on it (proposal).
+- No result is deleted automatically; the size of a notebook is shown, and an action empties its results while its queries stay **[decided]**. A run that fails keeps the last successful result, shown with its date and the error (proposal). A button at the top of the notebook empties them all, another one on a cell empties its own, for a very large result or after an error (proposal). An emptied cell reads as never run for those that depend on it (proposal).
 - Each cell carries its dates and its dependencies **[decided]** (section 6).
 - The PDF report prints these dates (proposal).
 
@@ -124,6 +135,7 @@ The cost of `VARIANT` against native types is not measured.
 | Progress | progress of the engines, counters of the exports | the same display for a result without a limit |
 | Results | grid, Pivoteur, data explorer, exports | results larger than the page can hold, if they take the same store |
 | Charts | | a chart of a result tab, beside the Pivoteur |
+| Parameters | | the same `$name` in the queries of an editor (proposal) |
 | Saving | library, folders, badges | |
 
 ## 9. Store of the results
