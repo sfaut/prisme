@@ -76,7 +76,9 @@ function start(bin, args, stdio) {
 }
 
 /**
- * Waits until an address answers.
+ * Waits until an address answers. A program that ended without an error may
+ * have handed over to another process, as Chrome does on Windows: the wait
+ * goes on.
  *
  * @param {string} url Address polled.
  * @param {import('node:child_process').ChildProcess} program Program that should answer.
@@ -85,7 +87,7 @@ function start(bin, args, stdio) {
 async function answering(url, program, timeout = 20000) {
   const end = Date.now() + timeout
   while (Date.now() < end) {
-    if (program.exitCode !== null) {
+    if (program.exitCode !== null && program.exitCode !== 0) {
       throw new Error(`${program.spawnfile} stopped, code ${program.exitCode}`)
     }
     try {

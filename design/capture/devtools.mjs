@@ -42,7 +42,8 @@ async function session(url) {
 }
 
 /**
- * Closes the whole browser.
+ * Closes the whole browser, and waits until it no longer answers: the
+ * process started may not be the one that holds the browser.
  *
  * @param {number} port Remote debugging port of the browser.
  */
@@ -55,6 +56,15 @@ export async function closeBrowser(port) {
     // The browser may close before it answers.
   })
   browser.close()
+  const end = Date.now() + 10000
+  while (Date.now() < end) {
+    try {
+      await fetch(`http://127.0.0.1:${port}/json/version`)
+    } catch {
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
 }
 
 /**
