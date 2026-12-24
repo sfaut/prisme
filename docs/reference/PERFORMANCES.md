@@ -2433,3 +2433,30 @@ time on 25.3.14.14 and on 26.12.4.14:
 refuses the setting, and the decoders would be two more crates. To
 reconsider for large exports from a distant server: the measure, on one
 machine, says nothing of a slow network.
+
+## 23. Small writes: DuckDB against SQLite
+
+Measure made on 2026-12-25 for `docs/ideas/INTERNAL-DATABASE.md`: does DuckDB
+hold the small and frequent writes of the internal database?
+
+### 23.1 Method
+
+One row updated by its primary key with a text of about 720 characters, as an
+editor saves its text, each update committed on its own, in a file on the
+same disk. DuckDB 2.0.1 through `@duckdb/node-api` 2.0.1-r.1, SQLite through
+`node:sqlite` of Node.js 26.7.0 in WAL mode, with their default settings.
+Three rounds of 300 updates, one engine then the other in turn.
+
+### 23.2 Numbers
+
+| Round | DuckDB, median | DuckDB, 95th percentile | SQLite, median | SQLite, 95th percentile |
+|---|---|---|---|---|
+| 1 | 2.47 ms | 2.95 ms | 1.89 ms | 2.07 ms |
+| 2 | 2.47 ms | 2.95 ms | 1.91 ms | 2.22 ms |
+| 3 | 2.44 ms | 3.09 ms | 1.81 ms | 2.40 ms |
+
+### 23.3 Decision
+
+The speed of small writes does not stand against DuckDB as the internal
+database: about 0.6 ms more per write, invisible in use. The times come from
+the drivers of Node.js, to measure again through `duckdb-neo` and `rusqlite`.

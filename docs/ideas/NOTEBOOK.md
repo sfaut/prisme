@@ -97,11 +97,10 @@ The cost of `VARIANT` against native types is not measured.
 ## 8. Store of the results
 
 - The results of the notebooks go into DuckDB first, behind an interface of storage common to the notebooks and the editors; the editors follow once it has proved itself **[decided]**. Until then, their rows stay in chunks of JSON (`result_chunks`).
-- DuckDB is also meant to replace the SQLite of the internal database. The extent is open (section 9, question 1).
+- DuckDB then replaces the SQLite of the whole internal database **[decided]** (`docs/ideas/INTERNAL-DATABASE.md`).
 
 ## 9. Open questions
 
-1. **Extent of DuckDB inside Prisme**: the results alone, or the whole internal database (users, connections, editors, settings)? The second makes DuckDB compulsory, where the feature `duckdb` can be left out today, and moves small and frequent writes, which SQLite is made for, to an engine made for analysis.
-2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Retention**: how long are the results of a notebook kept, and within which size on disk?
-4. **Parameters**: how does a query read one, in each dialect?
+1. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
+2. **Retention**: how long are the results of a notebook kept, and within which size on disk?
+3. **Parameters**: how does a query read one, in each dialect?
