@@ -14,10 +14,13 @@ This document gathers the ideas for a notebook (**Carnet** in the French interfa
 | Kind | Role | State |
 |---|---|---|
 | SQL | gives a result, which carries a name | **[decided]** |
-| Text | Markdown; HTML asked too (section 8) | **[decided]** |
+| Markdown | quick texts, of a simple layout; the HTML it holds is shown as text (proposal) | **[decided]** |
+| HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme (proposal) | **[decided]** |
 | Chart | draws a named result | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
 | Parameter | a value (date, country) that the queries read, so that the same notebook runs again on another period | proposal |
+
+A text cell is written in one language, Markdown or HTML, never both **[decided]**.
 
 A chart only draws: its computations are written in SQL or made by the Pivoteur (proposal).
 
@@ -65,6 +68,15 @@ The cost of `VARIANT` against native types is not measured.
 - A query can be stopped **[decided]**, as in the editors. A result stopped stays shown, marked as incomplete, and the other cells cannot read it (proposal).
 - While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
 - Running a cell runs that cell alone and marks the cells that depend on it as out of date; **Tout exécuter** follows the order of the dependencies (proposal).
+- **Tout exécuter** asks for a confirmation when a cell writes in the database of a connection, and names these cells; the writes in the DuckDB of the notebook run without asking **[decided]**. The switches of the writes apply as in the editors.
+- **Tout exécuter** starts from an empty DuckDB of the notebook (proposal): an `INSERT` in a table of the notebook, run again, does not double its rows.
+- A statement of a Carnet cell that writes a file (`COPY ... TO`) or attaches another database reaches outside the notebook: it counts as an external write (proposal).
+
+### Saved results
+
+- The results are saved with the notebook, which opens again without running anything **[decided]**.
+- Each cell shows the date of its data **[decided]**. A result already carries the instant of its run (`executed_at`). A Carnet cell run today on a result of last week shows data of last week: its date is that of the oldest result it reads, directly or not (proposal).
+- The PDF report prints these dates (proposal).
 
 ## 6. Report
 
@@ -82,10 +94,14 @@ The cost of `VARIANT` against native types is not measured.
 | Charts | | a chart of a result tab, beside the Pivoteur |
 | Saving | library, folders, badges | |
 
-## 8. Open questions
+## 8. Store of the results
 
-1. **Store of the results**: the editors save their rows as chunks of JSON (`result_chunks`), and the notebook needs them in DuckDB. `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans a third form, in the page. How many stores in the end, and which one serves the grid?
-2. **HTML in the text cells**: a script would reach the API of Prisme from its page. Markdown alone, or HTML cleaned of its scripts?
-3. **Writes**: does **Tout exécuter** run the cells that write, and does it ask first?
-4. **Saved results**: are the results kept with the notebook when it closes, and for how long?
-5. **Parameters**: how does a query read one, in each dialect?
+- The results of the notebooks go into DuckDB first, behind an interface of storage common to the notebooks and the editors; the editors follow once it has proved itself **[decided]**. Until then, their rows stay in chunks of JSON (`result_chunks`).
+- DuckDB is also meant to replace the SQLite of the internal database. The extent is open (section 9, question 1).
+
+## 9. Open questions
+
+1. **Extent of DuckDB inside Prisme**: the results alone, or the whole internal database (users, connections, editors, settings)? The second makes DuckDB compulsory, where the feature `duckdb` can be left out today, and moves small and frequent writes, which SQLite is made for, to an engine made for analysis.
+2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
+3. **Retention**: how long are the results of a notebook kept, and within which size on disk?
+4. **Parameters**: how does a query read one, in each dialect?
