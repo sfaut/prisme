@@ -45,6 +45,7 @@ What is not decided, or not started.
 - [ideas/PARSER.md](ideas/PARSER.md): a SQL parser of Prisme's own in place of `sqlparser`, its trees, and the plan of a query over several sources.
 - [ideas/EXPORTS.md](ideas/EXPORTS.md): copying and exporting results.
 - [ideas/PARQUET.md](ideas/PARQUET.md): exporting results as Parquet, and one path for every export format.
+- [ideas/CHARTS.md](ideas/CHARTS.md): drawing a result as a chart: kinds, computations, large results, libraries.
 - [ideas/EXPLAIN.md](ideas/EXPLAIN.md): showing the plan of a query, the same for every engine.
 - [ideas/VIZ.md](ideas/VIZ.md): drawing a database and its relations as a graph.
 - [ideas/SUMMARY.md](ideas/SUMMARY.md): a summary of a table, the same on every engine.

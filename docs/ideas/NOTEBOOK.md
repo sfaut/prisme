@@ -16,7 +16,7 @@ This document gathers the ideas for a notebook (**Carnet** in the French interfa
 | SQL | gives a result, which carries a name | **[decided]** |
 | Markdown | quick texts, of a simple layout; the HTML it holds is shown as text (proposal) | **[decided]** |
 | HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme (proposal) | **[decided]** |
-| Chart | draws a named result | **[decided]** |
+| Chart | draws a named result (`docs/ideas/CHARTS.md`) | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
 
 A text cell is written in one language, Markdown or HTML, never both **[decided]**.
@@ -172,4 +172,3 @@ While a string, a comment or a quoted name is not closed, the text that follows 
 
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Charts**: which kinds, and which settings? Next subject to discuss.
