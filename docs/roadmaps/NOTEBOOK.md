@@ -74,9 +74,9 @@ Without the Cargo feature `duckdb`, the notebook is not offered.
 
 ## 1. Mockups
 
-Three proposals of the skill `frontend-design`, truly different, in one artifact, with the theme and the components of Prisme, light and dark.
+Three proposals of the skill `frontend-design`, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
 
-- ⬜ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
+- ✅ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
 - ⬜ Proposal chosen, with the buttons of a cell and the height of the grids
 
 ## 2. Common base
