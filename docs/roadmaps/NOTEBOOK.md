@@ -55,7 +55,7 @@ Cells:
 
 15. **Queries of a SQL cell**: any number, of which one at most returns rows. A second one is refused before the run; the user splits the cell.
 16. **Text cells**: Markdown or HTML, one language per cell. Scripts never run. The styles stay inside the cell: its HTML is in a [shadow tree](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM), whose rules do not reach the page, in a block with `contain: layout` and its own scroll, which holds the elements in `position: fixed` as well. Measured on the mockup (2026-12-25) with a style that targets every element and covers the screen: nothing changes outside the cell. HTML written in Markdown is shown as text.
-17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Its three icons stay in the header of the cell, whatever the display; running the cell shows the rendering alone.
+17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Its three icons stay in the header of the cell, whatever the display. Its button **Exécuter**, or Ctrl+Enter, shows the rendering alone.
 18. **Deleting a cell**, of any kind, asks for a confirmation. So does renaming a cell that others read. Both name the cells that read it.
 19. **Drafts**: the mechanism of the editors, purge after the closing included.
 
@@ -77,7 +77,7 @@ Running and results:
 33. **Gutters**: the line numbers of the SQL and the row numbers of the grid have the same font, size and width, from `--gutter-font-size` and `--gutter-digits` (4 digits at least), as in the editor. The largest result of the notebook widens them all together, so that they stay aligned from one cell to the next.
 34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
 35. **Buttons of a SQL cell**: one **Exécuter**, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
-36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
+36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters and their blue band on hover (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
