@@ -2490,3 +2490,21 @@ engines in turn.
 
 **The results go into DuckDB's own file.** It is the fastest on every query
 and five times smaller, and it alone keeps the exact decimals.
+
+## 25. Charting libraries: size of four kinds of charts
+
+Measure made on 2026-12-25 for `docs/ideas/CHARTS.md`: what does each library
+weigh, limited to lines, bars, pie and histogram? One entry per library,
+importing only what these kinds need, bundled and minified by esbuild, then
+compressed by `gzip -9`.
+
+| Library | Minified | gzip |
+|---|---|---|
+| D3 (`d3-scale`, `d3-shape`, `d3-array`) | 70.7 KB | 22.9 KB |
+| Chart.js 4.6.4 | 198.2 KB | 68.9 KB |
+| Observable Plot 0.6.19 (without a pie) | 317.6 KB | 107.4 KB |
+| ECharts 6.1.0, SVG | 602.7 KB | 209.4 KB |
+| Vega-Lite 6.5.0, through `vega-embed` | 902.2 KB | 315.1 KB |
+
+No decision from the sizes alone: the page is served from the same machine,
+and a chart is loaded when it is shown.
