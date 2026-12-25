@@ -20,7 +20,8 @@ Four kinds first **[decided]**: lines, pie, bars, histogram. The others of the t
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
 | Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
 | Scatter plot | X, Y (numbers), a column of series | one point per row |
-| Sankey | source, target, value: one row per flow | the width of each flow follows its value |
+| Sankey | source, target, value: one row per flow | the width of each flow follows its value; gap and elbow of the flows are settings |
+| Map | code of an area, or coordinates; value | the area colored by its value (section 7) |
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
@@ -52,7 +53,7 @@ Going from the day to the week, then to the month, belongs to the Pivoteur (prop
 - The Pivoteur already has ten precisions, from the year to the microsecond, ISO weeks included (`crates/pivot/src/dates.rs`), set in the menu of a level.
 - A change of period starts again from the rows. A week can straddle two months, so months do not come from weeks; an average of averages is wrong when the groups differ in size.
 - Among the libraries, [Vega-Lite](https://vega.github.io/vega-lite/docs/timeunit.html) groups by period (`timeUnit`), and [Plotly](https://plotly.com/javascript/reference/histogram/#histogram-xbins-size) does in its histograms (`"M1"` for a month). A period computed there could differ from that of the pivot table beside it.
-- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL), a number or a text; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows.
+- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL) or a number; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows. A text such as "Fermé" is set aside **[decided]**: it would say the same of every missing period, whatever its cause, and put words in a column of numbers.
 - Left to the library: the position of a date on the axis in proportion to time, and labels that thin out with the width (years, months, days).
 
 ### Box plot
@@ -252,7 +253,9 @@ Drawing is the small part; the edge cases are the cost: labels that collide, tin
 - **Printing**: the same component draws at the width of the paper.
 - **Weight**: a tenth of ECharts.
 
-What it does not bring: a richer set of kinds. Maps, graphs and 3D stay out of reach at a reasonable cost.
+What it does not bring: a richer set of kinds. Graphs and 3D stay out of reach at a reasonable cost. Maps are planned over `d3-geo` (section 7).
+
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license.
 
 ### Decision
 
@@ -260,8 +263,39 @@ A library of our own, over the modules of D3 **[decided]**, for its speed and th
 
 What Prisme saves of a chart is its settings, in its own words: kind, source, levels, measures, options. The drawing is made again from them at each display.
 
-## 7. Open questions
+## 7. Maps
+
+A map colored by value, of known areas or of areas given by their coordinates **[decided]**. The rest of this section is a proposal.
+
+### Known areas
+
+| Areas | Source | License |
+|---|---|---|
+| Continents, countries of the world and of Europe | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | public domain |
+| France: 18 regions, 101 departments, 333 arrondissements, 2,056 cantons, 34,877 communes, 45 municipal arrondissements | [ADMIN EXPRESS COG CARTO](https://www.data.gouv.fr/datasets/admin-express/) of IGN | Licence Ouverte 2.0 |
+
+- The numbers of areas were read from the [service of IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) on 2026-12-25. The 45 municipal arrondissements are those of Paris (20), Lyon (9) and Marseille (16).
+- The areas of [Eurostat](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) are set aside: its terms exclude commercial use.
+- The outlines weigh: a [version simplified for small scales](https://www.data.gouv.fr/datasets/66fa71e97cb6aae7e2ea088b) with communes, departments, regions and intercommunalities still takes 57 MB. Regions, departments and countries are light enough for the executable; communes and cantons would be fetched on demand.
+
+**Variants** are made from one set of outlines, by merging areas that share a border ([`topojson-client`](https://github.com/topojson/topojson-client#merging)): Corsica whole (20) or in two (2A, 2B), Paris, Lyon and Marseille whole or by arrondissement, overseas departments shown in boxes or left out. A variant is a list of merges, not another file.
+
+**Joining the rows to the areas** goes by code (ISO 3166 for countries, INSEE for France), as names vary in spelling and are shared between communes. The codes have traps: `01` read as the number 1, `2A` which is not a number, `75056` for Paris and `75101` to `75120` for its arrondissements, communes merged from one year to the next. The rows whose code finds no area are counted and told, as those out of the bounds of a histogram are.
+
+### Areas by coordinates
+
+- Points: two columns, X and Y. Areas: a column of [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) or WKT, the forms the spatial functions of the engines give.
+- The system of coordinates is a setting, named by its EPSG code: WGS 84 (4326), Lambert-93 (2154), and so on. It is never guessed: the same pair of numbers falls elsewhere in another system. [`proj4`](https://github.com/proj4js/proj4js) 2.23.0 (MIT) converts to WGS 84.
+
+### Drawing
+
+- `d3-geo` 3.1.2 (ISC) projects and draws in SVG. The projection of the drawing is another setting than the system of the coordinates; one that keeps the areas suits a map colored by value, as Mercator enlarges the north.
+- A color suits a rate or a share; a count is better shown by a circle, whose size follows it, since a large area catches the eye whatever its value.
+- 34,877 communes in SVG remain to be measured; a canvas may be needed for them.
+- Abscisse knows no country: the outlines come from a provider, as the figures do. The French maps can then be published apart.
+
+## 8. Open questions
 
 1. Place of a chart. Two tracks to try: another view of the result, in place of the grid, or a cell of a notebook whose only role is the chart. That cell reads the result of a SQL cell whose grid may stay hidden, so that a report shows the chart alone **[decided]**. A panel beside the Pivoteur is set aside.
 2. Number of slices of a pie, and of classes of a histogram, by default.
-3. A text as the value of an added period: kept, or a number and NULL alone? One text says the same of every missing period, whatever its cause, and puts words in a column of numbers.
+3. Maps: which areas in the executable, which ones fetched on demand.
