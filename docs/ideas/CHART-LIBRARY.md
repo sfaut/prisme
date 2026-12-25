@@ -45,7 +45,7 @@ The first two are plain JSON, which an application can save. A function, such as
 ```ts
 /** What to draw. Plain JSON: it is what an application saves. */
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'ranks'
+  kind: 'lines' | 'bars' | 'ranks' | 'flows'
   x: Dimension
   y: Measure[]
   series?: Dimension
@@ -69,6 +69,10 @@ export interface ChartOptions {
   colors?: string[]
   line?: { width?: number; curve?: 'straight' | 'smooth' | 'step'; points?: 'none' | 'all' }
   bar?: { maxWidth?: number; radius?: number }
+  /** `top`: ranks shown, 0 for all. `bend`: 0 straight, 1 turning from one disc to the next. */
+  ranks?: { top?: number; bend?: number; names?: 'both' | 'end' }
+  /** `gap`: between the flows of a node. `bend`: 0 straight, 1 a tight elbow halfway. */
+  flows?: { gap?: number; bend?: number; nodeGap?: number; nodeWidth?: number; opacity?: number }
   /** Area under each line; on by default when the lines are stacked. */
   area?: boolean
   axes?: { x?: AxisOptions; y?: AxisOptions }
@@ -220,9 +224,9 @@ Two settings, set apart: `size` follows the container, or keeps a width and a he
 
 ### Tooltip and guides
 
-- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity`.
+- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (75% by default **[decided]**).
 - Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
-- Defaults: a vertical line on lines, a band on bars.
+- Defaults **[decided]**: a vertical line on lines, a band on bars.
 - **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).
 - The tooltip never leaves the window and never lies under the pointer. The arrows of the keyboard move it from one X to the next.
 
@@ -240,12 +244,27 @@ None by default; all, the last of each line, or the lowest, set under its point,
 
 ### Rankings
 
-Two charts answer two questions; both are in the mock-up.
+Two charts answer two questions **[decided]**; both are in the mock-up.
 
 - **Who is first**: horizontal bars, the greatest first (`kind: 'bars', direction: 'horizontal', sort: 'value'`). Long labels have the room they need.
-- **Who overtakes whom**: one line per series, its rank at each period, 1 at the top (`kind: 'ranks'`). The library ranks the values it receives, equal values at the same rank; the tooltip recalls the value beside the rank, as a rank hides the gap between two series.
+- **Who overtakes whom**: one line per series, its rank at each period, 1 at the top (`kind: 'ranks'`), known as a bump chart. The library ranks the values it receives, equal values at the same rank; the tooltip recalls the value beside the rank, as a rank hides the gap between two series.
+
+The drawing of the second follows [this ranking of languages](https://www.developpez.net/forums/attachments/p625907d1/a/a/a) **[decided]**: the periods at the top, the rank in a disc, the names at both ends, a line flat near each disc. With `ranks.top`, a series that leaves the first ranks ends in a short line, and one that comes back is joined by a dotted line passing below. The turn between two discs is a drawing, as is a straight line: no rank exists between two periods.
+
+A slope chart, which joins two dates by a straight line per series, is the kind `lines` with two values on X; it keeps the gaps that ranks hide.
+
+### Sankey
+
+`kind: 'flows'` reads the source in `x`, the target in `series` and the value in `y`. Two settings asked for: the gap between the flows of a node (`flows.gap`) and their elbow (`flows.bend`). No library of the board has both, read in their packages on 2026-12-25:
+
+| Library | Gap between flows | Elbow |
+|---|---|---|
+| [ECharts](https://echarts.apache.org/en/option.html#series-sankey.lineStyle.curveness) 6.1.0 | no; between nodes, `nodeGap` | `lineStyle.curveness` |
+| ApexSankey 1.16.2 (paid) | `edgeGap` | no |
+| Unovis, G2, Carbon Charts, Plotly, Chart.js | no; between nodes | no |
+
+The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
 ## 6. Open questions
 
-1. Which ranking first, or both?
-2. The mock-up: its defaults, and what is missing before the library starts.
+1. Maps: which areas are delivered with Prisme, and which are fetched on demand (`docs/ideas/CHARTS.md`, section 7).
