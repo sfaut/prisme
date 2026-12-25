@@ -76,8 +76,9 @@ Running and results:
 32. **Progress of a run**: a bar under the header of the cell, above its SQL, and a bar in the tab of the notebook, as for the editors, for the whole run.
 33. **Gutters**: the line numbers of the SQL and the row numbers of the grid have the same font, size and width, from `--gutter-font-size` and `--gutter-digits` (4 digits at least), as in the editor. The largest result of the notebook widens them all together, so that they stay aligned from one cell to the next.
 34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
-35. **Buttons of a SQL cell**: one **Exécuter**, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
+35. **Buttons of a SQL cell**: one **Exécuter**, in the primary colour as on the text cells, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
 36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters and their blue band on hover (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
+37. **Height of the SQL and of the code of a text**: that of its lines, without a limit nor a scroll of its own; it follows the typing. Only the long lines scroll sideways.
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
@@ -86,7 +87,7 @@ Without the Cargo feature `duckdb`, the notebook is not offered.
 Three proposals, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full; the page now shows the layout chosen, reworked with the skill `frontend-design` (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
 
 - ✅ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
-- ✅ Proposal chosen, with the buttons of a cell and the height of the grids (decisions 28 to 36)
+- ✅ Proposal chosen, with the buttons of a cell and the height of the grids (decisions 28 to 37)
 
 ## 2. Common base
 
