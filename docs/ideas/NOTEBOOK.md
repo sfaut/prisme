@@ -157,7 +157,7 @@ The cost of `VARIANT` against native types is not measured.
 | Failed run | a failed **Rafraîchir** keeps the result of its tab | the same for a new run (below) |
 | Saving | library, folders, badges | |
 
-**Fields of the parameters**: Prisme finds the `$name` of the text and shows a field for each: name, type (text, number, date, boolean, list, name), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the document. Without a `$name`, no field is shown. A `$name` without a value stops the run, with a message that names it. Their layout is open (section 10, question 3).
+**Fields of the parameters**: Prisme finds the `$name` of the text and shows a field for each: name, type (text, number, date, boolean, list, name), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the document. Without a `$name`, no field is shown. A `$name` without a value stops the run, with a message that names it. They are aligned above the SQL, the name and the type over the value **[decided]**: as clear as a panel on the right, without taking the width of the editor.
 
 While a string, a comment or a quoted name is not closed, the text that follows is read as its content, and the parameters in it would vanish at each quote typed: the fields then stay as they were until the text is whole again (proposal). A field that leaves with its `$name` gives its type and its value back when the name returns (proposal).
 
@@ -172,4 +172,4 @@ While a string, a comment or a quoted name is not closed, the text that follows 
 
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Fields of the parameters**: aligned above the SQL (name and type over the value), on one line above the SQL, or in a panel on the right, clearer but which takes the width of the editor?
+3. **Charts**: which kinds, and which settings? Next subject to discuss.
