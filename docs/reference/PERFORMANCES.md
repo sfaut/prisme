@@ -2586,5 +2586,4 @@ least): the two series are not to be mixed.
 The trial keeps the lowest and the highest point of each of 800 columns before it
 draws a line, and draws bare circles, without tooltips.
 
-**Decision**: open, between the trial of our own and ECharts in SVG, for reasons
-told in `docs/ideas/CHARTS.md`.
+**Decision**: a library of our own over the modules of D3, for reasons told in `docs/ideas/CHARTS.md`.

@@ -40,7 +40,8 @@ What the engine lacks for the kinds of section 1:
 |---|---|---|
 | Share of the total of a line or of a column | stacked in % | done (ticket #35, `docs/roadmaps/PIVOTER.md`) |
 | Classes of numbers | histogram | planned |
-| Median and quartiles | box plot | to add (proposal) |
+| Median and quartiles | box plot | to add, as measures (proposal) |
+| Extent of the whiskers, outliers | box plot | to add, for the chart alone (proposal, below) |
 | Density | violin plot | to add with the violin plot |
 | Periods without a row | lines, bars | to add (proposal, below) |
 
@@ -51,8 +52,14 @@ Going from the day to the week, then to the month, belongs to the Pivoteur (prop
 - The Pivoteur already has ten precisions, from the year to the microsecond, ISO weeks included (`crates/pivot/src/dates.rs`), set in the menu of a level.
 - A change of period starts again from the rows. A week can straddle two months, so months do not come from weeks; an average of averages is wrong when the groups differ in size.
 - Among the libraries, [Vega-Lite](https://vega.github.io/vega-lite/docs/timeunit.html) groups by period (`timeUnit`), and [Plotly](https://plotly.com/javascript/reference/histogram/#histogram-xbins-size) does in its histograms (`"M1"` for a month). A period computed there could differ from that of the pivot table beside it.
-- Missing: the periods without a row. A line that joins January to March hides that February is empty. The same setting as for the classes would serve: shown at 0, or left out. A line needs a third choice, the cut, as no row does not always mean 0.
+- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part (proposal). The Pivoteur adds them or leaves them out, a setting of the level, as for the classes: it alone knows the calendar, and the pivot table profits from it. An added period follows SQL: 0 for a `COUNT`, no value for the other measures. The chart then draws a point without a value: the line is cut (default), falls to 0, or joins its neighbours.
 - Left to the library: the position of a date on the axis in proportion to time, and labels that thin out with the width (years, months, days).
+
+### Box plot
+
+The whiskers stop at the last value within 1.5 times the distance between the quartiles, the rule of [Vega-Lite](https://vega.github.io/vega-lite/docs/boxplot.html) by default; the values beyond are the outliers, drawn as points.
+
+The median and the quartiles are one number per group: they can be measures of the Pivoteur. The outliers are a list, which has no place in a cell of a pivot table: the engine gives them to the chart alone (proposal). A large result can hold thousands of them: past a number to set, the chart draws the furthest ones and tells how many it leaves out.
 
 ## 3. Large results
 
@@ -210,7 +217,7 @@ Read on 2026-12-25 in the `LICENSE.md` of the packages.
 
 ### Summary
 
-**ECharts, in SVG**, remains the best of the eight for Prisme: every kind but the violin plot, the theme followed alone, sharp in print, a good volume among those that follow the theme, and a short way to add a kind. Its weak point is its upkeep: a bug met there may have to be worked around for long. Unovis is second: lighter and better kept, but with more code of ours, and no violin plot.
+A library of our own is chosen (section 6). **ECharts, in SVG**, was the best of the eight for Prisme: every kind but the violin plot, the theme followed alone, sharp in print, a good volume among those that follow the theme, and a short way to add a kind. Its weak point is its upkeep: a bug met there may have to be worked around for long. Unovis is second: lighter and better kept, but with more code of ours, and no violin plot.
 
 ## 6. A library of our own
 
@@ -237,16 +244,15 @@ Drawing is the small part; the edge cases are the cost: labels that collide, tin
 
 What it does not bring: a richer set of kinds. Maps, graphs and 3D stay out of reach at a reasonable cost.
 
-### Proposal
+### Decision
 
-Two finalists: ours, over the modules of D3, and ECharts. Ours suits Prisme because the engine already computes everything, which leaves the drawing alone, for a short list of kinds. The risk is the time spent on the edge cases.
+A library of our own, over the modules of D3 **[decided]**, for its speed and the full control of the rendering. The engine already computes everything, which leaves the drawing alone, for a short list of kinds. The risk is the time spent on the edge cases: lines and bars come first, in real use, before the other kinds.
 
-To limit it, a chart is described in the terms of Prisme (kind, levels, measures, settings), saved in that form, and drawn by a component that alone knows how. Lines and bars come first, in real use; if their edge cases cost too much, ECharts takes the place of the component, and the saved charts do not change.
+What Prisme saves of a chart is its settings, in its own words: kind, source, levels, measures, options. The drawing is made again from them at each display.
 
 ## 7. Open questions
 
-1. The library: ours over D3, as proposed, or ECharts? The comparison is not closed.
-2. Place of a chart. Two tracks to try: another view of the result, in place of the grid, or a cell of a notebook whose only role is the chart. That cell reads the result of a SQL cell whose grid may stay hidden, so that a report shows the chart alone **[decided]**. A panel beside the Pivoteur is set aside.
-3. Number of slices of a pie, and of classes of a histogram, by default.
-4. Periods without a row: shown at 0, cut or left out, in the Pivoteur itself?
-5. Median and quartiles: measures of the Pivoteur, as `SUM` and `AVG` are?
+1. Place of a chart. Two tracks to try: another view of the result, in place of the grid, or a cell of a notebook whose only role is the chart. That cell reads the result of a SQL cell whose grid may stay hidden, so that a report shows the chart alone **[decided]**. A panel beside the Pivoteur is set aside.
+2. Number of slices of a pie, and of classes of a histogram, by default.
+3. Periods without a row: added by the Pivoteur, their drawing chosen in the chart, as proposed?
+4. Median and quartiles as measures of the Pivoteur, the outliers given to the chart alone, as proposed?
