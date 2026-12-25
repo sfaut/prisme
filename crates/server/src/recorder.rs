@@ -1080,7 +1080,16 @@ mod tests {
     async fn saves_the_current_namespace_and_forgets_one_that_no_longer_opens() {
         let db = store::open_in_memory();
         let user_id = store::ensure_user(&db, "test@example.com").unwrap();
-        let editor = create_editor(&db, user_id);
+        db.execute(
+            "INSERT INTO connections (id, user_id, name, engine) VALUES (7, ?1, 'local', 'mysql')",
+            [user_id],
+        )
+        .unwrap();
+        let new = NewEditor {
+            connection_id: Some(7),
+            ..NewEditor::default()
+        };
+        let editor = editors::create(&db, user_id, &new).unwrap().id;
         let state = AppState::new(db, MasterKey::generate(), user_id, Folders::unused());
         let recorder = Recorder::new(state.clone(), editor);
         let saved = || state.with_db(move |db, _| editors::namespace_of(db, user_id, editor));
