@@ -1,9 +1,6 @@
 # Notebook over several databases
 
-> [!IMPORTANT]
-> **Status: study finished, first version to start** (2026-12-25)
->
-> | | |
+> | 📌 Status | Study finished, first version to start (2026-12-25) |
 > |---|---|
 > | **Code** | nothing is implemented |
 > | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
