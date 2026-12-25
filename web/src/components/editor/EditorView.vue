@@ -82,7 +82,6 @@ import {
 } from '@/api/editors'
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
-import type { DialectOptions } from '@/api/generated/DialectOptions'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
@@ -91,7 +90,6 @@ import { useI18n } from 'vue-i18n'
 import {
   type BatchProgress,
   batchProgress,
-  errorOffset,
   stoppable,
   refreshState,
 } from '@/api/querySession/selectors'
@@ -102,7 +100,6 @@ import {
   schemaChangeSettled,
 } from '@/api/querySession/state'
 import { useQuerySession } from '@/api/querySession'
-import { innerLevel } from '@/api/namespaceLevels'
 import { sameNamespace, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { useSettingsStore } from '@/stores/settings'
@@ -122,10 +119,9 @@ import { nextShownTab } from './shownTab'
 import ResultTab from '@/components/result/ResultTab.vue'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import { useRunControls } from '@/components/session/runControls'
+import { useSqlContext } from '@/components/session/sqlContext'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
-import { DEFAULT_INDENT_SIZE } from './editorIndent'
-import type { EngineError } from './engineErrors'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
@@ -222,13 +218,13 @@ const connections = useConnectionsStore()
 const state = session.state
 
 /**
- * Lexical settings of the session (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`), those of a session without
- * modes as long as the source is unknown.
+ * What the SQL editor and the beautifier know of the session.
  */
-const dialectOptions = computed<DialectOptions>(() => ({
-  ansi_quotes: state.server?.ansi_quotes ?? false,
-  no_backslash_escapes: state.server?.no_backslash_escapes ?? false,
-}))
+const { dialectOptions, indentSize, editorProps } = useSqlContext(
+  state,
+  () => props.connection.id,
+  sql,
+)
 
 /**
  * Reset of the display of the editor (`editorDisplays.reset`): the grid of
@@ -251,12 +247,6 @@ function resetTabs(): void {
 
 onScopeDispose(displays.onReset(props.editorId, resetTabs))
 const settings = useSettingsStore()
-
-/**
- * Width of an indentation level, in spaces: that of the settings, for the
- * editor and the beautifier.
- */
-const indentSize = computed(() => settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE)
 
 const { t } = useI18n()
 
@@ -414,20 +404,6 @@ const versionNotice = computed(() => {
  * could not be opened, `null` otherwise.
  */
 const databasesNotice = computed(() => (state.server ? unavailableWarning(state.server) : null))
-
-/**
- * Errors that the engine placed in the queries of the last batch, where
- * they still are in the text: its message, the first line of its answer.
- */
-const engineErrors = computed<EngineError[]>(() =>
-  state.tabs
-    .filter((tab) => tab.batch === state.batch)
-    .flatMap((tab) => {
-      const at = errorOffset(tab, sql.value)
-      const answer = tab.error?.answer?.text.split('\n')[0]
-      return at === null || answer === undefined ? [] : [{ at, message: answer }]
-    }),
-)
 
 /**
  * Controls of the runs, for the buttons "Exécuter" (`one`), "Exécuter
@@ -731,18 +707,6 @@ function insertIn(clause: string): void {
 function changeNamespaceWhenReady(namespace: Namespace): void {
   whenReady(() => session.changeNamespace(namespace))
 }
-
-/**
- * Innermost level of the current namespace, the one the statements see
- * unqualified (the database of MySQL), `null` if none.
- */
-const currentName = computed(() => state.namespace[state.namespace.length - 1] ?? null)
-
-/**
- * Databases of the connection's catalog (loaded by the navigator), offered
- * by the editor's completion.
- */
-const catalogSchemas = computed(() => catalog.catalogOf(props.connection.id)?.schemas ?? [])
 
 /**
  * Is the connection's catalog fully loaded? Without it, the beautifier
@@ -1075,15 +1039,7 @@ defineExpose({
           ref="editor"
           v-model="sql"
           v-model:position="display.sql"
-          :flavor="state.server?.flavor ?? 'mysql'"
-          :version="state.server?.version ?? null"
-          :dialect-options="dialectOptions"
-          :schemas="catalogSchemas"
-          :level="innerLevel(state.server?.capabilities)"
-          :types-as-written="state.server?.capabilities.case_sensitive_types"
-          :default-schema="currentName"
-          :indent-size="indentSize"
-          :engine-errors="engineErrors"
+          v-bind="editorProps"
           @run="run"
           @run-all="runAll"
           @selection="(selected) => (textSelected = selected)"
