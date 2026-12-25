@@ -1,4 +1,4 @@
-# Charting library
+# Abscisse, the charting library
 
 This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The kinds, the computations and the reasons to write one are in `docs/ideas/CHARTS.md`. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
 
@@ -12,16 +12,16 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 
 ## 2. Name
 
-Free on npm on 2026-12-25: `dioptre`, `abscisse`, `aplat`. Proposal: **Dioptre**, the surface between two media where light changes direction: here, between the data and the drawing. It keeps to the optics of Prisme without its name. `trame` is set aside: free on npm, but [a known visualization tool](https://github.com/Kitware/trame) bears it.
+**Abscisse** **[decided]**: the coordinate that places a point along the X axis, the first thing one reads on a chart. The word is French, close to its form in English (abscissa), Spanish (abscisa), Italian (ascissa) and German (Abszisse), says what the library is about without being tied to Prisme, and was free on npm on 2026-12-25.
 
 ## 3. Stack
 
 | Choice | Reason |
 |---|---|
-| TypeScript, strict, no framework in the core | usable from any page |
+| Core written in strict TypeScript, delivered in JavaScript, without a framework | usable from any page with a `<script type="module">`; the types serve those who want them |
 | `d3-scale`, `d3-shape`, `d3-array`, then `d3-sankey` | the hard computations; ISC and BSD-3-Clause |
 | SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 5) |
-| A Vue component as a separate entry, `dioptre/vue` | Prisme uses it; Vue is not a dependency of the core |
+| A Vue component as a separate entry, `abscisse/vue` | Prisme uses it; Vue is not a dependency of the core |
 | Vite and Vitest | those of Prisme |
 | MIT | that of Prisme |
 
@@ -45,11 +45,15 @@ The first two are plain JSON, which an application can save. A function, such as
 ```ts
 /** What to draw. Plain JSON: it is what an application saves. */
 export interface ChartSpec {
-  kind: 'lines' | 'bars'
+  kind: 'lines' | 'bars' | 'ranks'
   x: Dimension
   y: Measure[]
   series?: Dimension
   stack?: 'values' | 'shares'
+  /** Bars only. */
+  direction?: 'vertical' | 'horizontal'
+  /** Order of X: that of the provider, or the greatest value first. */
+  sort?: 'given' | 'value'
 }
 /** A column that groups the rows. */
 export interface Dimension { field: string; step?: string }
@@ -58,16 +62,34 @@ export interface Measure { field: string; compute?: string; label?: string }
 
 /** How to draw it. Plain JSON too, every key optional. */
 export interface ChartOptions {
+  /** Follows its container, or keeps one size. */
+  size?: 'container' | { width: number; height: number }
+  /** Without it: no tooltip, no guide, no keyboard, no click. */
+  interactive?: boolean
+  colors?: string[]
+  line?: { width?: number; curve?: 'straight' | 'smooth' | 'step'; points?: 'none' | 'all' }
+  bar?: { maxWidth?: number; radius?: number }
+  /** Area under each line; on by default when the lines are stacked. */
+  area?: boolean
   axes?: { x?: AxisOptions; y?: AxisOptions }
-  tooltip?: { trigger?: 'group' | 'mark' | 'none'; order?: 'series' | 'value'; total?: boolean }
+  tooltip?: {
+    trigger?: 'group' | 'mark' | 'none'
+    values?: 'all' | 'pointed'
+    order?: 'series' | 'value'
+    tone?: 'dark' | 'surface'
+    opacity?: number
+    swatch?: boolean
+    total?: boolean
+    shares?: boolean
+  }
   guides?: { x?: Guide; y?: Guide }
   references?: { axis: 'x' | 'y'; at: number | string; label?: string }[]
-  valueLabels?: { show?: 'none' | 'all' | 'last' | 'extremes'; place?: 'auto' | 'inside' | 'outside'; overlap?: 'hide' | 'keep' }
+  valueLabels?: { show?: 'none' | 'all' | 'last' | 'extremes'; overlap?: 'hide' | 'keep' }
   absent?: 'cut' | 'zero' | 'join' | 'dashed'
   legend?: { place?: 'top' | 'right' | 'bottom' | 'none' }
 }
 /** Line that follows the pointer. */
-export interface Guide { line?: 'none' | 'solid' | 'dashed'; band?: boolean; snap?: boolean; label?: boolean }
+export interface Guide { line?: 'none' | 'solid' | 'dashed' | 'band'; label?: boolean }
 export interface AxisOptions {
   title?: string; min?: number; max?: number; scale?: 'linear' | 'log'; grid?: boolean
   labels?: { overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'; maxSize?: number }
@@ -114,38 +136,95 @@ export declare function createChart(element: HTMLElement, input: ChartInput): Ch
 export declare function rowsProvider(rows: Record<string, number | string | null>[]): DataProvider
 ```
 
-Three providers for the same call:
+Stacked lines in %, in plain JavaScript, from rows already computed:
+
+```html
+<div id="sales" style="height: 320px"></div>
+
+<script type="module">
+import { createChart, rowsProvider } from './abscisse.js'
+
+const rows = [
+  { month: '2026-01', country: 'France', amount: 4155 },
+  { month: '2026-01', country: 'Belgique', amount: 2914 },
+  { month: '2026-02', country: 'France', amount: 5073 },
+  // …
+]
+
+createChart(document.getElementById('sales'), {
+  spec: {
+    kind: 'lines',
+    x: { field: 'month' },
+    y: [{ field: 'amount' }],
+    series: { field: 'country' },
+    stack: 'shares',
+  },
+  provider: rowsProvider(rows),
+  options: { tooltip: { total: true, shares: true } },
+})
+</script>
+```
+
+The same chart in Vue:
+
+```vue
+<Abscisse :spec :provider :options class="h-80" @pick="filterOn" />
+```
+
+The same from the raw rows: `x` and `y` say what to compute, and the provider changes.
 
 ```ts
-// Rows already computed, without Prisme.
-createChart(element, { spec, provider: rowsProvider(rows) })
-// Raw rows, computed by the Pivoteur.
+const spec = {
+  kind: 'lines',
+  x: { field: 'sold_at', step: 'month' },
+  y: [{ field: 'amount', compute: 'sum' }],
+  series: { field: 'country' },
+  stack: 'shares',
+}
+// In Prisme: the Pivoteur computes.
 createChart(element, { spec, provider: pivotProvider(result) })
-// Any server that answers a table.
-createChart(element, { spec, provider: { capabilities, read: (query, signal) => fetchTable(query, signal) } })
+// Elsewhere: a server receives the query and answers a table.
+createChart(element, {
+  spec,
+  provider: {
+    capabilities: { computes: ['sum'], steps: ['month'] },
+    read: async (query, signal) =>
+      (await fetch('/sales', { method: 'POST', body: JSON.stringify(query), signal })).json(),
+  },
+})
+```
+
+The query sent and an answer, for this chart:
+
+```json
+{ "groups": [{ "field": "sold_at", "step": "month" }, { "field": "country" }],
+  "measures": [{ "field": "amount", "compute": "sum" }] }
+
+{ "columns": [
+    { "name": "sold_at", "type": "date", "values": ["2026-01", "2026-01", "2026-02"] },
+    { "name": "country", "type": "text", "values": ["France", "Belgique", "France"] },
+    { "name": "amount", "type": "number", "values": [4155, 2914, 5073] } ] }
 ```
 
 ## 5. Rendering
 
+An interactive mock-up draws the kinds below and shows the code of each setting: [second section of the board](https://claude.ai/artifact/121D8ErMvPZnMYL2VAoRKY#abscisse), private to the maintainer. It is a prototype in plain JavaScript that follows section 4; run again as shown, its code gives the same drawing (2026-12-25).
+
+### Exact shapes
+
+A rounded shape blurs where a value ends **[decided]**. Bars have corners of 1 pixel, which can be set to 0; lines go straight from one value to the next. A smoothed line stays an option, off by default, as it shows values that do not exist between the points. The shares of a tooltip carry one decimal, so that they add up to 100% to a tenth or so.
+
+### Static or responsive
+
+Two settings, set apart: `size` follows the container, or keeps a width and a height; `interactive` at `false` gives a plain drawing, without tooltip, guide, keyboard nor click, for a report or an export. `toSvg` gives the same as a text.
+
 ### Tooltip and guides
 
-Read in the types of ECharts 6.1.0 and Carbon Charts 1.27.28:
-
-| Feature | ECharts | Carbon Charts | Dioptre |
-|---|---|---|---|
-| Every series at the X pointed, or the mark alone | `trigger` | ruler, or the point | `tooltip.trigger` |
-| Vertical line that follows the pointer | `axisPointer`: line, or band of the category | `ruler` | `guides.x`: line, dashed or not, or band |
-| Horizontal line | on the axis Y as well, or both as a cross | no | `guides.y` |
-| Line drawn to the nearest value | `snap` | always | `snap` |
-| Value shown on the axis, at the end of the line | `axisPointer.label` | no | `label` |
-| Total | to write | `showTotal` | `tooltip.total` |
-| Order of the lines | `order` | no | `tooltip.order` |
-
-Defaults: a vertical line on lines and areas, a band on bars; horizontal bars take the horizontal line in its place; a scatter plot takes both. A horizontal line that carries its value on the axis can be asked for anywhere, to compare a point with the others.
-
-A **reference** is another thing: a fixed line, at a value or a date, with its label (target, threshold). It has its own setting, `references`.
-
-The tooltip never leaves the window and never lies under the pointer. It takes the keyboard too: the arrows move from one X to the next.
+- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity`.
+- Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
+- Defaults: a vertical line on lines, a band on bars.
+- **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).
+- The tooltip never leaves the window and never lies under the pointer. The arrows of the keyboard move it from one X to the next.
 
 ### Room of the labels
 
@@ -153,13 +232,20 @@ The labels of an axis are measured, and the drawing takes the room left. When th
 
 ### Labels of the values
 
-None by default; all, the last of each line, or the lowest and the highest. A label that would cover another is left out. In a bar too short, it goes outside. Its color is that of the text, light or dark after its background.
+None by default; all, the last of each line, or the lowest, set under its point, and the highest. A label that would cover another is left out. In a bar too short, it goes outside. Its color is that of the text, light or dark after its background.
 
 ### Points without a value
 
 `absent` chooses, for lines and areas **[decided]**: line cut, down to 0, joined to the next point, or joined by a dashed line.
 
+### Rankings
+
+Two charts answer two questions; both are in the mock-up.
+
+- **Who is first**: horizontal bars, the greatest first (`kind: 'bars', direction: 'horizontal', sort: 'value'`). Long labels have the room they need.
+- **Who overtakes whom**: one line per series, its rank at each period, 1 at the top (`kind: 'ranks'`). The library ranks the values it receives, equal values at the same rank; the tooltip recalls the value beside the rank, as a rank hides the gap between two series.
+
 ## 6. Open questions
 
-1. The name.
-2. The contracts of section 4: anything missing before lines and bars start?
+1. Which ranking first, or both?
+2. The mock-up: its defaults, and what is missing before the library starts.
