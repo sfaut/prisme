@@ -230,6 +230,10 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/internal/0074_editors_database_schema.sql"
         )),
+        M::up(include_str!(
+            "../migrations/internal/0075_editors_connection_in_use.sql"
+        ))
+        .foreign_key_check(),
     ])
 });
 
@@ -381,6 +385,34 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(megabytes, [1000, 2148, 2, 100_000]);
+    }
+
+    #[test]
+    fn a_connection_in_use_is_kept_and_goes_with_its_user() {
+        let connection = open_in_memory();
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute_batch(&format!(
+                "INSERT INTO connections (id, user_id, name, engine)
+                     VALUES (7, {user}, 'local', 'mysql');
+                 INSERT INTO documents (id, user_id, name) VALUES (4, {user}, 'Sales');
+                 INSERT INTO editors (id, connection_id) VALUES (4, 7);"
+            ))
+            .unwrap();
+        assert!(
+            connection
+                .execute("DELETE FROM connections WHERE id = 7", [])
+                .is_err()
+        );
+        connection.execute("DELETE FROM users", []).unwrap();
+        for table in ["connections", "documents", "editors"] {
+            let left: i64 = connection
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap();
+            assert_eq!(left, 0, "{table}");
+        }
     }
 
     #[test]
@@ -1214,17 +1246,11 @@ mod tests {
             .unwrap();
         assert_eq!(editors, [4, 9]);
         // The foreign keys hold the editors after the rebuild.
-        connection
-            .execute("DELETE FROM connections WHERE id = 9", [])
-            .unwrap();
-        let orphan: Option<i64> = connection
-            .query_row(
-                "SELECT connection_id FROM editors WHERE id = 2",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(orphan, None);
+        assert!(
+            connection
+                .execute("DELETE FROM connections WHERE id = 9", [])
+                .is_err()
+        );
     }
 
     #[test]

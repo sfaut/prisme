@@ -7,15 +7,12 @@ attached: 'keine angehängte Datenbank | 1 angehängte Datenbank | {count} angeh
 just_now: 'gerade eben'
 never_connected: 'Nie verbunden'
 connected: 'Verbunden {since}'
-transactions:
-  save: 'In einem Editor dieser Verbindung ist eine Transaktion offen: Speichern schließt ihre Sitzung und macht sie damit rückgängig (ROLLBACK). | In {count} Editoren dieser Verbindung sind Transaktionen offen: Speichern schließt deren Sitzungen und macht sie damit rückgängig (ROLLBACK).'
-  remove: 'In einem Editor dieser Verbindung ist eine Transaktion offen: Das Löschen der Verbindung schließt ihre Sitzung und macht sie damit rückgängig (ROLLBACK). | In {count} Editoren dieser Verbindung sind Transaktionen offen: Das Löschen der Verbindung schließt deren Sitzungen und macht sie damit rückgängig (ROLLBACK).'
+open_transactions: 'In einem Editor dieser Verbindung ist eine Transaktion offen: Speichern schließt ihre Sitzung und macht sie damit rückgängig (ROLLBACK). | In {count} Editoren dieser Verbindung sind Transaktionen offen: Speichern schließt deren Sitzungen und macht sie damit rückgängig (ROLLBACK).'
 remove:
   title: 'Verbindung löschen'
   description: 'Die Verbindung „{name}“ löschen?'
   reassurance: 'Es gehen keine Daten verloren: Nur die in Prisme gespeicherten Verbindungseinstellungen werden entfernt, der Server und seine Datenbanken bleiben unberührt. Die Verbindung kann später neu angelegt werden.'
   confirm: 'Löschen'
-  and_rollback: 'Löschen und rückgängig machen'
 new_file:
   file: 'Datei'
   hint: 'Absoluter Pfad auf dem Rechner des Prisme-Servers. Eine bereits vorhandene Datei wird abgelehnt.'

@@ -103,6 +103,7 @@ describe:
   editor_text_too_large: 'Texto del editor demasiado grande: {size}, por encima del límite de {max} MB (Preferencias, Editor SQL, Tamaño del texto).'
   row_limit_not_allowed: 'Límite de {value} filas no ofrecido: elegir entre {choices}.'
   duplicate_connection_name: 'Ya existe una conexión llamada «{name}».'
+  connection_in_use: 'Conexión todavía utilizada por: {names}. Elegirles antes otra conexión, reabriendo los que estén cerrados.'
   duplicate_library_folder: 'Ya existe una carpeta llamada «{name}» en este lugar.'
   library_folder_not_empty: 'La carpeta no está vacía: mover antes sus editores y carpetas.'
   library_folder_cycle: 'Una carpeta no se puede mover dentro de sí misma ni de una de sus subcarpetas.'

@@ -465,6 +465,12 @@ pub(crate) enum ErrorDetail {
         /// Name of the file in the exports folder.
         file: String,
     },
+    /// A connection that documents still use is not deleted.
+    #[error("the connection is used by {}", documents.join(", "))]
+    ConnectionInUse {
+        /// Names of the documents, the open ones first.
+        documents: Vec<String>,
+    },
     /// The place of a folder of the library already holds a folder of this
     /// name, case ignored.
     #[error("a folder named \"{name}\" already exists here")]

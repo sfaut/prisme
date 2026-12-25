@@ -380,6 +380,13 @@ export type ErrorDetail =
     file: string;
   }
   | {
+    "code": "connection_in_use";
+    /**
+     * Names of the documents, the open ones first.
+     */
+    documents: Array<string>;
+  }
+  | {
     "code": "duplicate_library_folder";
     /**
      * Name taken.

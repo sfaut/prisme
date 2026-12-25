@@ -3,10 +3,10 @@
   source in the navigator and by the connections manager.
 
   Open while a connection waits for confirmation (`v-model:connection`). It
-  says that no data is lost, and warns of the transactions open on the
-  connection, which the deletion rolls back: its button then says so.
-  Confirmed, the connection is deleted, and every navigator forgets its
-  source; the parent learns the outcome (`removed`, `failed`).
+  says that no data is lost. Confirmed, the connection is deleted, and every
+  navigator forgets its source; the parent learns the outcome (`removed`,
+  `failed`). The server refuses to delete a connection that documents use,
+  and names them.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -14,12 +14,8 @@ import { computed } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import { useConnectionsStore } from '@/stores/connections'
-import { useEditorsStore } from '@/stores/editors'
 import { useNavigatorStore } from '@/stores/navigator'
 
-import { openTransactionsNotice } from './transactionNotice'
-
-import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import { type Message } from '@/api/messages'
@@ -42,7 +38,6 @@ const emit = defineEmits<{
 }>()
 
 const connections = useConnectionsStore()
-const editors = useEditorsStore()
 const navigatorStore = useNavigatorStore()
 
 /**
@@ -56,14 +51,6 @@ const open = computed({
     }
   },
 })
-
-/**
- * Editors of the connection with a transaction open, which the deletion
- * rolls back.
- */
-const transactionCount = computed(() =>
-  connection.value === null ? 0 : editors.inTransaction(connection.value.id).length,
-)
 
 /**
  * Deletes the connection that was waiting for confirmation.
@@ -93,20 +80,11 @@ async function confirm(): Promise<void> {
     <p class="text-fg-secondary">
       {{ $t('connections.remove.reassurance') }}
     </p>
-    <ui-message
-      v-if="transactionCount > 0"
-      tone="warning"
-      :message="openTransactionsNotice(transactionCount, 'remove')"
-    />
     <template #footer>
       <div class="flex w-full justify-end gap-3">
         <ui-button :label="$t('connections.cancel')" @click="connection = null" />
         <ui-button
-          :label="
-            transactionCount > 0
-              ? $t('connections.remove.and_rollback')
-              : $t('connections.remove.confirm')
-          "
+          :label="$t('connections.remove.confirm')"
           variant="solid"
           tone="error"
           @click="confirm"

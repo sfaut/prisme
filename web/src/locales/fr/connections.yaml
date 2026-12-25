@@ -7,15 +7,12 @@ attached: 'aucune base attachée | 1 base attachée | {count} bases attachées'
 just_now: 'à l’instant'
 never_connected: 'Jamais connectée'
 connected: 'Connectée {since}'
-transactions:
-  save: 'Une transaction est ouverte dans un éditeur de cette connexion : enregistrer ferme sa session, ce qui l’annule (ROLLBACK). | Une transaction est ouverte dans un éditeur de cette connexion : enregistrer ferme sa session, ce qui l’annule (ROLLBACK). | Des transactions sont ouvertes dans {count} éditeurs de cette connexion : enregistrer ferme leurs sessions, ce qui les annule (ROLLBACK).'
-  remove: 'Une transaction est ouverte dans un éditeur de cette connexion : supprimer la connexion ferme sa session, ce qui l’annule (ROLLBACK). | Une transaction est ouverte dans un éditeur de cette connexion : supprimer la connexion ferme sa session, ce qui l’annule (ROLLBACK). | Des transactions sont ouvertes dans {count} éditeurs de cette connexion : supprimer la connexion ferme leurs sessions, ce qui les annule (ROLLBACK).'
+open_transactions: 'Une transaction est ouverte dans un éditeur de cette connexion : enregistrer ferme sa session, ce qui l’annule (ROLLBACK). | Une transaction est ouverte dans un éditeur de cette connexion : enregistrer ferme sa session, ce qui l’annule (ROLLBACK). | Des transactions sont ouvertes dans {count} éditeurs de cette connexion : enregistrer ferme leurs sessions, ce qui les annule (ROLLBACK).'
 remove:
   title: 'Supprimer la connexion'
   description: 'Supprimer la connexion « {name} » ?'
   reassurance: 'Aucune donnée n’est perdue : seuls les paramètres de connexion enregistrés dans Prisme sont retirés, le serveur et ses bases ne sont pas touchés. La connexion pourra être recréée ultérieurement.'
   confirm: 'Supprimer'
-  and_rollback: 'Supprimer et annuler'
 new_file:
   file: 'Fichier'
   hint: 'Chemin absolu sur la machine du serveur de Prisme. Un fichier qui existe déjà est refusé.'

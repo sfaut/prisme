@@ -473,7 +473,23 @@ pub(crate) fn list(
 /// Deletes connection `id` of user `user_id`, with its settings and its probe.
 ///
 /// Returns `false` if the connection does not exist or belongs to another user.
+///
+/// # Errors
+///
+/// `ConnectionsError::InUse` if a document uses it, open or closed: the
+/// foreign key of the table refuses the deletion too.
 pub(crate) fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, ConnectionsError> {
+    let documents: Vec<String> = db
+        .prepare(
+            "SELECT name FROM documents JOIN editors USING (id)
+             WHERE user_id = ?2 AND connection_id = ?1
+             ORDER BY closed_at != '', position, id",
+        )?
+        .query_map(params![id, user_id], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    if !documents.is_empty() {
+        return Err(ConnectionsError::InUse(documents));
+    }
     let deleted = db.execute(
         "DELETE FROM connections WHERE id = ?1 AND user_id = ?2",
         params![id, user_id],
