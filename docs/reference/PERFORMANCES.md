@@ -2510,3 +2510,49 @@ compressed by `gzip -9`.
 
 No decision from the sizes alone: the page is served from the same machine,
 and a chart is loaded when it is shown.
+
+## 26. Charting libraries: eight kinds of charts, up to 1 million points
+
+Measure made on 2026-12-25 for `docs/ideas/CHARTS.md`, with eight libraries
+and eight kinds of charts (chapter 25 measured the size for the first four).
+
+**Size**: the code of the eight charts and its library, bundled and minified by
+esbuild, then compressed by `gzip -9`. Plotly and ApexCharts are taken whole,
+the others by the parts they need.
+
+| Library | gzip |
+|---|---|
+| Chart.js 4.6.4, with chartjs-chart-sankey 0.25.2 | 81.7 KB |
+| Unovis 1.9.0 | 94.2 KB |
+| Carbon Charts 1.27.28, seven kinds, style sheet included | 154.2 KB |
+| ECharts 6.1.0 | 219.2 KB |
+| Vega-Lite 6.5.0, seven kinds | 293.4 KB |
+| ApexCharts 8.10.1, six kinds | 305.2 KB |
+| AntV G2 5.4.9 | 428.3 KB |
+| Plotly 4.4.0 | 1,436.2 KB |
+
+**Time to draw**: from the call to the second frame that follows, in
+milliseconds, in headless Chrome, a new page for each measure, one run (Chart.js
+and ECharts in canvas, run twice, moved by 12 ms on 1 million points at most for
+the first and 78 ms for the second). The reduction of the points offered by the library is on
+when it has one (ECharts `minmax`, Chart.js `min-max`, G2 `lttb`).
+
+| Library | scatter, 10,000 | line, 100,000 | line, 1 million |
+|---|---|---|---|
+| Chart.js | 63 | 20 | 44 |
+| ECharts, canvas | 76 | 85 | 695 |
+| Vega-Lite, canvas | 117 | 242 | 5,000 |
+| Plotly, WebGL | 219 | 404 | 1,102 |
+| Vega-Lite, SVG | 229 | 677 | 5,529 |
+| ECharts, SVG | 261 | 107 | 861 |
+| ApexCharts | 369 | 137 | 1,775 |
+| Plotly, SVG | 378 | 90 | 356 |
+| Unovis | 388 | 409 | 3,955 |
+| Carbon Charts | 811 | 779 | 6,494 |
+| AntV G2 | 1,770 | 330 | 1,413 |
+
+The lines of 1 million points of Chart.js, ECharts (canvas) and ApexCharts were
+checked on a capture. Carbon Charts was drawn without its style sheet.
+
+**Proposal**: ECharts in SVG, for reasons told in `docs/ideas/CHARTS.md`; its
+times leave room, as Prisme reduces the points before drawing.
