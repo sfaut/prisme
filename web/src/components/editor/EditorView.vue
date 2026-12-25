@@ -108,6 +108,7 @@ import EditorViewPanel from '@/components/editor/EditorViewPanel.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
+import { useFullExport } from '@/components/result/fullExport'
 import { keepGridLayout } from '@/components/result/gridDisplay'
 import { withSectionWidth } from '@/components/pivot/config/layout'
 import { updateResultPivot } from '@/api/editors'
@@ -683,6 +684,16 @@ function insertIn(clause: string): void {
 }
 
 /**
+ * Exports the full result of a tab, on the connection and the current
+ * namespace of the editor, whose console receives its queries.
+ */
+const exportFull = useFullExport(() => ({
+  connection_id: props.connection.id,
+  namespace: state.namespace,
+  editor_id: props.editorId,
+}))
+
+/**
  * Changes the session's current namespace (like `USE`) as soon as it is
  * ready.
  *
@@ -1124,13 +1135,11 @@ defineExpose({
             v-model:filter="tab.filter"
             :tab="tab"
             :displayed="active && selectedTab === tab.id"
-            :connection-id="connection.id"
-            :editor-id="editorId"
-            :namespace="state.namespace"
             :server="state.server"
             :indent-size="indentSize"
             @insert-cte="insertCte"
             @insert-in="insertIn"
+            @export-full="exportFull"
           />
         </tabs-content>
       </tabs-root>

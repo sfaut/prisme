@@ -7,8 +7,6 @@ import { nextTick } from 'vue'
 
 import { flushPromises, mount } from '@vue/test-utils'
 
-import type { ExportInfo } from '@/api/generated/ExportInfo'
-import type { ExportRequest } from '@/api/generated/ExportRequest'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
 import { type QueryTab } from '@/api/querySession/state'
 import { formatInstant } from '@/utils/format'
@@ -17,16 +15,6 @@ import ResultView from '../ResultView.vue'
 import ResultFilter from '../ResultFilter.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { finishedTab } from './resultTabs'
-
-const startExport = vi.fn<(requested: ExportRequest) => Promise<ExportInfo>>()
-
-vi.mock('@/api/exports', () => ({
-  startExport: (requested: ExportRequest) => startExport(requested),
-  listExports: async () => ({
-    exports: [],
-    orphans: { count: 0, bytes: 0 },
-  }),
-}))
 
 vi.mock('@/api/dialectSyntax', () => ({
   // The lexical rules that the CTE of another dialect follows: those of
@@ -45,7 +33,6 @@ vi.mock('@/api/dialectSyntax', () => ({
 
 beforeEach(() => {
   setActivePinia(createPinia())
-  startExport.mockReset()
 })
 
 /**
@@ -61,8 +48,7 @@ const MARIADB: SourceInfo = {
 }
 
 /**
- * Mounts the content of a tab, with its filter, on connection 7 and
- * database `shop`, indented by 4 spaces.
+ * Mounts the content of a tab, with its filter, indented by 4 spaces.
  *
  * @param tab Tab of the query.
  * @param server Server of the editor.
@@ -73,9 +59,6 @@ function mountTab(tab: QueryTab, server: SourceInfo | null = MARIADB) {
       tab,
       displayed: false,
       filter: tab.filter,
-      connectionId: 7,
-      editorId: 2,
-      namespace: ['shop'],
       server,
       indentSize: 4,
     },
@@ -218,28 +201,33 @@ describe('ResultView', () => {
     expect(label()).toBe('Sélection en CSV (3 lignes × 2 colonnes)')
   })
 
-  it('exports the full result, with its total when the displayed result is complete', async () => {
-    startExport.mockRejectedValue(new Error('Serveur Prisme injoignable.'))
-    await exportFull(mountTab(threeRows()))
-    expect(startExport).toHaveBeenCalledWith({
-      connection_id: 7,
-      namespace: ['shop'],
-      sql: 'SELECT 1',
-      columns: [0, 1],
-      name: expect.stringMatching(/^Résultat No 1 \d{8}-\d{6}\.csv$/),
-      expected_rows: 3,
-      editor_id: 2,
-    })
+  it('asks for the full result, with its total when the displayed result is complete', async () => {
+    const complete = mountTab(threeRows())
+    await exportFull(complete)
+    expect(complete.emitted('export-full')).toEqual([
+      [
+        {
+          sql: 'SELECT 1',
+          columns: [0, 1],
+          name: expect.stringMatching(/^Résultat No 1 \d{8}-\d{6}\.csv$/),
+          expected_rows: 3,
+        },
+      ],
+    ])
 
     const truncated = threeRows()
     truncated.result = { ...truncated.result!, truncated: true }
-    await exportFull(mountTab(truncated))
-    expect(startExport.mock.calls[1]?.[0].expected_rows).toBeUndefined()
+    const cut = mountTab(truncated)
+    await exportFull(cut)
+    expect(cut.emitted('export-full')).toEqual([
+      [expect.objectContaining({ expected_rows: undefined })],
+    ])
   })
 
   it('refuses the full export of columns of the same name', async () => {
-    await exportFull(mountTab(finishedTab(['id', 'id'], [['1', '2']])))
-    expect(startExport).not.toHaveBeenCalled()
+    const wrapper = mountTab(finishedTab(['id', 'id'], [['1', '2']]))
+    await exportFull(wrapper)
+    expect(wrapper.emitted('export-full')).toBeUndefined()
   })
 
   it('groups the choices by destination, the CTE per dialect, that of the server first', async () => {
