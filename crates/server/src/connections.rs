@@ -18,7 +18,7 @@
 //! The settings every engine shares are in `connections`, those of each
 //! family of settings in its own table (`connection_servers` for the
 //! servers), the last successful connection in `connection_probes`
-//! (`migrations/0037_connections_by_family.sql`). The API carries the
+//! (`migrations/internal/0037_connections_by_family.sql`). The API carries the
 //! settings tagged by their family (`"family": "server"`); the engine of a
 //! saved connection does not change.
 //!

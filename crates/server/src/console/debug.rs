@@ -4,7 +4,7 @@
 //!
 //! The layer of this module (`DebugLayer`) turns each event of the log into
 //! a line, handed to the console's writer (`console.rs`), which saves it in
-//! the `debug_log` table (`migrations/0013_debug_log.sql`). The queries of
+//! the `debug_log` table (`migrations/internal/0013_debug_log.sql`). The queries of
 //! the history (target `sql_log::TARGET`) stay out of it: they have their
 //! own tab.
 //!

@@ -1,7 +1,7 @@
 //! Internal database of Prisme: a SQLite file in WAL mode in the data folder.
 //!
 //! It keeps the users and the connections, then the notebooks. The schema
-//! evolves through numbered SQL migrations (`migrations/` folder), applied on
+//! evolves through numbered SQL migrations (`migrations/internal/`), applied on
 //! opening. `rusqlite` is synchronous: outside startup, accesses go through
 //! dedicated blocking tasks (`spawn_blocking`).
 
@@ -19,138 +19,214 @@ pub(crate) const FILE_NAME: &str = "prisme.db";
 /// the list.
 static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
     Migrations::new(vec![
-        M::up(include_str!("../migrations/0001_users.sql")),
-        M::up(include_str!("../migrations/0002_connections.sql")),
-        M::up(include_str!("../migrations/0003_users_row_limit.sql")),
-        M::up(include_str!("../migrations/0004_connections_init_sql.sql")),
-        M::up(include_str!("../migrations/0005_editors.sql")),
+        M::up(include_str!("../migrations/internal/0001_users.sql")),
+        M::up(include_str!("../migrations/internal/0002_connections.sql")),
         M::up(include_str!(
-            "../migrations/0006_connections_session_timeout.sql"
+            "../migrations/internal/0003_users_row_limit.sql"
         )),
         M::up(include_str!(
-            "../migrations/0007_connections_server_flavor.sql"
+            "../migrations/internal/0004_connections_init_sql.sql"
+        )),
+        M::up(include_str!("../migrations/internal/0005_editors.sql")),
+        M::up(include_str!(
+            "../migrations/internal/0006_connections_session_timeout.sql"
         )),
         M::up(include_str!(
-            "../migrations/0008_connections_show_system_schemas.sql"
-        )),
-        M::up(include_str!("../migrations/0009_server_settings.sql")),
-        M::up(include_str!("../migrations/0010_users_names.sql")),
-        M::up(include_str!(
-            "../migrations/0011_users_read_only_session.sql"
-        )),
-        M::up(include_str!("../migrations/0012_query_history.sql")),
-        M::up(include_str!("../migrations/0013_debug_log.sql")),
-        M::up(include_str!(
-            "../migrations/0014_users_console_retention.sql"
+            "../migrations/internal/0007_connections_server_flavor.sql"
         )),
         M::up(include_str!(
-            "../migrations/0015_connections_server_version.sql"
-        )),
-        M::up(include_str!("../migrations/0016_users_indent_size.sql")),
-        M::up(include_str!("../migrations/0017_user_allowed_writes.sql")),
-        M::up(include_str!(
-            "../migrations/0018_query_history_run_exact.sql"
+            "../migrations/internal/0008_connections_show_system_schemas.sql"
         )),
         M::up(include_str!(
-            "../migrations/0019_user_allowed_writes_temporary.sql"
+            "../migrations/internal/0009_server_settings.sql"
+        )),
+        M::up(include_str!("../migrations/internal/0010_users_names.sql")),
+        M::up(include_str!(
+            "../migrations/internal/0011_users_read_only_session.sql"
         )),
         M::up(include_str!(
-            "../migrations/0020_query_history_navigator.sql"
+            "../migrations/internal/0012_query_history.sql"
         )),
-        M::up(include_str!("../migrations/0021_exports.sql")),
-        M::up(include_str!("../migrations/0022_query_history_export.sql")),
-        M::up(include_str!("../migrations/0023_result_tabs_pivot.sql")),
-        M::up(include_str!("../migrations/0024_result_chunks.sql")),
+        M::up(include_str!("../migrations/internal/0013_debug_log.sql")),
         M::up(include_str!(
-            "../migrations/0025_users_concat_max_bytes.sql"
+            "../migrations/internal/0014_users_console_retention.sql"
         )),
         M::up(include_str!(
-            "../migrations/0026_users_pivot_refresh_ms.sql"
+            "../migrations/internal/0015_connections_server_version.sql"
         )),
         M::up(include_str!(
-            "../migrations/0027_query_history_interrupted.sql"
-        )),
-        M::up(include_str!("../migrations/0028_console_editor.sql")),
-        M::up(include_str!("../migrations/0029_result_tabs_outcome.sql")),
-        M::up(include_str!(
-            "../migrations/0030_query_history_diagnostics.sql"
-        )),
-        M::up(include_str!("../migrations/0031_editors_navigator.sql")),
-        M::up(include_str!("../migrations/0032_editors_display.sql")),
-        M::up(include_str!("../migrations/0033_users_display.sql")),
-        M::up(include_str!("../migrations/0034_result_tabs_grid.sql")),
-        M::up(include_str!("../migrations/0035_editors_database.sql")),
-        M::up(include_str!(
-            "../migrations/0036_connections_connected_at.sql"
-        )),
-        M::up(include_str!("../migrations/0037_connections_by_family.sql")).foreign_key_check(),
-        M::up(include_str!("../migrations/0038_write_kinds.sql")).foreign_key_check(),
-        M::up(include_str!(
-            "../migrations/0039_users_remote_locations.sql"
-        )),
-        M::up(include_str!("../migrations/0040_write_kinds_sqlite.sql")),
-        M::up(include_str!("../migrations/0041_engine_sqlite.sql")),
-        M::up(include_str!(
-            "../migrations/0042_query_history_databases.sql"
+            "../migrations/internal/0016_users_indent_size.sql"
         )),
         M::up(include_str!(
-            "../migrations/0043_connection_file_options.sql"
+            "../migrations/internal/0017_user_allowed_writes.sql"
         )),
         M::up(include_str!(
-            "../migrations/0044_users_closed_editors_retention.sql"
+            "../migrations/internal/0018_query_history_run_exact.sql"
         )),
         M::up(include_str!(
-            "../migrations/0045_user_unqualified_names.sql"
+            "../migrations/internal/0019_user_allowed_writes_temporary.sql"
         )),
-        M::up(include_str!("../migrations/0046_editors_name_required.sql")),
-        M::up(include_str!("../migrations/0047_editors_rebuilt.sql")).foreign_key_check(),
         M::up(include_str!(
-            "../migrations/0048_connection_files_alias.sql"
+            "../migrations/internal/0020_query_history_navigator.sql"
+        )),
+        M::up(include_str!("../migrations/internal/0021_exports.sql")),
+        M::up(include_str!(
+            "../migrations/internal/0022_query_history_export.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0023_result_tabs_pivot.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0024_result_chunks.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0025_users_concat_max_bytes.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0026_users_pivot_refresh_ms.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0027_query_history_interrupted.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0028_console_editor.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0029_result_tabs_outcome.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0030_query_history_diagnostics.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0031_editors_navigator.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0032_editors_display.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0033_users_display.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0034_result_tabs_grid.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0035_editors_database.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0036_connections_connected_at.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0037_connections_by_family.sql"
         ))
         .foreign_key_check(),
-        M::up(include_str!("../migrations/0049_editors_namespace.sql")).foreign_key_check(),
-        M::up(include_str!("../migrations/0050_write_kinds_call.sql")),
-        M::up(include_str!("../migrations/0051_write_kinds_duckdb.sql")),
-        M::up(include_str!("../migrations/0052_engine_duckdb.sql")),
+        M::up(include_str!("../migrations/internal/0038_write_kinds.sql")).foreign_key_check(),
         M::up(include_str!(
-            "../migrations/0053_connection_allowed_folders.sql"
-        )),
-        M::up(include_str!("../migrations/0054_users_time_zone.sql")),
-        M::up(include_str!("../migrations/0055_write_kinds_schemas.sql")).foreign_key_check(),
-        M::up(include_str!("../migrations/0056_users_editor_save_ms.sql")),
-        M::up(include_str!("../migrations/0057_editors_library.sql")),
-        M::up(include_str!("../migrations/0058_result_tabs_ordinal.sql")),
-        M::up(include_str!(
-            "../migrations/0059_users_editor_max_mebibytes.sql"
+            "../migrations/internal/0039_users_remote_locations.sql"
         )),
         M::up(include_str!(
-            "../migrations/0060_users_editor_max_megabytes.sql"
+            "../migrations/internal/0040_write_kinds_sqlite.sql"
         )),
         M::up(include_str!(
-            "../migrations/0061_connection_servers_tls.sql"
+            "../migrations/internal/0041_engine_sqlite.sql"
         )),
         M::up(include_str!(
-            "../migrations/0062_write_kinds_administration.sql"
-        )),
-        M::up(include_str!("../migrations/0063_write_kinds_server.sql")),
-        M::up(include_str!("../migrations/0064_engine_postgresql.sql")),
-        M::up(include_str!(
-            "../migrations/0065_result_chunks_single_run.sql"
-        )),
-        M::up(include_str!("../migrations/0066_result_chunks_runs.sql")),
-        M::up(include_str!("../migrations/0067_users_language.sql")),
-        M::up(include_str!("../migrations/0068_users_updates.sql")),
-        M::up(include_str!("../migrations/0069_engine_clickhouse.sql")),
-        M::up(include_str!(
-            "../migrations/0070_connection_servers_names.sql"
+            "../migrations/internal/0042_query_history_databases.sql"
         )),
         M::up(include_str!(
-            "../migrations/0071_users_remote_max_megabytes.sql"
+            "../migrations/internal/0043_connection_file_options.sql"
         )),
         M::up(include_str!(
-            "../migrations/0072_users_concat_max_bytes_bound.sql"
+            "../migrations/internal/0044_users_closed_editors_retention.sql"
         )),
-        M::up(include_str!("../migrations/0073_documents.sql")).foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0045_user_unqualified_names.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0046_editors_name_required.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0047_editors_rebuilt.sql"
+        ))
+        .foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0048_connection_files_alias.sql"
+        ))
+        .foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0049_editors_namespace.sql"
+        ))
+        .foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0050_write_kinds_call.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0051_write_kinds_duckdb.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0052_engine_duckdb.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0053_connection_allowed_folders.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0054_users_time_zone.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0055_write_kinds_schemas.sql"
+        ))
+        .foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0056_users_editor_save_ms.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0057_editors_library.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0058_result_tabs_ordinal.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0059_users_editor_max_mebibytes.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0060_users_editor_max_megabytes.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0061_connection_servers_tls.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0062_write_kinds_administration.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0063_write_kinds_server.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0064_engine_postgresql.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0065_result_chunks_single_run.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0066_result_chunks_runs.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0067_users_language.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0068_users_updates.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0069_engine_clickhouse.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0070_connection_servers_names.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0071_users_remote_max_megabytes.sql"
+        )),
+        M::up(include_str!(
+            "../migrations/internal/0072_users_concat_max_bytes_bound.sql"
+        )),
+        M::up(include_str!("../migrations/internal/0073_documents.sql")).foreign_key_check(),
     ])
 });
 

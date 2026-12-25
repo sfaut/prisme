@@ -2,7 +2,7 @@
 //! identifies the user and is changed by `prisme --setup` or `--user-email`.
 //! The preferences of the user are its settings (`settings.rs`).
 //!
-//! The names are stored in the `users` table (see `migrations/0010_users_names.sql`).
+//! The names are stored in the `users` table (see `migrations/internal/0010_users_names.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
 
 use crate::connections::count;
