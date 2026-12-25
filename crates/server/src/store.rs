@@ -306,6 +306,9 @@ pub(crate) fn open_in_memory() -> Connection {
 }
 
 #[cfg(test)]
+mod schema_document;
+
+#[cfg(test)]
 mod tests {
     use prisme_connectors::api::{Engine, Family};
     use prisme_connectors::flavor::Flavor;

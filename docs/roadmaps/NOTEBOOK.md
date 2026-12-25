@@ -106,7 +106,7 @@ Three proposals, truly different, in one artifact, with the theme and the compon
 - ✅ `database_name` and `schema_name` of the editors (decision 4)
 - ✅ Migrations of `prisme.db` in a folder of their own (decision 40)
 - ✅ Deletion of a connection in use refused, folders guarded by the database (decision 5)
-- ⬜ Document of the schema, its test, and the rule in `CLAUDE.md` (decision 7)
+- ✅ Document of the schema, its test, and the rule in `CLAUDE.md` (decision 7)
 
 ## 3. Shared parts
 
