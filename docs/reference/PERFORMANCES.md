@@ -2554,5 +2554,37 @@ when it has one (ECharts `minmax`, Chart.js `min-max`, G2 `lttb`).
 The lines of 1 million points of Chart.js, ECharts (canvas) and ApexCharts were
 checked on a capture. Carbon Charts was drawn without its style sheet.
 
-**Proposal**: ECharts in SVG, for reasons told in `docs/ideas/CHARTS.md`; its
-times leave room, as Prisme reduces the points before drawing.
+**Fifteen kinds and a trial of our own**, the same day: area, stacked lines, both
+stacked kinds in %, box plot, violin plot and heatmap are added, with a trial
+written over `d3-scale`, `d3-shape`, `d3-sankey` and `d3-array`. Sizes by the same method,
+in KB (1,000 bytes), each for the kinds it draws:
+
+| Library | gzip |
+|---|---|
+| Trial of our own | 24.6 KB |
+| Chart.js, with its three plugins | 91.4 KB |
+| Unovis | 101.1 KB |
+| Carbon Charts, style sheet included | 161.3 KB |
+| ECharts | 232.5 KB |
+| Vega-Lite | 294.3 KB |
+| ApexCharts | 320.7 KB |
+| AntV G2 | 429.1 KB |
+| Plotly | 1,436.9 KB |
+
+Times to draw of a second series, two runs, lowest and highest. The machine was
+slower than for the table above (ECharts in SVG went from 261 to 429 ms at
+least): the two series are not to be mixed.
+
+| Library | scatter, 10,000 | line, 100,000 | line, 1 million |
+|---|---|---|---|
+| Trial of our own, SVG | 51 to 132 | 28 | 28 to 69 |
+| Chart.js | 76 to 141 | 34 to 36 | 38 to 49 |
+| ECharts, canvas | 56 to 92 | 124 to 188 | 1,294 to 1,312 |
+| ECharts, SVG | 429 to 488 | 177 to 215 | 1,313 to 1,567 |
+| Unovis | 398 to 517 | 507 to 593 | 2,950 to 3,282 |
+
+The trial keeps the lowest and the highest point of each of 800 columns before it
+draws a line, and draws bare circles, without tooltips.
+
+**Decision**: open, between the trial of our own and ECharts in SVG, for reasons
+told in `docs/ideas/CHARTS.md`.
