@@ -2587,3 +2587,20 @@ The trial keeps the lowest and the highest point of each of 800 columns before i
 draws a line, and draws bare circles, without tooltips.
 
 **Decision**: a library of our own over the modules of D3, for reasons told in `docs/ideas/CHARTS.md`.
+
+**Data in columns or in rows**, the form in which a provider answers the
+library, on 2026-12-25: three columns (hour, country, amount), Node.js 26.7.0,
+median of 9 runs, reading by `JSON.parse`.
+
+| Points | Size, columns | Size, rows | Reading, columns | Reading, rows |
+|---|---|---|---|---|
+| 36 | 1.2 KB | 2.0 KB | under 0.01 ms | 0.01 ms |
+| 10,000 | 309 KB | 563 KB | 0.8 ms | 1.9 ms |
+| 100,000 | 3,093 KB | 5,632 KB | 8.3 ms | 18.6 ms |
+
+(KB of 1,024 bytes.) A chart rarely has more than a few thousand points: the
+speed does not decide.
+
+**Decision**: columns between the provider and the library, as they carry their
+type and allow two columns of the same name; rows or columns, as one prefers, for
+who gives the data (`docs/ideas/CHART-LIBRARY.md`, section 4).

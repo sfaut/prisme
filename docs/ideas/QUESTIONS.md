@@ -43,6 +43,11 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 - **Multi-database conformance suite** as a safety net.
 - **Abstract storage and connector interface**, to be able to change the workspace engine later. The connectors have theirs since SQLite (`crates/connectors/src/api.rs`): traits and a registry of the drivers, capabilities sent to the interface, a contract suite run on every engine (`docs/guides/DEVELOPER.md`, section "Adding an engine").
 - **Locations with an explicit protocol** for the databases held in files (`file`, `http`, `https`, `memory`), each protocol behind a provider, so that `s3` or `ftp` join without touching the engines (`docs/guides/DEVELOPER.md`, section "Adding a protocol").
+- **Parts of Prisme as packages**, looked at on 2026-12-25, after Abscisse (`docs/ideas/CHART-LIBRARY.md`, section 3) (proposal). A package is worth its upkeep when the part serves someone else than Prisme, or when its boundary is not held otherwise.
+  - The Rust side is already in packages: `splitter` (1,268 lines) and `store` (1,517) depend on no other crate of Prisme, `pivot` (9,178) on `store` alone. Nothing to move; `splitter` and `pivot` could be published as they are the day someone else needs them.
+  - The split panels of the interface (`web/src/components/split/`, 1,329 lines) are the best candidate of the page: one import from the rest of Prisme, its tooltip. They gain nothing from it as long as Prisme is their only user.
+  - The client of PostgreSQL (`crates/connectors/src/postgresql/wire.rs`, 693 lines) is tied to the settings, notices and failures common to the connectors.
+  - The interface of the Pivoteur (9,700 lines), the grid of results and the components of `ui/` are tied to the types of the server, the theme and the languages: they stay.
 
 ## 3. Ideas dropped or postponed
 
