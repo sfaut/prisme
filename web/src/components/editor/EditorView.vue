@@ -26,7 +26,7 @@
   While a transaction is open on the session's connection, a status badge
   says so at the right end of the editor's header, until
   its COMMIT or ROLLBACK. The banners of the session (closed, server too old,
-  databases not opened, error) stand under that header.
+  databases not opened, error: `SessionNotices.vue`) stand under that header.
   The session can be closed from the object navigator ("Déconnecter",
   `disconnect`), or by the server: the view then shows it closed, with
   "Reconnecter", which opens a new one in place, on the last current
@@ -71,7 +71,6 @@ import {
 
 import { analyzeSql } from '@/api/analyze'
 import { beautify } from '@/api/beautify'
-import { serverLabel, unavailableWarning, versionWarning } from '@/api/connections'
 import {
   closeSession,
   deleteResult,
@@ -118,6 +117,7 @@ import { type ViewPanel, fillingPanel } from './editorLayout'
 import { nextShownTab } from './shownTab'
 import ResultTab from '@/components/result/ResultTab.vue'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
+import SessionNotices from '@/components/session/SessionNotices.vue'
 import { useRunControls } from '@/components/session/runControls'
 import { useSqlContext } from '@/components/session/sqlContext'
 import SplitGroup from '@/components/split/SplitGroup.vue'
@@ -128,7 +128,6 @@ import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navig
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
 import { type Appending, appendBlock, appendQueries } from './queryAppend'
-import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { notify } from '@/components/ui/toasts'
@@ -389,21 +388,6 @@ function closeTab(tab: QueryTab): void {
   session.closeTab(tab.id)
   deleteResult(tab.id).catch(reportFailure)
 }
-
-/**
- * Warning of a session opened on a server older than the oldest version
- * Prisme supports, `null` otherwise.
- */
-const versionNotice = computed(() => {
-  const warning = state.server ? versionWarning(state.server) : null
-  return state.server && warning ? `${serverLabel(state.server)}\n${warning}` : null
-})
-
-/**
- * Warning of a session opened without some databases of its source, which
- * could not be opened, `null` otherwise.
- */
-const databasesNotice = computed(() => (state.server ? unavailableWarning(state.server) : null))
 
 /**
  * Controls of the runs, for the buttons "Exécuter" (`one`), "Exécuter
@@ -1024,16 +1008,7 @@ defineExpose({
           </template>
         </panel-header>
 
-        <ui-message
-          v-if="state.status === 'closed'"
-          tone="warning"
-          :message="$t('editor.session.closed')"
-        >
-          <ui-button :label="$t('editor.session.reconnect')" @click="session.reopen()" />
-        </ui-message>
-        <ui-message v-if="versionNotice" tone="warning" :message="versionNotice" />
-        <ui-message v-if="databasesNotice" tone="warning" :message="databasesNotice" />
-        <ui-message v-if="state.error" tone="error" :message="state.error" />
+        <session-notices :state="state" @reopen="session.reopen()" />
 
         <sql-editor
           ref="editor"
