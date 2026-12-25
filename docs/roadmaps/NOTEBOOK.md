@@ -55,7 +55,7 @@ Cells:
 
 15. **Queries of a SQL cell**: any number, of which one at most returns rows. A second one is refused before the run; the user splits the cell.
 16. **Text cells**: Markdown or HTML, one language per cell. Scripts never run, and the styles stay inside the cell. HTML written in Markdown is shown as text.
-17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Running the cell shows the rendering alone, and a button **Modifier** opens the code again.
+17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Its three icons stay in the header of the cell, whatever the display; running the cell shows the rendering alone.
 18. **Deleting or renaming a cell that others read** asks for a confirmation, which names them.
 19. **Drafts**: the mechanism of the editors, purge after the closing included.
 
@@ -69,12 +69,15 @@ Running and results:
 25. **Reuse**: a cell whose source is the notebook reads the others by their names. It cannot change their results: `DELETE FROM clients` is refused, after the analysis of the SQL.
 26. **Out of date**: a cell says why: a cell it reads ran again, its text changed, its connection, its database or its schema changed. A cycle is refused.
 27. **Tout exécuter** follows the dependencies, asks for a confirmation when a cell writes in a database, and shows the text cells as rendered.
+28. **Layout: a document in one column**, chosen among the three mockups (2026-12-25). It takes the whole width by default, and a percentage narrows it on very wide screens. Each cell is a framed block on a tinted background, so that its limits are clear; the active one has a coloured frame.
+29. **List of the cells in a side panel**, opened from the activity bar: name, state and links of each cell; a click goes to the cell.
+30. **An insertion line between the cells**, before the first and after the last: hovering or focusing it offers **SQL**, **Markdown** and **HTML**, and one click inserts the cell there, ready for typing. The same lines receive a cell that is moved. [Databricks](https://docs.databricks.com/notebooks/new-cell-ui-orientation.html) and [CoCalc](https://doc.cocalc.com/jupyter-enhancements.html) insert in the same place, by hovering between two cells.
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
 ## 1. Mockups
 
-Three proposals of the skill `frontend-design`, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
+Three proposals of the skill `frontend-design`, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full; the page now shows the layout chosen (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
 
 - ✅ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
 - ⬜ Proposal chosen, with the buttons of a cell and the height of the grids
