@@ -82,6 +82,15 @@ Running and results:
 38. **Three displays of a SQL cell**, by the same icons in the same place as those of a text cell (decision 17): SQL alone, SQL and result, result alone. SQL alone folds the grid (decision 22), and a line gives the number of its rows. An error shows in the three, and running a cell does not change its display.
 39. **Preferences, section Carnets**: largest automatic height of the SQL (10 lines, from 4 to 50), height of the results (8 rows, from 3 to 50), width of a new notebook (100 %, from 50 to 100). They apply where nothing was set by hand.
 
+Migrations (2026-12-26):
+
+40. **Two series of migrations**, each with its folder, its numbers and its list in the code: `crates/server/migrations/internal/` for `prisme.db` (SQLite), which also holds the tables of the notebooks, and `crates/server/migrations/notebooks/` for the files of the notebooks (DuckDB). The tables of results follow the queries and have no migration.
+    - **Version of a file**: kept in the file itself, in the table `prisme.schema_version`, of one row, created with the file and changed in the same transaction as the migration. No cell can write in the schema `prisme`. `prisme.db` keeps no copy of it, as a file restored from a backup would make it wrong.
+    - **Every notebook is migrated at the start of Prisme**, open or not, so that all the files have the same version. They are migrated one by one, in the background; a notebook opened before its turn goes first.
+    - A file that fails keeps its former version whole. The failure names the notebook, the others go on, and the next start tries again.
+    - The version is checked at the opening too, for a file copied into the folder while Prisme runs. A file newer than Prisme is refused; a file without a version is reported and left as it is.
+    - After an update of Prisme, the files are migrated only once the new version has started well: the former version, put back with its copy of `prisme.db`, could not open them otherwise.
+
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
 ## 1. Mockups
@@ -95,6 +104,7 @@ Three proposals, truly different, in one artifact, with the theme and the compon
 
 - ✅ `documents`, and migration of the editors, their folders and their badges (decision 1), in a commit of its own
 - ⬜ `database_name` and `schema_name` of the editors (decision 4)
+- ⬜ Migrations of `prisme.db` in a folder of their own (decision 40)
 - ⬜ Deletion of a connection in use refused, folders guarded by the database (decision 5)
 - ⬜ Document of the schema, its test, and the rule in `CLAUDE.md` (decision 7)
 
@@ -128,6 +138,7 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 - ⬜ Interface of storage, which the editors can take later
 - ⬜ File of a notebook: creation, renaming, deletion (decision 8)
 - ⬜ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB. The connectors hand texts today: the most delicate part of this plan
+- ⬜ Version of a file, and migration of every notebook at the start (decision 40)
 - ⬜ `result_tables` and the replacement of a result (decisions 11 and 12)
 - ⬜ Cleaning (decision 14)
 - ⬜ Prisme killed during a run and a replacement, measured
