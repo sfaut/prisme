@@ -8,7 +8,7 @@
   - Kept rows: the grid exposes how many rows the filter keeps
     (`keptCount`), which the result tab shows in its status bar.
   - Data explorer: the grid on screen (`displayed`) gives the explorer of
-    its editor (`EDITOR_ID`, given by `EditorView`) the selected values of a
+    its document (`DOCUMENT_EXPLORER`) the selected values of a
     JSON or XML column (`explorer` store): a column of type `JSON`, or a
     text column that holds JSON or XML. The explorer opens from the activity
     bar.
@@ -78,7 +78,7 @@ import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { Cell, UserFilter } from '@/api/querySession/state'
 import { cssPixels, rootFontPixels } from '@/utils/cssLength'
 import { type ExplorerContent, useExplorerStore } from '@/stores/explorer'
-import { injectEditorId } from '@/components/editor/editorId'
+import { injectDocumentExplorer } from '@/components/explorer/documentExplorer'
 
 import {
   type GridFrame,
@@ -829,9 +829,9 @@ function onKeydown(event: KeyboardEvent): void {
 const explorer = useExplorerStore()
 
 /**
- * Id of the grid's editor, whose data explorer it gives its selection to.
+ * Data explorer of the grid's document, which it gives its selection to.
  */
-const editorId = injectEditorId()
+const { documentId, open: explorerOpen } = injectDocumentExplorer()
 
 /**
  * Identity of the grid with the data explorer.
@@ -863,22 +863,22 @@ function explorerContent(): ExplorerContent {
   }
 }
 
-// The grid on screen keeps the open explorer of its editor up to date:
+// The grid on screen keeps the open explorer of its document up to date:
 // selection, new rows (a sorted view moves them), detected content. Off
 // screen, it withdraws.
 watch(
-  [() => props.displayed, () => explorer.layoutOf(editorId).open, selection, view, contentKinds],
+  [() => props.displayed, explorerOpen, selection, view, contentKinds],
   () => {
     if (!props.displayed) {
-      explorer.release(editorId, gridId)
-    } else if (explorer.layoutOf(editorId).open) {
-      explorer.show(editorId, gridId, explorerContent())
+      explorer.release(documentId, gridId)
+    } else if (explorerOpen()) {
+      explorer.show(documentId, gridId, explorerContent())
     }
   },
   { immediate: true },
 )
 
-onBeforeUnmount(() => explorer.release(editorId, gridId))
+onBeforeUnmount(() => explorer.release(documentId, gridId))
 
 /**
  * Number of rows the user filter keeps, among those examined so far.

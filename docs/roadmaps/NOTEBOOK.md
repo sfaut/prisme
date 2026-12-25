@@ -26,7 +26,7 @@ Internal database (SQLite):
 4. **Default database and schema**: two columns, empty when the engine lacks the level, as no engine of Prisme has more than two. The editors leave their JSON for the same columns.
 5. **Foreign keys**: `ON UPDATE CASCADE` on all of them. On deletion:
     - `CASCADE` for what does not exist without its parent: user, document, cell, run;
-    - refused for a connection in use, by a message that names the documents, and for a folder that is not empty. Today an editor loses its connection without a word;
+    - refused for a connection in use, by a message that names the documents, and for a folder that is not empty. A closed draft uses its connection until its purge, and refuses it too (2026-12-26);
     - `SET NULL` for the connection of a past run, which does not hold back a deletion.
 
     The refusal is written `NO ACTION`, checked at the end of the statement, where `RESTRICT` acts at once ([SQLite](https://www.sqlite.org/foreignkeys.html#fk_actions)): deleting a user then deletes their connections and their notebooks together.
@@ -112,10 +112,10 @@ Three proposals, truly different, in one artifact, with the theme and the compon
 
 Nothing changes for the editor. One commit per extraction, and only what the notebook uses.
 
-- ⬜ `EditorView.vue`: `useRunControls` (run, stop), `useSqlContext` (dialect, completion, errors), `SessionNotices.vue` (banners of the session)
-- ⬜ `ResultView.vue`: `useResultExports` (CSV, CTE, `IN`), saving of the display left to the user of the component, full export from an editor or a cell
-- ⬜ `ResultGrid.vue`: data explorer attached to the document
-- ⬜ Server: one execution, two destinations of the rows behind one trait, the result tab in SQLite or the cell in DuckDB
+- ✅ `EditorView.vue`: `useRunControls` (run, stop), `useSqlContext` (dialect, completion, errors), `SessionNotices.vue` (banners of the session)
+- ✅ `ResultView.vue`: `useResultExports` (CSV, CTE, `IN`), saving of the display left to the user of the component, full export from an editor or a cell
+- ✅ `ResultGrid.vue`: data explorer attached to the document
+- ✅ Server: one execution, two destinations of the rows behind one trait, the result tab in SQLite or the cell in DuckDB
 
 ## 4. Empty notebook
 

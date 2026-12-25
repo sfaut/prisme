@@ -79,9 +79,9 @@ import { vTooltip } from '@/components/ui/tooltip'
 
 const props = defineProps<{
   /**
-   * Id of the editor of the explorer, whose grid it follows.
+   * Id of the document of the explorer, whose grid it follows.
    */
-  editorId: number
+  documentId: number
 }>()
 
 const explorer = useExplorerStore()
@@ -116,7 +116,7 @@ function currentWrapping() {
  * Document of the selected values, `null` without values to show.
  */
 const formatted = computed(() => {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   return content.state === 'values' ? dataDocument(content.kind, content.cells) : null
 })
 
@@ -124,7 +124,7 @@ const formatted = computed(() => {
  * Selected rows shown as text, `null` for JSON or XML values.
  */
 const records = computed(() => {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   return content.state === 'records' ? content.records : null
 })
 
@@ -141,7 +141,7 @@ const text = computed(() =>
 const { t } = useI18n()
 
 const message = computed(() => {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   switch (content.state) {
     case 'none':
       return t('explorer.empty')
@@ -158,7 +158,7 @@ const message = computed(() => {
  * others.
  */
 const subtitle = computed(() => {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   switch (content.state) {
     case 'values':
       return `${content.column} · ${content.kind.toUpperCase()} · ${t('explorer.count.values', { count: formatNumber(content.cells.length) }, content.cells.length)}`
@@ -194,7 +194,7 @@ const current = ref(0)
  * Format of the shown values, `null` without values.
  */
 const kind = computed(() => {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   return content.state === 'values' ? content.kind : null
 })
 
@@ -410,7 +410,7 @@ async function copy(): Promise<void> {
  * Language of the format of the shown values.
  */
 function currentLanguage() {
-  const content = explorer.contentOf(props.editorId)
+  const content = explorer.contentOf(props.documentId)
   return content.state === 'values' && content.kind === 'xml' ? xml() : json()
 }
 

@@ -40,12 +40,11 @@ const RECORDS: ExplorerContent = {
 }
 
 /**
- * Mounts the explorer of editor 1, open.
+ * Mounts the explorer of document 1.
  */
 function mountExplorer() {
   const explorer = useExplorerStore()
-  explorer.layoutOf(1).open = true
-  const wrapper = mount(ExplorerPanel, { props: { editorId: 1 }, attachTo: document.body })
+  const wrapper = mount(ExplorerPanel, { props: { documentId: 1 }, attachTo: document.body })
   return { explorer, wrapper }
 }
 

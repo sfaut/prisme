@@ -1,16 +1,20 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { mount } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
+import { nextTick, ref } from 'vue'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import { type GridLayout, NO_FILTER, type UserFilter } from '@/api/querySession/state'
+import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
 import { useExplorerStore } from '@/stores/explorer'
 
 import ResultGrid from '../ResultGrid.vue'
 
 beforeEach(() => setActivePinia(createPinia()))
+
+// A grid left mounted would go on publishing to the store of its own test.
+enableAutoUnmount(afterEach)
 
 /**
  * Mounts the grid.
@@ -259,6 +263,17 @@ describe('ResultGrid and the data explorer', () => {
     HTMLElement.prototype.setPointerCapture = () => {}
   })
 
+  /**
+   * Is the explorer of the document open? The document gives it to its grid.
+   */
+  const explorerOpen = ref(false)
+  const global = {
+    provide: { [DOCUMENT_EXPLORER as symbol]: { documentId: 0, open: () => explorerOpen.value } },
+  }
+  beforeEach(() => {
+    explorerOpen.value = false
+  })
+
   const columns = ['id', 'doc']
   const rows = [
     ['1', '{"a":1}'],
@@ -272,6 +287,7 @@ describe('ResultGrid and the data explorer', () => {
   it('opens the explorer, and gives it the selected values of a JSON column', async () => {
     const explorer = useExplorerStore()
     const wrapper = mount(ResultGrid, {
+      global,
       props: {
         columns,
         rightAligned: [true, false],
@@ -282,7 +298,7 @@ describe('ResultGrid and the data explorer', () => {
         filter: NO_FILTER,
       },
     })
-    explorer.layoutOf(0).open = true
+    explorerOpen.value = true
     await nextTick()
     expect(explorer.contentOf(0)).toEqual({ state: 'none' })
     await wrapper.findAll('.grid-column-name')[1]!.trigger('pointerdown')
@@ -305,8 +321,9 @@ describe('ResultGrid and the data explorer', () => {
 
   it('takes a column of type JSON as JSON, scalars included', async () => {
     const explorer = useExplorerStore()
-    explorer.layoutOf(0).open = true
+    explorerOpen.value = true
     const wrapper = mount(ResultGrid, {
+      global,
       props: {
         columns: ['value'],
         rightAligned: [false],
@@ -329,8 +346,9 @@ describe('ResultGrid and the data explorer', () => {
 
   it('gives nothing while it is off screen', async () => {
     const explorer = useExplorerStore()
-    explorer.layoutOf(0).open = true
+    explorerOpen.value = true
     const wrapper = mount(ResultGrid, {
+      global,
       props: {
         columns,
         rightAligned: [true, false],

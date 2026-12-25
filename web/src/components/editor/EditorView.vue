@@ -26,7 +26,7 @@
   While a transaction is open on the session's connection, a status badge
   says so at the right end of the editor's header, until
   its COMMIT or ROLLBACK. The banners of the session (closed, server too old,
-  databases not opened, error) stand under that header.
+  databases not opened, error: `SessionNotices.vue`) stand under that header.
   The session can be closed from the object navigator ("Déconnecter",
   `disconnect`), or by the server: the view then shows it closed, with
   "Reconnecter", which opens a new one in place, on the last current
@@ -71,7 +71,6 @@ import {
 
 import { analyzeSql } from '@/api/analyze'
 import { beautify } from '@/api/beautify'
-import { serverLabel, unavailableWarning, versionWarning } from '@/api/connections'
 import {
   closeSession,
   deleteResult,
@@ -82,7 +81,6 @@ import {
 } from '@/api/editors'
 import type { AttachedDatabase } from '@/api/generated/AttachedDatabase'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
-import type { DialectOptions } from '@/api/generated/DialectOptions'
 import type { Namespace } from '@/api/generated/Namespace'
 import type { SelectionRange } from '@/api/generated/SelectionRange'
 import type { TextEnd } from '@/api/generated/TextEnd'
@@ -91,7 +89,6 @@ import { useI18n } from 'vue-i18n'
 import {
   type BatchProgress,
   batchProgress,
-  errorOffset,
   stoppable,
   refreshState,
 } from '@/api/querySession/selectors'
@@ -102,7 +99,6 @@ import {
   schemaChangeSettled,
 } from '@/api/querySession/state'
 import { useQuerySession } from '@/api/querySession'
-import { innerLevel } from '@/api/namespaceLevels'
 import { sameNamespace, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { useSettingsStore } from '@/stores/settings'
@@ -112,26 +108,27 @@ import EditorViewPanel from '@/components/editor/EditorViewPanel.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
-import { keepGridLayout } from '@/components/result/gridDisplay'
+import { useFullExport } from '@/components/result/fullExport'
+import { keepGridLayout, scheduleGridSave } from '@/components/result/gridDisplay'
 import { withSectionWidth } from '@/components/pivot/config/layout'
 import { updateResultPivot } from '@/api/editors'
-import { EDITOR_ID } from './editorId'
+import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { type ViewPanel, fillingPanel } from './editorLayout'
 import { nextShownTab } from './shownTab'
 import ResultTab from '@/components/result/ResultTab.vue'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
+import SessionNotices from '@/components/session/SessionNotices.vue'
+import { useRunControls } from '@/components/session/runControls'
+import { useSqlContext } from '@/components/session/sqlContext'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
-import { DEFAULT_INDENT_SIZE } from './editorIndent'
-import type { EngineError } from './engineErrors'
 import SqlEditor from './SqlEditor.vue'
 import { movedItems, useTabDrag } from '@/components/tab/tabDrag'
 import { type NavigatorFile, selectAllQuery } from '@/components/navigator/navigatorNodes'
 import { cteStatement } from '@/components/result/cte'
 import { indexOperations } from '@/components/navigator/indexOperations'
 import { type Appending, appendBlock, appendQueries } from './queryAppend'
-import UiMessage from '@/components/ui/UiMessage.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { notify } from '@/components/ui/toasts'
@@ -221,13 +218,13 @@ const connections = useConnectionsStore()
 const state = session.state
 
 /**
- * Lexical settings of the session (`ANSI_QUOTES`, `NO_BACKSLASH_ESCAPES`), those of a session without
- * modes as long as the source is unknown.
+ * What the SQL editor and the beautifier know of the session.
  */
-const dialectOptions = computed<DialectOptions>(() => ({
-  ansi_quotes: state.server?.ansi_quotes ?? false,
-  no_backslash_escapes: state.server?.no_backslash_escapes ?? false,
-}))
+const { dialectOptions, indentSize, editorProps } = useSqlContext(
+  state,
+  () => props.connection.id,
+  sql,
+)
 
 /**
  * Reset of the display of the editor (`editorDisplays.reset`): the grid of
@@ -251,12 +248,6 @@ function resetTabs(): void {
 onScopeDispose(displays.onReset(props.editorId, resetTabs))
 const settings = useSettingsStore()
 
-/**
- * Width of an indentation level, in spaces: that of the settings, for the
- * editor and the beautifier.
- */
-const indentSize = computed(() => settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE)
-
 const { t } = useI18n()
 
 /**
@@ -272,7 +263,10 @@ const limitOptions = computed(() =>
 const editor = useTemplateRef<InstanceType<typeof SqlEditor>>('editor')
 
 // The grids under the view publish to the data explorer of this editor.
-provide(EDITOR_ID, props.editorId)
+provide(DOCUMENT_EXPLORER, {
+  documentId: props.editorId,
+  open: () => display.panels.explorer.open,
+})
 
 /**
  * Panels of the editor's tab, part of its display (`editorDisplays` store):
@@ -400,75 +394,12 @@ function closeTab(tab: QueryTab): void {
 }
 
 /**
- * Tooltip of the run buttons while queries run: a click stops them.
+ * Controls of the runs, for the buttons "Exécuter" (`one`), "Exécuter
+ * précisément" (`exact`) and "Exécuter tout" (`all`). A run started elsewhere
+ * (a table opened from the navigator, a refreshed tab) counts as "Exécuter".
  */
-const STOP_TIP = computed((): Tooltip => ({
-  title: t('editor.stop.title'),
-  description: t('editor.stop.description'),
-}))
-
-/**
- * Do queries run?
- */
-const running = computed(() => state.status === 'running')
-
-/**
- * Can a run start? On a closed session too: it opens again first.
- */
-const canRun = computed(() => state.status === 'ready' || state.status === 'closed')
-
-/**
- * Warning of a session opened on a server older than the oldest version
- * Prisme supports, `null` otherwise.
- */
-const versionNotice = computed(() => {
-  const warning = state.server ? versionWarning(state.server) : null
-  return state.server && warning ? `${serverLabel(state.server)}\n${warning}` : null
-})
-
-/**
- * Warning of a session opened without some databases of its source, which
- * could not be opened, `null` otherwise.
- */
-const databasesNotice = computed(() => (state.server ? unavailableWarning(state.server) : null))
-
-/**
- * Errors that the engine placed in the queries of the last batch, where
- * they still are in the text: its message, the first line of its answer.
- */
-const engineErrors = computed<EngineError[]>(() =>
-  state.tabs
-    .filter((tab) => tab.batch === state.batch)
-    .flatMap((tab) => {
-      const at = errorOffset(tab, sql.value)
-      const answer = tab.error?.answer?.text.split('\n')[0]
-      return at === null || answer === undefined ? [] : [{ at, message: answer }]
-    }),
-)
-
-/**
- * Run button that started the running queries: "Exécuter" (`one`),
- * "Exécuter précisément" (`exact`) or "Exécuter tout" (`all`). It changes
- * only when a run really starts (a request while queries run is ignored). A
- * run started elsewhere (a table opened from the navigator, a refreshed tab, a
- * batch found again after a reload) counts as "Exécuter".
- */
-const launcher = ref<'one' | 'exact' | 'all'>('one')
-
-/**
- * Is "Exécuter" a stop button, the queries it started running?
- */
-const stopsOne = computed(() => running.value && launcher.value === 'one')
-
-/**
- * Is "Exécuter précisément" a stop button, the queries it started running?
- */
-const stopsExact = computed(() => running.value && launcher.value === 'exact')
-
-/**
- * Is "Exécuter tout" a stop button, the queries it started running?
- */
-const stopsAll = computed(() => running.value && launcher.value === 'all')
+const controls = useRunControls<'one' | 'exact' | 'all'>(session, 'one')
+const { canRun, stopTip, stops, refresh } = controls
 
 /**
  * Is text selected in the editor? "Exécuter précisément" waits for it.
@@ -479,8 +410,8 @@ const textSelected = ref(false)
  * Tooltip of "Exécuter précisément".
  */
 const exactTip = computed((): Tooltip => {
-  if (stopsExact.value) {
-    return STOP_TIP.value
+  if (stops('exact')) {
+    return stopTip.value
   }
   if (!textSelected.value) {
     return {
@@ -495,17 +426,15 @@ const exactTip = computed((): Tooltip => {
 })
 
 /**
- * Starts a run: notes the button that launched it, unfolds the results,
- * which show its tabs, and sends it.
+ * Starts a run, and unfolds the results, which show its tabs.
  *
  * @param kind Button that launches the run.
  * @param text Text of the editor.
  * @param options Cursor or selection of the run.
  */
-function launch(kind: typeof launcher.value, text: string, options: RunTarget): void {
-  launcher.value = kind
+function launch(kind: 'one' | 'exact' | 'all', text: string, options: RunTarget): void {
   panels.results.open = true
-  session.run(text, options)
+  controls.launch(kind, text, options)
 }
 
 /**
@@ -517,19 +446,6 @@ function run(cursor?: number): void {
   if (sql.value.trim() !== '' && canRun.value) {
     launch('one', sql.value, { cursor: cursor ?? editor.value?.cursor() ?? 0 })
   }
-}
-
-/**
- * Refreshes a tab. While a batch runs, the refresh waits for its end, and
- * the batch keeps its stop button.
- *
- * @param tab Tab to refresh.
- */
-function refresh(tab: QueryTab): void {
-  if (!running.value) {
-    launcher.value = 'one'
-  }
-  session.refresh(tab)
 }
 
 /**
@@ -771,6 +687,16 @@ function insertIn(clause: string): void {
 }
 
 /**
+ * Exports the full result of a tab, on the connection and the current
+ * namespace of the editor, whose console receives its queries.
+ */
+const exportFull = useFullExport(() => ({
+  connection_id: props.connection.id,
+  namespace: state.namespace,
+  editor_id: props.editorId,
+}))
+
+/**
  * Changes the session's current namespace (like `USE`) as soon as it is
  * ready.
  *
@@ -779,18 +705,6 @@ function insertIn(clause: string): void {
 function changeNamespaceWhenReady(namespace: Namespace): void {
   whenReady(() => session.changeNamespace(namespace))
 }
-
-/**
- * Innermost level of the current namespace, the one the statements see
- * unqualified (the database of MySQL), `null` if none.
- */
-const currentName = computed(() => state.namespace[state.namespace.length - 1] ?? null)
-
-/**
- * Databases of the connection's catalog (loaded by the navigator), offered
- * by the editor's completion.
- */
-const catalogSchemas = computed(() => catalog.catalogOf(props.connection.id)?.schemas ?? [])
 
 /**
  * Is the connection's catalog fully loaded? Without it, the beautifier
@@ -1039,29 +953,29 @@ defineExpose({
             <div class="flex min-w-0 items-center gap-3">
               <ui-button
                 v-tooltip="
-                  stopsOne
-                    ? STOP_TIP
+                  stops('one')
+                    ? stopTip
                     : { title: $t('editor.run.title'), shortcut: $t('editor.run.shortcut') }
                 "
                 :label="$t('editor.run.label')"
-                :icon="stopsOne ? Square : Play"
+                :icon="stops('one') ? Square : Play"
                 variant="solid"
-                :tone="stopsOne ? 'error' : 'primary'"
-                :disabled="!stopsOne && !canRun"
-                @click="stopsOne ? session.cancel() : run()"
+                :tone="stops('one') ? 'error' : 'primary'"
+                :disabled="!stops('one') && !canRun"
+                @click="stops('one') ? session.cancel() : run()"
               />
               <ui-button
                 v-tooltip="exactTip"
                 :label="$t('editor.exact.label')"
-                :icon="stopsExact ? Square : ScanText"
-                :tone="stopsExact ? 'error' : 'neutral'"
-                :disabled="!stopsExact && (!canRun || !textSelected)"
-                @click="stopsExact ? session.cancel() : runExact(editor?.selection())"
+                :icon="stops('exact') ? Square : ScanText"
+                :tone="stops('exact') ? 'error' : 'neutral'"
+                :disabled="!stops('exact') && (!canRun || !textSelected)"
+                @click="stops('exact') ? session.cancel() : runExact(editor?.selection())"
               />
               <ui-button
                 v-tooltip="
-                  stopsAll
-                    ? STOP_TIP
+                  stops('all')
+                    ? stopTip
                     : {
                         title: $t('editor.all.title'),
                         description: $t('editor.all.description'),
@@ -1069,10 +983,10 @@ defineExpose({
                       }
                 "
                 :label="$t('editor.all.label')"
-                :icon="stopsAll ? Square : FastForward"
-                :tone="stopsAll ? 'error' : 'neutral'"
-                :disabled="!stopsAll && !canRun"
-                @click="stopsAll ? session.cancel() : runAll(editor?.selection())"
+                :icon="stops('all') ? Square : FastForward"
+                :tone="stops('all') ? 'error' : 'neutral'"
+                :disabled="!stops('all') && !canRun"
+                @click="stops('all') ? session.cancel() : runAll(editor?.selection())"
               />
               <ui-button
                 :label="$t('editor.prettify.label')"
@@ -1108,30 +1022,13 @@ defineExpose({
           </template>
         </panel-header>
 
-        <ui-message
-          v-if="state.status === 'closed'"
-          tone="warning"
-          :message="$t('editor.session.closed')"
-        >
-          <ui-button :label="$t('editor.session.reconnect')" @click="session.reopen()" />
-        </ui-message>
-        <ui-message v-if="versionNotice" tone="warning" :message="versionNotice" />
-        <ui-message v-if="databasesNotice" tone="warning" :message="databasesNotice" />
-        <ui-message v-if="state.error" tone="error" :message="state.error" />
+        <session-notices :state="state" @reopen="session.reopen()" />
 
         <sql-editor
           ref="editor"
           v-model="sql"
           v-model:position="display.sql"
-          :flavor="state.server?.flavor ?? 'mysql'"
-          :version="state.server?.version ?? null"
-          :dialect-options="dialectOptions"
-          :schemas="catalogSchemas"
-          :level="innerLevel(state.server?.capabilities)"
-          :types-as-written="state.server?.capabilities.case_sensitive_types"
-          :default-schema="currentName"
-          :indent-size="indentSize"
-          :engine-errors="engineErrors"
+          v-bind="editorProps"
           @run="run"
           @run-all="runAll"
           @selection="(selected) => (textSelected = selected)"
@@ -1241,13 +1138,13 @@ defineExpose({
             v-model:filter="tab.filter"
             :tab="tab"
             :displayed="active && selectedTab === tab.id"
-            :connection-id="connection.id"
-            :editor-id="editorId"
-            :namespace="state.namespace"
             :server="state.server"
             :indent-size="indentSize"
+            @layout="(layout) => keepGridLayout(tab, layout)"
+            @filtered="scheduleGridSave(tab)"
             @insert-cte="insertCte"
             @insert-in="insertIn"
+            @export-full="exportFull"
           />
         </tabs-content>
       </tabs-root>

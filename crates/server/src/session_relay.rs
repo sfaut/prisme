@@ -6,7 +6,7 @@
 //! them:
 //!
 //! - it drains the session's message queue (`query_session/outbox.rs`), shows the
-//!   messages to the editor's result recorder (`recorder.rs`), then sends
+//!   messages to the document's result recorder (`recorder.rs`), then sends
 //!   them to the attached WebSocket, if there is one; without a WebSocket,
 //!   messages are only recorded;
 //! - it reads the client's messages (`read_messages`) and passes them on to
@@ -109,7 +109,7 @@ pub(crate) struct Relay {
     pub(crate) outbox: mpsc::WeakSender<ServerMessage>,
     /// Stopping of the running queries.
     pub(crate) cancellation: Arc<Cancellation>,
-    /// Recorder of the editor's results, absent outside an editor.
+    /// Recorder of the document's results, absent outside a document.
     pub(crate) recorder: Option<Recorder>,
     /// Stop signal of the session.
     pub(crate) stop: watch::Sender<bool>,
@@ -243,11 +243,8 @@ impl Relay {
             for position in 0..received.chunks {
                 // The page counts the rows announced: a chunk that cannot be
                 // read fails the attachment, and the page reconnects.
-                let Ok(Some(rows)) = recorder
-                    .chunk(received.tab_id, received.run, position)
-                    .await
-                else {
-                    let tab = received.tab_id;
+                let Ok(Some(rows)) = recorder.chunk(received.at, position).await else {
+                    let tab = received.at.tab_id;
                     return Err(axum::Error::new(format!(
                         "chunk {position} of tab {tab} unreadable"
                     )));
