@@ -429,7 +429,7 @@ export interface ChartColumn {
 - `absent` tells the periods that the provider added. The drawing knows that they are empty, whatever value a table shows for them.
 - `signal` stops a computation whose answer is no longer awaited.
 
-Provider delivered with the library: `rowsProvider`, for rows already computed, given as an array. That of the Pivoteur stays in Prisme.
+Provider delivered with the library: `rowsProvider`, for rows already computed, given as an array. It computes nothing: several rows for the same point are an error that names the point **[decided]**, never the last one drawn alone. That of the Pivoteur stays in Prisme.
 
 ### Type: the chart
 
