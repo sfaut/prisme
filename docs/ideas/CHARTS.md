@@ -102,6 +102,23 @@ Judgement of the trial, on the code written for the eight charts.
 | Vega-Lite | a grammar in JSON, very regular; its errors are quiet (an empty chart) | rows as they are, aggregates and classes included | high, limited to its grammar |
 | ApexCharts | one object of options, simple | one array per series | medium |
 
+### Extensibility
+
+Read in the packages on 2026-12-25: what adds a kind of chart the library lacks.
+
+| Library | Kinds beyond the eight | A kind of our own |
+|---|---|---|
+| ECharts | treemap, heatmap, box plot, candlestick, radar, funnel, gauge, graph, chord, map, calendar... | a function that returns shapes (`custom` series), which `registerCustomSeries` names as a kind |
+| Unovis | area, treemap, heatmap, chord, graph, timeline, map... | a class over `XYComponentCore`, in D3 |
+| AntV G2 | treemap, box plot, chord, graph, word cloud, gauge... | `register` a mark, a shape or a transform; marks also combine |
+| Vega-Lite | what its marks and layers combine | layers, else the lower language, Vega, whose transforms and scales are open |
+| Chart.js | radar, bubble, polar area; plugins for treemap, matrix... | a class over `DatasetController`, drawn in the canvas; plugins |
+| Plotly | the widest set: scientific, financial, 3D, maps | shapes and annotations; a new kind means building the library again |
+| ApexCharts | area, treemap, heatmap, box plot, candlestick, radar... | plugins (`registerPlugin`) and chart types (`use`), of recent versions; some kinds are paid |
+| Carbon Charts | treemap, heatmap, radar, gauge, word cloud, map... | nothing documented in its types but classes to inherit |
+
+Tried with ECharts: a waterfall chart, which it does not have, took one function of three lines, with its axes and the CSS variables of the theme working as for the other kinds.
+
 Components for Vue: [`vue-echarts`](https://github.com/ecomfe/vue-echarts) 8.4.0, `@unovis/vue` 1.9.0, `vue-chartjs` 5.3.7, `@carbon/charts-vue` 1.11.0, `vue3-apexcharts` 1.11.3; that of Plotly has not moved since 2022.
 
 ### Printing
@@ -117,7 +134,7 @@ Read on 2026-12-25 in the `LICENSE.md` of the packages.
 
 ### Proposal
 
-**ECharts, in SVG**: the eight kinds, the theme followed alone, sharp in print, the best volume among those that follow the theme, and the most adaptable rendering. Its canvas stays available for a very large scatter plot, at the price of a redraw at the switch of theme. Unovis is second: lighter, but with more code of our own.
+**ECharts, in SVG**: the eight kinds, the theme followed alone, sharp in print, the best volume among those that follow the theme, an adaptable rendering, and a short way to add a kind of our own, the only one tried. Its canvas stays available for a very large scatter plot, at the price of a redraw at the switch of theme. Unovis is second: lighter, but with more code of our own.
 
 ## 5. Open questions
 
