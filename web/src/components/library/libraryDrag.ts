@@ -1,5 +1,5 @@
 /**
- * Dragging in the library: a saved editor or a folder, from the list or the
+ * Dragging in the library: a saved document or a folder, from the list or the
  * tree, dropped on a folder or on the root ("Mes éditeurs"). The item
  * dragged is kept here, as the browser lets read its data only on the
  * drop: a folder shows during the drag whether it takes it. A folder never
@@ -16,7 +16,7 @@ import { isInside } from './libraryView'
 /**
  * Item dragged in the library.
  */
-export type DraggedItem = { kind: 'editor'; id: number } | { kind: 'folder'; id: number }
+export type DraggedItem = { kind: 'document'; id: number } | { kind: 'folder'; id: number }
 
 /**
  * Item being dragged, `null` outside a drag.
@@ -38,9 +38,9 @@ export function canDrop(
   if (item === null) {
     return false
   }
-  if (item.kind === 'editor') {
-    const editor = library.editors.find((candidate) => candidate.id === item.id)
-    return editor !== undefined && editor.saved && editor.folder_id !== folderId
+  if (item.kind === 'document') {
+    const entry = library.documents.find((candidate) => candidate.id === item.id)
+    return entry !== undefined && entry.saved && entry.folder_id !== folderId
   }
   const folder = library.folders.find((candidate) => candidate.id === item.id)
   return (
@@ -119,8 +119,8 @@ export function useFolderDrop(folderId: () => number | null): FolderDrop {
     if (library === null || !canDrop(library, item, folderId()) || item === null) {
       return
     }
-    if (item.kind === 'editor') {
-      void attempt(() => store.moveEditor(item.id, folderId()))
+    if (item.kind === 'document') {
+      void attempt(() => store.moveDocument(item.id, folderId()))
       return
     }
     const folder = library.folders.find((candidate) => candidate.id === item.id)

@@ -64,9 +64,13 @@ vi.mock('@/api/exports', () => ({
   followExports: () => () => {},
 }))
 
-// One saved editor, on connection 1.
+// One open editor, on connection 1.
+vi.mock('@/api/documents', () => ({
+  listDocuments: async () => [
+    { kind: 'editor', id: 1, name: '', connection_id: 1, sql: '', display: null, saved: false },
+  ],
+}))
 vi.mock('@/api/editors', () => ({
-  listEditors: async () => [{ id: 1, name: '', connection_id: 1, sql: '', display: null }],
   updateEditor: async () => {},
   saveEditorDisplay: async () => {},
 }))

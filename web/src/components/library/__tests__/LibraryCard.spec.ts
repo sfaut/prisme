@@ -2,7 +2,7 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import type { LibraryEditor } from '@/api/generated/LibraryEditor'
+import type { LibraryDocument } from '@/api/generated/LibraryDocument'
 import { useLibraryStore } from '@/stores/library'
 
 import LibraryCard from '../LibraryCard.vue'
@@ -14,7 +14,7 @@ beforeEach(() => {
 /**
  * Draft of the library.
  */
-const DRAFT: LibraryEditor = {
+const DRAFT: LibraryDocument = {
   id: 1,
   name: 'brouillon',
   description: '',
@@ -34,11 +34,11 @@ describe('LibraryCard', () => {
     store.library = {
       folders: [{ id: 2, parent_id: null, name: path }],
       badges: [],
-      editors: [DRAFT],
+      documents: [DRAFT],
     }
     store.place = { kind: 'folder', id: 2 }
     store.savingId = DRAFT.id
-    const wrapper = mount(LibraryCard, { props: { editor: DRAFT } })
+    const wrapper = mount(LibraryCard, { props: { entry: DRAFT } })
     const labels = wrapper.findAll('button').map((button) => button.text())
     expect(labels).toEqual(['Enregistrer', 'Annuler'])
     expect(wrapper.find('dd').text()).toBe(path)

@@ -1,20 +1,20 @@
 /**
  * What the library window shows, computed from the library as the server
  * sends it (`GET /api/library`): the place shown (a view, a folder or a
- * badge), the path of a folder, the folders and editors of a place, the
+ * badge), the path of a folder, the folders and documents of a place, the
  * counts of the tree, and the search over the name, the description, the
- * badges and the connection of the editors. Pure functions, without state:
+ * badges and the connection of the documents. Pure functions, without state:
  * the window (`LibraryDialog.vue`) and the store (`stores/library.ts`) hold
  * it.
  */
 import { i18n } from '@/i18n'
 import type { Library } from '@/api/generated/Library'
-import type { LibraryEditor } from '@/api/generated/LibraryEditor'
+import type { LibraryDocument } from '@/api/generated/LibraryDocument'
 import type { LibraryFolder } from '@/api/generated/LibraryFolder'
 
 /**
- * Place shown by the library: every saved editor, the drafts, a folder
- * (`null` for the root, "Mes éditeurs"), or the editors of a badge.
+ * Place shown by the library: every saved document, the drafts, a folder
+ * (`null` for the root, "Mes éditeurs"), or the documents of a badge.
  */
 export type LibraryPlace =
   | { kind: 'all' }
@@ -82,14 +82,14 @@ export function isInside(folders: LibraryFolder[], id: number | null, ancestorId
 }
 
 /**
- * Number of saved editors of a folder, its subfolders included.
+ * Number of saved documents of a folder, its subfolders included.
  *
  * @param library Library.
- * @param id Folder, `null` for the root: every saved editor.
+ * @param id Folder, `null` for the root: every saved document.
  */
 export function folderCount(library: Library, id: number | null): number {
-  return library.editors.filter(
-    (editor) => editor.saved && (id === null || isInside(library.folders, editor.folder_id, id)),
+  return library.documents.filter(
+    (entry) => entry.saved && (id === null || isInside(library.folders, entry.folder_id, id)),
   ).length
 }
 
@@ -103,26 +103,26 @@ export function folded(text: string): string {
 }
 
 /**
- * Does an editor match a search? Each word of the search is in its name,
+ * Does a document match a search? Each word of the search is in its name,
  * its description, one of its badges or the name of its connection, case
  * and accents ignored.
  *
- * @param editor Editor.
+ * @param document Document.
  * @param words Words of the search, folded (`folded`).
  * @param badgeNames Names of the badges, by id.
  * @param connectionName Name of its connection, empty for none.
  */
 export function matches(
-  editor: LibraryEditor,
+  entry: LibraryDocument,
   words: string[],
   badgeNames: Map<number, string>,
   connectionName: string,
 ): boolean {
   const text = folded(
     [
-      editor.name,
-      editor.description,
-      ...editor.badges.map((id) => badgeNames.get(id) ?? ''),
+      entry.name,
+      entry.description,
+      ...entry.badges.map((id) => badgeNames.get(id) ?? ''),
       connectionName,
     ].join('\n'),
   )
@@ -141,17 +141,17 @@ export function searchWords(query: string): string[] {
 }
 
 /**
- * Compares two editors by name, for the editors of a folder.
+ * Compares two documents by name, for the documents of a folder.
  *
- * @param a First editor.
- * @param b Second editor.
+ * @param a First document.
+ * @param b Second document.
  */
-function byName(a: LibraryEditor, b: LibraryEditor): number {
+function byName(a: LibraryDocument, b: LibraryDocument): number {
   return a.name.localeCompare(b.name, i18n.global.locale.value, { sensitivity: 'base' })
 }
 
 /**
- * Editors shown for a place and a search. With a search, every editor that
+ * Documents shown for a place and a search. With a search, every document that
  * matches it, saved ones then drafts, wherever they are; without, those of
  * the place: by name in a folder, the most recently changed first
  * otherwise (the server's order), the open drafts first among the drafts.
@@ -161,31 +161,31 @@ function byName(a: LibraryEditor, b: LibraryEditor): number {
  * @param query Search typed.
  * @param connectionName Name of a connection, empty for none.
  */
-export function shownEditors(
+export function shownDocuments(
   library: Library,
   place: LibraryPlace,
   query: string,
   connectionName: (id: number | null) => string,
-): LibraryEditor[] {
+): LibraryDocument[] {
   const words = searchWords(query)
   if (words.length > 0) {
     const badgeNames = new Map(library.badges.map((badge) => [badge.id, badge.name]))
-    return library.editors
-      .filter((editor) => matches(editor, words, badgeNames, connectionName(editor.connection_id)))
+    return library.documents
+      .filter((entry) => matches(entry, words, badgeNames, connectionName(entry.connection_id)))
       .sort((a, b) => Number(b.saved) - Number(a.saved))
   }
   switch (place.kind) {
     case 'all':
-      return library.editors.filter((editor) => editor.saved)
+      return library.documents.filter((entry) => entry.saved)
     case 'drafts':
-      return library.editors
-        .filter((editor) => !editor.saved)
+      return library.documents
+        .filter((entry) => !entry.saved)
         .sort((a, b) => Number(b.open) - Number(a.open))
     case 'badge':
-      return library.editors.filter((editor) => editor.saved && editor.badges.includes(place.id))
+      return library.documents.filter((entry) => entry.saved && entry.badges.includes(place.id))
     case 'folder':
-      return library.editors
-        .filter((editor) => editor.saved && editor.folder_id === place.id)
+      return library.documents
+        .filter((entry) => entry.saved && entry.folder_id === place.id)
         .sort(byName)
   }
 }

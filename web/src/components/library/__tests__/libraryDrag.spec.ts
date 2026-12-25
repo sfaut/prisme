@@ -11,7 +11,7 @@ const LIBRARY: Library = {
     { id: 3, parent_id: null, name: 'Exploitation' },
   ],
   badges: [],
-  editors: [
+  documents: [
     {
       id: 7,
       name: 'Top',
@@ -40,11 +40,11 @@ const LIBRARY: Library = {
 }
 
 describe('canDrop', () => {
-  it('moves a saved editor to another folder or to the root', () => {
-    expect(canDrop(LIBRARY, { kind: 'editor', id: 7 }, 3)).toBe(true)
-    expect(canDrop(LIBRARY, { kind: 'editor', id: 7 }, null)).toBe(true)
-    expect(canDrop(LIBRARY, { kind: 'editor', id: 7 }, 2)).toBe(false)
-    expect(canDrop(LIBRARY, { kind: 'editor', id: 8 }, 3)).toBe(false)
+  it('moves a saved document to another folder or to the root', () => {
+    expect(canDrop(LIBRARY, { kind: 'document', id: 7 }, 3)).toBe(true)
+    expect(canDrop(LIBRARY, { kind: 'document', id: 7 }, null)).toBe(true)
+    expect(canDrop(LIBRARY, { kind: 'document', id: 7 }, 2)).toBe(false)
+    expect(canDrop(LIBRARY, { kind: 'document', id: 8 }, 3)).toBe(false)
   })
 
   it('never moves a folder into itself nor into one of its subfolders', () => {

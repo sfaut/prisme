@@ -1,6 +1,7 @@
 /**
- * SQL editors (tabs at the top of the screen) and their result tabs, saved on
- * the server side (`crates/server/src/editors.rs`).
+ * SQL editors and their result tabs, saved on the server side
+ * (`crates/server/src/editors.rs`). They are listed, ordered, closed and
+ * reopened as documents (`documents.ts`).
  */
 
 import { type RequestOptions, request } from './http'
@@ -13,13 +14,6 @@ import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResultTabUpdate } from './generated/ResultTabUpdate'
 import type { TabPivot } from './generated/TabPivot'
-
-/**
- * Open editors, in order, with their saved result tabs.
- */
-export async function listEditors(): Promise<Editor[]> {
-  return request<Editor[]>('GET', '/api/editors')
-}
 
 /**
  * Creates an empty editor, after the others.
@@ -68,17 +62,6 @@ export async function saveEditorDisplay(
 }
 
 /**
- * Closes an editor: a saved editor stays in the library; a draft can be
- * reopened until its purge, unless its text is blank (the server then
- * deletes it at once, with its results).
- *
- * @param id Id of the editor.
- */
-export async function closeEditor(id: number): Promise<void> {
-  await request('DELETE', `/api/editors/${id}`)
-}
-
-/**
  * Closes the query session of an editor at once: its connection to the
  * target server closes, and its WebSocket with it. The editor keeps its
  * connection.
@@ -87,24 +70,6 @@ export async function closeEditor(id: number): Promise<void> {
  */
 export async function closeSession(id: number): Promise<void> {
   await request('DELETE', `/api/editors/${id}/session`)
-}
-
-/**
- * Puts the open editors in the given order.
- *
- * @param ids Ids, from the first to the last.
- */
-export async function reorderEditors(ids: number[]): Promise<void> {
-  await request('PUT', '/api/editors/order', { ids })
-}
-
-/**
- * Reopens a closed editor.
- *
- * @param id Id of the editor.
- */
-export async function reopenEditor(id: number): Promise<void> {
-  await request('POST', `/api/editors/${id}/reopen`)
 }
 
 /**

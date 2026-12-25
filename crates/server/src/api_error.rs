@@ -15,7 +15,7 @@ use prisme_connectors::api::ConnectorError;
 use prisme_connectors::failure::ConnectFailure;
 
 use crate::connections::ConnectionsError;
-use crate::editors::EditorsError;
+use crate::documents::DocumentsError;
 use crate::error_detail::ErrorDetail;
 use crate::exports::ExportsError;
 use crate::library::LibraryError;
@@ -79,7 +79,7 @@ impl From<LibraryError> for ApiError {
             LibraryError::Invalid(detail) => Self::BadRequest(detail),
             LibraryError::Conflict(detail) => Self::Conflict(detail),
             LibraryError::NotFound => Self::NotFound,
-            LibraryError::Editors(error) => error.into(),
+            LibraryError::Documents(error) => error.into(),
             LibraryError::Sqlite(_) => {
                 tracing::error!("{error}");
                 Self::Internal
@@ -88,12 +88,12 @@ impl From<LibraryError> for ApiError {
     }
 }
 
-impl From<EditorsError> for ApiError {
-    /// Translates an editor management error into an HTTP error.
-    fn from(error: EditorsError) -> Self {
+impl From<DocumentsError> for ApiError {
+    /// Translates a document management error into an HTTP error.
+    fn from(error: DocumentsError) -> Self {
         match error {
-            EditorsError::Invalid(detail) => Self::BadRequest(detail),
-            EditorsError::Sqlite(_) | EditorsError::Json(_) => {
+            DocumentsError::Invalid(detail) => Self::BadRequest(detail),
+            DocumentsError::Sqlite(_) | DocumentsError::Json(_) => {
                 tracing::error!("{error}");
                 Self::Internal
             }

@@ -3,13 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { flatText } from '@/api/messages'
 
-import { nextTick } from 'vue'
-
 import type { Settings } from '@/api/generated/Settings'
 import { syncFailure, syncState } from '@/api/sync'
 import { toasts } from '@/components/ui/toasts'
 import { useEditorsStore } from '../editors'
-import { useEditorDisplaysStore } from '../editorDisplays'
 import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '../settings'
 
 /**
@@ -157,22 +154,6 @@ describe('delay before the save of the text', () => {
   it('is the delay of the settings of the user', async () => {
     useSettingsStore().settings = { editor_save_ms: 2500 } as Settings
     expect(await savedAfter(2500)).toBe(true)
-  })
-})
-
-describe('closing an editor', () => {
-  it('saves its display before closing, which keeps it for a reopening', async () => {
-    const editors = useEditorsStore()
-    await editors.create(null)
-    useEditorDisplaysStore().displayOf(1).panels.navigator.size = 320
-    await nextTick()
-
-    await editors.close(1)
-
-    const calls = vi.mocked(fetch).mock.calls.map(([path, init]) => `${init!.method} ${path}`)
-    const saved = calls.indexOf('PUT /api/editors/1/display')
-    expect(saved).toBeGreaterThanOrEqual(0)
-    expect(saved).toBeLessThan(calls.indexOf('DELETE /api/editors/1'))
   })
 })
 

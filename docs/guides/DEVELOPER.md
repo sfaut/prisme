@@ -96,7 +96,7 @@ Common rules:
 | Field | Type | Default | Role |
 |---|---|---|---|
 | `theme` | `system` / `light` / `dark` | `system` | Theme of the interface; column `users.theme`, with its `CHECK` |
-| `active_editor` | id or `null` | `null` | Editor shown; `null`, or an editor no longer open: the first one |
+| `active_document` | id or `null` | `null` | Document shown; `null`, or a document no longer open: the first one |
 | `console.tab` | `history` / `debug` | `history` | Tab of the console |
 | `console.all_editors` | boolean | `false` | The lists show the elements of all the editors |
 | `console.filters_open` | boolean | `false` | The buttons of the filters are shown |

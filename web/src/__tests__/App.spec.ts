@@ -50,9 +50,9 @@ const saveEditorDisplay = vi.hoisted(() =>
   vi.fn<(typeof import('@/api/editors'))['saveEditorDisplay']>(async () => {}),
 )
 
-// No saved editor: the interface creates one, without a connection.
+// No open document: the interface creates an editor, without a connection.
+vi.mock('@/api/documents', () => ({ listDocuments: async () => [] }))
 vi.mock('@/api/editors', () => ({
-  listEditors: async () => [],
   createEditor: async () => ({
     id: editorIds.next++,
     name: '',

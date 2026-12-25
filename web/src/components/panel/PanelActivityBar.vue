@@ -14,9 +14,9 @@
   again: the open panels of the view take equal heights, the side panels
   and the console their default size.
   Each button has its shortcut, Ctrl-K then a key (`panelChord.ts`), given
-  in its tooltip; the bar of the active editor alone follows them, those of
-  the library included (O opens it, S saves the editor in it), and W,
-  which asks `App.vue` to close the editor (`close`), as its tab's cross.
+  in its tooltip; the bar of the active editor alone follows them. Those
+  common to the documents (library, saving, closing) are followed by the bar
+  of the tabs (`DocumentTabBar.vue`).
 
   The panels are those of the display of the editor (`editorDisplays`
   store), kept even while it has no connection.
@@ -41,9 +41,7 @@ import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useEditorsStore } from '@/stores/editors'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
-import { attempt, useLibraryStore } from '@/stores/library'
-
-import { CLOSE_KEY, LIBRARY_KEY, SAVE_KEY, chordLabel, followChords } from './panelChord'
+import { chordLabel, followChords } from './panelChord'
 
 const props = defineProps<{
   /**
@@ -54,14 +52,6 @@ const props = defineProps<{
    * Is the editor the active one? Its bar follows the shortcuts.
    */
   active: boolean
-}>()
-
-const emit = defineEmits<{
-  /**
-   * The user asks to close the editor (Ctrl-K then W): `App.vue` asks first
-   * for a confirmation if its transaction is open.
-   */
-  close: []
 }>()
 
 const { t } = useI18n()
@@ -198,18 +188,6 @@ const RESET_KEY = '0'
  * @returns Is the key one of the bar's?
  */
 function runChord(key: string): boolean {
-  if (key === LIBRARY_KEY) {
-    void attempt(() => useLibraryStore().show())
-    return true
-  }
-  if (key === SAVE_KEY) {
-    void attempt(() => useLibraryStore().save(props.editorId))
-    return true
-  }
-  if (key === CLOSE_KEY) {
-    emit('close')
-    return true
-  }
   if (key === DISTRIBUTE_KEY) {
     distribute()
     return true

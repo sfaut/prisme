@@ -1,13 +1,11 @@
 /**
- * Open SQL editors (tabs at the top of the screen) and active editor.
+ * SQL editors among the open documents (`documents.ts`): their text, their
+ * connection, and the state of their session.
  *
- * Everything is saved on the server side: the text as it is typed, after the
- * delay of the settings of the user (`editor_save_ms`, 1 s by default) since
- * the last change, the name, the connection and the order as soon as they
- * change. When
- * the page opens, the editors come back (each editor view reads its saved result
- * tabs again); the active editor is remembered in the browser. There is
- * always at least one open editor.
+ * The text is saved on the server side as it is typed, after the delay of the
+ * settings of the user (`editor_save_ms`, 1 s by default) since the last
+ * change, the connection as soon as it changes, both with the name. Each
+ * editor view reads its saved result tabs again when the page opens.
  *
  * A refused save of an editor shows as an error toast with its cause, which
  * the debug log of the console keeps too (`notify`): once per series of
@@ -24,20 +22,12 @@ import { computed, ref } from 'vue'
 import { errorMessage } from '@/api/errorMessage'
 import { clearPending, markPending } from '@/api/sync'
 import { notify } from '@/components/ui/toasts'
-import type { BatchProgress } from '@/api/querySession/selectors'
+import { useDocumentsStore } from '@/stores/documents'
 import { useExplorerStore } from '@/stores/explorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useSettingsStore } from '@/stores/settings'
-import { useUserDisplayStore } from '@/stores/userDisplay'
 
-import {
-  closeEditor,
-  createEditor,
-  listEditors,
-  reopenEditor,
-  reorderEditors,
-  updateEditor,
-} from '@/api/editors'
+import { createEditor, updateEditor } from '@/api/editors'
 import type { Editor } from '@/api/generated/Editor'
 import type { Namespace } from '@/api/generated/Namespace'
 import { after, flatText } from '@/api/messages'
@@ -47,6 +37,10 @@ import { i18n } from '@/i18n'
  * Editor open in the interface.
  */
 export interface EditorEntry {
+  /**
+   * Kind of the document.
+   */
+  kind: 'editor'
   /**
    * Id of the editor.
    */
@@ -79,42 +73,32 @@ function editorKey(id: number): string {
   return `editor:${id}`
 }
 
-/**
- * Interface editor built from the server's.
- *
- * @param editor Editor received from the server.
- */
-function entryOf(editor: Editor): EditorEntry {
-  return {
-    id: editor.id,
-    name: editor.name,
-    connectionId: editor.connection_id,
-    sql: editor.sql,
-    saved: editor.saved,
-  }
-}
-
 export const useEditorsStore = defineStore('editors', () => {
+  const documents = useDocumentsStore()
+
   /**
    * Open editors, in the order of the tabs.
    */
-  const editors = ref<EditorEntry[]>([])
+  const editors = computed(() => documents.documents.filter((entry) => entry.kind === 'editor'))
 
   /**
-   * Id of the active editor, `null` before loading.
+   * Active editor, `null` before loading.
    */
-  const activeId = ref<number | null>(null)
+  const active = computed(() => find(documents.activeId))
+
+  /**
+   * Open editor `id`, `null` if it is not open.
+   *
+   * @param id Id of the editor.
+   */
+  function find(id: number | null): EditorEntry | null {
+    return editors.value.find((editor) => editor.id === id) ?? null
+  }
 
   /**
    * Is a transaction open on each editor's session? Told by its view.
    */
   const transactions = ref<Record<number, boolean>>({})
-
-  /**
-   * Progress of the last batch of each editor's session, `null` before its
-   * first query. Told by its view, shown by its tab.
-   */
-  const progress = ref<Record<number, BatchProgress | null>>({})
 
   /**
    * Open editors on a connection whose session has a transaction open.
@@ -139,13 +123,6 @@ export const useEditorsStore = defineStore('editors', () => {
   const reported = new Map<number, string>()
 
   /**
-   * Active editor, `null` before loading.
-   */
-  const active = computed(
-    () => editors.value.find((editor) => editor.id === activeId.value) ?? null,
-  )
-
-  /**
    * Interface editor built from the server's, its display handed over to
    * the displays store.
    *
@@ -153,32 +130,14 @@ export const useEditorsStore = defineStore('editors', () => {
    */
   function received(editor: Editor): EditorEntry {
     useEditorDisplaysStore().seed(editor.id, editor.display)
-    return entryOf(editor)
-  }
-
-  /**
-   * Makes an editor active, and remembers it with the display settings of
-   * the user.
-   *
-   * @param id Id of the editor.
-   */
-  function activate(id: number): void {
-    activeId.value = id
-    useUserDisplayStore().display.active_editor = id
-  }
-
-  /**
-   * Loads the open editors; with none, creates one.
-   */
-  async function load(): Promise<void> {
-    editors.value = (await listEditors()).map(received)
-    if (editors.value.length === 0) {
-      await create(null)
-      return
+    return {
+      kind: 'editor',
+      id: editor.id,
+      name: editor.name,
+      connectionId: editor.connection_id,
+      sql: editor.sql,
+      saved: editor.saved,
     }
-    const remembered = useUserDisplayStore().display.active_editor
-    const first = editors.value[0]!.id
-    activate(editors.value.some((editor) => editor.id === remembered) ? remembered! : first)
   }
 
   /**
@@ -188,9 +147,7 @@ export const useEditorsStore = defineStore('editors', () => {
    * @param namespace Namespace its session opens on (`USE`), empty for that of the connection.
    */
   async function create(connectionId: number | null, namespace: Namespace = []): Promise<void> {
-    const editor = await createEditor(connectionId, namespace)
-    editors.value = [...editors.value, received(editor)]
-    activate(editor.id)
+    documents.add(received(await createEditor(connectionId, namespace)))
   }
 
   /**
@@ -203,7 +160,7 @@ export const useEditorsStore = defineStore('editors', () => {
   async function save(id: number, keepalive = false): Promise<void> {
     clearTimeout(timers.get(id))
     timers.delete(id)
-    const editor = editors.value.find((item) => item.id === id)
+    const editor = find(id)
     if (!editor) {
       return
     }
@@ -257,7 +214,7 @@ export const useEditorsStore = defineStore('editors', () => {
    * @param sql New text.
    */
   function setSql(id: number, sql: string): void {
-    const editor = editors.value.find((item) => item.id === id)
+    const editor = find(id)
     if (!editor || editor.sql === sql) {
       return
     }
@@ -277,27 +234,13 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Renames an editor; the server keeps the name of the connection for a blank name.
-   *
-   * @param id Id of the editor.
-   * @param name New name.
-   */
-  async function rename(id: number, name: string): Promise<void> {
-    const editor = editors.value.find((item) => item.id === id)
-    if (editor) {
-      editor.name = name
-      await save(id)
-    }
-  }
-
-  /**
    * Changes the connection of an editor.
    *
    * @param id Id of the editor.
    * @param connectionId Connection, `null` for none.
    */
   async function setConnection(id: number, connectionId: number | null): Promise<void> {
-    const editor = editors.value.find((item) => item.id === id)
+    const editor = find(id)
     if (editor && editor.connectionId !== connectionId) {
       editor.connectionId = connectionId
       await save(id)
@@ -305,85 +248,27 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Closes an editor (can be reopened until its purge); its display, saved
-   * with it, comes back when it is reopened. The server deletes at once an
-   * editor whose text is blank, with its results. Its neighbour becomes
-   * active. The last editor closed is replaced by an empty editor.
+   * Saves at once what an editor that closes still has to save: its text,
+   * and its display, which comes back when it is reopened.
    *
    * @param id Id of the editor.
    */
-  async function close(id: number): Promise<void> {
+  async function flush(id: number): Promise<void> {
     if (timers.has(id)) {
       await save(id)
     }
     await useEditorDisplaysStore().flush(id)
-    await closeEditor(id)
-    delete progress.value[id]
+  }
+
+  /**
+   * Forgets what the page keeps of an editor closed.
+   *
+   * @param id Id of the editor.
+   */
+  function forget(id: number): void {
+    delete transactions.value[id]
     useEditorDisplaysStore().forget(id)
     useExplorerStore().forget(id)
-    const index = editors.value.findIndex((editor) => editor.id === id)
-    editors.value = editors.value.filter((editor) => editor.id !== id)
-    if (editors.value.length === 0) {
-      await create(null)
-    } else if (activeId.value === id) {
-      activate((editors.value[index] ?? editors.value[index - 1])!.id)
-    }
-  }
-
-  /**
-   * Puts the editors in the given order.
-   *
-   * @param ids Ids, from the first to the last.
-   */
-  async function reorder(ids: number[]): Promise<void> {
-    editors.value = ids
-      .map((id) => editors.value.find((editor) => editor.id === id))
-      .filter((editor) => editor !== undefined)
-    await reorderEditors(ids)
-  }
-
-  /**
-   * Reopens a closed editor and makes it active; its view will read its result tabs again.
-   *
-   * @param id Id of the editor.
-   */
-  async function reopen(id: number): Promise<void> {
-    await reopenEditor(id)
-    const reopened = (await listEditors()).find((editor) => editor.id === id)
-    if (reopened) {
-      editors.value = [...editors.value, received(reopened)]
-      activate(id)
-    }
-  }
-
-  /**
-   * Shows an editor of the library: active if it is open, reopened
-   * otherwise.
-   *
-   * @param id Id of the editor.
-   */
-  async function show(id: number): Promise<void> {
-    if (editors.value.some((editor) => editor.id === id)) {
-      activate(id)
-    } else {
-      await reopen(id)
-    }
-  }
-
-  /**
-   * Takes over the card of an open editor saved in the library: its name,
-   * which the server cleaned, and its state.
-   *
-   * @param id Id of the editor.
-   * @param name Name saved.
-   * @param saved Saved in the library, `false` for a draft again.
-   */
-  function applyCard(id: number, name: string, saved: boolean): void {
-    const editor = editors.value.find((item) => item.id === id)
-    if (editor) {
-      editor.name = name
-      editor.saved = saved
-    }
   }
 
   // The page can close within the delay of a save: the pending texts go out first.
@@ -396,22 +281,15 @@ export const useEditorsStore = defineStore('editors', () => {
 
   return {
     editors,
-    activeId,
     active,
     transactions,
-    progress,
     inTransaction,
-    activate,
-    load,
+    received,
     create,
     setSql,
-    rename,
     setConnection,
-    close,
-    reorder,
-    reopen,
-    show,
-    applyCard,
     save,
+    flush,
+    forget,
   }
 })

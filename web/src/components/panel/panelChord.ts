@@ -1,10 +1,10 @@
 /**
- * Keyboard shortcuts of the activity bar (`PanelActivityBar.vue`): chords of
- * two keys, as in VS Code. Ctrl-K (Cmd-K under macOS) arms the chord, then
+ * Keyboard shortcuts of the activity bar (`PanelActivityBar.vue`) and of the
+ * bar of the tabs (`DocumentTabBar.vue`): chords of two keys, as in VS Code. Ctrl-K (Cmd-K under macOS) arms the chord, then
  * a single key, without modifier, chooses the action: a letter opens or
  * closes a panel, `0` resets the display of the editor, `=` shares the room
- * again, `O` opens the library of the editors, `S` saves the editor in
- * it and `W` closes it. Any other key, Escape
+ * again; `O` opens the library, `S` saves the document in it and `W` closes
+ * it. Any other key, Escape
  * included, or a delay without a key, disarms it. The second key of an
  * armed chord goes to the chord alone: it reaches neither the SQL editor nor
  * the browser.
@@ -15,17 +15,17 @@
  */
 
 /**
- * Second key of the chord that opens the library of the editors.
+ * Second key of the chord that opens the library.
  */
 export const LIBRARY_KEY = 'o'
 
 /**
- * Second key of the chord that saves the active editor in the library.
+ * Second key of the chord that saves the active document in the library.
  */
 export const SAVE_KEY = 's'
 
 /**
- * Second key of the chord that closes the active editor, as its tab's cross
+ * Second key of the chord that closes the active document, as its tab's cross
  * does (Ctrl-W itself closes the browser's tab).
  */
 export const CLOSE_KEY = 'w'

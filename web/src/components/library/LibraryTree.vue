@@ -1,8 +1,8 @@
 <!--
-  Left column of the library: the views (every saved editor, the drafts),
+  Left column of the library: the views (every saved document, the drafts),
   the tree of the folders under their root "Mes éditeurs", then the badges.
-  Each entry shows its place and counts its editors. The root and the
-  folders take the editors and folders dropped on them.
+  Each entry shows its place and counts its documents. The root and the
+  folders take the documents and folders dropped on them.
 -->
 <script setup lang="ts">
 import { FilePen, Folder, FolderOpen, Library } from '@lucide/vue'
@@ -22,19 +22,19 @@ const store = useLibraryStore()
 const roots = computed(() => childFolders(store.library?.folders ?? [], null))
 
 /**
- * Number of editors of each view and badge.
+ * Number of documents of each view and badge.
  */
 const counts = computed(() => {
-  const editors = store.library?.editors ?? []
-  const saved = editors.filter((editor) => editor.saved)
+  const documents = store.library?.documents ?? []
+  const saved = documents.filter((entry) => entry.saved)
   return {
     all: saved.length,
-    drafts: editors.length - saved.length,
+    drafts: documents.length - saved.length,
     root: store.library ? folderCount(store.library, null) : 0,
     badges: new Map(
       (store.library?.badges ?? []).map((badge) => [
         badge.id,
-        saved.filter((editor) => editor.badges.includes(badge.id)).length,
+        saved.filter((entry) => entry.badges.includes(badge.id)).length,
       ]),
     ),
   }

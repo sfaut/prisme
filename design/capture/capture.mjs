@@ -185,7 +185,7 @@ async function prepare() {
   ]) {
     const closed = await api('POST', '/api/editors', { connection_id: local.id, namespace: [] })
     await api('PUT', `/api/editors/${closed.id}`, { name, connection_id: local.id, sql })
-    await api('DELETE', `/api/editors/${closed.id}`)
+    await api('DELETE', `/api/documents/${closed.id}`)
   }
 }
 
@@ -429,7 +429,7 @@ try {
     ['--listen', `127.0.0.1:${PRISME_PORT}`, '--data-dir', dataDir],
     ['ignore', 'inherit', 'inherit'],
   )
-  await answering(`${PRISME}/api/editors`, prisme)
+  await answering(`${PRISME}/api/documents`, prisme)
   await prepare()
 
   chrome = await start(

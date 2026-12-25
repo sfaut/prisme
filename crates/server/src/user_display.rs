@@ -89,9 +89,9 @@ pub(crate) enum ConsoleTab {
 pub(crate) struct UserDisplay {
     /// Theme of the interface, `system` by default.
     pub theme: Theme,
-    /// Id of the active editor; `null`, or an editor no longer open: the
+    /// Id of the active document; `null`, or a document no longer open: the
     /// first one.
-    pub active_editor: Option<i64>,
+    pub active_document: Option<i64>,
     /// Console, common to all the editors.
     pub console: ConsoleDisplay,
     /// Data explorers, common to all the editors.
@@ -150,7 +150,9 @@ pub(crate) struct ExplorerDisplay {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct StoredDisplay {
-    active_editor: Option<i64>,
+    /// Named `active_editor` before the notebooks.
+    #[serde(alias = "active_editor")]
+    active_document: Option<i64>,
     console: ConsoleDisplay,
     explorer: ExplorerDisplay,
 }
@@ -170,7 +172,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<UserDisplay, UserDis
     };
     Ok(UserDisplay {
         theme: Theme::parse(&theme),
-        active_editor: stored.active_editor,
+        active_document: stored.active_document,
         console: stored.console,
         explorer: stored.explorer,
     })
@@ -183,7 +185,7 @@ pub(crate) fn update(
     display: &UserDisplay,
 ) -> Result<(), UserDisplayError> {
     let stored = StoredDisplay {
-        active_editor: display.active_editor,
+        active_document: display.active_document,
         console: display.console.clone(),
         explorer: display.explorer.clone(),
     };
@@ -243,7 +245,7 @@ mod tests {
         let other = store::ensure_user(&db, "other@example.com").unwrap();
         let display = UserDisplay {
             theme: Theme::Dark,
-            active_editor: Some(7),
+            active_document: Some(7),
             console: ConsoleDisplay {
                 tab: ConsoleTab::Debug,
                 all_editors: true,
@@ -272,15 +274,16 @@ mod tests {
     }
 
     #[test]
-    fn reads_a_display_with_missing_fields() {
+    fn reads_a_display_with_missing_fields_and_a_former_name() {
         let db = store::open_in_memory();
         let user = store::ensure_user(&db, "owner@example.com").unwrap();
         db.execute(
-            r#"UPDATE users SET display = '{"console":{"tab":"debug"}}' WHERE id = ?1"#,
+            r#"UPDATE users SET display = '{"active_editor":7,"console":{"tab":"debug"}}' WHERE id = ?1"#,
             params![user],
         )
         .unwrap();
         let display = load(&db, user).unwrap();
+        assert_eq!(display.active_document, Some(7));
         assert_eq!(display.console.tab, ConsoleTab::Debug);
         assert!(!display.console.all_editors && !display.explorer.wrap);
     }

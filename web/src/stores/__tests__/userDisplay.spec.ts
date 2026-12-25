@@ -28,7 +28,7 @@ vi.mock('@/api/display', () => ({ getUserDisplay, saveUserDisplay }))
 function saved(): UserDisplay {
   const display = defaultUserDisplay()
   display.theme = 'dark'
-  display.active_editor = 4
+  display.active_document = 4
   display.console.tab = 'debug'
   display.explorer.wrap = true
   return display

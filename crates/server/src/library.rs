@@ -1,9 +1,9 @@
-//! Library of the editors: the editors a user saved, sorted in folders and
+//! Library of the documents: those a user saved, sorted in folders and
 //! marked with badges, and the drafts not purged yet.
 //!
-//! Every editor is saved on the fly, its text, its results and its display
-//! included (`editors.rs`). A new editor is a draft: closed, it is purged
-//! after the retention of the closed editors. Saving it in the library, with
+//! Every document is saved on the fly, with everything it holds
+//! (`documents.rs`). A new one is a draft: closed, it is purged
+//! after the retention of the closed documents. Saving it in the library, with
 //! a card (name, description, badges, folder), keeps it: closed, it stays in
 //! the library until its user takes it out, which makes it a closed draft
 //! again, purged after the same retention. That retention is the only trash.
@@ -11,16 +11,16 @@
 //! Folders form a tree without depth limit; their root, "Mes éditeurs", is
 //! no row (`parent_id` and `folder_id` NULL). Only an empty folder is
 //! deleted, so that nothing is lost by mistake. Badges are created as cards
-//! name them, and deleted once no editor carries them; each one takes a hue
+//! name them, and deleted once no document carries them; each one takes a hue
 //! of the palette in turn.
 //!
 //! Routes:
 //!
 //! | Method and path                          | Role                                                  |
 //! |------------------------------------------|-------------------------------------------------------|
-//! | `GET /api/library`                       | Folders, badges and editors of the user.              |
-//! | `PUT /api/editors/{id}/save`             | Saves the card of an editor; a draft becomes saved.   |
-//! | `DELETE /api/editors/{id}/save`          | Takes an editor out of the library: a draft again.    |
+//! | `GET /api/library`                       | Folders, badges and documents of the user.              |
+//! | `PUT /api/documents/{id}/save`             | Saves the card of a document; a draft becomes saved.   |
+//! | `DELETE /api/documents/{id}/save`          | Takes a document out of the library: a draft again.    |
 //! | `POST /api/library/folders`              | Creates a folder.                                     |
 //! | `PUT /api/library/folders/{id}`          | Renames or moves a folder (204).                      |
 //! | `DELETE /api/library/folders/{id}`       | Deletes an empty folder (204).                        |
@@ -39,13 +39,16 @@ use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
 use crate::connections::count;
-use crate::editors::{self, EditorsError, NOW, check_name, default_name, normalize_name};
+use crate::documents::{
+    self, DocumentsError, NOW, check_name, no_content_or_not_found, normalize_name,
+};
+use crate::editors::default_name;
 use crate::error_detail::{ErrorDetail, Field};
 
 /// Maximum length of the name of a folder, in characters.
 const FOLDER_NAME_MAX_LENGTH: usize = 100;
 
-/// Maximum length of the description of an editor, in characters.
+/// Maximum length of the description of a document, in characters.
 const DESCRIPTION_MAX_LENGTH: usize = 300;
 
 /// Maximum length of the name of a badge, in characters.
@@ -62,13 +65,13 @@ pub(crate) enum LibraryError {
     #[error("{0}")]
     Conflict(ErrorDetail),
 
-    /// Missing editor or folder, or one of another user.
+    /// Missing document or folder, or one of another user.
     #[error("not found")]
     NotFound,
 
-    /// Error of the editors.
+    /// Error of the documents.
     #[error(transparent)]
-    Editors(#[from] EditorsError),
+    Documents(#[from] DocumentsError),
 
     /// Error of the internal database.
     #[error("internal database: {0}")]
@@ -159,19 +162,19 @@ pub(crate) struct LibraryBadge {
     pub hue: BadgeHue,
 }
 
-/// Editor in the library: saved, or a draft not purged yet.
+/// Document in the library: saved, or a draft not purged yet.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
-pub(crate) struct LibraryEditor {
-    /// Id of the editor.
+pub(crate) struct LibraryDocument {
+    /// Id of the document.
     pub id: i64,
-    /// Name of the editor.
+    /// Name of the document.
     pub name: String,
     /// Description written in its card, empty for none.
     pub description: String,
     /// Connection of the editor, absent for none.
     pub connection_id: Option<i64>,
-    /// Folder of a saved editor, absent at the root and for a draft.
+    /// Folder of a saved document, absent at the root and for a draft.
     pub folder_id: Option<i64>,
     /// Ids of its badges, in the order of their names.
     pub badges: Vec<i64>,
@@ -182,7 +185,7 @@ pub(crate) struct LibraryEditor {
     /// Date of the last change of its text or its card, in UTC, ISO 8601.
     pub updated_at: String,
     /// Date of the purge of a closed draft, in UTC, ISO 8601: its closing
-    /// plus the retention set by the user. Empty for an open or saved editor.
+    /// plus the retention set by the user. Empty for an open or saved document.
     pub purge_at: String,
 }
 
@@ -192,17 +195,17 @@ pub(crate) struct LibraryEditor {
 pub(crate) struct Library {
     /// Folders, in the order of their names.
     pub folders: Vec<LibraryFolder>,
-    /// Badges carried by its editors, in the order of their names.
+    /// Badges carried by its documents, in the order of their names.
     pub badges: Vec<LibraryBadge>,
-    /// Saved editors and drafts not purged yet, the most recently changed
+    /// Saved documents and drafts not purged yet, the most recently changed
     /// first.
-    pub editors: Vec<LibraryEditor>,
+    pub documents: Vec<LibraryDocument>,
 }
 
-/// Card of an editor, sent whole when it is saved.
+/// Card of a document, sent whole when it is saved.
 #[derive(Debug, Deserialize, TS)]
 #[ts(export)]
-pub(crate) struct EditorCard {
+pub(crate) struct DocumentCard {
     /// Name, with its blanks cleaned; blank, the name of the connection.
     pub name: String,
     /// Description, empty for none.
@@ -240,7 +243,7 @@ fn length_error(field: Field, min: usize, max: usize, length: usize) -> LibraryE
     })
 }
 
-/// Deletes the badges of the user that no editor carries any more.
+/// Deletes the badges of the user that no document carries any more.
 fn forget_unused_badges(db: &Connection, user_id: i64) -> Result<(), LibraryError> {
     db.execute(
         "DELETE FROM document_badges WHERE user_id = ?1
@@ -252,7 +255,7 @@ fn forget_unused_badges(db: &Connection, user_id: i64) -> Result<(), LibraryErro
 
 /// Library of the user, after the purge of the old drafts.
 pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryError> {
-    editors::purge(db)?;
+    documents::purge(db)?;
     forget_unused_badges(db, user_id)?;
     let folders = db
         .prepare(
@@ -289,10 +292,10 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
          ORDER BY document_badges.name",
     )?;
     for link in statement.query_map(params![user_id], |row| Ok((row.get(0)?, row.get(1)?)))? {
-        let (editor_id, badge_id) = link?;
-        links.entry(editor_id).or_default().push(badge_id);
+        let (document_id, badge_id) = link?;
+        links.entry(document_id).or_default().push(badge_id);
     }
-    let editors = db
+    let documents = db
         .prepare(
             "SELECT documents.id, documents.name, documents.description, editors.connection_id,
                     documents.folder_id, documents.saved_at != '', documents.closed_at = '',
@@ -309,7 +312,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
         )?
         .query_map(params![user_id], |row| {
             let id = row.get(0)?;
-            Ok(LibraryEditor {
+            Ok(LibraryDocument {
                 id,
                 name: row.get(1)?,
                 description: row.get(2)?,
@@ -326,7 +329,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
     Ok(Library {
         folders,
         badges,
-        editors,
+        documents,
     })
 }
 
@@ -392,14 +395,14 @@ fn badge_id(db: &Connection, user_id: i64, name: &str) -> Result<i64, LibraryErr
     Ok(db.last_insert_rowid())
 }
 
-/// Saves the card of editor `id`, open or closed: its name, description,
-/// badges and folder. A draft becomes a saved editor, kept in the library.
-/// Returns `false` if the editor does not exist or belongs to another user.
+/// Saves the card of document `id`, open or closed: its name, description,
+/// badges and folder. A draft becomes a saved document, kept in the library.
+/// Returns `false` if the document does not exist or belongs to another user.
 pub(crate) fn save_card(
     db: &Connection,
     user_id: i64,
     id: i64,
-    card: &EditorCard,
+    card: &DocumentCard,
 ) -> Result<bool, LibraryError> {
     let connection_id: Option<Option<i64>> = db
         .query_row(
@@ -456,10 +459,10 @@ pub(crate) fn save_card(
     Ok(true)
 }
 
-/// Takes editor `id` out of the library: it becomes a draft again, without
+/// Takes document `id` out of the library: it becomes a draft again, without
 /// folder nor badges, and keeps its name and description. Closed, it is
 /// purged after the retention, counted from now: until then, saving it
-/// again brings it back. Returns `false` if it is not a saved editor of the
+/// again brings it back. Returns `false` if it is not a saved document of the
 /// user.
 pub(crate) fn unsave(db: &Connection, user_id: i64, id: i64) -> Result<bool, LibraryError> {
     let transaction = db.unchecked_transaction()?;
@@ -612,23 +615,14 @@ pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/library", get(get_library))
         .route(
-            "/api/editors/{id}/save",
-            put(save_editor).delete(unsave_editor),
+            "/api/documents/{id}/save",
+            put(save_document).delete(unsave_document),
         )
         .route("/api/library/folders", post(post_folder))
         .route(
             "/api/library/folders/{id}",
             put(put_folder).delete(remove_folder),
         )
-}
-
-/// Empty response (204) or 404 depending on whether the target was found.
-fn no_content_or_not_found(found: bool) -> Result<StatusCode, ApiError> {
-    if found {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(ApiError::NotFound)
-    }
 }
 
 /// `GET /api/library`: folders, badges and editors of the user.
@@ -640,12 +634,12 @@ async fn get_library(
     Ok(Json(library))
 }
 
-/// `PUT /api/editors/{id}/save`: saves the card of an editor.
-async fn save_editor(
+/// `PUT /api/documents/{id}/save`: saves the card of a document.
+async fn save_document(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
-    Json(card): Json<EditorCard>,
+    Json(card): Json<DocumentCard>,
 ) -> Result<StatusCode, ApiError> {
     let found = state
         .with_db(move |db, _| save_card(db, user.id, id, &card))
@@ -653,8 +647,8 @@ async fn save_editor(
     no_content_or_not_found(found)
 }
 
-/// `DELETE /api/editors/{id}/save`: takes an editor out of the library.
-async fn unsave_editor(
+/// `DELETE /api/documents/{id}/save`: takes a document out of the library.
+async fn unsave_document(
     State(state): State<AppState>,
     user: CurrentUser,
     Path(id): Path<i64>,
@@ -703,7 +697,8 @@ async fn remove_folder(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::editors::{EditorUpdate, NewEditor, close, create, list_open, reopen, update};
+    use crate::documents::{close, reopen};
+    use crate::editors::{EditorUpdate, NewEditor, create, list_open, update};
     use crate::store;
 
     /// Test database with one user.
@@ -726,8 +721,8 @@ mod tests {
     }
 
     /// Card of the given name, folder and badges, without description.
-    fn card(name: &str, folder_id: Option<i64>, badges: &[&str]) -> EditorCard {
-        EditorCard {
+    fn card(name: &str, folder_id: Option<i64>, badges: &[&str]) -> DocumentCard {
+        DocumentCard {
             name: name.to_string(),
             description: String::new(),
             folder_id,
@@ -769,7 +764,7 @@ mod tests {
         assert!(close(&db, user_id, draft).unwrap());
         // The purge date of the draft is its closing plus the retention (1 day).
         let library = load(&db, user_id).unwrap();
-        let of = |id| library.editors.iter().find(|e| e.id == id).unwrap();
+        let of = |id| library.documents.iter().find(|e| e.id == id).unwrap();
         assert_eq!(of(saved).purge_at, "");
         let expected: String = db
             .query_row(
@@ -783,12 +778,12 @@ mod tests {
         closed_long_ago(&db, user_id);
         let library = load(&db, user_id).unwrap();
         assert_eq!(
-            library.editors.iter().map(|e| e.id).collect::<Vec<_>>(),
+            library.documents.iter().map(|e| e.id).collect::<Vec<_>>(),
             [saved]
         );
-        assert!(!library.editors[0].open);
+        assert!(!library.documents[0].open);
         assert!(reopen(&db, user_id, saved).unwrap());
-        assert!(load(&db, user_id).unwrap().editors[0].open);
+        assert!(load(&db, user_id).unwrap().documents[0].open);
     }
 
     #[test]
@@ -797,7 +792,7 @@ mod tests {
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
         assert!(save_card(&db, user_id, editor.id, &card("Empty", None, &[])).unwrap());
         assert!(close(&db, user_id, editor.id).unwrap());
-        assert_eq!(load(&db, user_id).unwrap().editors.len(), 1);
+        assert_eq!(load(&db, user_id).unwrap().documents.len(), 1);
     }
 
     #[test]
@@ -822,7 +817,7 @@ mod tests {
             library.badges.iter().map(|b| b.hue).collect::<Vec<_>>(),
             [BadgeHue::Violet, BadgeHue::Blue]
         );
-        let of = |id| library.editors.iter().find(|e| e.id == id).unwrap();
+        let of = |id| library.documents.iter().find(|e| e.id == id).unwrap();
         assert_eq!(of(first).name, "Top clients");
         assert_eq!(of(first).description, "Clients by revenue.");
         assert_eq!(
@@ -847,7 +842,7 @@ mod tests {
         // Another user changes nothing.
         let other = store::ensure_user(&db, "other@example.com").unwrap();
         assert!(!save_card(&db, other, first, &card("Theirs", None, &[])).unwrap());
-        assert!(load(&db, other).unwrap().editors.is_empty());
+        assert!(load(&db, other).unwrap().documents.is_empty());
     }
 
     #[test]
@@ -878,7 +873,7 @@ mod tests {
             Err(LibraryError::NotFound)
         ));
         // Nothing was saved.
-        assert!(!load(&db, user_id).unwrap().editors[0].saved);
+        assert!(!load(&db, user_id).unwrap().documents[0].saved);
     }
 
     #[test]
@@ -902,14 +897,14 @@ mod tests {
         assert!(unsave(&db, user_id, editor).unwrap());
         assert!(!unsave(&db, user_id, editor).unwrap());
         let library = load(&db, user_id).unwrap();
-        let draft = &library.editors[0];
+        let draft = &library.documents[0];
         assert!(!draft.saved);
         assert_eq!((draft.folder_id, draft.badges.len()), (None, 0));
         assert!(!draft.purge_at.is_empty());
         assert!(library.badges.is_empty());
         // Saved again before its purge, it comes back.
         assert!(save_card(&db, user_id, editor, &card("Sales", None, &[])).unwrap());
-        assert!(load(&db, user_id).unwrap().editors[0].saved);
+        assert!(load(&db, user_id).unwrap().documents[0].saved);
     }
 
     #[test]

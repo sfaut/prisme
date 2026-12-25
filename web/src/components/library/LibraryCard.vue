@@ -1,9 +1,9 @@
 <!--
-  Card of the editor selected in the library, on the right, changed in
+  Card of the document selected in the library, on the right, changed in
   place: its name, description and badges, then its place, its connection
   and its last change.
 
-  - Saved editor: each change is saved as soon as it is made (the name and
+  - Saved document: each change is saved as soon as it is made (the name and
     the description when their field is left). Buttons: open it, take it
     out of the library.
   - Draft being saved: its card, a title naming it, and the button that
@@ -12,13 +12,13 @@
   - Other draft: open it, or start saving it.
 
   The badges are typed in their field (`LibraryBadgeInput`), which offers
-  those other editors carry.
+  those other documents carry.
 -->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LibraryEditor } from '@/api/generated/LibraryEditor'
+import type { LibraryDocument } from '@/api/generated/LibraryDocument'
 import { useConnectionsStore } from '@/stores/connections'
 import { attempt, cardOf, useLibraryStore } from '@/stores/library'
 
@@ -33,14 +33,14 @@ import { folderLabel } from './libraryView'
 
 const props = defineProps<{
   /**
-   * Editor of the card.
+   * Document of the card.
    */
-  editor: LibraryEditor
+  entry: LibraryDocument
 }>()
 
 const emit = defineEmits<{
   /**
-   * The user opens the editor.
+   * The user opens the document.
    */
   open: [id: number]
 }>()
@@ -64,19 +64,19 @@ const description = ref('')
  */
 const badges = ref<string[]>([])
 
-// A saved editor saves its badges as soon as they change.
+// A saved document saves its badges as soon as they change.
 watch(badges, (now, before) => {
   if (JSON.stringify(now) !== JSON.stringify(before)) {
     commit()
   }
 })
 
-// The fields start from the card of each editor shown.
+// The fields start from the card of each document shown.
 watch(
-  () => props.editor,
-  (editor) => {
+  () => props.entry,
+  (entry) => {
     if (store.library !== null) {
-      const card = cardOf(editor, store.library)
+      const card = cardOf(entry, store.library)
       name.value = card.name
       description.value = card.description
       badges.value = card.badges
@@ -88,7 +88,7 @@ watch(
 /**
  * Is the card that of a draft being saved?
  */
-const saving = computed(() => store.savingId === props.editor.id)
+const saving = computed(() => store.savingId === props.entry.id)
 
 /**
  * Folder where the draft being saved goes: the folder shown, the root from a view.
@@ -96,26 +96,26 @@ const saving = computed(() => store.savingId === props.editor.id)
 const target = computed(() => (store.place.kind === 'folder' ? store.place.id : null))
 
 /**
- * Text of the place of the editor.
+ * Text of the place of the document.
  */
 const place = computed(() => {
   const folders = store.library?.folders ?? []
   if (saving.value) {
     return folderLabel(folders, target.value)
   }
-  return props.editor.saved ? folderLabel(folders, props.editor.folder_id) : t('library.draft')
+  return props.entry.saved ? folderLabel(folders, props.entry.folder_id) : t('library.draft')
 })
 
 /**
- * Connection of the editor, `undefined` for none.
+ * Connection of the document, `undefined` for none.
  */
 const connection = computed(() =>
-  connections.connections.find((item) => item.id === props.editor.connection_id),
+  connections.connections.find((item) => item.id === props.entry.connection_id),
 )
 
 /**
- * Badges of the library that other editors carry: those that stay once
- * this editor drops them.
+ * Badges of the library that other documents carry: those that stay once
+ * this document drops them.
  */
 const offered = computed(() => {
   const library = store.library
@@ -123,27 +123,27 @@ const offered = computed(() => {
     return []
   }
   const carried = new Set(
-    library.editors.filter((item) => item.id !== props.editor.id).flatMap((item) => item.badges),
+    library.documents.filter((item) => item.id !== props.entry.id).flatMap((item) => item.badges),
   )
   return library.badges.filter((badge) => carried.has(badge.id))
 })
 
 /**
- * Saves the card of a saved editor, if it changed.
+ * Saves the card of a saved document, if it changed.
  */
 function commit(): void {
-  if (!props.editor.saved || saving.value || store.library === null) {
+  if (!props.entry.saved || saving.value || store.library === null) {
     return
   }
   const card = {
-    ...cardOf(props.editor, store.library),
+    ...cardOf(props.entry, store.library),
     name: name.value,
     description: description.value,
     badges: badges.value,
   }
-  const before = cardOf(props.editor, store.library)
+  const before = cardOf(props.entry, store.library)
   if (JSON.stringify(card) !== JSON.stringify(before)) {
-    void attempt(() => store.saveCard(props.editor.id, card))
+    void attempt(() => store.saveCard(props.entry.id, card))
   }
 }
 
@@ -152,7 +152,7 @@ function commit(): void {
  */
 function save(): void {
   void attempt(() =>
-    store.saveCard(props.editor.id, {
+    store.saveCard(props.entry.id, {
       name: name.value,
       description: description.value,
       folder_id: target.value,
@@ -176,7 +176,7 @@ function cancel(): void {
     :aria-label="$t('library.card.label')"
   >
     <h3 v-if="saving" class="text-lg font-semibold text-fg-strong">
-      {{ $t('library.card.save_title', { name: editor.name }) }}
+      {{ $t('library.card.save_title', { name: entry.name }) }}
     </h3>
     <label class="flex flex-col gap-1">
       <span class="font-medium text-fg-strong">{{ $t('library.card.name') }}</span>
@@ -206,7 +206,7 @@ function cancel(): void {
         <template v-else>{{ $t('library.card.none') }}</template>
       </dd>
       <dt class="text-fg-secondary">{{ $t('library.card.modified') }}</dt>
-      <dd class="text-fg-strong">{{ formatWhen(editor.updated_at, Date.now()) }}</dd>
+      <dd class="text-fg-strong">{{ formatWhen(entry.updated_at, Date.now()) }}</dd>
     </dl>
     <div class="flex flex-wrap gap-2">
       <template v-if="saving">
@@ -218,20 +218,20 @@ function cancel(): void {
           variant="solid"
           tone="primary"
           :label="$t('library.card.open')"
-          @click="emit('open', editor.id)"
+          @click="emit('open', entry.id)"
         />
         <ui-button
-          v-if="editor.saved"
+          v-if="entry.saved"
           variant="outline"
           tone="error"
           :label="$t('library.card.remove')"
-          @click="attempt(() => store.unsave(editor.id))"
+          @click="attempt(() => store.unsave(entry.id))"
         />
         <ui-button
           v-else
           variant="outline"
           :label="$t('library.card.save')"
-          @click="attempt(() => store.save(editor.id))"
+          @click="attempt(() => store.save(entry.id))"
         />
       </template>
     </div>
