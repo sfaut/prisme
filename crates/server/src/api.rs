@@ -78,6 +78,7 @@ use crate::new_files;
 use crate::profile::{self, Profile, ProfileUpdate};
 use crate::query_session::{self, Source};
 use crate::recorder::Recorder;
+use crate::recorder::editor_tabs::EditorTabs;
 use crate::request_guard;
 use crate::sessions::Sessions;
 use crate::settings::{self, Settings, SettingsError, SettingsUpdate};
@@ -577,7 +578,7 @@ async fn editor_session(
             let sessions = Arc::clone(&state.sessions);
             let shared = Arc::clone(&source.shared);
             sessions.attach(id, connection_id, shared, socket, |socket, on_end| {
-                let recorder = Recorder::new(state.clone(), id);
+                let recorder = Recorder::new(EditorTabs::new(state.clone(), id));
                 query_session::start(
                     socket,
                     state,
