@@ -2502,9 +2502,11 @@ compressed by `gzip -9`.
 |---|---|---|
 | D3 (`d3-scale`, `d3-shape`, `d3-array`) | 70.7 KB | 22.9 KB |
 | Chart.js 4.6.4 | 198.2 KB | 68.9 KB |
+| Unovis 1.9.0, components for Vue (without Vue) | 218.6 KB | 69.7 KB |
 | Observable Plot 0.6.19 (without a pie) | 317.6 KB | 107.4 KB |
 | ECharts 6.1.0, SVG | 602.7 KB | 209.4 KB |
 | Vega-Lite 6.5.0, through `vega-embed` | 902.2 KB | 315.1 KB |
+| Plotly basic 4.4.0 (its own bundle, without the histogram) | 1,206.3 KB | 404.5 KB |
 
 No decision from the sizes alone: the page is served from the same machine,
 and a chart is loaded when it is shown.
