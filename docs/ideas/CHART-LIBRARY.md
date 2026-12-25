@@ -110,56 +110,108 @@ Stacked lines in %, in plain JavaScript, from rows already computed:
 />
 ```
 
-### From raw rows
+### The data: which provider
 
-`x` and `y` also say what to compute:
+One rule: the figures always come through a provider. Which one depends on the data at hand; someone without Prisme gives rows or columns, as they prefer **[decided]**.
 
-```ts
-const spec: ChartSpec = {
+| Data | Provider | Computes |
+|---|---|---|
+| Rows, one per point of the chart | `rowsProvider(rows)` | no |
+| Columns, one value per point of the chart | `columnsProvider(columns)` | no |
+| Raw data, in rows or in columns | `groupProvider(data)` | sum, average, count, lowest, highest; by period |
+| A server | an object with a `read` of one's own | the server |
+| A result of Prisme | `pivotProvider(result)`, in Prisme alone | the Pivoteur |
+
+The first three are delivered with the library from its first version, with their tests **[decided]**. The next five cases show each of them, then come those that need care.
+
+### Case 1: rows
+
+The usual form in JavaScript, and that of most servers: one object per row.
+
+```js
+const rows = [
+  { month: '2026-01', country: 'France', amount: 4155 },
+  { month: '2026-01', country: 'Belgique', amount: 2914 },
+  { month: '2026-02', country: 'France', amount: 5073 },
+  { month: '2026-02', country: 'Belgique', amount: 1717 },
+]
+
+const spec = {
+  kind: 'lines',
+  x: { field: 'month', type: 'date' },
+  y: [{ field: 'amount' }],
+  series: { field: 'country' },
+}
+
+createChart(element, {
+  spec,
+  provider: rowsProvider(rows),
+})
+```
+
+JSON has no dates, so a text is a date only when `type` says so.
+
+### Case 2: columns
+
+The same chart, from one list of values per column. The `spec` does not change.
+
+```js
+const columns = {
+  month: ['2026-01', '2026-01', '2026-02', '2026-02'],
+  country: ['France', 'Belgique', 'France', 'Belgique'],
+  amount: [4155, 2914, 5073, 1717],
+}
+
+createChart(element, {
+  spec,
+  provider: columnsProvider(columns),
+})
+```
+
+### Case 3: raw data
+
+One row per sale: `compute` and `step` say what to compute.
+
+```js
+const sales = [
+  { sold_at: '2026-01-04', country: 'France', amount: 40 },
+  { sold_at: '2026-01-19', country: 'France', amount: 25 },
+  { sold_at: '2026-01-22', country: 'Belgique', amount: 60 },
+  { sold_at: '2026-02-03', country: 'France', amount: 30 },
+  { sold_at: '2026-02-11', country: 'Belgique', amount: 15 },
+]
+
+const spec = {
   kind: 'lines',
   x: { field: 'sold_at', step: 'month' },
   y: [{ field: 'amount', compute: 'sum' }],
   series: { field: 'country' },
-  stack: 'shares',
-}
-```
-
-In Prisme, the Pivoteur computes:
-
-```ts
-createChart(element, {
-  spec,
-  provider: pivotProvider(result),
-})
-```
-
-Elsewhere, a server receives the query and answers a table:
-
-```ts
-const salesServer: DataProvider = {
-  capabilities: {
-    computes: ['sum'],
-    steps: ['month'],
-  },
-
-  async read(query, signal) {
-    const response = await fetch('/sales', {
-      method: 'POST',
-      body: JSON.stringify(query),
-      signal,
-    })
-
-    return response.json()
-  },
 }
 
 createChart(element, {
   spec,
-  provider: salesServer,
+  provider: groupProvider(sales),
 })
 ```
 
-The query it receives for this chart:
+`groupProvider` also takes columns:
+
+```js
+const salesColumns = {
+  sold_at: ['2026-01-04', '2026-01-19', '2026-01-22', '2026-02-03', '2026-02-11'],
+  country: ['France', 'France', 'Belgique', 'France', 'Belgique'],
+  amount: [40, 25, 60, 30, 15],
+}
+
+createChart(element, {
+  spec,
+  provider: groupProvider(salesColumns),
+})
+```
+
+### Case 4: a server
+
+The provider sends the query and gives back a table. The query, for the chart of case 3:
 
 ```json
 {
@@ -173,7 +225,29 @@ The query it receives for this chart:
 }
 ```
 
-And its answer, one array per column:
+A server that answers in rows goes through `tableFromRows`:
+
+```js
+const salesServer = {
+  capabilities: {
+    computes: ['sum'],
+    steps: ['month'],
+  },
+
+  async read(query, signal) {
+    const response = await fetch('/sales', {
+      method: 'POST',
+      body: JSON.stringify(query),
+      signal,
+    })
+    const rows = await response.json()
+
+    return tableFromRows(rows, query)
+  },
+}
+```
+
+A server that answers in columns sends the table itself, and `read` ends with `return response.json()`:
 
 ```json
 {
@@ -181,21 +255,171 @@ And its answer, one array per column:
     {
       "name": "sold_at",
       "type": "date",
-      "values": ["2026-01", "2026-01", "2026-02"]
+      "values": ["2026-01", "2026-01", "2026-02", "2026-02"]
     },
     {
       "name": "country",
       "type": "text",
-      "values": ["France", "Belgique", "France"]
+      "values": ["France", "Belgique", "France", "Belgique"]
     },
     {
-      "name": "amount",
+      "name": "sum(amount)",
       "type": "number",
-      "values": [4155, 2914, 5073]
+      "values": [65, 60, 30, 15]
     }
   ]
 }
 ```
+
+### Case 5: Prisme
+
+A result of a query, raw or already grouped by the SQL. The Pivoteur computes, and Prisme hands over columns, the form of its own store.
+
+```js
+createChart(element, {
+  spec,
+  provider: pivotProvider(result),
+})
+```
+
+`pivotProvider` computes nothing itself: it turns the query into a request to the engine of the Pivoteur (`crates/pivot`), then its answer into columns. Prisme uses no other provider: the engine adds decimals exactly, `groupProvider` as JavaScript does (0.1 + 0.2 gives 0.30000000000000004), and a chart must give the figures of the table beside it. A test gives the same data to both and compares them, within that difference.
+
+### The table, in all cases
+
+Every provider ends with the same table, in columns **[decided]**. That of case 3 is the JSON above.
+
+- **Order**: first the groups, `x` then `series`, then the measures, in the order of the query. The library reads the columns by their place; the name is only shown. The sum and the average of one column can thus come together.
+- **Rows**: one per point. Their order is that of the chart, unless `sort` says otherwise.
+- **No value**: `null`.
+- **Why columns**: they carry their type and allow two of the same name. Their speed, twice that of rows, is not felt at the size of a chart (`docs/reference/PERFORMANCES.md`, chapter 26).
+
+Two measures of one column, from the sales of case 3:
+
+```js
+const spec = {
+  kind: 'bars',
+  x: { field: 'country' },
+  y: [
+    { field: 'amount', compute: 'sum', label: 'Total' },
+    { field: 'amount', compute: 'avg', label: 'Average' },
+  ],
+}
+```
+
+```json
+{
+  "columns": [
+    {
+      "name": "country",
+      "type": "text",
+      "values": ["France", "Belgique"]
+    },
+    {
+      "name": "Total",
+      "type": "number",
+      "values": [95, 75]
+    },
+    {
+      "name": "Average",
+      "type": "number",
+      "values": [31.666666666666668, 37.5]
+    }
+  ]
+}
+```
+
+### Case 6: a period without data
+
+Nothing was sold in February. A provider that computes adds the month and tells it in `absent`, which counts the rows from 0. The drawing can then cut the line, or dash it, where a true total of 0 would be drawn as any other.
+
+```js
+const sales = [
+  { sold_at: '2026-01-04', amount: 40 },
+  { sold_at: '2026-03-09', amount: 55 },
+]
+
+const spec = {
+  kind: 'lines',
+  x: { field: 'sold_at', step: 'month' },
+  y: [{ field: 'amount', compute: 'sum' }],
+}
+
+const options = { absent: 'dashed' }
+
+createChart(element, {
+  spec,
+  options,
+  provider: groupProvider(sales),
+})
+```
+
+```json
+{
+  "columns": [
+    {
+      "name": "sold_at",
+      "type": "date",
+      "values": ["2026-01", "2026-02", "2026-03"]
+    },
+    {
+      "name": "sum(amount)",
+      "type": "number",
+      "values": [40, 0, 55]
+    }
+  ],
+  "absent": [1]
+}
+```
+
+### Case 7: a Sankey
+
+One row per flow: `x` is the source, `series` the target.
+
+```js
+const orders = [
+  { from: 'Site', to: 'France', count: 2600 },
+  { from: 'Site', to: 'Belgique', count: 1500 },
+  { from: 'France', to: 'Livrée', count: 2400 },
+  { from: 'France', to: 'Retournée', count: 200 },
+]
+
+const spec = {
+  kind: 'flows',
+  x: { field: 'from' },
+  y: [{ field: 'count' }],
+  series: { field: 'to' },
+}
+
+createChart(element, {
+  spec,
+  provider: rowsProvider(orders),
+})
+```
+
+### Case 8: something to tell
+
+A provider that leaves rows out says so in `notes`, and the chart shows it, rather than dropping them in silence:
+
+```json
+{
+  "columns": [],
+  "notes": [
+    { "code": "out-of-bounds", "count": 12 }
+  ]
+}
+```
+
+### Errors
+
+Never a wrong chart in silence **[decided]**: the message takes the place of the chart.
+
+| Situation | Message |
+|---|---|
+| Several rows for one point, without a computation | `2 values for "01, France": this provider expects one per point, ask one that computes` |
+| A computation asked of a provider that has none | `"sum" asked, but this provider computes nothing: it draws the values as they are` |
+| Unknown column | `no column "amout": the rows have month, country, amount` |
+| Columns of different lengths | `columns of different lengths: month 4, amount 3` |
+| Two measures of one column, answered in rows | `two measures of "amount": rows cannot tell them apart, answer with columns` |
 
 ### Type: what to draw
 
@@ -227,6 +451,12 @@ export interface Dimension {
 
   /** Period of a date: 'month', 'week'... */
   step?: string
+
+  /** Default: 'date' with a step, 'number' for numbers, else 'text'. */
+  type?: 'number' | 'date' | 'text'
+
+  /** Name shown. Default: that of the column. */
+  label?: string
 }
 
 /** A figure per group. */
@@ -429,7 +659,7 @@ export interface DataQuery {
   measures: Measure[]
 }
 
-/** The answer: columns of the same length, one row per group. */
+/** The answer: the groups, then the measures, in the order of the query. */
 export interface ChartTable {
   columns: ChartColumn[]
 
@@ -443,7 +673,7 @@ export interface ChartTable {
 export interface ChartColumn {
   name: string
   type: 'number' | 'date' | 'text'
-  values: (number | string | null)[]
+  values: Value[]
 }
 ```
 
@@ -451,8 +681,6 @@ export interface ChartColumn {
 - `capabilities` lets the application offer only what its provider can do.
 - `absent` tells the periods that the provider added. The drawing knows that they are empty, whatever value a table shows for them.
 - `signal` stops a computation whose answer is no longer awaited.
-
-Provider delivered with the library: `rowsProvider`, for rows already computed, given as an array. It computes nothing: several rows for the same point are an error that names the point **[decided]**, never the last one drawn alone. That of the Pivoteur stays in Prisme.
 
 ### Type: the chart
 
@@ -462,9 +690,19 @@ export declare function createChart(
   input: ChartInput,
 ): Chart
 
-export declare function rowsProvider(
-  rows: Record<string, number | string | null>[],
-): DataProvider
+export type Value = number | string | null
+export type Rows = Record<string, Value>[]
+export type Columns = Record<string, Value[]>
+
+/** Values already computed, drawn as they are. */
+export declare function rowsProvider(rows: Rows): DataProvider
+export declare function columnsProvider(columns: Columns): DataProvider
+
+/** Raw data, grouped and computed in the page. */
+export declare function groupProvider(data: Rows | Columns): DataProvider
+
+/** For a server that answers in rows. */
+export declare function tableFromRows(rows: Rows, query: DataQuery): ChartTable
 
 export interface ChartInput {
   spec: ChartSpec
@@ -494,7 +732,7 @@ export interface Picked {
 }
 ```
 
-The types and the examples of this section pass the TypeScript compiler in strict mode (2026-12-25).
+The types and the examples of this section pass the TypeScript compiler in strict mode. The mock-up has these providers: the tables and the messages shown here are what they give (2026-12-25).
 
 ## 5. Rendering
 
@@ -557,4 +795,4 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 
 ## 6. Open questions
 
-None: the plan of the work comes next.
+1. Periods of `groupProvider`: the mock-up has the year, the month and the day. Proposal: add the quarter, the ISO week and the hour.
