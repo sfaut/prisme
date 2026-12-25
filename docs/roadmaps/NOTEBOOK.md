@@ -93,7 +93,7 @@ Three proposals, truly different, in one artifact, with the theme and the compon
 
 ## 2. Common base
 
-- ⬜ `documents`, and migration of the editors, their folders and their badges (decision 1), in a commit of its own
+- ✅ `documents`, and migration of the editors, their folders and their badges (decision 1), in a commit of its own
 - ⬜ `database_name` and `schema_name` of the editors (decision 4)
 - ⬜ Deletion of a connection in use refused, folders guarded by the database (decision 5)
 - ⬜ Document of the schema, its test, and the rule in `CLAUDE.md` (decision 7)

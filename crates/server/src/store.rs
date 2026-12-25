@@ -150,6 +150,7 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/0072_users_concat_max_bytes_bound.sql"
         )),
+        M::up(include_str!("../migrations/0073_documents.sql")).foreign_key_check(),
     ])
 });
 
@@ -301,6 +302,95 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(megabytes, [1000, 2148, 2, 100_000]);
+    }
+
+    #[test]
+    fn migration_73_moves_the_library_to_the_documents() {
+        let mut connection = at_version(72);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        connection
+            .execute_batch(&format!(
+                "INSERT INTO connections (id, user_id, name, engine)
+                     VALUES (7, {user}, 'local', 'mysql');
+                 INSERT INTO editor_folders (id, user_id, parent_id, name)
+                     VALUES (3, {user}, NULL, 'Sales'), (5, {user}, 3, 'Reports');
+                 INSERT INTO editors (id, user_id, position, connection_id, namespace, name, sql,
+                                      display, closed_at, created_at, updated_at, description,
+                                      folder_id, saved_at)
+                     VALUES (4, {user}, 2, 7, '[\"shop\"]', 'Top', 'SELECT 1', '{{}}', 'closed',
+                             'created', 'updated', 'Best clients', 5, 'saved'),
+                            (9, {user}, 0, NULL, '[]', 'Draft', '', '', '', 'c', 'u', '', NULL, '');
+                 INSERT INTO editor_badges (id, user_id, name, hue)
+                     VALUES (6, {user}, 'monthly', 'teal');
+                 INSERT INTO editor_badge_links (editor_id, badge_id) VALUES (4, 6);
+                 INSERT INTO result_tabs (id, editor_id, query, sql) VALUES (8, 4, 0, 'SELECT 1');
+                 INSERT INTO result_chunks (tab_id, run, position, rows) VALUES (8, 0, 0, '[]');"
+            ))
+            .unwrap();
+
+        prepare(&mut connection).unwrap();
+
+        // Every value of the saved editor, at its new place.
+        let saved: String = connection
+            .query_row(
+                "SELECT concat_ws('|', documents.user_id = ?1, position, connection_id, namespace,
+                                  documents.name, sql, display, closed_at, documents.created_at,
+                                  updated_at, description, document_folders.name, saved_at,
+                                  document_badges.name, hue)
+                 FROM documents
+                 JOIN editors USING (id)
+                 JOIN document_folders ON document_folders.id = folder_id
+                 JOIN document_badge_links ON document_id = documents.id
+                 JOIN document_badges ON document_badges.id = badge_id
+                 WHERE documents.id = 4",
+                params![user],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            saved,
+            r#"1|2|7|["shop"]|Top|SELECT 1|{}|closed|created|updated|Best clients|Reports|saved|monthly|teal"#
+        );
+        let count = |table: &str| -> i64 {
+            connection
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        assert_eq!((count("documents"), count("editors")), (2, 2));
+
+        // A folder that holds something is refused by the database itself.
+        for folder in [3, 5] {
+            let deleted = connection.execute(
+                "DELETE FROM document_folders WHERE id = ?1",
+                params![folder],
+            );
+            assert!(deleted.is_err(), "folder {folder}");
+        }
+        // A deleted document takes its editor, its results and its links along.
+        connection
+            .execute("DELETE FROM documents WHERE id IN (4, 9)", [])
+            .unwrap();
+        for table in [
+            "editors",
+            "result_tabs",
+            "result_chunks",
+            "document_badge_links",
+        ] {
+            assert_eq!(count(table), 0, "{table}");
+        }
+        // Its id is never given again.
+        connection
+            .execute(
+                "INSERT INTO documents (user_id, folder_id, name) VALUES (?1, 5, 'Next')",
+                params![user],
+            )
+            .unwrap();
+        assert_eq!(connection.last_insert_rowid(), 10);
+        // A user goes away with everything, folders not empty included.
+        connection.execute("DELETE FROM users", []).unwrap();
+        assert_eq!((count("documents"), count("document_folders")), (0, 0));
     }
 
     #[test]

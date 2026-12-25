@@ -284,9 +284,9 @@ pub(crate) fn default_name(
 /// tabs: a saved editor is kept. Returns their number.
 pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
     Ok(db.execute(
-        "DELETE FROM editors WHERE closed_at != '' AND saved_at = ''
+        "DELETE FROM documents WHERE closed_at != '' AND saved_at = ''
          AND closed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (
-             SELECT closed_editors_retention_days FROM users WHERE users.id = editors.user_id
+             SELECT closed_editors_retention_days FROM users WHERE users.id = documents.user_id
          ) || ' days')",
         [],
     )?)
@@ -297,7 +297,8 @@ pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
 pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsError> {
     purge(db)?;
     let mut statement = db.prepare(
-        "SELECT id, name, connection_id, sql, display, saved_at != '' FROM editors
+        "SELECT id, name, connection_id, sql, display, saved_at != ''
+         FROM editors JOIN documents USING (id)
          WHERE user_id = ?1 AND closed_at = '' ORDER BY position, id",
     )?;
     let rows = statement
@@ -416,7 +417,7 @@ pub(crate) fn saved_chunk(
              JOIN result_tabs ON result_tabs.id = result_chunks.tab_id
                  AND result_tabs.run = result_chunks.run
              WHERE result_chunks.tab_id = ?1 AND result_chunks.position = ?3
-               AND result_tabs.editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+               AND result_tabs.editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
             params![id, user_id, position],
             |row| row.get(0),
         )
@@ -449,7 +450,8 @@ pub(crate) fn connection_of(
 ) -> Result<Option<Option<i64>>, EditorsError> {
     Ok(db
         .query_row(
-            "SELECT connection_id FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+            "SELECT connection_id FROM editors JOIN documents USING (id)
+             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
             |row| row.get(0),
         )
@@ -467,7 +469,8 @@ pub(crate) fn namespace_of(
 ) -> Result<Namespace, EditorsError> {
     let saved: Option<String> = db
         .query_row(
-            "SELECT namespace FROM editors WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+            "SELECT namespace FROM editors JOIN documents USING (id)
+             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
             |row| row.get(0),
         )
@@ -523,14 +526,21 @@ pub(crate) fn create(
         Some(_) => json_of(&new.namespace),
         None => json_of(&Namespace::default()),
     };
-    db.execute(
-        "INSERT INTO editors (user_id, name, connection_id, namespace, position)
-         SELECT ?1, ?3, ?2, ?4, COALESCE(MAX(position) + 1, 0) FROM editors
+    let transaction = db.unchecked_transaction()?;
+    transaction.execute(
+        "INSERT INTO documents (user_id, name, position)
+         SELECT ?1, ?2, COALESCE(MAX(position) + 1, 0) FROM documents
          WHERE user_id = ?1 AND closed_at = ''",
-        params![user_id, new.connection_id, name, namespace],
+        params![user_id, name],
     )?;
+    let id = transaction.last_insert_rowid();
+    transaction.execute(
+        "INSERT INTO editors (id, connection_id, namespace) VALUES (?1, ?2, ?3)",
+        params![id, new.connection_id, namespace],
+    )?;
+    transaction.commit()?;
     Ok(Editor {
-        id: db.last_insert_rowid(),
+        id,
         name,
         connection_id: new.connection_id,
         sql: String::new(),
@@ -561,16 +571,23 @@ pub(crate) fn update(
         name = default_name(db, user_id, changed.connection_id)?;
     }
     check_name(&name)?;
-    let updated = db.execute(
-        &format!(
-            "UPDATE editors SET name = ?3, sql = ?4, connection_id = ?5,
-             namespace = CASE WHEN connection_id IS ?5 THEN namespace ELSE '[]' END,
-             updated_at = {NOW}
-             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''"
-        ),
-        params![id, user_id, name, changed.sql, changed.connection_id],
+    let transaction = db.unchecked_transaction()?;
+    let updated = transaction.execute(
+        "UPDATE editors SET sql = ?3, connection_id = ?4,
+         namespace = CASE WHEN connection_id IS ?4 THEN namespace ELSE '[]' END
+         WHERE id = ?1
+           AND id IN (SELECT id FROM documents WHERE user_id = ?2 AND closed_at = '')",
+        params![id, user_id, changed.sql, changed.connection_id],
     )?;
-    Ok(updated == 1)
+    if updated == 0 {
+        return Ok(false);
+    }
+    transaction.execute(
+        &format!("UPDATE documents SET name = ?2, updated_at = {NOW} WHERE id = ?1"),
+        params![id, name],
+    )?;
+    transaction.commit()?;
+    Ok(true)
 }
 
 /// Checks that the text of an editor stays within the largest text of the
@@ -600,7 +617,8 @@ pub(crate) fn update_display(
 ) -> Result<bool, EditorsError> {
     let updated = db.execute(
         "UPDATE editors SET display = ?3
-         WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
+         WHERE id = ?1
+           AND id IN (SELECT id FROM documents WHERE user_id = ?2 AND closed_at = '')",
         params![id, user_id, serde_json::to_string(display)?],
     )?;
     Ok(updated == 1)
@@ -610,7 +628,7 @@ pub(crate) fn update_display(
 pub(crate) fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<(), EditorsError> {
     for (position, id) in (0_i64..).zip(&order.ids) {
         db.execute(
-            "UPDATE editors SET position = ?3 WHERE id = ?1 AND user_id = ?2",
+            "UPDATE documents SET position = ?3 WHERE id = ?1 AND user_id = ?2",
             params![id, user_id, position],
         )?;
     }
@@ -633,7 +651,7 @@ fn is_blank(text: &str) -> bool {
 pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
     let editor: Option<(String, bool)> = db
         .query_row(
-            "SELECT sql, saved_at != '' FROM editors
+            "SELECT sql, saved_at != '' FROM editors JOIN documents USING (id)
              WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
             |row| Ok((row.get(0)?, row.get(1)?)),
@@ -643,10 +661,10 @@ pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, Edit
         return Ok(false);
     };
     if !saved && is_blank(&text) {
-        db.execute("DELETE FROM editors WHERE id = ?1", params![id])?;
+        db.execute("DELETE FROM documents WHERE id = ?1", params![id])?;
     } else {
         db.execute(
-            &format!("UPDATE editors SET closed_at = {NOW} WHERE id = ?1"),
+            &format!("UPDATE documents SET closed_at = {NOW} WHERE id = ?1"),
             params![id],
         )?;
     }
@@ -657,8 +675,8 @@ pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, Edit
 /// it does not exist, is already open or belongs to another user.
 pub(crate) fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
     let reopened = db.execute(
-        "UPDATE editors SET closed_at = '',
-             position = (SELECT COALESCE(MAX(position) + 1, 0) FROM editors
+        "UPDATE documents SET closed_at = '',
+             position = (SELECT COALESCE(MAX(position) + 1, 0) FROM documents
                          WHERE user_id = ?2 AND closed_at = '')
          WHERE id = ?1 AND user_id = ?2 AND closed_at != ''",
         params![id, user_id],
@@ -677,7 +695,7 @@ pub(crate) fn update_result_tab(
     check_name(&changed.name)?;
     let updated = db.execute(
         "UPDATE result_tabs SET name = ?3, pinned = ?4
-         WHERE id = ?1 AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+         WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
         params![id, user_id, changed.name, changed.pinned],
     )?;
     Ok(updated == 1)
@@ -700,7 +718,7 @@ pub(crate) fn update_result_grid(
 ) -> Result<bool, EditorsError> {
     let updated = db.execute(
         "UPDATE result_tabs SET grid = ?3
-         WHERE id = ?1 AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+         WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
         params![id, user_id, serde_json::to_string(grid)?],
     )?;
     Ok(updated == 1)
@@ -716,7 +734,7 @@ pub(crate) fn update_result_pivot(
 ) -> Result<bool, EditorsError> {
     let updated = db.execute(
         "UPDATE result_tabs SET pivot = ?3
-         WHERE id = ?1 AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+         WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
         params![id, user_id, serde_json::to_string(pivot)?],
     )?;
     Ok(updated == 1)
@@ -731,7 +749,7 @@ pub(crate) fn delete_result_tab(
 ) -> Result<bool, EditorsError> {
     let deleted = db.execute(
         "DELETE FROM result_tabs
-         WHERE id = ?1 AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+         WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
         params![id, user_id],
     )?;
     Ok(deleted == 1)
@@ -748,7 +766,7 @@ pub(crate) fn reorder_result_tabs(
         db.execute(
             "UPDATE result_tabs SET position = ?3
              WHERE id = ?1 AND editor_id = ?4
-               AND editor_id IN (SELECT id FROM editors WHERE user_id = ?2)",
+               AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
             params![id, user_id, position, editor_id],
         )?;
     }
@@ -1252,7 +1270,7 @@ mod tests {
     fn closed_count(db: &Connection, user_id: i64) -> i64 {
         purge(db).unwrap();
         db.query_row(
-            "SELECT COUNT(*) FROM editors WHERE user_id = ?1 AND closed_at != ''",
+            "SELECT COUNT(*) FROM documents WHERE user_id = ?1 AND closed_at != ''",
             params![user_id],
             |row| row.get(0),
         )
@@ -1272,7 +1290,7 @@ mod tests {
 
         // Closed more than 24 hours ago: purged.
         db.execute(
-            "UPDATE editors SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-25 hours')",
+            "UPDATE documents SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-25 hours')",
             [],
         )
         .unwrap();
@@ -1336,7 +1354,7 @@ mod tests {
         assert!(close(&db, user_id, mine.id).unwrap());
         assert!(close(&db, other, theirs.id).unwrap());
         db.execute(
-            "UPDATE editors SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-50 hours')",
+            "UPDATE documents SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-50 hours')",
             [],
         )
         .unwrap();
@@ -1670,7 +1688,7 @@ mod tests {
     /// Name of the editor `id`, read in the database.
     fn name_of(db: &Connection, id: i64) -> String {
         db.query_row(
-            "SELECT name FROM editors WHERE id = ?1",
+            "SELECT name FROM documents WHERE id = ?1",
             params![id],
             |row| row.get(0),
         )
@@ -1793,12 +1811,12 @@ mod tests {
         let editor = create(&db, user_id, &NewEditor::default()).unwrap();
         for blank in ["", " ", "\t\n", " \r "] {
             let inserted = db.execute(
-                "INSERT INTO editors (user_id, name) VALUES (?1, ?2)",
+                "INSERT INTO documents (user_id, name) VALUES (?1, ?2)",
                 params![user_id, blank],
             );
             assert!(inserted.is_err(), "insert of {blank:?}");
             let updated = db.execute(
-                "UPDATE editors SET name = ?2 WHERE id = ?1",
+                "UPDATE documents SET name = ?2 WHERE id = ?1",
                 params![editor.id, blank],
             );
             assert!(updated.is_err(), "update to {blank:?}");
