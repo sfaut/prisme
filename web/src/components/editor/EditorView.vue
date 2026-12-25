@@ -121,6 +121,7 @@ import { type ViewPanel, fillingPanel } from './editorLayout'
 import { nextShownTab } from './shownTab'
 import ResultTab from '@/components/result/ResultTab.vue'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
+import { useRunControls } from '@/components/session/runControls'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import { DEFAULT_INDENT_SIZE } from './editorIndent'
@@ -400,24 +401,6 @@ function closeTab(tab: QueryTab): void {
 }
 
 /**
- * Tooltip of the run buttons while queries run: a click stops them.
- */
-const STOP_TIP = computed((): Tooltip => ({
-  title: t('editor.stop.title'),
-  description: t('editor.stop.description'),
-}))
-
-/**
- * Do queries run?
- */
-const running = computed(() => state.status === 'running')
-
-/**
- * Can a run start? On a closed session too: it opens again first.
- */
-const canRun = computed(() => state.status === 'ready' || state.status === 'closed')
-
-/**
  * Warning of a session opened on a server older than the oldest version
  * Prisme supports, `null` otherwise.
  */
@@ -447,28 +430,12 @@ const engineErrors = computed<EngineError[]>(() =>
 )
 
 /**
- * Run button that started the running queries: "Exécuter" (`one`),
- * "Exécuter précisément" (`exact`) or "Exécuter tout" (`all`). It changes
- * only when a run really starts (a request while queries run is ignored). A
- * run started elsewhere (a table opened from the navigator, a refreshed tab, a
- * batch found again after a reload) counts as "Exécuter".
+ * Controls of the runs, for the buttons "Exécuter" (`one`), "Exécuter
+ * précisément" (`exact`) and "Exécuter tout" (`all`). A run started elsewhere
+ * (a table opened from the navigator, a refreshed tab) counts as "Exécuter".
  */
-const launcher = ref<'one' | 'exact' | 'all'>('one')
-
-/**
- * Is "Exécuter" a stop button, the queries it started running?
- */
-const stopsOne = computed(() => running.value && launcher.value === 'one')
-
-/**
- * Is "Exécuter précisément" a stop button, the queries it started running?
- */
-const stopsExact = computed(() => running.value && launcher.value === 'exact')
-
-/**
- * Is "Exécuter tout" a stop button, the queries it started running?
- */
-const stopsAll = computed(() => running.value && launcher.value === 'all')
+const controls = useRunControls<'one' | 'exact' | 'all'>(session, 'one')
+const { canRun, stopTip, stops, refresh } = controls
 
 /**
  * Is text selected in the editor? "Exécuter précisément" waits for it.
@@ -479,8 +446,8 @@ const textSelected = ref(false)
  * Tooltip of "Exécuter précisément".
  */
 const exactTip = computed((): Tooltip => {
-  if (stopsExact.value) {
-    return STOP_TIP.value
+  if (stops('exact')) {
+    return stopTip.value
   }
   if (!textSelected.value) {
     return {
@@ -495,17 +462,15 @@ const exactTip = computed((): Tooltip => {
 })
 
 /**
- * Starts a run: notes the button that launched it, unfolds the results,
- * which show its tabs, and sends it.
+ * Starts a run, and unfolds the results, which show its tabs.
  *
  * @param kind Button that launches the run.
  * @param text Text of the editor.
  * @param options Cursor or selection of the run.
  */
-function launch(kind: typeof launcher.value, text: string, options: RunTarget): void {
-  launcher.value = kind
+function launch(kind: 'one' | 'exact' | 'all', text: string, options: RunTarget): void {
   panels.results.open = true
-  session.run(text, options)
+  controls.launch(kind, text, options)
 }
 
 /**
@@ -517,19 +482,6 @@ function run(cursor?: number): void {
   if (sql.value.trim() !== '' && canRun.value) {
     launch('one', sql.value, { cursor: cursor ?? editor.value?.cursor() ?? 0 })
   }
-}
-
-/**
- * Refreshes a tab. While a batch runs, the refresh waits for its end, and
- * the batch keeps its stop button.
- *
- * @param tab Tab to refresh.
- */
-function refresh(tab: QueryTab): void {
-  if (!running.value) {
-    launcher.value = 'one'
-  }
-  session.refresh(tab)
 }
 
 /**
@@ -1039,29 +991,29 @@ defineExpose({
             <div class="flex min-w-0 items-center gap-3">
               <ui-button
                 v-tooltip="
-                  stopsOne
-                    ? STOP_TIP
+                  stops('one')
+                    ? stopTip
                     : { title: $t('editor.run.title'), shortcut: $t('editor.run.shortcut') }
                 "
                 :label="$t('editor.run.label')"
-                :icon="stopsOne ? Square : Play"
+                :icon="stops('one') ? Square : Play"
                 variant="solid"
-                :tone="stopsOne ? 'error' : 'primary'"
-                :disabled="!stopsOne && !canRun"
-                @click="stopsOne ? session.cancel() : run()"
+                :tone="stops('one') ? 'error' : 'primary'"
+                :disabled="!stops('one') && !canRun"
+                @click="stops('one') ? session.cancel() : run()"
               />
               <ui-button
                 v-tooltip="exactTip"
                 :label="$t('editor.exact.label')"
-                :icon="stopsExact ? Square : ScanText"
-                :tone="stopsExact ? 'error' : 'neutral'"
-                :disabled="!stopsExact && (!canRun || !textSelected)"
-                @click="stopsExact ? session.cancel() : runExact(editor?.selection())"
+                :icon="stops('exact') ? Square : ScanText"
+                :tone="stops('exact') ? 'error' : 'neutral'"
+                :disabled="!stops('exact') && (!canRun || !textSelected)"
+                @click="stops('exact') ? session.cancel() : runExact(editor?.selection())"
               />
               <ui-button
                 v-tooltip="
-                  stopsAll
-                    ? STOP_TIP
+                  stops('all')
+                    ? stopTip
                     : {
                         title: $t('editor.all.title'),
                         description: $t('editor.all.description'),
@@ -1069,10 +1021,10 @@ defineExpose({
                       }
                 "
                 :label="$t('editor.all.label')"
-                :icon="stopsAll ? Square : FastForward"
-                :tone="stopsAll ? 'error' : 'neutral'"
-                :disabled="!stopsAll && !canRun"
-                @click="stopsAll ? session.cancel() : runAll(editor?.selection())"
+                :icon="stops('all') ? Square : FastForward"
+                :tone="stops('all') ? 'error' : 'neutral'"
+                :disabled="!stops('all') && !canRun"
+                @click="stops('all') ? session.cancel() : runAll(editor?.selection())"
               />
               <ui-button
                 :label="$t('editor.prettify.label')"
