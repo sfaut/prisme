@@ -41,7 +41,7 @@ What is not decided, or not started.
 
 - [ideas/QUESTIONS.md](ideas/QUESTIONS.md): ideas kept, dropped or postponed, and questions still open.
 - [ideas/FEDERATED.md](ideas/FEDERATED.md): vision after the v1: a single query over several sources (logical plan, optimizer, languages, NULL, CSV, workspace).
-- [ideas/NOTEBOOK.md](ideas/NOTEBOOK.md): a notebook over several databases, whose cells build on one another, with texts, charts and a PDF report.
+- [ideas/NOTEBOOK.md](ideas/NOTEBOOK.md): a notebook over several databases, whose cells build on one another, with texts, charts and a PDF report. Study finished; its first version is in `roadmaps/NOTEBOOK.md`.
 - [ideas/INTERNAL-DATABASE.md](ideas/INTERNAL-DATABASE.md): why Prisme keeps its data in SQLite and the results in DuckDB, strengths and weaknesses of each, what a single engine waits for.
 - [ideas/PARSER.md](ideas/PARSER.md): a SQL parser of Prisme's own in place of `sqlparser`, its trees, and the plan of a query over several sources.
 - [ideas/EXPORTS.md](ideas/EXPORTS.md): copying and exporting results.

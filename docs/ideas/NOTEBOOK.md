@@ -1,6 +1,12 @@
 # Notebook over several databases
 
-This document gathers the ideas for a notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, and the questions still open. Nothing is implemented; the decisions and the steps of the first version are in `docs/roadmaps/NOTEBOOK.md`. Settled points are marked **[decided]**, the others are proposals.
+**Status on 2026-12-25: study finished, first version to start.** Nothing is implemented.
+
+- **First version**: its decisions and its steps are in `docs/roadmaps/NOTEBOOK.md`, which prevails over this document where they differ.
+- **After the first version**: the parameters `$name` (section 3), the runs that take the dependencies with them, the locked cells and the reset (section 5), the PDF report (section 7), the Pivoteur in a cell, the results of the editors in DuckDB (section 9). The charts follow in a roadmap of their own (`docs/ideas/CHARTS.md`).
+- **Still open**: the buttons of a cell, settled by the mockups of step 1 of the roadmap; the store of the rows in the page, after the first version (section 10).
+
+This document keeps the aim of the notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, with the reasons and the measures behind its decisions. Settled points are marked **[decided]**, the others are proposals.
 
 ## 1. Aim
 
