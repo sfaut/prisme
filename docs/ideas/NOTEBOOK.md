@@ -161,7 +161,7 @@ The cost of `VARIANT` against native types is not measured.
 
 While a string, a comment or a quoted name is not closed, the text that follows is read as its content, and the parameters in it would vanish at each quote typed: the fields then stay as they were until the text is whole again (proposal). A field that leaves with its `$name` gives its type and its value back when the name returns (proposal).
 
-**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. A failed run is shown as a failed **Rafraîchir** already is **[decided]**: one tab, the error above the previous result, dimmed, with its date. No button, and no second tab. A cell of a notebook shows its error the same way.
+**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. A failed run is shown as a failed **Rafraîchir** already is **[decided]**: one tab, the error above the previous result. No button, and no second tab. Two additions, for **Rafraîchir** too: the previous result is dimmed, and a line above it gives its date. A cell of a notebook shows its error the same way.
 
 ## 9. Store of the results
 
