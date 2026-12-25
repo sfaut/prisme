@@ -69,13 +69,15 @@ Running and results:
 25. **Reuse**: a cell whose source is the notebook reads the others by their names. It cannot change their results: `DELETE FROM clients` is refused, after the analysis of the SQL.
 26. **Out of date**: a cell says why: a cell it reads ran again, its text changed, its connection, its database or its schema changed. A cycle is refused.
 27. **Tout exécuter** follows the dependencies, asks for a confirmation when a cell writes in a database, and shows the text cells as rendered.
-28. **Layout: a document in one column**, chosen among the three mockups (2026-12-25). It takes the whole width by default, and a percentage narrows it on very wide screens. Each cell is a framed block on a tinted background, so that its limits are clear; the active one has a coloured frame.
+28. **Layout: a document in one column**, chosen among the three mockups (2026-12-25). It takes the whole width by default, and a percentage narrows it on very wide screens, chosen for each notebook and saved with its display (decision 3). Each cell is a framed block on a tinted background, so that its limits are clear; the active one has a coloured frame.
 29. **List of the cells in a side panel**, opened from the activity bar: name, state and links of each cell; a click goes to the cell. It is resized as the object navigator, with the same default and smallest widths.
 30. **An insertion line between the cells**, before the first and after the last: hovering or focusing it offers **SQL**, **Markdown** and **HTML**, and one click inserts the cell there, ready for typing. The same lines receive a cell that is moved. [Databricks](https://docs.databricks.com/notebooks/new-cell-ui-orientation.html) and [CoCalc](https://doc.cocalc.com/jupyter-enhancements.html) insert in the same place, by hovering between two cells.
 31. **Spine of a cell**: a strip on its left, over its whole height, by which it is moved. Its colour gives the state (running, failed, out of date, stopped), also written in the header, with the tints of the banners (`tones.ts`), no other. To be confirmed in use.
 32. **Progress of a run**: a bar under the header of the cell, above its SQL, and a bar in the tab of the notebook, as for the editors, for the whole run.
 33. **Gutters**: the line numbers of the SQL and the row numbers of the grid have the same font, size and width, from `--gutter-font-size` and `--gutter-digits` (4 digits at least), as in the editor. The largest result of the notebook widens them all together, so that they stay aligned from one cell to the next.
 34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
+35. **Buttons of a SQL cell**: one **Exécuter**, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
+36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
@@ -84,7 +86,7 @@ Without the Cargo feature `duckdb`, the notebook is not offered.
 Three proposals, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full; the page now shows the layout chosen, reworked with the skill `frontend-design` (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
 
 - ✅ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
-- ⬜ Proposal chosen, with the buttons of a cell and the height of the grids
+- ✅ Proposal chosen, with the buttons of a cell and the height of the grids (decisions 28 to 36)
 
 ## 2. Common base
 
