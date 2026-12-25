@@ -849,7 +849,7 @@ Dialect (`crates/dialects`, `crates/splitter`):
 9. Its rules in the default limit (`src/limit.rs`), the classification (`src/classify.rs`: its writes, its session settings, `ends_transaction`) and the verbs (`src/verb.rs`), each with its tests. A kind of write of its own is a variant of `WriteKind`. Each statement it puts under a switch has its entry in `write_kinds.yaml` (its query, its dialects, its switches), checked against the classification by `catalog_matches_the_classification` (`src/write_kinds.rs`): the switches its connector declares (`Capabilities::write_kinds`) and the tooltips of the settings are drawn from it.
 10. The parsing of its statements, with those `sqlparser` misses, in its `DialectRules::parse_statement`; a statement of its own is a variant of `Parsed` (`src/parse.rs`).
 
-Internal database (`crates/server/migrations/`):
+Internal database (`crates/server/migrations/internal/`):
 
 11. A migration that inserts its rows into `engines` and `flavors`, and its kinds of write into `write_kinds`. A new family of settings gets its row in `setting_families`, its table `connection_<family>` (each column with its comment, its length and its `CHECK`), its variant of `Settings` (`crates/connectors/src/api.rs`) and its reading and writing in `crates/server/src/connections/` (`model.rs`, `validate.rs`, `storage.rs`, `targets.rs`).
 

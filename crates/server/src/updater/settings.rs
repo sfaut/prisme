@@ -3,7 +3,7 @@
 //! one whose notes were shown (`docs/roadmaps/UPDATE.md`, decisions 2 and 8).
 //!
 //! They live in the columns `update_*` of `users`
-//! (`migrations/0068_users_updates.sql`), read and saved whole as the
+//! (`migrations/internal/0068_users_updates.sql`), read and saved whole as the
 //! settings of the preferences. Synchronous functions (`rusqlite`), called
 //! from blocking tasks.
 

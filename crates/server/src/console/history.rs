@@ -8,7 +8,7 @@
 //! (`connection_span`), then what sent it (`action_span`). The layer of this
 //! module (`HistoryLayer`) gathers the event and its context, and hands the
 //! query to the console's writer (`console.rs`), which saves it in the
-//! `query_history` table (`migrations/0012_query_history.sql`).
+//! `query_history` table (`migrations/internal/0012_query_history.sql`).
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 

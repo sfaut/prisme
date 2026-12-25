@@ -10,23 +10,23 @@
 //! a timestamp with time zone (`docs/roadmaps/DUCKDB.md`, decision 41), and the
 //! language of the interface (`docs/roadmaps/I18N.md`, decision 3).
 //!
-//! The settings are stored in the `users` table (see `migrations/0003_users_row_limit.sql`,
-//! `migrations/0011_users_read_only_session.sql`,
-//! `migrations/0014_users_console_retention.sql`,
-//! `migrations/0016_users_indent_size.sql`,
-//! `migrations/0025_users_concat_max_bytes.sql` and
-//! `migrations/0026_users_pivot_refresh_ms.sql`,
-//! `migrations/0039_users_remote_locations.sql`,
-//! `migrations/0044_users_closed_editors_retention.sql`,
-//! `migrations/0054_users_time_zone.sql`,
-//! `migrations/0056_users_editor_save_ms.sql`,
-//! `migrations/0059_users_editor_max_mebibytes.sql`, renamed by
-//! `migrations/0060_users_editor_max_megabytes.sql`,
-//! `migrations/0067_users_language.sql`,
-//! `migrations/0071_users_remote_max_megabytes.sql` and
-//! `migrations/0072_users_concat_max_bytes_bound.sql`), the allowed writes in the
-//! `user_allowed_writes` table (`migrations/0017_user_allowed_writes.sql`,
-//! its kinds in `write_kinds` since `migrations/0038_write_kinds.sql`).
+//! The settings are stored in the `users` table (see `migrations/internal/0003_users_row_limit.sql`,
+//! `migrations/internal/0011_users_read_only_session.sql`,
+//! `migrations/internal/0014_users_console_retention.sql`,
+//! `migrations/internal/0016_users_indent_size.sql`,
+//! `migrations/internal/0025_users_concat_max_bytes.sql` and
+//! `migrations/internal/0026_users_pivot_refresh_ms.sql`,
+//! `migrations/internal/0039_users_remote_locations.sql`,
+//! `migrations/internal/0044_users_closed_editors_retention.sql`,
+//! `migrations/internal/0054_users_time_zone.sql`,
+//! `migrations/internal/0056_users_editor_save_ms.sql`,
+//! `migrations/internal/0059_users_editor_max_mebibytes.sql`, renamed by
+//! `migrations/internal/0060_users_editor_max_megabytes.sql`,
+//! `migrations/internal/0067_users_language.sql`,
+//! `migrations/internal/0071_users_remote_max_megabytes.sql` and
+//! `migrations/internal/0072_users_concat_max_bytes_bound.sql`), the allowed writes in the
+//! `user_allowed_writes` table (`migrations/internal/0017_user_allowed_writes.sql`,
+//! its kinds in `write_kinds` since `migrations/internal/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
 
 use crate::error_detail::{ErrorDetail, Field};
