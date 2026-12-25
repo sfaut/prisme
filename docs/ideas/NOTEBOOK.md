@@ -18,7 +18,6 @@ This document gathers the ideas for a notebook (**Carnet** in the French interfa
 | HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme (proposal) | **[decided]** |
 | Chart | draws a named result | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
-| Parameter | a value (date, country) that the queries read by `$name`, so that the same notebook runs again on another period | proposal |
 
 A text cell is written in one language, Markdown or HTML, never both **[decided]**.
 
@@ -51,6 +50,8 @@ The rows of a database are thus never sent to another one. The cells of one conn
 A cell may need several queries for one result: `CREATE TABLE`, `INSERT`, then `SELECT`, in a locked cell that holds a dictionary. Its name stands for one result, so two `SELECT` in a cell would mislead: which one do the other cells read? A cell therefore holds any number of queries, of which one at most returns rows; a second one is refused before the run, by a message that says so **[decided]**. No action splits the cell: the user does it.
 
 ### Parameters
+
+A parameter belongs to its document **[decided]**: an editor, whose other tabs do not see it, or a notebook, all of whose cells see it. None is common to several documents. In a notebook, the parameters are at the top of the document, apart from the cells **[decided]**.
 
 A query reads a parameter by `$name` **[decided]**, the form of DuckDB, the local engine. Reasons:
 
@@ -156,9 +157,11 @@ The cost of `VARIANT` against native types is not measured.
 | Failed run | a failed **Rafraîchir** keeps the result of its tab | the same for a new run (below) |
 | Saving | library, folders, badges | |
 
-**Parameters in an editor** (proposal): Prisme finds the `$name` of the text and shows a field for each, in a **Paramètres** bar above the SQL editor: name, type (text, number, date, boolean, list, name), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the editor. Without a `$name`, the bar is absent. A `$name` without a value stops the run, with a message that names it. The Parameter cell of a notebook uses the same fields, whose values serve every cell.
+**Fields of the parameters**: Prisme finds the `$name` of the text and shows a field for each: name, type (text, number, date, boolean, list, name), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the document. Without a `$name`, no field is shown. A `$name` without a value stops the run, with a message that names it. Their layout is open (section 10, question 3).
 
-**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. Keeping these tabs beside that of the error is set aside: a query has one tab. Proposal: the error is the result of the query, and takes the tab; the tab also keeps the last successful result, behind an action **Afficher le résultat précédent**, with its date and its query, which may differ from the one that failed. The next success replaces both. A cell of a notebook shows its error the same way.
+While a string, a comment or a quoted name is not closed, the text that follows is read as its content, and the parameters in it would vanish at each quote typed: the fields then stay as they were until the text is whole again (proposal). A field that leaves with its `$name` gives its type and its value back when the name returns (proposal).
+
+**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. A failed run is shown as a failed **Rafraîchir** already is **[decided]**: one tab, the error above the previous result, dimmed, with its date. No button, and no second tab. A cell of a notebook shows its error the same way.
 
 ## 9. Store of the results
 
@@ -169,5 +172,4 @@ The cost of `VARIANT` against native types is not measured.
 
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
-3. **Parameters in an editor**: a bar of fields fed by the `$name` found in the text?
-4. **Failed run in an editor**: one tab that shows the error and keeps the previous result?
+3. **Fields of the parameters**: aligned above the SQL (name and type over the value), on one line above the SQL, or in a panel on the right, clearer but which takes the width of the editor?
