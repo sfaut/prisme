@@ -17,8 +17,8 @@ Internal database (SQLite):
     - `editors`: the table of the editors, with what is theirs alone.
     - `notebooks`: the table of the notebooks, with what is theirs alone.
 2. **Tables of the notebook**:
-    - `notebook_cells`: notebook, rank, kind (SQL, Markdown, HTML), name, text, dates of creation and of the last change of the text;
-    - `notebook_sql_cells`: source (a connection or the notebook), connection, `database_name`, `schema_name`, `is_collapsed` for the folded grid. The source has a column of its own, so that a cell without a connection is never taken for a cell of the notebook;
+    - `notebook_cells`: notebook, rank, kind (SQL, Markdown, HTML), name, text, display (decisions 17 and 38), dates of creation and of the last change of the text;
+    - `notebook_sql_cells`: source (a connection or the notebook), connection, `database_name`, `schema_name`. The source has a column of its own, so that a cell without a connection is never taken for a cell of the notebook;
     - `notebook_runs`: text, connection, database and schema used, start, end, outcome, error, rows, volume. The last successful run and the last one attempted are kept;
     - `notebook_run_columns`: rank, name and original type of each column of the result;
     - `notebook_run_reads`: the cells a run read, and the run of each one.
@@ -77,8 +77,10 @@ Running and results:
 33. **Gutters**: the line numbers of the SQL and the row numbers of the grid have the same font, size and width, from `--gutter-font-size` and `--gutter-digits` (4 digits at least), as in the editor. The largest result of the notebook widens them all together, so that they stay aligned from one cell to the next.
 34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
 35. **Buttons of a SQL cell**: one **Exécuter**, in the primary colour as on the text cells, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
-36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters and their blue band on hover (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
-37. **Height of the SQL**: 10 lines by default, whatever the length of the query, with its own scroll. It does not follow the typing, so that a long query leaves its result in sight. It is changed by the line under it, as the height of the grid (decision 36), and saved with the display of the cell. The code of a text cell has the height of its lines.
+36. **Height of a grid**: 8 rows by default (decision 39), fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters and their blue band on hover (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
+37. **Height of the SQL**: 4 lines at least, then that of its text up to 10 lines (decision 39); beyond, it scrolls. The line under it, as that of the grid (decision 36), sets another height, saved with the display of the cell; a double click on either line gives back the automatic height. The code of a text cell has the height of its lines.
+38. **Three displays of a SQL cell**, by the same icons in the same place as those of a text cell (decision 17): SQL alone, SQL and result, result alone. SQL alone folds the grid (decision 22), and a line gives the number of its rows. An error shows in the three, and running a cell does not change its display.
+39. **Preferences, section Carnets**: largest automatic height of the SQL (10 lines, from 4 to 50), height of the results (8 rows, from 3 to 50), width of a new notebook (100 %, from 50 to 100). They apply where nothing was set by hand.
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
@@ -87,7 +89,7 @@ Without the Cargo feature `duckdb`, the notebook is not offered.
 Three proposals, truly different, in one artifact, with the theme and the components of Prisme, light and dark: a document in one column, the code and its result side by side, a list of the cells with one of them in full; the page now shows the layout chosen, reworked with the skill `frontend-design` (<https://claude.ai/artifact/V3dAZ852fs9uoUdZsaCicb>, private, 2026-12-25).
 
 - ✅ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
-- ✅ Proposal chosen, with the buttons of a cell and the height of the grids (decisions 28 to 37)
+- ✅ Proposal chosen, with the buttons of a cell and the height of the grids (decisions 28 to 39)
 
 ## 2. Common base
 
@@ -118,7 +120,8 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 - ⬜ Add, name, move, delete; names refused (decision 13)
 - ⬜ SQL cell: editor, source, one query at most that returns rows (decision 15)
 - ⬜ Text cells: rendering of Markdown, HTML kept apart from the page (decision 16)
-- ⬜ Three displays of a text cell (decision 17)
+- ⬜ Three displays of a text cell and of a SQL cell (decisions 17 and 38)
+- ⬜ Section Carnets of the preferences (decision 39)
 
 ## 6. Store of the results
 
