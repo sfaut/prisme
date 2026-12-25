@@ -112,10 +112,10 @@ Three proposals, truly different, in one artifact, with the theme and the compon
 
 Nothing changes for the editor. One commit per extraction, and only what the notebook uses.
 
-- ⬜ `EditorView.vue`: `useRunControls` (run, stop), `useSqlContext` (dialect, completion, errors), `SessionNotices.vue` (banners of the session)
-- ⬜ `ResultView.vue`: `useResultExports` (CSV, CTE, `IN`), saving of the display left to the user of the component, full export from an editor or a cell
-- ⬜ `ResultGrid.vue`: data explorer attached to the document
-- ⬜ Server: one execution, two destinations of the rows behind one trait, the result tab in SQLite or the cell in DuckDB
+- ✅ `EditorView.vue`: `useRunControls` (run, stop), `useSqlContext` (dialect, completion, errors), `SessionNotices.vue` (banners of the session)
+- ✅ `ResultView.vue`: `useResultExports` (CSV, CTE, `IN`), saving of the display left to the user of the component, full export from an editor or a cell
+- ✅ `ResultGrid.vue`: data explorer attached to the document
+- ✅ Server: one execution, two destinations of the rows behind one trait, the result tab in SQLite or the cell in DuckDB
 
 ## 4. Empty notebook
 
