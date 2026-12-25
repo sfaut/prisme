@@ -140,6 +140,7 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-49, its acceptance, A12
 - ⬜ Filters by an expression (F-19), with the dialect: an expression without an aggregate filters the rows, with one the groups; later, a custom expression in a filter on values (F-21), `LIKE` and relative dates
+- ⬜ Classes of numbers (binning): a level groups a column of numbers by classes, of a given width or in a given number, as a precision groups dates; the histogram of the charts reads them too (`docs/ideas/CHARTS.md`)
 - ⬜ Lot 1, next slices (ANSI SQL): dialect (parsed by `sqlparser`, typing, ANSI catalog), calendar, editor, nested date levels, computed columns, filters, fold, caches, copy, CSV, conformance
 - ⬜ Lot 2: complements (detail of a cell, measures in rows)
 - ⬜ Lot 3: extensions (overflow syntax and functions of MySQL, MariaDB, PostgreSQL, DuckDB and ClickHouse, functions of Prisme's own, then a "global" Prisme dialect)
