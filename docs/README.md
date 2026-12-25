@@ -46,7 +46,7 @@ What is not decided, or not started.
 - [ideas/EXPORTS.md](ideas/EXPORTS.md): copying and exporting results.
 - [ideas/PARQUET.md](ideas/PARQUET.md): exporting results as Parquet, and one path for every export format.
 - [ideas/CHARTS.md](ideas/CHARTS.md): drawing a result as a chart: kinds, computations, time series, large results, libraries, a library of our own.
-- [ideas/CHART-LIBRARY.md](ideas/CHART-LIBRARY.md): the charting library: name, stack, contracts, data providers, rendering.
+- [ideas/CHART-LIBRARY.md](ideas/CHART-LIBRARY.md): Abscisse, the charting library: name, stack, contracts, data providers, rendering.
 - [ideas/EXPLAIN.md](ideas/EXPLAIN.md): showing the plan of a query, the same for every engine.
 - [ideas/VIZ.md](ideas/VIZ.md): drawing a database and its relations as a graph.
 - [ideas/SUMMARY.md](ideas/SUMMARY.md): a summary of a table, the same on every engine.

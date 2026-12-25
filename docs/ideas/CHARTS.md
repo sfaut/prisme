@@ -11,6 +11,7 @@ Four kinds first **[decided]**: lines, pie, bars, histogram. The others of the t
 | Lines | X (date or number), one or several Y, a column of series | none; reduced when the points outnumber the pixels (section 3) |
 | Lines with areas | as lines | the area under each line, light enough to see those behind |
 | Stacked lines | X, one or several Y, a column of series | the areas add up; in values, or in % of the total of each X (shares) |
+| Ranking | category, value; or a date too | horizontal bars, the greatest first; or the rank of each series at each date |
 | Bars | X (category), one or several Y, a column of series, side by side, stacked, or stacked in % (shares) | none |
 | Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
 | Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
@@ -40,7 +41,7 @@ What the engine lacks for the kinds of section 1:
 |---|---|---|
 | Share of the total of a line or of a column | stacked in % | done (ticket #35, `docs/roadmaps/PIVOTER.md`) |
 | Classes of numbers | histogram | planned |
-| Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (proposal, below) |
+| Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (below) |
 | Density | violin plot | to add with the violin plot |
 | Periods without a row | lines, bars | to add (proposal, below) |
 
@@ -51,23 +52,23 @@ Going from the day to the week, then to the month, belongs to the Pivoteur (prop
 - The Pivoteur already has ten precisions, from the year to the microsecond, ISO weeks included (`crates/pivot/src/dates.rs`), set in the menu of a level.
 - A change of period starts again from the rows. A week can straddle two months, so months do not come from weeks; an average of averages is wrong when the groups differ in size.
 - Among the libraries, [Vega-Lite](https://vega.github.io/vega-lite/docs/timeunit.html) groups by period (`timeUnit`), and [Plotly](https://plotly.com/javascript/reference/histogram/#histogram-xbins-size) does in its histograms (`"M1"` for a month). A period computed there could differ from that of the pivot table beside it.
-- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL), a number or a text, 0 by default. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows.
+- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL), a number or a text; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows.
 - Left to the library: the position of a date on the axis in proportion to time, and labels that thin out with the width (years, months, days).
 
 ### Box plot
 
 The whiskers stop at the last value within 1.5 times the distance between the quartiles, the rule of [Vega-Lite](https://vega.github.io/vega-lite/docs/boxplot.html) by default; the values beyond are the outliers, drawn as points.
 
-All are measures of the Pivoteur (proposal), one column each, as `SUM` and `AVG` are. On the amounts of the board:
+All are measures of the Pivoteur **[decided]**, one column each, as `SUM` and `AVG` are. On the amounts of the board:
 
-| Pays | Q1 | Médiane | Q3 | Moustache basse | Moustache haute | Valeurs extrêmes |
-|---|---|---|---|---|---|---|
-| France | 67 | 82 | 99.25 | 20 | 147 | |
-| Belgique | 60 | 108 | 146 | 30 | 174 | |
-| Allemagne | 90.75 | 115 | 143.25 | 15 | 201 | 10 |
+| Pays | Q1 | Médiane | Q3 | Moustache basse | Moustache haute | Extrêmes min | Extrêmes max |
+|---|---|---|---|---|---|---|---|
+| France | 67 | 82 | 99.25 | 20 | 147 | | |
+| Belgique | 60 | 108 | 146 | 30 | 174 | | |
+| Allemagne | 90.75 | 115 | 143.25 | 15 | 201 | 10 | |
 
 - Median and quartiles are one computation, `PERCENTILE_CONT` of the SQL standard, at 0.5, 0.25 and 0.75; the menu names these three, and takes any other share.
-- The outliers are a list, shown as a `GROUP_CONCAT` is: values separated by a comma, cut at the longest text with the number left out. The chart receives them as numbers, and draws the furthest ones, telling how many it leaves out.
+- The outliers make two measures, those below the box and those above. Each is a list, shown as a `GROUP_CONCAT` is: values separated by a comma, cut at the longest text with the number left out. The chart receives them as numbers, and draws the furthest ones, telling how many it leaves out.
 - None of them adds up: a total reads its rows again, as `COUNT(DISTINCT)` does (`crates/pivot/src/measures.rs`).
 
 ## 3. Large results
@@ -263,5 +264,4 @@ What Prisme saves of a chart is its settings, in its own words: kind, source, le
 
 1. Place of a chart. Two tracks to try: another view of the result, in place of the grid, or a cell of a notebook whose only role is the chart. That cell reads the result of a SQL cell whose grid may stay hidden, so that a report shows the chart alone **[decided]**. A panel beside the Pivoteur is set aside.
 2. Number of slices of a pie, and of classes of a histogram, by default.
-3. Value of a period added for an average, a lowest or a highest value: 0 too, or nothing, as an average of 0 reads as a real figure?
-4. Median, quartiles, whiskers and outliers as measures of the Pivoteur, as proposed?
+3. A text as the value of an added period: kept, or a number and NULL alone? One text says the same of every missing period, whatever its cause, and puts words in a column of numbers.
