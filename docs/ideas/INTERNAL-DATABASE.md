@@ -10,7 +10,7 @@ Measures of 2026-12-24 and 2026-12-25: `@duckdb/node-api` 2.0.1-r.1 (DuckDB 2.0.
 - **DuckDB stores the results, and them alone** **[decided]**: those of the notebooks first, then those of the editors (`docs/ideas/NOTEBOOK.md`, section 9). It keeps their types, and computes on them 20 to 130 times faster (section 4).
 - **A single engine, DuckDB, stays the aim** **[decided]**: the move of the rest waits for the cascades (section 6).
 
-The results are not under the foreign keys of SQLite any more: deleting an editor or a notebook must also delete its results in DuckDB. With one DuckDB file per notebook, it is the deletion of a file (proposal).
+The results are not under the foreign keys of SQLite any more: deleting an editor or a notebook must also delete its results in DuckDB. With one DuckDB file per notebook **[decided]**, it is the deletion of a file (`docs/roadmaps/NOTEBOOK.md`, decisions 8 and 14).
 
 ## 2. Strengths and weaknesses
 
@@ -61,6 +61,7 @@ It stays a way to read the data of the application from DuckDB, or to convert th
 ## 5. Other points on DuckDB
 
 - **Process killed**: a process committing one row at a time, killed 15 times at random instants, lost no committed row out of 3,986, and the file opened each time. A power cut is another case, not measured.
+- **Process killed while it replaces a result** (2026-12-25): the rows go into `clients (partial)`, then one transaction deletes `clients`, renames the other table and updates the table that tells the run of each one. Killed 60 times, half of them aimed at this transaction: `clients` was always whole, with the right run, and no confirmed run was lost. A connection that reads `clients` during the replacement keeps the previous rows until the end of its transaction. To measure again with Prisme itself; a power cut is not measured.
 - **Size of the file**: 6,000 updates of a text of 5 KB, then a `CHECKPOINT`, leave the size as it was. After deletions, [`CHECKPOINT` reclaims the space, `VACUUM` does not](https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/reclaiming_space).
 - **Separation**: the internal database holds the encrypted credentials and the data of every user. A notebook runs SQL written by the user: its DuckDB is a file and an instance of its own, from which the internal database cannot be reached (proposal).
 

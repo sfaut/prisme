@@ -1,0 +1,160 @@
+# Notebook: progress
+
+Steps of the first version of the notebook (**Carnet** in the French interface): SQL and text cells, a grid under each result, and cells that reuse the results of the others. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own.
+
+The aim, reached at step 8: one notebook crosses a table of MySQL with a table of ClickHouse.
+
+The reasons, the uses and the later parts are in `docs/ideas/NOTEBOOK.md`; the choice of SQLite and DuckDB, in `docs/ideas/INTERNAL-DATABASE.md`.
+
+## Decisions
+
+Validated on 2026-12-25, unless dated otherwise.
+
+Internal database (SQLite):
+
+1. **Documents**: three tables linked by the same `id`.
+    - `documents`: what the editors and the notebooks have in common: owner, name, description, folder, rank of the tab, dates (creation, last change, first save, closing). One order of tabs, one set of folders and badges.
+    - `editors`: the table of the editors, with what is theirs alone.
+    - `notebooks`: the table of the notebooks, with what is theirs alone.
+2. **Tables of the notebook**:
+    - `notebook_cells`: notebook, rank, kind (SQL, Markdown, HTML), name, text, dates of creation and of the last change of the text;
+    - `notebook_sql_cells`: source (a connection or the notebook), connection, `database_name`, `schema_name`, `is_collapsed` for the folded grid. The source has a column of its own, so that a cell without a connection is never taken for a cell of the notebook;
+    - `notebook_runs`: text, connection, database and schema used, start, end, outcome, error, rows, volume. The last successful run and the last one attempted are kept;
+    - `notebook_run_columns`: rank, name and original type of each column of the result;
+    - `notebook_run_reads`: the cells a run read, and the run of each one.
+3. **Third normal form.** What is computed is not saved: the present dependencies, the state "out of date", the date of the data. The display alone (widths, sort, filter) is in JSON, as for the editors.
+4. **Default database and schema**: two columns, empty when the engine lacks the level, as no engine of Prisme has more than two. The editors leave their JSON for the same columns.
+5. **Foreign keys**: `ON UPDATE CASCADE` on all of them. On deletion:
+    - `CASCADE` for what does not exist without its parent: user, document, cell, run;
+    - refused for a connection in use, by a message that names the documents, and for a folder that is not empty. Today an editor loses its connection without a word;
+    - `SET NULL` for the connection of a past run, which does not hold back a deletion.
+
+    The refusal is written `NO ACTION`, checked at the end of the statement, where `RESTRICT` acts at once ([SQLite](https://www.sqlite.org/foreignkeys.html#fk_actions)): deleting a user then deletes their connections and their notebooks together.
+6. **Numbers never reused**: `AUTOINCREMENT` on the documents and the runs ([SQLite](https://www.sqlite.org/autoinc.html)), so that a new notebook cannot inherit the results of a deleted one.
+7. **Schema documented**: `DATABASE-SCHEMA.md`, in the reference documents, describes every table and every column of SQLite and DuckDB, with a diagram. `cargo test` fails when it differs from the real databases, and a rule of `CLAUDE.md` asks for its update with each migration.
+
+Results (DuckDB):
+
+8. **One database per notebook**, each in its own file: `<name of the notebook> (§<id>).duckdb`, for example `Ventes 2026 (§42).duckdb`, in the folder `notebooks` of the data of Prisme. The name comes first to be read and sorted; the `id` alone finds the file. A notebook renamed has its file renamed when it closes. Two files with the same `id` are an error that names them.
+9. **Name of a notebook**: a character that Windows forbids (`\ / : * ? " < > |`) is refused as it is typed, and by the server, with a message that names it. The names of the editors stay free, as they have no file.
+10. **One table per cell**, under its name (`clients`), in the schema `results`: it holds the rows of the last successful run. The tables of the user are in `main`, which Prisme never cleans.
+11. **Table `result_tables`** (`run_id`, `table_name`): the run each table comes from. It changes in the same transaction as the tables, and no cell can write in it.
+12. **A run** fills `clients (partial)`, while the other cells read the previous `clients`:
+    - success: it replaces `clients`, in one transaction;
+    - error: it is deleted, `clients` stays, and the error goes to `notebook_runs`;
+    - stop by the user: it stays shown, marked as incomplete, until the next run.
+
+    Measured on DuckDB 2.0.1, a process killed 60 times: `docs/ideas/INTERNAL-DATABASE.md`, section 5.
+13. **Name of a cell**: unique in its notebook, case ignored, and never ended by ` (partial)`; refused as it is typed, and by the server.
+14. **Cleaning**, as the cascades of SQLite do not reach DuckDB:
+    - with a deletion, SQLite first, so that a cut leaves at worst a useless file: `DELETE /api/notebooks/{id}` for the notebook and its file, `DELETE /api/notebooks/{id}/cells/{cell_id}` for a cell and its table, `DELETE /api/notebooks/{id}/cells/{cell_id}/result` for the result alone;
+    - at the start of Prisme, the files named after this form whose notebook no longer exists. A file that cannot be deleted is logged, and tried again at the next start;
+    - at the opening of a notebook, by comparing `result_tables` with `notebook_runs`: tables without a run deleted, `(partial)` tables of a cut deleted, replacement or renaming cut short finished.
+
+Cells:
+
+15. **Queries of a SQL cell**: any number, of which one at most returns rows. A second one is refused before the run; the user splits the cell.
+16. **Text cells**: Markdown or HTML, one language per cell. Scripts never run, and the styles stay inside the cell. HTML written in Markdown is shown as text.
+17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Running the cell shows the rendering alone, and a button **Modifier** opens the code again.
+18. **Deleting or renaming a cell that others read** asks for a confirmation, which names them.
+19. **Drafts**: the mechanism of the editors, purge after the closing included.
+
+Running and results:
+
+20. **Limits and switches**: no row limit added; the switches of the writes apply as in the editors.
+21. **Failed run**: the previous result stays shown, with its date and the error. A notebook opens again without running anything.
+22. **Grid**: that of the editors, whose only limit is the memory of the page. Folding a grid frees its rows, and the other cells still read the result; unfolding it reads them again without running the query. A folded grid loads nothing at the opening.
+23. **Memory of a result**: an estimate beside the volume received, from which it is deduced, in the editors and in the notebook, with a total for the notebook.
+24. **Data explorer**: one per notebook. It shows the selection of the last grid used, and names its cell.
+25. **Reuse**: a cell whose source is the notebook reads the others by their names. It cannot change their results: `DELETE FROM clients` is refused, after the analysis of the SQL.
+26. **Out of date**: a cell says why: a cell it reads ran again, its text changed, its connection, its database or its schema changed. A cycle is refused.
+27. **Tout exécuter** follows the dependencies, asks for a confirmation when a cell writes in a database, and shows the text cells as rendered.
+
+Without the Cargo feature `duckdb`, the notebook is not offered.
+
+## 1. Mockups
+
+Three proposals of the skill `frontend-design`, truly different, in one artifact, with the theme and the components of Prisme, light and dark.
+
+- ⬜ The same notebook in each: SQL, text and notebook cells, their buttons, their states (running, failed, out of date), a grid open and one folded, the data explorer open
+- ⬜ Proposal chosen, with the buttons of a cell and the height of the grids
+
+## 2. Common base
+
+- ⬜ `documents`, and migration of the editors, their folders and their badges (decision 1), in a commit of its own
+- ⬜ `database_name` and `schema_name` of the editors (decision 4)
+- ⬜ Deletion of a connection in use refused, folders guarded by the database (decision 5)
+- ⬜ Document of the schema, its test, and the rule in `CLAUDE.md` (decision 7)
+
+## 3. Shared parts
+
+Nothing changes for the editor. One commit per extraction, and only what the notebook uses.
+
+- ⬜ `EditorView.vue`: `useRunControls` (run, stop), `useSqlContext` (dialect, completion, errors), `SessionNotices.vue` (banners of the session)
+- ⬜ `ResultView.vue`: `useResultExports` (CSV, CTE, `IN`), saving of the display left to the user of the component, full export from an editor or a cell
+- ⬜ `ResultGrid.vue`: data explorer attached to the document
+- ⬜ Server: one execution, two destinations of the rows behind one trait, the result tab in SQLite or the cell in DuckDB
+
+## 4. Empty notebook
+
+- ⬜ Table `notebooks` and its API
+- ⬜ **Nouveau > Carnet**, tab, library, automatic save
+- ⬜ Drafts and their purge (decision 19)
+- ⬜ Names refused (decision 9)
+
+## 5. Cells
+
+- ⬜ `notebook_cells` and `notebook_sql_cells` (decision 2)
+- ⬜ Add, name, move, delete; names refused (decision 13)
+- ⬜ SQL cell: editor, source, one query at most that returns rows (decision 15)
+- ⬜ Text cells: rendering of Markdown, HTML kept apart from the page (decision 16)
+- ⬜ Three displays of a text cell (decision 17)
+
+## 6. Store of the results
+
+- ⬜ Interface of storage, which the editors can take later
+- ⬜ File of a notebook: creation, renaming, deletion (decision 8)
+- ⬜ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB. The connectors hand texts today: the most delicate part of this plan
+- ⬜ `result_tables` and the replacement of a result (decisions 11 and 12)
+- ⬜ Cleaning (decision 14)
+- ⬜ Prisme killed during a run and a replacement, measured
+
+## 7. Running and grids
+
+- ⬜ `notebook_runs` and `notebook_run_columns`
+- ⬜ One session per connection, run, stop, progress, switches of the writes
+- ⬜ Grid under the cell, failed run, results at the opening (decisions 21 and 22)
+- ⬜ Folded grid
+- ⬜ Memory of a result, in the editors too (decision 23)
+- ⬜ Data explorer (decision 24)
+- ⬜ Five cells of 1 million rows measured, at the reception and at the opening; if the page does not hold them, only the grids on screen are loaded
+
+## 8. Reuse
+
+- ⬜ Cell whose source is the notebook, results read by their names
+- ⬜ Writing in the result of another cell refused (decision 25)
+- ⬜ A table of MySQL crossed with a table of ClickHouse
+
+## 9. Dependencies
+
+- ⬜ `notebook_run_reads`, names read from the SQL, cycle refused
+- ⬜ State "out of date" and its reason (decision 26)
+- ⬜ Dependencies shown both ways; confirmation of a deletion and of a renaming (decision 18)
+
+## 10. Run all
+
+- ⬜ **Tout exécuter** (decision 27)
+
+## 11. Finish
+
+The texts come in the five languages with each step.
+
+- ⬜ Keyboard, light and dark modes, whole notebook checked on screen
+- ⬜ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
+
+## Later
+
+- Parameters `$name`, locked cell, reset, PDF, Pivoteur in a cell (`docs/ideas/NOTEBOOK.md`).
+- Results of the editors in DuckDB; rows read on demand from the server.
+- Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
+- Chart cell, with Abscisse, whose roadmap follows this one. Before it is written, `docs/ideas/CHARTS.md` is closed and receives a status, everything on the library goes to `docs/ideas/CHART-LIBRARY.md`, and what belongs to the Pivoteur to `docs/roadmaps/PIVOTER.md`.

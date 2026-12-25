@@ -1,6 +1,6 @@
 # Notebook over several databases
 
-This document gathers the ideas for a notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, and the questions still open. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
+This document gathers the ideas for a notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, and the questions still open. Nothing is implemented; the decisions and the steps of the first version are in `docs/roadmaps/NOTEBOOK.md`. Settled points are marked **[decided]**, the others are proposals.
 
 ## 1. Aim
 
@@ -14,8 +14,8 @@ This document gathers the ideas for a notebook (**Carnet** in the French interfa
 | Kind | Role | State |
 |---|---|---|
 | SQL | gives a result, which carries a name | **[decided]** |
-| Markdown | quick texts, of a simple layout; the HTML it holds is shown as text (proposal) | **[decided]** |
-| HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme (proposal) | **[decided]** |
+| Markdown | quick texts, of a simple layout; the HTML it holds is shown as text **[decided]** | **[decided]** |
+| HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme **[decided]** | **[decided]** |
 | Chart | draws a named result (`docs/ideas/CHARTS.md`) | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
 
@@ -171,4 +171,4 @@ While a string, a comment or a quoted name is not closed, the text that follows 
 ## 10. Open questions
 
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
-2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
+2. **Store in the page**: settled on 2026-12-25 for the first version, which takes the grid of the editors as it is and frees the rows of a folded grid. Later, for the editors too: the store in columns of `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page"), or windows of rows read from DuckDB on the server?
