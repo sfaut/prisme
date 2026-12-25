@@ -112,7 +112,7 @@ const HUES: [BadgeHue; 8] = [
 ];
 
 impl BadgeHue {
-    /// Key of the hue in the column `editor_badges.hue`.
+    /// Key of the hue in the column `document_badges.hue`.
     fn key(self) -> &'static str {
         match self {
             Self::Blue => "blue",
@@ -243,8 +243,8 @@ fn length_error(field: Field, min: usize, max: usize, length: usize) -> LibraryE
 /// Deletes the badges of the user that no editor carries any more.
 fn forget_unused_badges(db: &Connection, user_id: i64) -> Result<(), LibraryError> {
     db.execute(
-        "DELETE FROM editor_badges WHERE user_id = ?1
-         AND id NOT IN (SELECT badge_id FROM editor_badge_links)",
+        "DELETE FROM document_badges WHERE user_id = ?1
+         AND id NOT IN (SELECT badge_id FROM document_badge_links)",
         params![user_id],
     )?;
     Ok(())
@@ -256,7 +256,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
     forget_unused_badges(db, user_id)?;
     let folders = db
         .prepare(
-            "SELECT id, parent_id, name FROM editor_folders
+            "SELECT id, parent_id, name FROM document_folders
              WHERE user_id = ?1 ORDER BY lower(name), id",
         )?
         .query_map(params![user_id], |row| {
@@ -269,7 +269,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
         .collect::<Result<_, _>>()?;
     let badges = db
         .prepare(
-            "SELECT id, name, hue FROM editor_badges
+            "SELECT id, name, hue FROM document_badges
              WHERE user_id = ?1 ORDER BY name, id",
         )?
         .query_map(params![user_id], |row| {
@@ -282,11 +282,11 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
         .collect::<Result<_, _>>()?;
     let mut links: HashMap<i64, Vec<i64>> = HashMap::new();
     let mut statement = db.prepare(
-        "SELECT editor_badge_links.editor_id, editor_badge_links.badge_id
-         FROM editor_badge_links
-         JOIN editor_badges ON editor_badges.id = editor_badge_links.badge_id
-         WHERE editor_badges.user_id = ?1
-         ORDER BY editor_badges.name",
+        "SELECT document_badge_links.document_id, document_badge_links.badge_id
+         FROM document_badge_links
+         JOIN document_badges ON document_badges.id = document_badge_links.badge_id
+         WHERE document_badges.user_id = ?1
+         ORDER BY document_badges.name",
     )?;
     for link in statement.query_map(params![user_id], |row| Ok((row.get(0)?, row.get(1)?)))? {
         let (editor_id, badge_id) = link?;
@@ -294,16 +294,18 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
     }
     let editors = db
         .prepare(
-            "SELECT editors.id, editors.name, editors.description, editors.connection_id,
-                    editors.folder_id, editors.saved_at != '', editors.closed_at = '',
-                    editors.updated_at,
-                    CASE WHEN editors.closed_at != '' AND editors.saved_at = ''
-                         THEN strftime('%Y-%m-%dT%H:%M:%fZ', editors.closed_at,
+            "SELECT documents.id, documents.name, documents.description, editors.connection_id,
+                    documents.folder_id, documents.saved_at != '', documents.closed_at = '',
+                    documents.updated_at,
+                    CASE WHEN documents.closed_at != '' AND documents.saved_at = ''
+                         THEN strftime('%Y-%m-%dT%H:%M:%fZ', documents.closed_at,
                                        '+' || users.closed_editors_retention_days || ' days')
                          ELSE '' END
-             FROM editors JOIN users ON users.id = editors.user_id
-             WHERE editors.user_id = ?1
-             ORDER BY editors.updated_at DESC, editors.id DESC",
+             FROM editors
+             JOIN documents ON documents.id = editors.id
+             JOIN users ON users.id = documents.user_id
+             WHERE documents.user_id = ?1
+             ORDER BY documents.updated_at DESC, documents.id DESC",
         )?
         .query_map(params![user_id], |row| {
             let id = row.get(0)?;
@@ -334,7 +336,7 @@ fn check_folder(db: &Connection, user_id: i64, folder_id: Option<i64>) -> Result
         return Ok(());
     };
     db.query_row(
-        "SELECT 1 FROM editor_folders WHERE id = ?1 AND user_id = ?2",
+        "SELECT 1 FROM document_folders WHERE id = ?1 AND user_id = ?2",
         params![folder_id, user_id],
         |_| Ok(()),
     )
@@ -368,7 +370,7 @@ fn badge_names(names: &[String]) -> Result<Vec<String>, LibraryError> {
 fn badge_id(db: &Connection, user_id: i64, name: &str) -> Result<i64, LibraryError> {
     let existing = db
         .query_row(
-            "SELECT id FROM editor_badges WHERE user_id = ?1 AND name = ?2",
+            "SELECT id FROM document_badges WHERE user_id = ?1 AND name = ?2",
             params![user_id, name],
             |row| row.get(0),
         )
@@ -377,14 +379,14 @@ fn badge_id(db: &Connection, user_id: i64, name: &str) -> Result<i64, LibraryErr
         return Ok(id);
     }
     let created: i64 = db.query_row(
-        "SELECT COUNT(*) FROM editor_badges WHERE user_id = ?1",
+        "SELECT COUNT(*) FROM document_badges WHERE user_id = ?1",
         params![user_id],
         |row| row.get(0),
     )?;
     // The count is never negative.
     let hue = HUES[usize::try_from(created).unwrap_or_default() % HUES.len()];
     db.execute(
-        "INSERT INTO editor_badges (user_id, name, hue) VALUES (?1, ?2, ?3)",
+        "INSERT INTO document_badges (user_id, name, hue) VALUES (?1, ?2, ?3)",
         params![user_id, name, hue.key()],
     )?;
     Ok(db.last_insert_rowid())
@@ -401,7 +403,8 @@ pub(crate) fn save_card(
 ) -> Result<bool, LibraryError> {
     let connection_id: Option<Option<i64>> = db
         .query_row(
-            "SELECT connection_id FROM editors WHERE id = ?1 AND user_id = ?2",
+            "SELECT connection_id FROM editors JOIN documents USING (id)
+             WHERE id = ?1 AND user_id = ?2",
             params![id, user_id],
             |row| row.get(0),
         )
@@ -430,7 +433,7 @@ pub(crate) fn save_card(
     let transaction = db.unchecked_transaction()?;
     transaction.execute(
         &format!(
-            "UPDATE editors SET name = ?2, description = ?3, folder_id = ?4,
+            "UPDATE documents SET name = ?2, description = ?3, folder_id = ?4,
              saved_at = CASE WHEN saved_at = '' THEN {NOW} ELSE saved_at END,
              updated_at = {NOW}
              WHERE id = ?1"
@@ -438,13 +441,13 @@ pub(crate) fn save_card(
         params![id, name, description, card.folder_id],
     )?;
     transaction.execute(
-        "DELETE FROM editor_badge_links WHERE editor_id = ?1",
+        "DELETE FROM document_badge_links WHERE document_id = ?1",
         params![id],
     )?;
     for badge in &badges {
         let badge_id = badge_id(&transaction, user_id, badge)?;
         transaction.execute(
-            "INSERT INTO editor_badge_links (editor_id, badge_id) VALUES (?1, ?2)",
+            "INSERT INTO document_badge_links (document_id, badge_id) VALUES (?1, ?2)",
             params![id, badge_id],
         )?;
     }
@@ -462,7 +465,7 @@ pub(crate) fn unsave(db: &Connection, user_id: i64, id: i64) -> Result<bool, Lib
     let transaction = db.unchecked_transaction()?;
     let updated = transaction.execute(
         &format!(
-            "UPDATE editors SET saved_at = '', folder_id = NULL,
+            "UPDATE documents SET saved_at = '', folder_id = NULL,
              closed_at = CASE WHEN closed_at = '' THEN '' ELSE {NOW} END
              WHERE id = ?1 AND user_id = ?2 AND saved_at != ''"
         ),
@@ -472,7 +475,7 @@ pub(crate) fn unsave(db: &Connection, user_id: i64, id: i64) -> Result<bool, Lib
         return Ok(false);
     }
     transaction.execute(
-        "DELETE FROM editor_badge_links WHERE editor_id = ?1",
+        "DELETE FROM document_badge_links WHERE document_id = ?1",
         params![id],
     )?;
     forget_unused_badges(&transaction, user_id)?;
@@ -509,7 +512,7 @@ fn check_free_name(
 ) -> Result<(), LibraryError> {
     let taken = db
         .query_row(
-            "SELECT 1 FROM editor_folders
+            "SELECT 1 FROM document_folders
              WHERE user_id = ?1 AND ifnull(parent_id, 0) = ifnull(?2, 0)
                AND lower(name) = lower(?3) AND id IS NOT ?4",
             params![user_id, parent_id, name, except],
@@ -536,7 +539,7 @@ pub(crate) fn create_folder(
     check_folder(db, user_id, input.parent_id)?;
     check_free_name(db, user_id, input.parent_id, &name, None)?;
     db.execute(
-        "INSERT INTO editor_folders (user_id, parent_id, name) VALUES (?1, ?2, ?3)",
+        "INSERT INTO document_folders (user_id, parent_id, name) VALUES (?1, ?2, ?3)",
         params![user_id, input.parent_id, name],
     )?;
     Ok(LibraryFolder {
@@ -565,8 +568,8 @@ pub(crate) fn update_folder(
             .query_row(
                 "WITH RECURSIVE inner_folders (id) AS (
                      SELECT ?1
-                     UNION SELECT editor_folders.id FROM editor_folders
-                     JOIN inner_folders ON editor_folders.parent_id = inner_folders.id
+                     UNION SELECT document_folders.id FROM document_folders
+                     JOIN inner_folders ON document_folders.parent_id = inner_folders.id
                  )
                  SELECT 1 FROM inner_folders WHERE id = ?2",
                 params![id, parent_id],
@@ -579,7 +582,7 @@ pub(crate) fn update_folder(
     }
     check_free_name(db, user_id, input.parent_id, &name, Some(id))?;
     db.execute(
-        "UPDATE editor_folders SET name = ?2, parent_id = ?3 WHERE id = ?1",
+        "UPDATE document_folders SET name = ?2, parent_id = ?3 WHERE id = ?1",
         params![id, name, input.parent_id],
     )?;
     Ok(true)
@@ -592,15 +595,15 @@ pub(crate) fn delete_folder(db: &Connection, user_id: i64, id: i64) -> Result<bo
         return Ok(false);
     }
     let used: bool = db.query_row(
-        "SELECT EXISTS (SELECT 1 FROM editor_folders WHERE parent_id = ?1)
-             OR EXISTS (SELECT 1 FROM editors WHERE folder_id = ?1)",
+        "SELECT EXISTS (SELECT 1 FROM document_folders WHERE parent_id = ?1)
+             OR EXISTS (SELECT 1 FROM documents WHERE folder_id = ?1)",
         params![id],
         |row| row.get(0),
     )?;
     if used {
         return Err(LibraryError::Conflict(ErrorDetail::LibraryFolderNotEmpty));
     }
-    db.execute("DELETE FROM editor_folders WHERE id = ?1", params![id])?;
+    db.execute("DELETE FROM document_folders WHERE id = ?1", params![id])?;
     Ok(true)
 }
 
@@ -743,7 +746,7 @@ mod tests {
     /// Closes every editor of the user, as closed 30 days ago.
     fn closed_long_ago(db: &Connection, user_id: i64) {
         db.execute(
-            "UPDATE editors SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')
+            "UPDATE documents SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-30 days')
              WHERE user_id = ?1",
             params![user_id],
         )
@@ -770,7 +773,7 @@ mod tests {
         assert_eq!(of(saved).purge_at, "");
         let expected: String = db
             .query_row(
-                "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', closed_at, '+1 days') FROM editors WHERE id = ?1",
+                "SELECT strftime('%Y-%m-%dT%H:%M:%fZ', closed_at, '+1 days') FROM documents WHERE id = ?1",
                 params![draft],
                 |row| row.get(0),
             )

@@ -1,10 +1,10 @@
 # Notebook over several databases
 
-> | 📌 Status | Study finished, first version to start (2026-12-25) |
+> | 📌 Status | Study finished, first version under way (2026-12-26) |
 > |---|---|
-> | **Code** | nothing is implemented |
+> | **Code** | the tables common to the editors and the notebooks; nothing on screen yet |
 > | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
-> | **Still open** | the buttons of a cell (mockups, step 1 of the roadmap); the store of the rows in the page (section 10) |
+> | **Still open** | the store of the rows in the page (section 10) |
 > | **After the first version** | parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB |
 > | **Charts** | a roadmap of their own, after this one (`docs/ideas/CHARTS.md`) |
 
@@ -115,7 +115,7 @@ The cost of `VARIANT` against native types is not measured.
 - A query can be stopped **[decided]**, as in the editors. A result stopped stays shown, marked as incomplete, and the other cells cannot read it (proposal).
 - While a query runs, the cell shows the rows received and the progress told by the engine, as the exports do (`crates/server/src/progress.rs`); once it ends, the exact total **[decided]**. SQLite tells no progress. No `COUNT(*)` is run: it can cost as much as the query, and differ from it when the table changes.
 - **Exécuter** on a cell runs that cell alone **[decided]**, on the results its dependencies have, and tells which ones are out of date. The cells that depend on it become out of date.
-- Two more actions run its dependencies with it, over all their levels (proposal): those out of date only, or the whole branch. Their place is open (section 10, question 1): the buttons of a cell would differ from those that run the whole notebook.
+- Two more actions run its dependencies with it, over all their levels (proposal): those out of date only, or the whole branch. Their place is the menu of the button **Exécuter** (section 10, question 1).
 - **Tout exécuter** follows the order of the dependencies (proposal).
 - **Tout exécuter** asks for a confirmation when a cell writes in the database of a connection, and names these cells; the writes in the DuckDB of the notebook run without asking **[decided]**. The switches of the writes apply as in the editors.
 - Two buttons run the whole notebook **[decided]**: **Tout exécuter** keeps the tables created by the user in its DuckDB, so that a notebook can gather a history, one more day at each run, or load only what is new; **Réinitialiser et tout exécuter** empties its DuckDB first, so that an `INSERT` run again does not double its rows. The result of a cell is replaced by its new run in both cases.
@@ -178,5 +178,5 @@ While a string, a comment or a quoted name is not closed, the text that follows 
 
 ## 10. Open questions
 
-1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
+1. **Buttons of a cell**: settled on 2026-12-25 on the mockups: one button **Exécuter** with a menu, **Arrêter** in its place during a run (`docs/roadmaps/NOTEBOOK.md`, decision 35).
 2. **Store in the page**: settled on 2026-12-25 for the first version, which takes the grid of the editors as it is and frees the rows of a folded grid. Later, for the editors too: the store in columns of `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page"), or windows of rows read from DuckDB on the server?

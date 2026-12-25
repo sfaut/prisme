@@ -27,7 +27,7 @@ Plans of work: their decisions, and their steps, ticked as they are done. The co
 
 - [roadmaps/V1.md](roadmaps/V1.md): scope, technical decisions and development order of the v1; to read first. Under way.
 - [roadmaps/PIVOTER.md](roadmaps/PIVOTER.md): the Pivoteur, the pivot table under the results. Under way.
-- [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. To start.
+- [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Under way.
 - [roadmaps/DUCKDB.md](roadmaps/DUCKDB.md): DuckDB as a source. Its open boxes wait for features common to the engines (`ideas/`).
 - [roadmaps/SQLITE.md](roadmaps/SQLITE.md): SQLite as a source. Every step done.
 - [roadmaps/POSTGRESQL.md](roadmaps/POSTGRESQL.md): PostgreSQL as a source. Closed on 2026-12-17.
