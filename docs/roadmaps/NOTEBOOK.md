@@ -78,7 +78,7 @@ Running and results:
 34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
 35. **Buttons of a SQL cell**: one **Exécuter**, in the primary colour as on the text cells, whose menu holds the other runs, **Arrêter** in its place during a run. The run with the dependencies takes its place in this menu, after the first version.
 36. **Height of a grid**: 8 rows by default, fewer for a shorter result, with its own scroll. It is changed by the whole line under the grid, with the grip of the splitters and their blue band on hover (`SplitHandle.vue`), and saved with the display of the cell (decision 3).
-37. **Height of the SQL and of the code of a text**: that of its lines, without a limit nor a scroll of its own; it follows the typing. Only the long lines scroll sideways.
+37. **Height of the SQL**: 10 lines by default, whatever the length of the query, with its own scroll. It does not follow the typing, so that a long query leaves its result in sight. It is changed by the line under it, as the height of the grid (decision 36), and saved with the display of the cell. The code of a text cell has the height of its lines.
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
