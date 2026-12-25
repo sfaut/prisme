@@ -276,7 +276,7 @@ A map colored by value, of known areas or of areas given by their coordinates **
 
 - The numbers of areas were read from the [service of IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) on 2026-12-25. The 45 municipal arrondissements are those of Paris (20), Lyon (9) and Marseille (16).
 - The areas of [Eurostat](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) are set aside: its terms exclude commercial use.
-- The outlines weigh: a [version simplified for small scales](https://www.data.gouv.fr/datasets/66fa71e97cb6aae7e2ea088b) with communes, departments, regions and intercommunalities still takes 57 MB. Regions, departments and countries are light enough for the executable; communes and cantons would be fetched on demand.
+- The outlines weigh: a [version simplified for small scales](https://www.data.gouv.fr/datasets/66fa71e97cb6aae7e2ea088b) with communes, departments, regions and intercommunalities still takes 57 MB. The executable carries the large maps alone, continents, countries, regions and departments; the others are fetched on demand, in several levels of precision to choose from **[decided]**.
 
 **Variants** are made from one set of outlines, by merging areas that share a border ([`topojson-client`](https://github.com/topojson/topojson-client#merging)): Corsica whole (20) or in two (2A, 2B), Paris, Lyon and Marseille whole or by arrondissement, overseas departments shown in boxes or left out. A variant is a list of merges, not another file.
 
@@ -298,4 +298,4 @@ A map colored by value, of known areas or of areas given by their coordinates **
 
 1. Place of a chart. Two tracks to try: another view of the result, in place of the grid, or a cell of a notebook whose only role is the chart. That cell reads the result of a SQL cell whose grid may stay hidden, so that a report shows the chart alone **[decided]**. A panel beside the Pivoteur is set aside.
 2. Number of slices of a pie, and of classes of a histogram, by default.
-3. Maps: which areas in the executable, which ones fetched on demand.
+3. Levels of precision of the maps fetched on demand: how many, and their sizes, to measure.
