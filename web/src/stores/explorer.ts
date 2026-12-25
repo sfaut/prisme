@@ -1,18 +1,18 @@
 /**
- * Data explorers: the panels on the right of the editors (`ExplorerPanel.vue`)
+ * Data explorers: the panels on the right of the documents (`ExplorerPanel.vue`)
  * that show the values selected in a result grid: those of a JSON or XML
  * column indented and foldable, the others as text, one paragraph per cell.
- * Each editor has its own.
+ * Each document, an editor or a notebook, has its own.
  *
  * The explorer of an editor follows its grid on screen, that of its active
  * result tab while the editor is active: this grid publishes its selection
- * here, for its editor (`show`), and withdraws it when it leaves the screen
- * (`release`). While the explorer of an editor is closed, its grids publish
+ * here, for its document (`show`), and withdraws it when it leaves the screen
+ * (`release`). While the explorer of a document is closed, its grids publish
  * nothing.
  *
- * The panel of the explorer of each editor (open or closed, its width) is
- * part of the display of the editor, saved with it on the server side
- * (`editorDisplays` store): closed by default, at the width of the theme.
+ * The panel of the explorer (open or closed, its width) is part of the
+ * display of its document, which tells its grids whether it is open
+ * (`documentExplorer.ts`): closed by default, at the width of the theme.
  * The wrapping of long lines (`wrap`) is common to all the explorers, off by
  * default, saved with the display settings of the user (`userDisplay`
  * store).
@@ -21,10 +21,8 @@
 import { defineStore } from 'pinia'
 import { computed, shallowReactive } from 'vue'
 
-import type { Panel } from '@/api/generated/Panel'
 import type { DataCell } from '@/components/explorer/dataFormat'
 import { type DataRecord, sameRecords } from '@/components/explorer/dataRecords'
-import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
 /**
@@ -79,74 +77,63 @@ export const useExplorerStore = defineStore('explorer', () => {
     set: (value: boolean) => (user.display.explorer.wrap = value),
   })
 
-  const displays = useEditorDisplaysStore()
-
   /**
-   * Panel of an editor's explorer: open or closed, and its width.
-   *
-   * @param editorId Id of the editor.
-   */
-  function layoutOf(editorId: number): Panel {
-    return displays.displayOf(editorId).panels.explorer
-  }
-
-  /**
-   * Content published for each editor by its grid on screen.
+   * Content published for each document by its grid on screen.
    */
   const contents = shallowReactive(new Map<number, ExplorerContent>())
 
   /**
-   * Grid that published the content of each editor.
+   * Grid that published the content of each document.
    */
   const owners = new Map<number, symbol>()
 
   /**
-   * Content of an editor's explorer: what its grid on screen published.
+   * Content of a document's explorer: what its grid on screen published.
    *
-   * @param editorId Id of the editor.
+   * @param documentId Id of the document.
    */
-  function contentOf(editorId: number): ExplorerContent {
-    return contents.get(editorId) ?? NOTHING
+  function contentOf(documentId: number): ExplorerContent {
+    return contents.get(documentId) ?? NOTHING
   }
 
   /**
-   * Publishes the content of a grid on screen, for its editor.
+   * Publishes the content of a grid on screen, for its document.
    *
-   * @param editorId Id of the grid's editor.
+   * @param documentId Id of the grid's document.
    * @param grid Identity of the grid.
    * @param next Its content.
    */
-  function show(editorId: number, grid: symbol, next: ExplorerContent): void {
-    owners.set(editorId, grid)
-    if (!sameContent(contentOf(editorId), next)) {
-      contents.set(editorId, next)
+  function show(documentId: number, grid: symbol, next: ExplorerContent): void {
+    owners.set(documentId, grid)
+    if (!sameContent(contentOf(documentId), next)) {
+      contents.set(documentId, next)
     }
   }
 
   /**
    * Withdraws the content of a grid that leaves the screen; no effect if
-   * another grid of its editor published since.
+   * another grid of its document published since.
    *
-   * @param editorId Id of the grid's editor.
+   * @param documentId Id of the grid's document.
    * @param grid Identity of the grid.
    */
-  function release(editorId: number, grid: symbol): void {
-    if (owners.get(editorId) === grid) {
-      owners.delete(editorId)
-      contents.delete(editorId)
+  function release(documentId: number, grid: symbol): void {
+    if (owners.get(documentId) === grid) {
+      owners.delete(documentId)
+      contents.delete(documentId)
     }
   }
 
   /**
-   * Forgets the content of the explorer of a closed editor; its panel stays
-   * saved with the editor, which finds it again when reopened.
+   * Forgets the content of the explorer of a closed document; its panel stays
+   * saved with the document, which finds it again when reopened.
    *
-   * @param editorId Id of the editor.
+   * @param documentId Id of the document.
    */
-  function forget(editorId: number): void {
-    owners.delete(editorId)
-    contents.delete(editorId)
+  function forget(documentId: number): void {
+    owners.delete(documentId)
+    contents.delete(documentId)
   }
 
-  return { wrap, layoutOf, contentOf, show, release, forget }
+  return { wrap, contentOf, show, release, forget }
 })

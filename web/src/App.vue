@@ -692,7 +692,7 @@ function selectSource(editorId: number, connectionId: number): void {
                   v-if="panelsOf(editor.id).explorer.open"
                   class="flex min-w-0 flex-1 flex-col px-4 pt-3 pb-4"
                 >
-                  <explorer-panel :editor-id="editor.id" />
+                  <explorer-panel :document-id="editor.id" />
                 </aside>
               </split-panel>
             </split-group>

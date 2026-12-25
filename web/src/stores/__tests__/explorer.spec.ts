@@ -1,7 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useEditorDisplaysStore } from '../editorDisplays'
 import { type ExplorerContent, useExplorerStore } from '../explorer'
 
 vi.mock('@/api/editors', () => ({ saveEditorDisplay: async () => {} }))
@@ -33,19 +32,8 @@ const OTHER_ROWS: ExplorerContent = {
   records: [{ row: 1, fields: [{ column: 'name', value: 'Grace' }] }],
 }
 
-describe('panel of an explorer', () => {
-  it('starts closed, at the default width', () => {
-    expect({ ...useExplorerStore().layoutOf(1) }).toEqual({ open: false, size: null })
-  })
-
-  it('is the panel of the display of its editor', () => {
-    const explorer = useExplorerStore()
-    explorer.layoutOf(1).open = true
-    expect(useEditorDisplaysStore().displayOf(1).panels.explorer.open).toBe(true)
-    expect(explorer.layoutOf(2).open).toBe(false)
-  })
-
-  it('forgets the content of the explorer of a closed editor', () => {
+describe('explorer of a closed document', () => {
+  it('forgets the content of the explorer', () => {
     const explorer = useExplorerStore()
     explorer.show(1, Symbol('grid'), ROWS)
 

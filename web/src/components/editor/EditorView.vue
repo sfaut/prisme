@@ -112,7 +112,7 @@ import { useFullExport } from '@/components/result/fullExport'
 import { keepGridLayout, scheduleGridSave } from '@/components/result/gridDisplay'
 import { withSectionWidth } from '@/components/pivot/config/layout'
 import { updateResultPivot } from '@/api/editors'
-import { EDITOR_ID } from './editorId'
+import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 import { type ViewPanel, fillingPanel } from './editorLayout'
 import { nextShownTab } from './shownTab'
@@ -263,7 +263,10 @@ const limitOptions = computed(() =>
 const editor = useTemplateRef<InstanceType<typeof SqlEditor>>('editor')
 
 // The grids under the view publish to the data explorer of this editor.
-provide(EDITOR_ID, props.editorId)
+provide(DOCUMENT_EXPLORER, {
+  documentId: props.editorId,
+  open: () => display.panels.explorer.open,
+})
 
 /**
  * Panels of the editor's tab, part of its display (`editorDisplays` store):
