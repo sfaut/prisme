@@ -25,7 +25,30 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 | Vite and Vitest | those of Prisme |
 | MIT | that of Prisme |
 
-It starts as a package of its own in this repository, with its own `package.json`, tests and examples. A rule of ESLint refuses an import from Prisme in it, so that moving it to its own repository stays a copy.
+### Package, then repository
+
+It starts as a package of its own in this repository, then moves to its own repository once its API is stable **[decided]**.
+
+```
+packages/abscisse/    its package.json, sources, tests, examples and README
+web/                  uses it as any dependency
+```
+
+```json
+{
+  "dependencies": {
+    "abscisse": "file:../packages/abscisse"
+  }
+}
+```
+
+- Prisme writes `import { createChart } from 'abscisse'`, as it will once the library is on npm.
+- The API and its use change in one commit while the needs of Prisme shape it; two repositories would ask for a version, or a link, at each trial.
+- A rule of ESLint refuses an import from Prisme in the package, and its tests run without Prisme.
+- [`git subtree split`](https://github.com/git/git/blob/master/contrib/subtree/git-subtree.adoc) takes the folder out with its history; in Prisme, the line of the dependency alone changes.
+- The name is only kept by a first publication on npm.
+
+### Steps
 
 The work goes through four steps, each tested apart:
 
