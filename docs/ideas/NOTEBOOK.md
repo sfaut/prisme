@@ -1,10 +1,15 @@
 # Notebook over several databases
 
-**Status on 2026-12-25: study finished, first version to start.** Nothing is implemented.
-
-- **First version**: its decisions and its steps are in `docs/roadmaps/NOTEBOOK.md`, which prevails over this document where they differ.
-- **After the first version**: the parameters `$name` (section 3), the runs that take the dependencies with them, the locked cells and the reset (section 5), the PDF report (section 7), the Pivoteur in a cell, the results of the editors in DuckDB (section 9). The charts follow in a roadmap of their own (`docs/ideas/CHARTS.md`).
-- **Still open**: the buttons of a cell, settled by the mockups of step 1 of the roadmap; the store of the rows in the page, after the first version (section 10).
+> [!IMPORTANT]
+> **Status: study finished, first version to start** (2026-12-25)
+>
+> | | |
+> |---|---|
+> | **Code** | nothing is implemented |
+> | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
+> | **Still open** | the buttons of a cell (mockups, step 1 of the roadmap); the store of the rows in the page (section 10) |
+> | **After the first version** | parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB |
+> | **Charts** | a roadmap of their own, after this one (`docs/ideas/CHARTS.md`) |
 
 This document keeps the aim of the notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, with the reasons and the measures behind its decisions. Settled points are marked **[decided]**, the others are proposals.
 
