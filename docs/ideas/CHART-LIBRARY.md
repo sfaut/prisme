@@ -118,7 +118,7 @@ One rule: the figures always come through a provider. Which one depends on the d
 |---|---|---|
 | Rows, one per point of the chart | `rowsProvider(rows)` | no |
 | Columns, one value per point of the chart | `columnsProvider(columns)` | no |
-| Raw data, in rows or in columns | `groupProvider(data)` | sum, average, count, lowest, highest; by period |
+| Raw data, in rows or in columns | `groupProvider(data)` | sum, average, count, lowest, highest, grouped by any column |
 | A server | an object with a `read` of one's own | the server |
 | A result of Prisme | `pivotProvider(result)`, in Prisme alone | the Pivoteur |
 
@@ -170,17 +170,36 @@ createChart(element, {
 
 ### Case 3: raw data
 
-One row per sale: `compute` and `step` say what to compute.
+One row per sale: several a month in each country, several a day at times. Nothing is computed yet.
 
 ```js
 const sales = [
-  { sold_at: '2026-01-04', country: 'France', amount: 40 },
-  { sold_at: '2026-01-19', country: 'France', amount: 25 },
-  { sold_at: '2026-01-22', country: 'Belgique', amount: 60 },
-  { sold_at: '2026-02-03', country: 'France', amount: 30 },
-  { sold_at: '2026-02-11', country: 'Belgique', amount: 15 },
-]
+  // January, France
+  { sold_at: '2026-01-04', country: 'France', shelf: 'Livres', amount: 40 },
+  { sold_at: '2026-01-04', country: 'France', shelf: 'Jeux', amount: 25 },
+  { sold_at: '2026-01-19', country: 'France', shelf: 'Livres', amount: 60 },
+  { sold_at: '2026-01-27', country: 'France', shelf: 'Jeux', amount: 35 },
 
+  // January, Belgique
+  { sold_at: '2026-01-04', country: 'Belgique', shelf: 'Livres', amount: 30 },
+  { sold_at: '2026-01-22', country: 'Belgique', shelf: 'Livres', amount: 55 },
+  { sold_at: '2026-01-22', country: 'Belgique', shelf: 'Jeux', amount: 20 },
+
+  // February, France
+  { sold_at: '2026-02-03', country: 'France', shelf: 'Livres', amount: 30 },
+  { sold_at: '2026-02-03', country: 'France', shelf: 'Livres', amount: 45 },
+  { sold_at: '2026-02-15', country: 'France', shelf: 'Jeux', amount: 70 },
+
+  // February, Belgique
+  { sold_at: '2026-02-11', country: 'Belgique', shelf: 'Jeux', amount: 15 },
+  { sold_at: '2026-02-11', country: 'Belgique', shelf: 'Livres', amount: 50 },
+  { sold_at: '2026-02-24', country: 'Belgique', shelf: 'Jeux', amount: 25 },
+]
+```
+
+`compute` and `step` say what to do with them: here, add the amounts up by month and by country.
+
+```js
 const spec = {
   kind: 'lines',
   x: { field: 'sold_at', step: 'month' },
@@ -194,13 +213,52 @@ createChart(element, {
 })
 ```
 
+The 13 sales become 4 points:
+
+| Month | Country | Sales added | Total |
+|---|---|---|---|
+| 2026-01 | France | 40 + 25 + 60 + 35 | 160 |
+| 2026-01 | Belgique | 30 + 55 + 20 | 105 |
+| 2026-02 | France | 30 + 45 + 70 | 145 |
+| 2026-02 | Belgique | 15 + 50 + 25 | 90 |
+
+**Any column groups**, whatever it holds. The same sales by shelf and by country, without any date:
+
+```js
+const spec = {
+  kind: 'bars',
+  x: { field: 'shelf' },
+  y: [{ field: 'amount', compute: 'sum' }],
+  series: { field: 'country' },
+}
+```
+
+| Shelf | Country | Total |
+|---|---|---|
+| Livres | France | 175 |
+| Livres | Belgique | 135 |
+| Jeux | France | 130 |
+| Jeux | Belgique | 60 |
+
+`step` is an option of the dates alone: year, quarter, month, ISO week, day or hour **[decided]**. Without it, a date groups by its exact value. The groups are named in a neutral form (`2026-Q1`, `2026-W05`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
+
 `groupProvider` also takes columns:
 
 ```js
 const salesColumns = {
-  sold_at: ['2026-01-04', '2026-01-19', '2026-01-22', '2026-02-03', '2026-02-11'],
-  country: ['France', 'France', 'Belgique', 'France', 'Belgique'],
-  amount: [40, 25, 60, 30, 15],
+  sold_at: [
+    '2026-01-04', '2026-01-04', '2026-01-19', '2026-01-27', '2026-01-04',
+    '2026-01-22', '2026-01-22', '2026-02-03', '2026-02-03', '2026-02-15',
+    '2026-02-11', '2026-02-11', '2026-02-24',
+  ],
+  country: [
+    'France', 'France', 'France', 'France', 'Belgique', 'Belgique',
+    'Belgique', 'France', 'France', 'France', 'Belgique', 'Belgique',
+    'Belgique',
+  ],
+  amount: [
+    40, 25, 60, 35, 30, 55, 20, 30, 45, 70, 15, 50, 25,
+  ],
 }
 
 createChart(element, {
@@ -211,7 +269,7 @@ createChart(element, {
 
 ### Case 4: a server
 
-The provider sends the query and gives back a table. The query, for the chart of case 3:
+The provider sends the query and gives back a table. The query, for the first chart of case 3:
 
 ```json
 {
@@ -265,7 +323,7 @@ A server that answers in columns sends the table itself, and `read` ends with `r
     {
       "name": "sum(amount)",
       "type": "number",
-      "values": [65, 60, 30, 15]
+      "values": [160, 105, 145, 90]
     }
   ]
 }
@@ -286,7 +344,7 @@ createChart(element, {
 
 ### The table, in all cases
 
-Every provider ends with the same table, in columns **[decided]**. That of case 3 is the JSON above.
+Every provider ends with the same table, in columns **[decided]**. That of the first chart of case 3 is the JSON above.
 
 - **Order**: first the groups, `x` then `series`, then the measures, in the order of the query. The library reads the columns by their place; the name is only shown. The sum and the average of one column can thus come together.
 - **Rows**: one per point. Their order is that of the chart, unless `sort` says otherwise.
@@ -317,12 +375,12 @@ const spec = {
     {
       "name": "Total",
       "type": "number",
-      "values": [95, 75]
+      "values": [305, 195]
     },
     {
       "name": "Average",
       "type": "number",
-      "values": [31.666666666666668, 37.5]
+      "values": [43.57142857142857, 32.5]
     }
   ]
 }
@@ -449,7 +507,7 @@ export interface ChartSpec {
 export interface Dimension {
   field: string
 
-  /** Period of a date: 'month', 'week'... */
+  /** Dates only: 'year', 'quarter', 'month', 'week', 'day', 'hour'. */
   step?: string
 
   /** Default: 'date' with a step, 'number' for numbers, else 'text'. */
@@ -795,4 +853,4 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 
 ## 6. Open questions
 
-1. Periods of `groupProvider`: the mock-up has the year, the month and the day. Proposal: add the quarter, the ISO week and the hour.
+1. Names of the providers. `rowsProvider` and `columnsProvider` tell the form of the data, `groupProvider` an action, and its name can read as data already grouped. Proposal: two names that tell what the provider does, `directProvider` (draws the values as they are) and `aggregatingProvider` (groups and computes them), each taking rows or columns.
