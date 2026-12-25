@@ -36,86 +36,391 @@ The work goes through four steps, each tested apart:
 
 ## 4. Contracts
 
-Checked by the TypeScript compiler on 2026-12-25, with the three uses below.
+A chart is made of three things: **what** to draw (`spec`), **where** the figures come from (`provider`), **how** to draw it (`options`). The examples come first, the types after them.
 
-### What is drawn, and how
+### A first chart
 
-The first two are plain JSON, which an application can save. A function, such as the format of the numbers, is given apart.
+Stacked lines in %, in plain JavaScript, from rows already computed:
+
+```html
+<div id="sales" style="height: 320px"></div>
+
+<script type="module">
+  import { createChart, rowsProvider } from './abscisse.js'
+
+  const rows = [
+    { month: '2026-01', country: 'France', amount: 4155 },
+    { month: '2026-01', country: 'Belgique', amount: 2914 },
+    { month: '2026-02', country: 'France', amount: 5073 },
+    // …
+  ]
+
+  const spec = {
+    kind: 'lines',
+    x: { field: 'month' },
+    y: [{ field: 'amount' }],
+    series: { field: 'country' },
+    stack: 'shares',
+  }
+
+  const options = {
+    tooltip: { total: true, shares: true },
+  }
+
+  createChart(document.getElementById('sales'), {
+    spec,
+    options,
+    provider: rowsProvider(rows),
+  })
+</script>
+```
+
+### In Vue
+
+```vue
+<Abscisse
+  :spec
+  :provider
+  :options
+  class="h-80"
+  @pick="filterOn"
+/>
+```
+
+### From raw rows
+
+`x` and `y` also say what to compute:
 
 ```ts
-/** What to draw. Plain JSON: it is what an application saves. */
-export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'ranks' | 'flows'
-  x: Dimension
-  y: Measure[]
-  series?: Dimension
-  stack?: 'values' | 'shares'
-  /** Bars only. */
-  direction?: 'vertical' | 'horizontal'
-  /** Order of X: that of the provider, or the greatest value first. */
-  sort?: 'given' | 'value'
-}
-/** A column that groups the rows. */
-export interface Dimension { field: string; step?: string }
-/** A figure per group. Without `compute`, the column is drawn as it is. */
-export interface Measure { field: string; compute?: string; label?: string }
-
-/** How to draw it. Plain JSON too, every key optional. */
-export interface ChartOptions {
-  /** Follows its container, or keeps one size. */
-  size?: 'container' | { width: number; height: number }
-  /** Without it: no tooltip, no guide, no keyboard, no click. */
-  interactive?: boolean
-  colors?: string[]
-  line?: { width?: number; curve?: 'straight' | 'smooth' | 'step'; points?: 'none' | 'all' }
-  bar?: { maxWidth?: number; radius?: number }
-  /** `top`: ranks shown, 0 for all. `bend`: 0 straight, 1 turning from one disc to the next. */
-  ranks?: { top?: number; bend?: number; names?: 'both' | 'end' }
-  /** `gap`: between the flows of a node. `bend`: 0 straight, 1 a tight elbow halfway. */
-  flows?: { gap?: number; bend?: number; nodeGap?: number; nodeWidth?: number; opacity?: number }
-  /** Area under each line; on by default when the lines are stacked. */
-  area?: boolean
-  axes?: { x?: AxisOptions; y?: AxisOptions }
-  tooltip?: {
-    trigger?: 'group' | 'mark' | 'none'
-    values?: 'all' | 'pointed'
-    order?: 'series' | 'value'
-    tone?: 'dark' | 'surface'
-    opacity?: number
-    swatch?: boolean
-    total?: boolean
-    shares?: boolean
-  }
-  guides?: { x?: Guide; y?: Guide }
-  references?: { axis: 'x' | 'y'; at: number | string; label?: string }[]
-  valueLabels?: { show?: 'none' | 'all' | 'last' | 'extremes'; overlap?: 'hide' | 'keep' }
-  absent?: 'cut' | 'zero' | 'join' | 'dashed'
-  legend?: { place?: 'top' | 'right' | 'bottom' | 'none' }
-}
-/** Line that follows the pointer. */
-export interface Guide { line?: 'none' | 'solid' | 'dashed' | 'band'; label?: boolean }
-export interface AxisOptions {
-  title?: string; min?: number; max?: number; scale?: 'linear' | 'log'; grid?: boolean
-  labels?: { overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'; maxSize?: number }
+const spec: ChartSpec = {
+  kind: 'lines',
+  x: { field: 'sold_at', step: 'month' },
+  y: [{ field: 'amount', compute: 'sum' }],
+  series: { field: 'country' },
+  stack: 'shares',
 }
 ```
 
-### The provider
+In Prisme, the Pivoteur computes:
 
 ```ts
-/** Where the figures come from. The library asks, the provider computes. */
+createChart(element, {
+  spec,
+  provider: pivotProvider(result),
+})
+```
+
+Elsewhere, a server receives the query and answers a table:
+
+```ts
+const salesServer: DataProvider = {
+  capabilities: {
+    computes: ['sum'],
+    steps: ['month'],
+  },
+
+  async read(query, signal) {
+    const response = await fetch('/sales', {
+      method: 'POST',
+      body: JSON.stringify(query),
+      signal,
+    })
+
+    return response.json()
+  },
+}
+
+createChart(element, {
+  spec,
+  provider: salesServer,
+})
+```
+
+The query it receives for this chart:
+
+```json
+{
+  "groups": [
+    { "field": "sold_at", "step": "month" },
+    { "field": "country" }
+  ],
+  "measures": [
+    { "field": "amount", "compute": "sum" }
+  ]
+}
+```
+
+And its answer, one array per column:
+
+```json
+{
+  "columns": [
+    {
+      "name": "sold_at",
+      "type": "date",
+      "values": ["2026-01", "2026-01", "2026-02"]
+    },
+    {
+      "name": "country",
+      "type": "text",
+      "values": ["France", "Belgique", "France"]
+    },
+    {
+      "name": "amount",
+      "type": "number",
+      "values": [4155, 2914, 5073]
+    }
+  ]
+}
+```
+
+### Type: what to draw
+
+Plain JSON: it is what an application saves.
+
+```ts
+export interface ChartSpec {
+  kind: 'lines' | 'bars' | 'ranks' | 'flows'
+
+  x: Dimension
+  y: Measure[]
+
+  /** One line, one color of bars... per value of this column. */
+  series?: Dimension
+
+  /** Adds the series up, in values or in % of the total. */
+  stack?: 'values' | 'shares'
+
+  /** Bars only. Default: 'vertical'. */
+  direction?: 'vertical' | 'horizontal'
+
+  /** Order of X: that of the provider (default), or the greatest value first. */
+  sort?: 'given' | 'value'
+}
+
+/** A column that groups the rows. */
+export interface Dimension {
+  field: string
+
+  /** Period of a date: 'month', 'week'... */
+  step?: string
+}
+
+/** A figure per group. */
+export interface Measure {
+  field: string
+
+  /** 'sum', 'avg'... Without it, the column is drawn as it is. */
+  compute?: string
+
+  /** Name shown. Default: that of the column. */
+  label?: string
+}
+```
+
+### Type: how to draw it
+
+Plain JSON too. Every key is optional.
+
+```ts
+export interface ChartOptions {
+  /** Follows its container (default), or keeps one size. */
+  size?: 'container' | Size
+
+  /** `false`: no tooltip, no guide, no keyboard, no click. Default: true. */
+  interactive?: boolean
+
+  colors?: string[]
+
+  // Marks
+  line?: LineOptions
+  bar?: BarOptions
+  ranks?: RankOptions
+  flows?: FlowOptions
+
+  /** Area under each line. Default: true when the lines are stacked. */
+  area?: boolean
+
+  /** Drawing of the points without a value. Default: 'cut'. */
+  absent?: 'cut' | 'zero' | 'join' | 'dashed'
+
+  // Around the marks
+  axes?: { x?: AxisOptions; y?: AxisOptions }
+  guides?: { x?: GuideOptions; y?: GuideOptions }
+  references?: Reference[]
+  valueLabels?: ValueLabelOptions
+  legend?: LegendOptions
+  tooltip?: TooltipOptions
+}
+
+export interface Size {
+  width: number
+  height: number
+}
+```
+
+The marks:
+
+```ts
+export interface LineOptions {
+  /** Default: 2. */
+  width?: number
+
+  /** Default: 'straight'. */
+  curve?: 'straight' | 'smooth' | 'step'
+
+  /** Default: 'none'. */
+  points?: 'none' | 'all'
+}
+
+export interface BarOptions {
+  /** Default: 40. */
+  maxWidth?: number
+
+  /** Corners, in pixels. Default: 1. */
+  radius?: number
+}
+
+export interface RankOptions {
+  /** Ranks shown. Default: 0, for all. */
+  top?: number
+
+  /** Share of the gap taken by the turn; 0 draws a straight line. Default: 0.5. */
+  bend?: number
+
+  /** Names at both ends (default), or at the right end alone. */
+  names?: 'both' | 'end'
+}
+
+export interface FlowOptions {
+  /** Between the flows of a node, in pixels. Default: 0. */
+  gap?: number
+
+  /** Share of the gap between two nodes taken by the turn. Default: 0.7. */
+  bend?: number
+
+  /** Edge in the color of the background, seen where flows cross. Default: 1. */
+  outline?: number
+
+  /** Default: 0.45. */
+  opacity?: number
+
+  /** Between two nodes, in pixels. Default: 18. */
+  nodeGap?: number
+
+  /** Default: 12. */
+  nodeWidth?: number
+}
+```
+
+Around the marks:
+
+```ts
+export interface AxisOptions {
+  title?: string
+  min?: number
+  max?: number
+  scale?: 'linear' | 'log'
+  grid?: boolean
+  labels?: AxisLabelOptions
+}
+
+export interface AxisLabelOptions {
+  /** What to do when the labels do not fit. */
+  overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'
+
+  /** Room they may take, in pixels. Default: 90. */
+  maxSize?: number
+}
+
+/** Follows the pointer. */
+export interface GuideOptions {
+  line?: 'none' | 'solid' | 'dashed' | 'band'
+
+  /** Value shown on the axis. Default: false. */
+  label?: boolean
+}
+
+/** A fixed line: a target, a threshold, a date. */
+export interface Reference {
+  axis: 'x' | 'y'
+  at: number | string
+  label?: string
+}
+
+export interface ValueLabelOptions {
+  /** Default: 'none'. */
+  show?: 'none' | 'all' | 'last' | 'extremes'
+
+  /** A label that would cover another is hidden (default), or kept. */
+  overlap?: 'hide' | 'keep'
+}
+
+export interface LegendOptions {
+  /** Default: 'top'. */
+  place?: 'top' | 'right' | 'bottom' | 'none'
+}
+
+export interface TooltipOptions {
+  /** The position on X (default), the mark alone, or no tooltip. */
+  trigger?: 'group' | 'mark' | 'none'
+
+  /** Every series at that X (default), or the one pointed. */
+  values?: 'all' | 'pointed'
+
+  /** Order of the series (default), or the greatest value first. */
+  order?: 'series' | 'value'
+
+  /** Dark (default), or that of the page. */
+  tone?: 'dark' | 'surface'
+
+  /** Default: 0.75. */
+  opacity?: number
+
+  /** Color of the series. Default: true. */
+  swatch?: boolean
+
+  /** Default: false. */
+  total?: boolean
+
+  /** Share of the total, in %. Default: false. */
+  shares?: boolean
+}
+```
+
+### Type: where the figures come from
+
+```ts
 export interface DataProvider {
-  capabilities: { computes: string[]; steps: string[] }
+  /** What it can compute. */
+  capabilities: {
+    computes: string[]
+    steps: string[]
+  }
+
   read(query: DataQuery, signal: AbortSignal): Promise<ChartTable>
 }
-export interface DataQuery { groups: Dimension[]; measures: Measure[] }
+
+export interface DataQuery {
+  groups: Dimension[]
+  measures: Measure[]
+}
+
 /** The answer: columns of the same length, one row per group. */
 export interface ChartTable {
-  columns: { name: string; type: 'number' | 'date' | 'text'; values: (number | string | null)[] }[]
-  /** Rows added for a period without data. */
+  columns: ChartColumn[]
+
+  /** Indexes of the rows added for a period without data. */
   absent?: number[]
+
   /** What the drawing must tell: rows left out, result cut. */
   notes?: { code: string; count: number }[]
+}
+
+export interface ChartColumn {
+  name: string
+  type: 'number' | 'date' | 'text'
+  values: (number | string | null)[]
 }
 ```
 
@@ -124,91 +429,49 @@ export interface ChartTable {
 - `absent` tells the periods that the provider added. The drawing knows that they are empty, whatever value a table shows for them.
 - `signal` stops a computation whose answer is no longer awaited.
 
-Providers delivered with the library: rows already computed, given as an array. That of the Pivoteur stays in Prisme.
+Provider delivered with the library: `rowsProvider`, for rows already computed, given as an array. That of the Pivoteur stays in Prisme.
 
-### Use
+### Type: the chart
 
 ```ts
+export declare function createChart(
+  element: HTMLElement,
+  input: ChartInput,
+): Chart
+
+export declare function rowsProvider(
+  rows: Record<string, number | string | null>[],
+): DataProvider
+
+export interface ChartInput {
+  spec: ChartSpec
+  provider: DataProvider
+  options?: ChartOptions
+
+  /** Text of a value. A function, hence outside of the JSON. */
+  format?: (value: number | string, field: string) => string
+}
+
 export interface Chart {
+  /** Draws again with what changes, and reads the data only if needed. */
   update(change: Partial<ChartInput>): void
-  toSvg(size: { width: number; height: number }): string
-  on(event: 'pick', listener: (picked: { series?: string; x: string | number }) => void): () => void
+
+  /** The drawing as a text, for an export. */
+  toSvg(size: Size): string
+
+  /** Click on a mark. Returns the function that stops listening. */
+  on(event: 'pick', listener: (picked: Picked) => void): () => void
+
   destroy(): void
 }
-export interface ChartInput { spec: ChartSpec; provider: DataProvider; options?: ChartOptions; format?: (value: number | string, field: string) => string }
-export declare function createChart(element: HTMLElement, input: ChartInput): Chart
-export declare function rowsProvider(rows: Record<string, number | string | null>[]): DataProvider
-```
 
-Stacked lines in %, in plain JavaScript, from rows already computed:
-
-```html
-<div id="sales" style="height: 320px"></div>
-
-<script type="module">
-import { createChart, rowsProvider } from './abscisse.js'
-
-const rows = [
-  { month: '2026-01', country: 'France', amount: 4155 },
-  { month: '2026-01', country: 'Belgique', amount: 2914 },
-  { month: '2026-02', country: 'France', amount: 5073 },
-  // …
-]
-
-createChart(document.getElementById('sales'), {
-  spec: {
-    kind: 'lines',
-    x: { field: 'month' },
-    y: [{ field: 'amount' }],
-    series: { field: 'country' },
-    stack: 'shares',
-  },
-  provider: rowsProvider(rows),
-  options: { tooltip: { total: true, shares: true } },
-})
-</script>
-```
-
-The same chart in Vue:
-
-```vue
-<Abscisse :spec :provider :options class="h-80" @pick="filterOn" />
-```
-
-The same from the raw rows: `x` and `y` say what to compute, and the provider changes.
-
-```ts
-const spec = {
-  kind: 'lines',
-  x: { field: 'sold_at', step: 'month' },
-  y: [{ field: 'amount', compute: 'sum' }],
-  series: { field: 'country' },
-  stack: 'shares',
+export interface Picked {
+  x: string | number
+  series?: string
 }
-// In Prisme: the Pivoteur computes.
-createChart(element, { spec, provider: pivotProvider(result) })
-// Elsewhere: a server receives the query and answers a table.
-createChart(element, {
-  spec,
-  provider: {
-    capabilities: { computes: ['sum'], steps: ['month'] },
-    read: async (query, signal) =>
-      (await fetch('/sales', { method: 'POST', body: JSON.stringify(query), signal })).json(),
-  },
-})
 ```
 
-The query sent and an answer, for this chart:
-
-```json
-{ "groups": [{ "field": "sold_at", "step": "month" }, { "field": "country" }],
-  "measures": [{ "field": "amount", "compute": "sum" }] }
-
-{ "columns": [
-    { "name": "sold_at", "type": "date", "values": ["2026-01", "2026-01", "2026-02"] },
-    { "name": "country", "type": "text", "values": ["France", "Belgique", "France"] },
-    { "name": "amount", "type": "number", "values": [4155, 2914, 5073] } ] }
-```
+The types and the examples of this section pass the TypeScript compiler in strict mode (2026-12-25).
 
 ## 5. Rendering
 
@@ -263,12 +526,12 @@ A slope chart, which joins two dates by a straight line per series, is the kind 
 | ApexSankey 1.16.2 (paid) | `edgeGap` | no |
 | Unovis, G2, Carbon Charts, Plotly, Chart.js | no; between nodes | no |
 
+The elbow asked for is that of [this notebook](https://observablehq.com/@eesur/where-does-ai-take-a-banks-workforce) **[decided]**, over `d3-sankey` with a drawing of its own: the flow goes straight, turns in the middle, then goes straight again. Drawn as one thick stroke along its middle line, it keeps its thickness in the turn; two edges drawn apart come closer there, and choke it. `flows.bend` is the share of the way taken by the turn. A turn too tight for a thick flow is widened as far as the room allows, or its inner edge would fold.
+
+Two more traits come from it: the widest flows are drawn first, so that the thin ones pass over them, and each has a thin edge in the color of the background (`flows.outline`), so that a crossing reads as one over the other. At 0, the flows show through each other.
+
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
 ## 6. Open questions
 
 None: the plan of the work comes next.
-The elbow asked for is that of [this notebook](https://observablehq.com/@eesur/where-does-ai-take-a-banks-workforce) **[decided]**, over `d3-sankey` with a drawing of its own: the flow goes straight, turns in the middle, then goes straight again. Drawn as one thick stroke along its middle line, it keeps its thickness in the turn; two edges drawn apart come closer there, and choke it. `flows.bend` is the share of the way taken by the turn. A turn too tight for a thick flow is widened as far as the room allows, or its inner edge would fold.
-
-Two more traits come from it: the widest flows are drawn first, so that the thin ones pass over them, and each has a thin edge in the color of the background (`flows.outline`), so that a crossing reads as one over the other. At 0, the flows show through each other.
-
