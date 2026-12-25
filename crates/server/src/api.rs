@@ -1218,6 +1218,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_connection_in_use_is_kept_and_names_its_documents() {
+        let app = test_app();
+        let (_, created) = send(
+            &app,
+            "POST",
+            "/api/connections",
+            Some(connection_json("prod", 3306)),
+        )
+        .await;
+        let id = &created["id"];
+        let uri = format!("/api/connections/{id}");
+        let new = json!({ "connection_id": id, "namespace": [] });
+        let (_, editor) = send(&app, "POST", "/api/editors", Some(new)).await;
+        let editor_uri = format!("/api/editors/{}", editor["id"]);
+        let mut changed = json!({ "name": "Sales", "sql": "SELECT 1", "connection_id": id });
+        send(&app, "PUT", &editor_uri, Some(changed.clone())).await;
+
+        let (status, refused) = send(&app, "DELETE", &uri, None).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(refused["detail"]["code"], "connection_in_use");
+        assert_eq!(refused["detail"]["documents"], json!(["Sales"]));
+
+        // Another connection for the editor, here none: the deletion goes on.
+        changed["connection_id"] = json!(null);
+        send(&app, "PUT", &editor_uri, Some(changed)).await;
+        let (status, _) = send(&app, "DELETE", &uri, None).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
     async fn copy_then_list() {
         let app = test_app();
         let (_, created) = send(

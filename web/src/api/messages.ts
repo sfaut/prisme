@@ -495,6 +495,8 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       )
     case 'duplicate_connection_name':
       return plain(t('errors.describe.duplicate_connection_name', { name: detail.name }))
+    case 'connection_in_use':
+      return plain(t('errors.describe.connection_in_use', { names: detail.documents.join(', ') }))
     case 'duplicate_library_folder':
       return plain(t('errors.describe.duplicate_library_folder', { name: detail.name }))
     case 'library_folder_not_empty':

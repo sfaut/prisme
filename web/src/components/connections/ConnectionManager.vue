@@ -783,7 +783,7 @@ function onRemoved(id: number): void {
           <ui-message
             v-if="shownChanged && transactionCount > 0"
             tone="warning"
-            :message="openTransactionsNotice(transactionCount, 'save')"
+            :message="openTransactionsNotice(transactionCount)"
           />
 
           <connection-manager-types

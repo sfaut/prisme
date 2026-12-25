@@ -254,6 +254,10 @@ pub(crate) enum ConnectionsError {
     #[error("a connection named \"{0}\" already exists")]
     DuplicateName(String),
 
+    /// Documents of the user still use the connection: their names.
+    #[error("connection used by {}", .0.join(", "))]
+    InUse(Vec<String>),
+
     /// Encryption or decryption of the password failed.
     #[error(transparent)]
     Secret(#[from] SecretError),

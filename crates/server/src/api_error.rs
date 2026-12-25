@@ -61,6 +61,9 @@ impl From<ConnectionsError> for ApiError {
             ConnectionsError::DuplicateName(name) => {
                 Self::Conflict(ErrorDetail::DuplicateConnectionName { name })
             }
+            ConnectionsError::InUse(documents) => {
+                Self::Conflict(ErrorDetail::ConnectionInUse { documents })
+            }
             ConnectionsError::Secret(_) | ConnectionsError::Sqlite(_) => {
                 tracing::error!("{error}");
                 Self::Internal

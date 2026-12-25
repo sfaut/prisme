@@ -7,15 +7,12 @@ attached: 'no attached database | 1 attached database | {count} attached databas
 just_now: 'just now'
 never_connected: 'Never connected'
 connected: 'Connected {since}'
-transactions:
-  save: 'A transaction is open in an editor of this connection: saving closes its session, which rolls it back (ROLLBACK). | Transactions are open in {count} editors of this connection: saving closes their sessions, which rolls them back (ROLLBACK).'
-  remove: 'A transaction is open in an editor of this connection: deleting the connection closes its session, which rolls it back (ROLLBACK). | Transactions are open in {count} editors of this connection: deleting the connection closes their sessions, which rolls them back (ROLLBACK).'
+open_transactions: 'A transaction is open in an editor of this connection: saving closes its session, which rolls it back (ROLLBACK). | Transactions are open in {count} editors of this connection: saving closes their sessions, which rolls them back (ROLLBACK).'
 remove:
   title: 'Delete the connection'
   description: 'Delete the connection “{name}”?'
   reassurance: 'No data is lost: only the connection settings saved in Prisme are removed, the server and its databases are not touched. The connection can be created again later.'
   confirm: 'Delete'
-  and_rollback: 'Delete and roll back'
 new_file:
   file: 'File'
   hint: 'Absolute path on the machine of the Prisme server. A file that already exists is refused.'

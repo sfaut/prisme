@@ -103,6 +103,7 @@ describe:
   editor_text_too_large: 'Texte de l’éditeur trop volumineux : {size}, au-delà de la limite de {max} Mo (Préférences, Éditeur SQL, Taille du texte).'
   row_limit_not_allowed: 'Limite de {value} lignes non proposée : choisir parmi {choices}.'
   duplicate_connection_name: 'Une connexion nommée « {name} » existe déjà.'
+  connection_in_use: 'Connexion encore utilisée par : {names}. Leur choisir d’abord une autre connexion, en rouvrant ceux qui sont fermés.'
   duplicate_library_folder: 'Un dossier nommé « {name} » existe déjà à cet endroit.'
   library_folder_not_empty: 'Le dossier n’est pas vide : déplacer d’abord ses éditeurs et ses dossiers.'
   library_folder_cycle: 'Un dossier ne se déplace ni dans lui-même ni dans l’un de ses sous-dossiers.'

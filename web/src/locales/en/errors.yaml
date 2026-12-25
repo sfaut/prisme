@@ -103,6 +103,7 @@ describe:
   editor_text_too_large: 'Editor text too large: {size}, over the limit of {max} MB (Preferences, SQL editor, Text size).'
   row_limit_not_allowed: 'Limit of {value} rows not offered: choose among {choices}.'
   duplicate_connection_name: 'A connection named “{name}” already exists.'
+  connection_in_use: 'Connection still used by: {names}. Choose another connection for them first, after reopening those that are closed.'
   duplicate_library_folder: 'A folder named “{name}” already exists here.'
   library_folder_not_empty: 'The folder is not empty: move its editors and folders first.'
   library_folder_cycle: 'A folder cannot be moved into itself or into one of its subfolders.'

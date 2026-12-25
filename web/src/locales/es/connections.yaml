@@ -7,15 +7,12 @@ attached: 'ninguna base de datos adjunta | 1 base de datos adjunta | {count} bas
 just_now: 'ahora mismo'
 never_connected: 'Nunca conectada'
 connected: 'Conectada {since}'
-transactions:
-  save: 'Hay una transacción abierta en un editor de esta conexión: guardar cierra su sesión, lo que la cancela (ROLLBACK). | Hay transacciones abiertas en {count} editores de esta conexión: guardar cierra sus sesiones, lo que las cancela (ROLLBACK).'
-  remove: 'Hay una transacción abierta en un editor de esta conexión: eliminar la conexión cierra su sesión, lo que la cancela (ROLLBACK). | Hay transacciones abiertas en {count} editores de esta conexión: eliminar la conexión cierra sus sesiones, lo que las cancela (ROLLBACK).'
+open_transactions: 'Hay una transacción abierta en un editor de esta conexión: guardar cierra su sesión, lo que la cancela (ROLLBACK). | Hay transacciones abiertas en {count} editores de esta conexión: guardar cierra sus sesiones, lo que las cancela (ROLLBACK).'
 remove:
   title: 'Eliminar la conexión'
   description: '¿Eliminar la conexión «{name}»?'
   reassurance: 'No se pierde ningún dato: solo se quitan los ajustes de conexión guardados en Prisme, el servidor y sus bases de datos no se tocan. La conexión podrá volver a crearse más adelante.'
   confirm: 'Eliminar'
-  and_rollback: 'Eliminar y cancelar'
 new_file:
   file: 'Archivo'
   hint: 'Ruta absoluta en la máquina del servidor de Prisme. Se rechaza un archivo que ya existe.'
