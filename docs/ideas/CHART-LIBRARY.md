@@ -267,4 +267,8 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 
 ## 6. Open questions
 
-1. Maps: which areas are delivered with Prisme, and which are fetched on demand (`docs/ideas/CHARTS.md`, section 7).
+None: the plan of the work comes next.
+The elbow asked for is that of [this notebook](https://observablehq.com/@eesur/where-does-ai-take-a-banks-workforce) **[decided]**, over `d3-sankey` with a drawing of its own: the flow goes straight, turns in the middle, then goes straight again. Drawn as one thick stroke along its middle line, it keeps its thickness in the turn; two edges drawn apart come closer there, and choke it. `flows.bend` is the share of the way taken by the turn. A turn too tight for a thick flow is widened as far as the room allows, or its inner edge would fold.
+
+Two more traits come from it: the widest flows are drawn first, so that the thin ones pass over them, and each has a thin edge in the color of the background (`flows.outline`), so that a crossing reads as one over the other. At 0, the flows show through each other.
+
