@@ -109,7 +109,7 @@ import PanelHeader from '@/components/panel/PanelHeader.vue'
 import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
 import { useFullExport } from '@/components/result/fullExport'
-import { keepGridLayout } from '@/components/result/gridDisplay'
+import { keepGridLayout, scheduleGridSave } from '@/components/result/gridDisplay'
 import { withSectionWidth } from '@/components/pivot/config/layout'
 import { updateResultPivot } from '@/api/editors'
 import { EDITOR_ID } from './editorId'
@@ -1137,6 +1137,8 @@ defineExpose({
             :displayed="active && selectedTab === tab.id"
             :server="state.server"
             :indent-size="indentSize"
+            @layout="(layout) => keepGridLayout(tab, layout)"
+            @filtered="scheduleGridSave(tab)"
             @insert-cte="insertCte"
             @insert-in="insertIn"
             @export-full="exportFull"

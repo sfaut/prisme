@@ -3,7 +3,7 @@ import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { plain } from '@/api/messages'
-import { nextTick } from 'vue'
+import { nextTick, reactive } from 'vue'
 
 import { flushPromises, mount } from '@vue/test-utils'
 
@@ -222,6 +222,14 @@ describe('ResultView', () => {
     expect(cut.emitted('export-full')).toEqual([
       [expect.objectContaining({ expected_rows: undefined })],
     ])
+  })
+
+  it('leaves the saving of its filter to the document', async () => {
+    const wrapper = mountTab(reactive(threeRows()))
+    expect(wrapper.emitted('filtered')).toBeUndefined()
+    wrapper.props('tab').filterOpen = true
+    await nextTick()
+    expect(wrapper.emitted('filtered')).toHaveLength(1)
   })
 
   it('refuses the full export of columns of the same name', async () => {

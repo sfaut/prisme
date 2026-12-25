@@ -74,7 +74,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
 import type { SourceInfo } from '@/api/generated/SourceInfo'
-import { type QueryTab, type UserFilter } from '@/api/querySession/state'
+import type { GridLayout, QueryTab, UserFilter } from '@/api/querySession/state'
 import {
   executionDuration,
   runningStage,
@@ -99,7 +99,6 @@ import { sameColumns } from './resultGrid'
 import { useResultExports } from './resultExports'
 import ResultFilter from './ResultFilter.vue'
 import ResultGrid from './ResultGrid.vue'
-import { keepGridLayout, scheduleGridSave } from './gridDisplay'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { vTooltip } from '@/components/ui/tooltip'
@@ -126,6 +125,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  /**
+   * The layout of the grid changed: the document keeps it, and saves it.
+   */
+  layout: [layout: GridLayout | null]
+  /**
+   * The user filter, or its form, changed: the document saves it.
+   */
+  filtered: []
   /**
    * The user writes the rows as a CTE in the editor, in the dialect of its
    * server.
@@ -239,10 +246,10 @@ watch(
   { immediate: true },
 )
 
-// The filter and its form are saved with the display of the grid.
+// The filter and its form are part of the display that the document saves.
 watch(
   () => [props.tab.filter, props.tab.filterOpen],
-  () => scheduleGridSave(props.tab),
+  () => emit('filtered'),
 )
 
 const grid = useTemplateRef<InstanceType<typeof ResultGrid>>('grid')
@@ -358,7 +365,7 @@ defineExpose({ exportGroups })
       :row-count="shown.rowCount"
       :layout="tab.grid"
       :displayed="displayed"
-      @update:layout="(layout) => keepGridLayout(tab, layout)"
+      @update:layout="(layout) => emit('layout', layout)"
     />
     <!--
       Without a grid, this block takes its room and keeps the status bar at the
