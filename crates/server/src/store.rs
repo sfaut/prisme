@@ -227,6 +227,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/internal/0072_users_concat_max_bytes_bound.sql"
         )),
         M::up(include_str!("../migrations/internal/0073_documents.sql")).foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0074_editors_database_schema.sql"
+        )),
     ])
 });
 
@@ -381,6 +384,63 @@ mod tests {
     }
 
     #[test]
+    fn migration_74_gives_the_database_and_the_schema_their_columns() {
+        let mut connection = at_version(73);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        let long = format!(r#"["{}"]"#, "a".repeat(256));
+        let cases = [
+            ("mysql", r#"["shop"]"#, "shop", ""),
+            ("clickhouse", r#"["shop"]"#, "shop", ""),
+            ("postgresql", r#"["ventes","public"]"#, "ventes", "public"),
+            ("duckdb", r#"["memory","main"]"#, "memory", "main"),
+            ("sqlite", r#"["main"]"#, "", "main"),
+            ("mysql", "[]", "", ""),
+            ("mysql", long.as_str(), "", ""),
+            // Without a connection, the namespace means nothing.
+            ("", r#"["shop"]"#, "", ""),
+        ];
+        for (id, (engine, namespace, _, _)) in (1..).zip(cases) {
+            if !engine.is_empty() {
+                connection
+                    .execute(
+                        "INSERT INTO connections (id, user_id, name, engine) VALUES (?1, ?2, ?3, ?4)",
+                        params![id, user, format!("c{id}"), engine],
+                    )
+                    .unwrap();
+            }
+            connection
+                .execute(
+                    "INSERT INTO documents (id, user_id, name) VALUES (?1, ?2, 'e')",
+                    params![id, user],
+                )
+                .unwrap();
+            connection
+                .execute(
+                    "INSERT INTO editors (id, connection_id, namespace) VALUES (?1, ?2, ?3)",
+                    params![id, (!engine.is_empty()).then_some(id), namespace],
+                )
+                .unwrap();
+        }
+
+        prepare(&mut connection).unwrap();
+
+        for (id, (engine, namespace, database, schema)) in (1..).zip(cases) {
+            let names: (String, String) = connection
+                .query_row(
+                    "SELECT database_name, schema_name FROM editors WHERE id = ?1",
+                    params![id],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .unwrap();
+            assert_eq!(
+                names,
+                (database.to_string(), schema.to_string()),
+                "{engine} {namespace}"
+            );
+        }
+    }
+
+    #[test]
     fn migration_73_moves_the_library_to_the_documents() {
         let mut connection = at_version(72);
         let user = ensure_user(&connection, "owner@example.com").unwrap();
@@ -409,7 +469,7 @@ mod tests {
         // Every value of the saved editor, at its new place.
         let saved: String = connection
             .query_row(
-                "SELECT concat_ws('|', documents.user_id = ?1, position, connection_id, namespace,
+                "SELECT concat_ws('|', documents.user_id = ?1, position, connection_id, database_name,
                                   documents.name, sql, display, closed_at, documents.created_at,
                                   updated_at, description, document_folders.name, saved_at,
                                   document_badges.name, hue)
@@ -425,7 +485,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             saved,
-            r#"1|2|7|["shop"]|Top|SELECT 1|{}|closed|created|updated|Best clients|Reports|saved|monthly|teal"#
+            r#"1|2|7|shop|Top|SELECT 1|{}|closed|created|updated|Best clients|Reports|saved|monthly|teal"#
         );
         let count = |table: &str| -> i64 {
             connection

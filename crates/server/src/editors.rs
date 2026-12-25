@@ -39,7 +39,7 @@ use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
-use prisme_connectors::api::Namespace;
+use prisme_connectors::api::{Engine, Namespace};
 use prisme_connectors::columns::ColumnTypeInfo;
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::outcome::StatementOutcome;
@@ -53,6 +53,7 @@ use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
 use crate::connections::count;
+use crate::default_namespace::DefaultNamespace;
 use crate::editor_display::EditorDisplay;
 use crate::error_detail::{ErrorDetail, Field};
 use crate::grid_display::GridDisplay;
@@ -467,18 +468,20 @@ pub(crate) fn namespace_of(
     user_id: i64,
     id: i64,
 ) -> Result<Namespace, EditorsError> {
-    let saved: Option<String> = db
+    let saved = db
         .query_row(
-            "SELECT namespace FROM editors JOIN documents USING (id)
+            "SELECT database_name, schema_name FROM editors JOIN documents USING (id)
              WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
             params![id, user_id],
-            |row| row.get(0),
+            |row| {
+                Ok(DefaultNamespace {
+                    database_name: row.get(0)?,
+                    schema_name: row.get(1)?,
+                })
+            },
         )
         .optional()?;
-    // The column holds a JSON array of names, checked by the table.
-    Ok(saved
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default())
+    Ok(saved.unwrap_or_default().into_namespace())
 }
 
 /// Saves the current namespace of the query session of editor `id` (empty:
@@ -488,9 +491,18 @@ pub(crate) fn save_namespace(
     id: i64,
     namespace: &Namespace,
 ) -> Result<(), EditorsError> {
+    let connection_id = db
+        .query_row(
+            "SELECT connection_id FROM editors WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten();
+    let kept = default_namespace(db, connection_id, namespace)?;
     db.execute(
-        "UPDATE editors SET namespace = ?2 WHERE id = ?1",
-        params![id, json_of(namespace)],
+        "UPDATE editors SET database_name = ?2, schema_name = ?3 WHERE id = ?1",
+        params![id, kept.database_name, kept.schema_name],
     )?;
     Ok(())
 }
@@ -500,17 +512,33 @@ pub(crate) fn save_namespace(
 /// next session opens on the namespace of the connection.
 pub(crate) fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), EditorsError> {
     db.execute(
-        "UPDATE editors SET namespace = '[]'
-         WHERE id = ?1 AND EXISTS (SELECT 1 FROM json_each(namespace) WHERE value = ?2)",
+        "UPDATE editors SET database_name = '', schema_name = ''
+         WHERE id = ?1 AND ?2 IN (database_name, schema_name)",
         params![id, name],
     )?;
     Ok(())
 }
 
-/// Text of a namespace in the column `editors.namespace`: a JSON array of
-/// names.
-fn json_of(namespace: &Namespace) -> String {
-    serde_json::to_string(namespace).unwrap_or_else(|_| "[]".to_string())
+/// Database and schema of the path `namespace`, by the levels of the engine
+/// of connection `connection_id`. Without a connection, the path means
+/// nothing: both are empty.
+fn default_namespace(
+    db: &Connection,
+    connection_id: Option<i64>,
+    namespace: &Namespace,
+) -> Result<DefaultNamespace, EditorsError> {
+    let engine: Option<String> = db
+        .query_row(
+            "SELECT engine FROM connections WHERE id = ?1",
+            params![connection_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(engine
+        .as_deref()
+        .and_then(Engine::from_key)
+        .map(|engine| DefaultNamespace::of(namespace, engine))
+        .unwrap_or_default())
 }
 
 /// Creates an empty editor after the open editors and returns it. Its name is
@@ -522,10 +550,7 @@ pub(crate) fn create(
     new: &NewEditor,
 ) -> Result<Editor, EditorsError> {
     let name = default_name(db, user_id, new.connection_id)?;
-    let namespace = match new.connection_id {
-        Some(_) => json_of(&new.namespace),
-        None => json_of(&Namespace::default()),
-    };
+    let opening = default_namespace(db, new.connection_id, &new.namespace)?;
     let transaction = db.unchecked_transaction()?;
     transaction.execute(
         "INSERT INTO documents (user_id, name, position)
@@ -535,8 +560,14 @@ pub(crate) fn create(
     )?;
     let id = transaction.last_insert_rowid();
     transaction.execute(
-        "INSERT INTO editors (id, connection_id, namespace) VALUES (?1, ?2, ?3)",
-        params![id, new.connection_id, namespace],
+        "INSERT INTO editors (id, connection_id, database_name, schema_name)
+         VALUES (?1, ?2, ?3, ?4)",
+        params![
+            id,
+            new.connection_id,
+            opening.database_name,
+            opening.schema_name
+        ],
     )?;
     transaction.commit()?;
     Ok(Editor {
@@ -574,7 +605,8 @@ pub(crate) fn update(
     let transaction = db.unchecked_transaction()?;
     let updated = transaction.execute(
         "UPDATE editors SET sql = ?3, connection_id = ?4,
-         namespace = CASE WHEN connection_id IS ?4 THEN namespace ELSE '[]' END
+         database_name = CASE WHEN connection_id IS ?4 THEN database_name ELSE '' END,
+         schema_name = CASE WHEN connection_id IS ?4 THEN schema_name ELSE '' END
          WHERE id = ?1
            AND id IN (SELECT id FROM documents WHERE user_id = ?2 AND closed_at = '')",
         params![id, user_id, changed.sql, changed.connection_id],
@@ -1880,6 +1912,11 @@ mod tests {
         assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), none);
 
         // A path of several levels, forgotten by any of them.
+        db.execute(
+            "UPDATE connections SET engine = 'postgresql' WHERE id = ?1",
+            params![local],
+        )
+        .unwrap();
         save_namespace(&db, editor.id, &nested).unwrap();
         assert_eq!(namespace_of(&db, user_id, editor.id).unwrap(), nested);
         forget_namespace(&db, editor.id, "ventes").unwrap();

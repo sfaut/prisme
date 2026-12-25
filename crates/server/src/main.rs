@@ -19,6 +19,7 @@ mod config;
 mod connection_urls;
 mod connections;
 mod console;
+mod default_namespace;
 mod editor_display;
 mod editors;
 mod error_detail;
