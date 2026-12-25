@@ -45,7 +45,7 @@ Results (DuckDB):
     - stop by the user: it stays shown, marked as incomplete, until the next run.
 
     Measured on DuckDB 2.0.1, a process killed 60 times: `docs/ideas/INTERNAL-DATABASE.md`, section 5.
-13. **Name of a cell**: unique in its notebook, case ignored, and never ended by ` (partial)`; refused as it is typed, and by the server.
+13. **Name of a cell**: unique in its notebook, case ignored, and never ended by ` (partial)`; refused as it is typed, and by the server. By default `cellule_<id>`, for any kind of cell: a word of `[a-z_]` in the language of the interface (`cell_`, `celda_`, `zelle_`, `cella_`), then the `id` of the cell. The name is set at the creation: a change of language does not rename it, as the SQL of the other cells uses it.
 14. **Cleaning**, as the cascades of SQLite do not reach DuckDB:
     - with a deletion, SQLite first, so that a cut leaves at worst a useless file: `DELETE /api/notebooks/{id}` for the notebook and its file, `DELETE /api/notebooks/{id}/cells/{cell_id}` for a cell and its table, `DELETE /api/notebooks/{id}/cells/{cell_id}/result` for the result alone;
     - at the start of Prisme, the files named after this form whose notebook no longer exists. A file that cannot be deleted is logged, and tried again at the next start;
@@ -54,7 +54,7 @@ Results (DuckDB):
 Cells:
 
 15. **Queries of a SQL cell**: any number, of which one at most returns rows. A second one is refused before the run; the user splits the cell.
-16. **Text cells**: Markdown or HTML, one language per cell. Scripts never run, and the styles stay inside the cell. HTML written in Markdown is shown as text.
+16. **Text cells**: Markdown or HTML, one language per cell. Scripts never run. The styles stay inside the cell: its HTML is in a [shadow tree](https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_shadow_DOM), whose rules do not reach the page, in a block with `contain: layout` and its own scroll, which holds the elements in `position: fixed` as well. Measured on the mockup (2026-12-25) with a style that targets every element and covers the screen: nothing changes outside the cell. HTML written in Markdown is shown as text.
 17. **Three displays of a text cell**: code; code on the left and preview on the right, which follows the typing; rendering alone. Its three icons stay in the header of the cell, whatever the display; running the cell shows the rendering alone.
 18. **Deleting a cell**, of any kind, asks for a confirmation. So does renaming a cell that others read. Both name the cells that read it.
 19. **Drafts**: the mechanism of the editors, purge after the closing included.
@@ -72,10 +72,10 @@ Running and results:
 28. **Layout: a document in one column**, chosen among the three mockups (2026-12-25). It takes the whole width by default, and a percentage narrows it on very wide screens. Each cell is a framed block on a tinted background, so that its limits are clear; the active one has a coloured frame.
 29. **List of the cells in a side panel**, opened from the activity bar: name, state and links of each cell; a click goes to the cell. It is resized as the object navigator, with the same default and smallest widths.
 30. **An insertion line between the cells**, before the first and after the last: hovering or focusing it offers **SQL**, **Markdown** and **HTML**, and one click inserts the cell there, ready for typing. The same lines receive a cell that is moved. [Databricks](https://docs.databricks.com/notebooks/new-cell-ui-orientation.html) and [CoCalc](https://doc.cocalc.com/jupyter-enhancements.html) insert in the same place, by hovering between two cells.
-31. **Spine of a cell**: a strip on its left, over its whole height, by which it is moved. Its colour gives the state (running, failed, out of date, stopped), also written in the header.
+31. **Spine of a cell**: a strip on its left, over its whole height, by which it is moved. Its colour gives the state (running, failed, out of date, stopped), also written in the header, with the tints of the banners (`tones.ts`), no other. To be confirmed in use.
 32. **Progress of a run**: a bar under the header of the cell, above its SQL, and a bar in the tab of the notebook, as for the editors, for the whole run.
 33. **Gutters**: the line numbers of the SQL and the row numbers of the grid have the same font, size and width, from `--gutter-font-size` and `--gutter-digits` (4 digits at least), as in the editor. The largest result of the notebook widens them all together, so that they stay aligned from one cell to the next.
-34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A text cell without a title shows its language.
+34. **Titles changed in place**, by a double click or by a pencil shown on hover: that of the notebook, in its header and in its tab, and that of each cell. A name left empty gives back the default one.
 
 Without the Cargo feature `duckdb`, the notebook is not offered.
 
