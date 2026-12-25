@@ -63,9 +63,26 @@ The dollar has other uses, told apart as follows (proposal):
 |---|---|---|
 | Inside a name (`a$n`) | [PostgreSQL](https://www.postgresql.org/docs/current/sql-syntax-lexical.html), [MariaDB](https://mariadb.com/docs/server/reference/sql-structure/sql-language-structure/identifier-names), [ClickHouse](https://clickhouse.com/docs/sql-reference/syntax), DuckDB (measured) | no parameter right after a character of a name |
 | Quoted text (`$n$text$n$`) | PostgreSQL and ClickHouse (same pages), DuckDB (measured) | no parameter when a second dollar closes the tag |
-| Start of a name (`$n`) | to measure on MySQL and MariaDB | a parameter only when one of the notebook has this name |
+| Start of a name (`$n`) | MySQL, deprecated on 26.10.0 (warning 1681), and MariaDB (measured) | a parameter only when one of the notebook has this name |
 
 A `$name` in a string or a comment is text. On the engines that do not read `$name`, Prisme writes the parameter in their own form, as a value, never pasted into the text of the query (proposal).
+
+**What a parameter brings beside the variables of the engines.** For a value on a single MySQL or MariaDB session, `SET @pays = 'FR'` does the same. Measured on 2026-12-25 on MySQL 8.0.11 and 26.10.0, MariaDB 10.6.3 and 13.0.2 (the four alike), PostgreSQL 19.0, ClickHouse 26.12.4.14 and DuckDB 2.0.1:
+
+| Use | MySQL, MariaDB (`@v`) | PostgreSQL (`current_setting`) | ClickHouse (`{v:Type}`) | DuckDB (`getvariable`) | SQLite |
+|---|---|---|---|---|---|
+| Value | yes | yes, as text | yes | yes | no variable |
+| Name of a table | syntax error | no | yes, `Identifier` | `query_table()` | no |
+| Name of a column | no: gives the text of the variable, without an error | no | yes, `Identifier` | `COLUMNS()` | no |
+| `LIMIT` | syntax error | yes, with a cast | yes | yes | no |
+| List of `IN` | **wrong without an error**: `2 IN (@l)` is false for `'1,2'` | not measured | yes, `Array` | yes | no |
+
+Proposal: beside the values, a parameter has two types that the variables lack on most engines.
+
+- **Name** (table, column): written quoted in the dialect of the query, before its analysis, so that the switches of the writes and the dependencies see the real name.
+- **List**: written as the values of an `IN ($pays)`.
+
+A parameter also serves cells on several engines at once, and keeps **Exécuter tout** in parallel, where a `SET` in the text makes the queries run in sequence (`docs/roadmaps/V1.md`, section 2.6). A free fragment of SQL is not a type: nothing would tell a value from code.
 
 ## 4. Local engine
 
@@ -139,9 +156,9 @@ The cost of `VARIANT` against native types is not measured.
 | Failed run | a failed **Rafraîchir** keeps the result of its tab | the same for a new run (below) |
 | Saving | library, folders, badges | |
 
-**Parameters in an editor** (proposal): Prisme finds the `$name` of the text and shows a field for each, in a **Paramètres** bar above the SQL editor: name, type (text, number, date, boolean), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the editor. Without a `$name`, the bar is absent. A `$name` without a value stops the run, with a message that names it. The Parameter cell of a notebook uses the same fields, whose values serve every cell.
+**Parameters in an editor** (proposal): Prisme finds the `$name` of the text and shows a field for each, in a **Paramètres** bar above the SQL editor: name, type (text, number, date, boolean, list, name), value or NULL. Nothing is declared in the SQL, and no window opens at the run. The values are saved with the editor. Without a `$name`, the bar is absent. A `$name` without a value stops the run, with a message that names it. The Parameter cell of a notebook uses the same fields, whose values serve every cell.
 
-**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. Proposal: these tabs leave only once a query of the new run succeeds; until then, they stay beside the tab of the error.
+**Failed run in an editor**: a new run removes the unpinned tabs of the previous one as it starts (`crates/server/src/recorder.rs`, `web/src/api/querySession/reducer.ts`), so an error leaves nothing of the previous result. Keeping these tabs beside that of the error is set aside: a query has one tab. Proposal: the error is the result of the query, and takes the tab; the tab also keeps the last successful result, behind an action **Afficher le résultat précédent**, with its date and its query, which may differ from the one that failed. The next success replaces both. A cell of a notebook shows its error the same way.
 
 ## 9. Store of the results
 
@@ -153,4 +170,4 @@ The cost of `VARIANT` against native types is not measured.
 1. **Buttons of a cell**: one button **Exécuter** with a menu for the runs of the dependencies, or a button for each? To settle on a mock-up, together with the buttons that run the whole notebook **[decided]**.
 2. **Store in the page**: `docs/ideas/QUESTIONS.md` (section 2, "Single store of the results in the page") plans the whole result in columns in a Worker. With the rows in DuckDB on the server, does the page keep a store, or read windows of rows?
 3. **Parameters in an editor**: a bar of fields fed by the `$name` found in the text?
-4. **Failed run in an editor**: when do the tabs of the previous run leave?
+4. **Failed run in an editor**: one tab that shows the error and keeps the previous result?
