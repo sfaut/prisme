@@ -69,7 +69,7 @@ Stacked lines in %, in plain JavaScript, from rows already computed:
 <div id="sales" style="height: 320px"></div>
 
 <script type="module">
-  import { createChart, rowsProvider } from './abscisse.js'
+  import { createChart, directProvider } from './abscisse.js'
 
   const rows = [
     { month: '2026-01', country: 'France', amount: 4155 },
@@ -93,7 +93,7 @@ Stacked lines in %, in plain JavaScript, from rows already computed:
   createChart(document.getElementById('sales'), {
     spec,
     options,
-    provider: rowsProvider(rows),
+    provider: directProvider(rows),
   })
 </script>
 ```
@@ -116,13 +116,23 @@ One rule: the figures always come through a provider. Which one depends on the d
 
 | Data | Provider | Computes |
 |---|---|---|
-| Rows, one per point of the chart | `rowsProvider(rows)` | no |
-| Columns, one value per point of the chart | `columnsProvider(columns)` | no |
-| Raw data, in rows or in columns | `groupProvider(data)` | sum, average, count, lowest, highest, grouped by any column |
+| Values already computed, one per point of the chart | `directProvider(data)` | no |
+| Raw data | `aggregatingProvider(data)` | sum, average, count, lowest, highest, grouped by any column |
 | A server | an object with a `read` of one's own | the server |
 | A result of Prisme | `pivotProvider(result)`, in Prisme alone | the Pivoteur |
 
-The first three are delivered with the library from its first version, with their tests **[decided]**. The next five cases show each of them, then come those that need care.
+The first two are delivered with the library from its first version, with their tests **[decided]**. Their names tell what they do with the data: draw it directly, or aggregate it. `aggregateProvider` was set aside, as it can be read as data already aggregated.
+
+**Rows or columns**: both take the two forms, and tell them apart by the container, without a look at the values **[decided]**.
+
+| Data | Form |
+|---|---|
+| A list: `[{ month: '2026-01', amount: 7069 }]` | rows |
+| An object: `{ month: ['2026-01'], amount: [7069] }` | columns |
+
+A value of JavaScript is a list or is not (`Array.isArray`), so nothing is guessed, even with one row or one column. TypeScript makes the same distinction when the code is written. An empty list, or columns without values, give an empty chart, without an error.
+
+The first five cases show each source of data, then come those that need care.
 
 ### Case 1: rows
 
@@ -145,7 +155,7 @@ const spec = {
 
 createChart(element, {
   spec,
-  provider: rowsProvider(rows),
+  provider: directProvider(rows),
 })
 ```
 
@@ -164,7 +174,7 @@ const columns = {
 
 createChart(element, {
   spec,
-  provider: columnsProvider(columns),
+  provider: directProvider(columns),
 })
 ```
 
@@ -209,7 +219,7 @@ const spec = {
 
 createChart(element, {
   spec,
-  provider: groupProvider(sales),
+  provider: aggregatingProvider(sales),
 })
 ```
 
@@ -242,7 +252,7 @@ const spec = {
 
 `step` is an option of the dates alone: year, quarter, month, ISO week, day or hour **[decided]**. Without it, a date groups by its exact value. The groups are named in a neutral form (`2026-Q1`, `2026-W05`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
 
-`groupProvider` also takes columns:
+`aggregatingProvider` also takes columns:
 
 ```js
 const salesColumns = {
@@ -263,7 +273,7 @@ const salesColumns = {
 
 createChart(element, {
   spec,
-  provider: groupProvider(salesColumns),
+  provider: aggregatingProvider(salesColumns),
 })
 ```
 
@@ -340,7 +350,7 @@ createChart(element, {
 })
 ```
 
-`pivotProvider` computes nothing itself: it turns the query into a request to the engine of the Pivoteur (`crates/pivot`), then its answer into columns. Prisme uses no other provider: the engine adds decimals exactly, `groupProvider` as JavaScript does (0.1 + 0.2 gives 0.30000000000000004), and a chart must give the figures of the table beside it. A test gives the same data to both and compares them, within that difference.
+`pivotProvider` computes nothing itself: it turns the query into a request to the engine of the Pivoteur (`crates/pivot`), then its answer into columns. Prisme uses no other provider: the engine adds decimals exactly, `aggregatingProvider` as JavaScript does (0.1 + 0.2 gives 0.30000000000000004), and a chart must give the figures of the table beside it. A test gives the same data to both and compares them, within that difference.
 
 ### The table, in all cases
 
@@ -407,7 +417,7 @@ const options = { absent: 'dashed' }
 createChart(element, {
   spec,
   options,
-  provider: groupProvider(sales),
+  provider: aggregatingProvider(sales),
 })
 ```
 
@@ -450,7 +460,7 @@ const spec = {
 
 createChart(element, {
   spec,
-  provider: rowsProvider(orders),
+  provider: directProvider(orders),
 })
 ```
 
@@ -477,6 +487,9 @@ Never a wrong chart in silence **[decided]**: the message takes the place of the
 | A computation asked of a provider that has none | `"sum" asked, but this provider computes nothing: it draws the values as they are` |
 | Unknown column | `no column "amout": the rows have month, country, amount` |
 | Columns of different lengths | `columns of different lengths: month 4, amount 3` |
+| Rows without names of columns, `[['2026-01', 7069]]` | `row 0 is a list, without names of columns: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
+| One row alone, `{ month: '2026-01', amount: 7069 }` | `"month" holds a text, not a list of values: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
+| Neither a list nor an object | `the data is null: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
 | Two measures of one column, answered in rows | `two measures of "amount": rows cannot tell them apart, answer with columns` |
 
 ### Type: what to draw
@@ -753,11 +766,10 @@ export type Rows = Record<string, Value>[]
 export type Columns = Record<string, Value[]>
 
 /** Values already computed, drawn as they are. */
-export declare function rowsProvider(rows: Rows): DataProvider
-export declare function columnsProvider(columns: Columns): DataProvider
+export declare function directProvider(data: Rows | Columns): DataProvider
 
 /** Raw data, grouped and computed in the page. */
-export declare function groupProvider(data: Rows | Columns): DataProvider
+export declare function aggregatingProvider(data: Rows | Columns): DataProvider
 
 /** For a server that answers in rows. */
 export declare function tableFromRows(rows: Rows, query: DataQuery): ChartTable
@@ -853,4 +865,4 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 
 ## 6. Open questions
 
-1. Names of the providers. `rowsProvider` and `columnsProvider` tell the form of the data, `groupProvider` an action, and its name can read as data already grouped. Proposal: two names that tell what the provider does, `directProvider` (draws the values as they are) and `aggregatingProvider` (groups and computes them), each taking rows or columns.
+None: the plan of the work comes next.
