@@ -373,7 +373,7 @@ The current database of each editor (the last `USE`, or the database made curren
 
 ### Notebooks
 
-**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors, with a notebook icon. It is one column of cells: SQL, Markdown or HTML. The **+** between two cells, before the first and after the last offers the three kinds; the new cell goes there, ready for typing.
+**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors: the icon of a tab tells an editor from a notebook. It is one column of cells: SQL, Markdown or HTML. The **+** between two cells, before the first and after the last offers the three kinds; the new cell goes there, ready for typing.
 
 Its name, "Nouveau carnet" at first, is changed in its tab by a double click, or in its header by a double click or by the pencil shown on hover; an emptied name goes back to the first one. The characters that Windows forbids in the name of a file (`\ / : * ? " < > |`) are refused as they are typed. A notebook is saved in the [library](#library), closed and reopened as an editor; a draft closed while empty is deleted at once.
 

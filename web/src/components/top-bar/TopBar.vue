@@ -19,19 +19,7 @@
   navigator and the shortcuts open them too.
 -->
 <script setup lang="ts">
-import {
-  Code,
-  Library,
-  Monitor,
-  Moon,
-  Notebook,
-  Plus,
-  RefreshCw,
-  Server,
-  Settings,
-  Sun,
-  User,
-} from '@lucide/vue'
+import { Library, Monitor, Moon, Plus, RefreshCw, Server, Settings, Sun, User } from '@lucide/vue'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -55,6 +43,7 @@ import ConnectionManager from '@/components/connections/ConnectionManager.vue'
 import UpdatePill from '@/components/update/UpdatePill.vue'
 import UpdateRestart from '@/components/update/UpdateRestart.vue'
 import { notify } from '@/components/ui/toasts'
+import { DOCUMENT_ICONS } from '@/components/tab/documentIcons'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiChoiceSwitch from '@/components/ui/UiChoiceSwitch.vue'
 import UiSplitButton from '@/components/ui/UiSplitButton.vue'
@@ -190,7 +179,7 @@ const newItems = computed<MenuItem[]>(() => {
   return [
     {
       label: t('top-bar.bar.new_editor'),
-      icon: Code,
+      icon: DOCUMENT_ICONS.editor,
       onSelect: newEditor,
       ...(onConnections.length > 0 && { items: onConnections }),
     },
@@ -198,7 +187,7 @@ const newItems = computed<MenuItem[]>(() => {
       ? [
           {
             label: t('top-bar.bar.new_notebook'),
-            icon: Notebook,
+            icon: DOCUMENT_ICONS.notebook,
             onSelect: () => void notebooks.create(),
           },
         ]
