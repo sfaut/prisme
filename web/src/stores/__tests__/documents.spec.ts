@@ -111,6 +111,34 @@ describe('closing a document', () => {
   })
 })
 
+describe('notebooks among the documents', () => {
+  it('keep the order of the tabs, and save their name at once', async () => {
+    open = [editor(1), { kind: 'notebook', id: 5, name: 'Ventes', saved: false }, editor(2)]
+    const documents = useDocumentsStore()
+    await documents.load()
+    expect(documents.documents.map((entry) => entry.kind)).toEqual(['editor', 'notebook', 'editor'])
+    expect(useEditorsStore().editors.map((entry) => entry.id)).toEqual([1, 2])
+
+    documents.activate(5)
+    expect(useEditorsStore().active).toBeNull()
+    await documents.rename(5, 'Achats')
+    expect(calls()).toContain('PUT /api/notebooks/5')
+    await documents.close(5)
+    expect(calls()).toContain('DELETE /api/documents/5')
+    expect(calls().filter((call) => call.includes('/api/editors/5'))).toEqual([])
+    expect(documents.activeId).toBe(2)
+  })
+
+  it('take back their name when the server refuses the new one', async () => {
+    open = [{ kind: 'notebook', id: 5, name: 'Ventes', saved: false }]
+    const documents = useDocumentsStore()
+    await documents.load()
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{"error":"refused"}', { status: 500 }))
+    await documents.rename(5, 'Achats')
+    expect(documents.active?.name).toBe('Ventes')
+  })
+})
+
 describe('showing a document of the library', () => {
   it('activates an open one, and reopens a closed one after the others', async () => {
     const documents = useDocumentsStore()

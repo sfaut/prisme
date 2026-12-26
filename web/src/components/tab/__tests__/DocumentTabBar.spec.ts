@@ -46,6 +46,26 @@ function chord(key: string): KeyboardEvent {
 }
 
 describe('DocumentTabBar', () => {
+  it('marks a notebook with its icon, and names its cross after its kind', () => {
+    useDocumentsStore().documents.push({ kind: 'notebook', id: 3, name: 'Ventes', saved: true })
+    const { wrapper } = mountBar()
+    const tabs = wrapper.findAll('[role="tab"]')
+    expect(tabs.map((tab) => tab.find('svg.lucide-notebook').exists())).toEqual([
+      false,
+      false,
+      true,
+    ])
+    // Drafts in italics, a saved document upright.
+    expect(tabs.map((tab) => tab.find('span.truncate').classes('italic'))).toEqual([
+      true,
+      true,
+      false,
+    ])
+    expect(wrapper.findAll('[aria-label="Fermer l’éditeur"]')).toHaveLength(2)
+    expect(wrapper.findAll('[aria-label="Fermer le carnet"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   it('asks to close the active document with Ctrl-K then W', () => {
     const { wrapper, bar } = mountBar()
     expect(chord('w').defaultPrevented).toBe(true)

@@ -16,7 +16,7 @@
   - A click beside the rows hides the card.
 -->
 <script setup lang="ts">
-import { FileCode, Pencil, Trash2 } from '@lucide/vue'
+import { FileCode, Notebook, Pencil, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -59,6 +59,11 @@ const store = useLibraryStore()
 const { t } = useI18n()
 const connections = useConnectionsStore()
 const settings = useSettingsStore()
+
+/**
+ * Icon of each kind of document.
+ */
+const ICONS = { editor: FileCode, notebook: Notebook }
 
 /**
  * Connection of a document, `undefined` for none.
@@ -293,7 +298,11 @@ watch(
           role="option"
           aria-selected="true"
         >
-          <file-code class="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <component
+            :is="ICONS[saving.kind]"
+            class="size-5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
           <span class="text-lg font-semibold text-fg-strong italic">{{ saving.name }}</span>
         </li>
         <li
@@ -314,7 +323,11 @@ watch(
           @dragstart="startDrag($event, { kind: 'document', id: entry.id })"
           @dragend="endDrag"
         >
-          <file-code class="size-5 shrink-0 text-fg-secondary" aria-hidden="true" />
+          <component
+            :is="ICONS[entry.kind]"
+            class="size-5 shrink-0 text-fg-secondary"
+            aria-hidden="true"
+          />
           <div class="flex min-w-0 flex-1 flex-col gap-2">
             <!-- The name and its description, trimmed to their capitals: one block. -->
             <div class="flex flex-col">

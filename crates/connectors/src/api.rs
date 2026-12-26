@@ -85,6 +85,14 @@ impl Engine {
         }
     }
 
+    /// Is the engine in this build? DuckDB is behind a Cargo feature.
+    pub const fn is_built(self) -> bool {
+        match self {
+            Self::Duckdb => cfg!(feature = "duckdb"),
+            Self::Mysql | Self::Postgresql | Self::Clickhouse | Self::Sqlite => true,
+        }
+    }
+
     /// Family of the settings of its sources.
     pub fn family(self) -> Family {
         match self {

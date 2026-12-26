@@ -29,6 +29,15 @@ export async function fetchEngines(): Promise<EngineInfo[]> {
 }
 
 /**
+ * Tells whether an engine is in this build of Prisme.
+ *
+ * @param engine Engine.
+ */
+export async function isEngineBuilt(engine: Engine): Promise<boolean> {
+  return (await fetchEngines()).some((info) => info.engine === engine && info.built)
+}
+
+/**
  * Rules of the settings of a server engine (default port, connection URLs),
  * `null` for an engine of files.
  *

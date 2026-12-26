@@ -1,13 +1,5 @@
-tab_bar:
-  label: 'Editors'
 new_editor: 'New editor'
-close:
-  label: 'Close the editor'
-  saved: 'Kept in the library'
-  draft: 'Draft, can be reopened until it is purged'
 save:
-  label: 'Save the editor in the library'
-  title: 'Save in the library'
   refused: 'Save refused.'
 transaction:
   open:

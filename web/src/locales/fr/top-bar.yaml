@@ -74,8 +74,8 @@ preferences:
       label: 'Taille du texte'
       description: 'Un texte plus grand n’est pas enregistré. Un texte de plus de 64 Mo ne peut pas être exécuté. De 1 à 50 Mo.'
     purge:
-      label: 'Purge des éditeurs fermés'
-      description: 'Un éditeur fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours.'
+      label: 'Purge des brouillons fermés'
+      description: 'Un brouillon fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours.'
     concat:
       label: 'Longueur d’un GROUP_CONCAT'
       description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mo.'
@@ -167,11 +167,12 @@ bar:
   new: 'Nouveau'
   new_choose: 'Choisir quoi créer'
   new_editor: 'Éditeur'
+  new_notebook: 'Carnet'
   new_connection: 'Connexion'
   account: 'Compte'
   profile: 'Profil'
   connections: 'Connexions'
-  library: 'Bibliothèque des éditeurs'
+  library: 'Bibliothèque'
   preferences: 'Préférences'
 new_editor:
   failed: 'Connexion impossible'

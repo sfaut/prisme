@@ -6,6 +6,7 @@
     result tab, from its first run on; before it, a grey, still dot
     (`idle`), so that the first run does not widen the tab. The dot stays
     while a new batch starts, until its queries are announced.
+  - Icon of a notebook, before its label.
   - Label: the name given by the user, otherwise the default one of its
     kind, for an editor the name of its connection; a double click renames
     it (`DocumentTabLabel`). A draft, never saved in the library, is in
@@ -21,7 +22,7 @@
   To place in the Reka UI `TabsRoot` that holds the documents (`App.vue`).
 -->
 <script setup lang="ts">
-import { Save } from '@lucide/vue'
+import { Notebook, Save } from '@lucide/vue'
 import { TabsList } from 'reka-ui'
 import { onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -37,6 +38,7 @@ import {
   chordLabel,
   followChords,
 } from '@/components/panel/panelChord'
+import { nameRefusal } from '@/components/notebook/notebookName'
 import DocumentTab from './DocumentTab.vue'
 import DocumentTabLabel from './DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from './tabDrag'
@@ -57,13 +59,26 @@ const library = useLibraryStore()
 const { t } = useI18n()
 
 /**
- * Default label of an editor: the name of its connection, or "Nouvel éditeur".
+ * Default label of a document: for an editor the name of its connection, or
+ * "Nouvel éditeur", and "Nouveau carnet" for a notebook.
  *
- * @param connectionId Connection of the editor, `null` if none.
+ * @param entry Document.
  */
-function defaultLabel(connectionId: number | null): string {
-  const connection = connections.connections.find((item) => item.id === connectionId)
+function defaultLabel(entry: DocumentEntry): string {
+  if (entry.kind === 'notebook') {
+    return t('notebook.new_notebook')
+  }
+  const connection = connections.connections.find((item) => item.id === entry.connectionId)
   return connection?.name ?? t('editor.new_editor')
+}
+
+/**
+ * Text of the cross of a tab, after the kind of its document.
+ *
+ * @param entry Document.
+ */
+function closeLabel(entry: DocumentEntry): string {
+  return entry.kind === 'notebook' ? t('tab.close.notebook') : t('tab.close.editor')
 }
 
 /**
@@ -74,14 +89,14 @@ const tabDrag = useTabDrag((from, to) => {
 })
 
 /**
- * Renames a document. Without a name, it takes the default label, that of its
- * connection: the server does the same, and no document has an empty name.
+ * Renames a document. Without a name, it takes the default label: no document
+ * has an empty name.
  *
  * @param entry Targeted document.
  * @param name New name, `null` for the default label.
  */
 function rename(entry: DocumentEntry, name: string | null): void {
-  void documents.rename(entry.id, name ?? defaultLabel(entry.connectionId))
+  void documents.rename(entry.id, name ?? defaultLabel(entry))
 }
 
 /**
@@ -123,7 +138,7 @@ onUnmounted(followChords(runChord))
 
 <template>
   <div class="flex items-center gap-3 border-b border-line px-4 py-2">
-    <tabs-list class="tab-list" :aria-label="$t('editor.tab_bar.label')">
+    <tabs-list class="tab-list" :aria-label="$t('tab.documents')">
       <document-tab
         v-for="(entry, index) in documents.documents"
         :key="entry.id"
@@ -133,18 +148,20 @@ onUnmounted(followChords(runChord))
         :drag="tabDrag"
         :progress="documents.progress[entry.id]?.progress ?? 'idle'"
         :fraction="documents.progress[entry.id]?.fraction"
-        :close-label="$t('editor.close.label')"
+        :close-label="closeLabel(entry)"
         :close-tooltip="{
-          title: $t('editor.close.label'),
-          description: entry.saved ? $t('editor.close.saved') : $t('editor.close.draft'),
+          title: closeLabel(entry),
+          description: entry.saved ? $t('tab.close.saved') : $t('tab.close.draft'),
           shortcut: chordLabel(CLOSE_KEY),
         }"
         @close="emit('close', entry.id)"
       >
+        <notebook v-if="entry.kind === 'notebook'" class="size-4 shrink-0" aria-hidden="true" />
         <document-tab-label
           :class="{ italic: !entry.saved }"
           :name="entry.name === '' ? null : entry.name"
-          :default-label="defaultLabel(entry.connectionId)"
+          :default-label="defaultLabel(entry)"
+          :refusal="entry.kind === 'notebook' ? nameRefusal : undefined"
           @rename="(name) => rename(entry, name)"
         />
       </document-tab>
@@ -154,8 +171,8 @@ onUnmounted(followChords(runChord))
         :icon="Save"
         variant="ghost"
         small
-        :aria-label="$t('editor.save.label')"
-        v-tooltip="{ title: $t('editor.save.title'), description: chordLabel(SAVE_KEY) }"
+        :aria-label="$t('tab.save')"
+        v-tooltip="{ title: $t('tab.save'), description: chordLabel(SAVE_KEY) }"
         @click="saveActive"
       />
     </div>

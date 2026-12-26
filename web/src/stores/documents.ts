@@ -1,7 +1,7 @@
 /**
  * Open documents (tabs at the top of the screen), whatever their kind, and
  * the active one. What a kind has of its own is in its store: the SQL editors
- * in `editors.ts`.
+ * in `editors.ts`, the notebooks in `notebooks.ts`.
  *
  * Everything is saved on the server side: the name and the order as soon as
  * they change, the content by the store of its kind. When the page opens, the
@@ -17,12 +17,13 @@ import { closeDocument, listDocuments, reopenDocument, reorderDocuments } from '
 import type { OpenDocument } from '@/api/generated/OpenDocument'
 import type { BatchProgress } from '@/api/querySession/selectors'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
+import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
 /**
  * Document open in the interface.
  */
-export type DocumentEntry = EditorEntry
+export type DocumentEntry = EditorEntry | NotebookEntry
 
 export const useDocumentsStore = defineStore('documents', () => {
   /**
@@ -61,7 +62,9 @@ export const useDocumentsStore = defineStore('documents', () => {
    * @param received Document received from the server.
    */
   function entryOf(received: OpenDocument): DocumentEntry {
-    return useEditorsStore().received(received)
+    return received.kind === 'editor'
+      ? useEditorsStore().received(received)
+      : useNotebooksStore().received(received)
   }
 
   /**
@@ -99,12 +102,15 @@ export const useDocumentsStore = defineStore('documents', () => {
   }
 
   /**
-   * Saves a document, immediately.
+   * Saves at once the changes of a document that still wait: those of an
+   * editor. A notebook saves each change as it is made.
    *
    * @param id Id of the document.
    */
   async function save(id: number): Promise<void> {
-    await useEditorsStore().save(id)
+    if (find(id)?.kind === 'editor') {
+      await useEditorsStore().save(id)
+    }
   }
 
   /**
@@ -115,9 +121,11 @@ export const useDocumentsStore = defineStore('documents', () => {
    */
   async function rename(id: number, name: string): Promise<void> {
     const entry = find(id)
-    if (entry) {
+    if (entry?.kind === 'editor') {
       entry.name = name
       await save(id)
+    } else if (entry) {
+      await useNotebooksStore().rename(id, name)
     }
   }
 
@@ -130,10 +138,15 @@ export const useDocumentsStore = defineStore('documents', () => {
    * @param id Id of the document.
    */
   async function close(id: number): Promise<void> {
-    await useEditorsStore().flush(id)
+    const isEditor = find(id)?.kind === 'editor'
+    if (isEditor) {
+      await useEditorsStore().flush(id)
+    }
     await closeDocument(id)
     delete progress.value[id]
-    useEditorsStore().forget(id)
+    if (isEditor) {
+      useEditorsStore().forget(id)
+    }
     const index = documents.value.findIndex((entry) => entry.id === id)
     documents.value = documents.value.filter((entry) => entry.id !== id)
     if (documents.value.length === 0) {

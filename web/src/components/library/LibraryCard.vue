@@ -1,7 +1,7 @@
 <!--
   Card of the document selected in the library, on the right, changed in
-  place: its name, description and badges, then its place, its connection
-  and its last change.
+  place: its name, description and badges, then its place, the connection of
+  an editor, and its last change.
 
   - Saved document: each change is saved as soon as it is made (the name and
     the description when their field is left). Buttons: open it, take it
@@ -10,6 +10,9 @@
     saves it in the folder shown, named under Emplacement (a long path in
     the button would widen the card); Annuler gives up.
   - Other draft: open it, or start saving it.
+
+  The name of a notebook refuses the characters forbidden in that of its file,
+  as they are typed; an empty one gives back the default name.
 
   The badges are typed in their field (`LibraryBadgeInput`), which offers
   those other documents carry.
@@ -25,6 +28,7 @@ import { attempt, cardOf, useLibraryStore } from '@/stores/library'
 import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadge.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiInput from '@/components/ui/UiInput.vue'
+import { nameRefusal } from '@/components/notebook/notebookName'
 import { TEXT_AREA } from '@/components/ui/inputField'
 
 import LibraryBadgeInput from './LibraryBadgeInput.vue'
@@ -53,6 +57,22 @@ const connections = useConnectionsStore()
  * Name typed.
  */
 const name = ref('')
+
+/**
+ * Why the name typed is refused, `null` when it is accepted: that of a
+ * notebook alone has forbidden characters.
+ */
+const refused = computed(() => (props.entry.kind === 'notebook' ? nameRefusal(name.value) : null))
+
+/**
+ * Name to save: an empty one gives back the default name, that of an editor
+ * being given by the server, after its connection.
+ */
+const namedAs = computed(() =>
+  props.entry.kind === 'notebook' && name.value.trim() === ''
+    ? t('notebook.new_notebook')
+    : name.value,
+)
 
 /**
  * Description typed.
@@ -132,12 +152,12 @@ const offered = computed(() => {
  * Saves the card of a saved document, if it changed.
  */
 function commit(): void {
-  if (!props.entry.saved || saving.value || store.library === null) {
+  if (!props.entry.saved || saving.value || refused.value !== null || store.library === null) {
     return
   }
   const card = {
     ...cardOf(props.entry, store.library),
-    name: name.value,
+    name: namedAs.value,
     description: description.value,
     badges: badges.value,
   }
@@ -153,7 +173,7 @@ function commit(): void {
 function save(): void {
   void attempt(() =>
     store.saveCard(props.entry.id, {
-      name: name.value,
+      name: namedAs.value,
       description: description.value,
       folder_id: target.value,
       badges: badges.value,
@@ -180,7 +200,14 @@ function cancel(): void {
     </h3>
     <label class="flex flex-col gap-1">
       <span class="font-medium text-fg-strong">{{ $t('library.card.name') }}</span>
-      <ui-input v-model="name" maxlength="100" @blur="commit" @keydown.enter="commit" />
+      <ui-input
+        v-model="name"
+        maxlength="100"
+        :aria-invalid="refused !== null"
+        @blur="commit"
+        @keydown.enter="commit"
+      />
+      <span v-if="refused !== null" role="status" class="text-sm text-error">{{ refused }}</span>
     </label>
     <label class="flex flex-col gap-1">
       <span class="font-medium text-fg-strong">{{ $t('library.card.description') }}</span>
@@ -193,24 +220,32 @@ function cancel(): void {
     <dl class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1 text-sm">
       <dt class="text-fg-secondary">{{ $t('library.card.place') }}</dt>
       <dd class="text-fg-strong">{{ place }}</dd>
-      <dt class="text-fg-secondary">{{ $t('library.card.connection') }}</dt>
-      <dd class="flex flex-wrap items-center gap-2 text-fg-strong">
-        <template v-if="connection">
-          <connection-flavor-badge
-            v-if="connection.probe"
-            :flavor="connection.probe.flavor"
-            :version="connection.probe.version"
-          />
-          {{ connection.name }}
-        </template>
-        <template v-else>{{ $t('library.card.none') }}</template>
-      </dd>
+      <template v-if="entry.kind === 'editor'">
+        <dt class="text-fg-secondary">{{ $t('library.card.connection') }}</dt>
+        <dd class="flex flex-wrap items-center gap-2 text-fg-strong">
+          <template v-if="connection">
+            <connection-flavor-badge
+              v-if="connection.probe"
+              :flavor="connection.probe.flavor"
+              :version="connection.probe.version"
+            />
+            {{ connection.name }}
+          </template>
+          <template v-else>{{ $t('library.card.none') }}</template>
+        </dd>
+      </template>
       <dt class="text-fg-secondary">{{ $t('library.card.modified') }}</dt>
       <dd class="text-fg-strong">{{ formatWhen(entry.updated_at, Date.now()) }}</dd>
     </dl>
     <div class="flex flex-wrap gap-2">
       <template v-if="saving">
-        <ui-button variant="solid" tone="primary" :label="$t('library.card.save')" @click="save" />
+        <ui-button
+          variant="solid"
+          tone="primary"
+          :label="$t('library.card.save')"
+          :disabled="refused !== null"
+          @click="save"
+        />
         <ui-button variant="ghost" :label="$t('library.card.cancel')" @click="cancel" />
       </template>
       <template v-else>

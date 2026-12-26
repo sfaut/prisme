@@ -74,8 +74,8 @@ preferences:
       label: 'Size of the text'
       description: 'A larger text is not saved. A text of more than 64 MB cannot be run. From 1 to 50 MB.'
     purge:
-      label: 'Purge of closed editors'
-      description: 'A closed editor can be reopened for this time, then it is deleted with its results. From 1 to 3,650 days.'
+      label: 'Purge of closed drafts'
+      description: 'A closed draft can be reopened for this time, then it is deleted with its results. From 1 to 3,650 days.'
     concat:
       label: 'Length of a GROUP_CONCAT'
       description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'
@@ -167,11 +167,12 @@ bar:
   new: 'New'
   new_choose: 'Choose what to create'
   new_editor: 'Editor'
+  new_notebook: 'Notebook'
   new_connection: 'Connection'
   account: 'Account'
   profile: 'Profile'
   connections: 'Connections'
-  library: 'Editor library'
+  library: 'Library'
   preferences: 'Preferences'
 new_editor:
   failed: 'Connection impossible'

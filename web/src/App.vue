@@ -56,6 +56,7 @@ import { useConsoleStore } from './stores/console'
 import { useDocumentsStore } from './stores/documents'
 import { useEditorDisplaysStore } from './stores/editorDisplays'
 import { type EditorEntry, useEditorsStore } from './stores/editors'
+import { useNotebooksStore } from './stores/notebooks'
 import { showEditor } from './components/ui/toasts'
 
 import TopBar from '@/components/top-bar/TopBar.vue'
@@ -64,6 +65,7 @@ import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import DocumentTabBar from '@/components/tab/DocumentTabBar.vue'
 import LibraryDialog from '@/components/library/LibraryDialog.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
+import NotebookView from '@/components/notebook/NotebookView.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
 import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
@@ -81,6 +83,7 @@ const { t } = useI18n()
 const connections = useConnectionsStore()
 const documents = useDocumentsStore()
 const editors = useEditorsStore()
+const notebooks = useNotebooksStore()
 const displays = useEditorDisplaysStore()
 
 /**
@@ -97,7 +100,7 @@ const consoleStore = useConsoleStore()
 // its console is open, the only one mounted.
 watch(
   () => {
-    const id = documents.activeId
+    const id = editors.active?.id ?? null
     return id !== null && panelsOf(id).console.open ? id : null
   },
   (id) => consoleStore.follow(id),
@@ -106,7 +109,7 @@ watch(
 onUnmounted(() => consoleStore.follow(null))
 
 // The notifications go to the debug log of the editor on screen.
-watch(() => documents.activeId, showEditor, { immediate: true })
+watch(() => editors.active?.id ?? null, showEditor, { immediate: true })
 
 /**
  * Error loading or saving the documents, `null` if none.
@@ -724,6 +727,14 @@ function selectSource(editorId: number, connectionId: number): void {
             </section>
           </split-panel>
         </split-group>
+      </tabs-content>
+      <tabs-content
+        v-for="notebook in notebooks.notebooks"
+        :key="notebook.id"
+        :value="notebook.id"
+        class="flex min-h-0 min-w-0 flex-1"
+      >
+        <notebook-view :notebook="notebook" />
       </tabs-content>
     </tabs-root>
   </div>

@@ -1,0 +1,4 @@
+new_notebook: 'Neues Notizbuch'
+name: 'Name des Notizbuchs'
+rename: 'Notizbuch umbenennen'
+rename_failed: 'Das Notizbuch „{name}“ konnte nicht umbenannt werden.'

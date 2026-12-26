@@ -8,7 +8,7 @@
 //! the library until its user takes it out, which makes it a closed draft
 //! again, purged after the same retention. That retention is the only trash.
 //!
-//! Folders form a tree without depth limit; their root, "Mes éditeurs", is
+//! Folders form a tree without depth limit; their root, "Mes documents", is
 //! no row (`parent_id` and `folder_id` NULL). Only an empty folder is
 //! deleted, so that nothing is lost by mistake. Badges are created as cards
 //! name them, and deleted once no document carries them; each one takes a hue
@@ -44,6 +44,7 @@ use crate::documents::{
 };
 use crate::editors::default_name;
 use crate::error_detail::{ErrorDetail, Field};
+use crate::notebooks::notebook_name;
 
 /// Maximum length of the name of a folder, in characters.
 const FOLDER_NAME_MAX_LENGTH: usize = 100;
@@ -144,7 +145,7 @@ impl BadgeHue {
 pub(crate) struct LibraryFolder {
     /// Id of the folder.
     pub id: i64,
-    /// Folder holding it, absent at the root ("Mes éditeurs").
+    /// Folder holding it, absent at the root ("Mes documents").
     pub parent_id: Option<i64>,
     /// Name of the folder.
     pub name: String,
@@ -162,10 +163,23 @@ pub(crate) struct LibraryBadge {
     pub hue: BadgeHue,
 }
 
+/// Kind of a document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum DocumentKind {
+    /// SQL editor.
+    Editor,
+    /// Notebook.
+    Notebook,
+}
+
 /// Document in the library: saved, or a draft not purged yet.
 #[derive(Debug, Serialize, TS)]
 #[ts(export)]
 pub(crate) struct LibraryDocument {
+    /// Kind of the document.
+    pub kind: DocumentKind,
     /// Id of the document.
     pub id: i64,
     /// Name of the document.
@@ -303,9 +317,10 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
                     CASE WHEN documents.closed_at != '' AND documents.saved_at = ''
                          THEN strftime('%Y-%m-%dT%H:%M:%fZ', documents.closed_at,
                                        '+' || users.closed_editors_retention_days || ' days')
-                         ELSE '' END
-             FROM editors
-             JOIN documents ON documents.id = editors.id
+                         ELSE '' END,
+                    editors.id IS NOT NULL
+             FROM documents
+             LEFT JOIN editors ON editors.id = documents.id
              JOIN users ON users.id = documents.user_id
              WHERE documents.user_id = ?1
              ORDER BY documents.updated_at DESC, documents.id DESC",
@@ -313,6 +328,11 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Library, LibraryErro
         .query_map(params![user_id], |row| {
             let id = row.get(0)?;
             Ok(LibraryDocument {
+                kind: if row.get(9)? {
+                    DocumentKind::Editor
+                } else {
+                    DocumentKind::Notebook
+                },
                 id,
                 name: row.get(1)?,
                 description: row.get(2)?,
@@ -395,6 +415,21 @@ fn badge_id(db: &Connection, user_id: i64, name: &str) -> Result<i64, LibraryErr
     Ok(db.last_insert_rowid())
 }
 
+/// Name of an editor, cleaned and checked: that of its connection when blank.
+fn editor_name(
+    db: &Connection,
+    user_id: i64,
+    connection_id: Option<i64>,
+    name: &str,
+) -> Result<String, LibraryError> {
+    let name = normalize_name(name);
+    if name.is_empty() {
+        return Ok(default_name(db, user_id, connection_id)?);
+    }
+    check_name(&name)?;
+    Ok(name)
+}
+
 /// Saves the card of document `id`, open or closed: its name, description,
 /// badges and folder. A draft becomes a saved document, kept in the library.
 /// Returns `false` if the document does not exist or belongs to another user.
@@ -404,22 +439,23 @@ pub(crate) fn save_card(
     id: i64,
     card: &DocumentCard,
 ) -> Result<bool, LibraryError> {
-    let connection_id: Option<Option<i64>> = db
+    let found: Option<(bool, Option<i64>)> = db
         .query_row(
-            "SELECT connection_id FROM editors JOIN documents USING (id)
-             WHERE id = ?1 AND user_id = ?2",
+            "SELECT editors.id IS NOT NULL, editors.connection_id
+             FROM documents LEFT JOIN editors USING (id)
+             WHERE documents.id = ?1 AND documents.user_id = ?2",
             params![id, user_id],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some(connection_id) = connection_id else {
+    let Some((is_editor, connection_id)) = found else {
         return Ok(false);
     };
-    let mut name = normalize_name(&card.name);
-    if name.is_empty() {
-        name = default_name(db, user_id, connection_id)?;
-    }
-    check_name(&name)?;
+    let name = if is_editor {
+        editor_name(db, user_id, connection_id, &card.name)?
+    } else {
+        notebook_name(&card.name)?
+    };
     let description = card.description.trim();
     let length = description.chars().count();
     if length > DESCRIPTION_MAX_LENGTH {
@@ -699,6 +735,7 @@ mod tests {
     use super::*;
     use crate::documents::{close, reopen};
     use crate::editors::{EditorUpdate, NewEditor, create, list_open, update};
+    use crate::notebooks::{self, NotebookInput};
     use crate::store;
 
     /// Test database with one user.
@@ -784,6 +821,30 @@ mod tests {
         assert!(!library.documents[0].open);
         assert!(reopen(&db, user_id, saved).unwrap());
         assert!(load(&db, user_id).unwrap().documents[0].open);
+    }
+
+    #[test]
+    fn a_notebook_is_saved_under_a_name_its_file_can_take() {
+        let (db, user_id) = setup();
+        let input = NotebookInput {
+            name: "Ventes".to_string(),
+        };
+        let id = notebooks::create(&db, user_id, &input).unwrap().id;
+        for refused in ["", "Ventes: 2026"] {
+            assert!(matches!(
+                save_card(&db, user_id, id, &card(refused, None, &[])),
+                Err(LibraryError::Documents(DocumentsError::Invalid(_)))
+            ));
+        }
+        assert!(save_card(&db, user_id, id, &card("Ventes 2026", None, &["Rapport"])).unwrap());
+        assert!(close(&db, user_id, id).unwrap());
+
+        let saved = load(&db, user_id).unwrap().documents.remove(0);
+        assert_eq!(saved.kind, DocumentKind::Notebook);
+        assert_eq!((saved.name.as_str(), saved.open), ("Ventes 2026", false));
+        assert_eq!(saved.badges.len(), 1);
+        assert!(reopen(&db, user_id, id).unwrap());
+        assert_eq!(notebooks::list_open(&db, user_id).unwrap().len(), 1);
     }
 
     #[test]

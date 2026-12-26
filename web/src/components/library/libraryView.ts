@@ -14,7 +14,7 @@ import type { LibraryFolder } from '@/api/generated/LibraryFolder'
 
 /**
  * Place shown by the library: every saved document, the drafts, a folder
- * (`null` for the root, "Mes éditeurs"), or the documents of a badge.
+ * (`null` for the root, "Mes documents"), or the documents of a badge.
  */
 export type LibraryPlace =
   | { kind: 'all' }
@@ -48,7 +48,7 @@ export function folderPath(folders: LibraryFolder[], id: number | null): Library
 }
 
 /**
- * Text of the place of a folder: "Mes éditeurs", or its path from the root
+ * Text of the place of a folder: "Mes documents", or its path from the root
  * without it ("Ventes › Analyses").
  *
  * @param folders Folders of the library.

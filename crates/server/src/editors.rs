@@ -585,20 +585,20 @@ pub(crate) fn update_display(
 /// Is this text blank: made only of the characters of `\s` in a JavaScript
 /// regular expression? They are Unicode's white space (`char::is_whitespace`)
 /// without the next line (U+0085), plus the byte order mark (U+FEFF).
-fn is_blank(text: &str) -> bool {
+pub(crate) fn is_blank(text: &str) -> bool {
     text.chars()
         .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
-/// Does the editor `id` hold nothing worth reopening: a blank text
-/// (`is_blank`)?
-pub(crate) fn is_empty(db: &Connection, id: i64) -> Result<bool, DocumentsError> {
-    let sql: String = db.query_row(
-        "SELECT sql FROM editors WHERE id = ?1",
-        params![id],
-        |row| row.get(0),
-    )?;
-    Ok(is_blank(&sql))
+/// Text of the editor `id`, `None` if no editor has this id.
+pub(crate) fn text_of(db: &Connection, id: i64) -> Result<Option<String>, DocumentsError> {
+    Ok(db
+        .query_row(
+            "SELECT sql FROM editors WHERE id = ?1",
+            params![id],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 /// Renames or pins the result tab `id`, if it belongs to an editor of the

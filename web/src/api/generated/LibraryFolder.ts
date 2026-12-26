@@ -9,7 +9,7 @@ export type LibraryFolder = {
    */
   id: number;
   /**
-   * Folder holding it, absent at the root ("Mes éditeurs").
+   * Folder holding it, absent at the root ("Mes documents").
    */
   parent_id: number | null;
   /**

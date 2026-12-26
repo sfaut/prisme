@@ -23,6 +23,7 @@ erDiagram
     document_folders |o--o{ documents : folder_id
     documents ||--o{ document_badge_links : document_id
     documents ||--o| editors : id
+    documents ||--o| notebooks : id
     editors ||--o{ result_tabs : editor_id
     engines ||--o{ connections : engine
     engines ||--o{ flavors : engine
@@ -43,7 +44,7 @@ erDiagram
 
 ### Documents
 
-The editors and, from the step 4 of `docs/roadmaps/NOTEBOOK.md`, the notebooks. A row of `documents` and the row of its kind have the same `id`.
+The editors and the notebooks. A row of `documents` and the row of its kind have the same `id`.
 
 #### `documents`
 
@@ -106,6 +107,14 @@ What an SQL editor has of its own.
 | `schema_name` | `TEXT` |  | empty | Last current schema of the session; empty when there is none, or when the engine lacks the level. |
 | `sql` | `TEXT` |  | empty | Text of the editor. |
 | `display` | `TEXT` |  | empty | Display, in JSON (`EditorDisplay`); empty as long as none is saved. |
+
+#### `notebooks`
+
+What a notebook has of its own.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | primary; `documents`, `CASCADE` |  | Document of the notebook. |
 
 #### `result_tabs`
 

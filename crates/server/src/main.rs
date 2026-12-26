@@ -30,6 +30,7 @@ mod library;
 mod master_key;
 mod navigator;
 mod new_files;
+mod notebooks;
 mod profile;
 mod progress;
 mod query_session;

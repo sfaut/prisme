@@ -1,0 +1,4 @@
+new_notebook: 'New notebook'
+name: 'Name of the notebook'
+rename: 'Rename the notebook'
+rename_failed: 'The notebook “{name}” could not be renamed.'

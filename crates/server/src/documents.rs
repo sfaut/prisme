@@ -2,7 +2,7 @@
 //! (`docs/roadmaps/NOTEBOOK.md`, decision 1). Each one has a tab at the top
 //! of the screen, in one order for all, a name, and a place in the library
 //! (`library.rs`). What a kind has of its own is in its module: the SQL
-//! editors (`editors.rs`).
+//! editors (`editors.rs`) and the notebooks (`notebooks.rs`).
 //!
 //! Closing a document marks it as closed (`closed_at`), with everything it
 //! holds. A draft, never saved in the library, stays reopenable for the days
@@ -35,6 +35,7 @@ use crate::auth::CurrentUser;
 use crate::connections::count;
 use crate::editors::{self, Editor};
 use crate::error_detail::{ErrorDetail, Field};
+use crate::notebooks::{self, Notebook};
 
 /// Maximum length of the name of a document or a result tab, in characters.
 const NAME_MAX_LENGTH: usize = 100;
@@ -64,7 +65,9 @@ pub(crate) enum DocumentsError {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub(crate) enum OpenDocument {
     /// SQL editor.
-    Editor(Editor),
+    Editor(Box<Editor>),
+    /// Notebook.
+    Notebook(Notebook),
 }
 
 /// New order of a list: ids in display order.
@@ -75,13 +78,23 @@ pub(crate) struct Order {
     pub ids: Vec<i64>,
 }
 
-/// Checks the length of a name.
+/// Checks the length of a name, blank for the default one.
 pub(crate) fn check_name(name: &str) -> Result<(), DocumentsError> {
+    check_name_length(name, 0)
+}
+
+/// Checks the length of a name that has no default one.
+pub(crate) fn check_filled_name(name: &str) -> Result<(), DocumentsError> {
+    check_name_length(name, 1)
+}
+
+/// Checks that a name has from `min` to `NAME_MAX_LENGTH` characters.
+fn check_name_length(name: &str, min: usize) -> Result<(), DocumentsError> {
     let length = name.chars().count();
-    if length > NAME_MAX_LENGTH {
+    if !(min..=NAME_MAX_LENGTH).contains(&length) {
         return Err(DocumentsError::Invalid(ErrorDetail::FieldLength {
             field: Field::Name,
-            min: 0,
+            min: count(min),
             max: count(NAME_MAX_LENGTH),
             length: count(length),
         }));
@@ -137,8 +150,13 @@ pub(crate) fn list_open(
     purge(db)?;
     let mut documents: HashMap<i64, OpenDocument> = editors::list_open(db, user_id)?
         .into_iter()
-        .map(|editor| (editor.id, OpenDocument::Editor(editor)))
+        .map(|editor| (editor.id, OpenDocument::Editor(Box::new(editor))))
         .collect();
+    documents.extend(
+        notebooks::list_open(db, user_id)?
+            .into_iter()
+            .map(|notebook| (notebook.id, OpenDocument::Notebook(notebook))),
+    );
     let order = db
         .prepare(
             "SELECT id FROM documents WHERE user_id = ?1 AND closed_at = '' ORDER BY position, id",
@@ -159,6 +177,13 @@ pub(crate) fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<()
     Ok(())
 }
 
+/// Does the document `id` hold nothing worth reopening: an editor with a
+/// blank text, or a notebook, which has no cell yet?
+fn is_empty(db: &Connection, id: i64) -> Result<bool, DocumentsError> {
+    let sql = editors::text_of(db, id)?;
+    Ok(sql.is_none_or(|sql| editors::is_blank(&sql)))
+}
+
 /// Closes document `id`: a saved one stays in the library, a draft stays
 /// reopenable until its purge. A draft that holds nothing worth reopening is
 /// deleted at once, with its row of its kind. Returns `false` if it does not
@@ -175,7 +200,7 @@ pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, Docu
     let Some(saved) = saved else {
         return Ok(false);
     };
-    if !saved && editors::is_empty(db, id)? {
+    if !saved && is_empty(db, id)? {
         db.execute("DELETE FROM documents WHERE id = ?1", params![id])?;
     } else {
         db.execute(

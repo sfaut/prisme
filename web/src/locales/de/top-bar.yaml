@@ -74,8 +74,8 @@ preferences:
       label: 'Textgröße'
       description: 'Ein größerer Text wird nicht gespeichert. Ein Text von mehr als 64 MB kann nicht ausgeführt werden. Von 1 bis 50 MB.'
     purge:
-      label: 'Bereinigung geschlossener Editoren'
-      description: 'Ein geschlossener Editor bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
+      label: 'Bereinigung geschlossener Entwürfe'
+      description: 'Ein geschlossener Entwurf bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
       description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'
@@ -167,11 +167,12 @@ bar:
   new: 'Neu'
   new_choose: 'Auswählen, was erstellt wird'
   new_editor: 'Editor'
+  new_notebook: 'Notizbuch'
   new_connection: 'Verbindung'
   account: 'Konto'
   profile: 'Profil'
   connections: 'Verbindungen'
-  library: 'Editor-Bibliothek'
+  library: 'Bibliothek'
   preferences: 'Einstellungen'
 new_editor:
   failed: 'Verbindung nicht möglich'

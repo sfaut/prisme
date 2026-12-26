@@ -13,6 +13,7 @@ const LIBRARY: Library = {
   badges: [],
   documents: [
     {
+      kind: 'editor',
       id: 7,
       name: 'Top',
       description: '',
@@ -25,6 +26,7 @@ const LIBRARY: Library = {
       purge_at: '',
     },
     {
+      kind: 'editor',
       id: 8,
       name: 'Brouillon',
       description: '',

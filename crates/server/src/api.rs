@@ -76,6 +76,7 @@ use crate::library;
 use crate::master_key::MasterKey;
 use crate::navigator;
 use crate::new_files;
+use crate::notebooks;
 use crate::profile::{self, Profile, ProfileUpdate};
 use crate::query_session::{self, Source};
 use crate::recorder::Recorder;
@@ -215,6 +216,8 @@ struct AppVersion {
 struct EngineInfo {
     /// Engine.
     engine: Engine,
+    /// Is it in this build? The notebooks need DuckDB.
+    built: bool,
     /// Flavors it serves, in the order of `Flavor::ALL`.
     flavors: Vec<Flavor>,
     /// What it can do.
@@ -270,6 +273,7 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(console::routes())
         .merge(documents::routes())
         .merge(editors::routes())
+        .merge(notebooks::routes())
         .merge(library::routes())
         .merge(user_display::routes())
         .merge(updater::routes())
@@ -302,6 +306,7 @@ async fn engines() -> Json<Vec<EngineInfo>> {
             .into_iter()
             .map(|engine| EngineInfo {
                 engine,
+                built: engine.is_built(),
                 flavors: Flavor::ALL
                     .into_iter()
                     .filter(|flavor| flavor.engine() == engine)

@@ -1,6 +1,6 @@
 <!--
   Left column of the library: the views (every saved document, the drafts),
-  the tree of the folders under their root "Mes éditeurs", then the badges.
+  the tree of the folders under their root "Mes documents", then the badges.
   Each entry shows its place and counts its documents. The root and the
   folders take the documents and folders dropped on them.
 -->

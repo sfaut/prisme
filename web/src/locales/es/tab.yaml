@@ -1,3 +1,10 @@
+documents: 'Documentos'
+close:
+  editor: 'Cerrar el editor'
+  notebook: 'Cerrar el cuaderno'
+  saved: 'Conservado en la biblioteca'
+  draft: 'Borrador, se puede reabrir hasta que se purgue'
+save: 'Guardar en la biblioteca'
 rename:
   label: 'Nombre de la pestaña'
   title: 'Renombrar'

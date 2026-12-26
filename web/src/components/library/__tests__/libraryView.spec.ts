@@ -18,6 +18,7 @@ import {
  */
 function entry(id: number, name: string, changes: Partial<LibraryDocument> = {}): LibraryDocument {
   return {
+    kind: 'editor',
     id,
     name,
     description: '',
@@ -55,7 +56,7 @@ describe('folders', () => {
     expect(folderPath(LIBRARY.folders, 2).map((folder) => folder.id)).toEqual([1, 2])
     expect(folderPath(LIBRARY.folders, null)).toEqual([])
     expect(folderLabel(LIBRARY.folders, 2)).toBe('Ventes › Analyses')
-    expect(folderLabel(LIBRARY.folders, null)).toBe('Mes éditeurs')
+    expect(folderLabel(LIBRARY.folders, null)).toBe('Mes documents')
   })
 
   it('lists the folders of a place and tells what is inside', () => {

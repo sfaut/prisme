@@ -1,6 +1,6 @@
 /**
  * Dragging in the library: a saved document or a folder, from the list or the
- * tree, dropped on a folder or on the root ("Mes éditeurs"). The item
+ * tree, dropped on a folder or on the root ("Mes documents"). The item
  * dragged is kept here, as the browser lets read its data only on the
  * drop: a folder shows during the drag whether it takes it. A folder never
  * goes into itself nor into one of its subfolders, and an item is never

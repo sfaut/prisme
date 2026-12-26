@@ -1,3 +1,10 @@
+documents: 'Documents'
+close:
+  editor: 'Close the editor'
+  notebook: 'Close the notebook'
+  saved: 'Kept in the library'
+  draft: 'Draft, can be reopened until it is purged'
+save: 'Save in the library'
 rename:
   label: 'Name of the tab'
   title: 'Rename'

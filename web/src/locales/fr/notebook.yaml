@@ -1,0 +1,4 @@
+new_notebook: 'Nouveau carnet'
+name: 'Nom du carnet'
+rename: 'Renommer le carnet'
+rename_failed: 'Le carnet « {name} » n’a pas pu être renommé.'
