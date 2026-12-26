@@ -1,12 +1,10 @@
 # Pivoteur: progress
 
-> | 📌 Status | 🚧 Under way |
-> |---|---|
-> | **Created** | 2026-10-31 |
-> | **Work started** | 2026-10-31 |
-> | **Last change** | 2026-12-25 |
-> | **Released** | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
-> | **Left** | classes of numbers, filters by an expression, dialect, rest of the three lots |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-25 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+>
+> **Left**: classes of numbers, filters by an expression, dialect, rest of the three lots.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 

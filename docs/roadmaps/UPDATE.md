@@ -1,11 +1,8 @@
 # Update: progress
 
-> | 📌 Status | ✅ Finished |
-> |---|---|
-> | **Created** | 2026-12-20 |
-> | **Work started** | 2026-12-20 |
-> | **Finished** | 2026-12-23 |
-> | **Released** | v0.21.0 (2026-12-22), step 6 in v0.22.0 (2026-12-23) |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | ✅ Finished | 2026-12-20 | 2026-12-20 | 2026-12-23 | — | v0.21.0 (2026-12-22), step 6 in v0.22.0 (2026-12-23) |
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 

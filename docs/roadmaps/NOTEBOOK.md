@@ -1,12 +1,10 @@
 # Notebook: progress
 
-> | 📌 Status | ✅ Finished |
-> |---|---|
-> | **Created** | 2026-12-25 |
-> | **Work started** | 2026-12-25 |
-> | **Finished** | 2026-12-26 |
-> | **Released** | not yet |
-> | **Left** | section "Later" |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | ✅ Finished | 2026-12-25 | 2026-12-25 | 2026-12-26 | — | not yet |
+>
+> **Left**: section "Later".
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
