@@ -35,7 +35,7 @@ Library:
 Dates:
 
 9. **By period**: century, decade, year, half-year, quarter, month, ISO week, day, hour, minute, second, millisecond, microsecond.
-10. **By free slice**, a number and a unit (10 minutes, 2 months, 5 years). Every slice lasts the same, counted without a break from a fixed origin, which can be changed: a shortened slice would show a fall that does not exist. The rule aimed at is that of [`time_bucket`](https://duckdb.org/docs/stable/sql/functions/timestamptz) in DuckDB, to be measured before it is relied on, so that a chart and the SQL agree.
+10. **By free slice**, a number and a unit (10 minutes, 2 months, 5 years). Every slice lasts the same, counted without a break from a fixed origin, which can be changed: a shortened slice would show a fall that does not exist. The rule is that of [`time_bucket`](https://duckdb.org/docs/2.0/sql/functions/timestamp.html) in DuckDB, so that a chart and the SQL agree: from 2000-01-01 for months and coarser units, else from 2000-01-03, a Monday. It is measured at step 3 before it is relied on.
 11. **By part**, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second.
 12. **First and last slices at the extent of the data**, on by default: a narrower bar, a dashed line. Turned off, a warning written in the chart follows it into a PDF. The figures never change. The extent is read in the data, or given by two bounds.
 
