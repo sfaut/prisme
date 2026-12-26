@@ -1,12 +1,14 @@
 # Notebook over several databases
 
-> | 📌 Status | Study finished, first version finished (2026-12-26) |
-> |---|---|
-> | **Code** | the first version works: SQL and text cells, results kept in the file of the notebook, reuse of the results, state out of date, **Tout exécuter** |
-> | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
-> | **Still open** | later, the store of the rows in the page (section 10) |
-> | **After the first version** | parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB |
-> | **Charts** | a roadmap of their own (`docs/roadmaps/ABSCISSE.md`) |
+> | Status | Created | Finished | Followed by |
+> |---|---|---|---|
+> | ✅ Study finished | 2026-12-24 | 2026-12-25 | `docs/roadmaps/NOTEBOOK.md` |
+>
+> - **Code**: the first version works (2026-12-26): SQL and text cells, results kept in the file of the notebook, reuse of the results, state out of date, **Tout exécuter**.
+> - **Decisions and steps**: `docs/roadmaps/NOTEBOOK.md`, which prevails over this document.
+> - **Still open**: later, the store of the rows in the page (section 10).
+> - **After the first version**: parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB.
+> - **Charts**: a roadmap of their own (`docs/roadmaps/ABSCISSE.md`).
 
 This document keeps the aim of the notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, with the reasons and the measures behind its decisions. Settled points are marked **[decided]**, the others are proposals.
 
