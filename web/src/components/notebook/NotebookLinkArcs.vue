@@ -38,7 +38,7 @@ const APPROACH = 12
  * Distance of an arrow from the middle of a row, in pixels: those that leave it
  * are under it, those that reach it above.
  */
-const ASIDE = 1.5
+const ASIDE = 4
 
 const props = defineProps<{
   /**
@@ -91,8 +91,8 @@ const arcs = computed(() => {
     }
     lanes[lane]!.push({ from: first, to: last })
     const turn = to > from ? 1 : -1
-    const start = (from + 0.5) * ROW + turn * ASIDE
-    const end = (to + 0.5) * ROW - turn * ASIDE
+    const start = (from + 0.5) * ROW + ASIDE
+    const end = (to + 0.5) * ROW - ASIDE
     const level = Math.min(lane, settings.notebook.linkLevels - 1)
     // In the middle of a pixel, as every line.
     const out = width.value - APPROACH - 0.5 - level * settings.notebook.linkGap
