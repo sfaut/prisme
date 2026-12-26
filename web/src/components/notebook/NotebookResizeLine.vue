@@ -1,6 +1,6 @@
 <!--
-  Line under a part of a cell (its SQL, its grid), over its whole width,
-  which sets its height (`docs/roadmaps/NOTEBOOK.md`, decisions 36 and 37):
+  Line that sets the height of a part of a cell, over its whole width: under
+  its SQL, or, for its grid, on the bottom border of the cell (`docs/roadmaps/NOTEBOOK.md`, decisions 36 and 37):
   drawn as the lines of the splitters (`split/splitLine.css`), with their
   grip and their band on hover. The pointer grabs it a few steps around the
   line, and the height follows it. The arrows move it by a `rem`. A double
@@ -24,6 +24,10 @@ const props = defineProps<{
    * Smallest height, in CSS pixels.
    */
   min: number
+  /**
+   * Is it on a border already drawn? It draws no line of its own.
+   */
+  onBorder?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -117,6 +121,7 @@ function onKeyDown(event: KeyboardEvent): void {
     aria-orientation="horizontal"
     data-orientation="vertical"
     :aria-label="label"
+    :data-line="onBorder ? 'none' : undefined"
     :data-dragging="dragging || undefined"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"

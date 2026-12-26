@@ -125,6 +125,19 @@
     }
   }
 
+  /* A handle on a border already drawn, between its rounded corners: its grip
+     and its band alone. The band ends in half circles, as the grip, where the
+     corners start: a square end broke their curve. After the
+     rules of the orientation, whose edges it changes. */
+  &[data-line='none'] {
+    border-color: transparent;
+
+    &::before {
+      inset-inline: --spacing(1);
+      border-radius: var(--grip-thickness);
+    }
+  }
+
   &:hover,
   &[data-dragging],
   &:focus-visible {

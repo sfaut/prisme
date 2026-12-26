@@ -547,9 +547,16 @@ function onScroll(): void {
  */
 let resizeObserver: ResizeObserver | null = null
 
+/**
+ * Height of the horizontal scrollbar, in pixels, 0 without one: a height given
+ * as a number of rows adds it (`--scrollbar-height`).
+ */
+const scrollbarHeight = ref(0)
+
 onMounted(() => {
   resizeObserver = new ResizeObserver(() => {
     viewportHeight.value = scroller.value?.clientHeight ?? 0
+    scrollbarHeight.value = (scroller.value?.offsetHeight ?? 0) - viewportHeight.value
   })
   if (scroller.value) {
     resizeObserver.observe(scroller.value)
@@ -926,7 +933,7 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
   <div
     ref="scroller"
     class="grid-scroller"
-    :style="{ '--row-digits': rowDigits }"
+    :style="{ '--row-digits': rowDigits, '--scrollbar-height': `${scrollbarHeight}px` }"
     tabindex="0"
     @keydown="onKeydown"
     @keydown.capture="stopRestoring"

@@ -149,6 +149,10 @@ defineExpose({
 <style scoped>
 @reference "@/assets/main.css";
 
+.sql-area :deep(.cm-scroller) {
+  @apply scrollbar-above-split;
+}
+
 /* Automatic height: whole lines (`lh`), and the padding of the text. */
 .sql-area[data-auto] :deep(.cm-scroller) {
   min-block-size: calc(4lh + --spacing(3));

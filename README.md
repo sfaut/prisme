@@ -390,7 +390,7 @@ The chevron before its name folds a cell into one line: its name, its connection
 
 A SQL cell runs on its own connection, chosen in its header from a list that gives the type of each database, with its database or schema; a new one takes those of the SQL cell above it. It has one result: a second query that returns rows is underlined, and needs a cell of its own. Its height follows its text, up to 10 lines; the line under it sets another one, and a double click on that line goes back to the automatic height.
 
-**Exécuter** runs the cell to its end, without the row limit of the editors; **Arrêter** (Stop) takes its place meanwhile. The cells of one connection run one after the other, those of several connections at the same time. The grid under the SQL is that of the editors, with its filter, its exports and the data explorer; it shows 8 rows, and the line under it sets another height. A run that fails leaves the former result, with its date. Results are kept with the notebook: opening it again runs nothing.
+**Exécuter** runs the cell to its end, without the row limit of the editors; **Arrêter** (Stop) takes its place meanwhile. The cells of one connection run one after the other, those of several connections at the same time. The grid under the SQL is that of the editors, with its filter, its exports and the data explorer; it shows 8 rows, and the bottom border of the cell sets another height. A run that fails leaves the former result, with its date. Results are kept with the notebook: opening it again runs nothing.
 
 Choose **Ce carnet** (This notebook) as the source of a cell to query the results of the others by their names, in the SQL of DuckDB. This joins several databases, one cell for each:
 
