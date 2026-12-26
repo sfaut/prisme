@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-26 | — |
 >
-> **Left**: steps 2 to 15.
+> **Left**: the choices of step 2, then steps 3 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -86,14 +86,14 @@ The default is between brackets, and is set in Preferences > Graphiques.
 
 ## 2. Mock-ups
 
-In a new artifact that starts from the [board of the study](https://claude.ai/artifact/121D8ErMvPZnMYL2VAoRKY), left as it is; light and dark, with long names, a narrow frame and negative values.
+In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that starts from the [board of the study](https://claude.ai/artifact/121D8ErMvPZnMYL2VAoRKY), left as it is; light and dark, with long names, a narrow frame and negative values.
 
-- ⬜ Chart in its three places
-- ⬜ Every setting by category, in two forms: panel on the right, or beside the chart
-- ⬜ Three palettes on the six kinds, with 1, 3, 8 and 24 series, and the result of the checks; `UiColorPicker` closed and open
-- ⬜ Three drawings of the extended podium, equal ranks and fewer than three items included
-- ⬜ Pie with one, two and three levels, and donut
-- ⬜ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
+- ✅ Chart in its three places
+- ✅ Every setting by category, in two forms: panel on the right, or beside the chart
+- ✅ Three palettes on the six kinds, with 1, 3, 8 and 24 series, and the result of the checks; `UiColorPicker` closed and open
+- ✅ Three drawings of the extended podium, equal ranks and fewer than three items included
+- ✅ Pie with one, two and three levels, and donut
+- ✅ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
 - ⬜ Choices of the maintainer: palette, podium, form of the settings, form of the preferences, what shows at first
 
 ## 3. Base
@@ -176,5 +176,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 |---|---|
 | 2026-12-25 | Libraries compared, Abscisse designed (`docs/ideas/CHARTS.md`, `docs/ideas/CHART-LIBRARY.md`) |
 | 2026-12-26 | Plan validated, roadmap created, work started |
+| 2026-12-26 | Mock-ups drawn, choices awaited |
 
-**Left**: steps 2 to 15. The conclusion is completed as the steps are done.
+**Left**: the choices of step 2, then steps 3 to 15. The conclusion is completed as the steps are done.
