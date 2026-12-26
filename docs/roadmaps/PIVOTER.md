@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-25 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-26 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
 >
-> **Left**: classes of numbers, filters by an expression, dialect, rest of the three lots.
+> **Left**: computations for the charts (section 7), classes of numbers, filters by an expression, dialect, rest of the three lots.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -148,7 +148,7 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-49, its acceptance, A12
 - ⬜ Filters by an expression (F-19), with the dialect: an expression without an aggregate filters the rows, with one the groups; later, a custom expression in a filter on values (F-21), `LIKE` and relative dates
-- ⬜ Classes of numbers (binning): a level groups a column of numbers by classes, as a precision groups dates, by their width or by their number, both settings offered; a lowest and a highest bound can be set, and the classes without a row between them are shown at 0 or left out, on choice; the histogram of the charts reads them too (`docs/ideas/CHARTS.md`)
+- ⬜ Classes of numbers (binning): a level groups a column of numbers by classes, as a precision groups dates, by their width or by their number, both settings offered; a lowest and a highest bound can be set, and the classes without a row between them are shown at 0 or left out, on choice; the histogram of the charts reads them too (section 7)
 - ⬜ Lot 1, next slices (ANSI SQL): dialect (parsed by `sqlparser`, typing, ANSI catalog), calendar, editor, nested date levels, computed columns, filters, fold, caches, copy, CSV, conformance
 - ⬜ Lot 2: complements (detail of a cell, measures in rows)
 - ⬜ Lot 3: extensions (overflow syntax and functions of MySQL, MariaDB, PostgreSQL, DuckDB and ClickHouse, functions of Prisme's own, then a "global" Prisme dialect)
@@ -185,6 +185,67 @@ The settings of a `GROUP_CONCAT` and of a filter opened in a panel beside the el
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md` (components of the Pivoteur, lengths in pixels, tests), module comments
 - ✅ Documented in the specification: F-21, F-44, F-47, F-48
 
+## 7. Computations for the charts
+
+The charts are drawn by Abscisse (`docs/ideas/CHART-LIBRARY.md`). Settled points are marked **[decided]**, the others are proposals.
+
+Two uses **[decided]**:
+
+- **The SQL gives an aggregate**: the chart draws its rows as they are.
+- **The SQL gives raw rows**: the chart groups them and computes, as the Pivoteur does, to see them at once.
+
+The engine of the Pivoteur (`crates/pivot`) computes for both, and the library only draws **[decided]**. It already groups by the values of a column or by a precision of its dates, with `COUNT`, `SUM`, `AVG`, `MIN` and `MAX`. The settings of a chart gain an aggregate, "None" for the first use. A histogram asks one thing it lacks, classes of numbers: they are added to the Pivoteur itself **[decided]** (section 4), where the editors profit from them too. The figures of a chart and of a pivot table are then the same.
+
+The bounds of the classes are settings: a lowest and a highest value, and the classes without a row shown at 0 or left out **[decided]**. The rows out of the bounds are counted and told, never dropped in silence **[decided]**.
+
+What the engine lacks for the kinds of charts:
+
+| Computation | Kinds | State |
+|---|---|---|
+| Share of the total of a line or of a column | stacked in % | done (ticket #35) |
+| Classes of numbers | histogram | planned |
+| Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (below) |
+| Density | violin plot | to add with the violin plot |
+| Periods without a row | lines, bars | planned (below) |
+
+### Steps
+
+Done with the steps 7 and 9 of `docs/roadmaps/ABSCISSE.md` **[decided]** (2026-12-26); the pivot tables profit from them too.
+
+- ⬜ Values without an aggregate, for a result already computed by the SQL
+- ⬜ Periods without a row, with their value
+- ⬜ New periods: century, decade, half-year
+- ⬜ Free slices of dates, a number and a unit, from a fixed origin (decision 10 of Abscisse)
+- ⬜ Parts of a date, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second
+- ⬜ First and last dates of the data, given with the answer
+- ⬜ Classes of numbers (section 4)
+
+### Time series
+
+Going from the day to the week, then to the month, belongs to the Pivoteur (proposal), and the axis of time to the library.
+
+- The Pivoteur already has ten precisions, from the year to the microsecond, ISO weeks included (`crates/pivot/src/dates.rs`), set in the menu of a level.
+- A change of period starts again from the rows. A week can straddle two months, so months do not come from weeks; an average of averages is wrong when the groups differ in size.
+- Among the libraries, [Vega-Lite](https://vega.github.io/vega-lite/docs/timeunit.html) groups by period (`timeUnit`), and [Plotly](https://plotly.com/javascript/reference/histogram/#histogram-xbins-size) does in its histograms (`"M1"` for a month). A period computed there could differ from that of the pivot table beside it.
+- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL) or a number; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows. A text such as "Fermé" is set aside **[decided]**: it would say the same of every missing period, whatever its cause, and put words in a column of numbers.
+- Left to the library: the position of a date on the axis in proportion to time, and labels that thin out with the width (years, months, days).
+
+### Box plot
+
+The whiskers stop at the last value within 1.5 times the distance between the quartiles, the rule of [Vega-Lite](https://vega.github.io/vega-lite/docs/boxplot.html) by default; the values beyond are the outliers, drawn as points.
+
+All are measures of the Pivoteur **[decided]**, one column each, as `SUM` and `AVG` are. On the amounts of the board:
+
+| Pays | Q1 | Médiane | Q3 | Moustache basse | Moustache haute | Extrêmes min | Extrêmes max |
+|---|---|---|---|---|---|---|---|
+| France | 67 | 82 | 99.25 | 20 | 147 | | |
+| Belgique | 60 | 108 | 146 | 30 | 174 | | |
+| Allemagne | 90.75 | 115 | 143.25 | 15 | 201 | 10 | |
+
+- Median and quartiles are one computation, `PERCENTILE_CONT` of the SQL standard, at 0.5, 0.25 and 0.75; the menu names these three, and takes any other share.
+- The outliers make two measures, those below the box and those above. Each is a list, shown as a `GROUP_CONCAT` is: values separated by a comma, cut at the longest text with the number left out. The chart receives them as numbers, and draws the furthest ones, telling how many it leaves out.
+- None of them adds up: a total reads its rows again, as `COUNT(DISTINCT)` does (`crates/pivot/src/measures.rs`).
+
 ## Conclusion
 
 Written on 2026-12-26; the dates come from the history of Git.
@@ -201,5 +262,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-11-16 | Streaming merged (v0.13.0) |
 | 2026-11-20 | Hidden elements, settings in the menus (v0.15.0) |
 | 2026-12-25 | Classes of numbers planned, for the histograms |
+| 2026-12-26 | Computations for the charts planned (section 7) |
 
 **Left**: the open boxes above: filters by an expression, classes of numbers, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.

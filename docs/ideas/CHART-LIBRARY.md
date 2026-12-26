@@ -1,6 +1,6 @@
 # Abscisse, the charting library
 
-This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The kinds, the computations and the reasons to write one are in `docs/ideas/CHARTS.md`. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
+This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The reasons to write one are in `docs/ideas/CHARTS.md`, the computations of the Pivoteur in `docs/roadmaps/PIVOTER.md`, section 7. Nothing is implemented yet: the work, its decisions and its steps are in `docs/roadmaps/ABSCISSE.md`, which prevails over this document. Settled points are marked **[decided]**, the others are proposals.
 
 ## 1. Aims
 
@@ -8,7 +8,7 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 - The figures come from a provider that the application gives; the Pivoteur is one among others **[decided]**.
 - A rendering with many settings **[decided]**, each with a default that suits most charts.
 - Special care for the tooltips, the room of the labels of the axes and the labels of the values **[decided]**.
-- Lines and bars first, stacked ones included, once the name, the stack and the contracts are settled **[decided]**.
+- Six kinds in the first version **[decided]**: lines, bars, pie and donut, histogram, Sankey, ranking.
 
 ## 2. Name
 
@@ -19,9 +19,10 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 | Choice | Reason |
 |---|---|
 | Core written in strict TypeScript, delivered in JavaScript, without a framework | usable from any page with a `<script type="module">`; the types serve those who want them |
-| `d3-scale`, `d3-shape`, `d3-array`, then `d3-sankey` | the hard computations; ISC and BSD-3-Clause |
-| SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 5) |
+| `d3-scale`, `d3-shape`, `d3-array`, `d3-sankey`, `d3-hierarchy` | the hard computations; ISC and BSD-3-Clause |
+| SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 2) |
 | A Vue component as a separate entry, `abscisse/vue` | Prisme uses it; Vue is not a dependency of the core |
+| An HTML element as another entry, `abscisse/element` | `<abscisse-chart>` serves a plain page, htmx and the frameworks without a wrapper |
 | Vite and Vitest | those of Prisme |
 | MIT | that of Prisme |
 
@@ -50,7 +51,7 @@ web/                  uses it as any dependency
 
 ### Steps
 
-The work goes through four steps, each tested apart:
+The work goes through four main steps, each tested apart:
 
 1. **Query**: the settings of the chart become a question to the provider.
 2. **Table**: the provider answers with columns.
@@ -258,7 +259,7 @@ const spec = {
 | Jeux | France | 130 |
 | Jeux | Belgique | 60 |
 
-`step` is an option of the dates alone: year, quarter, month, ISO week, day or hour **[decided]**. Without it, a date groups by its exact value. The groups are named in a neutral form (`2026-Q1`, `2026-W05`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
+`step` is an option of the dates alone **[decided]**: a period, from the century to the microsecond, or a free slice such as `{ every: 10, unit: 'minute' }`. `part` takes its place to group by a part of the date, all years together: every March in one point. Without it, a date groups by its exact value. The groups are named in a neutral form (`2026-Q1`, `2026-W05`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
 
 The same sales in columns:
 
@@ -508,13 +509,17 @@ Plain JSON: it is what an application saves.
 
 ```ts
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'ranks' | 'flows'
+  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows'
 
-  x: Dimension
+  /** Left out by a ranking without a period alone, drawn as a podium. */
+  x?: Dimension
   y: Measure[]
 
   /** One line, one color of bars... per value of this column. */
   series?: Dimension
+
+  /** Pie only: the levels after `x`, from the center outwards. */
+  levels?: Dimension[]
 
   /** Adds the series up, in values or in % of the total. */
   stack?: 'values' | 'shares'
@@ -524,14 +529,53 @@ export interface ChartSpec {
 
   /** Order of X: that of the provider (default), or the greatest value first. */
   sort?: 'given' | 'value'
+
+  /** Ranking only: value of the first rank. Default: 'highest'. */
+  best?: 'highest' | 'lowest'
+}
+
+export type Period =
+  | 'century' | 'decade' | 'year' | 'half' | 'quarter' | 'month' | 'week'
+  | 'day' | 'hour' | 'minute' | 'second' | 'millisecond' | 'microsecond'
+
+/** Slices of one length, counted without a break from `origin`. */
+export interface Slice {
+  every: number
+  unit: Period
+  origin?: string
+}
+
+/** Part of a date, all years together. */
+export type DatePart =
+  | 'quarter' | 'month' | 'week' | 'monthday' | 'weekday'
+  | 'hour' | 'minute' | 'second'
+
+/** Classes of a histogram, by their width or by their number. */
+export interface Bins {
+  width?: number
+  count?: number
+  min?: number
+  max?: number
+
+  /** Classes without a row. Default: 'zero'. */
+  empty?: 'zero' | 'omit'
 }
 
 /** A column that groups the rows. */
 export interface Dimension {
   field: string
 
-  /** Dates only: 'year', 'quarter', 'month', 'week', 'day', 'hour'. */
-  step?: string
+  /** Dates only: one period, or a free slice. */
+  step?: Period | Slice
+
+  /** Dates only, in place of `step`. */
+  part?: DatePart
+
+  /** Dates only: bounds of the data. Default: read in them. */
+  extent?: { from?: string; to?: string }
+
+  /** Numbers only: classes. */
+  bins?: Bins
 
   /** Default: 'date' with a step, 'number' for numbers, else 'text'. */
   type?: 'number' | 'date' | 'text'
@@ -569,6 +613,7 @@ export interface ChartOptions {
   // Marks
   line?: LineOptions
   bar?: BarOptions
+  pie?: PieOptions
   ranks?: RankOptions
   flows?: FlowOptions
 
@@ -577,6 +622,12 @@ export interface ChartOptions {
 
   /** Drawing of the points without a value. Default: 'cut'. */
   absent?: 'cut' | 'zero' | 'join' | 'dashed'
+
+  /**
+   * First and last slices of dates: drawn over the time the data cover
+   * (default), or as the others, with a warning in the chart.
+   */
+  edges?: 'extent' | 'full'
 
   // Around the marks
   axes?: { x?: AxisOptions; y?: AxisOptions }
@@ -615,6 +666,29 @@ export interface BarOptions {
   radius?: number
 }
 
+export interface PieOptions {
+  /** Share of the radius left empty; above 0, a donut. Default: 0. */
+  hole?: number
+
+  /** In the hole. Default: 'total'. */
+  center?: 'none' | 'total' | 'title' | 'both'
+
+  /** Default: 'outside', joined to the slice by a line. */
+  labels?: 'outside' | 'inside' | 'none'
+
+  /** Default: name and share. */
+  content?: ('name' | 'value' | 'share')[]
+
+  /**
+   * Gathered as one slice: those under a share of their parent, and those
+   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8.
+   */
+  others?: { share?: number; count?: number }
+
+  /** Rings shown. Default: 0, for all. */
+  depth?: number
+}
+
 export interface RankOptions {
   /** Ranks shown. Default: 0, for all. */
   top?: number
@@ -624,6 +698,9 @@ export interface RankOptions {
 
   /** Names at both ends (default), or at the right end alone. */
   names?: 'both' | 'end'
+
+  /** Podium: gap with the first. Default: false. */
+  gap?: boolean
 }
 
 export interface FlowOptions {
@@ -729,7 +806,12 @@ export interface DataProvider {
   /** What it can compute. */
   capabilities: {
     computes: string[]
-    steps: string[]
+    steps: Period[]
+
+    /** Free slices, parts of dates, classes of numbers. Default: none. */
+    slices?: boolean
+    parts?: DatePart[]
+    bins?: boolean
   }
 
   read(query: DataQuery, signal: AbortSignal): Promise<ChartTable>
@@ -746,6 +828,9 @@ export interface ChartTable {
 
   /** Indexes of the rows added for a period without data. */
   absent?: number[]
+
+  /** First and last dates of the data, when X groups dates. */
+  extent?: { from: string; to: string }
 
   /** What the drawing must tell: rows left out, result cut. */
   notes?: { code: string; count: number }[]
@@ -809,7 +894,7 @@ export interface Picked {
 }
 ```
 
-The types and the examples of this section pass the TypeScript compiler in strict mode. The mock-up has these providers: the tables and the messages shown here are what they give (2026-12-25).
+The types of this section pass the TypeScript compiler in strict mode (2026-12-26). The mock-up of the study has the providers of the cases above: the tables and the messages shown here are what they give (2026-12-25). It has neither the free slices, the parts, the classes nor the pie, added on 2026-12-26.
 
 ## 5. Rendering
 
@@ -845,12 +930,13 @@ None by default; all, the last of each line, or the lowest, set under its point,
 
 ### Rankings
 
-Two charts answer two questions **[decided]**; both are in the mock-up.
+Three charts answer three questions **[decided]**; the first and the last are in the mock-up of the study.
 
 - **Who is first**: horizontal bars, the greatest first (`kind: 'bars', direction: 'horizontal', sort: 'value'`). Long labels have the room they need.
+- **Who is on the podium**: a ranking without a period (`kind: 'ranks'`, no `x`): three steps, then the rest below, without bars.
 - **Who overtakes whom**: one line per series, its rank at each period, 1 at the top (`kind: 'ranks'`), known as a bump chart. The library ranks the values it receives, equal values at the same rank; the tooltip recalls the value beside the rank, as a rank hides the gap between two series.
 
-The drawing of the second follows [this ranking of languages](https://www.developpez.net/forums/attachments/p625907d1/a/a/a) **[decided]**: the periods at the top, the rank in a disc, the names at both ends, a line flat near each disc. With `ranks.top`, a series that leaves the first ranks ends in a short line, and one that comes back is joined by a dotted line passing below. The turn between two discs is a drawing, as is a straight line: no rank exists between two periods.
+The drawing of the last follows [this ranking of languages](https://www.developpez.net/forums/attachments/p625907d1/a/a/a) **[decided]**: the periods at the top, the rank in a disc, the names at both ends, a line flat near each disc. With `ranks.top`, a series that leaves the first ranks ends in a short line, and one that comes back is joined by a dotted line passing below. The turn between two discs is a drawing, as is a straight line: no rank exists between two periods.
 
 A slope chart, which joins two dates by a straight line per series, is the kind `lines` with two values on X; it keeps the gaps that ranks hide.
 
@@ -870,6 +956,80 @@ Two more traits come from it: the widest flows are drawn first, so that the thin
 
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
-## 6. Open questions
+## 6. Kinds
 
-None: the plan of the work comes next.
+Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
+
+| Kind | Settings | Drawing |
+|---|---|---|
+| Lines | X (date or number), one or several Y, a column of series | none; reduced when the points outnumber the pixels (section 7) |
+| Lines with areas | as lines | the area under each line, light enough to see those behind |
+| Stacked lines | X, one or several Y, a column of series | the areas add up; in values, or in % of the total of each X (shares) |
+| Ranking | category, value; or a date too | horizontal bars, the greatest first; or the rank of each series at each date |
+| Bars | X (category), one or several Y, a column of series, side by side, stacked, or stacked in % (shares) | none |
+| Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
+| Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
+| Pie with levels | labels from the center outwards, value | one ring per level, each part under its parent |
+| Heatmap | X and Y (categories), value | one cell per pair, its color darker as the value grows |
+| Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
+| Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
+| Scatter plot | X, Y (numbers), a column of series | one point per row |
+| Sankey | source, target, value: one row per flow | the width of each flow follows its value; gap and elbow of the flows are settings |
+| Map | code of an area, or coordinates; value | the area colored by its value (section 8) |
+
+A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
+
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license.
+
+## 7. Large results
+
+A notebook has no row limit. A line of 1 million points is reduced to what the screen can show, keeping the lowest and the highest value of each step, so that no peak disappears; the chart says that it is reduced. Bars and pies of too many categories say so, rather than draw an unreadable picture.
+
+## 8. Maps
+
+A map colored by value, of known areas or of areas given by their coordinates **[decided]**. The rest of this section is a proposal.
+
+### Known areas
+
+| Areas | Source | License |
+|---|---|---|
+| Continents, countries of the world and of Europe | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | public domain |
+| France: 18 regions, 101 departments, 333 arrondissements, 2,056 cantons, 34,877 communes, 45 municipal arrondissements | [ADMIN EXPRESS COG CARTO](https://www.data.gouv.fr/datasets/admin-express/) of IGN | Licence Ouverte 2.0 |
+
+- The numbers of areas were read from the [service of IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) on 2026-12-25. The 45 municipal arrondissements are those of Paris (20), Lyon (9) and Marseille (16).
+- The areas of [Eurostat](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) are set aside: its terms exclude commercial use.
+- The outlines weigh: a [version simplified for small scales](https://www.data.gouv.fr/datasets/66fa71e97cb6aae7e2ea088b) with communes, departments, regions and intercommunalities still takes 57 MB. The executable carries the large maps alone, continents, countries, regions and departments; the others are fetched on demand, in several levels of precision to choose from **[decided]**.
+
+**Variants** are made from one set of outlines, by merging areas that share a border ([`topojson-client`](https://github.com/topojson/topojson-client#merging)): Corsica whole (20) or in two (2A, 2B), Paris, Lyon and Marseille whole or by arrondissement, overseas departments shown in boxes or left out. A variant is a list of merges, not another file.
+
+**Joining the rows to the areas** goes by code (ISO 3166 for countries, INSEE for France), as names vary in spelling and are shared between communes. The codes have traps: `01` read as the number 1, `2A` which is not a number, `75056` for Paris and `75101` to `75120` for its arrondissements, communes merged from one year to the next. The rows whose code finds no area are counted and told, as those out of the bounds of a histogram are.
+
+### Areas by coordinates
+
+- Points: two columns, X and Y. Areas: a column of [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) or WKT, the forms the spatial functions of the engines give.
+- The system of coordinates is a setting, named by its EPSG code: WGS 84 (4326), Lambert-93 (2154), and so on. It is never guessed: the same pair of numbers falls elsewhere in another system. [`proj4`](https://github.com/proj4js/proj4js) 2.23.0 (MIT) converts to WGS 84.
+
+### Drawing
+
+- `d3-geo` 3.1.2 (ISC) projects and draws in SVG. The projection of the drawing is another setting than the system of the coordinates; one that keeps the areas suits a map colored by value, as Mercator enlarges the north.
+- A color suits a rate or a share; a count is better shown by a circle, whose size follows it, since a large area catches the eye whatever its value.
+- 34,877 communes in SVG remain to be measured; a canvas may be needed for them.
+- Abscisse knows no country: the outlines come from a provider, as the figures do. The French maps can then be published apart.
+
+### Open question
+
+- Levels of precision of the maps fetched on demand: how many, and their sizes, to measure.
+
+## 9. In public
+
+Another subject, with a roadmap of its own once the first version is done **[decided]**. What was already said of it:
+
+- **Repository** `sfaut/abscisse`, created by the maintainer, whose root is `packages/abscisse/` with its history.
+- **npm**, free for a public package. The maintainer creates an account protected by two factors and makes the first publication; the CI makes the next ones, on a tag and with their agreement. `abscisse` was free on 2026-12-26; npm may refuse it, as it asks for [names that do not resemble others](https://docs.npmjs.com/package-name-guidelines) and `abscissa` is in its registry. Fallback: `@sfaut/abscisse`.
+- **Two forms**: modules, and a single file, D3 included, for a page without a build. Versions of its own, `v0.x` then `v1.0.0`.
+- **Site** on GitHub Pages, `sfaut.github.io/abscisse`, in English, in a modern technical style, among three proposals:
+    - presentation, with real charts to handle;
+    - documentation: start, one page per kind, providers, wrappers, options drawn from the types;
+    - playground, without a server: data (examples, CSV or JSON pasted) and options on one side, chart on the other; code to copy, SVG, link to share. The link holds the data, which the page says, and never runs code.
+- **Code of the site** in `site/` of the same repository, with a `package.json` of its own, out of the npm package. VitePress is proposed, over Vue and Vite.
+- **Other wrappers**, in order: React; Alpine (`x-abscisse`), which serves Livewire too, whose updates of the page must leave the chart in place (`wire:ignore`); Svelte, Angular and Solid on demand.

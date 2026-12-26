@@ -197,7 +197,7 @@ The texts come in the five languages with each step.
 - Parameters `$name`, locked cell, reset, PDF, Pivoteur in a cell (`docs/ideas/NOTEBOOK.md`).
 - Results of the editors in DuckDB; rows read on demand from the server.
 - Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
-- Chart cell, with Abscisse, whose roadmap follows this one. Before it is written, `docs/ideas/CHARTS.md` is closed and receives a status, everything on the library goes to `docs/ideas/CHART-LIBRARY.md`, and what belongs to the Pivoteur to `docs/roadmaps/PIVOTER.md`.
+- Chart cell, with Abscisse (`docs/roadmaps/ABSCISSE.md`, step 14).
 
 ## Conclusion
 
