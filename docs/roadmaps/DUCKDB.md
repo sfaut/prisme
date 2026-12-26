@@ -264,3 +264,26 @@ Each one proposed and validated on its own before it starts.
 
 
 None left: the last two are decisions 47 and 48.
+
+## Conclusion
+
+**Finished on 2026-12-05**, but for the features common to the engines listed below. Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-02 | Roadmap created; work started the same night, with the measures of step 0; steps 1 to 3, factoring and dialect |
+| 2026-12-02 | `duckdb-neo` chosen in place of `duckdb` (decision 38) |
+| 2026-12-03 | Sessions, allowed folders, extensions and secrets |
+| 2026-12-04 | Interface; progress of a running query added, for every engine; files of the allowed folders planned in the navigator |
+| 2026-12-05 | Export as Parquet postponed, extensions withdrawn from the navigator, documentation. Finished, and merged into `master` |
+| 2026-12-06 | Released in v0.17.0 |
+| 2026-12-13 | Byte strings shown in hexadecimal, bits kept as `BIT` (v0.19.0) |
+
+**Delivered**: steps 0 to 6 and 8, and of step 7 the progress of a query and the files of the allowed folders. The factoring of steps 1 and 2 also served SQLite, then PostgreSQL and ClickHouse.
+
+**Changed on the way**:
+
+- The first crate, `duckdb`, was left for `duckdb-neo` (decision 38).
+- The extensions, shown in the navigator for a few hours, left it: it shows the objects of the databases.
+
+**Left**: the open boxes of step 7, each one now a feature common to the engines: `docs/ideas/PARQUET.md`, `docs/ideas/EXTENSIONS.md`, `docs/ideas/SETTINGS.md`, `docs/ideas/SECRETS.md`, `docs/ideas/SUMMARY.md`.

@@ -73,3 +73,20 @@ Decided on 2026-12-23: the end of the pre-release, which only the CI brings, tel
     - ✅ Plugin `github-release`: optional setting `ci.prerelease`, published in its version 0.4.0.
     - ✅ `.claude/github-release.yaml`: `prerelease: true`, and `SHA256SUMS` among the files expected (plugin 0.4.0 or later: the schema of the older ones refuses the key).
     - ✅ Whole sequence checked at the publication of v0.22.0 (2026-12-23): while two attempts of the CI failed for lack of a macOS runner at GitHub, the version stayed a pre-release without files and v0.21.0 stayed the latest release; the third attempt attached the files, ended the pre-release and started no other run.
+
+## Conclusion
+
+**Finished on 2026-12-23.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-20 | Roadmap created; work started the same night, with the server |
+| 2026-12-21 | Interface, checks: steps 1 to 5 done, merged into `master` |
+| 2026-12-22 | Released in v0.21.0; this publication showed that a version was announced before its files were attached: step 6 planned |
+| 2026-12-23 | Step 6 done, released in v0.22.0 and checked at its publication. Finished |
+
+**Delivered**: the six steps, every box ticked: Prisme tells when a new version exists, downloads it, installs it and shows the history of the versions.
+
+**Changed on the way**: step 6 was not in the plan. A version is now published as a pre-release, and announced once the CI has attached its files.
+
+**Left**: nothing.

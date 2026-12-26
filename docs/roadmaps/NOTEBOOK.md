@@ -99,6 +99,7 @@ Folded cells (2026-12-26):
 42. **The links of one cell are lit in the list of the cells**, what it reads and what reads it: those of the cell under the pointer, else those of the active one. They are drawn above the others, which are lighter.
 43. **Links side by side in the list of the cells**: each link has its own level, the shortest nearest to the list, and the gap between two levels is always the same. The room of every level is kept, so that the list does not move; beyond the last level, the links share it. The number of levels (10, from 1 to 20) and the gap (3 pixels, from 2 to 8) are preferences (decision 39).
 44. **Markdown is that of GitHub** ([basic syntax](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax), read on 2026-12-26): alerts, task lists, footnotes, emojis by their name, anchors of the headings, text struck through by one or two tildes, samples of the colors, comments, and the HTML it allows (`<sub>`, `<details>`, `<picture>`). The titles of the alerts are in the language of the interface, and their background has the tint of the banners. What belongs to the site of GitHub is left as text: mentions, references of tickets, links relative to a repository. The styles written in a Markdown cell are removed; an HTML cell keeps its own.
+45. **`[!` offers the five alerts in a Markdown cell**, with their title in the language of the interface. The one chosen writes its whole marker, `> ` included, then a quoted line for the text. Nothing is offered where GitHub reads no alert: after a text, inside a quote already started, in code.
 
 ## 1. Mockups
 
@@ -182,7 +183,6 @@ The texts come in the five languages with each step.
 
 - ✅ Keyboard, light and dark modes, whole notebook checked on screen
 - ✅ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
-45. **`[!` offers the five alerts in a Markdown cell**, with their title in the language of the interface. The one chosen writes its whole marker, `> ` included, then a quoted line for the text. Nothing is offered where GitHub reads no alert: after a text, inside a quote already started, in code.
 
 ## Later
 
@@ -190,3 +190,26 @@ The texts come in the five languages with each step.
 - Results of the editors in DuckDB; rows read on demand from the server.
 - Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
 - Chart cell, with Abscisse, whose roadmap follows this one. Before it is written, `docs/ideas/CHARTS.md` is closed and receives a status, everything on the library goes to `docs/ideas/CHART-LIBRARY.md`, and what belongs to the Pivoteur to `docs/roadmaps/PIVOTER.md`.
+
+## Conclusion
+
+**Finished on 2026-12-26.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-24 | First ideas gathered (`docs/ideas/NOTEBOOK.md`) |
+| 2026-12-25 | Roadmap created, once its plan was validated; work started the same evening, with the mockups; layout and look of the cells chosen (decisions 28 to 39) |
+| 2026-12-26 | Steps 2 to 11 done; decision 40 added for the migrations |
+| 2026-12-26 | Tried in use, and changed after the remarks: folded cells, links, Markdown of GitHub, alerts, list of the cells, resizing by the border of a cell (decisions 29, 36, 37 and 41 to 45) |
+| 2026-12-26 | Finished: no remark left |
+| Not released yet | After v0.22.0 |
+
+**Delivered**: the eleven steps, every box ticked. The aim is reached: one notebook crosses a table of MySQL with a table of ClickHouse (step 8).
+
+**Changed on the way**:
+
+- The line under a grid covered its horizontal scrollbar, and moving it aside left a blank: the bottom border of the cell now sets the height (decision 36).
+- A folded cell unfolds by a click anywhere in its header, and folds by its chevron alone (decision 41).
+- The engine of the results was named by the page: the server now tells it (decision 29), so that another one can take its place without a change of the interface.
+
+**Left**: the section "Later" above. The colour of the spine of a cell (decision 31) stays to be confirmed in use. The charts follow in a roadmap of their own.

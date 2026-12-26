@@ -25,17 +25,17 @@ What is, measured, sourced or generated.
 
 ## Roadmaps
 
-Plans of work: their decisions, and their steps, ticked as they are done. The code cites the decisions of a roadmap by their numbers, so a finished one stays in its place.
+Plans of work: their decisions, and their steps, ticked as they are done. The code cites the decisions of a roadmap by their numbers, so a finished one stays in its place. Each one ends with its conclusion and its dates.
 
 - [roadmaps/V1.md](roadmaps/V1.md): scope, technical decisions and development order of the v1; to read first. Under way.
 - [roadmaps/PIVOTER.md](roadmaps/PIVOTER.md): the Pivoteur, the pivot table under the results. Under way.
-- [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Finished.
-- [roadmaps/DUCKDB.md](roadmaps/DUCKDB.md): DuckDB as a source. Its open boxes wait for features common to the engines (`ideas/`).
-- [roadmaps/SQLITE.md](roadmaps/SQLITE.md): SQLite as a source. Every step done.
-- [roadmaps/POSTGRESQL.md](roadmaps/POSTGRESQL.md): PostgreSQL as a source. Closed on 2026-12-17.
-- [roadmaps/CLICKHOUSE.md](roadmaps/CLICKHOUSE.md): ClickHouse as a source. Every step done.
-- [roadmaps/I18N.md](roadmaps/I18N.md): translation of the interface into five languages. Every step done.
-- [roadmaps/UPDATE.md](roadmaps/UPDATE.md): update of Prisme from the interface. Every step done.
+- [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Finished on 2026-12-26.
+- [roadmaps/DUCKDB.md](roadmaps/DUCKDB.md): DuckDB as a source. Finished on 2026-12-05; its open boxes wait for features common to the engines (`ideas/`).
+- [roadmaps/SQLITE.md](roadmaps/SQLITE.md): SQLite as a source. Finished on 2026-11-24.
+- [roadmaps/POSTGRESQL.md](roadmaps/POSTGRESQL.md): PostgreSQL as a source. Finished on 2026-12-17.
+- [roadmaps/CLICKHOUSE.md](roadmaps/CLICKHOUSE.md): ClickHouse as a source. Finished on 2026-12-23.
+- [roadmaps/I18N.md](roadmaps/I18N.md): translation of the interface into five languages. Finished on 2026-12-20.
+- [roadmaps/UPDATE.md](roadmaps/UPDATE.md): update of Prisme from the interface. Finished on 2026-12-23.
 
 ## Ideas
 

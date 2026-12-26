@@ -176,3 +176,22 @@ The settings of a `GROUP_CONCAT` and of a filter opened in a panel beside the el
 - ✅ Checks: tests of the interface, screen in light and dark modes and at a real 150%, keyboard alone and pointer
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md` (components of the Pivoteur, lengths in pixels, tests), module comments
 - ✅ Documented in the specification: F-21, F-44, F-47, F-48
+
+## Conclusion
+
+**Under way on 2026-12-26.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-10-31 | Roadmap created; work started the same day, with the benchmarks of the engine; engine in Rust, compiled to WebAssembly, chosen |
+| 2026-11-01 | Plan refocused on a first slice with `COUNT` and `SUM`, and on ANSI SQL for the dialect |
+| 2026-11-02 | First slice merged, released in v0.9.0 |
+| 2026-11-03 | Sorts, filters, layout, widths, precisions of the time (v0.10.0) |
+| 2026-11-05 | `GROUP_CONCAT` (v0.11.0) |
+| 2026-11-10 | Shares of a total (v0.12.0) |
+| 2026-11-15 | Streaming planned and measured |
+| 2026-11-16 | Streaming merged (v0.13.0) |
+| 2026-11-20 | Hidden elements, settings in the menus (v0.15.0) |
+| 2026-12-25 | Classes of numbers planned, for the histograms |
+
+**Left**: the open boxes above: filters by an expression, classes of numbers, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.

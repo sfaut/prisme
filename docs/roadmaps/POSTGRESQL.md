@@ -1,7 +1,5 @@
 # PostgreSQL: progress
 
-**Closed on 2026-12-17.** Steps 0 to 8 are done, and merged into `master`. Two possibilities of step 7 leave this roadmap for later, as features common to the engines: the display of the extensions (`docs/ideas/EXTENSIONS.md`) and the plans of a query (`docs/ideas/EXPLAIN.md`). The last open point, the settings of a session behind a pooler, goes to `docs/ideas/QUESTIONS.md` (question 37). What the connector is and does is described in `docs/guides/engines/POSTGRESQL.md`, and for the user in the README, section "PostgreSQL databases"; this file stays as the record of the decisions and of the steps.
-
 Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/reference/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
@@ -247,3 +245,25 @@ Left for later on 2026-12-17, the facts gathered here recorded with the ideas:
 - Transaction state, change upstream or query: settled at step 0 with the protocol (decision 4), the state read from `ReadyForQuery`; the query of decision 34 is no longer needed.
 - Oldest supported version: settled at step 0 (decision 1), 12.0, validated on 2026-12-13.
 - Settings of a session behind a pooler in transaction mode (`search_path`, `TimeZone`, read-only): set again in each transaction, or a setting of the connection that names the pooler (step 5, decision 43). Not settled: moved to `docs/ideas/QUESTIONS.md`, question 37, on 2026-12-17.
+
+## Conclusion
+
+**Finished on 2026-12-17.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-13 | Roadmap created; work started the same day, with the measures of step 0; protocol of the connector and oldest version settled (decisions 1 and 3) |
+| 2026-12-14 | Common contracts, TLS of MySQL and MariaDB |
+| 2026-12-15 | Dialect, connector, server |
+| 2026-12-16 | Mockup of the interface settled, then the interface |
+| 2026-12-17 | Progress of a statement, documentation. Finished |
+| 2026-12-18 | Released in v0.20.0 |
+
+**Delivered**: steps 0 to 8: PostgreSQL is the fourth engine of Prisme, from its version 12.0. What the connector is and does is described in `docs/guides/engines/POSTGRESQL.md`, and for the user in the README, section "PostgreSQL databases".
+
+**Changed on the way**: the plan started from `tokio-postgres`; the measures of step 0 led to a client of Prisme over `postgres-protocol` (decision 3), which also reads the state of the transaction without a query (decision 4).
+
+**Left**:
+
+- The display of the extensions (`docs/ideas/EXTENSIONS.md`) and the plans of a query (`docs/ideas/EXPLAIN.md`), as features common to the engines.
+- The settings of a session behind a pooler: `docs/ideas/QUESTIONS.md`, question 37.

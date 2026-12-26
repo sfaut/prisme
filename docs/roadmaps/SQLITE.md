@@ -135,3 +135,21 @@ Architecture:
 ## Open points, settled at their step
 
 - Switch needed by **Enregistrer dans un fichier…**, and its fate in a read-only session: settled at step 5, no switch, read-only sessions included, as the copy writes a new file and no database of the session (`crates/server/src/query_session/session.rs`, `backup`).
+
+## Conclusion
+
+**Finished on 2026-11-24.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-11-22 | Roadmap created; work started the same evening, with the measures of step 0; contracts of the connectors, storage, locations |
+| 2026-11-23 | Dialect, connector, server, start of the interface |
+| 2026-11-24 | End of the interface, documentation. Finished, merged into `master` and released in v0.15.0 |
+| 2026-12-03 | CSV files read as tables, files limited to the allowed folders (v0.17.0) |
+| 2026-12-06 | Attachments of a session behind a trait of their own, with the uniform contracts of the engines (v0.17.0) |
+
+**Delivered**: the eight steps, every box ticked: SQLite is the first engine of Prisme after MySQL and MariaDB.
+
+**What it brought to the next ones**: the contracts written here (driver, session, catalog, capabilities, locations) are those that DuckDB, PostgreSQL and ClickHouse filled after it.
+
+**Left**: the protocols `s3` and `ftp`, which decision 1 leaves for later behind the same contract.
