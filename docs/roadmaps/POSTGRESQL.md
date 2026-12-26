@@ -1,5 +1,15 @@
 # PostgreSQL: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-12-13 |
+> | **Work started** | 2026-12-13 |
+> | **Finished** | 2026-12-17 |
+> | **Released** | v0.20.0 (2026-12-18) |
+> | **Left** | extensions, plans of a query, settings behind a pooler, moved to `docs/ideas/` |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on PostgreSQL as a source, the fourth engine after MySQL / MariaDB, SQLite and DuckDB, and the second one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`postgresql-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'postgresql-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/reference/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 PostgreSQL brings notions Prisme has not met yet: a connection bound to one database, without `USE`; a `search_path` of several schemas; TLS, which hosted servers often require; errors with a SQLSTATE code and the position of the error in the query; a rich set of types (arrays, ranges, network addresses, composites, domains); materialized views, partitions and many other kinds of objects; transactional DDL; a transaction that fails stays aborted until its `ROLLBACK`. The common contracts (`crates/connectors/src/api.rs`, `crates/connectors/src/server.rs`) change with it, and the MySQL connector where they do.
@@ -248,7 +258,7 @@ Left for later on 2026-12-17, the facts gathered here recorded with the ideas:
 
 ## Conclusion
 
-**Finished on 2026-12-17.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|
