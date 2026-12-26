@@ -22,7 +22,7 @@ const { t } = i18n.global
 /**
  * Icon and title of each kind of alert.
  */
-const ALERTS: Record<string, { icon: Component; title: () => string }> = {
+export const ALERTS: Record<string, { icon: Component; title: () => string }> = {
   note: { icon: Info, title: () => t('notebook.alert.note') },
   tip: { icon: Lightbulb, title: () => t('notebook.alert.tip') },
   important: { icon: MessageSquareWarning, title: () => t('notebook.alert.important') },

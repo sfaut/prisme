@@ -1,7 +1,8 @@
 <!--
   Editor of a text cell, on CodeMirror 6: Markdown or HTML, with the gutter,
   the theme and the indentation of the SQL editor. Its height is that of its
-  lines: it never scrolls. Ctrl+Enter (Cmd+Enter on Mac) emits `run`. The
+  lines: it never scrolls. In Markdown, `[!` offers the alerts
+  (`alertCompletion.ts`). Ctrl+Enter (Cmd+Enter on Mac) emits `run`. The
   text binds with `v-model`.
 -->
 <script setup lang="ts">
@@ -19,6 +20,8 @@ import {
 import { editorPhrases } from '@/components/editor/editorPhrases'
 import { editorTheme } from '@/components/editor/editorTheme'
 import { sqlSetup } from '@/components/editor/sqlSetup'
+
+import { alertCompletion } from './alertCompletion'
 
 const props = defineProps<{
   /**
@@ -73,9 +76,12 @@ onMounted(() => {
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ 'aria-label': props.label }),
       editorTheme(),
-      // The HTML written in Markdown is shown as text: its tags are not completed.
+      // The alerts alone are completed in Markdown, not its HTML tags.
       props.kind === 'markdown'
-        ? markdown({ base: markdownLanguage, completeHTMLTags: false })
+        ? [
+            markdown({ base: markdownLanguage, completeHTMLTags: false }),
+            markdownLanguage.data.of({ autocomplete: alertCompletion }),
+          ]
         : html(),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) {

@@ -182,6 +182,7 @@ The texts come in the five languages with each step.
 
 - ✅ Keyboard, light and dark modes, whole notebook checked on screen
 - ✅ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
+45. **`[!` offers the five alerts in a Markdown cell**, with their title in the language of the interface. The one chosen writes its whole marker, `> ` included, then a quoted line for the text. Nothing is offered where GitHub reads no alert: after a text, inside a quote already started, in code.
 
 ## Later
 
