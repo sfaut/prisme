@@ -126,12 +126,12 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 
 ## 5. Cells
 
-- ⬜ `notebook_cells` and `notebook_sql_cells` (decision 2)
-- ⬜ Add, name, move, delete; names refused (decision 13)
-- ⬜ SQL cell: editor, source, one query at most that returns rows (decision 15)
-- ⬜ Text cells: rendering of Markdown, HTML kept apart from the page (decision 16)
-- ⬜ Three displays of a text cell and of a SQL cell (decisions 17 and 38)
-- ⬜ Section Carnets of the preferences (decision 39)
+- ✅ `notebook_cells` and `notebook_sql_cells` (decision 2)
+- ✅ Add, name, move, delete; names refused (decision 13)
+- ✅ SQL cell: editor, source, one query at most that returns rows (decision 15)
+- ✅ Text cells: rendering of Markdown, HTML kept apart from the page (decision 16)
+- ✅ Three displays of a text cell and of a SQL cell (decisions 17 and 38)
+- ✅ Section Carnets of the preferences (decision 39)
 
 ## 6. Store of the results
 

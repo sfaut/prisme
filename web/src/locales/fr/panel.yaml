@@ -1,6 +1,7 @@
 bar:
   label: 'Volets'
 panel:
+  cells: 'Cellules'
   navigator: 'Navigateur d’objets'
   editor: 'Éditeur'
   result: 'Résultat'

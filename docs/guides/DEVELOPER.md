@@ -139,6 +139,23 @@ The positions in the SQL text are brought back within the text when it is shorte
 
 The widths, the order, the sort and the scroll apply only to a result with the same `columns`; the filter applies to any result, on all the columns if they changed. A new run gives each new tab the display of the tab it replaces, with the configuration of the Pivoteur (`carry_over`, see "Pivoteur"). The configuration of the Pivoteur, the widths of its sections (`fields_px`, `zones_px`) and of its table are saved in `result_tabs.pivot` (see "Pivoteur"), the preferences in `users` (`GET` / `PUT /api/settings`).
 
+**Notebook** (`notebooks.display`, `PUT /api/notebooks/{id}/display`, `notebooks` store, received with the documents; type `NotebookDisplay`, `crates/server/src/notebooks/display.rs`):
+
+| Field | Type | Default | Role |
+|---|---|---|---|
+| `width_percent` | 50 to 100 | that of the preferences | Width of the column of the cells |
+| `cells`, `explorer` | panels | open, closed | List of the cells, data explorer |
+| `active_cell` | id or `null` | `null` | Cell with the coloured frame |
+| `scroll_top` | CSS pixels | 0 | Place in the page |
+
+**Cell** (`notebook_cells.display`, `PUT /api/notebooks/{id}/cells/{cell_id}/display`, `notebookCells` store, read with the cells; type `CellDisplay`):
+
+| Field | Type | Default | Role |
+|---|---|---|---|
+| `view` | `code` / `both` / `result` | `both` | What the cell shows |
+| `sql_height`, `grid_height` | CSS pixels or `null` | `null`: automatic | Heights set by the lines under the SQL and the grid |
+| `grid` | as that of a result tab, or `null` | `null` | Display of the grid |
+
 **Reset.** The button **Réinitialiser l’affichage** of the activity bar (Ctrl-K then 0) brings the display of its editor back to the defaults (`editorDisplays.reset`): the panels, the navigator (the source of the editor open, at the top, the comments hidden), the layout of the grid of each result tab (its filter kept) and the widths of the sections of their Pivoteur. The position in the SQL text, the result tab shown, the configuration of the Pivoteur, the documents of the user and of the other editors stay. The objects of the display are reset in place, so that the components that hold them follow.
 
 ### Icons and actions
@@ -202,6 +219,10 @@ Rules:
 | `Library` | Open the library (Ctrl-K then O); its view "Tous les documents" | account menu of the top bar (`TopBar`); library's tree (`LibraryTree`) |
 | `FilePen` | Drafts of the library | library's tree |
 | `FileCode` | An editor of the library | library's list (`LibraryList`) |
+| `List` | Open / close the list of the cells of a notebook | activity bar (`NotebookActivityBar`) |
+| `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
+| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`) |
+| `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
 | `Notebook` | A notebook; create one | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
 | `Folder` / `FolderOpen` | A folder of the library / the one shown | library's tree and list |
@@ -310,6 +331,7 @@ The interface is built in lengths relative to the root, `:root` being fixed: ste
 | `reka-ui` 2.12.0 | `side-offset` of the menus and lists (a number, passed to Floating UI). | `--popup-offset` | `UiSelect.vue`, `UiDropdownMenu.vue`, `PivotLayoutPopover.vue` |
 | `reka-ui` 2.12.0 | `estimate-size` of `TreeVirtualizer` (built on `@tanstack/vue-virtual`): height of a line of the tree, to turn the scroll position (in pixels) into the lines to draw. | `--row-height` | `NavigatorPanel.vue` |
 | `reka-ui` 2.12.0 | `estimate-size` of `ListboxVirtualizer`, on the same library: height of a value of a list. | `--row-height` | `PivotFilterValues.vue` |
+| DOM (pointer) | Height set by the line under the SQL of a cell of a notebook: its smallest value. | `--notebook-sql-min-height` | `NotebookSqlArea.vue` |
 
 The pointer and the scroll position also give pixels. A column of the grid resized with the mouse converts its width into `rem` once, at the time of the drag (`resizedWidth` in `resultGrid.ts`). The result grid turns its scroll position into the rows to draw with the height of a row, read once (`--grid-row-height`, `drawnRange` in `resultGrid.ts`), and places these rows itself in CSS (`calc(var(--grid-row-height) * n)`). The pivot table of the Pivoteur does the same on both axes, with the height of a row of the grid and the widths of its columns of labels (`--grid-row-height`, `--pivot-label-width`, `--pivot-level-width`, in `PivotGrid.vue`). The default width of each of its columns of values is a number of steps of `--spacing`, computed from the lengths of its texts with the width of a character, the room beside the text and the bounds of the estimate of the result grid (`--grid-char-width`, an `em` of the font of the table, which is that of the root, `--grid-cell-room`, `--grid-column-min-width`, `--grid-estimated-max-width`; `defaultSteps` in `pivotWidths.ts`). A width given to one of its columns is a number of steps of `--spacing`: a drag or a fit converts the pixels into steps with the length of a step and the bounds of the grid, read once (`--spacing`, `--grid-column-min-width`, `--grid-fitted-max-width`), and the table draws them in CSS (`calc(var(--spacing) * n)`).
 
@@ -432,6 +454,20 @@ The operand of a filter on a measure is checked twice: by the interface, for the
 **Dates.** A date is read in the text of its cell, by the civil calendar (`crates/pivot/src/dates.rs`). A cell outside of the calendar (a date without a day in it, a year outside of 0001 to 9999, any other text) stops the computation when a row taken into account holds it; the page reads the value in its own rows for its message, and empties the table, as for every error of calculation. The servers read such dates each in their own way ([reference/SQL-COMPARISON.md](../reference/SQL-COMPARISON.md), section 3.12). A cell that holds no date stops the computation (`invalid_date`).
 
 **Tests.** `cargo test -p prisme-store`, `-p prisme-pivot` (the example of the specification, `crates/pivot/src/tests.rs`) and `-p prisme-web-engine` run natively. In `web/`, the specs `pivotConfig`, `pivotLayout`, `pivotClient`, `pivotEngine`, `pivotMenus`, `pivotFilterMenu`, `PivotSections.component`, `PivotConcatSubmenus.component`, `PivotFilterSubmenus.component`, `PivotLayoutPopover.component` and `PivotFilterValues.component` run with the other Vitest tests. `node bench/pivot/run.mjs` measures the engine (see "Benchmarks"). After a change of `crates/store`, `crates/pivot` or `crates/web-engine`, see "Working on the interface" for its rebuild.
+
+## Notebook
+
+The notebook follows `docs/roadmaps/NOTEBOOK.md`, whose decisions the code cites.
+
+**Cells.** On the server, `crates/server/src/notebooks/cells.rs`: one route per thing of a cell (name, text, source, display), so that a refused name never loses a text. In the page, the `notebookCells` store holds the cells of the open notebooks: the structure, the names and the sources are saved at once, the texts and the displays by `deferredSave`. `NotebookPage.vue` draws the column, `NotebookCellFrame.vue` a cell; its content is `NotebookSqlArea.vue` or `NotebookTextBody.vue`.
+
+**Opening.** Every open notebook stays mounted, as the editors, and reads its cells at once; it connects to no source. The catalog of a source, for the completion, is read when a cell on it becomes active.
+
+**One result.** The analysis of a SQL cell asks for `single_result`: each query that returns rows beyond the first is underlined (`crates/dialects/src/rows.rs`, `ErrorDetail::SecondResult`).
+
+**Text cells.** `cellRendering.ts` writes the HTML of a cell: Markdown through `markdown-it`, which shows as text the HTML written in it, then both kinds through `dompurify`, which removes scripts, event handlers and forms. `NotebookCellRendering.vue` puts it in a shadow tree, in a block with `contain: layout`: neither its styles nor its elements in `position: fixed` leave the cell. The rules of the Markdown are in `cellRendering.css`, as the styles of Tailwind stop at the shadow tree.
+
+**Lines that resize.** `NotebookResizeLine.vue` sets the height of one element; it is drawn by `split/splitLine.css`, shared with the splitters.
 
 ## Building the single executable
 
@@ -1122,7 +1158,7 @@ web/               Vue interface
     navigator/     object navigator
     connections/   connections manager: list, settings, creation, deletion
     editor/        view of an editor, SQL editor
-    notebook/      view of a notebook, its title
+    notebook/      view of a notebook: its page, its cells, the list of the cells
     library/       library of the documents: window, tree of the folders, list, card, badges
     result/        result tabs, their content, the grid, CSV and CTE
     pivot/         Pivoteur: panel, sections, table, popovers, client of the engine

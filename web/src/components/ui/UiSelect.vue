@@ -50,6 +50,10 @@ const props = defineProps<{
    * Name of the field, read by screen readers (`aria-label`).
    */
   label: string
+  /**
+   * Text of the button while no value is chosen.
+   */
+  placeholder?: string
 }>()
 
 /**
@@ -71,7 +75,9 @@ const current = computed(() => props.items.find((item) => item.value === model.v
       class="inline-flex h-8 cursor-pointer items-center gap-3 rounded-control border border-line bg-surface px-3 text-base text-fg-strong hover:bg-surface-sunken"
     >
       <component :is="current.icon" v-if="current?.icon" class="size-5 shrink-0" />
-      <span class="min-w-0 flex-1 truncate text-start text-trim">{{ current?.label }}</span>
+      <span class="min-w-0 flex-1 truncate text-start text-trim">{{
+        current?.label ?? placeholder
+      }}</span>
       <select-icon as-child>
         <ChevronDown class="size-5 shrink-0 text-fg-faint" />
       </select-icon>

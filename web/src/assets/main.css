@@ -190,6 +190,10 @@
   --gutter-font-size: var(--text-sm);
   --gutter-digits: 4;
 
+  /* Cells of a notebook, read by the code (`cssPixels`): smallest height
+     set by hand of the SQL, about two lines. */
+  --notebook-sql-min-height: --spacing(12);
+
   /* Read by the code (`cssPixels`): height of a line of the navigator's
      tree (`h-(--row-height)`) and of the result grid (virtual scrolling),
      gap between a menu or a list and its trigger (positioning of Reka
@@ -324,6 +328,12 @@
 /* Lengths read by the code (`cssPixels`): registered as lengths, so that
    the browser resolves their steps of `--spacing` into pixels. */
 @property --row-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --notebook-sql-min-height {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;

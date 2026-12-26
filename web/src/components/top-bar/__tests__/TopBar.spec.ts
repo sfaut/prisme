@@ -139,6 +139,7 @@ describe('"Nouveau ▸ Carnet" of the top bar', () => {
       id: 2,
       name: 'Nouveau carnet',
       saved: false,
+      display: null,
     })
     await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).toBeNull())
     wrapper.unmount()
