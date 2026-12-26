@@ -302,6 +302,10 @@
      top border of 2 steps cuts it: the top corners take the height of that
      border in addition (a single rounded radius would leave them square). */
   --tab-scrollbar-thumb-radius: --spacing(1) / --spacing(3) --spacing(3) --spacing(1) --spacing(1);
+  /* The same for the scrollbar above a line that resizes
+     (`scrollbar-above-split`), whose thumb has its transparent border below. */
+  --split-scrollbar-thumb-radius: --spacing(1) / --spacing(1) --spacing(1)
+    calc(--spacing(1) + var(--split-hit-margin)) calc(--spacing(1) + var(--split-hit-margin));
 
   /* Lines: the only lengths in pixels, to stay sharp on screen (a fraction
      of a pixel would blur a line). Borders, focus outline and move marker of
@@ -553,5 +557,25 @@
   &[data-state='active']::before,
   &[data-state='active'] + &::before {
     content: none;
+  }
+}
+
+/*
+  Area that scrolls sideways right above a line that resizes it, in a cell of a
+  notebook: its horizontal scrollbar has a lane of its own. The bar is higher
+  by the zone where the pointer grabs the line (`--split-hit-margin`), and its
+  thumb stays above that zone: each one is grabbed without the other. Nothing
+  changes for a content that does not scroll. A browser without
+  `::-webkit-scrollbar` keeps its thin bar against the line.
+*/
+@utility scrollbar-above-split {
+  &::-webkit-scrollbar {
+    height: calc(--spacing(2) + var(--split-hit-margin));
+  }
+
+  &::-webkit-scrollbar-thumb:horizontal {
+    border-block-end: var(--split-hit-margin) solid transparent;
+    border-radius: var(--split-scrollbar-thumb-radius);
+    background-clip: padding-box;
   }
 }

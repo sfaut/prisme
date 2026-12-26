@@ -114,13 +114,13 @@ const summary = computed(() => {
 
 /**
  * Height of the grid: the one set by hand, else that of its rows, up to the
- * number of the preferences, under the header.
+ * number of the preferences, under the header and above the scrollbar.
  */
 const gridStyle = computed(() => {
   const height = display.value.grid_height
   return height === null
     ? {
-        maxBlockSize: `calc(${settings.notebook.resultRows + 1} * var(--grid-row-height))`,
+        maxBlockSize: `calc(${settings.notebook.resultRows + 1} * var(--grid-row-height) + var(--scrollbar-height))`,
       }
     : { blockSize: `${height}px` }
 })
