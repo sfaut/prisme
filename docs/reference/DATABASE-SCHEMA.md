@@ -18,6 +18,7 @@ erDiagram
     connections ||--o| connection_file_options : connection_id
     connections ||--o| connection_probes : connection_id
     connections ||--o| connection_servers : connection_id
+    connections |o--o{ notebook_sql_cells : connection_id
     document_badges ||--o{ document_badge_links : badge_id
     document_folders |o--o{ document_folders : parent_id
     document_folders |o--o{ documents : folder_id
@@ -340,6 +341,9 @@ Users, with their profile and their preferences.
 | `update_seen_version` | `TEXT` |  | empty | Last version whose notes were shown; empty for none. |
 | `remote_max_megabytes` | `INTEGER` |  | `1000` | Largest remote file downloaded, in megabytes. |
 | `concat_max_bytes` | `INTEGER` |  | `1000` | Longest text of a `GROUP_CONCAT` of the Pivoteur, in bytes. |
+| `notebook_sql_lines` | `INTEGER` |  | `10` | Largest automatic height of the SQL of a cell, in lines. |
+| `notebook_result_rows` | `INTEGER` |  | `8` | Height of a result in a notebook, in rows. |
+| `notebook_width_percent` | `INTEGER` |  | `100` | Width of the column of a new notebook, in percent of the room. |
 
 #### `user_allowed_writes`
 

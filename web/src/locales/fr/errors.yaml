@@ -26,6 +26,9 @@ field:
   time_zone: 'Fuseau horaire'
   description: 'Description'
   badge: 'Badge'
+  notebook_sql_lines: 'Hauteur du SQL'
+  notebook_result_rows: 'Hauteur des résultats'
+  notebook_width_percent: 'Largeur d’un nouveau carnet'
 unit:
   minutes: 'minutes'
   days: 'jours'
@@ -34,6 +37,8 @@ unit:
   megabytes: 'Mo'
   bytes: 'octets'
   seconds: 'secondes'
+  lines: 'lignes'
+  percent: '%'
 unreachable: 'Serveur Prisme injoignable : vérifiez qu’il est lancé.'
 request_too_large: 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
 request_refused: 'Le serveur Prisme a refusé la requête (statut {status})'

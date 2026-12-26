@@ -61,6 +61,9 @@ const FIELD_LABELS: Record<Field, () => string> = {
   time_zone: () => t('errors.field.time_zone'),
   description: () => t('errors.field.description'),
   badge: () => t('errors.field.badge'),
+  notebook_sql_lines: () => t('errors.field.notebook_sql_lines'),
+  notebook_result_rows: () => t('errors.field.notebook_result_rows'),
+  notebook_width_percent: () => t('errors.field.notebook_width_percent'),
 }
 
 /**
@@ -80,6 +83,9 @@ const FIELD_UNITS: Partial<Record<Field, () => string>> = {
   remote_download_timeout_minutes: () => t('errors.unit.minutes'),
   remote_max_megabytes: () => t('errors.unit.megabytes'),
   remote_cache_days: () => t('errors.unit.days'),
+  notebook_sql_lines: () => t('errors.unit.lines'),
+  notebook_result_rows: () => t('errors.unit.lines'),
+  notebook_width_percent: () => t('errors.unit.percent'),
 }
 
 /**

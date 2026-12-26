@@ -104,4 +104,18 @@ export type Settings = {
    * otherwise (default).
    */
   language: string;
+  /**
+   * Largest automatic height of the SQL of a cell of a notebook, in lines,
+   * 10 by default.
+   */
+  notebook_sql_lines: number;
+  /**
+   * Height of a result in a notebook, in rows, 8 by default.
+   */
+  notebook_result_rows: number;
+  /**
+   * Width of the column of a new notebook, in percent of the room, 100 by
+   * default.
+   */
+  notebook_width_percent: number;
 };

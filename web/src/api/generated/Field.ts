@@ -30,4 +30,7 @@ export type Field =
   | "allowed_folder"
   | "time_zone"
   | "description"
-  | "badge";
+  | "badge"
+  | "notebook_sql_lines"
+  | "notebook_result_rows"
+  | "notebook_width_percent";

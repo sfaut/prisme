@@ -3,7 +3,8 @@
  * mode of the query sessions and the writes they allow, retention of the
  * console, indentation of the SQL editor and delay before the save of its
  * text, longest text of a `GROUP_CONCAT`
- * of the Pivoteur, reading of the remote databases, language of the interface.
+ * of the Pivoteur, reading of the remote databases, sizes of the notebooks,
+ * language of the interface.
  */
 
 import { defineStore } from 'pinia'
@@ -21,6 +22,12 @@ import { i18n, setupLanguage } from '@/i18n'
  */
 export const DEFAULT_SAVE_DELAY_MS = 1000
 
+/**
+ * Preferences of the notebooks until the settings of the user are read: the
+ * defaults of the server.
+ */
+export const DEFAULT_NOTEBOOK = { sqlLines: 10, resultRows: 8, widthPercent: 100 }
+
 export const useSettingsStore = defineStore('settings', () => {
   /**
    * Settings read from the server, `null` before the first load.
@@ -33,6 +40,17 @@ export const useSettingsStore = defineStore('settings', () => {
    * the position of the cursor in the text, waits as long.
    */
   const editorSaveMs = computed(() => settings.value?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS)
+
+  /**
+   * Preferences of the notebooks: largest automatic height of the SQL of a
+   * cell in lines, height of a result in rows, width of the column of a new
+   * notebook in percent.
+   */
+  const notebook = computed(() => ({
+    sqlLines: settings.value?.notebook_sql_lines ?? DEFAULT_NOTEBOOK.sqlLines,
+    resultRows: settings.value?.notebook_result_rows ?? DEFAULT_NOTEBOOK.resultRows,
+    widthPercent: settings.value?.notebook_width_percent ?? DEFAULT_NOTEBOOK.widthPercent,
+  }))
 
   /**
    * Loads the settings from the server.
@@ -79,6 +97,9 @@ export const useSettingsStore = defineStore('settings', () => {
       remote_download_timeout_minutes: current.remote_download_timeout_minutes,
       remote_max_megabytes: current.remote_max_megabytes,
       remote_cache_days: current.remote_cache_days,
+      notebook_sql_lines: current.notebook_sql_lines,
+      notebook_result_rows: current.notebook_result_rows,
+      notebook_width_percent: current.notebook_width_percent,
       time_zone: current.time_zone,
       zoned_text: current.zoned_text,
       language: current.language,
@@ -87,5 +108,5 @@ export const useSettingsStore = defineStore('settings', () => {
     await applyLanguage()
   }
 
-  return { settings, editorSaveMs, load, update }
+  return { settings, editorSaveMs, notebook, load, update }
 })

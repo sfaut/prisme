@@ -81,6 +81,12 @@ pub(crate) enum Field {
     Description,
     /// Badge of a saved editor.
     Badge,
+    /// Largest automatic height of the SQL of a cell of a notebook, in lines.
+    NotebookSqlLines,
+    /// Height of a result in a notebook, in rows.
+    NotebookResultRows,
+    /// Width of the column of a notebook, in percent of the room.
+    NotebookWidthPercent,
 }
 
 impl fmt::Display for Field {

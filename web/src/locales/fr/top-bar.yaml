@@ -18,6 +18,9 @@ preferences:
     editor:
       label: 'Éditeur SQL'
       description: 'La mise en forme du texte des requêtes.'
+    notebook:
+      label: 'Carnets'
+      description: 'La taille des cellules et de la page, tant qu’elle n’est pas réglée à la main.'
     pivot:
       label: 'Pivoteur'
       description: 'Le calcul des tableaux croisés.'
@@ -46,6 +49,8 @@ preferences:
     days: 'jours'
     bytes: 'octets'
     megabytes: 'Mo'
+    lines: 'lignes'
+    percent: '%'
   row:
     row_limit:
       label: 'Limite de lignes par défaut'
@@ -76,6 +81,15 @@ preferences:
     purge:
       label: 'Purge des brouillons fermés'
       description: 'Un brouillon fermé reste rouvrable pendant ce temps, puis il est supprimé avec ses résultats. De 1 à 3 650 jours.'
+    notebook_sql:
+      label: 'Hauteur du SQL'
+      description: 'Une cellule grandit avec son SQL jusqu’à ce nombre de lignes, puis elle défile. De 4 à 50 lignes.'
+    notebook_result:
+      label: 'Hauteur des résultats'
+      description: 'Lignes visibles d’un résultat ; les autres défilent. De 3 à 50 lignes.'
+    notebook_width:
+      label: 'Largeur d’un nouveau carnet'
+      description: 'Part de la place disponible que prend la colonne des cellules. De 50 à 100 %.'
     concat:
       label: 'Longueur d’un GROUP_CONCAT'
       description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mo.'

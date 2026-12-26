@@ -18,6 +18,9 @@ preferences:
     editor:
       label: 'Editor SQL'
       description: 'El formato del texto de las consultas.'
+    notebook:
+      label: 'Cuadernos'
+      description: 'El tamaño de las celdas y de la página, mientras no se ajuste a mano.'
     pivot:
       label: 'Pivoteur'
       description: 'El cálculo de las tablas dinámicas.'
@@ -46,6 +49,8 @@ preferences:
     days: 'días'
     bytes: 'bytes'
     megabytes: 'MB'
+    lines: 'líneas'
+    percent: '%'
   row:
     row_limit:
       label: 'Límite de filas por defecto'
@@ -76,6 +81,15 @@ preferences:
     purge:
       label: 'Purga de los borradores cerrados'
       description: 'Un borrador cerrado se puede reabrir durante este tiempo, luego se elimina con sus resultados. De 1 a 3650 días.'
+    notebook_sql:
+      label: 'Altura del SQL'
+      description: 'Una celda crece con su SQL hasta este número de líneas y después se desplaza. De 4 a 50 líneas.'
+    notebook_result:
+      label: 'Altura de los resultados'
+      description: 'Filas visibles de un resultado; las demás se desplazan. De 3 a 50 filas.'
+    notebook_width:
+      label: 'Anchura de un cuaderno nuevo'
+      description: 'Parte del espacio disponible que ocupa la columna de las celdas. Del 50 al 100 %.'
     concat:
       label: 'Longitud de un GROUP_CONCAT'
       description: 'Más allá, el Pivoteur conserva los valores completos que caben, seguidos de «…» y del número de valores omitidos. De 100 bytes a 1 MB.'

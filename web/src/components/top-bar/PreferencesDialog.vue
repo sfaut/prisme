@@ -41,6 +41,7 @@ import {
   Grid2x2,
   History,
   Languages,
+  NotebookText,
   RefreshCw,
   ShieldCheck,
   SquareTerminal,
@@ -56,7 +57,7 @@ import type { WriteKind } from '@/api/generated/WriteKind'
 import { formatRowCount } from '@/api/querySession/labels'
 import { WRITE_KIND_COUNT } from '@/api/writeKinds'
 import { LANGUAGES } from '@/i18n'
-import { DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
+import { DEFAULT_NOTEBOOK, DEFAULT_SAVE_DELAY_MS, useSettingsStore } from '@/stores/settings'
 import { useUpdateStore } from '@/stores/update'
 import type { UpdateSettings } from '@/api/generated/UpdateSettings'
 
@@ -95,6 +96,7 @@ type Section =
   | 'queries'
   | 'writes'
   | 'editor'
+  | 'notebook'
   | 'pivot'
   | 'console'
   | 'remote'
@@ -130,6 +132,12 @@ const SECTIONS = computed<
     label: t('top-bar.preferences.section.editor.label'),
     icon: Code,
     description: t('top-bar.preferences.section.editor.description'),
+  },
+  {
+    value: 'notebook',
+    label: t('top-bar.preferences.section.notebook.label'),
+    icon: NotebookText,
+    description: t('top-bar.preferences.section.notebook.description'),
   },
   {
     value: 'pivot',
@@ -263,6 +271,17 @@ const REMOTE = {
 }
 
 /**
+ * Bounds of the sizes of the notebooks: largest automatic height of the SQL
+ * in lines, height of a result in rows, width of a new notebook in percent.
+ * The server checks the same bounds.
+ */
+const NOTEBOOK = {
+  sql: { min: 4, max: 50 },
+  result: { min: 3, max: 50 },
+  width: { min: 50, max: 100 },
+}
+
+/**
  * Longest name of a time zone, in characters: the server checks the same.
  */
 const TIME_ZONE_MAX = 64
@@ -302,6 +321,9 @@ const form = reactive({
   remote_download_timeout_minutes: REMOTE.download.default,
   remote_max_megabytes: REMOTE.size.default,
   remote_cache_days: REMOTE.cache.default,
+  notebook_sql_lines: DEFAULT_NOTEBOOK.sqlLines,
+  notebook_result_rows: DEFAULT_NOTEBOOK.resultRows,
+  notebook_width_percent: DEFAULT_NOTEBOOK.widthPercent,
   time_zone: '',
   zoned_text: 'session' as ZonedText,
 })
@@ -395,6 +417,9 @@ watch(open, async (isOpen) => {
     settings.settings?.remote_download_timeout_minutes ?? REMOTE.download.default
   form.remote_max_megabytes = settings.settings?.remote_max_megabytes ?? REMOTE.size.default
   form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
+  form.notebook_sql_lines = settings.notebook.sqlLines
+  form.notebook_result_rows = settings.notebook.resultRows
+  form.notebook_width_percent = settings.notebook.widthPercent
   form.time_zone = settings.settings?.time_zone ?? ''
   const saved = settings.settings?.language ?? ''
   language.value = LANGUAGES.some((item) => item.code === saved) ? saved : AUTOMATIC_LANGUAGE
@@ -632,6 +657,59 @@ async function save(): Promise<void> {
                 class="w-27"
               />
               <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.days') }}</span>
+            </ui-setting-row>
+          </ui-setting-list>
+
+          <ui-setting-list v-else-if="item.value === 'notebook'">
+            <ui-setting-row
+              :label="$t('top-bar.preferences.row.notebook_sql.label')"
+              :description="$t('top-bar.preferences.row.notebook_sql.description')"
+              for="preferences-notebook-sql"
+            >
+              <ui-input
+                id="preferences-notebook-sql"
+                v-model="form.notebook_sql_lines"
+                type="number"
+                :min="NOTEBOOK.sql.min"
+                :max="NOTEBOOK.sql.max"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.lines') }}</span>
+            </ui-setting-row>
+            <ui-setting-row
+              :label="$t('top-bar.preferences.row.notebook_result.label')"
+              :description="$t('top-bar.preferences.row.notebook_result.description')"
+              for="preferences-notebook-result"
+            >
+              <ui-input
+                id="preferences-notebook-result"
+                v-model="form.notebook_result_rows"
+                type="number"
+                :min="NOTEBOOK.result.min"
+                :max="NOTEBOOK.result.max"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">{{ $t('top-bar.preferences.unit.lines') }}</span>
+            </ui-setting-row>
+            <ui-setting-row
+              :label="$t('top-bar.preferences.row.notebook_width.label')"
+              :description="$t('top-bar.preferences.row.notebook_width.description')"
+              for="preferences-notebook-width"
+            >
+              <ui-input
+                id="preferences-notebook-width"
+                v-model="form.notebook_width_percent"
+                type="number"
+                :min="NOTEBOOK.width.min"
+                :max="NOTEBOOK.width.max"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.percent')
+              }}</span>
             </ui-setting-row>
           </ui-setting-list>
 

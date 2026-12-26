@@ -104,6 +104,9 @@ pub(crate) fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[Wr
         time_zone: current.time_zone,
         language: current.language,
         zoned_text: current.zoned_text,
+        notebook_sql_lines: current.notebook_sql_lines,
+        notebook_result_rows: current.notebook_result_rows,
+        notebook_width_percent: current.notebook_width_percent,
     };
     settings::update(db, user_id, &update).unwrap();
 }

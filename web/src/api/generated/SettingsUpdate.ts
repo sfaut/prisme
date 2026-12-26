@@ -89,4 +89,18 @@ export type SettingsUpdate = {
    * New language of the interface; empty, that of the browser.
    */
   language: string;
+  /**
+   * New largest automatic height of the SQL of a cell, in lines
+   * (`NOTEBOOK_SQL_LINES`).
+   */
+  notebook_sql_lines: number;
+  /**
+   * New height of a result in a notebook, in rows (`NOTEBOOK_RESULT_ROWS`).
+   */
+  notebook_result_rows: number;
+  /**
+   * New width of the column of a new notebook, in percent
+   * (`NOTEBOOK_WIDTH_PERCENT`).
+   */
+  notebook_width_percent: number;
 };

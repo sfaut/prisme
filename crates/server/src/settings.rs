@@ -8,7 +8,9 @@
 //! the shortest delay between two computations of the Pivoteur during the
 //! reception of the rows, and the time zone of the sessions with the text of
 //! a timestamp with time zone (`docs/roadmaps/DUCKDB.md`, decision 41), and the
-//! language of the interface (`docs/roadmaps/I18N.md`, decision 3).
+//! language of the interface (`docs/roadmaps/I18N.md`, decision 3), and the
+//! heights and the width of the notebooks (`docs/roadmaps/NOTEBOOK.md`,
+//! decision 39).
 //!
 //! The settings are stored in the `users` table (see `migrations/internal/0003_users_row_limit.sql`,
 //! `migrations/internal/0011_users_read_only_session.sql`,
@@ -23,8 +25,9 @@
 //! `migrations/internal/0059_users_editor_max_mebibytes.sql`, renamed by
 //! `migrations/internal/0060_users_editor_max_megabytes.sql`,
 //! `migrations/internal/0067_users_language.sql`,
-//! `migrations/internal/0071_users_remote_max_megabytes.sql` and
-//! `migrations/internal/0072_users_concat_max_bytes_bound.sql`), the allowed writes in the
+//! `migrations/internal/0071_users_remote_max_megabytes.sql`,
+//! `migrations/internal/0072_users_concat_max_bytes_bound.sql` and
+//! `migrations/internal/0078_users_notebooks.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/internal/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/internal/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
@@ -90,6 +93,18 @@ pub(crate) const REMOTE_MAX_MEGABYTES: std::ops::RangeInclusive<u32> = 1..=100_0
 /// Bounds of the days after which an unused copy of a remote file is
 /// deleted. The database checks the same.
 pub(crate) const REMOTE_CACHE_DAYS: std::ops::RangeInclusive<u32> = 1..=3_650;
+
+/// Bounds of the largest automatic height of the SQL of a cell, in lines. The
+/// database checks the same.
+pub(crate) const NOTEBOOK_SQL_LINES: std::ops::RangeInclusive<u32> = 4..=50;
+
+/// Bounds of the height of a result in a notebook, in rows. The database
+/// checks the same.
+pub(crate) const NOTEBOOK_RESULT_ROWS: std::ops::RangeInclusive<u32> = 3..=50;
+
+/// Bounds of the width of the column of a notebook, in percent of the room.
+/// The database checks the same.
+pub(crate) const NOTEBOOK_WIDTH_PERCENT: std::ops::RangeInclusive<u32> = 50..=100;
 
 /// Longest name of a time zone, in characters. The database checks the
 /// same.
@@ -161,6 +176,14 @@ pub(crate) struct Settings {
     /// empty, the first language of the browser that Prisme has, English
     /// otherwise (default).
     pub language: String,
+    /// Largest automatic height of the SQL of a cell of a notebook, in lines,
+    /// 10 by default.
+    pub notebook_sql_lines: u32,
+    /// Height of a result in a notebook, in rows, 8 by default.
+    pub notebook_result_rows: u32,
+    /// Width of the column of a new notebook, in percent of the room, 100 by
+    /// default.
+    pub notebook_width_percent: u32,
 }
 
 impl Settings {
@@ -224,6 +247,14 @@ pub(crate) struct SettingsUpdate {
     pub zoned_text: ZonedText,
     /// New language of the interface; empty, that of the browser.
     pub language: String,
+    /// New largest automatic height of the SQL of a cell, in lines
+    /// (`NOTEBOOK_SQL_LINES`).
+    pub notebook_sql_lines: u32,
+    /// New height of a result in a notebook, in rows (`NOTEBOOK_RESULT_ROWS`).
+    pub notebook_result_rows: u32,
+    /// New width of the column of a new notebook, in percent
+    /// (`NOTEBOOK_WIDTH_PERCENT`).
+    pub notebook_width_percent: u32,
 }
 
 /// Errors of settings management.
@@ -260,9 +291,10 @@ pub(crate) enum SettingsError {
     #[error("pivot_refresh_ms: between {min} and {max} milliseconds", min = PIVOT_REFRESH_MS.start(), max = PIVOT_REFRESH_MS.end())]
     PivotRefreshMsOutOfRange,
 
-    /// A preference of the remote locations out of its bounds.
+    /// A preference of the remote locations or of the notebooks out of its
+    /// bounds.
     #[error("{field}: between {min} and {max}")]
-    RemoteOutOfRange {
+    OutOfRange {
         /// Field out of its bounds.
         field: Field,
         /// Smallest value allowed.
@@ -329,7 +361,7 @@ impl SettingsError {
             Self::InvalidLanguage(value) => ErrorDetail::InvalidLanguage {
                 value: value.clone(),
             },
-            Self::RemoteOutOfRange { field, min, max } => ErrorDetail::FieldRange {
+            Self::OutOfRange { field, min, max } => ErrorDetail::FieldRange {
                 field: *field,
                 min: *min,
                 max: *max,
@@ -364,8 +396,9 @@ pub(crate) fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
 /// `SettingsError::ConcatMaxBytesOutOfRange`
 /// if the longest text is out of `CONCAT_MAX_BYTES`,
 /// `SettingsError::PivotRefreshMsOutOfRange` if the delay is out of
-/// `PIVOT_REFRESH_MS`, `SettingsError::RemoteOutOfRange` if a preference of
-/// the remote locations is out of its bounds (`REMOTE_*`).
+/// `PIVOT_REFRESH_MS`, `SettingsError::OutOfRange` if a preference of
+/// the remote locations (`REMOTE_*`) or of the notebooks (`NOTEBOOK_*`) is out
+/// of its bounds.
 pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     check_row_limit(update.row_limit)?;
     for (field, days) in [
@@ -422,9 +455,24 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
             update.remote_cache_days,
             REMOTE_CACHE_DAYS,
         ),
+        (
+            Field::NotebookSqlLines,
+            update.notebook_sql_lines,
+            NOTEBOOK_SQL_LINES,
+        ),
+        (
+            Field::NotebookResultRows,
+            update.notebook_result_rows,
+            NOTEBOOK_RESULT_ROWS,
+        ),
+        (
+            Field::NotebookWidthPercent,
+            update.notebook_width_percent,
+            NOTEBOOK_WIDTH_PERCENT,
+        ),
     ] {
         if !bounds.contains(&value) {
-            return Err(SettingsError::RemoteOutOfRange {
+            return Err(SettingsError::OutOfRange {
                 field,
                 min: *bounds.start(),
                 max: *bounds.end(),
@@ -463,7 +511,8 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 indent_size, concat_max_bytes, pivot_refresh_ms, remote_connect_timeout_seconds,
                 remote_download_timeout_minutes, remote_max_megabytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
-                editor_max_megabytes, language
+                editor_max_megabytes, language, notebook_sql_lines, notebook_result_rows,
+                notebook_width_percent
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -488,6 +537,9 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 time_zone: row.get(12)?,
                 zoned_text: ZonedText::from_key(&row.get::<_, String>(13)?).unwrap_or_default(),
                 language: row.get(16)?,
+                notebook_sql_lines: row.get(17)?,
+                notebook_result_rows: row.get(18)?,
+                notebook_width_percent: row.get(19)?,
             })
         },
     )?;
@@ -552,8 +604,9 @@ pub(crate) fn update(
                 remote_download_timeout_minutes = ?9, remote_max_megabytes = ?10,
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
-                editor_max_megabytes = ?16, language = ?17
-         WHERE id = ?18",
+                editor_max_megabytes = ?16, language = ?17, notebook_sql_lines = ?18,
+                notebook_result_rows = ?19, notebook_width_percent = ?20
+         WHERE id = ?21",
         params![
             update.row_limit,
             update.read_only_session,
@@ -572,6 +625,9 @@ pub(crate) fn update(
             update.editor_save_ms,
             update.editor_max_megabytes,
             update.language,
+            update.notebook_sql_lines,
+            update.notebook_result_rows,
+            update.notebook_width_percent,
             user_id
         ],
     )?;
@@ -646,6 +702,9 @@ mod tests {
             time_zone: String::new(),
             zoned_text: ZonedText::Session,
             language: String::new(),
+            notebook_sql_lines: 10,
+            notebook_result_rows: 8,
+            notebook_width_percent: 100,
         }
     }
 
@@ -745,7 +804,7 @@ mod tests {
         changed.remote_cache_days = 0;
         assert!(matches!(
             update(&db, user_id, &changed),
-            Err(SettingsError::RemoteOutOfRange {
+            Err(SettingsError::OutOfRange {
                 field: Field::RemoteCacheDays,
                 ..
             })
@@ -754,11 +813,50 @@ mod tests {
         changed.remote_max_megabytes = 100_001;
         assert!(matches!(
             check_update(&changed),
-            Err(SettingsError::RemoteOutOfRange {
+            Err(SettingsError::OutOfRange {
                 field: Field::RemoteMaxMegabytes,
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn keeps_the_preferences_of_the_notebooks_within_their_bounds() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "a@example.com").unwrap();
+        let read = |settings: Settings| {
+            (
+                settings.notebook_sql_lines,
+                settings.notebook_result_rows,
+                settings.notebook_width_percent,
+            )
+        };
+        assert_eq!(read(load(&db, user_id).unwrap()), (10, 8, 100));
+
+        let mut changed = update_of(1_000);
+        changed.notebook_sql_lines = 50;
+        changed.notebook_result_rows = 3;
+        changed.notebook_width_percent = 50;
+        assert_eq!(read(update(&db, user_id, &changed).unwrap()), (50, 3, 50));
+
+        changed.notebook_width_percent = 49;
+        assert_eq!(
+            update(&db, user_id, &changed).unwrap_err().detail(),
+            ErrorDetail::FieldRange {
+                field: Field::NotebookWidthPercent,
+                min: 50,
+                max: 100
+            }
+        );
+        // The database refuses the same bounds.
+        for refused in [
+            "notebook_sql_lines = 3",
+            "notebook_result_rows = 51",
+            "notebook_width_percent = 101",
+        ] {
+            let written = db.execute(&format!("UPDATE users SET {refused}"), []);
+            assert!(written.is_err(), "{refused}");
+        }
     }
 
     #[test]

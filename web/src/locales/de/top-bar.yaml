@@ -18,6 +18,9 @@ preferences:
     editor:
       label: 'SQL-Editor'
       description: 'Die Formatierung des Abfragetextes.'
+    notebook:
+      label: 'Notizbücher'
+      description: 'Die Größe der Zellen und der Seite, solange sie nicht von Hand eingestellt ist.'
     pivot:
       label: 'Pivoteur'
       description: 'Die Berechnung der Pivot-Tabellen.'
@@ -46,6 +49,8 @@ preferences:
     days: 'Tage'
     bytes: 'Bytes'
     megabytes: 'MB'
+    lines: 'Zeilen'
+    percent: '%'
   row:
     row_limit:
       label: 'Standardzeilenlimit'
@@ -76,6 +81,15 @@ preferences:
     purge:
       label: 'Bereinigung geschlossener Entwürfe'
       description: 'Ein geschlossener Entwurf bleibt während dieser Zeit wieder öffenbar, dann wird er mit seinen Ergebnissen gelöscht. Von 1 bis 3.650 Tage.'
+    notebook_sql:
+      label: 'Höhe des SQL'
+      description: 'Eine Zelle wächst mit ihrem SQL bis zu dieser Zeilenzahl, danach wird gescrollt. Von 4 bis 50 Zeilen.'
+    notebook_result:
+      label: 'Höhe der Ergebnisse'
+      description: 'Sichtbare Zeilen eines Ergebnisses; die übrigen werden gescrollt. Von 3 bis 50 Zeilen.'
+    notebook_width:
+      label: 'Breite eines neuen Notizbuchs'
+      description: 'Anteil des verfügbaren Platzes, den die Spalte der Zellen einnimmt. Von 50 bis 100 %.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
       description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'

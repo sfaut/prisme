@@ -26,6 +26,9 @@ field:
   time_zone: 'Time zone'
   description: 'Description'
   badge: 'Badge'
+  notebook_sql_lines: 'Height of the SQL'
+  notebook_result_rows: 'Height of the results'
+  notebook_width_percent: 'Width of a new notebook'
 unit:
   minutes: 'minutes'
   days: 'days'
@@ -34,6 +37,8 @@ unit:
   megabytes: 'MB'
   bytes: 'bytes'
   seconds: 'seconds'
+  lines: 'lines'
+  percent: '%'
 unreachable: 'Prisme server unreachable: check that it is running.'
 request_too_large: 'The Prisme server refused the request, too large (status 413)'
 request_refused: 'The Prisme server refused the request (status {status})'
