@@ -99,6 +99,7 @@ Folded cells (2026-12-26):
 42. **The links of one cell are lit in the list of the cells**, what it reads and what reads it: those of the cell under the pointer, else those of the active one. They are drawn above the others, which are lighter.
 43. **Links side by side in the list of the cells**: each link has its own level, the shortest nearest to the list, and the gap between two levels is always the same. The room of every level is kept, so that the list does not move; beyond the last level, the links share it. The number of levels (10, from 1 to 20) and the gap (3 pixels, from 2 to 8) are preferences (decision 39).
 44. **Markdown is that of GitHub** ([basic syntax](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax), read on 2026-12-26): alerts, task lists, footnotes, emojis by their name, anchors of the headings, text struck through by one or two tildes, samples of the colors, comments, and the HTML it allows (`<sub>`, `<details>`, `<picture>`). The titles of the alerts are in the language of the interface, and their background has the tint of the banners. What belongs to the site of GitHub is left as text: mentions, references of tickets, links relative to a repository. The styles written in a Markdown cell are removed; an HTML cell keeps its own.
+45. **`[!` offers the five alerts in a Markdown cell**, with their title in the language of the interface. The one chosen writes its whole marker, `> ` included, then a quoted line for the text. Nothing is offered where GitHub reads no alert: after a text, inside a quote already started, in code.
 
 ## 1. Mockups
 
@@ -182,7 +183,6 @@ The texts come in the five languages with each step.
 
 - ✅ Keyboard, light and dark modes, whole notebook checked on screen
 - ✅ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
-45. **`[!` offers the five alerts in a Markdown cell**, with their title in the language of the interface. The one chosen writes its whole marker, `> ` included, then a quoted line for the text. Nothing is offered where GitHub reads no alert: after a text, inside a quote already started, in code.
 
 ## Later
 
