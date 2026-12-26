@@ -152,6 +152,7 @@ watch(activeConnection, (connectionId) => {
           :runs="runs"
           :links="links"
           @go="(cellId) => page?.go(cellId)"
+          @move="(from, to) => store.move(notebook.id, from, to)"
         />
       </aside>
     </split-panel>

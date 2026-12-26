@@ -405,7 +405,7 @@ A cell can create tables of its own there, if the preferences allow it, but the 
 
 The memory shown beside the volume of a result is what it takes in the page: showing only the SQL of a cell frees it, and the other cells still read the result.
 
-The column takes the whole width; **Largeur** (Width) narrows it. On the left, the list of the **Cellules** (Cells), opened and closed from the activity bar or by **Ctrl-K then N**, goes to the cell clicked.
+The column takes the whole width; **Largeur** (Width) narrows it. On the left, the list of the **Cellules** (Cells), opened and closed from the activity bar or by **Ctrl-K then N**, goes to the cell clicked, and moves a cell whose row is dragged.
 
 ### Library
 

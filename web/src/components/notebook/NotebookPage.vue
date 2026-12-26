@@ -17,7 +17,6 @@ import type { NotebookCell } from '@/api/generated/NotebookCell'
 import type { Message } from '@/api/messages'
 import { showsGrid } from '@/api/querySession/selectors'
 import EditorTransactionBadge from '@/components/editor/EditorTransactionBadge.vue'
-import { dropPosition } from '@/components/result/resultGrid'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
@@ -27,6 +26,7 @@ import { cellDisplay, useNotebookCellsStore } from '@/stores/notebookCells'
 import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 import { formatBytes } from '@/utils/format'
 
+import { useCellDrag } from './cellDrag'
 import { type NotebookLinks, readingOrder } from './cellLinks'
 import { GO_TO_CELL } from './goToCell'
 import NotebookCellFrame from './NotebookCellFrame.vue'
@@ -140,63 +140,13 @@ async function insert(position: number, kind: CellKind): Promise<void> {
 }
 
 /**
- * Rank of the cell being dragged, `null` outside a drag.
+ * Drag of a cell by its spine: the insertion lines receive it.
  */
-let dragged: number | null = null
-
-/**
- * Rank of the line where the cell being dragged would go, `null` outside a
- * drag.
- */
-const dropAt = ref<number | null>(null)
-
-/**
- * Starts dragging a cell: its header follows the pointer.
- *
- * @param event Start of the drag.
- * @param index Rank of the cell.
- */
-function startDrag(event: DragEvent, index: number): void {
-  dragged = index
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move'
-    event.dataTransfer.setData('text/plain', cells.value![index]!.name)
-  }
-}
-
-/**
- * Follows a drag: the line nearest to the pointer is the target.
- *
- * @param event Move of the drag.
- */
-function onDragOver(event: DragEvent): void {
-  if (dragged === null) {
-    return
-  }
-  event.preventDefault()
-  const middles = cells.value!.map((cell) => {
-    const box = elementOf(cell.id)!.getBoundingClientRect()
-    return box.top + box.height / 2
-  })
-  dropAt.value = dropPosition(middles, event.clientY)
-}
-
-/**
- * Drops the cell being dragged on the target line.
- */
-function onDrop(): void {
-  if (dragged !== null && dropAt.value !== null) {
-    void store.move(props.notebook.id, dragged, dropAt.value)
-  }
-}
-
-/**
- * End of a drag, dropped or not.
- */
-function endDrag(): void {
-  dragged = null
-  dropAt.value = null
-}
+const { dropAt, ...drag } = useCellDrag(
+  () => cells.value ?? [],
+  (cell) => elementOf(cell.id),
+  (from, to) => void store.move(props.notebook.id, from, to),
+)
 
 /**
  * Moves a cell by one rank, its spine keeping the focus.
@@ -469,9 +419,10 @@ defineExpose({ go })
       ref="page"
       class="min-h-0 flex-1 overflow-y-auto bg-surface-sunken"
       @scroll.passive="onScroll"
-      @dragover="onDragOver"
-      @drop.prevent="onDrop"
-      @dragend="endDrag"
+      @dragenter="drag.over"
+      @dragover="drag.over"
+      @drop.prevent="drag.drop"
+      @dragend="drag.end"
     >
       <div
         v-if="cells"
@@ -501,7 +452,7 @@ defineExpose({ go })
             @focusin="activate(cell.id)"
             @rename="(name) => askRenaming(cell, name)"
             @remove="askRemoval(cell)"
-            @drag-start="(event) => startDrag(event, index)"
+            @drag-start="(event) => drag.start(event, index)"
             @step="(by) => step(index, by)"
           />
           <notebook-insert-line
