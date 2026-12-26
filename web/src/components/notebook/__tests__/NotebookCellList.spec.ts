@@ -24,6 +24,30 @@ function cell(id: number): NotebookCell {
 }
 
 describe('NotebookCellList', () => {
+  it('lights the links of the cell under the pointer, else those of the active one', async () => {
+    const cells = [cell(1), cell(2), cell(3), cell(4)]
+    // 1 is read by 2, which 3 reads; 4 reads 1.
+    const reads: Record<number, number[]> = { 2: [1], 3: [2], 4: [1] }
+    const wrapper = mount(NotebookCellList, {
+      props: {
+        cells,
+        activeId: 4,
+        runs: {} as NotebookRuns,
+        links: {
+          reads: (id: number) => cells.filter((read) => reads[id]?.includes(read.id)),
+        } as unknown as NotebookLinks,
+      },
+    })
+    // Links at rest, then those lit: the last group is drawn above.
+    const drawn = () => wrapper.findAll('.arcs g').map((group) => group.findAll('path').length)
+    expect(wrapper.findAll('.arcs g')[1]!.classes()).toContain('stroke-primary')
+    expect(drawn()).toEqual([2, 1])
+    await wrapper.findAll('li')[1]!.trigger('pointerenter')
+    expect(drawn()).toEqual([1, 2])
+    await wrapper.find('ol').trigger('pointerleave')
+    expect(drawn()).toEqual([2, 1])
+  })
+
   it('moves the cell whose row is dragged to the place nearest to the pointer', async () => {
     const wrapper = mount(NotebookCellList, {
       props: {

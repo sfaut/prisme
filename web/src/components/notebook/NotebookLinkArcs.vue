@@ -1,7 +1,7 @@
 <!--
   Links between the cells, beside their list: an arrow from each cell to each
-  one that reads it, those of the active cell in the primary color. The
-  drawing is in steps of the spacing scale, as the rows it follows.
+  one that reads it. Those of one cell, both from what it reads and to what
+  reads it, are lit: in the primary color, above the others. The drawing is in steps of the spacing scale, as the rows it follows.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -30,9 +30,9 @@ const props = defineProps<{
    */
   links: NotebookLinks
   /**
-   * Id of the active cell, `null` for none.
+   * Id of the cell whose links are lit, `null` for none.
    */
-  activeId: number | null
+  litId: number | null
 }>()
 
 /**
@@ -47,13 +47,13 @@ const arcs = computed(() => {
     .filter(({ read, reader }) => read.id !== reader.id)
     .map(({ read, reader }) => ({
       key: `${read.id}-${reader.id}`,
-      active: read.id === props.activeId || reader.id === props.activeId,
+      lit: read.id === props.litId || reader.id === props.litId,
       from: rank.get(read.id)!,
       to: rank.get(reader.id)!,
     }))
     .sort((a, b) => Math.abs(a.to - a.from) - Math.abs(b.to - b.from))
   const lanes: { from: number; to: number }[][] = []
-  return links.map(({ key, active, from, to }) => {
+  const drawn = links.map(({ key, lit, from, to }) => {
     const [first, last] = [Math.min(from, to), Math.max(from, to)]
     let lane = lanes.findIndex((taken) => taken.every((arc) => arc.to < first || arc.from > last))
     if (lane < 0) {
@@ -66,12 +66,16 @@ const arcs = computed(() => {
     const out = Math.max(0.5, WIDTH - 2 - lane)
     return {
       key,
-      active,
+      lit,
       path:
         `M${WIDTH} ${start}H${out + 1}Q${out} ${start} ${out} ${start + turn}V${end - turn}` +
         `Q${out} ${end} ${out + 1} ${end}H${WIDTH - 0.5}m-0.75 -0.75l0.75 0.75l-0.75 0.75`,
     }
   })
+  return {
+    lit: drawn.filter((arc) => arc.lit),
+    others: drawn.filter((arc) => !arc.lit),
+  }
 })
 </script>
 
@@ -82,12 +86,14 @@ const arcs = computed(() => {
     :style="{ '--rows': cells.length }"
     aria-hidden="true"
   >
-    <path
-      v-for="arc in arcs"
-      :key="arc.key"
-      :d="arc.path"
-      :class="arc.active ? 'stroke-primary' : 'stroke-fg-faint'"
-    />
+    <!-- Lighter as a group: where two of them meet, they are no darker. -->
+    <g class="stroke-fg-faint opacity-60">
+      <path v-for="arc in arcs.others" :key="arc.key" :d="arc.path" />
+    </g>
+    <!-- Drawn last, above the others. -->
+    <g class="stroke-primary">
+      <path v-for="arc in arcs.lit" :key="arc.key" :d="arc.path" />
+    </g>
   </svg>
 </template>
 

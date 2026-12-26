@@ -401,7 +401,7 @@ JOIN ventes AS v ON v.client_id = c.id   -- a cell that reads ClickHouse
 GROUP BY c.pays
 ```
 
-A cell can create tables of its own there, if the preferences allow it, but the result of a cell only changes when it runs. Under each result, **Lit** (Reads) and **Lue par** (Read by) name the linked cells; arrows show the same links in the list of the cells. A result is marked **Pas à jour** (Out of date), with the reason, when a cell it read ran again, or when its SQL, its source or its database changed. Renaming or deleting a cell that others read asks for a confirmation.
+A cell can create tables of its own there, if the preferences allow it, but the result of a cell only changes when it runs. Under each result, **Lit** (Reads) and **Lue par** (Read by) name the linked cells; arrows show the same links in the list of the cells, and pointing at a cell there lights those it has, in both directions. A result is marked **Pas à jour** (Out of date), with the reason, when a cell it read ran again, or when its SQL, its source or its database changed. Renaming or deleting a cell that others read asks for a confirmation.
 
 **Tout exécuter** (Run all) runs every cell, each one after those it reads, and shows the texts as rendered. It asks first when cells write in a database, and names them. A cell does not run when one it reads failed. **Tout arrêter** (Stop all) stops everything.
 

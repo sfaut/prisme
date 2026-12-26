@@ -3,11 +3,12 @@
   (`docs/roadmaps/NOTEBOOK.md`, decision 29): the name of each cell, after
   the icon of its kind, then, for a SQL cell, its state: a dot of its color,
   with its number of rows; on the left, the arrows from a cell to those that
-  read it. A click goes to the cell, and dragging its row moves it. The active
+  read it: those of the cell under the pointer are lit, else those of the
+  active cell. A click goes to the cell, and dragging its row moves it. The active
   one is lit.
 -->
 <script setup lang="ts">
-import { shallowReactive } from 'vue'
+import { shallowReactive, shallowRef } from 'vue'
 
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import { formatRowCount } from '@/api/querySession/labels'
@@ -51,6 +52,11 @@ const emit = defineEmits<{
 }>()
 
 /**
+ * Id of the cell under the pointer, `null` for none.
+ */
+const hoveredId = shallowRef<number | null>(null)
+
+/**
  * Rows of the cells, by id.
  */
 const rows = shallowReactive(new Map<number, HTMLElement>())
@@ -80,15 +86,16 @@ const { dropAt, ...drag } = useCellDrag(
       v-if="cells.some((cell) => links.reads(cell.id).length > 0)"
       :cells="cells"
       :links="links"
-      :active-id="activeId"
+      :lit-id="hoveredId ?? activeId"
     />
-    <ol class="flex min-w-0 flex-1 flex-col">
+    <ol class="flex min-w-0 flex-1 flex-col" @pointerleave="hoveredId = null">
       <li
         v-for="(cell, index) in cells"
         :key="cell.id"
         :ref="(row) => (row ? rows.set(cell.id, row as HTMLElement) : rows.delete(cell.id))"
         class="relative flex"
         draggable="true"
+        @pointerenter="hoveredId = cell.id"
         @dragstart="drag.start($event, index)"
       >
         <span
