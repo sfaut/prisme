@@ -2711,3 +2711,22 @@ stays usable.
 
 **Decision**: the page holds them, so every unfolded grid is loaded whole; loading
 only the grids on screen is not needed.
+
+## 29. Files of the compiled interface
+
+**Problem**: with the notebooks, two files passed the 500 KB from which Vite
+warns: `codemirror` (652 KB), with the Markdown, HTML, CSS and JavaScript
+languages of the text cells, and `index` (526 KB), the code of Prisme.
+
+**Fix**, on 2026-12-26 (Vite 8.4.5): the view of a notebook is loaded with the first
+one shown (`App.vue`), and what only its text cells use has a file of its own
+(`vite.config.ts`).
+
+| File | Before | After | Loaded |
+|---|---|---|---|
+| `index` | 526 KB | 481 KB | at once |
+| `codemirror` | 652 KB | 468 KB | at once |
+| `vendor` | 296 KB | 161 KB | at once |
+| `notebook-text`, `notebook-view` | | 367 KB | with the first notebook |
+
+The page loads 364 KB less when no notebook is open. (KB of 1,000 bytes, minified.)
