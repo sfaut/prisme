@@ -220,13 +220,13 @@ Rules:
 | `Library` | Open the library (Ctrl-K then O); its view "Tous les documents" | account menu of the top bar (`TopBar`); library's tree (`LibraryTree`) |
 | `FilePen` | Drafts of the library | library's tree |
 | `FileCode` | An editor of the library | library's list (`LibraryList`) |
-| `List` | Open / close the list of the cells of a notebook | activity bar (`NotebookActivityBar`) |
+| `Workflow` | Open / close the list of the cells of a notebook | activity bar (`NotebookActivityBar`) |
 | `FastForward` / `Square` | Run the whole notebook / stop every cell | header of the notebook (`NotebookPage`) |
 | `Play` / `Square` | Run a cell / stop it | header of the cell (`NotebookCellFrame`) |
 | `ChevronDown` / `ChevronRight` | Fold / unfold a cell | header of the cell (`NotebookCellFrame`) |
 | `ChevronsDownUp` / `ChevronsUpDown` | Fold / unfold every cell | header of the notebook (`NotebookPage`) |
 | `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
-| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
+| `Pilcrow`, `CodeXml` | A Markdown, HTML cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
 | `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
 | `Notebook` | A notebook; create one | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
@@ -337,7 +337,7 @@ The interface is built in lengths relative to the root, `:root` being fixed: ste
 | `reka-ui` 2.12.0 | `estimate-size` of `TreeVirtualizer` (built on `@tanstack/vue-virtual`): height of a line of the tree, to turn the scroll position (in pixels) into the lines to draw. | `--row-height` | `NavigatorPanel.vue` |
 | `reka-ui` 2.12.0 | `estimate-size` of `ListboxVirtualizer`, on the same library: height of a value of a list. | `--row-height` | `PivotFilterValues.vue` |
 | DOM (pointer) | Height set by the line under the SQL of a cell of a notebook: its smallest value. | `--notebook-sql-min-height` | `NotebookSqlArea.vue` |
-| SVG | Path of the links between the cells of a notebook, whose gap is a number of pixels (`notebook_link_gap`): height of a row of the list, 8 steps. | `--spacing` | `NotebookLinkArcs.vue` |
+| SVG | Path of the links between the cells of a notebook, whose gap is a number of pixels (`notebook_link_gap`): height of a row of the list, 12 steps. | `--spacing` | `NotebookLinkArcs.vue` |
 | DOM (pointer) | Height set by the line under the grid of a cell of a notebook: its smallest value. | `--notebook-grid-min-height` | `NotebookCellResult.vue` |
 
 The pointer and the scroll position also give pixels. A column of the grid resized with the mouse converts its width into `rem` once, at the time of the drag (`resizedWidth` in `resultGrid.ts`). The result grid turns its scroll position into the rows to draw with the height of a row, read once (`--grid-row-height`, `drawnRange` in `resultGrid.ts`), and places these rows itself in CSS (`calc(var(--grid-row-height) * n)`). The pivot table of the Pivoteur does the same on both axes, with the height of a row of the grid and the widths of its columns of labels (`--grid-row-height`, `--pivot-label-width`, `--pivot-level-width`, in `PivotGrid.vue`). The default width of each of its columns of values is a number of steps of `--spacing`, computed from the lengths of its texts with the width of a character, the room beside the text and the bounds of the estimate of the result grid (`--grid-char-width`, an `em` of the font of the table, which is that of the root, `--grid-cell-room`, `--grid-column-min-width`, `--grid-estimated-max-width`; `defaultSteps` in `pivotWidths.ts`). A width given to one of its columns is a number of steps of `--spacing`: a drag or a fit converts the pixels into steps with the length of a step and the bounds of the grid, read once (`--spacing`, `--grid-column-min-width`, `--grid-fitted-max-width`), and the table draws them in CSS (`calc(var(--spacing) * n)`).
@@ -472,7 +472,7 @@ The notebook follows `docs/roadmaps/NOTEBOOK.md`, whose decisions the code cites
 
 **One result.** The analysis of a SQL cell asks for `single_result`: each query that returns rows beyond the first is underlined (`crates/dialects/src/rows.rs`, `ErrorDetail::SecondResult`).
 
-**Text cells.** `cellRendering.ts` writes the HTML of a cell: Markdown through `markdown-it` and its extensions (`markdown.ts`), which follow the syntax of GitHub, then both kinds through `dompurify`, which removes scripts, event handlers and forms, and the styles written in Markdown. `NotebookCellRendering.vue` puts it in a shadow tree, in a block with `contain: layout`: neither its styles nor its elements in `position: fixed` leave the cell. The rules of the Markdown are in `cellRendering.css`, as the styles of Tailwind stop at the shadow tree.
+**Text cells.** Their syntax is described to the users in `docs/guides/MARKDOWN.md`, to keep up to date with `markdown.ts`; `alertCompletion.ts` completes the alerts. `cellRendering.ts` writes the HTML of a cell: Markdown through `markdown-it` and its extensions (`markdown.ts`), which follow the syntax of GitHub, then both kinds through `dompurify`, which removes scripts, event handlers and forms, and the styles written in Markdown. `NotebookCellRendering.vue` puts it in a shadow tree, in a block with `contain: layout`: neither its styles nor its elements in `position: fixed` leave the cell. The rules of the Markdown are in `cellRendering.css`, as the styles of Tailwind stop at the shadow tree.
 
 **Sessions.** A notebook has one query session per source of its cells, opened by the first run on it: `GET /api/notebooks/{id}/sessions/{connection_id}` for a connection, `GET /api/notebooks/{id}/sessions/results` for the results of the notebook. They are those of the editors (`query_session.rs`), whose request `run` names a cell: its queries run in sequence, without a row limit, and `recorder/notebook_cells.rs` writes the rows in the file of the notebook. A cell starts on the database it chose, or on that of the connection. In the page, `useNotebookRuns` (`notebookRuns.ts`) holds the sessions, the cells that wait for each one and the result of each cell. The page alone knows the cells that wait: a reload forgets them, and takes back the one that runs.
 

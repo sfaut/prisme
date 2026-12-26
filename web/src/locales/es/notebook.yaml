@@ -39,7 +39,8 @@ state:
   error: 'Con error'
   stopped: 'Detenida'
   incomplete: 'Detenida, resultado incompleto'
-  outdated: 'Desactualizada: {reason}'
+  outdated: 'Desactualizada'
+  outdated_because: 'Desactualizada: {reason}'
 view:
   label: 'Presentación de la celda'
   sql: 'Solo SQL'

@@ -39,7 +39,8 @@ state:
   error: 'Failed'
   stopped: 'Stopped'
   incomplete: 'Stopped, incomplete result'
-  outdated: 'Out of date: {reason}'
+  outdated: 'Out of date'
+  outdated_because: 'Out of date: {reason}'
 view:
   label: 'Display of the cell'
   sql: 'SQL alone'

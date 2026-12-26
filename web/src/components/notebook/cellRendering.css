@@ -99,8 +99,12 @@
   .markdown-alert {
     --alert: var(--color-primary);
 
+    /* The tint of the banners (`tones.ts`). */
     border-inline-start: var(--marker-width) solid var(--alert);
-    padding-inline-start: --spacing(3);
+    border-start-end-radius: var(--radius-control);
+    border-end-end-radius: var(--radius-control);
+    background: --alpha(var(--alert) / 12%);
+    padding: --spacing(3);
   }
 
   .markdown-alert-tip {

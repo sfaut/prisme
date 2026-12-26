@@ -4,7 +4,7 @@
   the side panels their default size.
 -->
 <script setup lang="ts">
-import { Braces, List } from '@lucide/vue'
+import { Braces, Workflow } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -39,7 +39,7 @@ const groups = computed<PanelButton[][]>(() => [
   [
     {
       label: t('panel.panel.cells'),
-      icon: List,
+      icon: Workflow,
       key: 'n',
       open: display.value.cells.open,
       toggle: () =>

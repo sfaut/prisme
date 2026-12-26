@@ -1,23 +1,28 @@
 <!--
   List of the cells of a notebook, in its side panel
-  (`docs/roadmaps/NOTEBOOK.md`, decision 29): the name of each cell, after
-  the icon of its kind, then, for a SQL cell, its state: a dot of its color,
-  with its number of rows; on the left, the arrows from a cell to those that
+  (`docs/roadmaps/NOTEBOOK.md`, decision 29): the name of each cell. A SQL
+  cell has before it the dot of its state, under it its number of rows, or its
+  state when there is more to say, and the badge of its engine at the end of
+  the row; a text cell, the icon and the name of its language. On the left, the arrows from a cell to those that
   read it: those of the cell under the pointer are lit, else those of the
   active cell. A click goes to the cell, and dragging its row moves it. The active
   one is lit.
 -->
 <script setup lang="ts">
 import { shallowReactive, shallowRef } from 'vue'
+import { useI18n } from 'vue-i18n'
 
+import type { Flavor } from '@/api/generated/Flavor'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
-import { formatRowCount } from '@/api/querySession/labels'
+import { formatRowCount, outcomeSummary } from '@/api/querySession/labels'
+import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadge.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
+import { useConnectionsStore } from '@/stores/connections'
 
 import { useCellDrag } from './cellDrag'
 import type { NotebookLinks } from './cellLinks'
-import { KIND_ICONS } from './cellKind'
-import { STATE_TONES } from './cellState'
+import { TEXT_ICONS } from './cellKind'
+import { STATE_TONES, stateLabel } from './cellState'
 import NotebookLinkArcs from './NotebookLinkArcs.vue'
 import type { NotebookRuns } from './notebookRuns'
 
@@ -51,6 +56,9 @@ const emit = defineEmits<{
   move: [from: number, to: number]
 }>()
 
+const { t } = useI18n()
+const connections = useConnectionsStore()
+
 /**
  * Id of the cell under the pointer, `null` for none.
  */
@@ -69,6 +77,41 @@ const { dropAt, ...drag } = useCellDrag(
   (cell) => rows.get(cell.id),
   (from, to) => emit('move', from, to),
 )
+
+/**
+ * Line under the name of a SQL cell: its state, or, for an up-to-date result,
+ * its number of rows, or what its statement did.
+ *
+ * @param cell SQL cell.
+ */
+function detail(cell: NotebookCell): string {
+  const { run } = props.runs.of(cell.id)
+  const state = stateLabel(props.links.stateOf(cell), run, t)
+  if (state !== '' || run === null) {
+    return state
+  }
+  return run.columns.length > 0 || run.report === null
+    ? formatRowCount(run.row_count, null)
+    : outcomeSummary(run.report.verb, run.report.outcome)
+}
+
+/**
+ * Engine of a cell: DuckDB for one that reads the results of the notebook,
+ * that of its connection as last detected otherwise, absent while unknown.
+ *
+ * @param cell Cell.
+ */
+function engineOf({
+  source,
+}: NotebookCell): { flavor: Flavor; version: string | null } | undefined {
+  if (source?.kind === 'notebook') {
+    return { flavor: 'duckdb', version: null }
+  }
+  return (
+    connections.connections.find((connection) => connection.id === source?.connection_id)?.probe ??
+    undefined
+  )
+}
 </script>
 
 <template>
@@ -106,25 +149,45 @@ const { dropAt, ...drag } = useCellDrag(
         />
         <button
           type="button"
-          class="flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-control px-3 text-start text-fg hover:bg-surface-raised aria-[current=true]:bg-primary/15 aria-[current=true]:text-fg-strong"
+          class="flex h-12 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-control px-3 text-start text-fg hover:bg-surface-raised aria-[current=true]:bg-primary/15 aria-[current=true]:text-fg-strong"
           :aria-current="cell.id === activeId"
           @click="emit('go', cell.id)"
         >
-          <component
-            :is="KIND_ICONS[cell.kind]"
-            class="size-5 shrink-0 text-fg-secondary"
-            aria-hidden="true"
-          />
-          <span class="min-w-0 flex-1 truncate font-mono text-trim">{{ cell.name }}</span>
-          <template v-if="cell.kind === 'sql'">
-            <span v-if="runs.of(cell.id).run?.columns.length" class="text-sm text-fg-secondary">
-              {{ formatRowCount(runs.of(cell.id).run!.row_count, null) }}
-            </span>
+          <!-- As wide for a dot as for an icon: the names are aligned. -->
+          <span class="flex w-4 shrink-0 justify-center">
             <span
-              class="size-2 shrink-0 rounded-full"
+              v-if="cell.kind === 'sql'"
+              class="size-2 rounded-full"
               :class="STATE_TONES[links.stateOf(cell)].dot"
             />
-          </template>
+            <component
+              :is="TEXT_ICONS[cell.kind]"
+              v-else
+              class="size-4 text-fg-secondary"
+              aria-hidden="true"
+            />
+          </span>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="truncate font-mono font-medium text-fg-strong">{{ cell.name }}</span>
+            <span
+              v-if="cell.kind === 'sql'"
+              class="truncate text-sm"
+              :class="STATE_TONES[links.stateOf(cell)].text"
+            >
+              {{ detail(cell) }}
+            </span>
+            <span v-else class="truncate text-sm text-fg-secondary">
+              {{
+                cell.kind === 'markdown' ? $t('notebook.kind.markdown') : $t('notebook.kind.html')
+              }}
+            </span>
+          </span>
+          <connection-flavor-badge
+            v-if="engineOf(cell)"
+            class="shrink-0"
+            :flavor="engineOf(cell)!.flavor"
+            :version="engineOf(cell)!.version"
+          />
         </button>
       </li>
     </ol>
