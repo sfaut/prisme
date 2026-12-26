@@ -2634,3 +2634,45 @@ chunks, and tells each run once in place. Killed 60 times, 150 to 350 ms after i
 (test `keeps_a_whole_result_when_killed`): 288 runs told, none lost; the result was always
 whole, of a single run, with its number. 48 of the kills left the table of the run being
 filled, which the next opening cleans.
+
+## 28. Large results in the page: reading of the messages, memory
+
+A notebook shows the grids of its cells together (`docs/roadmaps/NOTEBOOK.md`,
+decisions 22 and 23): five results of 1 million rows were the measure to pass.
+On 2026-12-26, Windows 11, Chromium without a window driven by
+`design/capture/devtools.mjs`, release build of Prisme, MariaDB 11.8 in Docker;
+one measure of each case.
+
+### 28.1 Reading of the rows
+
+**Problem**: a million rows of an integer, a text and a decimal kept the main
+thread busy 15.3 s out of 17.1 s, in `JSON.parse`, and five of them did not end
+in 140 s. The cost grew with the rows already read: the profile of 100,000 rows
+showed 0.3 s.
+
+`JSON.parse` alone, in the page, over 1,000 messages of 1,000 rows (time of the
+first 250, 500, 750 and 1,000 messages):
+
+| Columns | Time (ms) |
+|---|---|
+| an integer | 136, 259, 508, 702 |
+| a text of 20 characters | 76, 136, 184, 231 |
+| both, and a decimal | 4,584, 7,380, 12,519, 22,123 |
+
+The last case, measured again in another page, took 10.8 s. The slowness needs the
+mix of the columns: short texts that are numbers beside other short texts.
+
+**Fix**: `web/src/api/rowsText.ts` reads the rows of the messages, and those of
+the answers that give back a saved result: the form of the server is known, each
+text is cut from the message, and `JSON.parse` keeps the texts with an escape and
+every other message.
+
+| Rows | `JSON.parse` | `readRows` |
+|---|---|---|
+| 1 million, integer, text, decimal | 10,807 ms | 566 ms |
+| 1 million, two texts of 20 and 107 characters | 163 ms | 318 ms |
+
+The second case is slower by 0.15 s for a million rows. The first one is that of
+most tables.
+
+**Memory**: the texts cut from a message keep it in memory (28.2).

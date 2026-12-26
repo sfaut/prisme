@@ -72,6 +72,7 @@ import {
   type SessionMessage,
   initialState,
 } from './querySession/state'
+import { readRows } from './rowsText'
 import { markRaw, onScopeDispose, reactive } from 'vue'
 
 /**
@@ -89,7 +90,13 @@ const FLUSH_DELAY = 100
 export const MESSAGE_MAX_BYTES = 64 * MEGABYTE
 
 /**
- * Parses a message received from the server.
+ * Start of a message that holds rows, up to them, as the server writes it.
+ */
+const ROWS_START = /^\{"type":"(rows|resumed_rows)","query":(\d+),"rows":/
+
+/**
+ * Parses a message received from the server; the rows of a result by their
+ * own reader (`rowsText.ts`).
  *
  * A message that is not JSON returns `null` instead of throwing: thrown in the
  * WebSocket listener, the error would leave the session silent.
@@ -97,6 +104,15 @@ export const MESSAGE_MAX_BYTES = 64 * MEGABYTE
  * @param data Text of the message.
  */
 export function parseMessage(data: string): ServerMessage | null {
+  const start = ROWS_START.exec(data)
+  const read = start === null ? null : readRows(data, start[0].length)
+  if (start !== null && read !== null && read.end === data.length - 1) {
+    return {
+      type: start[1] as 'rows' | 'resumed_rows',
+      query: Number(start[2]),
+      rows: read.rows,
+    }
+  }
   try {
     return JSON.parse(data) as ServerMessage
   } catch {
