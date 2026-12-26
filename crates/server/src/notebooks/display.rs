@@ -47,6 +47,10 @@ pub(crate) enum CellView {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub(crate) struct CellDisplay {
+    /// Is the cell folded, reduced to its header? What it shows once unfolded
+    /// is `view`.
+    #[serde(default)]
+    pub folded: bool,
     /// What the cell shows.
     pub view: CellView,
     /// Height given to the SQL, in CSS pixels; `null`: that of its text,

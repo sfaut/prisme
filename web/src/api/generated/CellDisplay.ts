@@ -7,6 +7,11 @@ import type { GridDisplay } from "./GridDisplay";
  */
 export type CellDisplay = {
   /**
+   * Is the cell folded, reduced to its header? What it shows once unfolded
+   * is `view`.
+   */
+  folded: boolean;
+  /**
    * What the cell shows.
    */
   view: CellView;

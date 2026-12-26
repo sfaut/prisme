@@ -232,7 +232,7 @@ describe('useNotebookRuns', () => {
     const runs = runsOf([cell])
     api.listRuns.mockResolvedValue([keptRun(40, 1, { row_count: 1 })])
     api.readRunRows.mockResolvedValue([['1']])
-    cell.display = { view: 'code', sql_height: null, grid_height: null, grid: null }
+    cell.display = { folded: false, view: 'code', sql_height: null, grid_height: null, grid: null }
     await runs.readRuns()
     expect(api.readRunRows).not.toHaveBeenCalled()
     expect(runs.of(1).run?.row_count).toBe(1)
@@ -240,7 +240,7 @@ describe('useNotebookRuns', () => {
     await flushPromises()
     expect(runs.shown(1)?.result?.rows).toEqual([['1']])
     expect(runs.memory.value).toBeGreaterThan(0)
-    cell.display.view = 'code'
+    cell.display.folded = true
     await flushPromises()
     expect(runs.shown(1)).toBeNull()
     expect(FakeSocket.opened).toHaveLength(0)

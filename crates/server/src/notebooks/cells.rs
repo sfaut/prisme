@@ -882,6 +882,7 @@ mod tests {
         let (db, user_id, id) = setup();
         insert(&db, user_id, id, &new_cell(CellKind::Sql, 0)).unwrap();
         let display = CellDisplay {
+            folded: true,
             view: CellView::Result,
             sql_height: None,
             grid_height: Some(320.5),

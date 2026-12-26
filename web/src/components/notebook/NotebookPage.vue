@@ -3,12 +3,13 @@
   cells), then its cells in one column, on the sunken background, with an
   insertion line around each one (`docs/roadmaps/NOTEBOOK.md`, decisions 28
   to 30). A cell is dragged by its spine, and goes to the line nearest to
-  the pointer. The header runs the whole notebook, or stops it. A confirmation
+  the pointer. Folded cells that follow one another touch, in one frame. The
+  header runs the whole notebook, or stops it, and folds or unfolds every cell. A confirmation
   comes before the deletion or the renaming of a cell that others read, and
   before a whole run that writes out of the notebook.
 -->
 <script setup lang="ts">
-import { FastForward, Square } from '@lucide/vue'
+import { ChevronsDownUp, ChevronsUpDown, FastForward, Square } from '@lucide/vue'
 import { computed, nextTick, provide, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -79,6 +80,33 @@ const display = computed(() => notebooks.displayOf(props.notebook))
  * Cells of the notebook, `undefined` before they are read.
  */
 const cells = computed(() => store.cells[props.notebook.id])
+
+/**
+ * Are the cells of two ranks that follow one another both folded? They touch.
+ *
+ * @param index Rank of the first one.
+ */
+function joined(index: number): boolean {
+  const pair = (cells.value ?? []).slice(Math.max(0, index), index + 2)
+  return index >= 0 && pair.length === 2 && pair.every((cell) => cellDisplay(cell).folded)
+}
+
+/**
+ * Is every cell folded?
+ */
+const allFolded = computed(() => (cells.value ?? []).every((cell) => cellDisplay(cell).folded))
+
+/**
+ * Folds every cell, or unfolds them all when they are folded.
+ */
+function foldAll(): void {
+  const folded = !allFolded.value
+  for (const cell of cells.value ?? []) {
+    if (cellDisplay(cell).folded !== folded) {
+      store.changeDisplay(cell, { folded })
+    }
+  }
+}
 
 /**
  * Widths offered, and the one of the notebook when it is another one.
@@ -391,6 +419,12 @@ defineExpose({ go })
         :disabled="!cells?.some((cell) => cell.text.trim() !== '')"
         @click="askRunAll"
       />
+      <ui-button
+        :label="allFolded ? $t('notebook.unfold_all') : $t('notebook.fold_all')"
+        :icon="allFolded ? ChevronsUpDown : ChevronsDownUp"
+        :disabled="!cells?.length"
+        @click="foldAll"
+      />
       <span class="flex items-center gap-2 text-fg-secondary">
         {{ $t('notebook.width') }}
         <ui-select
@@ -417,7 +451,7 @@ defineExpose({ go })
     <ui-message v-if="failure" tone="error" :message="failure" @close="failure = null" />
     <div
       ref="page"
-      class="min-h-0 flex-1 overflow-y-auto bg-surface-sunken"
+      class="min-h-0 flex-1 [scrollbar-gutter:stable] overflow-y-auto bg-surface-sunken"
       @scroll.passive="onScroll"
       @dragenter="drag.over"
       @dragover="drag.over"
@@ -431,6 +465,7 @@ defineExpose({ go })
       >
         <notebook-insert-line
           :alone="cells.length === 0"
+          :joined="false"
           :target="dropAt === 0"
           @insert="(kind) => insert(0, kind)"
         />
@@ -448,6 +483,9 @@ defineExpose({ go })
             :runs="runs"
             :links="links"
             :followed="active && cell.id === followed"
+            :joined-above="joined(index - 1)"
+            :joined-below="joined(index)"
+            :active-below="joined(index) && cells[index + 1]?.id === display.active_cell"
             @pointerdown="activate(cell.id)"
             @focusin="activate(cell.id)"
             @rename="(name) => askRenaming(cell, name)"
@@ -457,6 +495,7 @@ defineExpose({ go })
           />
           <notebook-insert-line
             :alone="false"
+            :joined="joined(index)"
             :target="dropAt === index + 1"
             @insert="(kind) => insert(index + 1, kind)"
           />

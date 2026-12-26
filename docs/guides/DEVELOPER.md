@@ -152,7 +152,8 @@ The widths, the order, the sort and the scroll apply only to a result with the s
 
 | Field | Type | Default | Role |
 |---|---|---|---|
-| `view` | `code` / `both` / `result` | `both` | What the cell shows |
+| `folded` | boolean | `false` | Is the cell reduced to its header? |
+| `view` | `code` / `both` / `result` | `both` | What the cell shows, once unfolded |
 | `sql_height`, `grid_height` | CSS pixels or `null` | `null`: automatic | Heights set by the lines under the SQL and the grid |
 | `grid` | as that of a result tab, or `null` | `null` | Display of the grid |
 
@@ -222,8 +223,10 @@ Rules:
 | `List` | Open / close the list of the cells of a notebook | activity bar (`NotebookActivityBar`) |
 | `FastForward` / `Square` | Run the whole notebook / stop every cell | header of the notebook (`NotebookPage`) |
 | `Play` / `Square` | Run a cell / stop it | header of the cell (`NotebookCellFrame`) |
+| `ChevronDown` / `ChevronRight` | Fold / unfold a cell | header of the cell (`NotebookCellFrame`) |
+| `ChevronsDownUp` / `ChevronsUpDown` | Fold / unfold every cell | header of the notebook (`NotebookPage`) |
 | `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
-| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`) |
+| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
 | `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
 | `Notebook` | A notebook; create one | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |

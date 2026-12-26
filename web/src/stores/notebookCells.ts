@@ -36,6 +36,7 @@ import { deferredSave } from '@/utils/deferredSave'
  * result or its preview.
  */
 const DEFAULT_DISPLAY: CellDisplay = {
+  folded: false,
   view: 'both',
   sql_height: null,
   grid_height: null,
@@ -49,6 +50,17 @@ const DEFAULT_DISPLAY: CellDisplay = {
  */
 export function cellDisplay(cell: NotebookCell): CellDisplay {
   return cell.display ?? DEFAULT_DISPLAY
+}
+
+/**
+ * Does a SQL cell show its result? A folded cell and one that shows its SQL
+ * alone hold no row.
+ *
+ * @param cell Cell.
+ */
+export function showsResult(cell: NotebookCell): boolean {
+  const { folded, view } = cellDisplay(cell)
+  return !folded && view !== 'code'
 }
 
 /**

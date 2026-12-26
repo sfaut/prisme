@@ -1,8 +1,11 @@
 <!--
   Where a SQL cell runs, in its header: the results of the notebook, which it
-  reads by the names of the cells, or a connection, with the badge of its
-  engine, then the database or the schema of the run once its catalog is
+  reads by the names of the cells, or a connection, followed by the badge of
+  its engine, in the list too, then the database or the schema of the run once its catalog is
   read. "Par défaut" leaves those of the connection.
+
+  Folded, the cell only tells its source: the same name and badge, at the place
+  they have in the list, whose border and padding are kept.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -16,6 +19,13 @@ import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadg
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
+
+defineProps<{
+  /**
+   * Is the cell folded?
+   */
+  folded: boolean
+}>()
 
 /**
  * Source of the cell.
@@ -41,6 +51,30 @@ const choices = computed<{ value: NotebookSource; label: string }[]>(() => [
   { value: 'results', label: t('notebook.source.notebook') },
   ...connections.connections.map(({ id, name }) => ({ value: id, label: name })),
 ])
+
+/**
+ * Source chosen, absent as long as there is none.
+ */
+const chosen = computed<NotebookSource | undefined>(() =>
+  source.value.kind === 'notebook' ? 'results' : connection.value?.id,
+)
+
+/**
+ * Name of the source chosen, absent as long as there is none.
+ */
+const chosenLabel = computed(
+  () => choices.value.find((choice) => choice.value === chosen.value)?.label,
+)
+
+/**
+ * Engine of a source, as last detected: none for the notebook, nor for a
+ * connection never opened.
+ *
+ * @param value Source.
+ */
+function probeOf(value: NotebookSource | undefined) {
+  return connections.connections.find((candidate) => candidate.id === value)?.probe
+}
 
 /**
  * Database and schema of the run, none for those of the connection.
@@ -78,13 +112,13 @@ const level = computed(() => levelNames(innerLevel(connection.value?.capabilitie
  * Runs the cell elsewhere: on the results of the notebook, or on a connection,
  * in its own database and schema.
  *
- * @param chosen Source chosen.
+ * @param value Source chosen.
  */
-function chooseSource(chosen: NotebookSource | undefined): void {
-  if (chosen === 'results') {
+function chooseSource(value: NotebookSource | undefined): void {
+  if (value === 'results') {
     source.value = { kind: 'notebook' }
-  } else if (chosen !== undefined && chosen !== connection.value?.id) {
-    source.value = { kind: 'connection', connection_id: chosen, namespace: [] }
+  } else if (value !== undefined && value !== connection.value?.id) {
+    source.value = { kind: 'connection', connection_id: value, namespace: [] }
   }
 }
 
@@ -105,20 +139,35 @@ function chooseNamespace(path: string | undefined): void {
 </script>
 
 <template>
-  <span class="flex min-w-0 items-center gap-2">
+  <span
+    v-if="folded"
+    class="flex min-w-0 items-center gap-3 border border-transparent px-3"
+    :class="chosenLabel ? 'text-fg-strong' : 'text-fg-faint'"
+  >
+    <span class="text-trim">{{ chosenLabel ?? $t('notebook.source.choose') }}</span>
     <connection-flavor-badge
-      v-if="connection?.probe"
-      :flavor="connection.probe.flavor"
-      :version="connection.probe.version"
+      v-if="probeOf(chosen)"
+      :flavor="probeOf(chosen)!.flavor"
+      :version="probeOf(chosen)!.version"
     />
+  </span>
+  <span v-else class="flex min-w-0 items-center gap-2">
     <ui-select
-      :model-value="source.kind === 'notebook' ? 'results' : connection?.id"
+      :model-value="chosen"
       :items="choices"
       :label="$t('notebook.source.connection')"
       :placeholder="$t('notebook.source.choose')"
       class="min-w-0"
       @update:model-value="chooseSource"
-    />
+    >
+      <template #after="{ value }">
+        <connection-flavor-badge
+          v-if="probeOf(value)"
+          :flavor="probeOf(value)!.flavor"
+          :version="probeOf(value)!.version"
+        />
+      </template>
+    </ui-select>
     <ui-select
       v-if="connection && namespaces.length > 1"
       :model-value="JSON.stringify(namespace)"
