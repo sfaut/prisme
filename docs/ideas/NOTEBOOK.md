@@ -6,7 +6,7 @@
 > | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
 > | **Still open** | later, the store of the rows in the page (section 10) |
 > | **After the first version** | parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB |
-> | **Charts** | a roadmap of their own, after this one (`docs/ideas/CHARTS.md`) |
+> | **Charts** | a roadmap of their own (`docs/roadmaps/ABSCISSE.md`) |
 
 This document keeps the aim of the notebook (**Carnet** in the French interface), a document whose cells query several databases and build on one another, with the reasons and the measures behind its decisions. Settled points are marked **[decided]**, the others are proposals.
 
@@ -24,7 +24,7 @@ This document keeps the aim of the notebook (**Carnet** in the French interface)
 | SQL | gives a result, which carries a name | **[decided]** |
 | Markdown | quick texts, of a simple layout; the HTML it holds is shown as text **[decided]** | **[decided]** |
 | HTML | texts whose layout Markdown cannot write; its scripts never run, as they would reach the API of Prisme **[decided]** | **[decided]** |
-| Chart | draws a named result (`docs/ideas/CHARTS.md`) | **[decided]** |
+| Chart | draws a named result (`docs/roadmaps/ABSCISSE.md`) | **[decided]** |
 | Pivot table | the Pivoteur on a named result | proposal |
 
 A text cell is written in one language, Markdown or HTML, never both **[decided]**.
