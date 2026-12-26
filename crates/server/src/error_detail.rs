@@ -521,6 +521,20 @@ pub(crate) enum ErrorDetail {
     /// A second query of a cell that returns rows: a cell has one result.
     #[error("a cell has one result: this query needs a cell of its own")]
     SecondResult,
+    /// A cell on the notebook changes the result of a cell, or takes its
+    /// name: only the run of a cell writes its result.
+    #[error("\"{name}\" belongs to the results of the cells: only their runs change it")]
+    ResultProtected {
+        /// Table as the statement names it.
+        name: String,
+    },
+    /// A cell reads its own result, through the cells it reads.
+    #[error("the cell reads itself: {}", cells.join(" > "))]
+    CellCycle {
+        /// Names of the cells, from the one that runs back to it, each reading
+        /// the next one.
+        cells: Vec<String>,
+    },
     /// The place of a folder of the library already holds a folder of this
     /// name, case ignored.
     #[error("a folder named \"{name}\" already exists here")]

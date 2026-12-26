@@ -133,8 +133,8 @@ pub(crate) struct Source {
     pub(crate) options: OpenOptions,
     /// Resources of the session, shared by its connections.
     pub(crate) shared: Arc<Shared>,
-    /// Saved connection of the source.
-    pub(crate) connection_id: i64,
+    /// Saved connection of the source, `None` for the results of a notebook.
+    pub(crate) connection_id: Option<i64>,
 }
 
 /// Number of the last session opened, which names its resources.
@@ -142,13 +142,13 @@ static SESSIONS: AtomicU64 = AtomicU64::new(0);
 
 impl Source {
     /// Source of a session on `target`, of the saved connection
-    /// `connection_id`, opened as the settings of its user ask (`opening`:
-    /// read-only or not, time zone, `settings::Settings::open_options`), on
-    /// `namespace` when the engine changes namespaces (`USE`), else on the
+    /// `connection_id` (`None` for the results of a notebook), opened as the
+    /// settings of its user ask (`opening`: read-only or not, time zone,
+    /// `settings::Settings::open_options`), on `namespace` when the engine changes namespaces (`USE`), else on the
     /// namespace of its settings. The session gets a key of its own, that
     /// its parallel connections share (`OpenOptions::session_key`).
     pub(crate) fn new(
-        connection_id: i64,
+        connection_id: Option<i64>,
         target: Target,
         opening: OpenOptions,
         namespace: Option<Namespace>,
@@ -160,7 +160,7 @@ impl Source {
             target,
             options: shared.options(OpenOptions {
                 namespace: namespace.filter(|_| switches),
-                source_key: Some(crate::sessions::source_key(connection_id)),
+                source_key: connection_id.map(crate::sessions::source_key),
                 ..opening
             }),
             shared: Arc::new(shared),

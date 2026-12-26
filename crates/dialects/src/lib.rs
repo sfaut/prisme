@@ -32,6 +32,7 @@ mod parse;
 mod postgresql;
 pub mod qualified;
 pub mod refresh;
+pub mod relations;
 mod rewriting;
 pub mod rows;
 mod rules;

@@ -20,6 +20,7 @@
 pub(crate) mod cells;
 pub(crate) mod display;
 pub(crate) mod files;
+pub(crate) mod links;
 pub(crate) mod runs;
 
 use axum::extract::{Path, State};
@@ -187,6 +188,7 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/api/notebooks/{id}/display", put(update_display))
         .merge(cells::routes())
+        .merge(links::routes())
 }
 
 /// `POST /api/notebooks`: creates an empty notebook.

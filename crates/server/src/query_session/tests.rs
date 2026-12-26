@@ -82,7 +82,8 @@ async fn start_connection(new: &NewConnection, writes: Option<&[WriteKind]>) -> 
 /// Waits for a SQLite session to open: `ready`, then its databases, told
 /// at once.
 async fn opened(socket: &mut ClientSocket) {
-    assert_eq!(next_json(socket).await["type"], "ready");
+    let ready = next_json(socket).await;
+    assert_eq!(ready["type"], "ready", "{ready}");
     let databases = next_json(socket).await;
     assert_eq!(databases["type"], "databases", "{databases}");
 }

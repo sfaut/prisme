@@ -74,14 +74,21 @@ impl Book {
 
     /// Adds a SQL cell on `namespace`, and returns its id.
     async fn cell(&self, namespace: &[&str]) -> i64 {
+        self.cell_from(CellSource::Connection {
+            connection_id: Some(self.connection_id),
+            namespace: Namespace(namespace.iter().map(ToString::to_string).collect()),
+        })
+        .await
+    }
+
+    /// Adds a SQL cell that reads `source`, named `cellule_N` from its rank,
+    /// and returns its id.
+    async fn cell_from(&self, source: CellSource) -> i64 {
         let new = NewCell {
             kind: CellKind::Sql,
             position: 0,
             word: "cellule".to_string(),
-            source: Some(CellSource::Connection {
-                connection_id: Some(self.connection_id),
-                namespace: Namespace(namespace.iter().map(ToString::to_string).collect()),
-            }),
+            source: Some(source),
         };
         let (user_id, id) = (self.user_id, self.id);
         self.state
@@ -105,6 +112,15 @@ impl Book {
     /// refused it, or its results.
     async fn run(&mut self, cell: i64, sql: &str) -> (Value, Vec<Received>) {
         run(&mut self.socket, json!({ "sql": sql, "cell": cell })).await
+    }
+
+    /// Session on the results of the notebook.
+    async fn results(&self) -> ClientSocket {
+        let address = crate::test_support::serve(router(self.state.clone())).await;
+        let url = format!("ws://{address}/api/notebooks/{}/sessions/results", self.id);
+        let (mut socket, _) = connect_async(&url).await.unwrap();
+        opened(&mut socket).await;
+        socket
     }
 
     /// Runs kept of the cells.
@@ -264,4 +280,88 @@ async fn each_cell_runs_on_its_own_database() {
     let runs = book.runs().await;
     let failed = runs.iter().find(|run| run.cell_id == missing).unwrap();
     assert_eq!(failed.outcome, RunOutcome::Error);
+}
+
+#[tokio::test]
+async fn a_cell_on_the_notebook_reads_the_results_of_the_others() {
+    let mut book = Book::open(
+        "links",
+        &[WriteKind::CreateTable, WriteKind::Insert, WriteKind::Delete],
+    )
+    .await;
+    let first = book.cell(&[]).await;
+    let second = book.cell_from(CellSource::Notebook).await;
+    let third = book.cell_from(CellSource::Notebook).await;
+    book.run(first, "SELECT i AS n FROM range(3) t(i)").await;
+    let names = {
+        let (user_id, id) = (book.user_id, book.id);
+        book.state
+            .with_db(move |db, _| cells::list(db, user_id, id))
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    let name = |id: i64| {
+        names
+            .iter()
+            .find(|cell| cell.id == id)
+            .unwrap()
+            .name
+            .clone()
+    };
+    let (one, two, three) = (name(first), name(second), name(third));
+
+    let mut results = book.results().await;
+    let mut ask =
+        async |cell: i64, sql: String| run(&mut results, json!({ "sql": sql, "cell": cell })).await;
+    let (_, received) = ask(second, format!("SELECT sum(n) AS total FROM {one}")).await;
+    assert_eq!(received[0].rows, 1, "{:?}", received[0].end);
+    let runs = book.runs().await;
+    let read = runs.iter().find(|run| run.cell_id == first).unwrap().id;
+    let own = runs.iter().find(|run| run.cell_id == second).unwrap();
+    assert_eq!(
+        (own.connection_id, own.outcome),
+        (None, RunOutcome::Success)
+    );
+    assert_eq!(
+        own.reads,
+        [runs::RunRead {
+            cell_id: first,
+            run_id: read
+        }]
+    );
+
+    // A result changes by its run alone, however it is named.
+    for sql in [
+        format!("DELETE FROM {one}"),
+        format!("INSERT INTO results.{one} VALUES (4)"),
+        format!("CREATE TABLE {three} (n INTEGER)"),
+        "CREATE TABLE prisme.x (n INTEGER)".to_string(),
+        "USE results; CREATE TABLE stock (n INTEGER)".to_string(),
+    ] {
+        let (error, _) = ask(third, sql.clone()).await;
+        assert_eq!(
+            error["detail"]["code"], "result_protected",
+            "{sql}: {error}"
+        );
+    }
+    // The tables of the user are theirs, whatever the last cell looked up.
+    let sql = "CREATE TABLE stock AS SELECT 7 AS n; SET search_path = 'notebook.prisme'";
+    let (batch, received) = ask(third, sql.to_string()).await;
+    assert_eq!(received.len(), 2, "{batch}");
+    for statement in &received {
+        assert_eq!(statement.end["type"], "done", "{}", statement.end);
+    }
+    let (_, received) = ask(third, format!("SELECT * FROM stock, {one}, {two}")).await;
+    assert_eq!(received[0].rows, 3, "{:?}", received[0].end);
+    let runs = book.runs().await;
+    let last = runs.iter().find(|run| run.cell_id == third).unwrap();
+    assert_eq!(last.reads.len(), 2);
+
+    // The cell read runs again while the session of the results is open.
+    book.run(first, "SELECT 5 AS n").await;
+    let (_, received) = ask(third, format!("SELECT * FROM {one}")).await;
+    assert_eq!(received[0].rows, 1, "{:?}", received[0].end);
+    let (error, _) = ask(third, format!("SELECT * FROM {three}")).await;
+    assert_eq!(error["detail"]["code"], "cell_cycle", "{error}");
 }

@@ -84,7 +84,7 @@ pub(crate) fn editor_span(id: i64) -> Span {
 
 /// Span of the query session of the notebook `id` on the connection
 /// `connection_id`.
-pub(crate) fn notebook_span(id: i64, connection_id: i64) -> Span {
+pub(crate) fn notebook_span(id: i64, connection_id: Option<i64>) -> Span {
     tracing::debug_span!("notebook", id, connection_id)
 }
 

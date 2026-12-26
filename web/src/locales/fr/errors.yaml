@@ -113,6 +113,8 @@ describe:
   cell_name_reserved: 'Un nom ne peut pas finir par « {suffix} ».'
   duplicate_cell_name: 'Une autre cellule porte déjà le nom « {name} ».'
   second_result: 'Une cellule n’a qu’un résultat : cette requête demande une cellule à elle.'
+  result_protected: 'Impossible de modifier « {name} » : le résultat d’une cellule ne change que par son exécution.'
+  cell_cycle: 'La cellule se lit elle-même : {cells}.'
   notebook_file_several: 'Plusieurs fichiers portent le numéro de ce carnet : {files}. N’en garder qu’un dans le dossier des carnets.'
   notebook_file_newer: 'Le fichier de ce carnet vient d’une version plus récente de Prisme.'
   notebook_file_foreign: 'Le fichier de ce carnet n’a pas été écrit par Prisme.'

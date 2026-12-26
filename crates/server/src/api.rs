@@ -286,6 +286,7 @@ pub(crate) fn router(state: AppState) -> Router {
             "/api/notebooks/{id}/sessions/{connection_id}",
             get(notebook_session),
         )
+        .route("/api/notebooks/{id}/sessions/results", get(results_session))
         .merge(library::routes())
         .merge(user_display::routes())
         .merge(updater::routes())
@@ -512,7 +513,7 @@ async fn query_socket(
             Ok::<_, ApiError>((target, opening, name))
         })
         .await?;
-    let source = Source::new(id, target.ok_or(ApiError::NotFound)?, opening, None);
+    let source = Source::new(Some(id), target.ok_or(ApiError::NotFound)?, opening, None);
     Ok(query_session::sized(upgrade).on_upgrade(move |socket| {
         let span = api_log::connection_span(id);
         let history = span.in_scope(|| console::connection_span(user_id, &name));
@@ -588,7 +589,7 @@ async fn editor_session(
         .await?
         .ok_or(ApiError::NotFound)?;
     let namespace = opening_namespace(chosen, saved_namespace);
-    let source = Source::new(connection_id, target, opening, namespace);
+    let source = Source::new(Some(connection_id), target, opening, namespace);
     let keep_alive = Duration::from_secs(u64::from(minutes) * 60);
     Ok(query_session::sized(upgrade).on_upgrade(move |socket| {
         let span = api_log::editor_span(id);
@@ -598,7 +599,7 @@ async fn editor_session(
             let shared = Arc::clone(&source.shared);
             sessions.attach(
                 Place::Editor(id),
-                connection_id,
+                Some(connection_id),
                 shared,
                 socket,
                 |socket, on_end| {
@@ -649,10 +650,67 @@ async fn notebook_session(
         })
         .await?
         .ok_or(ApiError::NotFound)?;
-    let engine = target.engine;
-    let source = Source::new(connection_id, target, opening, None);
+    let source = Source::new(Some(connection_id), target, opening, None);
     let keep_alive = Duration::from_secs(u64::from(minutes) * 60);
-    Ok(query_session::sized(upgrade).on_upgrade(move |socket| {
+    Ok(open_notebook_session(
+        upgrade, state, user_id, id, source, name, keep_alive,
+    ))
+}
+
+/// Time a session on the results of a notebook stays open without a page.
+const RESULTS_KEEP_ALIVE: Duration = Duration::from_secs(10 * 60);
+
+/// `GET /api/notebooks/{id}/sessions/results`: WebSocket, query session of the
+/// cells that read the results of their notebook, on its file, which its first
+/// session creates.
+async fn results_session(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    upgrade: WebSocketUpgrade,
+) -> Result<Response, ApiError> {
+    let user_id = user.id;
+    let (opening, name) = state
+        .with_db(move |db, _| {
+            if !notebooks::cells::is_open(db, user_id, id)? {
+                return Ok(None);
+            }
+            let opening = settings::load(db, user_id)?.open_options();
+            let name = documents::name_of(db, id)?;
+            Ok::<_, ApiError>(Some((opening, name)))
+        })
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    let file = notebooks::files::open(&state, id, true)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    let (target, opening) = file.source(opening);
+    let source = Source::new(None, target, opening, None);
+    Ok(open_notebook_session(
+        upgrade,
+        state,
+        user_id,
+        id,
+        source,
+        name,
+        RESULTS_KEEP_ALIVE,
+    ))
+}
+
+/// Opens the session of the cells of the notebook `id` on `source`, whose
+/// queries the console names after `name`, or reattaches the WebSocket to the
+/// one that is open.
+fn open_notebook_session(
+    upgrade: WebSocketUpgrade,
+    state: AppState,
+    user_id: i64,
+    id: i64,
+    source: Source,
+    name: String,
+    keep_alive: Duration,
+) -> Response {
+    query_session::sized(upgrade).on_upgrade(move |socket| {
+        let connection_id = source.connection_id;
         let span = api_log::notebook_span(id, connection_id);
         let history = span.in_scope(|| console::connection_span(user_id, &name));
         async move {
@@ -660,7 +718,8 @@ async fn notebook_session(
             let shared = Arc::clone(&source.shared);
             let place = Place::Notebook { id, connection_id };
             sessions.attach(place, connection_id, shared, socket, |socket, on_end| {
-                let cells = NotebookCells::new(state.clone(), id, Some(connection_id), engine);
+                let engine = source.target.engine;
+                let cells = NotebookCells::new(state.clone(), id, connection_id, engine);
                 query_session::start(
                     socket,
                     state,
@@ -674,7 +733,7 @@ async fn notebook_session(
         }
         .instrument(history)
         .instrument(span)
-    }))
+    })
 }
 
 /// `DELETE /api/editors/{id}/session`: closes the query session of an editor

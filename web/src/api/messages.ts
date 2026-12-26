@@ -511,6 +511,10 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       return plain(t('errors.describe.duplicate_cell_name', { name: detail.name }))
     case 'second_result':
       return plain(t('errors.describe.second_result'))
+    case 'result_protected':
+      return plain(t('errors.describe.result_protected', { name: detail.name }))
+    case 'cell_cycle':
+      return plain(t('errors.describe.cell_cycle', { cells: detail.cells.join(' → ') }))
     case 'notebook_file_several':
       return plain(t('errors.describe.notebook_file_several', { files: detail.files.join(', ') }))
     case 'notebook_file_newer':

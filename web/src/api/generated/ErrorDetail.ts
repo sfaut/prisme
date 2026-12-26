@@ -425,6 +425,21 @@ export type ErrorDetail =
   }
   | { "code": "second_result" }
   | {
+    "code": "result_protected";
+    /**
+     * Table as the statement names it.
+     */
+    name: string;
+  }
+  | {
+    "code": "cell_cycle";
+    /**
+     * Names of the cells, from the one that runs back to it, each reading
+     * the next one.
+     */
+    cells: Array<string>;
+  }
+  | {
     "code": "duplicate_library_folder";
     /**
      * Name taken.

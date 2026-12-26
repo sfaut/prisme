@@ -113,6 +113,8 @@ describe:
   cell_name_reserved: 'Un nome non può finire con «{suffix}».'
   duplicate_cell_name: 'Un’altra cella si chiama già «{name}».'
   second_result: 'Una cella ha un solo risultato: questa query richiede una cella propria.'
+  result_protected: 'Impossibile modificare «{name}»: il risultato di una cella cambia solo con la sua esecuzione.'
+  cell_cycle: 'La cella legge sé stessa: {cells}.'
   notebook_file_several: 'Più file portano il numero di questo quaderno: {files}. Conservarne solo uno nella cartella dei quaderni.'
   notebook_file_newer: 'Il file di questo quaderno proviene da una versione più recente di Prisme.'
   notebook_file_foreign: 'Il file di questo quaderno non è stato scritto da Prisme.'

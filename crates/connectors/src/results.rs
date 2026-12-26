@@ -75,7 +75,7 @@ mod unsupported {
     use std::path::Path;
 
     use super::{ResultColumn, ResultFileError, ResultTable};
-    use crate::api::{ConnectorError, Engine};
+    use crate::api::{ConnectorError, Engine, OpenOptions, Target};
     use crate::columns::Cell;
 
     /// File of a notebook: no value of it exists.
@@ -96,6 +96,11 @@ mod unsupported {
         /// Refuses the file.
         pub fn open(_path: &Path, _migrations: &[&str]) -> Result<Self, ResultFileError> {
             Err(ConnectorError::Unsupported("DuckDB is not compiled in this build").into())
+        }
+
+        /// Source of the sessions that read the results.
+        pub fn source(&self, _options: OpenOptions) -> (Target, OpenOptions) {
+            match self.0 {}
         }
 
         /// Starts the table of a run.

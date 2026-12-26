@@ -34,6 +34,8 @@ erDiagram
     notebook_cells ||--o{ notebook_runs : cell_id
     notebook_cells ||--o| notebook_sql_cells : id
     notebook_runs ||--o{ notebook_run_columns : run_id
+    notebook_runs ||--o{ notebook_run_reads : run_id
+    notebook_cells ||--o{ notebook_run_reads : cell_id
     notebooks ||--o{ notebook_cells : notebook_id
     result_tabs ||--o{ result_chunks : tab_id
     schemes ||--o{ connection_files : scheme
@@ -175,6 +177,8 @@ Runs of the cells. Of each cell, the last successful run and the last one attemp
 | `received_bytes` | `INTEGER` |  | `0` | Volume received, in bytes. |
 | `execution_us` | `INTEGER` |  | `0` | Time of the server until the columns of the result, in microseconds. |
 | `transfer_us` | `INTEGER` |  | `0` | Time of the transfer of the rows, in microseconds. |
+| `chosen_database` | `TEXT` |  | empty | Database that the cell chose; empty for that of the connection, or when the engine lacks the level. |
+| `chosen_schema` | `TEXT` |  | empty | Schema that the cell chose; empty for that of the connection, or when the engine lacks the level. |
 
 #### `notebook_run_columns`
 
@@ -191,6 +195,16 @@ Columns of the result of a run; none for a run that returned no rows.
 | `origin_table` | `TEXT` |  | empty | Table the column reads; empty for an expression. |
 | `origin_column` | `TEXT` |  | empty | Column of this table; empty for an expression. |
 | `origin_primary_key` | `INTEGER` |  | `0` | 1 if the column belongs to the primary key of its table. |
+
+#### `notebook_run_reads`
+
+Results that a run on the notebook read: a cell read that ran again since leaves the run out of date.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `run_id` | `INTEGER` | primary; `notebook_runs`, `CASCADE` |  | Run that read. |
+| `cell_id` | `INTEGER` | primary; `notebook_cells`, `CASCADE` |  | Cell read. |
+| `read_run_id` | `INTEGER` |  |  | Run of this cell whose result was read, without a foreign key: the next success of the cell deletes it. |
 
 #### `result_tabs`
 

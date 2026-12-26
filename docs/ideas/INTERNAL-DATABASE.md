@@ -63,7 +63,7 @@ It stays a way to read the data of the application from DuckDB, or to convert th
 - **Process killed**: a process committing one row at a time, killed 15 times at random instants, lost no committed row out of 3,986, and the file opened each time. A power cut is another case, not measured.
 - **Process killed while it replaces a result** (2026-12-25): the rows go into `clients (partial)`, then one transaction deletes `clients`, renames the other table and updates the table that tells the run of each one. Killed 60 times, half of them aimed at this transaction: `clients` was always whole, with the right run, and no confirmed run was lost. A connection that reads `clients` during the replacement keeps the previous rows until the end of its transaction. To measure again with Prisme itself; a power cut is not measured.
 - **Size of the file**: 6,000 updates of a text of 5 KB, then a `CHECKPOINT`, leave the size as it was. After deletions, [`CHECKPOINT` reclaims the space, `VACUUM` does not](https://duckdb.org/docs/2.0/operations_manual/footprint_of_duckdb/reclaiming_space).
-- **Separation**: the internal database holds the encrypted credentials and the data of every user. A notebook runs SQL written by the user: its DuckDB is a file and an instance of its own, from which the internal database cannot be reached (proposal).
+- **Separation**: the internal database holds the encrypted credentials and the data of every user. A notebook runs SQL written by the user: its DuckDB is a file and an instance of its own, from which the internal database cannot be reached **[decided]** (`docs/roadmaps/NOTEBOOK.md`, section 6).
 
 ## 6. Moving the rest to DuckDB
 

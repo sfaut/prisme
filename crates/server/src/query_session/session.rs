@@ -49,7 +49,7 @@ use crate::api_error::ApiError;
 use crate::connections::{self, ConnectionsError};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
-use crate::notebooks::cells;
+use crate::notebooks::{cells, links};
 
 /// Runs a session: connection to the source, then the client's requests
 /// until the session stops.
@@ -529,7 +529,7 @@ impl Session<'_> {
         database: &FileDatabase,
     ) -> Result<(), ErrorDetail> {
         let user_id = self.user_id;
-        let id = self.source.connection_id;
+        let id = self.source.connection_id.ok_or(ErrorDetail::NotFound)?;
         let rules = rules.clone();
         let database = database.clone();
         let saved = self
@@ -684,6 +684,10 @@ impl Session<'_> {
                 .next()
                 .map(|_| ErrorDetail::SecondResult)
         };
+        let refusal = match refusal {
+            Some(refusal) => Some(refusal),
+            None => self.cell_refusal(cell_id, &text).await,
+        };
         if let Some(refusal) = refusal {
             return self.outbox.error(None, refusal).await;
         }
@@ -717,8 +721,24 @@ impl Session<'_> {
         self.end_batch(connection.as_mut(), &chosen, language).await
     }
 
+    /// Why the cell `cell_id` cannot run `text` on the results of its
+    /// notebook (`links::refusal`); `None` on a connection.
+    async fn cell_refusal(&self, cell_id: i64, text: &str) -> Option<ErrorDetail> {
+        if self.source.connection_id.is_some() {
+            return None;
+        }
+        let text = text.to_string();
+        let refusal = self
+            .state
+            .with_db(move |db, _| links::refusal(db, cell_id, &text))
+            .await;
+        refusal.unwrap_or(Some(ErrorDetail::Internal))
+    }
+
     /// Puts the session on the database and the schema of the cell
-    /// `cell_id`, or on `default` when it chooses none.
+    /// `cell_id`, or on `default` when it chooses none. On the results of the
+    /// notebook, the names are looked up again as at the opening, whatever
+    /// another cell set.
     async fn enter_cell(
         &self,
         connection: &mut Box<dyn api::Session>,
@@ -726,6 +746,15 @@ impl Session<'_> {
         cell_id: i64,
         default: &Namespace,
     ) -> Result<(), ErrorDetail> {
+        if self.source.connection_id.is_none() {
+            for statement in &self.source.target.init_statements {
+                // Refused in a failed transaction, which the cell may end.
+                if let Ok(mut rows) = connection.execute(statement).await {
+                    while let Ok(Some(_)) = rows.next_row().await {}
+                }
+            }
+            return Ok(());
+        }
         let user_id = self.user_id;
         let chosen = self
             .state

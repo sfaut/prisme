@@ -20,7 +20,7 @@
 mod conversion;
 mod writer;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use duckdb_neo::Parameters;
@@ -31,9 +31,11 @@ pub use self::writer::ResultWriter;
 use super::databases::open_instance;
 use super::instances::{self, Shared};
 use super::values::{text, texts};
-use crate::api::{ConnectorError, Engine, FilesAccess};
+use crate::api::{
+    ConnectorError, Engine, FileDatabase, FilesAccess, FilesSettings, OpenOptions, Settings, Target,
+};
 use crate::columns::Cell;
-use crate::location::Local;
+use crate::location::{Local, Location, Remote, RemoteLimits, Scheme};
 use crate::quoting::{literal, quoted_name};
 use crate::results::{ResultColumn, ResultFileError, ResultTable};
 
@@ -56,6 +58,8 @@ const PARTIAL: &str = " (partial)";
 pub struct ResultFile {
     /// Instance of the file.
     instance: Arc<Shared>,
+    /// Its path.
+    path: PathBuf,
 }
 
 impl ResultFile {
@@ -89,7 +93,48 @@ impl ResultFile {
             )
         })?;
         migrate(&connection, migrations)?;
-        Ok(Self { instance })
+        Ok(Self {
+            instance,
+            path: path.to_path_buf(),
+        })
+    }
+
+    /// Source of the sessions of the cells that read the results, to open as
+    /// `options` ask: the file, in its open instance. Their names are looked
+    /// up among the tables of the user, then among the results; what a cell
+    /// creates goes to the former.
+    pub fn source(&self, options: OpenOptions) -> (Target, OpenOptions) {
+        let target = Target {
+            engine: Engine::Duckdb,
+            settings: Settings::Files(FilesSettings {
+                databases: vec![FileDatabase {
+                    alias: DATABASE.to_string(),
+                    location: Location {
+                        scheme: Scheme::File,
+                        address: self.path.to_string_lossy().into_owned(),
+                    },
+                }],
+                remote: Remote {
+                    cache_dir: std::env::temp_dir(),
+                    limits: RemoteLimits::default(),
+                },
+                optimize: false,
+                access: FilesAccess::default(),
+            }),
+            init_statements: vec![format!(
+                "SET search_path = '{DATABASE}.main,{DATABASE}.results'"
+            )],
+        };
+        let options = OpenOptions {
+            // The file is open for writing: the switches of the writes hold
+            // the statements back.
+            read_only: false,
+            namespace: None,
+            source_key: None,
+            main_name: Some(DATABASE.to_string()),
+            ..options
+        };
+        (target, options)
     }
 
     /// A connection to the file.

@@ -113,6 +113,8 @@ describe:
   cell_name_reserved: 'Ein Name kann nicht mit „{suffix}“ enden.'
   duplicate_cell_name: 'Eine andere Zelle heißt bereits „{name}“.'
   second_result: 'Eine Zelle hat nur ein Ergebnis: Diese Abfrage braucht eine eigene Zelle.'
+  result_protected: '„{name}“ kann nicht geändert werden: Das Ergebnis einer Zelle ändert sich nur durch ihre Ausführung.'
+  cell_cycle: 'Die Zelle liest sich selbst: {cells}.'
   notebook_file_several: 'Mehrere Dateien tragen die Nummer dieses Notizbuchs: {files}. Nur eine im Ordner der Notizbücher behalten.'
   notebook_file_newer: 'Die Datei dieses Notizbuchs stammt aus einer neueren Version von Prisme.'
   notebook_file_foreign: 'Die Datei dieses Notizbuchs wurde nicht von Prisme geschrieben.'

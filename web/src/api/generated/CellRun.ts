@@ -3,6 +3,7 @@ import type { ErrorDetail } from "./ErrorDetail";
 import type { Namespace } from "./Namespace";
 import type { RunColumn } from "./RunColumn";
 import type { RunOutcome } from "./RunOutcome";
+import type { RunRead } from "./RunRead";
 import type { RunReport } from "./RunReport";
 
 /**
@@ -27,9 +28,18 @@ export type CellRun = {
    */
   connection_id: number | null;
   /**
+   * Did it run on the results of the notebook?
+   */
+  on_notebook: boolean;
+  /**
    * Database and schema of the session when it ran.
    */
   namespace: Namespace;
+  /**
+   * Database and schema that the cell chose, none for those of the
+   * connection.
+   */
+  chosen: Namespace;
   /**
    * Date of its start, in ISO 8601.
    */
@@ -50,6 +60,10 @@ export type CellRun = {
    * What its last statement did, `null` before its end.
    */
   report: RunReport | null;
+  /**
+   * Results it read, for a run on the notebook.
+   */
+  reads: Array<RunRead>;
   /**
    * Columns of its result, empty when it returned no rows.
    */

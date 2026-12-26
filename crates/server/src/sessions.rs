@@ -1,5 +1,5 @@
 //! Registry of the open query sessions: one per editor, and in a notebook one
-//! per connection its cells use.
+//! per connection its cells use, and one on its results.
 //!
 //! An editor's session outlives its WebSocket (`session_relay.rs`): the
 //! registry finds it again when the page comes back, to reattach the new
@@ -36,7 +36,7 @@ pub(crate) struct Sessions {
 }
 
 /// Place of a session: an editor has one, whatever its connection, a
-/// notebook one per connection its cells use.
+/// notebook one per connection its cells use, and one on its results.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Place {
     /// That of the editor of this id.
@@ -45,8 +45,9 @@ pub(crate) enum Place {
     Notebook {
         /// Id of the notebook.
         id: i64,
-        /// Connection of the cells.
-        connection_id: i64,
+        /// Connection of the cells, `None` for those that read the results of
+        /// the notebook.
+        connection_id: Option<i64>,
     },
 }
 
@@ -64,8 +65,8 @@ struct Entry {
     /// Number of the session, so that an ended session does not remove from
     /// the registry the one that replaced it.
     id: u64,
-    /// Connection of the session.
-    connection_id: i64,
+    /// Connection of the session, `None` on the results of a notebook.
+    connection_id: Option<i64>,
     /// Resources of the session, shared with the navigator and the exports
     /// of the editor.
     shared: Arc<Shared>,
@@ -87,7 +88,7 @@ impl Sessions {
     pub(crate) fn attach(
         self: &Arc<Self>,
         place: Place,
-        connection_id: i64,
+        connection_id: Option<i64>,
         shared: Arc<Shared>,
         socket: WebSocket,
         open: impl FnOnce(WebSocket, Box<dyn FnOnce() + Send + Sync>) -> SessionHandle,
@@ -137,7 +138,7 @@ impl Sessions {
         let shared = editor_id.and_then(|editor_id| {
             self.lock()
                 .get(&Place::Editor(editor_id))
-                .filter(|entry| entry.connection_id == connection_id)
+                .filter(|entry| entry.connection_id == Some(connection_id))
                 .map(|entry| Arc::clone(&entry.shared))
         });
         let options = OpenOptions {
@@ -157,7 +158,7 @@ impl Sessions {
 
     /// Stops the sessions open on connection `connection_id`.
     pub(crate) fn stop_connection(&self, connection_id: i64) {
-        self.stop(|_, entry| entry.connection_id == connection_id);
+        self.stop(|_, entry| entry.connection_id == Some(connection_id));
     }
 
     /// Stops the sessions that `ends` designates.

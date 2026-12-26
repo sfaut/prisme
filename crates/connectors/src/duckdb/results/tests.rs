@@ -693,3 +693,22 @@ fn keeps_a_whole_result_when_killed() {
     assert!(told > 60, "{told} runs only");
     println!("60 kills, {told} runs, {partial} partial tables left");
 }
+
+#[test]
+fn looks_up_a_name_among_the_tables_then_the_results() {
+    let folder = Folder::new("names");
+    let file = folder.open();
+    let connection = file.connect().unwrap();
+    let run = |sql: &str| texts(&connection, sql, &[]).unwrap();
+    let first = |sql: &str| run(sql)[0][0].clone().unwrap();
+    let (target, _) = file.source(OpenOptions::default());
+    run("CREATE TABLE results.a AS SELECT 'result' AS c");
+    run("CREATE TABLE results.b AS SELECT 'result' AS c");
+    run("CREATE TABLE main.b AS SELECT 'table' AS c");
+    run(&target.init_statements[0]);
+    run("CREATE TABLE d AS SELECT 1 AS n");
+    assert_eq!(first("SELECT c FROM a"), "result");
+    assert_eq!(first("SELECT c FROM b"), "table");
+    let schema = first("SELECT schema_name FROM duckdb_tables() WHERE table_name = 'd'");
+    assert_eq!(schema, "main");
+}

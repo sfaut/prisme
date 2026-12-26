@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::files::{self, FileError};
+use super::links;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
@@ -110,8 +111,13 @@ pub(crate) struct CellRun {
     /// Connection it ran on; `null` for the results of the notebook, and once
     /// the connection is deleted.
     pub connection_id: Option<i64>,
+    /// Did it run on the results of the notebook?
+    pub on_notebook: bool,
     /// Database and schema of the session when it ran.
     pub namespace: Namespace,
+    /// Database and schema that the cell chose, none for those of the
+    /// connection.
+    pub chosen: Namespace,
     /// Date of its start, in ISO 8601.
     pub started_at: String,
     /// Date of its end, empty while it runs.
@@ -122,6 +128,8 @@ pub(crate) struct CellRun {
     pub error: Option<ErrorDetail>,
     /// What its last statement did, `null` before its end.
     pub report: Option<RunReport>,
+    /// Results it read, for a run on the notebook.
+    pub reads: Vec<RunRead>,
     /// Columns of its result, empty when it returned no rows.
     pub columns: Vec<RunColumn>,
     /// Rows received.
@@ -132,6 +140,16 @@ pub(crate) struct CellRun {
     pub execution_us: u64,
     /// Time of the transfer of the rows, in microseconds.
     pub transfer_us: u64,
+}
+
+/// Result that a run read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[ts(export)]
+pub(crate) struct RunRead {
+    /// Cell read.
+    pub cell_id: i64,
+    /// Run whose result was read.
+    pub run_id: i64,
 }
 
 /// Run to record as it starts.
@@ -169,8 +187,9 @@ pub(crate) struct EndedRun {
 }
 
 /// Records the start of `run`, and returns its number with the name of its
-/// cell; the last attempt goes, unless it is the last success. `None` if the
-/// cell is not in the notebook `notebook_id`.
+/// cell; the last attempt goes, unless it is the last success. A run on the
+/// notebook records the present results it reads. `None` if the cell is not in
+/// the notebook `notebook_id`.
 pub(crate) fn start(
     db: &Connection,
     notebook_id: i64,
@@ -192,8 +211,10 @@ pub(crate) fn start(
         params![run.cell_id, RunOutcome::Success.key()],
     )?;
     transaction.execute(
-        "INSERT INTO notebook_runs (cell_id, text, source, connection_id, engine)
-         VALUES (?1, ?2, ?3, ?4, ?5)",
+        "INSERT INTO notebook_runs
+             (cell_id, text, source, connection_id, engine, chosen_database, chosen_schema)
+         SELECT id, ?2, ?3, ?4, ?5, database_name, schema_name
+         FROM notebook_sql_cells WHERE id = ?1",
         params![
             run.cell_id,
             run.text,
@@ -207,6 +228,16 @@ pub(crate) fn start(
         ],
     )?;
     let id = transaction.last_insert_rowid();
+    if run.connection_id.is_none() {
+        for read in links::read_by(&transaction, notebook_id, &run.text)? {
+            transaction.execute(
+                "INSERT INTO notebook_run_reads (run_id, cell_id, read_run_id)
+                 SELECT ?1, cell_id, max(id) FROM notebook_runs
+                 WHERE cell_id = ?2 AND outcome = ?3 GROUP BY cell_id",
+                params![id, read, RunOutcome::Success.key()],
+            )?;
+        }
+    }
     transaction.commit()?;
     Ok(Some((id, cell)))
 }
@@ -338,10 +369,12 @@ pub(crate) fn list(
         return Ok(None);
     }
     let mut columns = columns_by_run(db, id)?;
+    let mut reads = reads_by_run(db, id)?;
     let mut statement = db.prepare(
         "SELECT runs.id, cell_id, runs.text, connection_id, database_name, schema_name,
                 started_at, ended_at, outcome, error, report, row_count, received_bytes,
-                execution_us, transfer_us
+                execution_us, transfer_us, chosen_database, chosen_schema,
+                source = 'notebook'
          FROM notebook_runs AS runs JOIN notebook_cells AS cells ON cells.id = runs.cell_id
          WHERE cells.notebook_id = ?1 ORDER BY runs.id",
     )?;
@@ -356,9 +389,15 @@ pub(crate) fn list(
             cell_id: row.get(1)?,
             text: row.get(2)?,
             connection_id: row.get(3)?,
+            on_notebook: row.get(17)?,
             namespace: DefaultNamespace {
                 database_name: row.get(4)?,
                 schema_name: row.get(5)?,
+            }
+            .into_namespace(),
+            chosen: DefaultNamespace {
+                database_name: row.get(15)?,
+                schema_name: row.get(16)?,
             }
             .into_namespace(),
             started_at: row.get(6)?,
@@ -370,6 +409,7 @@ pub(crate) fn list(
             report: (!report.is_empty())
                 .then(|| serde_json::from_str(&report))
                 .transpose()?,
+            reads: reads.remove(&run_id).unwrap_or_default(),
             columns: columns.remove(&run_id).unwrap_or_default(),
             row_count: read_count(row, 11)?,
             received_bytes: read_count(row, 12)?,
@@ -378,6 +418,24 @@ pub(crate) fn list(
         });
     }
     Ok(Some(runs))
+}
+
+/// Results that the runs of the notebook `id` read, by run.
+fn reads_by_run(db: &Connection, id: i64) -> Result<BTreeMap<i64, Vec<RunRead>>, DocumentsError> {
+    let mut statement = db.prepare(
+        "SELECT reads.run_id, reads.cell_id, read_run_id
+         FROM notebook_run_reads AS reads JOIN notebook_cells AS cells ON cells.id = reads.cell_id
+         WHERE cells.notebook_id = ?1 ORDER BY reads.run_id, cells.position",
+    )?;
+    let mut rows = statement.query(params![id])?;
+    let mut reads: BTreeMap<i64, Vec<RunRead>> = BTreeMap::new();
+    while let Some(row) = rows.next()? {
+        reads.entry(row.get(0)?).or_default().push(RunRead {
+            cell_id: row.get(1)?,
+            run_id: row.get(2)?,
+        });
+    }
+    Ok(reads)
 }
 
 /// Deletes the runs of the cell `cell_id` of the open notebook `id`: it is as

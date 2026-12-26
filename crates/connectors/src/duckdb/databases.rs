@@ -255,8 +255,7 @@ impl FileDatabases for DuckdbConnection {
     fn main_state(&self, main: &FileDatabase) -> Result<DatabaseStatus, ConnectorError> {
         let opening =
             |error| ConnectorError::Connect(ConnectFailure::opening(&main.location, &error));
-        let name = main_catalog(&main.location);
-        self.state(&name)
+        self.state(&self.main)
             .map_err(opening)?
             .ok_or(ConnectorError::Unsupported(
                 "a main database missing from its instance",
