@@ -696,7 +696,7 @@ fn keeps_a_whole_result_when_killed() {
 
 #[test]
 fn looks_up_a_name_among_the_tables_then_the_results() {
-    let folder = Folder::new("names");
+    let folder = Folder::new("lookup");
     let file = folder.open();
     let connection = file.connect().unwrap();
     let run = |sql: &str| texts(&connection, sql, &[]).unwrap();
