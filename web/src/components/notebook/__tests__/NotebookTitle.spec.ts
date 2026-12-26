@@ -17,7 +17,7 @@ describe('NotebookTitle', () => {
   it('is renamed by its pencil or a double click', async () => {
     const wrapper = mount(NotebookTitle, {
       attachTo: document.body,
-      props: { name: 'Ventes' },
+      props: { name: 'Ventes', defaultName: 'Nouveau carnet', refusal: nameRefusal },
     })
     await wrapper.find('button').trigger('click')
     await wrapper.find('input').setValue('Ventes?')

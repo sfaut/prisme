@@ -128,7 +128,7 @@ impl From<SettingsError> for ApiError {
             | SettingsError::EditorMaxMegabytesOutOfRange
             | SettingsError::ConcatMaxBytesOutOfRange
             | SettingsError::PivotRefreshMsOutOfRange
-            | SettingsError::RemoteOutOfRange { .. }
+            | SettingsError::OutOfRange { .. }
             | SettingsError::InvalidTimeZone(_)
             | SettingsError::InvalidLanguage(_) => Self::BadRequest(error.detail()),
             SettingsError::Sqlite(_) => {

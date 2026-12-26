@@ -409,6 +409,22 @@ JSONPath of the search of the data explorer (`web/src/components/explorer/dataSe
 
 - **Chosen over**: `jsonpath-plus`, which follows an informal syntax and evaluates its filters as JavaScript (`docs/roadmaps/V1.md`, section 3.1).
 
+### `markdown-it`
+
+[Repository](https://github.com/markdown-it/markdown-it)
+
+HTML of the Markdown cells of a notebook (`cellRendering.ts`): CommonMark, with tables and links written as they are.
+
+- **Chosen over**: `marked`, which lets the HTML written in Markdown through; `markdown-it` shows it as text by default (`docs/roadmaps/NOTEBOOK.md`, decision 16).
+
+### `dompurify`
+
+[Repository](https://github.com/cure53/DOMPurify)
+
+Removes the scripts, the event handlers and the forms of the HTML of the text cells of a notebook (`cellRendering.ts`). Dual license, MPL-2.0 or Apache-2.0: Prisme takes the second.
+
+- **Chosen over**: [`Element.setHTML()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/setHTML), the sanitizer of the browsers, which not all of them have yet; an upgrade checks whether it can take its place.
+
 ### `vue-i18n`
 
 [Repository](https://github.com/intlify/vue-i18n)
@@ -451,6 +467,12 @@ SQL language of the editor, in the dialect of the source (`sqlDialect.ts`), with
 [Repository](https://github.com/codemirror/lang-json)
 
 JSON and XML of the viewers of the data explorer.
+
+### `@codemirror/lang-markdown`, `@codemirror/lang-html`
+
+[Repository](https://github.com/codemirror/lang-markdown)
+
+Markdown and HTML of the text cells of a notebook (`NotebookTextEditor.vue`).
 
 ### `@codemirror/autocomplete`
 

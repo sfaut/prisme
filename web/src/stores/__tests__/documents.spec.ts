@@ -113,7 +113,11 @@ describe('closing a document', () => {
 
 describe('notebooks among the documents', () => {
   it('keep the order of the tabs, and save their name at once', async () => {
-    open = [editor(1), { kind: 'notebook', id: 5, name: 'Ventes', saved: false }, editor(2)]
+    open = [
+      editor(1),
+      { kind: 'notebook', id: 5, name: 'Ventes', saved: false, display: null },
+      editor(2),
+    ]
     const documents = useDocumentsStore()
     await documents.load()
     expect(documents.documents.map((entry) => entry.kind)).toEqual(['editor', 'notebook', 'editor'])
@@ -130,7 +134,7 @@ describe('notebooks among the documents', () => {
   })
 
   it('take back their name when the server refuses the new one', async () => {
-    open = [{ kind: 'notebook', id: 5, name: 'Ventes', saved: false }]
+    open = [{ kind: 'notebook', id: 5, name: 'Ventes', saved: false, display: null }]
     const documents = useDocumentsStore()
     await documents.load()
     vi.mocked(fetch).mockResolvedValueOnce(new Response('{"error":"refused"}', { status: 500 }))

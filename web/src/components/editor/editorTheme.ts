@@ -71,7 +71,8 @@ const chrome = EditorView.theme({
 
 /**
  * Syntax highlighting, after the categories of `@codemirror/lang-sql`, then
- * of `@codemirror/lang-json` and `@codemirror/lang-xml`: names of the
+ * of `@codemirror/lang-json`, `@codemirror/lang-xml`,
+ * `@codemirror/lang-html` and `@codemirror/lang-markdown`: names of the
  * members and of the elements, names of the attributes; values as in SQL.
  */
 const highlight = HighlightStyle.define([
@@ -91,6 +92,11 @@ const highlight = HighlightStyle.define([
   { tag: [tags.operator, tags.punctuation], color: 'var(--color-fg-secondary)' },
   { tag: [tags.propertyName, tags.tagName], color: 'var(--data-name)' },
   { tag: tags.attributeName, color: 'var(--data-attribute)' },
+  // Text of the cells of a notebook, in Markdown.
+  { tag: tags.heading, color: 'var(--sql-keyword)', fontWeight: '600' },
+  { tag: tags.strong, fontWeight: '600' },
+  { tag: tags.emphasis, fontStyle: 'italic' },
+  { tag: [tags.link, tags.url, tags.monospace], color: 'var(--sql-string)' },
 ])
 
 /**

@@ -373,9 +373,22 @@ The current database of each editor (the last `USE`, or the database made curren
 
 ### Notebooks
 
-**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors, with a notebook icon. A notebook is empty for now: its cells come next.
+**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors, with a notebook icon. It is one column of cells: SQL, Markdown or HTML. The **+** between two cells, before the first and after the last offers the three kinds; the new cell goes there, ready for typing.
 
 Its name, "Nouveau carnet" at first, is changed in its tab by a double click, or in its header by a double click or by the pencil shown on hover; an emptied name goes back to the first one. The characters that Windows forbids in the name of a file (`\ / : * ? " < > |`) are refused as they are typed. A notebook is saved in the [library](#library), closed and reopened as an editor; a draft closed while empty is deleted at once.
+
+Each cell has:
+
+- its name, `cellule_12` at first, changed by a double click or by its pencil; two cells of a notebook cannot have the same one;
+- on its left, a strip to move it: drag it to another line, or focus it and press the up and down arrows;
+- three buttons that choose what it shows: a text cell its code, its code beside its preview, or its rendering alone; a SQL cell its SQL, its SQL and its result, or its result alone;
+- a button that deletes it, after a confirmation.
+
+**Exécuter**, or **Ctrl+Enter**, shows the rendering of a text cell alone. HTML written in a Markdown cell is shown as text. An HTML cell keeps its styles to itself, and its scripts never run.
+
+A SQL cell runs on its own connection, chosen in its header, with its database or schema; a new one takes those of the SQL cell above it. It has one result: a second query that returns rows is underlined, and needs a cell of its own. Its height follows its text, up to 10 lines; the line under it sets another one, and a double click on that line goes back to the automatic height.
+
+The column takes the whole width; **Largeur** (Width) narrows it. On the left, the list of the **Cellules** (Cells), opened and closed from the activity bar or by **Ctrl-K then N**, goes to the cell clicked.
 
 ### Library
 
@@ -678,6 +691,7 @@ Both tabs are kept in the internal database, 30 days by default: the **Historiqu
     - **Requêtes** (Queries): the default row limit; **Fuseau horaire des sessions** (Time zone of the sessions), the time zone of the sessions of PostgreSQL, DuckDB and ClickHouse, a name such as `Europe/Paris`, empty for that of the system (DuckDB) or of the server, for the sessions opened afterwards; **Horodatages avec fuseau** (Timestamps with time zone), the text of a `TIMESTAMPTZ` in the results and the exports, in the time zone of the session (by default) or in UTC;
     - **Protections**: **Sessions en lecture seule** (Read-only sessions), on by default: each query session asks the database to refuse its writes, on top of Prisme's own check; **Nom de base obligatoire** (Database name required), the `DROP` and `TRUNCATE` statements that must name the database of their object, all on by default; **Écritures autorisées** (Writes allowed), the switches of the writes, one row per object and one column per verb, greyed out while the sessions are read-only;
     - **Éditeur SQL** (SQL editor): the **Indentation** of the editor and of **Enjoliver**, from 1 to 8 spaces (4 by default), the **Enregistrement du texte** (Save of the text): the delay between the last change of the text of an editor and its save, from 0.1 to 10 seconds (1 by default; the position of the cursor and the panels of the editor wait as long), the **Taille du texte** (Size of the text): the largest text of an editor that is saved, from 1 to 50 MB (10 by default; a refused save tells its cause in a toast, kept by the console, and under the icon of the synchronisation; a text of more than 64 MB cannot be run), and the **Purge des brouillons fermés** (Purge of the closed drafts): the days a closed draft stays reopenable before it is deleted with its results, from 1 to 3,650 (1 by default);
+    - **Carnets** (Notebooks): the largest automatic height of the SQL of a cell, from 4 to 50 lines (10 by default); the height of the results, from 3 to 50 rows (8 by default); the width of a new notebook, from 50 to 100% (100 by default);
     - **Pivoteur**: the longest text of a `GROUP_CONCAT` of the [Pivoteur](#pivoteur), from 100 to 1,000,000 bytes (1,000 by default); **Mise à jour pendant la réception** (Update during the reception), the shortest delay between two computations of its table while the rows arrive, from 0.2 to 60 seconds (1 by default);
     - **Console**: how many days the [console](#console) keeps its history and its debug log;
     - **Bases distantes** (Remote databases): the reading of the databases held on a web server (`http`, `https`): **Délai de connexion** (Connection timeout), from 1 to 300 seconds (10 by default); **Durée d’un téléchargement** (Download duration), from 1 to 1,440 minutes (5 by default); **Taille la plus grande** (Largest size), from 1 MB to 100 GB (1,000 MB by default); **Copies inutilisées** (Unused copies), the days after which Prisme deletes its copy of a remote database no session opened, from 1 to 3,650 (30 by default).

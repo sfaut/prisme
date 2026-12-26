@@ -1,6 +1,8 @@
 /**
- * Notebooks among the open documents (`documents.ts`). None has a cell yet: a
- * notebook is its name, saved on the server side as soon as it changes.
+ * Notebooks open in the interface: what a notebook has of its own, beside
+ * what every document has (`documents.ts`): its creation, its name, which is
+ * that of its file, and its display (`docs/roadmaps/NOTEBOOK.md`, decision
+ * 3). Its cells are in `notebookCells.ts`.
  */
 
 import { defineStore } from 'pinia'
@@ -8,37 +10,25 @@ import { computed } from 'vue'
 
 import { errorMessage } from '@/api/errorMessage'
 import type { Notebook } from '@/api/generated/Notebook'
+import type { NotebookDisplay } from '@/api/generated/NotebookDisplay'
 import { after } from '@/api/messages'
-import { createNotebook, renameNotebook } from '@/api/notebooks'
+import { createNotebook, renameNotebook, saveNotebookDisplay } from '@/api/notebooks'
 import { notify } from '@/components/ui/toasts'
 import { i18n } from '@/i18n'
 import { useDocumentsStore } from '@/stores/documents'
+import { useSettingsStore } from '@/stores/settings'
+import { deferredSave } from '@/utils/deferredSave'
 
 /**
- * Notebook open in the interface.
+ * Notebook open in the interface, shown by a tab. Its display is `null` as
+ * long as nothing was changed in it: that of the preferences applies
+ * (`displayOf`).
  */
-export interface NotebookEntry {
-  /**
-   * Kind of the document.
-   */
-  kind: 'notebook'
-  /**
-   * Id of the notebook.
-   */
-  id: number
-  /**
-   * Name of the notebook, never empty.
-   */
-  name: string
-  /**
-   * Saved in the library: kept when closed. `false` for a draft, purged
-   * after its closing.
-   */
-  saved: boolean
-}
+export type NotebookEntry = { kind: 'notebook' } & Notebook
 
 export const useNotebooksStore = defineStore('notebooks', () => {
   const documents = useDocumentsStore()
+  const settings = useSettingsStore()
 
   /**
    * Open notebooks, in the order of the tabs.
@@ -51,7 +41,7 @@ export const useNotebooksStore = defineStore('notebooks', () => {
    * @param notebook Notebook received from the server.
    */
   function received(notebook: Notebook): NotebookEntry {
-    return { kind: 'notebook', id: notebook.id, name: notebook.name, saved: notebook.saved }
+    return { kind: 'notebook', ...notebook }
   }
 
   /**
@@ -93,5 +83,49 @@ export const useNotebooksStore = defineStore('notebooks', () => {
     }
   }
 
-  return { notebooks, received, create, rename }
+  const saves = deferredSave<number>(async (id, keepalive) => {
+    const display = notebooks.value.find((entry) => entry.id === id)?.display
+    if (display) {
+      await saveNotebookDisplay(id, display, { keepalive })
+    }
+  })
+
+  /**
+   * Display of a notebook: the saved one, or that of the preferences.
+   *
+   * @param notebook Notebook.
+   */
+  function displayOf(notebook: NotebookEntry): NotebookDisplay {
+    return (
+      notebook.display ?? {
+        width_percent: settings.notebook.widthPercent,
+        cells: { open: true, size: null },
+        explorer: { open: false, size: null },
+        active_cell: null,
+        scroll_top: 0,
+      }
+    )
+  }
+
+  /**
+   * Changes the display of a notebook, saved shortly after.
+   *
+   * @param notebook Notebook.
+   * @param change What changes in it.
+   */
+  function changeDisplay(notebook: NotebookEntry, change: Partial<NotebookDisplay>): void {
+    notebook.display = { ...displayOf(notebook), ...change }
+    saves.schedule(notebook.id)
+  }
+
+  /**
+   * Saves at once the display of a notebook if a save waits for its delay.
+   *
+   * @param id Id of the notebook.
+   */
+  async function flush(id: number): Promise<void> {
+    await saves.flush(id)
+  }
+
+  return { notebooks, received, create, rename, displayOf, changeDisplay, flush }
 })

@@ -17,6 +17,7 @@ import { closeDocument, listDocuments, reopenDocument, reorderDocuments } from '
 import type { OpenDocument } from '@/api/generated/OpenDocument'
 import type { BatchProgress } from '@/api/querySession/selectors'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
+import { useNotebookCellsStore } from '@/stores/notebookCells'
 import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 import { useUserDisplayStore } from '@/stores/userDisplay'
 
@@ -102,15 +103,26 @@ export const useDocumentsStore = defineStore('documents', () => {
   }
 
   /**
-   * Saves at once the changes of a document that still wait: those of an
-   * editor. A notebook saves each change as it is made.
+   * Saves at once the changes of a document that still wait.
    *
    * @param id Id of the document.
    */
   async function save(id: number): Promise<void> {
     if (find(id)?.kind === 'editor') {
       await useEditorsStore().save(id)
+    } else {
+      await flushNotebook(id)
     }
+  }
+
+  /**
+   * Saves at once the changes of a notebook that still wait: its display,
+   * the texts and the displays of its cells.
+   *
+   * @param id Id of the notebook.
+   */
+  async function flushNotebook(id: number): Promise<void> {
+    await Promise.all([useNotebooksStore().flush(id), useNotebookCellsStore().flush(id)])
   }
 
   /**
@@ -141,11 +153,15 @@ export const useDocumentsStore = defineStore('documents', () => {
     const isEditor = find(id)?.kind === 'editor'
     if (isEditor) {
       await useEditorsStore().flush(id)
+    } else {
+      await flushNotebook(id)
     }
     await closeDocument(id)
     delete progress.value[id]
     if (isEditor) {
       useEditorsStore().forget(id)
+    } else {
+      useNotebookCellsStore().forget(id)
     }
     const index = documents.value.findIndex((entry) => entry.id === id)
     documents.value = documents.value.filter((entry) => entry.id !== id)

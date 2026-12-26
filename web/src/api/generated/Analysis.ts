@@ -12,7 +12,7 @@ export type Analysis = {
    */
   statements: Array<StatementSpan>;
   /**
-   * Syntax errors, at most one per query.
+   * Syntax errors, and the further results of a cell: at most one per query.
    */
   errors: Array<SyntaxIssue>;
   /**

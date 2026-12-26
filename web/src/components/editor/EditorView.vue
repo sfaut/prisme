@@ -40,7 +40,7 @@
   with its buttons), the results ("Résultat", with the bar of their tabs)
   and the Pivoteur (`PivotPanel.vue`, which analyses the result of the tab
   shown). Each one opens and closes from the activity bar of the editor's
-  tab (`PanelActivityBar.vue`), or closes by a drag of the line above it
+  tab (`EditorActivityBar.vue`), or closes by a drag of the line above it
   below its smallest height. Closed, it takes no room, and its content stays
   mounted, out of reach (`inert`): the editor, the grids and their scroll,
   the configuration of the Pivoteur. The results and the Pivoteur depend on

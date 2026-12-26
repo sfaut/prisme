@@ -33,6 +33,9 @@ const SAVED: Settings = {
   time_zone: '',
   zoned_text: 'session',
   language: '',
+  notebook_sql_lines: 10,
+  notebook_result_rows: 8,
+  notebook_width_percent: 100,
 }
 
 const settingsApi = vi.hoisted(() => ({
@@ -338,6 +341,35 @@ describe('largest text of an editor', () => {
 
     expect(settingsApi.updateSettings).toHaveBeenCalledWith(
       expect.objectContaining({ editor_max_megabytes: 50 }),
+    )
+  })
+})
+
+describe('sizes of the notebooks', () => {
+  it('shows the saved sizes, their bounds, then saves the ones typed', async () => {
+    await openWindow({ ...SAVED, notebook_sql_lines: 20 })
+    await showSection('Carnets')
+
+    const lines = find<HTMLInputElement>('#preferences-notebook-sql')
+    const rows = find<HTMLInputElement>('#preferences-notebook-result')
+    const width = find<HTMLInputElement>('#preferences-notebook-width')
+    expect([lines.value, rows.value, width.value]).toEqual(['20', '8', '100'])
+    expect([lines, rows, width].map((field) => [field.min, field.max])).toEqual([
+      ['4', '50'],
+      ['3', '50'],
+      ['50', '100'],
+    ])
+
+    type(rows, '12')
+    type(width, '70')
+    await submit()
+
+    expect(settingsApi.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notebook_sql_lines: 20,
+        notebook_result_rows: 12,
+        notebook_width_percent: 70,
+      }),
     )
   })
 })

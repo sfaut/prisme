@@ -47,7 +47,13 @@ function chord(key: string): KeyboardEvent {
 
 describe('DocumentTabBar', () => {
   it('marks a notebook with its icon, and names its cross after its kind', () => {
-    useDocumentsStore().documents.push({ kind: 'notebook', id: 3, name: 'Ventes', saved: true })
+    useDocumentsStore().documents.push({
+      kind: 'notebook',
+      id: 3,
+      name: 'Ventes',
+      saved: true,
+      display: null,
+    })
     const { wrapper } = mountBar()
     const tabs = wrapper.findAll('[role="tab"]')
     expect(tabs.map((tab) => tab.find('svg.lucide-notebook').exists())).toEqual([

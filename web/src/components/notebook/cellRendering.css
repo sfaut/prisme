@@ -1,0 +1,95 @@
+/* Text of a Markdown cell, in its shadow tree (`NotebookCellRendering.vue`),
+   where only this sheet and the defaults of the browser apply. The variables
+   of the theme are inherited. An HTML cell gets the first rule alone: its
+   styles are its own. */
+@reference "@/assets/main.css";
+
+:host {
+  display: block;
+  color: var(--color-fg);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: --spacing(3);
+
+  * {
+    margin-block: 0;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6, strong, th) {
+    color: var(--color-fg-strong);
+    font-weight: 600;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6) {
+    line-height: 1.3;
+  }
+
+  h1 {
+    font-size: var(--text-3xl);
+  }
+
+  h2 {
+    font-size: var(--text-2xl);
+  }
+
+  h3 {
+    font-size: var(--text-xl);
+  }
+
+  :is(h4, h5, h6) {
+    font-size: var(--text-lg);
+  }
+
+  :is(ul, ol) {
+    padding-inline-start: --spacing(6);
+  }
+
+  a {
+    color: var(--color-primary);
+  }
+
+  img {
+    max-inline-size: 100%;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+
+  pre {
+    border: var(--line-width) solid var(--color-line);
+    border-radius: var(--radius-control);
+    background: var(--color-surface-sunken);
+    padding: --spacing(3);
+    overflow: auto;
+    line-height: 1.4;
+  }
+
+  blockquote {
+    border-inline-start: var(--marker-width) solid var(--color-line);
+    padding-inline-start: --spacing(3);
+    color: var(--color-fg-secondary);
+  }
+
+  table {
+    align-self: start;
+    border-collapse: collapse;
+  }
+
+  :is(th, td) {
+    border: var(--line-width) solid var(--color-line);
+    padding: --spacing(1) --spacing(2);
+  }
+
+  hr {
+    inline-size: 100%;
+    border: 0;
+    border-block-start: var(--line-width) solid var(--color-line);
+  }
+}

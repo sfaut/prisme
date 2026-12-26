@@ -66,7 +66,8 @@ const DEFAULT_NAME: &str = "Nouvel éditeur";
 /// rest: 101 MB. The default limit of axum, 2,097,152 bytes, refused a text
 /// of about 1.9 MB. The setting of the user is checked on the text itself
 /// (`check_text_size`).
-const UPDATE_BODY_MAX_BYTES: usize = (2 * (*EDITOR_MAX_MEGABYTES.end() as usize) + 1) * MEGABYTE;
+pub(crate) const UPDATE_BODY_MAX_BYTES: usize =
+    (2 * (*EDITOR_MAX_MEGABYTES.end() as usize) + 1) * MEGABYTE;
 
 /// Open editor, as the interface receives it.
 #[derive(Debug, Serialize, TS)]
@@ -454,7 +455,7 @@ pub(crate) fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(
 /// Database and schema of the path `namespace`, by the levels of the engine
 /// of connection `connection_id`. Without a connection, the path means
 /// nothing: both are empty.
-fn default_namespace(
+pub(crate) fn default_namespace(
     db: &Connection,
     connection_id: Option<i64>,
     namespace: &Namespace,
@@ -548,9 +549,13 @@ pub(crate) fn update(
     Ok(true)
 }
 
-/// Checks that the text of an editor stays within the largest text of the
+/// Checks that the text of an editor, or of a cell of a notebook, stays within the largest text of the
 /// settings of user `user_id`, in bytes of UTF-8.
-fn check_text_size(db: &Connection, user_id: i64, sql: &str) -> Result<(), DocumentsError> {
+pub(crate) fn check_text_size(
+    db: &Connection,
+    user_id: i64,
+    sql: &str,
+) -> Result<(), DocumentsError> {
     let max_megabytes: u32 = db.query_row(
         "SELECT editor_max_megabytes FROM users WHERE id = ?1",
         params![user_id],

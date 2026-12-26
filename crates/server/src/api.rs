@@ -1455,6 +1455,9 @@ mod tests {
                 "time_zone": "Europe/Paris",
                 "zoned_text": "utc",
                 "language": "es",
+                "notebook_sql_lines": 12,
+                "notebook_result_rows": 9,
+                "notebook_width_percent": 80,
             })
         };
         let (status, settings) = send(&app, "PUT", "/api/settings", Some(update(10000, 90))).await;
@@ -1464,6 +1467,9 @@ mod tests {
         assert_eq!(settings["time_zone"], "Europe/Paris");
         assert_eq!(settings["zoned_text"], "utc");
         assert_eq!(settings["language"], "es");
+        assert_eq!(settings["notebook_sql_lines"], 12);
+        assert_eq!(settings["notebook_result_rows"], 9);
+        assert_eq!(settings["notebook_width_percent"], 80);
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         // In the order of the kinds, the others switched off.
         assert_eq!(

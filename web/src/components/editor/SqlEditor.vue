@@ -123,6 +123,19 @@ const props = defineProps<{
    * Errors that the engine placed in the text, underlined.
    */
   engineErrors: EngineError[]
+  /**
+   * Is the text that of a cell of a notebook, which has one result? The
+   * analysis then underlines each further query that returns rows.
+   */
+  singleResult?: boolean
+  /**
+   * Has the editor no border of its own, inside something framed?
+   */
+  frameless?: boolean
+  /**
+   * Name of the field, read by screen readers, when several are on screen.
+   */
+  label?: string
 }>()
 
 /**
@@ -229,7 +242,12 @@ async function analyze(): Promise<void> {
     return
   }
   try {
-    const analysis = await analyzeSql(doc.toString(), props.flavor, props.dialectOptions)
+    const analysis = await analyzeSql(
+      doc.toString(),
+      props.flavor,
+      props.dialectOptions,
+      props.singleResult,
+    )
     if (view?.state.doc === doc) {
       const syntax: Diagnostic[] = analysis.errors.map((error) => ({
         from: error.start,
@@ -388,6 +406,7 @@ onMounted(() => {
       // Strict completion: start of the name or initials, never scattered letters.
       autocompletion({ filterStrict: true }),
       editorTheme(),
+      props.label ? EditorView.contentAttributes.of({ 'aria-label': props.label }) : [],
       language.of(currentLanguage()),
       currentStatement(),
       trimTrailingBlanks(),
@@ -512,16 +531,26 @@ function insertText(text: string): void {
   view.focus()
 }
 
-defineExpose({ cursor, selection, changeText, insertText })
+/**
+ * Gives the focus to the editor. No effect before mounting.
+ */
+function focus(): void {
+  view?.focus()
+}
+
+defineExpose({ cursor, selection, changeText, insertText, focus })
 </script>
 
 <template>
-  <div ref="host" class="sql-editor" />
+  <div ref="host" class="sql-editor" :class="{ framed: !frameless }" />
 </template>
 
 <style scoped>
 .sql-editor {
   block-size: 100%;
+}
+
+.framed {
   border: var(--line-width) solid var(--color-line);
   border-radius: var(--radius-control);
   overflow: hidden;

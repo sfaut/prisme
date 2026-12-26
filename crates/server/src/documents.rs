@@ -178,10 +178,12 @@ pub(crate) fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<()
 }
 
 /// Does the document `id` hold nothing worth reopening: an editor with a
-/// blank text, or a notebook, which has no cell yet?
+/// blank text, or a notebook whose cells all have one?
 fn is_empty(db: &Connection, id: i64) -> Result<bool, DocumentsError> {
-    let sql = editors::text_of(db, id)?;
-    Ok(sql.is_none_or(|sql| editors::is_blank(&sql)))
+    match editors::text_of(db, id)? {
+        Some(sql) => Ok(editors::is_blank(&sql)),
+        None => Ok(!notebooks::cells::has_text(db, id)?),
+    }
 }
 
 /// Closes document `id`: a saved one stays in the library, a draft stays

@@ -1,6 +1,7 @@
 bar:
   label: 'Paneles'
 panel:
+  cells: 'Celdas'
   navigator: 'Navegador de objetos'
   editor: 'Editor'
   result: 'Resultado'
