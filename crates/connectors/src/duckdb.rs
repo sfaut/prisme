@@ -40,6 +40,8 @@ mod outcome;
 #[cfg(feature = "duckdb")]
 mod progress;
 #[cfg(feature = "duckdb")]
+pub(crate) mod results;
+#[cfg(feature = "duckdb")]
 mod session;
 #[cfg(feature = "duckdb")]
 mod statement;

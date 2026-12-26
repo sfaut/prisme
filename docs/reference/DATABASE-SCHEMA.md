@@ -434,4 +434,27 @@ Full exports, whose files are in the folder `exports`.
 
 ## Files of the notebooks (DuckDB)
 
-One file per notebook, with its own series of migrations (`docs/roadmaps/NOTEBOOK.md`, decisions 8 and 40). None exists yet.
+One file per notebook, `<name of the notebook> (§<id>).duckdb`, in the folder `notebooks` of the data folder, opened by `crates/server/src/notebooks/files.rs`. Its migrations are in `crates/server/migrations/notebooks/` (`docs/roadmaps/NOTEBOOK.md`, decisions 8, 10, 11 and 40).
+
+- Schema `prisme`: the tables below, in which no cell writes.
+- Schema `results`: one table per cell, under its name, that holds the rows of its last successful run in the order received; followed by ` (partial)`, the table a run fills, or left by a stopped one. Their columns have the types of DuckDB that keep the values of the server whole (`crates/connectors/src/duckdb/results/conversion.rs`).
+- Schema `main`: the tables of the user, which Prisme never cleans.
+
+`run_id` is a number of `notebook_runs`, in the internal database: no foreign key goes from one file to the other, and Prisme puts them back in agreement when the file opens.
+
+#### `prisme.schema_version`
+
+Version of the file, in one row.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `version` | `INTEGER` |  |  | Number of the last migration applied. |
+
+#### `prisme.result_tables`
+
+Run each table of the schema `results` comes from.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `run_id` | `BIGINT` |  |  | Run, a row of `notebook_runs`. |
+| `table_name` | `VARCHAR` |  |  | Table of the schema `results`. |

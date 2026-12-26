@@ -2604,3 +2604,33 @@ speed does not decide.
 **Decision**: columns between the provider and the library, as they carry their
 type and allow two columns of the same name; rows or columns, as one prefers, for
 who gives the data (`docs/ideas/CHART-LIBRARY.md`, section 4).
+
+## 27. Results of a notebook, written and read again by its file
+
+The store of the results of the notebooks (`crates/connectors/src/duckdb/results.rs`,
+`docs/roadmaps/NOTEBOOK.md`, section 6), on 2026-12-26, DuckDB 2.0.1, Windows 11.
+
+### 27.1 A million rows
+
+Six columns (`INT`, two `VARCHAR`, `DECIMAL(10,2)`, `DATETIME(6)`, `DOUBLE`) received as
+texts, in chunks of 10,000 rows; each value is converted, then read again to prove that
+nothing is lost, in the statement that writes it. Test `measures_a_million_rows`
+(`--ignored --nocapture`), development build: Prisme without optimisation, DuckDB with.
+
+| Operation | Time |
+|---|---|
+| Write 1,000,000 rows | 4.1 to 4.5 s |
+| Put the result in the place of the former one | 7 ms |
+| Read 1,000 rows from the row 900,000 | 12 ms |
+| Read every row, by chunks of 10,000 | 5.0 s |
+
+The file takes 18 MB. Reading every row took 9.7 to 10.3 s while each value went through
+the general reader of the connector; the texts are now read by vectors.
+
+### 27.2 Process killed
+
+A process replaces the result of a cell again and again, 6,000 rows a run in three
+chunks, and tells each run once in place. Killed 60 times, 150 to 350 ms after its start
+(test `keeps_a_whole_result_when_killed`): 288 runs told, none lost; the result was always
+whole, of a single run, with its number. 48 of the kills left the table of the run being
+filled, which the next opening cleans.

@@ -34,6 +34,7 @@ mod number_text;
 pub mod outcome;
 pub mod postgresql;
 mod quoting;
+pub mod results;
 mod secret_mask;
 pub mod server;
 pub mod sql_log;
