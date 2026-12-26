@@ -1,5 +1,16 @@
 # DuckDB: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-12-02 |
+> | **Work started** | 2026-12-02 |
+> | **Finished** | 2026-12-05 |
+> | **Last change** | 2026-12-13 |
+> | **Released** | v0.17.0 (2026-12-06) |
+> | **Left** | features common to the engines, moved to `docs/ideas/` |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on DuckDB 2.0 as a source, the third engine after MySQL / MariaDB and SQLite, and the second of the family of the sources held in files. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. The code of the connectors is factored first (steps 1 and 2), so that SQLite and DuckDB share everything that does not depend on their library.
 
 DuckDB 2.0.0 was released on 2026-10-21 (long-term support), 2.0.1 on 2026-11-20 (https://duckdb.org/2026/10/21/announcing-duckdb-200, https://github.com/duckdb/duckdb/releases). The crate `duckdb` 1.20001.0 bundles 2.0.1 (https://crates.io/crates/duckdb).
@@ -267,7 +278,7 @@ None left: the last two are decisions 47 and 48.
 
 ## Conclusion
 
-**Finished on 2026-12-05**, but for the features common to the engines listed below. Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|

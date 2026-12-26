@@ -1,5 +1,14 @@
 # Update: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-12-20 |
+> | **Work started** | 2026-12-20 |
+> | **Finished** | 2026-12-23 |
+> | **Released** | v0.21.0 (2026-12-22), step 6 in v0.22.0 (2026-12-23) |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on the update of Prisme from the interface: warn when a new version exists, offer to download and install it, show the history of the versions. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done). The work is done on the local branch `app-update`: a session that resumes it switches to that branch, reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, one commit per reason), never in a conversation.
 
 Prisme is a single executable. The CI attaches to each release `prisme-vX.Y.Z-windows-x86_64.exe`, `prisme-vX.Y.Z-linux-x86_64` and `prisme-vX.Y.Z-macos-universal` (`.github/workflows/ci.yaml`, job `release`). `GET /api/version` gives the current version; `reqwest` (rustls) is already a dependency of `connectors`.
@@ -76,7 +85,7 @@ Decided on 2026-12-23: the end of the pre-release, which only the CI brings, tel
 
 ## Conclusion
 
-**Finished on 2026-12-23.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|

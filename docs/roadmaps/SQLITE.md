@@ -1,5 +1,15 @@
 # SQLite: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-11-22 |
+> | **Work started** | 2026-11-22 |
+> | **Finished** | 2026-11-24 |
+> | **Last change** | 2026-12-06 |
+> | **Released** | v0.15.0 (2026-11-24) |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on SQLite as a source, and on the engine contracts it is the first to fill after MySQL. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Mockups of the structure of the interface (their style is not Prisme's): design canvas "Connexions SQLite", https://claude.ai/artifact/6S8PeMpF5p7ESik8bHpbM7.
 
 ## Decisions
@@ -138,7 +148,7 @@ Architecture:
 
 ## Conclusion
 
-**Finished on 2026-11-24.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|

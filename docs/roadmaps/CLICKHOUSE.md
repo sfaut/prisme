@@ -1,5 +1,14 @@
 # ClickHouse: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-12-22 |
+> | **Work started** | 2026-12-22 |
+> | **Finished** | 2026-12-23 |
+> | **Released** | v0.22.0 (2026-12-23) |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on ClickHouse as a source, the fifth engine after MySQL / MariaDB, SQLite, DuckDB and PostgreSQL, and the third one reached over the network. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own (`clickhouse-measures` for step 0), merged into `master` once the maintainer validates it: a session that resumes the work switches to the branch of the step under way, if there is one (`git branch --list 'clickhouse-*'`), reads this file and starts again from its first box ⬜. The state of the work lives in the repository only (boxes, dated decisions, measures in `docs/reference/SQL-COMPARISON.md`, one commit per reason), never in a conversation.
 
 The target is the ClickHouse server (validated on 2026-12-22). chDB, ClickHouse embedded as a library, is left for later: `libchdb` has no build for Windows (<https://github.com/chdb-io/chdb-core/issues/378>, read on 2026-12-22).
@@ -170,7 +179,7 @@ ClickHouse Cloud is not tested: the development servers and the CI run ClickHous
 
 ## Conclusion
 
-**Finished on 2026-12-23.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|

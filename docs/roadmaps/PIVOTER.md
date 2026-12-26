@@ -1,5 +1,15 @@
 # Pivoteur: progress
 
+> | 📌 Status | 🚧 Under way |
+> |---|---|
+> | **Created** | 2026-10-31 |
+> | **Work started** | 2026-10-31 |
+> | **Last change** | 2026-12-25 |
+> | **Released** | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+> | **Left** | classes of numbers, filters by an expression, dialect, rest of the three lots |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the work on the Pivoteur, the local pivot table under the result grid. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Specification: "Cahier des charges du Pivoteur de Prisme" (Claude Docs, in French), https://claude.ai/artifact/UvfFRfmTaFLZ1d7kDPkDSD.
 
 ## 1. Review of the specification
@@ -179,7 +189,7 @@ The settings of a `GROUP_CONCAT` and of a filter opened in a panel beside the el
 
 ## Conclusion
 
-**Under way on 2026-12-26.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|

@@ -1,5 +1,15 @@
 # Notebook: progress
 
+> | 📌 Status | ✅ Finished |
+> |---|---|
+> | **Created** | 2026-12-25 |
+> | **Work started** | 2026-12-25 |
+> | **Finished** | 2026-12-26 |
+> | **Released** | not yet |
+> | **Left** | section "Later" |
+
+The course of the work and its outcome are in the [conclusion](#conclusion).
+
 Steps of the first version of the notebook (**Carnet** in the French interface): SQL and text cells, a grid under each result, and cells that reuse the results of the others. Each step is validated with the maintainer before it starts; its boxes are ticked as the work is done (⬜ to do, ✅ done), and the maintainer validates its result before the next step starts. Each step is worked on a local branch of its own.
 
 The aim, reached at step 8: one notebook crosses a table of MySQL with a table of ClickHouse.
@@ -193,7 +203,7 @@ The texts come in the five languages with each step.
 
 ## Conclusion
 
-**Finished on 2026-12-26.** Written on 2026-12-26; the dates come from the history of Git.
+Written on 2026-12-26; the dates come from the history of Git.
 
 | Date | Event |
 |---|---|
