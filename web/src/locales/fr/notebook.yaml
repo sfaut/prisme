@@ -23,6 +23,19 @@ cell:
   sql_height: 'Hauteur du SQL de {name}'
   text: 'Texte de {name}'
   never_run: 'Aucun résultat : cette cellule n’a jamais été exécutée.'
+  kept: 'Le résultat affiché est celui du {date}.'
+  folded: 'Résultat replié : {rows}'
+  grid_height: 'Hauteur du résultat de {name}'
+  stop: 'Arrêter'
+  progress: 'Progression de {name}'
+state:
+  never: 'Jamais exécutée'
+  waiting: 'En attente'
+  running: 'En cours'
+  error: 'En erreur'
+  stopped: 'Arrêtée'
+  incomplete: 'Arrêtée, résultat incomplet'
+  outdated: 'Pas à jour : {reason}'
 view:
   label: 'Affichage de la cellule'
   sql: 'SQL seul'
@@ -32,6 +45,7 @@ view:
   code_preview: 'Code et aperçu'
   rendering: 'Rendu seul'
 source:
+  notebook: 'Ce carnet'
   connection: 'Source'
   choose: 'Choisir une source'
   default: 'Par défaut'
@@ -40,3 +54,23 @@ removal:
   sql: 'Son SQL et son résultat seront supprimés.'
   text: 'Son texte sera supprimé.'
   confirm: 'Supprimer'
+  readers: '{names} la lit et ne pourra plus s’exécuter sans elle. | {names} la lisent et ne pourront plus s’exécuter sans elle.'
+renaming:
+  title: 'Renommer « {name} » en « {new_name} » ?'
+  readers: '{names} lit cette cellule sous son nom actuel. Son SQL sera à corriger. | {names} lisent cette cellule sous son nom actuel. Leur SQL sera à corriger.'
+  confirm: 'Renommer'
+links:
+  reads: 'Lit'
+  read_by: 'Lue par'
+outdated:
+  read: '{name} a été relancée depuis'
+  text: 'son SQL a changé'
+  source: 'sa source a changé'
+  namespace: 'sa base ou son schéma a changé'
+skipped: 'Non exécutée : la cellule « {name} », qu’elle lit, n’a pas abouti.'
+run_all:
+  label: 'Tout exécuter'
+  stop: 'Tout arrêter'
+  title: 'Exécuter tout le carnet ?'
+  writes: '{names} écrit en dehors du carnet, dans une base ou un fichier. | {names} écrivent en dehors du carnet, dans une base ou un fichier.'
+  unread: 'Les liens entre les cellules n’ont pas pu être lus : le carnet n’a pas été exécuté.'

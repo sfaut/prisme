@@ -12,17 +12,11 @@
   - Progress, when the tab follows a work (`progress`: the query of a
     result tab, the last batch of an editor): a dot before the label,
     which pulses while the work runs and stays once it has ended, and a bar
-    on the bottom edge of the tab: indeterminate (a segment that goes back
-    and forth) when the completed share is unknown (`fraction`), green once
-    the work has ended, orange once stopped by the user, red on failure,
+    on the bottom edge of the tab (`UiProgressLine.vue`): indeterminate (a
+    segment that goes back and forth) when the completed share is unknown
+    (`fraction`), green once the work has ended, orange once stopped by the user, red on failure,
     none while it waits for its turn or before any work (`idle`: a grey,
     still dot, which keeps the place of the dot in the tab).
-    The bar grows by a transform, which the compositor of the browser
-    animates alone: a transition of its width, started again by each batch
-    of rows, made the page compute its layout and paint at every frame of a
-    reception. Measured on 2026-10-31 for 1 million rows: received in 17 to
-    20 s with the transform, 22 to 23 s with the width
-    (`docs/reference/PERFORMANCES.md`, chapter 12).
   - Content: the dot, what the bar puts in the default slot (label), then
     the tab's buttons side by side: those of the `actions` slot, then the
     cross. The buttons show on hovering the tab or on the active tab.
@@ -42,6 +36,7 @@ import type { TabProgress } from '@/api/querySession/selectors'
 import type { TabDrag } from './tabDrag'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiProgressDot from '@/components/ui/UiProgressDot.vue'
+import UiProgressLine from '@/components/ui/UiProgressLine.vue'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 
 const props = defineProps<{
@@ -105,11 +100,6 @@ const TONES = {
  * the work waits for its turn.
  */
 const barTone = computed(() => (props.progress === undefined ? null : TONES[props.progress]))
-
-/**
- * Completed share shown by the bar, `null` when unknown.
- */
-const shownFraction = computed(() => props.fraction ?? null)
 </script>
 
 <template>
@@ -129,13 +119,12 @@ const shownFraction = computed(() => props.fraction ?? null)
   >
     <ui-progress-dot v-if="progress" :progress="progress" />
     <slot />
-    <span v-if="barTone" class="tab-progress" aria-hidden="true">
-      <span
-        class="tab-progress-bar"
-        :class="[barTone, { indeterminate: shownFraction === null }]"
-        :style="shownFraction === null ? undefined : { transform: `scaleX(${shownFraction})` }"
-      />
-    </span>
+    <ui-progress-line
+      v-if="barTone"
+      class="absolute inset-x-(--radius-tab) bottom-0"
+      :fraction="fraction ?? null"
+      :tone="barTone"
+    />
     <!-- The buttons side by side, without the gap that sets the label apart. -->
     <span class="flex items-center">
       <slot name="actions" />
@@ -161,58 +150,5 @@ const shownFraction = computed(() => props.fraction ?? null)
 
 .drop-after {
   box-shadow: inset calc(-1 * var(--marker-width)) 0 0 var(--color-primary);
-}
-
-/* Progress bar, along the tab's bottom edge, between its rounded corners. */
-.tab-progress {
-  position: absolute;
-  inset-inline: var(--radius-tab);
-  inset-block-end: 0;
-  block-size: var(--tab-progress-height);
-  overflow: hidden;
-}
-
-/* The completed share scales the bar from its left edge (`scaleX`). A
-   transition of its width would make the page draw at every frame of a
-   reception (see the comment at the top). */
-.tab-progress-bar {
-  display: block;
-  block-size: 100%;
-  transform-origin: left;
-  transition: transform 0.3s ease-out;
-
-  &.primary {
-    background: var(--color-primary);
-  }
-
-  &.success {
-    background: var(--color-success);
-  }
-
-  &.warning {
-    background: var(--color-warning);
-  }
-
-  &.error {
-    background: var(--color-error);
-  }
-
-  /* Unknown share: a segment goes back and forth from one edge to the other. */
-  &.indeterminate {
-    inline-size: 30%;
-    animation: sweep 1.2s ease-in-out infinite alternate;
-  }
-}
-
-/* The segment takes 30 % of the tab: shifted by 70 / 30 of its width,
-   it touches the right edge. */
-@keyframes sweep {
-  from {
-    transform: translateX(0);
-  }
-
-  to {
-    transform: translateX(calc(70% / 0.3));
-  }
 }
 </style>

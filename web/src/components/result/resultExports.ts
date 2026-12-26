@@ -40,6 +40,14 @@ import type ResultGrid from './ResultGrid.vue'
 import { frameIsFull } from './resultGrid'
 
 /**
+ * What the exports read of the server of a result.
+ */
+export type ResultServer = Pick<
+  SourceInfo,
+  'flavor' | 'version' | 'ansi_quotes' | 'no_backslash_escapes'
+>
+
+/**
  * Result to export.
  */
 export interface ExportSource {
@@ -51,7 +59,7 @@ export interface ExportSource {
    * Server of the document, `null` until its session is ready: its flavor,
    * its version and its modes write the CTE.
    */
-  server: SourceInfo | null
+  server: ResultServer | null
   /**
    * Width of an indentation level, in spaces.
    */
@@ -59,7 +67,7 @@ export interface ExportSource {
 }
 
 /**
- * What the exports ask of the document that holds the result.
+ * What the exports ask of the document that holds the result: an editor.
  */
 export interface ExportActions {
   /**
@@ -82,14 +90,17 @@ export interface ExportActions {
  * @param source Result, with the server and the indentation of its document.
  * @param shown Displayed result (`shownResult`).
  * @param grid Grid that shows it, `null` without one.
- * @param actions What the document does.
+ * @param actions
+ *     What the document does; `null` for a cell of a notebook, whose menu
+ *     offers neither to write in the text of an editor, nor the full result:
+ *     the grid of a cell holds every row.
  * @returns The choices of the export menu, grouped by destination.
  */
 export function useResultExports(
   source: Readonly<ExportSource>,
   shown: Readonly<Ref<ReturnType<typeof shownResult>>>,
   grid: Readonly<Ref<InstanceType<typeof ResultGrid> | null>>,
-  actions: ExportActions,
+  actions: ExportActions | null,
 ) {
   const { t } = useI18n()
 
@@ -194,7 +205,7 @@ export function useResultExports(
               description: t('result.menu.in_malformed_description'),
             }
     const inOff = inReason !== null || !writesOwnCte.value
-    return [
+    const groups: MenuGroup[] = [
       {
         label: t('result.menu.file'),
         items: [
@@ -210,15 +221,19 @@ export function useResultExports(
             disabled: cteOff,
             items: dialects(downloadCte),
           },
-          {
-            label: t('result.menu.full_csv'),
-            icon: DatabaseZap,
-            hint: {
-              title: t('result.menu.full_csv_title'),
-              description: t('result.menu.full_csv_description'),
-            },
-            onSelect: exportFull,
-          },
+          ...(actions === null
+            ? []
+            : [
+                {
+                  label: t('result.menu.full_csv'),
+                  icon: DatabaseZap,
+                  hint: {
+                    title: t('result.menu.full_csv_title'),
+                    description: t('result.menu.full_csv_description'),
+                  },
+                  onSelect: exportFull,
+                },
+              ]),
         ],
       },
       {
@@ -242,7 +257,9 @@ export function useResultExports(
           },
         ],
       },
-      {
+    ]
+    if (actions !== null) {
+      groups.push({
         label: t('panel.panel.editor'),
         items: [
           {
@@ -274,8 +291,9 @@ export function useResultExports(
             onSelect: () => void insertIn(),
           },
         ],
-      },
-    ]
+      })
+    }
+    return groups
   })
 
   /**
@@ -414,7 +432,7 @@ export function useResultExports(
     try {
       const cte = await cteOf(source.server.flavor)
       if (cte !== null) {
-        actions.insertCte(cte.query)
+        actions?.insertCte(cte.query)
       }
     } catch (failure) {
       notify(errorMessage(failure), 'error')
@@ -470,7 +488,7 @@ export function useResultExports(
     try {
       const clause = await inOf()
       if (clause !== null) {
-        actions.insertIn(clause)
+        actions?.insertIn(clause)
       }
     } catch (failure) {
       notify(errorMessage(failure), 'error')
@@ -495,7 +513,7 @@ export function useResultExports(
     }
     const complete = source.tab.done && source.tab.error === null && !result.truncated
     const name = downloadName(fileLabel.value, 'csv')
-    actions.exportFull({
+    actions?.exportFull({
       sql: source.tab.sql,
       columns,
       name,

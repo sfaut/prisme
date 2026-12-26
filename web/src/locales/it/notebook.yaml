@@ -23,6 +23,19 @@ cell:
   sql_height: 'Altezza dell’SQL di {name}'
   text: 'Testo di {name}'
   never_run: 'Nessun risultato: questa cella non è mai stata eseguita.'
+  kept: 'Il risultato mostrato è quello del {date}.'
+  folded: 'Risultato ridotto: {rows}'
+  grid_height: 'Altezza del risultato di {name}'
+  stop: 'Fermare'
+  progress: 'Avanzamento di {name}'
+state:
+  never: 'Mai eseguita'
+  waiting: 'In attesa'
+  running: 'In corso'
+  error: 'In errore'
+  stopped: 'Fermata'
+  incomplete: 'Fermata, risultato incompleto'
+  outdated: 'Non aggiornata: {reason}'
 view:
   label: 'Visualizzazione della cella'
   sql: 'Solo SQL'
@@ -32,6 +45,7 @@ view:
   code_preview: 'Codice e anteprima'
   rendering: 'Solo testo finale'
 source:
+  notebook: 'Questo notebook'
   connection: 'Origine'
   choose: 'Scegliere un’origine'
   default: 'Predefinito'
@@ -40,3 +54,23 @@ removal:
   sql: 'Il suo SQL e il suo risultato saranno eliminati.'
   text: 'Il suo testo sarà eliminato.'
   confirm: 'Eliminare'
+  readers: '{names} la legge e non potrà più essere eseguita senza di essa. | {names} la leggono e non potranno più essere eseguite senza di essa.'
+renaming:
+  title: 'Rinominare «{name}» in «{new_name}»?'
+  readers: '{names} legge questa cella con il suo nome attuale. Il suo SQL sarà da correggere. | {names} leggono questa cella con il suo nome attuale. Il loro SQL sarà da correggere.'
+  confirm: 'Rinominare'
+links:
+  reads: 'Legge'
+  read_by: 'Letta da'
+outdated:
+  read: '{name} è stata rieseguita'
+  text: 'il suo SQL è cambiato'
+  source: 'la sua origine è cambiata'
+  namespace: 'il suo database o il suo schema è cambiato'
+skipped: 'Non eseguita: la cella «{name}», che legge, non è andata a buon fine.'
+run_all:
+  label: 'Eseguire tutto'
+  stop: 'Arrestare tutto'
+  title: 'Eseguire tutto il notebook?'
+  writes: '{names} scrive fuori dal notebook, in un database o in un file. | {names} scrivono fuori dal notebook, in un database o in un file.'
+  unread: 'Impossibile leggere i legami tra le celle: il notebook non è stato eseguito.'

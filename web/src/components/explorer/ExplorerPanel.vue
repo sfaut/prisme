@@ -153,11 +153,18 @@ const message = computed(() => {
 })
 
 /**
- * What the shown values are, under the title: the column, the format and
- * the number of JSON or XML values; the number of rows and columns of the
- * others.
+ * What the shown values are, under the title: in a notebook, their cell; the
+ * column, the format and the number of JSON or XML values; the number of rows
+ * and columns of the others.
  */
-const subtitle = computed(() => {
+const subtitle = computed(() =>
+  [explorer.sourceOf(props.documentId), counts.value].filter((part) => part !== '').join(' · '),
+)
+
+/**
+ * Column and number of the shown values.
+ */
+const counts = computed(() => {
   const content = explorer.contentOf(props.documentId)
   switch (content.state) {
     case 'values':

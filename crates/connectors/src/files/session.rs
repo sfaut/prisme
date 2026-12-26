@@ -141,7 +141,12 @@ async fn open<E: FileEngine>(
     let Settings::Files(files) = &target.settings else {
         return Err(ConnectorError::Unsupported("a source on a server"));
     };
-    let main_namespace = E::namespace(target);
+    let mut main_namespace = E::namespace(target);
+    if let (Some(name), Some(Namespace(path))) = (&options.main_name, &mut main_namespace)
+        && let Some(first) = path.first_mut()
+    {
+        first.clone_from(name);
+    }
     let switches = E::capabilities().switch_namespace;
     let namespace = options
         .namespace

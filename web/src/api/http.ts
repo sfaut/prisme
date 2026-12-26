@@ -100,6 +100,10 @@ export interface RequestOptions {
    * server out of reach) would show as a failed save of the user's data.
    */
   sync?: boolean
+  /**
+   * Reading of the text of the answer, when it is not that of `JSON.parse`.
+   */
+  read?: (text: string) => unknown
 }
 
 /**
@@ -154,7 +158,7 @@ async function send<T>(
     throw await toApiError(response)
   }
   const text = await response.text()
-  return (text === '' ? undefined : JSON.parse(text)) as T
+  return (text === '' ? undefined : (options.read ?? JSON.parse)(text)) as T
 }
 
 /**

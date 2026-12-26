@@ -100,7 +100,7 @@ impl FileEngine for DuckdbFiles {
         key: &str,
     ) -> Result<DuckdbConnection, ConnectorError> {
         let read_only = options.read_only;
-        let name = main_catalog(&main.location);
+        let name = main.alias.clone();
         let key = match local {
             Local::File { path, .. } => {
                 let path = path.canonicalize().unwrap_or_else(|_| path.clone());

@@ -12,12 +12,16 @@
 //! |-------------------------------------|-----------------------------------------------|
 //! | `POST /api/notebooks`               | Creates an empty notebook, after the others.  |
 //! | `PUT /api/notebooks/{id}`           | Renames a notebook (204).                     |
+//! | `DELETE /api/notebooks/{id}`        | Deletes a notebook and its file (204).        |
 //! | `PUT /api/notebooks/{id}/display`   | Saves the display of a notebook (204).        |
 //!
 //! Those of the cells are in `notebooks/cells.rs`.
 
 pub(crate) mod cells;
 pub(crate) mod display;
+pub(crate) mod files;
+pub(crate) mod links;
+pub(crate) mod runs;
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -146,6 +150,17 @@ pub(crate) fn rename(
     Ok(renamed == 1)
 }
 
+/// Deletes the notebook `id`, open or closed, with its cells and their runs.
+/// Returns `false` if it does not exist or belongs to another user.
+pub(crate) fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, DocumentsError> {
+    let deleted = db.execute(
+        "DELETE FROM documents WHERE id = ?1 AND user_id = ?2
+             AND id IN (SELECT id FROM notebooks)",
+        params![id, user_id],
+    )?;
+    Ok(deleted == 1)
+}
+
 /// Saves the display of the open notebook `id`. Returns `false` if it does
 /// not exist or belongs to another user.
 pub(crate) fn save_display(
@@ -167,9 +182,13 @@ pub(crate) fn save_display(
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/notebooks", post(create_notebook))
-        .route("/api/notebooks/{id}", put(rename_notebook))
+        .route(
+            "/api/notebooks/{id}",
+            put(rename_notebook).delete(delete_notebook),
+        )
         .route("/api/notebooks/{id}/display", put(update_display))
         .merge(cells::routes())
+        .merge(links::routes())
 }
 
 /// `POST /api/notebooks`: creates an empty notebook.
@@ -194,6 +213,19 @@ async fn rename_notebook(
     let found = state
         .with_db(move |db, _| rename(db, user.id, id, &input))
         .await?;
+    no_content_or_not_found(found)
+}
+
+/// `DELETE /api/notebooks/{id}`: deletes the notebook, then its file.
+async fn delete_notebook(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+) -> Result<StatusCode, ApiError> {
+    let found = state.with_db(move |db, _| delete(db, user.id, id)).await?;
+    if found {
+        files::close(&state, id);
+    }
     no_content_or_not_found(found)
 }
 

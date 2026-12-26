@@ -25,9 +25,10 @@
  * gets its previous result back as it was, and if it fails, with the error
  * above it (`previous`).
  *
- * The session is that of an editor: the server saves its results as they
- * run, and gives each tab the id of its record. On opening, the session
- * reads the list of the saved tabs and shows them at once, with their
+ * The session is that of an editor, or that of the cells of a notebook on one
+ * of their sources, whose runs `notebookRuns.ts` follows. For an editor, the
+ * server saves its results as they run, and gives each tab the id of its
+ * record. On opening, the session reads the list of the saved tabs and shows them at once, with their
  * columns (`awaitingTab`), then opens the WebSocket without waiting for their
  * rows. These are read in the background, chunk by chunk, the tab shown
  * first (`nextReading`), and received as those of a query: through the same
@@ -72,6 +73,7 @@ import {
   type SessionMessage,
   initialState,
 } from './querySession/state'
+import { readRows } from './rowsText'
 import { markRaw, onScopeDispose, reactive } from 'vue'
 
 /**
@@ -89,7 +91,13 @@ const FLUSH_DELAY = 100
 export const MESSAGE_MAX_BYTES = 64 * MEGABYTE
 
 /**
- * Parses a message received from the server.
+ * Start of a message that holds rows, up to them, as the server writes it.
+ */
+const ROWS_START = /^\{"type":"(rows|resumed_rows)","query":(\d+),"rows":/
+
+/**
+ * Parses a message received from the server; the rows of a result by their
+ * own reader (`rowsText.ts`).
  *
  * A message that is not JSON returns `null` instead of throwing: thrown in the
  * WebSocket listener, the error would leave the session silent.
@@ -97,6 +105,15 @@ export const MESSAGE_MAX_BYTES = 64 * MEGABYTE
  * @param data Text of the message.
  */
 export function parseMessage(data: string): ServerMessage | null {
+  const start = ROWS_START.exec(data)
+  const read = start === null ? null : readRows(data, start[0].length)
+  if (start !== null && read !== null && read.end === data.length - 1) {
+    return {
+      type: start[1] as 'rows' | 'resumed_rows',
+      query: Number(start[2]),
+      rows: read.rows,
+    }
+  }
   try {
     return JSON.parse(data) as ServerMessage
   } catch {
@@ -149,26 +166,61 @@ export function utf8Length(text: string): number {
 }
 
 /**
- * Builds the WebSocket address of an editor's session, on the page's host.
+ * Where the cells of a session of a notebook run: a connection, or the
+ * results of the notebook, in its file.
+ */
+export type NotebookSource = number | 'results'
+
+/**
+ * What a session belongs to: an editor, or a notebook, which has one for each
+ * source of its cells.
+ */
+export type SessionPlace = { editorId: number } | { notebookId: number; source: NotebookSource }
+
+/**
+ * Builds the WebSocket address of a session, on the page's host.
  *
- * @param editorId Id of the editor.
+ * @param place Editor, or notebook and source, of the session.
  * @param location Address of the page.
  * @param namespace
  *     Namespace to open a new session on, in place of the connection's
  *     (`[]`: none); ignored by a session still open, which the WebSocket
  *     reattaches to.
  */
-export function sessionUrl(editorId: number, location: Location, namespace?: Namespace): string {
+export function sessionUrl(place: SessionPlace, location: Location, namespace?: Namespace): string {
   const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
   const query =
     namespace === undefined
       ? ''
       : `?${new URLSearchParams({ namespace: JSON.stringify(namespace) })}`
-  return `${protocol}//${location.host}/api/editors/${editorId}/session${query}`
+  const path =
+    'editorId' in place
+      ? `editors/${place.editorId}/session`
+      : `notebooks/${place.notebookId}/sessions/${place.source}`
+  return `${protocol}//${location.host}/api/${path}${query}`
 }
 
 /**
- * Opens the query session of an editor, on its connection: the list of the
+ * Result tabs saved with a document, read when its session opens.
+ */
+export interface SavedTabs {
+  /**
+   * Reading of the saved tabs, without their rows.
+   */
+  load: () => Promise<ResultTab[]>
+  /**
+   * Reading of a chunk of the saved rows of a tab, by its id and its rank.
+   */
+  loadChunk: (tab: number, position: number) => Promise<Cell[][]>
+  /**
+   * Id of the tab shown, whose rows are read first.
+   */
+  shown: () => number | undefined
+}
+
+/**
+ * Opens a query session, that of an editor on its connection or that of the
+ * cells of a notebook on one of theirs: for an editor, the list of the
  * saved tabs first, then the WebSocket, which reattaches to the server's
  * session if it is still open, while the rows of the saved tabs are read in
  * the background, chunk by chunk.
@@ -178,10 +230,10 @@ export function sessionUrl(editorId: number, location: Location, namespace?: Nam
  * closed session opens again on demand (`reopen`), and when a query runs or
  * a tab is refreshed: the run waits for the new session to be ready.
  *
- * @param editorId Id of the editor.
- * @param loadSaved Reading of the editor's saved result tabs, without their rows.
- * @param loadChunk Reading of a chunk of the saved rows of a tab, by its id and its rank.
- * @param shownTab Id of the tab shown, whose rows are read first.
+ * @param place What the session belongs to.
+ * @param saved
+ *     Result tabs saved with the document; `null` for a notebook, which reads
+ *     the results of its cells itself.
  * @param namespace
  *     Namespace to open a new session on, in place of the connection's (see
  *     `sessionUrl`); the first opening only: a session opened again opens
@@ -191,10 +243,8 @@ export function sessionUrl(editorId: number, location: Location, namespace?: Nam
  *     reopen and close the session.
  */
 export function useQuerySession(
-  editorId: number,
-  loadSaved: () => Promise<ResultTab[]>,
-  loadChunk: (tab: number, position: number) => Promise<Cell[][]>,
-  shownTab: () => number | undefined,
+  place: SessionPlace,
+  saved: SavedTabs | null,
   namespace?: Namespace,
 ) {
   const state = reactive(initialState())
@@ -271,7 +321,7 @@ export function useQuerySession(
     if (closed) {
       return
     }
-    socket = new WebSocket(sessionUrl(editorId, window.location, opening))
+    socket = new WebSocket(sessionUrl(place, window.location, opening))
     opening = undefined
     socket.addEventListener('message', (event: MessageEvent<string>) => {
       const message = parseMessage(event.data)
@@ -302,13 +352,13 @@ export function useQuerySession(
    * @returns The readings of their chunks, in the order of the tabs.
    */
   async function readSaved(): Promise<ChunkReading[]> {
-    const saved = await loadSaved()
+    const tabs = saved === null ? [] : await saved.load()
     if (closed) {
       return []
     }
-    state.tabs = saved.map(awaitingTab)
+    state.tabs = tabs.map(awaitingTab)
     // The tabs as the state holds them: the rows read find them there.
-    return saved.flatMap((tab, index) =>
+    return tabs.flatMap((tab, index) =>
       tab.chunks > 0 ? [{ tab: state.tabs[index]!, chunks: tab.chunks, next: 0 }] : [],
     )
   }
@@ -322,14 +372,14 @@ export function useQuerySession(
    */
   async function readChunks(readings: ChunkReading[]): Promise<void> {
     for (
-      let reading = nextReading(state.tabs, readings, shownTab());
-      reading !== undefined && !closed;
-      reading = nextReading(state.tabs, readings, shownTab())
+      let reading = nextReading(state.tabs, readings, saved?.shown());
+      reading !== undefined && saved !== null && !closed;
+      reading = nextReading(state.tabs, readings, saved.shown())
     ) {
       const { tab } = reading
       const position = reading.next++
       try {
-        const rows = await loadChunk(tab.id, position)
+        const rows = await saved.loadChunk(tab.id, position)
         receive(
           { type: 'saved_rows', tab, rows, last: reading.next === reading.chunks, cut: false },
           0,
@@ -399,6 +449,7 @@ export function useQuerySession(
       selection: target.selection,
       exact: target.exact,
       row_limit: rowLimit,
+      cell: target.cell,
     } satisfies ClientMessage)
     const bytes = utf8Length(request)
     if (bytes > MESSAGE_MAX_BYTES) {

@@ -39,7 +39,7 @@ describe('ResultTab', () => {
     // 250 rows received of the 1,000 expected.
     const rows = Array.from({ length: 250 }, (_, index) => [String(index)])
     const tab = { ...finishedTab(['id'], rows), done: false }
-    const style = mountTab(tab).find('.tab-progress-bar').attributes('style')
+    const style = mountTab(tab).find('.progress-line-bar').attributes('style')
     expect(style).toContain('scaleX(0.25)')
     expect(style).not.toMatch(/inline-size|width/)
   })
@@ -57,6 +57,6 @@ describe('ResultTab', () => {
     const tab = { ...finishedTab(['id']), error: plain('Requête interrompue.'), interrupted: true }
     const wrapper = mountTab(tab)
     expect(wrapper.find('.progress-dot').classes()).toContain('stopped')
-    expect(wrapper.find('.tab-progress-bar').classes()).toContain('warning')
+    expect(wrapper.find('.progress-line-bar').classes()).toContain('warning')
   })
 })

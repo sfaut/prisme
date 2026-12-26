@@ -19,6 +19,7 @@ use crate::documents::DocumentsError;
 use crate::error_detail::ErrorDetail;
 use crate::exports::ExportsError;
 use crate::library::LibraryError;
+use crate::notebooks::files::FileError;
 use crate::profile::ProfileError;
 use crate::settings::SettingsError;
 use crate::updater::UpdateSettingsError;
@@ -188,6 +189,13 @@ impl From<ConnectorError> for ApiError {
             ConnectorError::Connect(ConnectFailure::Timeout { .. }) => Self::GatewayTimeout(detail),
             _ => Self::BadGateway(detail),
         }
+    }
+}
+
+impl From<FileError> for ApiError {
+    /// The file of a notebook does not open: the user has to look at it.
+    fn from(error: FileError) -> Self {
+        Self::Conflict(ErrorDetail::of_notebook_file(&error))
     }
 }
 

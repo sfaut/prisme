@@ -39,6 +39,7 @@ import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { TabPivot } from '../generated/TabPivot'
 import { describe as describeError, plain } from '../messages'
 import { MYSQL_CAPABILITIES } from './capabilities'
+import { FakeSocket, READY } from './fakeSocket'
 
 /**
  * Error message of the server, for the query `query` (`null`: the session).
@@ -1372,20 +1373,20 @@ describe('refresh', () => {
 
 describe('sessionUrl', () => {
   it('follows the protocol of the page', () => {
-    expect(sessionUrl(3, { protocol: 'http:', host: 'localhost:5173' } as Location)).toBe(
-      'ws://localhost:5173/api/editors/3/session',
-    )
-    expect(sessionUrl(3, { protocol: 'https:', host: 'prisme.example' } as Location)).toBe(
-      'wss://prisme.example/api/editors/3/session',
-    )
+    expect(
+      sessionUrl({ editorId: 3 }, { protocol: 'http:', host: 'localhost:5173' } as Location),
+    ).toBe('ws://localhost:5173/api/editors/3/session')
+    expect(
+      sessionUrl({ editorId: 3 }, { protocol: 'https:', host: 'prisme.example' } as Location),
+    ).toBe('wss://prisme.example/api/editors/3/session')
   })
 
   it('carries the namespace to open the session on, encoded', () => {
     const location = { protocol: 'http:', host: 'localhost:5173' } as Location
-    expect(sessionUrl(3, location, ['my shop&co'])).toBe(
+    expect(sessionUrl({ editorId: 3 }, location, ['my shop&co'])).toBe(
       'ws://localhost:5173/api/editors/3/session?namespace=%5B%22my+shop%26co%22%5D',
     )
-    expect(sessionUrl(3, location, [])).toBe(
+    expect(sessionUrl({ editorId: 3 }, location, [])).toBe(
       'ws://localhost:5173/api/editors/3/session?namespace=%5B%5D',
     )
   })
@@ -1528,69 +1529,6 @@ describe('saved tabs read in the background', () => {
   })
 })
 
-/**
- * WebSocket of the tests: it keeps the sessions opened, without a network.
- */
-class FakeSocket {
-  static opened: FakeSocket[] = []
-
-  /**
-   * Listeners of the page, by event.
-   */
-  listeners = new Map<string, ((event: { data?: string }) => void)[]>()
-
-  /**
-   * Messages sent by the page, parsed.
-   */
-  sent: unknown[] = []
-
-  constructor(public url: string) {
-    FakeSocket.opened.push(this)
-  }
-
-  addEventListener(type: string, listener: (event: { data?: string }) => void): void {
-    this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener])
-  }
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data))
-  }
-
-  close(): void {
-    //
-  }
-
-  /**
-   * Delivers an event of the server to the page: a message, or the closing.
-   *
-   * @param type Type of the event.
-   * @param message Message of the server, for `message`.
-   */
-  emit(type: 'message' | 'close', message?: ServerMessage): void {
-    const event = message === undefined ? {} : { data: JSON.stringify(message) }
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener(event)
-    }
-  }
-}
-
-/**
- * `ready` message of a session on the `shop` database.
- */
-const READY: ServerMessage = {
-  type: 'ready',
-  server: {
-    flavor: 'mariadb',
-    version: '11.3.2',
-    ansi_quotes: false,
-    no_backslash_escapes: false,
-    oldest_supported: null,
-    capabilities: MYSQL_CAPABILITIES,
-  },
-  namespace: ['shop'],
-  transaction: 'none',
-}
-
 describe('useQuerySession', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
@@ -1601,14 +1539,7 @@ describe('useQuerySession', () => {
   it('refuses to send a text larger than a message of the session', async () => {
     vi.stubGlobal('WebSocket', FakeSocket)
     const scope = effectScope()
-    const session = scope.run(() =>
-      useQuerySession(
-        1,
-        () => Promise.resolve([]),
-        () => Promise.resolve([]),
-        () => undefined,
-      ),
-    )!
+    const session = scope.run(() => useQuerySession({ editorId: 1 }, null))!
     await vi.waitFor(() => expect(FakeSocket.opened).toHaveLength(1))
     const socket = FakeSocket.opened[0]!
     socket.emit('message', READY)
@@ -1639,13 +1570,15 @@ describe('useQuerySession', () => {
     const scope = effectScope()
     const session = scope.run(() =>
       useQuerySession(
-        1,
-        () => Promise.resolve([saved(1, 2, 2), saved(2, 1, 1)]),
-        (tab, position) => {
-          asked.push([tab, position])
-          return new Promise((resolve) => answers.push(() => resolve([[`${tab}.${position}`]])))
+        { editorId: 1 },
+        {
+          load: () => Promise.resolve([saved(1, 2, 2), saved(2, 1, 1)]),
+          loadChunk: (tab, position) => {
+            asked.push([tab, position])
+            return new Promise((resolve) => answers.push(() => resolve([[`${tab}.${position}`]])))
+          },
+          shown: () => shown.id,
         },
-        () => shown.id,
       ),
     )!
     await vi.waitFor(() => expect(asked).toHaveLength(1))
@@ -1681,15 +1614,7 @@ describe('useQuerySession', () => {
     vi.useFakeTimers()
     vi.stubGlobal('WebSocket', FakeSocket)
     const scope = effectScope()
-    const session = scope.run(() =>
-      useQuerySession(
-        1,
-        () => Promise.resolve([]),
-        () => Promise.resolve([]),
-        () => undefined,
-        ['billing'],
-      ),
-    )!
+    const session = scope.run(() => useQuerySession({ editorId: 1 }, null, ['billing']))!
     await vi.waitFor(() => expect(FakeSocket.opened).toHaveLength(1))
     const first = FakeSocket.opened[0]!
     expect(first.url).toContain('?namespace=%5B%22billing%22%5D')
@@ -1717,14 +1642,7 @@ describe('useQuerySession', () => {
     vi.useFakeTimers()
     vi.stubGlobal('WebSocket', FakeSocket)
     const scope = effectScope()
-    const session = scope.run(() =>
-      useQuerySession(
-        1,
-        () => Promise.resolve([]),
-        () => Promise.resolve([]),
-        () => undefined,
-      ),
-    )!
+    const session = scope.run(() => useQuerySession({ editorId: 1 }, null))!
     await vi.waitFor(() => expect(FakeSocket.opened).toHaveLength(1))
     FakeSocket.opened[0]!.emit('close')
     vi.advanceTimersByTime(100)

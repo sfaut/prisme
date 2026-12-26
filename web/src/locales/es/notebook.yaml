@@ -23,6 +23,19 @@ cell:
   sql_height: 'Altura del SQL de {name}'
   text: 'Texto de {name}'
   never_run: 'Sin resultado: esta celda nunca se ha ejecutado.'
+  kept: 'El resultado mostrado es el del {date}.'
+  folded: 'Resultado plegado: {rows}'
+  grid_height: 'Altura del resultado de {name}'
+  stop: 'Detener'
+  progress: 'Progreso de {name}'
+state:
+  never: 'Nunca ejecutada'
+  waiting: 'En espera'
+  running: 'En curso'
+  error: 'Con error'
+  stopped: 'Detenida'
+  incomplete: 'Detenida, resultado incompleto'
+  outdated: 'Desactualizada: {reason}'
 view:
   label: 'Presentación de la celda'
   sql: 'Solo SQL'
@@ -32,6 +45,7 @@ view:
   code_preview: 'Código y vista previa'
   rendering: 'Solo texto final'
 source:
+  notebook: 'Este cuaderno'
   connection: 'Origen'
   choose: 'Elegir un origen'
   default: 'Por defecto'
@@ -40,3 +54,23 @@ removal:
   sql: 'Se eliminarán su SQL y su resultado.'
   text: 'Se eliminará su texto.'
   confirm: 'Eliminar'
+  readers: '{names} la lee y ya no podrá ejecutarse sin ella. | {names} la leen y ya no podrán ejecutarse sin ella.'
+renaming:
+  title: '¿Renombrar «{name}» como «{new_name}»?'
+  readers: '{names} lee esta celda por su nombre actual. Habrá que corregir su SQL. | {names} leen esta celda por su nombre actual. Habrá que corregir su SQL.'
+  confirm: 'Renombrar'
+links:
+  reads: 'Lee'
+  read_by: 'Leída por'
+outdated:
+  read: '{name} se ha vuelto a ejecutar'
+  text: 'su SQL ha cambiado'
+  source: 'su origen ha cambiado'
+  namespace: 'su base de datos o su esquema ha cambiado'
+skipped: 'No ejecutada: la celda «{name}», que lee, no terminó correctamente.'
+run_all:
+  label: 'Ejecutar todo'
+  stop: 'Detener todo'
+  title: '¿Ejecutar todo el cuaderno?'
+  writes: '{names} escribe fuera del cuaderno, en una base de datos o un archivo. | {names} escriben fuera del cuaderno, en una base de datos o un archivo.'
+  unread: 'No se pudieron leer los vínculos entre las celdas: el cuaderno no se ha ejecutado.'

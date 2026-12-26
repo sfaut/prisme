@@ -256,6 +256,10 @@ pub struct OpenOptions {
     /// instance of DuckDB of a main database in memory (`docs/roadmaps/DUCKDB.md`,
     /// decisions 8 and 42). `None`: those of the session.
     pub source_key: Option<String>,
+    /// Name of the main database, when its instance is already open under
+    /// another one than that its engine gives its file: the file of the
+    /// results of a notebook (`results::ResultFile::source`).
+    pub main_name: Option<String>,
     /// Is this the opening of a query session, the moment its source
     /// refreshes the statistics of its query planner when its settings ask
     /// for it (`FilesSettings::optimize`)? Not for its other connections,

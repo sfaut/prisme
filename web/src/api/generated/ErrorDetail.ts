@@ -269,6 +269,22 @@ export type ErrorDetail =
   }
   | { "code": "query_interrupted" }
   | { "code": "session_closed" }
+  | {
+    "code": "notebook_file_several";
+    /**
+     * Names of the files.
+     */
+    files: Array<string>;
+  }
+  | { "code": "notebook_file_newer" }
+  | { "code": "notebook_file_foreign" }
+  | {
+    "code": "notebook_file_unusable";
+    /**
+     * Message of DuckDB or of the system.
+     */
+    cause: string;
+  }
   | { "code": "connection_closed_by_server" }
   | { "code": "no_query" }
   | {
@@ -408,6 +424,21 @@ export type ErrorDetail =
     name: string;
   }
   | { "code": "second_result" }
+  | {
+    "code": "result_protected";
+    /**
+     * Table as the statement names it.
+     */
+    name: string;
+  }
+  | {
+    "code": "cell_cycle";
+    /**
+     * Names of the cells, from the one that runs back to it, each reading
+     * the next one.
+     */
+    cells: Array<string>;
+  }
   | {
     "code": "duplicate_library_folder";
     /**

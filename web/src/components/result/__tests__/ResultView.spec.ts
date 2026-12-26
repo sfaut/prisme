@@ -118,7 +118,8 @@ describe('ResultView', () => {
       '2 lignes',
       'exécution 2 ms',
       'transfert 3 ms',
-      '120 o',
+      '120 o reçus',
+      '≈ 248 o en mémoire',
       '40,0 ko/s',
       instant,
     ])
@@ -138,7 +139,9 @@ describe('ResultView', () => {
     const wrapper = mountTab(tab)
     const status = wrapper.find('[role=status]')
     expect(status.text()).toBe('Calcul en cours…')
-    expect(status.element.nextElementSibling).toBe(wrapper.findComponent(UiStatusBar).element)
+    expect(
+      status.element.nextElementSibling?.contains(wrapper.findComponent(UiStatusBar).element),
+    ).toBe(true)
   })
 
   it('keeps the rows of a query stopped during the reception, marked as cut', () => {

@@ -43,6 +43,7 @@
 
 pub(crate) mod destination;
 pub(crate) mod editor_tabs;
+pub(crate) mod notebook_cells;
 
 use prisme_dialects::refresh::RefreshRefusal;
 use std::collections::HashMap;
@@ -56,7 +57,7 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use ts_rs::TS;
 
-use self::destination::{Destination, ResultRun, Rows};
+use self::destination::{CellText, Destination, ResultRun, Rows};
 use crate::api_error::ApiError;
 use crate::editors::{SavedColumns, SavedResult};
 use crate::error_detail::ErrorDetail;
@@ -121,6 +122,8 @@ pub(crate) struct ReceivedRows {
 
 /// Last batch, as a WebSocket that reattaches receives it.
 pub(crate) struct Snapshot {
+    /// Cell of a notebook the batch runs.
+    pub(crate) cell: Option<i64>,
     /// Queries of the batch, by number, without their rows.
     pub(crate) queries: Vec<ResumedQuery>,
     /// Rows received by the queries that have some, by number.
@@ -133,6 +136,8 @@ pub(crate) struct Recorder {
     destination: Arc<dyn Destination>,
     /// Queries of the last batch, by number.
     records: Mutex<HashMap<u32, Record>>,
+    /// Cell the last batch runs, in a notebook.
+    cell: Mutex<Option<i64>>,
     /// Current namespace last saved for the document (empty: none), `None`
     /// before the first one: saved again only when it changes.
     namespace: Mutex<Option<Namespace>>,
@@ -179,6 +184,7 @@ impl Recorder {
         Self {
             destination: Arc::new(destination),
             records: Mutex::new(HashMap::new()),
+            cell: Mutex::new(None),
             namespace: Mutex::new(None),
         }
     }
@@ -190,13 +196,21 @@ impl Recorder {
         let mut records = self.records.lock().await;
         let bytes = serde_json::to_vec(message).map_or(0, |json| json.len() as u64);
         match message {
-            ServerMessage::Batch { queries } => {
+            ServerMessage::Batch { queries, cell } => {
                 records.clear();
+                *self.cell.lock().await = cell.as_ref().map(|cell| cell.id);
                 match queries.as_mut_slice() {
                     [query] if query.tab > 0 => self.refresh(&mut records, query).await,
-                    _ => self.create_tabs(&mut records, queries).await,
+                    _ => {
+                        let cell = cell.as_ref().map(|cell| CellText {
+                            id: cell.id,
+                            text: &cell.text,
+                        });
+                        self.create_tabs(&mut records, cell, queries).await;
+                    }
                 }
             }
+            ServerMessage::BatchDone => self.destination.end_batch().await,
             ServerMessage::NextResult {
                 statement,
                 query,
@@ -233,7 +247,7 @@ impl Recorder {
                 executed_at,
             } => {
                 if let Some(record) = records.get_mut(query) {
-                    record.result.columns = Some(SavedColumns {
+                    let saved = SavedColumns {
                         columns: columns.clone(),
                         right_aligned: right_aligned.clone(),
                         types: types.clone(),
@@ -242,7 +256,14 @@ impl Recorder {
                         expected_rows: *expected_rows,
                         execution_us: *execution_us,
                         executed_at: *executed_at,
-                    });
+                    };
+                    if !columns.is_empty() {
+                        let started = self.destination.start_result(record.at, saved.clone());
+                        if started.await.is_err() {
+                            tracing::warn!("result not started, {}", self.destination.label());
+                        }
+                    }
+                    record.result.columns = Some(saved);
                     record.result.bytes += bytes;
                     record.columns_at = Some(Instant::now());
                 }
@@ -373,7 +394,11 @@ impl Recorder {
             })
             .collect();
         rows.sort_by_key(|received| received.query);
-        Snapshot { queries, rows }
+        Snapshot {
+            cell: *self.cell.lock().await,
+            queries,
+            rows,
+        }
     }
 
     /// Chunk `position` of the run `at`, as saved:
@@ -397,14 +422,20 @@ impl Recorder {
             record.result.error_detail = Some(detail);
             self.end_failed(record).await;
         }
+        self.destination.end_batch().await;
         records.clear();
     }
 
     /// New batch: each query gets a new tab, whose id, number, configuration of the Pivoteur and display
     /// of the grid it takes.
-    async fn create_tabs(&self, records: &mut HashMap<u32, Record>, queries: &mut [BatchQuery]) {
+    async fn create_tabs(
+        &self,
+        records: &mut HashMap<u32, Record>,
+        cell: Option<CellText<'_>>,
+        queries: &mut [BatchQuery],
+    ) {
         let wanted = queries.iter().map(|q| (q.query, q.sql.clone())).collect();
-        match self.destination.start_batch(wanted).await {
+        match self.destination.start_batch(cell, wanted).await {
             Ok(tabs) => {
                 for (query, tab) in queries.iter_mut().zip(tabs) {
                     query.tab = tab.id;
@@ -682,6 +713,7 @@ mod tests {
         let recorder = Recorder::new(EditorTabs::new(state.clone(), editor.id));
 
         let mut batch = ServerMessage::Batch {
+            cell: None,
             queries: (0..2)
                 .map(|query| BatchQuery {
                     query,
@@ -697,7 +729,7 @@ mod tests {
                 .collect(),
         };
         recorder.observe(&mut batch).await;
-        let ServerMessage::Batch { queries } = &batch else {
+        let ServerMessage::Batch { queries, .. } = &batch else {
             unreachable!()
         };
         assert!(queries.iter().all(|query| query.tab > 0));
@@ -777,6 +809,7 @@ mod tests {
         let recorder = Recorder::new(EditorTabs::new(state.clone(), editor.id));
 
         let mut batch = ServerMessage::Batch {
+            cell: None,
             queries: vec![BatchQuery {
                 query: 0,
                 tab: 0,
@@ -941,6 +974,7 @@ mod tests {
     /// Batch of a single query, refreshing tab `tab` (0 for a new tab).
     fn single_query(tab: i64) -> ServerMessage {
         ServerMessage::Batch {
+            cell: None,
             queries: vec![BatchQuery {
                 query: 0,
                 tab,
@@ -957,7 +991,7 @@ mod tests {
 
     /// Tab id given by a batch message.
     fn tab_of(batch: &ServerMessage) -> i64 {
-        let ServerMessage::Batch { queries } = batch else {
+        let ServerMessage::Batch { queries, .. } = batch else {
             unreachable!()
         };
         queries[0].tab
@@ -1102,6 +1136,7 @@ mod tests {
 
         fn start_batch(
             &self,
+            _: Option<CellText<'_>>,
             queries: Vec<(u32, String)>,
         ) -> BoxFuture<'_, Result<Vec<NewTab>, ApiError>> {
             let places = queries.iter().map(|(query, _)| NewTab {
@@ -1176,6 +1211,7 @@ mod tests {
     /// Batch of query 0 alone; `tab` over 0 refreshes that tab.
     fn batch(tab: i64) -> ServerMessage {
         ServerMessage::Batch {
+            cell: None,
             queries: vec![BatchQuery {
                 query: 0,
                 tab,

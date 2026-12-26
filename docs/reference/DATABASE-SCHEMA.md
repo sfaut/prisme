@@ -18,6 +18,7 @@ erDiagram
     connections ||--o| connection_file_options : connection_id
     connections ||--o| connection_probes : connection_id
     connections ||--o| connection_servers : connection_id
+    connections |o--o{ notebook_runs : connection_id
     connections |o--o{ notebook_sql_cells : connection_id
     document_badges ||--o{ document_badge_links : badge_id
     document_folders |o--o{ document_folders : parent_id
@@ -28,8 +29,13 @@ erDiagram
     editors ||--o{ result_tabs : editor_id
     engines ||--o{ connections : engine
     engines ||--o{ flavors : engine
+    engines ||--o{ notebook_runs : engine
     flavors ||--o{ connection_probes : flavor
+    notebook_cells ||--o{ notebook_runs : cell_id
     notebook_cells ||--o| notebook_sql_cells : id
+    notebook_runs ||--o{ notebook_run_columns : run_id
+    notebook_runs ||--o{ notebook_run_reads : run_id
+    notebook_cells ||--o{ notebook_run_reads : cell_id
     notebooks ||--o{ notebook_cells : notebook_id
     result_tabs ||--o{ result_chunks : tab_id
     schemes ||--o{ connection_files : scheme
@@ -147,6 +153,58 @@ Where the text of a SQL cell runs.
 | `connection_id` | `INTEGER` or `NULL` | `connections`, `NO ACTION` |  | Connection; `NULL` as long as none is chosen, and for a cell of the notebook. A connection in use is not deleted. |
 | `database_name` | `TEXT` |  | empty | Database of the run (a catalog in DuckDB); empty for that of the connection, or when the engine lacks the level. |
 | `schema_name` | `TEXT` |  | empty | Schema of the run; empty for that of the connection, or when the engine lacks the level. |
+
+#### `notebook_runs`
+
+Runs of the cells. Of each cell, the last successful run and the last one attempted are kept; their rows are in the file of the notebook.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | primary |  | Number of the run, never given again after a deletion. |
+| `cell_id` | `INTEGER` | `notebook_cells`, `CASCADE` |  | Cell that ran. |
+| `text` | `TEXT` |  |  | Text that ran; the one of the cell may have changed since. |
+| `source` | `TEXT` |  |  | `connection`, or `notebook` for the results of the other cells. |
+| `connection_id` | `INTEGER` or `NULL` | `connections`, `SET NULL` |  | Connection; `NULL` for a run on the notebook, and once the connection is deleted. |
+| `engine` | `TEXT` | `engines`, `NO ACTION` |  | Engine that wrote the values, whose form their texts follow. |
+| `database_name` | `TEXT` |  | empty | Current database of the session; empty when the engine lacks this level. |
+| `schema_name` | `TEXT` |  | empty | Current schema of the session; empty when the engine lacks this level. |
+| `started_at` | `TEXT` |  | `now` | Date of the start. |
+| `ended_at` | `TEXT` |  | empty | Date of the end; empty while it runs. |
+| `outcome` | `TEXT` |  | `'running'` | `running`, `success`, `error`, or `stopped` by the user. |
+| `error` | `TEXT` |  | empty | What went wrong, as JSON (`ErrorDetail`); empty without an error. |
+| `report` | `TEXT` |  | empty | What the last statement did, as JSON (`RunReport`), to show it; empty before its end. |
+| `row_count` | `INTEGER` |  | `0` | Rows received. |
+| `received_bytes` | `INTEGER` |  | `0` | Volume received, in bytes. |
+| `execution_us` | `INTEGER` |  | `0` | Time of the server until the columns of the result, in microseconds. |
+| `transfer_us` | `INTEGER` |  | `0` | Time of the transfer of the rows, in microseconds. |
+| `chosen_database` | `TEXT` |  | empty | Database that the cell chose; empty for that of the connection, or when the engine lacks the level. |
+| `chosen_schema` | `TEXT` |  | empty | Schema that the cell chose; empty for that of the connection, or when the engine lacks the level. |
+
+#### `notebook_run_columns`
+
+Columns of the result of a run; none for a run that returned no rows.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `run_id` | `INTEGER` | primary; `notebook_runs`, `CASCADE` |  | Run. |
+| `position` | `INTEGER` | primary |  | Rank in the result, from 0. |
+| `name` | `TEXT` |  |  | Name given by the server: possibly empty, or that of another column. |
+| `type_family` | `TEXT` |  |  | Family of its type (`TypeFamily`). |
+| `type_name` | `TEXT` |  |  | Type, as the server names it. |
+| `origin_schema` | `TEXT` |  | empty | Database of the table the column reads; empty for an expression. |
+| `origin_table` | `TEXT` |  | empty | Table the column reads; empty for an expression. |
+| `origin_column` | `TEXT` |  | empty | Column of this table; empty for an expression. |
+| `origin_primary_key` | `INTEGER` |  | `0` | 1 if the column belongs to the primary key of its table. |
+
+#### `notebook_run_reads`
+
+Results that a run on the notebook read: a cell read that ran again since leaves the run out of date.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `run_id` | `INTEGER` | primary; `notebook_runs`, `CASCADE` |  | Run that read. |
+| `cell_id` | `INTEGER` | primary; `notebook_cells`, `CASCADE` |  | Cell read. |
+| `read_run_id` | `INTEGER` |  |  | Run of this cell whose result was read, without a foreign key: the next success of the cell deletes it. |
 
 #### `result_tabs`
 
@@ -434,4 +492,27 @@ Full exports, whose files are in the folder `exports`.
 
 ## Files of the notebooks (DuckDB)
 
-One file per notebook, with its own series of migrations (`docs/roadmaps/NOTEBOOK.md`, decisions 8 and 40). None exists yet.
+One file per notebook, `<name of the notebook> (§<id>).duckdb`, in the folder `notebooks` of the data folder, opened by `crates/server/src/notebooks/files.rs`. Its migrations are in `crates/server/migrations/notebooks/` (`docs/roadmaps/NOTEBOOK.md`, decisions 8, 10, 11 and 40).
+
+- Schema `prisme`: the tables below, in which no cell writes.
+- Schema `results`: one table per cell, under its name, that holds the rows of its last successful run in the order received; followed by ` (partial)`, the table a run fills, or left by a stopped one. Their columns have the types of DuckDB that keep the values of the server whole (`crates/connectors/src/duckdb/results/conversion.rs`).
+- Schema `main`: the tables of the user, which Prisme never cleans.
+
+`run_id` is a number of `notebook_runs`, in the internal database: no foreign key goes from one file to the other, and Prisme puts them back in agreement when the file opens.
+
+#### `prisme.schema_version`
+
+Version of the file, in one row.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `version` | `INTEGER` |  |  | Number of the last migration applied. |
+
+#### `prisme.result_tables`
+
+Run each table of the schema `results` comes from.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `run_id` | `BIGINT` |  |  | Run, a row of `notebook_runs`. |
+| `table_name` | `VARCHAR` |  |  | Table of the schema `results`. |

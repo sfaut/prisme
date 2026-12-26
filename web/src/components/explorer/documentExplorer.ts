@@ -18,6 +18,11 @@ export interface DocumentExplorer {
    * Is the explorer open? Closed, the grids publish nothing.
    */
   open: () => boolean
+  /**
+   * What the grid belongs to, named by the explorer: the cell of a notebook;
+   * absent in an editor, which shows one grid.
+   */
+  source?: () => string
 }
 
 /**

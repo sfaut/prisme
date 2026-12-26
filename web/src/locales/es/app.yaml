@@ -5,6 +5,8 @@ ending:
   close:
     title: 'Cerrar el editor'
     confirm: 'Cerrar y cancelar'
+  close_notebook:
+    title: 'Cerrar el cuaderno'
   change:
     title: 'Cambiar de fuente'
     confirm: 'Cambiar y cancelar'

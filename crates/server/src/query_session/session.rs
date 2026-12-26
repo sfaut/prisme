@@ -32,23 +32,24 @@ use prisme_dialects::classify::{StatementKind, WriteKind, classify, ends_transac
 use prisme_dialects::refresh::refresh_refusal;
 use prisme_dialects::temporary::{TableName, temporary_changes};
 use prisme_dialects::verb::StatementVerb;
-use prisme_splitter::split;
+use prisme_splitter::{Statement, split};
 use tokio::sync::{mpsc, watch};
 use tracing::Instrument;
 
 use super::Source;
 use super::cancellation::Cancellation;
 use super::execution::{chosen_statements, reads_only, selected_pieces};
-use super::limits::run_limits;
+use super::limits::{NO_LIMIT, RunLimits, run_limits};
 use super::outbox::{Outbox, SessionStopped};
-use super::protocol::{BatchQuery, QueryRequest, ServerMessage, SessionRequest};
+use super::protocol::{BatchQuery, QueryRequest, RunningCell, ServerMessage, SessionRequest};
 use super::temporary_tables::TemporaryTables;
-use crate::analyze::session_dialect;
+use crate::analyze::{further_results, session_dialect};
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::connections::{self, ConnectionsError};
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
+use crate::notebooks::{cells, links};
 
 /// Runs a session: connection to the source, then the client's requests
 /// until the session stops.
@@ -81,8 +82,12 @@ pub(super) async fn serve(
         batch: 0,
     };
     let opening = console::action_span(Action::Session);
-    let Some(mut connection) = session.open(None).instrument(opening.clone()).await else {
-        return;
+    let mut connection = match session.open(None).instrument(opening.clone()).await {
+        Ok(connection) => connection,
+        Err(detail) => {
+            let _ = outbox.error(None, detail).await;
+            return;
+        }
     };
     let ready = session.ready(connection.as_mut()).instrument(opening).await;
     // The databases of the session, told at once: the navigator shows where
@@ -94,6 +99,8 @@ pub(super) async fn serve(
             .map(|()| language),
         Err(stopped) => Err(stopped),
     };
+    // Where the cells of a notebook that choose no database run.
+    let default = session.current_namespace();
     if let Ok(language) = ready {
         loop {
             let request = tokio::select! {
@@ -108,20 +115,24 @@ pub(super) async fn serve(
                 SessionRequest::Run { batch, request } => {
                     let session = Session { batch, ..session };
                     let span = console::action_span(action_of(&request));
-                    session
-                        .handle(connection.as_mut(), language, request)
-                        .instrument(span)
-                        .await
-                }
-                SessionRequest::Use(namespace) if session.reopens_for(&namespace) => {
-                    session
-                        .reopen(&mut connection, language, &namespace)
-                        .instrument(console::action_span(Action::Use))
-                        .await
+                    match request.cell {
+                        Some(cell_id) => {
+                            session
+                                .run_cell(&mut connection, language, cell_id, request.sql, &default)
+                                .instrument(span)
+                                .await
+                        }
+                        None => {
+                            session
+                                .handle(connection.as_mut(), language, request)
+                                .instrument(span)
+                                .await
+                        }
+                    }
                 }
                 SessionRequest::Use(namespace) => {
                     session
-                        .use_namespace(connection.as_mut(), language, &namespace)
+                        .use_namespace(&mut connection, language, &namespace)
                         .instrument(console::action_span(Action::Use))
                         .await
                 }
@@ -284,10 +295,13 @@ impl Session<'_> {
     }
 
     /// Opens the session's connection, on `namespace` when given, else on
-    /// that of the source; on failure, the error goes to the client. Its
+    /// that of the source. Its
     /// source refreshes the statistics of its query planner if its settings
     /// ask for it (`OpenOptions::refresh_statistics`).
-    async fn open(&self, namespace: Option<&Namespace>) -> Option<Box<dyn api::Session>> {
+    async fn open(
+        &self,
+        namespace: Option<&Namespace>,
+    ) -> Result<Box<dyn api::Session>, ErrorDetail> {
         let target = &self.source.target;
         let defaults = self.source.options.clone();
         let options = api::OpenOptions {
@@ -295,15 +309,10 @@ impl Session<'_> {
             namespace: namespace.cloned().or(defaults.namespace.clone()),
             ..defaults
         };
-        let opening = drivers::of(target.engine).open(target, options);
-        match opening.await {
-            Ok(connection) => Some(connection),
-            Err(error) => {
-                let detail = ErrorDetail::of_connector(&error, None);
-                let _ = self.outbox.error(None, detail).await;
-                None
-            }
-        }
+        drivers::of(target.engine)
+            .open(target, options)
+            .await
+            .map_err(|error| ErrorDetail::of_connector(&error, None))
     }
 
     /// Announces the session to the client: identity of the source and current
@@ -354,31 +363,58 @@ impl Session<'_> {
         self.outbox.send(ServerMessage::Transaction { state }).await
     }
 
+    /// Changes the session's current namespace, on the same connection or on
+    /// a new one when the engine binds a level that changes to its connection
+    /// (`reopens_for`), and remembers the new one, which it returns.
+    ///
+    /// Opening again is refused while a transaction is open, which the new
+    /// connection would leave behind. A failure (unknown database,
+    /// privileges) keeps the old connection.
+    async fn change_namespace(
+        &self,
+        connection: &mut Box<dyn api::Session>,
+        language: Language,
+        namespace: &Namespace,
+    ) -> Result<Namespace, ErrorDetail> {
+        let failure = |error| ErrorDetail::of_connector(&error, Some(language.flavor));
+        if self.reopens_for(namespace) {
+            if self.transaction_open() {
+                return Err(ErrorDetail::DatabaseChangeInTransaction);
+            }
+            let opened = self.open(Some(namespace)).await?;
+            let previous = std::mem::replace(connection, opened);
+            previous.close().await;
+            if let Ok(mut tables) = self.temporary.lock() {
+                *tables = TemporaryTables::default();
+            }
+        } else {
+            connection
+                .switch_namespace(namespace)
+                .await
+                .map_err(failure)?;
+        }
+        let namespace = connection.current_namespace().await.map_err(failure)?;
+        let namespace = namespace.unwrap_or_default();
+        self.remember_namespace(&namespace);
+        Ok(namespace)
+    }
+
     /// Changes the session's current namespace and announces the new one to
-    /// the client; a failure (unknown database, privileges) goes as a
-    /// session error.
+    /// the client; a failure goes as a session error.
     async fn use_namespace(
         &self,
-        connection: &mut dyn api::Session,
+        connection: &mut Box<dyn api::Session>,
         language: Language,
         namespace: &Namespace,
     ) -> Result<(), SessionStopped> {
-        let changed = match connection.switch_namespace(namespace).await {
-            Ok(()) => connection.current_namespace().await,
-            Err(error) => Err(error),
-        };
-        match changed {
+        let changed = self.change_namespace(connection, language, namespace);
+        match changed.await {
             Ok(namespace) => {
-                let namespace = namespace.unwrap_or_default();
-                self.remember_namespace(&namespace);
                 self.outbox
                     .send(ServerMessage::Namespace { namespace })
                     .await
             }
-            Err(error) => {
-                let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
-                self.outbox.error(None, detail).await
-            }
+            Err(detail) => self.outbox.error(None, detail).await,
         }
     }
 
@@ -395,46 +431,6 @@ impl Session<'_> {
             namespace.0.iter().take(levels).cloned().collect()
         };
         levels > 0 && outer(namespace) != outer(&self.current_namespace())
-    }
-
-    /// Opens the session's connection again on `namespace`, then announces
-    /// it to the client, as `use_namespace` does. Refused while a
-    /// transaction is open, which the new connection would leave behind. A
-    /// failure (unknown database, privileges) keeps the old connection, and
-    /// goes as a session error.
-    async fn reopen(
-        &self,
-        connection: &mut Box<dyn api::Session>,
-        language: Language,
-        namespace: &Namespace,
-    ) -> Result<(), SessionStopped> {
-        if self.transaction_open() {
-            return self
-                .outbox
-                .error(None, ErrorDetail::DatabaseChangeInTransaction)
-                .await;
-        }
-        let Some(opened) = self.open(Some(namespace)).await else {
-            return Ok(());
-        };
-        let previous = std::mem::replace(connection, opened);
-        previous.close().await;
-        if let Ok(mut tables) = self.temporary.lock() {
-            *tables = TemporaryTables::default();
-        }
-        match connection.current_namespace().await {
-            Ok(namespace) => {
-                let namespace = namespace.unwrap_or_default();
-                self.remember_namespace(&namespace);
-                self.outbox
-                    .send(ServerMessage::Namespace { namespace })
-                    .await
-            }
-            Err(error) => {
-                let detail = ErrorDetail::of_connector(&error, Some(language.flavor));
-                self.outbox.error(None, detail).await
-            }
-        }
     }
 
     /// Copies the database of the alias `alias` into a new file at
@@ -533,7 +529,7 @@ impl Session<'_> {
         database: &FileDatabase,
     ) -> Result<(), ErrorDetail> {
         let user_id = self.user_id;
-        let id = self.source.connection_id;
+        let id = self.source.connection_id.ok_or(ErrorDetail::NotFound)?;
         let rules = rules.clone();
         let database = database.clone();
         let saved = self
@@ -619,23 +615,8 @@ impl Session<'_> {
             return self.outbox.error(None, ErrorDetail::NoQuery).await;
         }
 
-        let queries = (0_u32..)
-            .zip(chosen.iter())
-            .map(|(query, statement)| BatchQuery {
-                query,
-                tab: request.tab.unwrap_or(0),
-                ordinal: 0,
-                sql: statement.sql.clone(),
-                start: statement.start,
-                end: statement.end,
-                pivot: None,
-                grid: None,
-                refresh_refusal: refresh_refusal(&statement.sql, language.dialect),
-            })
-            .collect();
-        self.outbox.send(ServerMessage::Batch { queries }).await?;
-        let statements = u32::try_from(chosen.len()).unwrap_or(u32::MAX);
-        self.queries.store(statements, Ordering::SeqCst);
+        self.announce(&chosen, language, request.tab.unwrap_or(0), None)
+            .await?;
 
         if cursor.is_some() {
             self.run_on_session(connection, language, 0, &chosen[0].sql, &limits)
@@ -648,6 +629,158 @@ impl Session<'_> {
             self.run_in_sequence(connection, &chosen, language, &limits)
                 .await?;
         }
+        self.end_batch(connection, &chosen, language).await
+    }
+
+    /// Tells the client the queries about to run, `chosen`, of the result
+    /// tab `tab` to refresh (0: none) or of the cell `cell` of a notebook.
+    async fn announce(
+        &self,
+        chosen: &[&Statement],
+        language: Language,
+        tab: i64,
+        cell: Option<RunningCell>,
+    ) -> Result<(), SessionStopped> {
+        let queries = (0_u32..)
+            .zip(chosen.iter())
+            .map(|(query, statement)| BatchQuery {
+                query,
+                tab,
+                ordinal: 0,
+                sql: statement.sql.clone(),
+                start: statement.start,
+                end: statement.end,
+                pivot: None,
+                grid: None,
+                refresh_refusal: refresh_refusal(&statement.sql, language.dialect),
+            })
+            .collect();
+        let statements = u32::try_from(chosen.len()).unwrap_or(u32::MAX);
+        self.queries.store(statements, Ordering::SeqCst);
+        self.outbox
+            .send(ServerMessage::Batch { queries, cell })
+            .await
+    }
+
+    /// Runs the cell `cell_id` of a notebook, of text `text`: its queries one
+    /// after the other on the session's connection, on the database and the
+    /// schema of the cell, else on `default`, those the session opened on. A
+    /// cell has one result: a second query that returns rows is refused
+    /// before anything runs.
+    async fn run_cell(
+        &self,
+        connection: &mut Box<dyn api::Session>,
+        language: Language,
+        cell_id: i64,
+        text: String,
+        default: &Namespace,
+    ) -> Result<(), SessionStopped> {
+        let statements = split(&text, &language.dialect.lexical_rules());
+        let chosen: Vec<&Statement> = statements.iter().collect();
+        let refusal = if chosen.is_empty() {
+            Some(ErrorDetail::NoQuery)
+        } else {
+            further_results(&statements, language.dialect)
+                .next()
+                .map(|_| ErrorDetail::SecondResult)
+        };
+        let refusal = match refusal {
+            Some(refusal) => Some(refusal),
+            None => self.cell_refusal(cell_id, &text).await,
+        };
+        if let Some(refusal) = refusal {
+            return self.outbox.error(None, refusal).await;
+        }
+        let limits = match run_limits(self.state, self.user_id, None).await {
+            Ok(limits) => RunLimits {
+                max_rows: NO_LIMIT,
+                ..limits
+            },
+            Err(detail) => return self.outbox.error(None, detail).await,
+        };
+        let cell = RunningCell { id: cell_id, text };
+        self.announce(&chosen, language, 0, Some(cell)).await?;
+        match self
+            .enter_cell(connection, language, cell_id, default)
+            .await
+        {
+            Ok(()) => {
+                self.run_in_sequence(connection.as_mut(), &chosen, language, &limits)
+                    .await?;
+            }
+            Err(detail) => {
+                for query in 0..u32::try_from(chosen.len()).unwrap_or(u32::MAX) {
+                    let detail = match query {
+                        0 => detail.clone(),
+                        _ => ErrorDetail::QuerySkipped,
+                    };
+                    self.outbox.error(Some(query), detail).await?;
+                }
+            }
+        }
+        self.end_batch(connection.as_mut(), &chosen, language).await
+    }
+
+    /// Why the cell `cell_id` cannot run `text` on the results of its
+    /// notebook (`links::refusal`); `None` on a connection.
+    async fn cell_refusal(&self, cell_id: i64, text: &str) -> Option<ErrorDetail> {
+        if self.source.connection_id.is_some() {
+            return None;
+        }
+        let text = text.to_string();
+        let refusal = self
+            .state
+            .with_db(move |db, _| links::refusal(db, cell_id, &text))
+            .await;
+        refusal.unwrap_or(Some(ErrorDetail::Internal))
+    }
+
+    /// Puts the session on the database and the schema of the cell
+    /// `cell_id`, or on `default` when it chooses none. On the results of the
+    /// notebook, the names are looked up again as at the opening, whatever
+    /// another cell set.
+    async fn enter_cell(
+        &self,
+        connection: &mut Box<dyn api::Session>,
+        language: Language,
+        cell_id: i64,
+        default: &Namespace,
+    ) -> Result<(), ErrorDetail> {
+        if self.source.connection_id.is_none() {
+            for statement in &self.source.target.init_statements {
+                // Refused in a failed transaction, which the cell may end.
+                if let Ok(mut rows) = connection.execute(statement).await {
+                    while let Ok(Some(_)) = rows.next_row().await {}
+                }
+            }
+            return Ok(());
+        }
+        let user_id = self.user_id;
+        let chosen = self
+            .state
+            .with_db(move |db, _| cells::namespace_of(db, user_id, cell_id))
+            .await
+            .map_err(|_| ErrorDetail::Internal)?;
+        let namespace = if chosen.is_empty() { default } else { &chosen };
+        if namespace.is_empty()
+            || *namespace == self.current_namespace()
+            || !self.source.switches_namespace()
+        {
+            return Ok(());
+        }
+        self.change_namespace(connection, language, namespace)
+            .await
+            .map(drop)
+    }
+
+    /// Ends the batch of the queries `chosen`: tells what they changed on the
+    /// session's connection, its databases and its transaction.
+    async fn end_batch(
+        &self,
+        connection: &mut dyn api::Session,
+        chosen: &[&Statement],
+        language: Language,
+    ) -> Result<(), SessionStopped> {
         let attaches = chosen
             .iter()
             .any(|statement| attaches(&statement.sql, language));

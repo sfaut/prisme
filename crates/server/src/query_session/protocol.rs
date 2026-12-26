@@ -109,6 +109,23 @@ pub(crate) struct QueryRequest {
     /// stays, and only a complete result replaces its saved one.
     #[ts(optional)]
     pub(crate) tab: Option<i64>,
+    /// Cell of a notebook to run, whose text is `sql`: all its queries, one
+    /// after the other on the session's connection, on the database and the
+    /// schema of the cell, without a limit added (`cursor`, `selection` and
+    /// `row_limit` are ignored).
+    #[ts(optional)]
+    pub(crate) cell: Option<i64>,
+}
+
+/// Cell of a notebook that runs.
+#[derive(Debug, Clone, Serialize, TS)]
+#[ts(export)]
+pub(crate) struct RunningCell {
+    /// Its id.
+    pub(crate) id: i64,
+    /// Its text as it runs: for the recorder, the page having sent it.
+    #[serde(skip)]
+    pub(crate) text: String,
 }
 
 /// Passage of the editor's text selected by the user.
@@ -193,7 +210,13 @@ pub(crate) enum ServerMessage {
         transaction: TransactionState,
     },
     /// Queries about to run.
-    Batch { queries: Vec<BatchQuery> },
+    Batch {
+        queries: Vec<BatchQuery>,
+        /// Cell of a notebook they are those of, absent in an editor.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        cell: Option<RunningCell>,
+    },
     /// A further result of the statement of the query `statement`, beyond
     /// its first (`CALL` of a procedure, compound statement of MariaDB): it
     /// becomes the query `query` of the batch, numbered after the others,
@@ -289,6 +312,10 @@ pub(crate) enum ServerMessage {
     Resume {
         /// Is the batch still running?
         running: bool,
+        /// Cell of a notebook the batch runs, absent in an editor.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        cell: Option<i64>,
         /// Queries of the batch, by number, where they stand, without their
         /// rows: `resumed_rows` messages bring them right after.
         queries: Vec<ResumedQuery>,

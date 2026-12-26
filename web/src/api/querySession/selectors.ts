@@ -258,6 +258,33 @@ export function showsGrid(tab: QueryTab): boolean {
 }
 
 /**
+ * Memory of a cell of a result in the page beside its text, in bytes: the
+ * header of its string and its place in the row. The text itself is that of
+ * the message received, which its cells keep in memory (`rowsText.ts`).
+ */
+const CELL_OVERHEAD = 28
+
+/**
+ * Memory of a row of a result in the page beside its cells, in bytes.
+ */
+const ROW_OVERHEAD = 36
+
+/**
+ * Memory that the rows of a result take in the page, in bytes, estimated
+ * from the volume received (`docs/reference/PERFORMANCES.md`, section 28);
+ * 0 without a grid.
+ *
+ * @param tab Tab of the query.
+ */
+export function memoryEstimate(tab: QueryTab): number {
+  const result = shownResult(tab)
+  if (result === null || result.rowCount === 0) {
+    return 0
+  }
+  return tab.bytes + result.rowCount * (ROW_OVERHEAD + result.columns.length * CELL_OVERHEAD)
+}
+
+/**
  * Place, in the editor's text, of the error its engine placed in the query
  * of a tab, in UTF-16 units: the character it names, or the last one of the
  * query for an error at its end (`syntax error at end of input`); `null`

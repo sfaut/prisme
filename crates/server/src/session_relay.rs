@@ -230,11 +230,14 @@ impl Relay {
             return Ok(());
         };
         let snapshot = recorder.snapshot().await;
-        if snapshot.queries.is_empty() {
+        // The page reads the ended run of a cell with those of its notebook.
+        let read_apart = snapshot.cell.is_some() && !replay.running;
+        if snapshot.queries.is_empty() || read_apart {
             return Ok(());
         }
         let resume = ServerMessage::Resume {
             running: replay.running,
+            cell: snapshot.cell,
             queries: snapshot.queries,
         };
         send(sink, &resume).await?;

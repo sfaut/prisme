@@ -14,6 +14,7 @@ import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResultTabUpdate } from './generated/ResultTabUpdate'
 import type { TabPivot } from './generated/TabPivot'
+import { parseRows } from './rowsText'
 
 /**
  * Creates an empty editor, after the others.
@@ -89,7 +90,9 @@ export async function listResults(editorId: number): Promise<ResultTab[]> {
  * @param position Rank of the chunk, from 0.
  */
 export async function readResultChunk(id: number, position: number): Promise<Cell[][]> {
-  return request<Cell[][]>('GET', `/api/results/${id}/chunks/${position}`)
+  return request<Cell[][]>('GET', `/api/results/${id}/chunks/${position}`, undefined, {
+    read: parseRows,
+  })
 }
 
 /**

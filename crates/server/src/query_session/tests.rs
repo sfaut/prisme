@@ -24,6 +24,8 @@ use prisme_dialects::Dialect;
 use prisme_dialects::classify::{WriteKind, classify};
 use prisme_dialects::qualified::{QualifiedKind, unqualified_names};
 
+mod cells;
+
 /// Starts Prisme on a free port, with a saved connection to `target` and
 /// an editor on this connection, and returns the server's address, the id
 /// of the connection and that of the editor. The sessions are read-only.
@@ -80,7 +82,8 @@ async fn start_connection(new: &NewConnection, writes: Option<&[WriteKind]>) -> 
 /// Waits for a SQLite session to open: `ready`, then its databases, told
 /// at once.
 async fn opened(socket: &mut ClientSocket) {
-    assert_eq!(next_json(socket).await["type"], "ready");
+    let ready = next_json(socket).await;
+    assert_eq!(ready["type"], "ready", "{ready}");
     let databases = next_json(socket).await;
     assert_eq!(databases["type"], "databases", "{databases}");
 }

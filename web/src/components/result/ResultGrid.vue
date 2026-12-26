@@ -831,7 +831,7 @@ const explorer = useExplorerStore()
 /**
  * Data explorer of the grid's document, which it gives its selection to.
  */
-const { documentId, open: explorerOpen } = injectDocumentExplorer()
+const { documentId, open: explorerOpen, source: explorerSource } = injectDocumentExplorer()
 
 /**
  * Identity of the grid with the data explorer.
@@ -867,12 +867,12 @@ function explorerContent(): ExplorerContent {
 // selection, new rows (a sorted view moves them), detected content. Off
 // screen, it withdraws.
 watch(
-  [() => props.displayed, explorerOpen, selection, view, contentKinds],
+  [() => props.displayed, explorerOpen, () => explorerSource?.(), selection, view, contentKinds],
   () => {
     if (!props.displayed) {
       explorer.release(documentId, gridId)
     } else if (explorerOpen()) {
-      explorer.show(documentId, gridId, explorerContent())
+      explorer.show(documentId, gridId, explorerContent(), explorerSource?.())
     }
   },
   { immediate: true },
@@ -1059,15 +1059,21 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
 
 .grid-scroller {
   position: relative;
-  flex: 1;
   /* Safeguard: a scroll area taller than the window would draw all the rows
      and freeze the interface. */
   max-block-size: 100vh;
   overflow: auto;
-  border: var(--line-width) solid var(--color-line);
-  border-radius: var(--radius-control);
   font-size: var(--text-base);
   user-select: none;
+
+  /* In the tab of an editor, the grid fills the room, in a frame of its own.
+     In a cell of a notebook (`frameless`), the cell frames it, and gives it
+     its height. */
+  &:not(.frameless) {
+    flex: 1;
+    border: var(--line-width) solid var(--color-line);
+    border-radius: var(--radius-control);
+  }
 }
 
 .grid-row {

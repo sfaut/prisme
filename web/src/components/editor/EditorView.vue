@@ -207,10 +207,12 @@ watch(selectedTab, (id) => {
 })
 
 const session = useQuerySession(
-  props.editorId,
-  () => listResults(props.editorId),
-  readResultChunk,
-  () => (typeof selectedTab.value === 'number' ? selectedTab.value : undefined),
+  { editorId: props.editorId },
+  {
+    load: () => listResults(props.editorId),
+    loadChunk: readResultChunk,
+    shown: () => (typeof selectedTab.value === 'number' ? selectedTab.value : undefined),
+  },
   props.openingNamespace,
 )
 const catalog = useCatalogStore()

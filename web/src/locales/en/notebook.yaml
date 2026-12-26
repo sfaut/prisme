@@ -23,6 +23,19 @@ cell:
   sql_height: 'Height of the SQL of {name}'
   text: 'Text of {name}'
   never_run: 'No result: this cell was never run.'
+  kept: 'The result shown is that of {date}.'
+  folded: 'Folded result: {rows}'
+  grid_height: 'Height of the result of {name}'
+  stop: 'Stop'
+  progress: 'Progress of {name}'
+state:
+  never: 'Never run'
+  waiting: 'Waiting'
+  running: 'Running'
+  error: 'Failed'
+  stopped: 'Stopped'
+  incomplete: 'Stopped, incomplete result'
+  outdated: 'Out of date: {reason}'
 view:
   label: 'Display of the cell'
   sql: 'SQL alone'
@@ -32,6 +45,7 @@ view:
   code_preview: 'Code and preview'
   rendering: 'Rendering alone'
 source:
+  notebook: 'This notebook'
   connection: 'Source'
   choose: 'Choose a source'
   default: 'Default'
@@ -40,3 +54,23 @@ removal:
   sql: 'Its SQL and its result will be deleted.'
   text: 'Its text will be deleted.'
   confirm: 'Delete'
+  readers: '{names} reads it and will no longer run without it. | {names} read it and will no longer run without it.'
+renaming:
+  title: 'Rename “{name}” to “{new_name}”?'
+  readers: '{names} reads this cell by its present name. Its SQL will need a correction. | {names} read this cell by its present name. Their SQL will need a correction.'
+  confirm: 'Rename'
+links:
+  reads: 'Reads'
+  read_by: 'Read by'
+outdated:
+  read: '{name} ran again since'
+  text: 'its SQL changed'
+  source: 'its source changed'
+  namespace: 'its database or schema changed'
+skipped: 'Not run: the cell “{name}”, which it reads, did not succeed.'
+run_all:
+  label: 'Run all'
+  stop: 'Stop all'
+  title: 'Run the whole notebook?'
+  writes: '{names} writes outside the notebook, in a database or a file. | {names} write outside the notebook, in a database or a file.'
+  unread: 'The links between the cells could not be read: the notebook did not run.'

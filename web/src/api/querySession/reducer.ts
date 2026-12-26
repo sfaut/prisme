@@ -101,6 +101,7 @@ export function applyMessage(
       state.transaction = message.transaction
       break
     case 'batch': {
+      state.cell = message.cell?.id ?? null
       // A refreshed tab is already in the batch.
       const fresh = message.queries.filter((query) => !tabOf(state, query.query))
       if (fresh.length > 0) {
@@ -239,6 +240,11 @@ export function applyMessage(
       state.backedUp = { alias: message.alias, location: message.location }
       break
     case 'resume':
+      state.cell = message.cell ?? null
+      if (state.cell !== null) {
+        // The queries of a cell share its run, their id: none was shown yet.
+        state.tabs = []
+      }
       resumeBatch(state, message.queries, message.running, now)
       break
     case 'resumed_rows': {
@@ -267,7 +273,7 @@ export function applyMessage(
  * @param rows Rows received, in their order.
  * @param last Are they the last ones, whatever their number?
  */
-function receiveRows(tab: QueryTab, rows: Cell[][], last: boolean): void {
+export function receiveRows(tab: QueryTab, rows: Cell[][], last: boolean): void {
   const result = tab.result
   if (!result) {
     return
@@ -301,7 +307,7 @@ function resumeBatch(
     state.status = 'running'
   }
   for (const query of queries) {
-    const index = state.tabs.findIndex((tab) => tab.id === query.tab)
+    const index = state.cell === null ? state.tabs.findIndex((tab) => tab.id === query.tab) : -1
     const tab = resumedTab(query, state.batch, now, index < 0 ? undefined : state.tabs[index])
     if (index < 0) {
       state.tabs.push(tab)

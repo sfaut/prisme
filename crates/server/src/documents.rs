@@ -226,6 +226,15 @@ pub(crate) fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, Doc
     Ok(reopened == 1)
 }
 
+/// Name of the document `id`.
+pub(crate) fn name_of(db: &Connection, id: i64) -> Result<String, DocumentsError> {
+    Ok(db.query_row(
+        "SELECT name FROM documents WHERE id = ?1",
+        params![id],
+        |row| row.get(0),
+    )?)
+}
+
 /// Routes of the documents.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -264,8 +273,9 @@ async fn close_document(
 ) -> Result<StatusCode, ApiError> {
     let found = state.with_db(move |db, _| close(db, user.id, id)).await?;
     if found {
-        // A closed editor no longer has a session: its connection closes.
-        state.sessions.stop_editor(id);
+        // A closed document no longer has a session: its connections close.
+        state.sessions.stop_document(id);
+        notebooks::files::close(&state, id);
     }
     no_content_or_not_found(found)
 }

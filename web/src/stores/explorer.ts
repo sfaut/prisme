@@ -88,6 +88,22 @@ export const useExplorerStore = defineStore('explorer', () => {
   const owners = new Map<number, symbol>()
 
   /**
+   * Name of what the grid of each document belongs to: its cell, in a
+   * notebook.
+   */
+  const sources = shallowReactive(new Map<number, string>())
+
+  /**
+   * Name of the cell whose values the explorer of a document shows, `''`
+   * without one.
+   *
+   * @param documentId Id of the document.
+   */
+  function sourceOf(documentId: number): string {
+    return contentOf(documentId).state === 'none' ? '' : (sources.get(documentId) ?? '')
+  }
+
+  /**
    * Content of a document's explorer: what its grid on screen published.
    *
    * @param documentId Id of the document.
@@ -102,9 +118,11 @@ export const useExplorerStore = defineStore('explorer', () => {
    * @param documentId Id of the grid's document.
    * @param grid Identity of the grid.
    * @param next Its content.
+   * @param source Name of what the grid belongs to, `''` for none.
    */
-  function show(documentId: number, grid: symbol, next: ExplorerContent): void {
+  function show(documentId: number, grid: symbol, next: ExplorerContent, source = ''): void {
     owners.set(documentId, grid)
+    sources.set(documentId, source)
     if (!sameContent(contentOf(documentId), next)) {
       contents.set(documentId, next)
     }
@@ -133,7 +151,8 @@ export const useExplorerStore = defineStore('explorer', () => {
   function forget(documentId: number): void {
     owners.delete(documentId)
     contents.delete(documentId)
+    sources.delete(documentId)
   }
 
-  return { wrap, contentOf, show, release, forget }
+  return { wrap, contentOf, sourceOf, show, release, forget }
 })

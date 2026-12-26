@@ -5,6 +5,8 @@ ending:
   close:
     title: 'Editor schließen'
     confirm: 'Schließen und rückgängig machen'
+  close_notebook:
+    title: 'Notizbuch schließen'
   change:
     title: 'Quelle wechseln'
     confirm: 'Wechseln und rückgängig machen'

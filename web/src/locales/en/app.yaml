@@ -5,6 +5,8 @@ ending:
   close:
     title: 'Close the editor'
     confirm: 'Close and roll back'
+  close_notebook:
+    title: 'Close the notebook'
   change:
     title: 'Change the source'
     confirm: 'Change and roll back'

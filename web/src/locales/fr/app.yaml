@@ -5,6 +5,8 @@ ending:
   close:
     title: 'Fermer l’éditeur'
     confirm: 'Fermer et annuler'
+  close_notebook:
+    title: 'Fermer le carnet'
   change:
     title: 'Changer de source'
     confirm: 'Changer et annuler'

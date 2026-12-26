@@ -84,11 +84,27 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
     return null
   }
 
+  /**
+   * Changes of the cells of each notebook that the server has saved, by which
+   * the links between them are read again (`cellLinks.ts`).
+   */
+  const saved = ref<Record<number, number>>({})
+
+  /**
+   * Counts a change saved.
+   *
+   * @param notebookId Id of the notebook.
+   */
+  function countSaved(notebookId: number): void {
+    saved.value[notebookId] = (saved.value[notebookId] ?? 0) + 1
+  }
+
   const textSaves = deferredSave<number>(
     async (cellId, keepalive) => {
       const found = locate(cellId)
       if (found) {
         await saveCellText(found.notebookId, cellId, found.cell.text, { keepalive })
+        countSaved(found.notebookId)
       }
     },
     () => settings.editorSaveMs,
@@ -153,6 +169,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
         source: kind === 'sql' ? sourceAbove(list, position) : null,
       })
       cells.value[notebookId] = list.toSpliced(position, 0, cell)
+      countSaved(notebookId)
       return cell
     } catch (failure) {
       report(failure)
@@ -200,6 +217,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
     try {
       await deleteCell(notebookId, cellId)
       cells.value[notebookId] = (cells.value[notebookId] ?? []).filter((cell) => cell.id !== cellId)
+      countSaved(notebookId)
     } catch (failure) {
       report(failure)
     }
@@ -216,6 +234,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
   async function rename(notebookId: number, cell: NotebookCell, name: string): Promise<void> {
     try {
       cell.name = await renameCell(notebookId, cell.id, name)
+      countSaved(notebookId)
     } catch (failure) {
       report(failure)
     }
@@ -249,6 +268,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
     cell.source = source
     try {
       await changeCellSource(notebookId, cell.id, source)
+      countSaved(notebookId)
     } catch (failure) {
       cell.source = former
       report(failure)
@@ -291,6 +311,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
 
   return {
     cells,
+    saved,
     load,
     insert,
     move,

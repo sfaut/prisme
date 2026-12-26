@@ -2604,3 +2604,110 @@ speed does not decide.
 **Decision**: columns between the provider and the library, as they carry their
 type and allow two columns of the same name; rows or columns, as one prefers, for
 who gives the data (`docs/ideas/CHART-LIBRARY.md`, section 4).
+
+## 27. Results of a notebook, written and read again by its file
+
+The store of the results of the notebooks (`crates/connectors/src/duckdb/results.rs`,
+`docs/roadmaps/NOTEBOOK.md`, section 6), on 2026-12-26, DuckDB 2.0.1, Windows 11.
+
+### 27.1 A million rows
+
+Six columns (`INT`, two `VARCHAR`, `DECIMAL(10,2)`, `DATETIME(6)`, `DOUBLE`) received as
+texts, in chunks of 10,000 rows; each value is converted, then read again to prove that
+nothing is lost, in the statement that writes it. Test `measures_a_million_rows`
+(`--ignored --nocapture`), development build: Prisme without optimisation, DuckDB with.
+
+| Operation | Time |
+|---|---|
+| Write 1,000,000 rows | 4.1 to 4.5 s |
+| Put the result in the place of the former one | 7 ms |
+| Read 1,000 rows from the row 900,000 | 12 ms |
+| Read every row, by chunks of 10,000 | 5.0 s |
+
+The file takes 18 MB. Reading every row took 9.7 to 10.3 s while each value went through
+the general reader of the connector; the texts are now read by vectors.
+
+### 27.2 Process killed
+
+A process replaces the result of a cell again and again, 6,000 rows a run in three
+chunks, and tells each run once in place. Killed 60 times, 150 to 350 ms after its start
+(test `keeps_a_whole_result_when_killed`): 288 runs told, none lost; the result was always
+whole, of a single run, with its number. 48 of the kills left the table of the run being
+filled, which the next opening cleans.
+
+## 28. Large results in the page: reading of the messages, memory
+
+A notebook shows the grids of its cells together (`docs/roadmaps/NOTEBOOK.md`,
+decisions 22 and 23): five results of 1 million rows were the measure to pass.
+On 2026-12-26, Windows 11, Chromium without a window driven by
+`design/capture/devtools.mjs`, release build of Prisme, MariaDB 11.8 in Docker;
+one measure of each case.
+
+### 28.1 Reading of the rows
+
+**Problem**: a million rows of an integer, a text and a decimal kept the main
+thread busy 15.3 s out of 17.1 s, in `JSON.parse`, and five of them did not end
+in 140 s. The cost grew with the rows already read: the profile of 100,000 rows
+showed 0.3 s.
+
+`JSON.parse` alone, in the page, over 1,000 messages of 1,000 rows (time of the
+first 250, 500, 750 and 1,000 messages):
+
+| Columns | Time (ms) |
+|---|---|
+| an integer | 136, 259, 508, 702 |
+| a text of 20 characters | 76, 136, 184, 231 |
+| both, and a decimal | 4,584, 7,380, 12,519, 22,123 |
+
+The last case, measured again in another page, took 10.8 s. The slowness needs the
+mix of the columns: short texts that are numbers beside other short texts.
+
+**Fix**: `web/src/api/rowsText.ts` reads the rows of the messages, and those of
+the answers that give back a saved result: the form of the server is known, each
+text is cut from the message, and `JSON.parse` keeps the texts with an escape and
+every other message.
+
+| Rows | `JSON.parse` | `readRows` |
+|---|---|---|
+| 1 million, integer, text, decimal | 10,807 ms | 566 ms |
+| 1 million, two texts of 20 and 107 characters | 163 ms | 318 ms |
+
+The second case is slower by 0.15 s for a million rows. The first one is that of
+most tables.
+
+**Memory**: the texts cut from a message keep it in memory (28.2).
+
+### 28.2 Memory of a result
+
+Heap of the page after a collection, and private memory of its process, for
+1 million rows each, received one after the other in the same page:
+
+| Columns | Text received | Heap | Process | Estimate |
+|---|---|---|---|---|
+| an integer | 12.0 MB | 58.3 MB | 74.0 MB | 76.0 MB |
+| a text of 20 characters | 24.9 MB | 58.4 MB | 90.8 MB | 88.9 MB |
+| an integer, a decimal, a text | 48.0 MB | 109.8 MB | 167.9 MB | 168.0 MB |
+| two long texts | 101.8 MB | 82.2 MB | 191.0 MB | 193.8 MB |
+
+The messages kept are outside the heap, inside the process.
+
+**Decision**: the estimate shown beside the volume received is this volume, plus
+36 bytes a row and 28 bytes a cell (`memoryEstimate`, `selectors.ts`): within 3 % of
+the process on these four cases.
+
+### 28.3 Five cells of 1 million rows
+
+An integer, a text and a decimal per row, 237 MB of text in all, the five cells on
+one connection, one after the other:
+
+| | Time | Heap |
+|---|---|---|
+| Reception | 24.5 s | 550 MB |
+| Opening of the notebook, first grid | 1.0 s | |
+| Opening of the notebook, last row | 24.3 s | 549 MB |
+
+During the reception, a timer of 50 ms was never late by more than 245 ms: the page
+stays usable.
+
+**Decision**: the page holds them, so every unfolded grid is loaded whole; loading
+only the grids on screen is not needed.

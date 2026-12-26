@@ -8,6 +8,7 @@ import type { LimitReport } from "./LimitReport";
 import type { Location } from "./Location";
 import type { Namespace } from "./Namespace";
 import type { ResumedQuery } from "./ResumedQuery";
+import type { RunningCell } from "./RunningCell";
 import type { SourceInfo } from "./SourceInfo";
 import type { StatementOutcome } from "./StatementOutcome";
 import type { StatementVerb } from "./StatementVerb";
@@ -35,7 +36,14 @@ export type ServerMessage =
      */
     transaction: TransactionState;
   }
-  | { "type": "batch"; queries: Array<BatchQuery> }
+  | {
+    "type": "batch";
+    queries: Array<BatchQuery>;
+    /**
+     * Cell of a notebook they are those of, absent in an editor.
+     */
+    cell?: RunningCell;
+  }
   | {
     "type": "next_result";
     statement: number;
@@ -123,6 +131,10 @@ export type ServerMessage =
      * Is the batch still running?
      */
     running: boolean;
+    /**
+     * Cell of a notebook the batch runs, absent in an editor.
+     */
+    cell?: number;
     /**
      * Queries of the batch, by number, where they stand, without their
      * rows: `resumed_rows` messages bring them right after.

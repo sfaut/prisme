@@ -17,6 +17,7 @@ import { closeDocument, listDocuments, reopenDocument, reorderDocuments } from '
 import type { OpenDocument } from '@/api/generated/OpenDocument'
 import type { BatchProgress } from '@/api/querySession/selectors'
 import { type EditorEntry, useEditorsStore } from '@/stores/editors'
+import { useExplorerStore } from '@/stores/explorer'
 import { useNotebookCellsStore } from '@/stores/notebookCells'
 import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 import { useUserDisplayStore } from '@/stores/userDisplay'
@@ -158,9 +159,11 @@ export const useDocumentsStore = defineStore('documents', () => {
     }
     await closeDocument(id)
     delete progress.value[id]
+    delete useEditorsStore().transactions[id]
     if (isEditor) {
       useEditorsStore().forget(id)
     } else {
+      useExplorerStore().forget(id)
       useNotebookCellsStore().forget(id)
     }
     const index = documents.value.findIndex((entry) => entry.id === id)

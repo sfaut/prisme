@@ -12,12 +12,16 @@ use crate::api::AppState;
 use crate::error_detail::ErrorDetail;
 use crate::settings::{self, check_row_limit};
 
+/// Rows of a result read to its end, whatever their number.
+pub(super) const NO_LIMIT: usize = usize::MAX;
+
 /// What the settings of the user let the queries of a request do, read when
 /// the request arrives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct RunLimits {
     /// Rows of a result shown at most: the requested limit, otherwise the
-    /// user's setting.
+    /// user's setting; `NO_LIMIT` for a cell of a notebook, whose text goes
+    /// as it is.
     pub(super) max_rows: usize,
     /// Writes allowed.
     pub(super) writes: Writes,

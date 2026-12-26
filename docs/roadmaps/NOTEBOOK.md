@@ -135,46 +135,46 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 
 ## 6. Store of the results
 
-- ⬜ Interface of storage, which the editors can take later
-- ⬜ File of a notebook: creation, renaming, deletion (decision 8)
-- ⬜ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB. The connectors hand texts today: the most delicate part of this plan
-- ⬜ Version of a file, and migration of every notebook at the start (decision 40)
-- ⬜ `result_tables` and the replacement of a result (decisions 11 and 12)
-- ⬜ Cleaning (decision 14)
-- ⬜ Prisme killed during a run and a replacement, measured
+- ✅ Interface of storage, which the editors can take later: `Destination` of the recorder (`crates/server/src/recorder/destination.rs`), that the notebook implements over its file
+- ✅ File of a notebook: creation with its first result, renaming, deletion (decision 8)
+- ✅ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB (`crates/connectors/src/duckdb/results/conversion.rs`). The connectors hand texts: each value is converted, then written again as text and compared, in the statement that stores it. A column with one value that would change (`0000-00-00`, `838:59:59`) goes back to `VARCHAR`. A `numeric` without scale takes that of its values. The lists, maps and structures of the engines other than DuckDB stay texts, as do the enumerations, the network addresses, the ranges and the geometries
+- ✅ Version of a file, and migration of every notebook at the start (decision 40)
+- ✅ `result_tables` and the replacement of a result (decisions 11 and 12)
+- ✅ Cleaning (decision 14): one comparison of the tables with the runs, after each change and at each opening. A closed draft purged leaves its file until the next start
+- ✅ Process killed during a run and a replacement, measured (`docs/reference/PERFORMANCES.md`, section 27)
 
 ## 7. Running and grids
 
-- ⬜ `notebook_runs` and `notebook_run_columns`
-- ⬜ One session per connection, run, stop, progress, switches of the writes
-- ⬜ Grid under the cell, failed run, results at the opening (decisions 21 and 22)
-- ⬜ Folded grid
-- ⬜ Memory of a result, in the editors too (decision 23)
-- ⬜ Data explorer (decision 24)
-- ⬜ Five cells of 1 million rows measured, at the reception and at the opening; if the page does not hold them, only the grids on screen are loaded
+- ✅ `notebook_runs` and `notebook_run_columns`
+- ✅ One session per connection, run, stop, progress, switches of the writes
+- ✅ Grid under the cell, failed run, results at the opening (decisions 21 and 22)
+- ✅ Folded grid
+- ✅ Memory of a result, in the editors too (decision 23)
+- ✅ Data explorer (decision 24)
+- ✅ Five cells of 1 million rows measured, at the reception and at the opening; if the page does not hold them, only the grids on screen are loaded
 
 ## 8. Reuse
 
-- ⬜ Cell whose source is the notebook, results read by their names
-- ⬜ Writing in the result of another cell refused (decision 25)
-- ⬜ A table of MySQL crossed with a table of ClickHouse
+- ✅ Cell whose source is the notebook, results read by their names
+- ✅ Writing in the result of another cell refused (decision 25)
+- ✅ A table of MySQL crossed with a table of ClickHouse
 
 ## 9. Dependencies
 
-- ⬜ `notebook_run_reads`, names read from the SQL, cycle refused
-- ⬜ State "out of date" and its reason (decision 26)
-- ⬜ Dependencies shown both ways; confirmation of a deletion and of a renaming (decision 18)
+- ✅ `notebook_run_reads`, database and schema chosen, names read from the SQL, cycle refused
+- ✅ State "out of date" and its reason (decision 26)
+- ✅ Dependencies shown both ways; confirmation of a deletion and of a renaming (decision 18)
 
 ## 10. Run all
 
-- ⬜ **Tout exécuter** (decision 27)
+- ✅ **Tout exécuter** (decision 27)
 
 ## 11. Finish
 
 The texts come in the five languages with each step.
 
-- ⬜ Keyboard, light and dark modes, whole notebook checked on screen
-- ⬜ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
+- ✅ Keyboard, light and dark modes, whole notebook checked on screen
+- ✅ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
 
 ## Later
 

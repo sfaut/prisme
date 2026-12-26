@@ -54,13 +54,13 @@ describe('DocumentTab', () => {
   it('shows neither dot nor bar without progress', () => {
     wrapper = mountTab()
     expect(wrapper.find('.progress-dot').exists()).toBe(false)
-    expect(wrapper.find('.tab-progress').exists()).toBe(false)
+    expect(wrapper.find('.progress-line').exists()).toBe(false)
   })
 
   it('shows the dot, without a bar, while the work waits for its turn', () => {
     wrapper = mountTab('waiting', 0)
     expect(wrapper.find('.progress-dot').classes()).toContain('waiting')
-    expect(wrapper.find('.tab-progress').exists()).toBe(false)
+    expect(wrapper.find('.progress-line').exists()).toBe(false)
   })
 
   it('shows a still dot, without a bar, before any work', () => {
@@ -68,27 +68,27 @@ describe('DocumentTab', () => {
     const dot = wrapper.find('.progress-dot')
     expect(dot.classes()).toContain('idle')
     expect(dot.attributes('aria-label')).toBe('Aucune requête')
-    expect(wrapper.find('.tab-progress').exists()).toBe(false)
+    expect(wrapper.find('.progress-line').exists()).toBe(false)
   })
 
   it('fills the bar by the completed share, indeterminate when unknown', () => {
     wrapper = mountTab('loading', 0.5)
     expect(wrapper.find('.progress-dot').classes()).toContain('loading')
-    const bar = wrapper.find('.tab-progress-bar')
+    const bar = wrapper.find('.progress-line-bar')
     expect(bar.classes()).toContain('primary')
     expect(bar.attributes('style')).toContain('scaleX(0.5)')
     wrapper.unmount()
 
     wrapper = mountTab('executing', null)
-    expect(wrapper.find('.tab-progress-bar').classes()).toContain('indeterminate')
+    expect(wrapper.find('.progress-line-bar').classes()).toContain('indeterminate')
   })
 
   it('colors the bar once the work has ended', () => {
     wrapper = mountTab('done', 1)
-    expect(wrapper.find('.tab-progress-bar').classes()).toContain('success')
+    expect(wrapper.find('.progress-line-bar').classes()).toContain('success')
     wrapper.unmount()
 
     wrapper = mountTab('error', 1)
-    expect(wrapper.find('.tab-progress-bar').classes()).toContain('error')
+    expect(wrapper.find('.progress-line-bar').classes()).toContain('error')
   })
 })
