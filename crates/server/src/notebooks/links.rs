@@ -30,6 +30,7 @@ use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
 use crate::documents::DocumentsError;
 use crate::error_detail::ErrorDetail;
+use crate::notebooks::files::FLAVOR;
 
 /// Schema of the results in the file of a notebook.
 const RESULTS: &str = "results";
@@ -74,7 +75,7 @@ impl LinkedCell {
 
     /// Does it write out of the notebook?
     fn writes(&self) -> bool {
-        let dialect = self.dialect.unwrap_or(Dialect::Duckdb);
+        let dialect = self.dialect.unwrap_or(FLAVOR.dialect());
         split(&self.text, dialect.lexical_rules())
             .iter()
             .any(|statement| match classify(&statement.sql, dialect) {
@@ -93,8 +94,8 @@ impl LinkedCell {
 /// file of a notebook.
 fn tables_of(text: &str) -> Relations {
     let mut found = Relations::default();
-    for statement in split(text, Dialect::Duckdb.lexical_rules()) {
-        let tables = relations(&statement.sql, Dialect::Duckdb);
+    for statement in split(text, FLAVOR.dialect().lexical_rules()) {
+        let tables = relations(&statement.sql, FLAVOR.dialect());
         found.read.extend(tables.read);
         found.written.extend(tables.written);
     }

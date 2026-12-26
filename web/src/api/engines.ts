@@ -6,6 +6,7 @@
 import { request } from './http'
 import type { Engine } from './generated/Engine'
 import type { EngineInfo } from './generated/EngineInfo'
+import type { Flavor } from './generated/Flavor'
 import type { ServerRules } from './generated/ServerRules'
 
 /**
@@ -29,12 +30,12 @@ export async function fetchEngines(): Promise<EngineInfo[]> {
 }
 
 /**
- * Tells whether an engine is in this build of Prisme.
- *
- * @param engine Engine.
+ * Flavor of the engine that holds the results of the notebooks, `null` when
+ * this build of Prisme goes without it, and so without notebooks.
  */
-export async function isEngineBuilt(engine: Engine): Promise<boolean> {
-  return (await fetchEngines()).some((info) => info.engine === engine && info.built)
+export async function notebooksFlavor(): Promise<Flavor | null> {
+  const engines = await fetchEngines()
+  return engines.find((info) => info.notebooks && info.built)?.flavors[0] ?? null
 }
 
 /**

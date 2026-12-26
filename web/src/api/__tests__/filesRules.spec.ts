@@ -20,10 +20,17 @@ const SQLITE_RULES: FilesRules = {
 describe('filesRules', () => {
   it('finds the rules of an engine among those read', () => {
     const engines = [
-      { engine: 'mysql' as const, built: true, flavors: [], capabilities: MYSQL_CAPABILITIES },
+      {
+        engine: 'mysql' as const,
+        built: true,
+        notebooks: false,
+        flavors: [],
+        capabilities: MYSQL_CAPABILITIES,
+      },
       {
         engine: 'sqlite' as const,
         built: true,
+        notebooks: false,
         flavors: [],
         capabilities: { ...MYSQL_CAPABILITIES, files: SQLITE_RULES },
       },

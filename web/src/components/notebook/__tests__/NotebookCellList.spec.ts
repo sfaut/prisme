@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import { useConnectionsStore } from '@/stores/connections'
+import { useNotebooksStore } from '@/stores/notebooks'
 
 import type { NotebookLinks } from '../cellLinks'
 import NotebookCellList from '../NotebookCellList.vue'
@@ -46,6 +47,7 @@ describe('NotebookCellList', () => {
       { id: 7, name: 'Origen', probe: { flavor: 'mariadb', version: '11.8.5-MariaDB' } },
       { id: 8, name: 'Jamais ouverte', probe: null },
     ] as ConnectionSummary[]
+    useNotebooksStore().flavor = 'duckdb'
     const run = { row_count: 20000, columns: [{}], report: null, outcome: 'success' }
     const states: Record<number, string> = { 1: 'success', 2: 'outdated', 3: 'never' }
     const wrapper = mount(NotebookCellList, {

@@ -6,9 +6,11 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
+import { notebooksFlavor } from '@/api/engines'
 import { errorMessage } from '@/api/errorMessage'
+import type { Flavor } from '@/api/generated/Flavor'
 import type { Notebook } from '@/api/generated/Notebook'
 import type { NotebookDisplay } from '@/api/generated/NotebookDisplay'
 import { after } from '@/api/messages'
@@ -34,6 +36,19 @@ export const useNotebooksStore = defineStore('notebooks', () => {
    * Open notebooks, in the order of the tabs.
    */
   const notebooks = computed(() => documents.documents.filter((entry) => entry.kind === 'notebook'))
+
+  /**
+   * Flavor of the engine that holds their results, in whose SQL a cell reads
+   * the others; `null` until read, and in a build without it.
+   */
+  const flavor = ref<Flavor | null>(null)
+
+  /**
+   * Reads that flavor, once for the page.
+   */
+  async function loadFlavor(): Promise<void> {
+    flavor.value = await notebooksFlavor()
+  }
 
   /**
    * Interface notebook built from the server's.
@@ -127,5 +142,15 @@ export const useNotebooksStore = defineStore('notebooks', () => {
     await saves.flush(id)
   }
 
-  return { notebooks, received, create, rename, displayOf, changeDisplay, flush }
+  return {
+    flavor,
+    loadFlavor,
+    notebooks,
+    received,
+    create,
+    rename,
+    displayOf,
+    changeDisplay,
+    flush,
+  }
 })

@@ -223,8 +223,11 @@ struct AppVersion {
 struct EngineInfo {
     /// Engine.
     engine: Engine,
-    /// Is it in this build? The notebooks need DuckDB.
+    /// Is it in this build?
     built: bool,
+    /// Does it hold the results of the notebooks? Without it in the build,
+    /// Prisme has no notebook.
+    notebooks: bool,
     /// Flavors it serves, in the order of `Flavor::ALL`.
     flavors: Vec<Flavor>,
     /// What it can do.
@@ -320,6 +323,7 @@ async fn engines() -> Json<Vec<EngineInfo>> {
             .map(|engine| EngineInfo {
                 engine,
                 built: engine.is_built(),
+                notebooks: engine == notebooks::files::FLAVOR.engine(),
                 flavors: Flavor::ALL
                     .into_iter()
                     .filter(|flavor| flavor.engine() == engine)
@@ -1070,6 +1074,14 @@ mod tests {
         assert_eq!(body[2]["engine"], "clickhouse");
         assert_eq!(body[2]["flavors"], serde_json::json!(["clickhouse"]));
         assert_eq!(body[3]["engine"], "sqlite");
+        let notebooks: Vec<_> = body
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|engine| engine["notebooks"] == true)
+            .map(|engine| &engine["flavors"])
+            .collect();
+        assert_eq!(notebooks, [&serde_json::json!(["duckdb"])]);
         let kinds = body[3]["capabilities"]["write_kinds"].as_array().unwrap();
         assert!(kinds.contains(&serde_json::json!("attach")));
         assert!(!kinds.contains(&serde_json::json!("truncate_table")));

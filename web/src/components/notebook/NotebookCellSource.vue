@@ -1,7 +1,7 @@
 <!--
   Where a SQL cell runs, in its header: the results of the notebook, which it
-  reads by the names of the cells, or a connection, followed by the badge of
-  its engine, in the list too, then the database or the schema of the run once its catalog is
+  reads by the names of the cells, or a connection, each followed by the badge
+  of its engine, in the list too, then the database or the schema of the run once its catalog is
   read. "Par défaut" leaves those of the connection.
 
   Folded, the cell only tells its source: the same name and badge, at the place
@@ -20,6 +20,8 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 
+import { useSourceEngine } from './cellEngine'
+
 defineProps<{
   /**
    * Is the cell folded?
@@ -35,6 +37,7 @@ const source = defineModel<CellSource>({ required: true })
 const { t } = useI18n()
 const connections = useConnectionsStore()
 const catalog = useCatalogStore()
+const engineOf = useSourceEngine()
 
 /**
  * Connection of the cell, absent as long as none is chosen.
@@ -65,16 +68,6 @@ const chosen = computed<NotebookSource | undefined>(() =>
 const chosenLabel = computed(
   () => choices.value.find((choice) => choice.value === chosen.value)?.label,
 )
-
-/**
- * Engine of a source, as last detected: none for the notebook, nor for a
- * connection never opened.
- *
- * @param value Source.
- */
-function probeOf(value: NotebookSource | undefined) {
-  return connections.connections.find((candidate) => candidate.id === value)?.probe
-}
 
 /**
  * Database and schema of the run, none for those of the connection.
@@ -146,9 +139,9 @@ function chooseNamespace(path: string | undefined): void {
   >
     <span class="text-trim">{{ chosenLabel ?? $t('notebook.source.choose') }}</span>
     <connection-flavor-badge
-      v-if="probeOf(chosen)"
-      :flavor="probeOf(chosen)!.flavor"
-      :version="probeOf(chosen)!.version"
+      v-if="engineOf(chosen)"
+      :flavor="engineOf(chosen)!.flavor"
+      :version="engineOf(chosen)!.version"
     />
   </span>
   <span v-else class="flex min-w-0 items-center gap-2">
@@ -162,9 +155,9 @@ function chooseNamespace(path: string | undefined): void {
     >
       <template #after="{ value }">
         <connection-flavor-badge
-          v-if="probeOf(value)"
-          :flavor="probeOf(value)!.flavor"
-          :version="probeOf(value)!.version"
+          v-if="engineOf(value)"
+          :flavor="engineOf(value)!.flavor"
+          :version="engineOf(value)!.version"
         />
       </template>
     </ui-select>

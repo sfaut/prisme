@@ -54,14 +54,14 @@ const createNotebook = vi.hoisted(() =>
   })),
 )
 
-const isEngineBuilt = vi.hoisted(() =>
-  vi.fn<(typeof import('@/api/engines'))['isEngineBuilt']>(async () => true),
+const notebooksFlavor = vi.hoisted(() =>
+  vi.fn<(typeof import('@/api/engines'))['notebooksFlavor']>(async () => 'duckdb'),
 )
 
 vi.mock('@/api/connections', () => ({ listConnections: async () => [PRODUCTION] }))
 vi.mock('@/api/editors', () => ({ createEditor }))
 vi.mock('@/api/notebooks', () => ({ createNotebook }))
-vi.mock('@/api/engines', () => ({ isEngineBuilt }))
+vi.mock('@/api/engines', () => ({ notebooksFlavor }))
 vi.mock('@/api/navigator', () => ({
   fetchNamespaces: async () => ({
     source: MYSQL_SOURCE,
@@ -145,8 +145,8 @@ describe('"Nouveau ▸ Carnet" of the top bar', () => {
     wrapper.unmount()
   })
 
-  it('is missing from a build without DuckDB', async () => {
-    isEngineBuilt.mockResolvedValueOnce(false)
+  it('is missing from a build without the engine of the notebooks', async () => {
+    notebooksFlavor.mockResolvedValueOnce(null)
     const wrapper = mount(TopBar, { attachTo: document.body })
     await flushPromises()
     press(wrapper.find('[aria-label="Choisir quoi créer"]').element, 'Enter')

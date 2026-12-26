@@ -19,6 +19,7 @@ vi.mock('@/api/engines', () => api)
 const SQLITE: EngineInfo = {
   engine: 'sqlite',
   built: true,
+  notebooks: false,
   flavors: ['sqlite'],
   capabilities: { ...MYSQL_CAPABILITIES, session_settings: ['busy_timeout', 'foreign_keys'] },
 }

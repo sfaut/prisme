@@ -11,7 +11,7 @@ import type { NotebookCell } from '@/api/generated/NotebookCell'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import { useConnectionsStore } from '@/stores/connections'
 import { useNotebookCellsStore } from '@/stores/notebookCells'
-import type { NotebookEntry } from '@/stores/notebooks'
+import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 
 import NotebookInsertLine from '../NotebookInsertLine.vue'
 import NotebookPage from '../NotebookPage.vue'
@@ -222,6 +222,20 @@ describe('NotebookPage', () => {
     expect(header(0).text()).toMatch(/Origen 2\s*mariadb/)
     expect(header(1).text()).toContain('Choisir une source')
     expect(header(1).find('.flavor-badge').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('tells the engine of the notebooks for a cell that reads them, whichever it is', async () => {
+    const own = cell(1, 'sql')
+    own.source = { kind: 'notebook' }
+    const { wrapper } = await mountPage([own])
+    const source = () => wrapper.find('article header [aria-label="Source"]').text()
+    expect(source()).toBe('Ce carnet')
+    for (const flavor of ['duckdb', 'sqlite'] as const) {
+      useNotebooksStore().flavor = flavor
+      await flushPromises()
+      expect(source()).toMatch(new RegExp(`^Ce carnet\\s*${flavor}$`))
+    }
     wrapper.unmount()
   })
 
