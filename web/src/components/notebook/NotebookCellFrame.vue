@@ -237,6 +237,18 @@ function run(): void {
   }
 }
 
+/**
+ * Unfolds a folded cell clicked in its header, but on a control: a button, or
+ * the field of its name.
+ *
+ * @param event Click in the header.
+ */
+function unfold(event: MouseEvent): void {
+  if (folded.value && !(event.target as Element).closest('button, input')) {
+    cells.changeDisplay(props.cell, { folded: false })
+  }
+}
+
 defineExpose({
   /**
    * Gives the focus to the editor of the cell.
@@ -275,7 +287,12 @@ defineExpose({
       </span>
     </div>
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="relative flex h-12 items-center gap-3 px-2">
+      <!-- By the keyboard, the chevron does the same. -->
+      <header
+        class="relative flex h-12 items-center gap-3 px-2"
+        :class="{ 'cursor-pointer': folded }"
+        @click="unfold"
+      >
         <ui-button
           :icon="folded ? ChevronRight : ChevronDown"
           variant="ghost"

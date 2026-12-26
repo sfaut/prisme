@@ -175,6 +175,22 @@ describe('NotebookPage', () => {
     wrapper.unmount()
   })
 
+  it('unfolds a folded cell clicked anywhere in its header, but on a control', async () => {
+    const { wrapper } = await mountPage([cell(1, 'markdown')])
+    const header = wrapper.find('article header')
+    const chevron = () => header.find('button').attributes('aria-expanded')
+    await header.trigger('click')
+    expect(chevron()).toBe('true')
+    await header.find('button').trigger('click')
+    expect(chevron()).toBe('false')
+    await header.find('[aria-label="Renommer la cellule"]').trigger('click')
+    await header.find('input').trigger('click')
+    expect(chevron()).toBe('false')
+    await header.trigger('click')
+    expect(chevron()).toBe('true')
+    wrapper.unmount()
+  })
+
   it('tells the connection of a SQL cell and its engine, unfolded or folded', async () => {
     useConnectionsStore().connections = [
       {
