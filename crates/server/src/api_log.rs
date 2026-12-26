@@ -82,6 +82,12 @@ pub(crate) fn editor_span(id: i64) -> Span {
     tracing::debug_span!("editor", id)
 }
 
+/// Span of the query session of the notebook `id` on the connection
+/// `connection_id`.
+pub(crate) fn notebook_span(id: i64, connection_id: i64) -> Span {
+    tracing::debug_span!("notebook", id, connection_id)
+}
+
 /// Span of a query session opened on connection `id`, outside an editor.
 pub(crate) fn connection_span(id: i64) -> Span {
     tracing::debug_span!("connection", id)
@@ -151,7 +157,7 @@ impl fmt::Display for Sent<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.0 {
             ServerMessage::Ready { server, .. } => write!(f, "ready, server {}", server.version),
-            ServerMessage::Batch { queries } => {
+            ServerMessage::Batch { queries, .. } => {
                 write!(f, "batch, {}", Count(queries.len(), "query", "queries"))
             }
             ServerMessage::NextResult {
@@ -228,7 +234,9 @@ impl fmt::Display for Sent<'_> {
                     Count(databases.len(), "database", "databases")
                 )
             }
-            ServerMessage::Resume { running, queries } => {
+            ServerMessage::Resume {
+                running, queries, ..
+            } => {
                 write!(f, "resume, {}", Count(queries.len(), "query", "queries"))?;
                 if *running {
                     f.write_str(", running")?;
@@ -404,6 +412,7 @@ mod tests {
         );
         assert_eq!(
             server(ServerMessage::Resume {
+                cell: None,
                 running: true,
                 queries: Vec::new(),
             }),

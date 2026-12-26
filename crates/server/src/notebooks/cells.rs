@@ -149,7 +149,7 @@ pub(crate) struct CellText {
 }
 
 /// Is `id` an open notebook of the user?
-fn is_open(db: &Connection, user_id: i64, id: i64) -> Result<bool, DocumentsError> {
+pub(crate) fn is_open(db: &Connection, user_id: i64, id: i64) -> Result<bool, DocumentsError> {
     Ok(db.query_row(
         "SELECT EXISTS (SELECT 1 FROM notebooks JOIN documents USING (id)
                         WHERE id = ?1 AND user_id = ?2 AND closed_at = '')",
@@ -159,7 +159,12 @@ fn is_open(db: &Connection, user_id: i64, id: i64) -> Result<bool, DocumentsErro
 }
 
 /// Is `cell_id` a cell of the open notebook `id` of the user?
-fn is_cell(db: &Connection, user_id: i64, id: i64, cell_id: i64) -> Result<bool, DocumentsError> {
+pub(crate) fn is_cell(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+    cell_id: i64,
+) -> Result<bool, DocumentsError> {
     let held: bool = db.query_row(
         "SELECT EXISTS (SELECT 1 FROM notebook_cells WHERE id = ?1 AND notebook_id = ?2)",
         params![cell_id, id],
@@ -175,6 +180,32 @@ fn touch(db: &Connection, id: i64) -> Result<(), DocumentsError> {
         params![id],
     )?;
     Ok(())
+}
+
+/// Database and schema chosen by the SQL cell `cell_id` of the user, empty
+/// for those of its connection.
+pub(crate) fn namespace_of(
+    db: &Connection,
+    user_id: i64,
+    cell_id: i64,
+) -> Result<Namespace, DocumentsError> {
+    let kept = db
+        .query_row(
+            "SELECT sql_cells.database_name, sql_cells.schema_name
+             FROM notebook_sql_cells AS sql_cells
+             JOIN notebook_cells AS cells USING (id)
+             JOIN documents ON documents.id = cells.notebook_id
+             WHERE cells.id = ?1 AND user_id = ?2",
+            params![cell_id, user_id],
+            |row| {
+                Ok(DefaultNamespace {
+                    database_name: row.get(0)?,
+                    schema_name: row.get(1)?,
+                })
+            },
+        )
+        .optional()?;
+    Ok(kept.unwrap_or_default().into_namespace())
 }
 
 /// Cells of the notebook `id`, in order.

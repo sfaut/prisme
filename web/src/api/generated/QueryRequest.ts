@@ -36,4 +36,11 @@ export type QueryRequest = {
    * stays, and only a complete result replaces its saved one.
    */
   tab?: number;
+  /**
+   * Cell of a notebook to run, whose text is `sql`: all its queries, one
+   * after the other on the session's connection, on the database and the
+   * schema of the cell, without a limit added (`cursor`, `selection` and
+   * `row_limit` are ignored).
+   */
+  cell?: number;
 };

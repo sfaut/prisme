@@ -5,7 +5,7 @@ use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use prisme_connectors::api::Namespace;
 
-use super::destination::{Destination, ResultRun, Rows};
+use super::destination::{CellText, Destination, ResultRun, Rows};
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::editors::{self, NewTab, SavedResult};
@@ -33,6 +33,7 @@ impl Destination for EditorTabs {
     /// The editor's unpinned tabs disappear, and each query gets a new tab.
     fn start_batch(
         &self,
+        _cell: Option<CellText<'_>>,
         queries: Vec<(u32, String)>,
     ) -> BoxFuture<'_, Result<Vec<NewTab>, ApiError>> {
         let editor_id = self.editor_id;

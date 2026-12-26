@@ -26,7 +26,7 @@ use prisme_splitter::{Statement, pieces_in, statement_at, statements_in};
 use tokio::sync::Semaphore;
 use tracing::Instrument;
 
-use super::limits::{RunLimits, limit_error, qualified_refusal, report, write_refusal};
+use super::limits::{NO_LIMIT, RunLimits, limit_error, qualified_refusal, report, write_refusal};
 use super::outbox::SessionStopped;
 use super::protocol::{SelectionRange, ServerMessage};
 use super::session::{Language, Session, Summary};
@@ -97,8 +97,18 @@ fn prepared(
     if let Some(refusal) = qualified_refusal(&unqualified, &limits.writes) {
         return Err(refusal);
     }
-    let limited = apply_default_limit(sql, language.dialect, limits.max_rows as u64)
-        .map_err(|error| limit_error(&error))?;
+    let limited = if limits.max_rows == NO_LIMIT {
+        LimitedQuery {
+            sql: sql.to_string(),
+            outcome: match written_limit(sql, language.dialect) {
+                Some(_) => LimitOutcome::UserLimit,
+                None => LimitOutcome::NotApplicable,
+            },
+        }
+    } else {
+        apply_default_limit(sql, language.dialect, limits.max_rows as u64)
+            .map_err(|error| limit_error(&error))?
+    };
     Ok((kind, limited))
 }
 

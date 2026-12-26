@@ -235,6 +235,7 @@ impl Relay {
         }
         let resume = ServerMessage::Resume {
             running: replay.running,
+            cell: snapshot.cell,
             queries: snapshot.queries,
         };
         send(sink, &resume).await?;

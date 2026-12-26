@@ -1,4 +1,5 @@
-//! Registry of the open query sessions, one per editor.
+//! Registry of the open query sessions: one per editor, and in a notebook one
+//! per connection its cells use.
 //!
 //! An editor's session outlives its WebSocket (`session_relay.rs`): the
 //! registry finds it again when the page comes back, to reattach the new
@@ -28,13 +29,37 @@ use crate::session_relay::SessionHandle;
 /// Open editor sessions.
 #[derive(Default)]
 pub(crate) struct Sessions {
-    /// Open session of each editor, by editor id.
-    entries: Mutex<HashMap<i64, Entry>>,
+    /// Open session of each place of a document.
+    entries: Mutex<HashMap<Place, Entry>>,
     /// Number of the next session opened.
     next_id: AtomicU64,
 }
 
-/// Open session of an editor.
+/// Place of a session: an editor has one, whatever its connection, a
+/// notebook one per connection its cells use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Place {
+    /// That of the editor of this id.
+    Editor(i64),
+    /// That of the cells of the notebook on the connection.
+    Notebook {
+        /// Id of the notebook.
+        id: i64,
+        /// Connection of the cells.
+        connection_id: i64,
+    },
+}
+
+impl Place {
+    /// Id of its document.
+    fn document_id(self) -> i64 {
+        match self {
+            Self::Editor(id) | Self::Notebook { id, .. } => id,
+        }
+    }
+}
+
+/// Open session of a document.
 struct Entry {
     /// Number of the session, so that an ended session does not remove from
     /// the registry the one that replaced it.
@@ -55,13 +80,13 @@ pub(crate) fn source_key(connection_id: i64) -> String {
 }
 
 impl Sessions {
-    /// Reattaches `socket` to the session of editor `editor_id` if it is open
+    /// Reattaches `socket` to the session of `place` if it is open
     /// on connection `connection_id`, otherwise opens one of resources
     /// `shared` with `open`, which receives the WebSocket and the function to
     /// call at the end of the session.
     pub(crate) fn attach(
         self: &Arc<Self>,
-        editor_id: i64,
+        place: Place,
         connection_id: i64,
         shared: Arc<Shared>,
         socket: WebSocket,
@@ -69,11 +94,11 @@ impl Sessions {
     ) {
         let mut entries = self.lock();
         let mut socket = socket;
-        if let Some(entry) = entries.remove(&editor_id) {
+        if let Some(entry) = entries.remove(&place) {
             if entry.connection_id == connection_id {
                 match entry.handle.attach(socket) {
                     Ok(()) => {
-                        entries.insert(editor_id, entry);
+                        entries.insert(place, entry);
                         return;
                     }
                     // Session ended in the meantime: another one opens.
@@ -85,10 +110,10 @@ impl Sessions {
         }
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let registry = Arc::downgrade(self);
-        let on_end = Box::new(move || forget(&registry, editor_id, id));
+        let on_end = Box::new(move || forget(&registry, place, id));
         let handle = open(socket, on_end);
         entries.insert(
-            editor_id,
+            place,
             Entry {
                 id,
                 connection_id,
@@ -111,7 +136,7 @@ impl Sessions {
     ) -> (Target, OpenOptions) {
         let shared = editor_id.and_then(|editor_id| {
             self.lock()
-                .get(&editor_id)
+                .get(&Place::Editor(editor_id))
                 .filter(|entry| entry.connection_id == connection_id)
                 .map(|entry| Arc::clone(&entry.shared))
         });
@@ -125,17 +150,20 @@ impl Sessions {
         }
     }
 
-    /// Stops the session of editor `editor_id`, if it has one.
-    pub(crate) fn stop_editor(&self, editor_id: i64) {
-        if let Some(entry) = self.lock().remove(&editor_id) {
-            entry.handle.stop();
-        }
+    /// Stops the sessions of the document `id`, if it has some.
+    pub(crate) fn stop_document(&self, id: i64) {
+        self.stop(|place, _| place.document_id() == id);
     }
 
     /// Stops the sessions open on connection `connection_id`.
     pub(crate) fn stop_connection(&self, connection_id: i64) {
-        self.lock().retain(|_, entry| {
-            let kept = entry.connection_id != connection_id;
+        self.stop(|_, entry| entry.connection_id == connection_id);
+    }
+
+    /// Stops the sessions that `ends` designates.
+    fn stop(&self, ends: impl Fn(Place, &Entry) -> bool) {
+        self.lock().retain(|place, entry| {
+            let kept = !ends(*place, entry);
             if !kept {
                 entry.handle.stop();
             }
@@ -145,21 +173,21 @@ impl Sessions {
 
     /// Locks the registry; a poisoned lock is taken over as is (the registry
     /// stays consistent: each change fits in a single operation).
-    fn lock(&self) -> MutexGuard<'_, HashMap<i64, Entry>> {
+    fn lock(&self) -> MutexGuard<'_, HashMap<Place, Entry>> {
         self.entries
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
-/// Removes from the registry the session `id` of editor `editor_id`, which is
+/// Removes from the registry the session `id` of `place`, which is
 /// stopping, unless it was already replaced.
-fn forget(registry: &Weak<Sessions>, editor_id: i64, id: u64) {
+fn forget(registry: &Weak<Sessions>, place: Place, id: u64) {
     let Some(registry) = registry.upgrade() else {
         return;
     };
     let mut entries = registry.lock();
-    if entries.get(&editor_id).is_some_and(|entry| entry.id == id) {
-        entries.remove(&editor_id);
+    if entries.get(&place).is_some_and(|entry| entry.id == id) {
+        entries.remove(&place);
     }
 }
