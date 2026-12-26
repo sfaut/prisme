@@ -3,7 +3,8 @@
   (`docs/roadmaps/NOTEBOOK.md`, decision 30): a round button at rest;
   hovering or focusing it offers SQL, Markdown and HTML, and one click
   inserts the cell there. A notebook without a cell shows the three choices
-  at once. The line also shows where a cell being moved would go.
+  at once. The line also shows where a cell being moved would go. Between two
+  folded cells, which touch, it takes no room: it shows on their border.
 -->
 <script setup lang="ts">
 import { Plus } from '@lucide/vue'
@@ -15,6 +16,10 @@ defineProps<{
    * Is it the only line, in a notebook without a cell?
    */
   alone: boolean
+  /**
+   * Is it between two folded cells, that touch?
+   */
+  joined: boolean
   /**
    * Would the cell being moved go there?
    */
@@ -40,11 +45,14 @@ const KINDS: { kind: CellKind; name: string }[] = [
 
 <template>
   <div
-    class="insert-line relative flex h-10 items-center justify-center"
+    class="insert-line relative flex items-center justify-center"
+    :class="joined ? 'z-1 h-0' : 'h-10'"
+    :data-joined="joined || undefined"
     :data-alone="alone || undefined"
     :data-target="target || undefined"
   >
     <span
+      v-if="!joined"
       class="rest relative flex size-6 items-center justify-center rounded-full border border-line bg-surface text-fg-secondary"
       aria-hidden="true"
     >
@@ -78,6 +86,38 @@ const KINDS: { kind: CellKind; name: string }[] = [
 
 .insert-line:is(:hover, :focus-within, [data-target])::before {
   border-block-start: var(--marker-width) solid var(--color-primary);
+}
+
+/* Between two cells that touch: the pointer stays a moment on their border to
+   show the line, which crossing the rows does not, and the hidden choices let
+   it through to the cells. */
+.insert-line[data-joined] {
+  &::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    block-size: --spacing(2);
+  }
+
+  &:hover:not(:focus-within, [data-target])::before,
+  &:hover:not(:focus-within) .kinds {
+    animation: settle 0.25s step-end;
+  }
+
+  & .kinds {
+    position: absolute;
+    z-index: 1;
+  }
+
+  &:not(:hover, :focus-within) .kinds {
+    pointer-events: none;
+  }
+}
+
+@keyframes settle {
+  from {
+    visibility: hidden;
+  }
 }
 
 /* At rest the choices are not seen, and still reached by the Tab key. */

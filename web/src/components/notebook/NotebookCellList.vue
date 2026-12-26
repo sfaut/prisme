@@ -7,16 +7,15 @@
   one is lit.
 -->
 <script setup lang="ts">
-import { CodeXml, Database, Pilcrow } from '@lucide/vue'
-import { type Component, shallowReactive } from 'vue'
+import { shallowReactive } from 'vue'
 
-import type { CellKind } from '@/api/generated/CellKind'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import { formatRowCount } from '@/api/querySession/labels'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
 
 import { useCellDrag } from './cellDrag'
 import type { NotebookLinks } from './cellLinks'
+import { KIND_ICONS } from './cellKind'
 import { STATE_TONES } from './cellState'
 import NotebookLinkArcs from './NotebookLinkArcs.vue'
 import type { NotebookRuns } from './notebookRuns'
@@ -64,15 +63,6 @@ const { dropAt, ...drag } = useCellDrag(
   (cell) => rows.get(cell.id),
   (from, to) => emit('move', from, to),
 )
-
-/**
- * Icon of each kind of cell.
- */
-const ICONS: Record<CellKind, Component> = {
-  sql: Database,
-  markdown: Pilcrow,
-  html: CodeXml,
-}
 </script>
 
 <template>
@@ -114,7 +104,7 @@ const ICONS: Record<CellKind, Component> = {
           @click="emit('go', cell.id)"
         >
           <component
-            :is="ICONS[cell.kind]"
+            :is="KIND_ICONS[cell.kind]"
             class="size-5 shrink-0 text-fg-secondary"
             aria-hidden="true"
           />

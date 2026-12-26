@@ -43,7 +43,7 @@ import { notify } from '@/components/ui/toasts'
 import { i18n } from '@/i18n'
 import { type CatalogSchema, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
-import { cellDisplay } from '@/stores/notebookCells'
+import { showsResult } from '@/stores/notebookCells'
 
 import { pageCount, representative, runTab } from './runTab'
 
@@ -201,7 +201,7 @@ export function useNotebookRuns(
    * @param cell Cell.
    */
   function folded(cell: NotebookCell): boolean {
-    return cellDisplay(cell).view === 'code'
+    return !showsResult(cell)
   }
 
   /**

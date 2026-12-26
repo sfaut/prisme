@@ -384,6 +384,8 @@ Each cell has:
 - three buttons that choose what it shows: a text cell its code, its code beside its preview, or its rendering alone; a SQL cell its SQL, its SQL and its result, or its result alone;
 - a button that deletes it, after a confirmation.
 
+The chevron before its name folds a cell into one line: its name, its state, its number of rows and **Exécuter**, which still runs it. Folded cells that follow one another share one frame; point at the border between two of them to insert a cell. **Tout replier** (Collapse all) and **Tout déplier** (Expand all), at the top of the notebook, act on every cell.
+
 **Exécuter**, or **Ctrl+Enter**, shows the rendering of a text cell alone. HTML written in a Markdown cell is shown as text. An HTML cell keeps its styles to itself, and its scripts never run.
 
 A SQL cell runs on its own connection, chosen in its header, with its database or schema; a new one takes those of the SQL cell above it. It has one result: a second query that returns rows is underlined, and needs a cell of its own. Its height follows its text, up to 10 lines; the line under it sets another one, and a double click on that line goes back to the automatic height.

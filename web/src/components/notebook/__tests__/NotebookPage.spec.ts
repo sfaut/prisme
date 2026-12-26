@@ -142,6 +142,34 @@ describe('NotebookPage', () => {
     wrapper.unmount()
   })
 
+  it('folds a cell into its header, and joins the folded cells that follow one another', async () => {
+    const { wrapper } = await mountPage([cell(1, 'markdown'), cell(2, 'sql'), cell(3, 'sql')])
+    const page = wrapper.findComponent(NotebookPage)
+    const joined = () =>
+      wrapper.findAllComponents(NotebookInsertLine).map((line) => line.props('joined'))
+    await wrapper.findAll('[aria-label="Replier la cellule"]')[1]!.trigger('click')
+    const second = () => wrapper.findAll('article')[1]!
+    expect(second().find('.cm-editor').exists()).toBe(false)
+    expect(second().text()).toContain('Exécuter')
+    expect(joined()).toEqual([false, false, false, false])
+
+    const all = (label: string) => page.findAll('button').find((button) => button.text() === label)!
+    await all('Tout replier').trigger('click')
+    expect(wrapper.findAll('.cm-editor')).toHaveLength(0)
+    expect(joined()).toEqual([false, true, true, false])
+
+    // Running a text cell shows its rendering; the others stay folded.
+    const run = wrapper.findAll('article button').find((button) => button.text() === 'Exécuter')
+    await run!.trigger('click')
+    expect(wrapper.find('article .contain-layout').exists()).toBe(true)
+    expect(joined()).toEqual([false, false, true, false])
+
+    await all('Tout replier').trigger('click')
+    await all('Tout déplier').trigger('click')
+    expect(wrapper.findAll('[aria-label="Replier la cellule"]')).toHaveLength(3)
+    wrapper.unmount()
+  })
+
   it('deletes a cell once confirmed', async () => {
     const { wrapper } = await mountPage([cell(1, 'sql')])
     await wrapper.find('[aria-label="Supprimer la cellule"]').trigger('click')

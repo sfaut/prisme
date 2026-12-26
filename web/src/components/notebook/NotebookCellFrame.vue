@@ -3,25 +3,37 @@
   which it is moved (dragged, or with the up and down arrows); its header:
   name changed in place, source of a SQL cell, displays, deletion, run; then
   its content. The active cell has a coloured frame. A SQL cell writes its
-  state in its header, whose color its spine takes, and a bar under its header
-  follows its run.
+  state in its header, whose color its spine takes, and a bar at the bottom of
+  its header follows its run.
+
+  Folded, the cell is its header, of the same height: what stays in it (grip,
+  chevron, name, state, run) keeps its place, the kind of the cell and its
+  number of rows come in, the rest goes. Folded cells that follow one another
+  touch (`joinedAbove`, `joinedBelow`): one frame, a line between two cells.
 -->
 <script setup lang="ts">
-import { GripVertical, Play, Square, Trash } from '@lucide/vue'
+import { ChevronDown, ChevronRight, GripVertical, Play, Square, Trash } from '@lucide/vue'
 import { computed, provide, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NotebookCell } from '@/api/generated/NotebookCell'
+import { formatRowCount } from '@/api/querySession/labels'
 import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import { DOCUMENT_EXPLORER, injectDocumentExplorer } from '@/components/explorer/documentExplorer'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiProgressLine from '@/components/ui/UiProgressLine.vue'
 import { useConnectionsStore } from '@/stores/connections'
-import { cellDisplay, defaultCellName, useNotebookCellsStore } from '@/stores/notebookCells'
+import {
+  cellDisplay,
+  defaultCellName,
+  showsResult,
+  useNotebookCellsStore,
+} from '@/stores/notebookCells'
 
 import { cellNameRefusal } from './cellName'
 import { type NotebookLinks, outdatedReason } from './cellLinks'
 import { cellServer } from './cellServer'
+import { KIND_ICONS } from './cellKind'
 import { STATE_TONES } from './cellState'
 import NotebookCellResult from './NotebookCellResult.vue'
 import NotebookCellSource from './NotebookCellSource.vue'
@@ -56,6 +68,19 @@ const props = defineProps<{
    * Is its grid the last one used, which the data explorer follows?
    */
   followed: boolean
+  /**
+   * Is it folded, right under a folded cell?
+   */
+  joinedAbove: boolean
+  /**
+   * Is it folded, right above a folded cell?
+   */
+  joinedBelow: boolean
+  /**
+   * Is the cell that touches it, below, the active one? The line between them
+   * is part of its frame.
+   */
+  activeBelow: boolean
 }>()
 
 const emit = defineEmits<{
@@ -128,7 +153,7 @@ const progress = computed(() => props.runs.progressOf(props.cell.id))
 /**
  * Result shown, whose buttons are in the header.
  */
-const shown = computed(() => (view.value === 'code' ? null : props.runs.shown(props.cell.id)))
+const shown = computed(() => (showsResult(props.cell) ? props.runs.shown(props.cell.id) : null))
 
 /**
  * Server of the cell: that of its session, else as last seen.
@@ -152,6 +177,22 @@ const view = computed({
 })
 
 /**
+ * Is the cell folded?
+ */
+const folded = computed(() => cellDisplay(props.cell).folded)
+
+/**
+ * Number of rows of the result, told by a folded cell; `''` without a result,
+ * and during a run.
+ */
+const rowCount = computed(() => {
+  const run = props.runs.of(props.cell.id).run
+  return run === null || run.columns.length === 0 || props.runs.busy(props.cell.id)
+    ? ''
+    : formatRowCount(run.row_count, null)
+})
+
+/**
  * Why a name is refused, `null` for a name accepted.
  *
  * @param name Name being typed.
@@ -165,13 +206,14 @@ function refusal(name: string): string | null {
 }
 
 /**
- * Runs the cell: a text cell shows its rendering alone.
+ * Runs the cell: a text cell shows its rendering alone, unfolded, as it has no
+ * other result; a folded SQL cell stays so.
  */
 function run(): void {
   if (props.cell.kind === 'sql') {
     void props.runs.run(props.cell)
   } else {
-    view.value = 'result'
+    cells.changeDisplay(props.cell, { view: 'result', folded: false })
   }
 }
 
@@ -186,12 +228,19 @@ defineExpose({
 <template>
   <article
     class="flex rounded-control border bg-surface"
-    :class="active ? 'border-primary' : 'border-line'"
+    :class="[
+      active ? 'border-primary' : 'border-line',
+      { 'rounded-t-none border-t-0': joinedAbove, 'rounded-b-none': joinedBelow },
+      activeBelow && 'border-b-primary',
+    ]"
     :aria-label="cell.name"
   >
     <div
-      class="flex w-7 shrink-0 cursor-grab justify-center rounded-s-control border-e border-line py-3 hover:text-fg-strong active:cursor-grabbing"
-      :class="(cell.kind === 'sql' && STATE_TONES[state].spine) || 'text-fg-faint'"
+      class="flex w-7 shrink-0 cursor-grab items-start justify-center rounded-s-control border-e border-line hover:text-fg-strong active:cursor-grabbing"
+      :class="[
+        (cell.kind === 'sql' && STATE_TONES[state].spine) || 'text-fg-faint',
+        { 'rounded-ss-none': joinedAbove, 'rounded-es-none': joinedBelow },
+      ]"
       role="button"
       tabindex="0"
       draggable="true"
@@ -200,10 +249,21 @@ defineExpose({
       @keydown.up.prevent="emit('step', -1)"
       @keydown.down.prevent="emit('step', 1)"
     >
-      <GripVertical class="sticky top-3 size-5" aria-hidden="true" />
+      <!-- As high as the header: the grip stands in the middle of it, folded or not. -->
+      <span class="sticky top-0 flex h-12 items-center">
+        <GripVertical class="size-5" aria-hidden="true" />
+      </span>
     </div>
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="flex items-center gap-3 py-2 ps-3 pe-2">
+      <header class="relative flex h-12 items-center gap-3 px-2">
+        <ui-button
+          :icon="folded ? ChevronRight : ChevronDown"
+          variant="ghost"
+          small
+          :aria-label="folded ? $t('notebook.cell.unfold') : $t('notebook.cell.fold')"
+          :aria-expanded="!folded"
+          @click="cells.changeDisplay(cell, { folded: !folded })"
+        />
         <notebook-title
           cell
           :name="cell.name"
@@ -211,8 +271,14 @@ defineExpose({
           :refusal="refusal"
           @rename="(name) => emit('rename', name)"
         />
+        <component
+          :is="KIND_ICONS[cell.kind]"
+          v-if="folded"
+          class="size-5 shrink-0 text-fg-faint"
+          aria-hidden="true"
+        />
         <notebook-cell-source
-          v-if="cell.source"
+          v-else-if="cell.source"
           :model-value="cell.source"
           @update:model-value="(source) => cells.setSource(notebookId, cell, source)"
         />
@@ -228,8 +294,9 @@ defineExpose({
           {{ stateLabel }}
         </span>
         <div class="flex min-w-0 flex-1 items-center justify-end gap-3">
-          <notebook-view-switch v-model="view" :sql="cell.kind === 'sql'" />
-          <div class="flex items-center">
+          <span v-if="folded && rowCount" class="text-sm text-fg-secondary">{{ rowCount }}</span>
+          <notebook-view-switch v-if="!folded" v-model="view" :sql="cell.kind === 'sql'" />
+          <div v-if="!folded" class="flex items-center">
             <result-tab-actions
               v-if="shown"
               :tab="shown"
@@ -262,33 +329,35 @@ defineExpose({
             @click="run"
           />
         </div>
-      </header>
-      <notebook-text-body v-if="cell.kind !== 'sql'" ref="content" :cell="cell" @run="run" />
-      <div v-else class="relative flex flex-col border-t border-line">
         <ui-progress-line
           v-if="progress"
-          class="absolute inset-x-0 top-0 z-1"
+          class="absolute start-0 end-(--radius-control) bottom-0"
           :fraction="progress.fraction"
           :label="$t('notebook.cell.progress', { name: cell.name })"
         />
-        <notebook-sql-area
-          v-if="view !== 'result'"
-          ref="content"
-          :cell="cell"
-          :server="server"
-          :results="cell.source?.kind === 'notebook' ? runs.catalog.value : null"
-          :failed="runs.of(cell.id).failed"
-          @run="run"
-        />
-        <notebook-cell-result
-          ref="result"
-          :cell="cell"
-          :runs="runs"
-          :links="links"
-          :followed="followed"
-          :server="server"
-        />
-      </div>
+      </header>
+      <template v-if="!folded">
+        <notebook-text-body v-if="cell.kind !== 'sql'" ref="content" :cell="cell" @run="run" />
+        <div v-else class="flex flex-col border-t border-line">
+          <notebook-sql-area
+            v-if="view !== 'result'"
+            ref="content"
+            :cell="cell"
+            :server="server"
+            :results="cell.source?.kind === 'notebook' ? runs.catalog.value : null"
+            :failed="runs.of(cell.id).failed"
+            @run="run"
+          />
+          <notebook-cell-result
+            ref="result"
+            :cell="cell"
+            :runs="runs"
+            :links="links"
+            :followed="followed"
+            :server="server"
+          />
+        </div>
+      </template>
     </div>
   </article>
 </template>
