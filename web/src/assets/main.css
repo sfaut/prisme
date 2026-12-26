@@ -234,9 +234,9 @@
   --pivot-zones-width: --spacing(68);
   --pivot-zones-min-width: --spacing(52);
 
-  /* Thickness of the progress bar drawn on each result tab: a stroke,
+  /* Thickness of a progress bar (tab, cell of a notebook): a stroke,
      thinner than any step of the scale. */
-  --tab-progress-height: 2px;
+  --progress-line-height: 2px;
 
   /* Resize bar of a column of the grid: the width grabbed by the pointer.
      Grip at the center of the line of a splitter: length, thickness and
