@@ -2676,3 +2676,21 @@ The second case is slower by 0.15 s for a million rows. The first one is that of
 most tables.
 
 **Memory**: the texts cut from a message keep it in memory (28.2).
+
+### 28.2 Memory of a result
+
+Heap of the page after a collection, and private memory of its process, for
+1 million rows each, received one after the other in the same page:
+
+| Columns | Text received | Heap | Process | Estimate |
+|---|---|---|---|---|
+| an integer | 12.0 MB | 58.3 MB | 74.0 MB | 76.0 MB |
+| a text of 20 characters | 24.9 MB | 58.4 MB | 90.8 MB | 88.9 MB |
+| an integer, a decimal, a text | 48.0 MB | 109.8 MB | 167.9 MB | 168.0 MB |
+| two long texts | 101.8 MB | 82.2 MB | 191.0 MB | 193.8 MB |
+
+The messages kept are outside the heap, inside the process.
+
+**Decision**: the estimate shown beside the volume received is this volume, plus
+36 bytes a row and 28 bytes a cell (`memoryEstimate`, `selectors.ts`): within 3 % of
+the process on these four cases.

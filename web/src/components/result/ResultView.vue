@@ -10,8 +10,8 @@
   - execution time of the query by the server (until the columns arrive);
   - while the query runs, its stage as its engine names it (MySQL, MariaDB:
     "Copying to tmp table");
-  - transfer and display time of the rows, then the received volume and the
-    throughput;
+  - transfer and display time of the rows, then the received volume, the
+    memory the rows take in the page, estimated, and the throughput;
   - end of the execution, date and time to the second: the instant the
     result reflects.
 
@@ -77,6 +77,7 @@ import type { SourceInfo } from '@/api/generated/SourceInfo'
 import type { GridLayout, QueryTab, UserFilter } from '@/api/querySession/state'
 import {
   executionDuration,
+  memoryEstimate,
   runningStage,
   failed,
   shownResult,
@@ -273,11 +274,18 @@ const shownCount = ref(shown.value?.rowCount ?? 0)
  */
 const shownBytes = ref(props.tab.bytes)
 
+/**
+ * Memory of the rows shown in the status bar, in bytes, estimated; read like
+ * the received volume, which it is deduced from.
+ */
+const shownMemory = ref(memoryEstimate(props.tab))
+
 watch(
   [clock, () => props.tab.done, shown],
   () => {
     shownCount.value = shown.value?.rowCount ?? 0
     shownBytes.value = props.tab.bytes
+    shownMemory.value = memoryEstimate(props.tab)
   },
   { immediate: true },
 )
@@ -434,7 +442,10 @@ defineExpose({ exportGroups })
       <span v-if="stage !== null">{{ stage }}</span>
       <template v-if="transfer !== null">
         <span>{{ $t('result.status.transfer', { duration: formatDuration(transfer) }) }}</span>
-        <span>{{ formatBytes(shownBytes) }}</span>
+        <span>{{ $t('result.status.volume', { size: formatBytes(shownBytes) }) }}</span>
+        <span v-if="shownMemory > 0">
+          {{ $t('result.status.memory', { size: formatBytes(shownMemory) }) }}
+        </span>
       </template>
       <span v-if="rate !== null">{{ $t('result.status.rate', { size: formatBytes(rate) }) }}</span>
       <span v-if="shown?.executedAt">{{ formatInstant(shown.executedAt) }}</span>

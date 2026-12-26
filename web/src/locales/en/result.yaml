@@ -106,4 +106,6 @@ status:
   loading: 'Loading: {rows}'
   execution: 'execution {duration}'
   transfer: 'transfer {duration}'
+  volume: '{size} received'
+  memory: '≈ {size} in memory'
   rate: '{size}/s'

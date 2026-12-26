@@ -118,7 +118,8 @@ describe('ResultView', () => {
       '2 lignes',
       'exécution 2 ms',
       'transfert 3 ms',
-      '120 o',
+      '120 o reçus',
+      '≈ 248 o en mémoire',
       '40,0 ko/s',
       instant,
     ])
