@@ -110,7 +110,7 @@ function pivotEngine(): Plugin {
 
 /**
  * Name of a compiled file in kebab-case, as the other files of `assets/`: the Worker takes its name
- * from its source (`pivotWorker` gives `pivot-worker`), and the engine from its library in Cargo,
+ * from its source (`pivotWorker` gives `pivot-worker`), a component loaded apart too, and the engine from its library in Cargo,
  * whose name holds underscores (`web_engine` gives `web-engine`).
  *
  * @param name Name given by the source, without its extension.
@@ -147,6 +147,9 @@ export default defineConfig({
   build: {
     rolldownOptions: {
       output: {
+        chunkFileNames: ({ name }) => `assets/${kebabCase(name)}-[hash].js`,
+        assetFileNames: ({ names }) =>
+          `assets/${kebabCase(parse(names[0] ?? 'asset').name)}-[hash][extname]`,
         // Libraries set apart, one file per family: each stays under 500 kB,
         // Prisme's code, which changes with each version, stays small, and the
         // browser keeps in cache the libraries that did not change. A group
@@ -156,10 +159,17 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'vue', test: /node_modules[\\/](@vue|vue|pinia)[\\/]/, priority: 40 },
+            // The editor and the languages of every document, then those that only the text cells
+            // of the notebooks use, loaded with the first notebook (`App.vue`).
             {
               name: 'codemirror',
-              test: /node_modules[\\/](@codemirror|@lezer|codemirror)[\\/]/,
+              test: /node_modules[\\/](@codemirror[\\/](?!lang-(markdown|html|css|javascript))|@lezer[\\/](?!markdown|html|css|javascript)|codemirror[\\/])/,
               priority: 30,
+            },
+            {
+              name: 'notebook-text',
+              test: /node_modules[\\/](@codemirror|@lezer|markdown-it|dompurify)[\\/]/,
+              priority: 28,
             },
             { name: 'reka-ui', test: /node_modules[\\/](reka-ui|@floating-ui)[\\/]/, priority: 25 },
             // One file per language, not one per area: the page loads the language it shows.

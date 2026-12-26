@@ -43,7 +43,16 @@
 import { errorMessage } from '@/api/errorMessage'
 import { Database } from '@lucide/vue'
 import { TabsContent, TabsRoot } from 'reka-ui'
-import { computed, nextTick, onMounted, onUnmounted, ref, shallowReactive, watch } from 'vue'
+import {
+  computed,
+  defineAsyncComponent,
+  nextTick,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowReactive,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { AttachedDatabase } from './api/generated/AttachedDatabase'
@@ -65,7 +74,6 @@ import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import DocumentTabBar from '@/components/tab/DocumentTabBar.vue'
 import LibraryDialog from '@/components/library/LibraryDialog.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
-import NotebookView from '@/components/notebook/NotebookView.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
 import EditorActivityBar from '@/components/editor/EditorActivityBar.vue'
@@ -78,6 +86,12 @@ import UiDialog from './components/ui/UiDialog.vue'
 import UiToaster from './components/ui/UiToaster.vue'
 import UiTooltip from './components/ui/UiTooltip.vue'
 import { type Message } from '@/api/messages'
+
+/**
+ * View of a notebook, with the libraries of its text cells, in files of their
+ * own: they load with the first notebook shown.
+ */
+const NotebookView = defineAsyncComponent(() => import('@/components/notebook/NotebookView.vue'))
 
 const { t } = useI18n()
 const connections = useConnectionsStore()
