@@ -84,6 +84,8 @@ vi.mock('@/api/settings', () => ({
     notebook_sql_lines: 10,
     notebook_result_rows: 8,
     notebook_width_percent: 100,
+    notebook_link_levels: 10,
+    notebook_link_gap: 3,
   }),
   updateSettings: async (update: SettingsUpdate) => ({
     ...update,

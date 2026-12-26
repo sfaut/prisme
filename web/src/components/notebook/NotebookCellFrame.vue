@@ -11,10 +11,13 @@
   list; the number of rows comes in, as does the icon of a text cell; the rest
   goes. Folded cells that follow one another
   touch (`joinedAbove`, `joinedBelow`): one frame, a line between two cells.
+  The height glides from one to the other, as that of the panels
+  (`SplitPanel.vue`): the content stays until it is closed, and scrolls in the
+  room it has meanwhile.
 -->
 <script setup lang="ts">
 import { ChevronDown, ChevronRight, GripVertical, Play, Square, Trash } from '@lucide/vue'
-import { computed, provide, useTemplateRef } from 'vue'
+import { computed, nextTick, provide, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { NotebookCell } from '@/api/generated/NotebookCell'
@@ -183,6 +186,38 @@ const view = computed({
 const folded = computed(() => cellDisplay(props.cell).folded)
 
 /**
+ * Is the content in the page? Until the end of its transition when the cell
+ * folds.
+ */
+const opened = ref(!folded.value)
+
+/**
+ * Is the cell folding or unfolding?
+ */
+const moving = ref(false)
+
+const body = useTemplateRef<HTMLElement>('body')
+
+/**
+ * Number of foldings and unfoldings: only the last one ends the movement.
+ */
+let moves = 0
+
+watch(folded, async () => {
+  const move = ++moves
+  opened.value = true
+  moving.value = true
+  await nextTick()
+  // None with reduced motion: it ends at once.
+  const transitions = body.value?.getAnimations?.() ?? []
+  await Promise.allSettled(transitions.map((transition) => transition.finished))
+  if (move === moves) {
+    moving.value = false
+    opened.value = !folded.value
+  }
+})
+
+/**
  * Number of rows of the result, told by a folded cell; `''` without a result,
  * and during a run.
  */
@@ -338,7 +373,14 @@ defineExpose({
           :label="$t('notebook.cell.progress', { name: cell.name })"
         />
       </header>
-      <template v-if="!folded">
+      <div
+        v-if="opened"
+        ref="body"
+        class="fold"
+        :data-folded="folded || undefined"
+        :data-moving="moving || undefined"
+        :inert="folded"
+      >
         <notebook-text-body v-if="cell.kind !== 'sql'" ref="content" :cell="cell" @run="run" />
         <div v-else class="flex flex-col border-t border-line">
           <notebook-sql-area
@@ -359,7 +401,43 @@ defineExpose({
             :server="server"
           />
         </div>
-      </template>
+      </div>
     </div>
   </article>
 </template>
+
+<style scoped>
+@reference "@/assets/main.css";
+
+/* One row, from none to all of the height of the content. */
+.fold {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+
+  &[data-folded] {
+    grid-template-rows: 0fr;
+  }
+
+  &[data-moving] {
+    transition: grid-template-rows var(--default-transition-duration)
+      var(--default-transition-timing-function);
+
+    @starting-style {
+      grid-template-rows: 0fr;
+    }
+
+    > * {
+      min-block-size: 0;
+      overflow: auto;
+      scrollbar-width: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold[data-moving] {
+    transition: none;
+  }
+}
+</style>

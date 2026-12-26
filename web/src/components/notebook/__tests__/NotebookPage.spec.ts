@@ -151,6 +151,7 @@ describe('NotebookPage', () => {
     const joined = () =>
       wrapper.findAllComponents(NotebookInsertLine).map((line) => line.props('joined'))
     await wrapper.findAll('[aria-label="Replier la cellule"]')[1]!.trigger('click')
+    await flushPromises()
     const second = () => wrapper.findAll('article')[1]!
     expect(second().find('.cm-editor').exists()).toBe(false)
     expect(second().text()).toContain('Exécuter')
@@ -158,6 +159,7 @@ describe('NotebookPage', () => {
 
     const all = (label: string) => page.findAll('button').find((button) => button.text() === label)!
     await all('Tout replier').trigger('click')
+    await flushPromises()
     expect(wrapper.findAll('.cm-editor')).toHaveLength(0)
     expect(joined()).toEqual([false, true, true, false])
 

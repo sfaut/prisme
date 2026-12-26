@@ -7,12 +7,12 @@
 -->
 <script setup lang="ts">
 import { Table } from '@lucide/vue'
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, shallowRef, useTemplateRef, watchEffect } from 'vue'
 
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import type { Message } from '@/api/messages'
 import { formatRowCount, outcomeSummary } from '@/api/querySession/labels'
-import type { GridLayout } from '@/api/querySession/state'
+import type { GridLayout, QueryTab } from '@/api/querySession/state'
 import { gridDocument } from '@/components/result/gridDisplay'
 import type { ResultServer } from '@/components/result/resultExports'
 import ResultView from '@/components/result/ResultView.vue'
@@ -82,9 +82,16 @@ const error = computed(() => (result.value.error === hidden.value ? null : resul
 const display = computed(() => cellDisplay(props.cell))
 
 /**
- * Result shown.
+ * Result shown. A cell that folds keeps it until it is closed, although its
+ * runs free it at once.
  */
-const tab = computed(() => props.runs.shown(props.cell.id))
+const tab = shallowRef<QueryTab | null>(null)
+
+watchEffect(() => {
+  if (!display.value.folded) {
+    tab.value = props.runs.shown(props.cell.id)
+  }
+})
 
 /**
  * Is the result folded?

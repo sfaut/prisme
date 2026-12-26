@@ -33,4 +33,6 @@ export type Field =
   | "badge"
   | "notebook_sql_lines"
   | "notebook_result_rows"
-  | "notebook_width_percent";
+  | "notebook_width_percent"
+  | "notebook_link_levels"
+  | "notebook_link_gap";

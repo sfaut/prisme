@@ -272,13 +272,16 @@ const REMOTE = {
 
 /**
  * Bounds of the sizes of the notebooks: largest automatic height of the SQL
- * in lines, height of a result in rows, width of a new notebook in percent.
+ * in lines, height of a result in rows, width of a new notebook in percent,
+ * links side by side in the list of the cells, their gap in pixels.
  * The server checks the same bounds.
  */
 const NOTEBOOK = {
   sql: { min: 4, max: 50 },
   result: { min: 3, max: 50 },
   width: { min: 50, max: 100 },
+  linkLevels: { min: 1, max: 20 },
+  linkGap: { min: 2, max: 8 },
 }
 
 /**
@@ -324,6 +327,8 @@ const form = reactive({
   notebook_sql_lines: DEFAULT_NOTEBOOK.sqlLines,
   notebook_result_rows: DEFAULT_NOTEBOOK.resultRows,
   notebook_width_percent: DEFAULT_NOTEBOOK.widthPercent,
+  notebook_link_levels: DEFAULT_NOTEBOOK.linkLevels,
+  notebook_link_gap: DEFAULT_NOTEBOOK.linkGap,
   time_zone: '',
   zoned_text: 'session' as ZonedText,
 })
@@ -420,6 +425,8 @@ watch(open, async (isOpen) => {
   form.notebook_sql_lines = settings.notebook.sqlLines
   form.notebook_result_rows = settings.notebook.resultRows
   form.notebook_width_percent = settings.notebook.widthPercent
+  form.notebook_link_levels = settings.notebook.linkLevels
+  form.notebook_link_gap = settings.notebook.linkGap
   form.time_zone = settings.settings?.time_zone ?? ''
   const saved = settings.settings?.language ?? ''
   language.value = LANGUAGES.some((item) => item.code === saved) ? saved : AUTOMATIC_LANGUAGE
@@ -709,6 +716,42 @@ async function save(): Promise<void> {
               />
               <span class="w-18 text-fg-secondary">{{
                 $t('top-bar.preferences.unit.percent')
+              }}</span>
+            </ui-setting-row>
+            <ui-setting-row
+              :label="$t('top-bar.preferences.row.notebook_link_levels.label')"
+              :description="$t('top-bar.preferences.row.notebook_link_levels.description')"
+              for="preferences-notebook-link-levels"
+            >
+              <ui-input
+                id="preferences-notebook-link-levels"
+                v-model="form.notebook_link_levels"
+                type="number"
+                :min="NOTEBOOK.linkLevels.min"
+                :max="NOTEBOOK.linkLevels.max"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.levels')
+              }}</span>
+            </ui-setting-row>
+            <ui-setting-row
+              :label="$t('top-bar.preferences.row.notebook_link_gap.label')"
+              :description="$t('top-bar.preferences.row.notebook_link_gap.description')"
+              for="preferences-notebook-link-gap"
+            >
+              <ui-input
+                id="preferences-notebook-link-gap"
+                v-model="form.notebook_link_gap"
+                type="number"
+                :min="NOTEBOOK.linkGap.min"
+                :max="NOTEBOOK.linkGap.max"
+                required
+                class="w-27"
+              />
+              <span class="w-18 text-fg-secondary">{{
+                $t('top-bar.preferences.unit.pixels')
               }}</span>
             </ui-setting-row>
           </ui-setting-list>

@@ -48,6 +48,12 @@ import { showsResult } from '@/stores/notebookCells'
 import { pageCount, representative, runTab } from './runTab'
 
 /**
+ * Time left to a cell that folds to close on its rows before they are freed, in
+ * milliseconds: longer than its transition (`NotebookCellFrame.vue`).
+ */
+const CLOSING_MS = 500
+
+/**
  * State of a cell: that of its last run.
  *
  * - `never`: it never ran;
@@ -742,10 +748,14 @@ export function useNotebookRuns(
     // A result not saved yet stays: it could not be read again.
     if (result?.tab && result.run?.id === result.tab.id) {
       readings.delete(cell.id)
-      if (result.tab.result) {
-        result.tab.result.rows = markRaw([])
-      }
+      const rows = result.tab.result
       result.tab = null
+      // The session of the cell still holds them.
+      setTimeout(() => {
+        if (rows) {
+          rows.rows = markRaw([])
+        }
+      }, CLOSING_MS)
     }
   }
 

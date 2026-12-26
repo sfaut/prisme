@@ -29,6 +29,8 @@ field:
   notebook_sql_lines: 'Hauteur du SQL'
   notebook_result_rows: 'Hauteur des résultats'
   notebook_width_percent: 'Largeur d’un nouveau carnet'
+  notebook_link_levels: 'Niveaux des liens'
+  notebook_link_gap: 'Écart entre les liens'
 unit:
   minutes: 'minutes'
   days: 'jours'
@@ -39,6 +41,8 @@ unit:
   seconds: 'secondes'
   lines: 'lignes'
   percent: '%'
+  levels: 'niveaux'
+  pixels: 'pixels'
 unreachable: 'Serveur Prisme injoignable : vérifiez qu’il est lancé.'
 request_too_large: 'Le serveur Prisme a refusé la requête, trop volumineuse (statut 413)'
 request_refused: 'Le serveur Prisme a refusé la requête (statut {status})'

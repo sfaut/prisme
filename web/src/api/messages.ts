@@ -64,6 +64,8 @@ const FIELD_LABELS: Record<Field, () => string> = {
   notebook_sql_lines: () => t('errors.field.notebook_sql_lines'),
   notebook_result_rows: () => t('errors.field.notebook_result_rows'),
   notebook_width_percent: () => t('errors.field.notebook_width_percent'),
+  notebook_link_levels: () => t('errors.field.notebook_link_levels'),
+  notebook_link_gap: () => t('errors.field.notebook_link_gap'),
 }
 
 /**
@@ -86,6 +88,8 @@ const FIELD_UNITS: Partial<Record<Field, () => string>> = {
   notebook_sql_lines: () => t('errors.unit.lines'),
   notebook_result_rows: () => t('errors.unit.lines'),
   notebook_width_percent: () => t('errors.unit.percent'),
+  notebook_link_levels: () => t('errors.unit.levels'),
+  notebook_link_gap: () => t('errors.unit.pixels'),
 }
 
 /**

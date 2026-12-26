@@ -26,7 +26,13 @@ export const DEFAULT_SAVE_DELAY_MS = 1000
  * Preferences of the notebooks until the settings of the user are read: the
  * defaults of the server.
  */
-export const DEFAULT_NOTEBOOK = { sqlLines: 10, resultRows: 8, widthPercent: 100 }
+export const DEFAULT_NOTEBOOK = {
+  sqlLines: 10,
+  resultRows: 8,
+  widthPercent: 100,
+  linkLevels: 10,
+  linkGap: 3,
+}
 
 export const useSettingsStore = defineStore('settings', () => {
   /**
@@ -44,12 +50,15 @@ export const useSettingsStore = defineStore('settings', () => {
   /**
    * Preferences of the notebooks: largest automatic height of the SQL of a
    * cell in lines, height of a result in rows, width of the column of a new
-   * notebook in percent.
+   * notebook in percent, links drawn side by side in the list of the cells and
+   * gap between two of them in pixels.
    */
   const notebook = computed(() => ({
     sqlLines: settings.value?.notebook_sql_lines ?? DEFAULT_NOTEBOOK.sqlLines,
     resultRows: settings.value?.notebook_result_rows ?? DEFAULT_NOTEBOOK.resultRows,
     widthPercent: settings.value?.notebook_width_percent ?? DEFAULT_NOTEBOOK.widthPercent,
+    linkLevels: settings.value?.notebook_link_levels ?? DEFAULT_NOTEBOOK.linkLevels,
+    linkGap: settings.value?.notebook_link_gap ?? DEFAULT_NOTEBOOK.linkGap,
   }))
 
   /**
@@ -100,6 +109,8 @@ export const useSettingsStore = defineStore('settings', () => {
       notebook_sql_lines: current.notebook_sql_lines,
       notebook_result_rows: current.notebook_result_rows,
       notebook_width_percent: current.notebook_width_percent,
+      notebook_link_levels: current.notebook_link_levels,
+      notebook_link_gap: current.notebook_link_gap,
       time_zone: current.time_zone,
       zoned_text: current.zoned_text,
       language: current.language,
