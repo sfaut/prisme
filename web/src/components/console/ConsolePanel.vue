@@ -12,7 +12,7 @@
   another one, before it, shows or hides the filters of both tabs, and
   takes the primary color while the filter of the tab shown keeps only some
   elements, hidden or not. The console opens and closes from the activity
-  bar of the editor's tab (`PanelActivityBar.vue`); its height is set by
+  bar of the editor's tab (`EditorActivityBar.vue`); its height is set by
   dragging the line above it (the splitter of `App.vue`). The console of the
   active editor alone is mounted, which shows its lists (`follow`).
 -->

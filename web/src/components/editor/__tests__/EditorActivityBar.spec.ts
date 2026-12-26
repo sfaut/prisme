@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { useEditorDisplaysStore } from '@/stores/editorDisplays'
 
-import PanelActivityBar from '../PanelActivityBar.vue'
+import EditorActivityBar from '../EditorActivityBar.vue'
 
 vi.mock('@/api/editors', () => ({ saveEditorDisplay: async () => {} }))
 
@@ -16,7 +16,7 @@ beforeEach(() => {
  * Activity bar of the editor 1.
  */
 function mountBar() {
-  return mount(PanelActivityBar, { props: { editorId: 1, active: true } })
+  return mount(EditorActivityBar, { props: { editorId: 1, active: true } })
 }
 
 /**
@@ -26,7 +26,7 @@ function panels() {
   return useEditorDisplaysStore().displayOf(1).panels
 }
 
-describe('PanelActivityBar', () => {
+describe('EditorActivityBar', () => {
   it('shows a button per panel, pressed while its panel is open', () => {
     const wrapper = mountBar()
     const pressed = wrapper

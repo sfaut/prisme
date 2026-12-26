@@ -13,7 +13,7 @@
   room of the window without them), and the panels, open or
   closed with their sizes, are part of the display of the editor, saved
   with it on the server side (`editorDisplays` store). On the left of each
-  editor's tab, down to its bottom, its activity bar (`PanelActivityBar`)
+  editor's tab, down to its bottom, its activity bar (`EditorActivityBar`)
   opens and closes the panels: a closed panel takes no room, and its line
   goes with it; a drag of a line below the smallest size of its panel closes
   it too. The object navigator is open by default, the console and the
@@ -68,7 +68,7 @@ import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
 import NotebookView from '@/components/notebook/NotebookView.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
-import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
+import EditorActivityBar from '@/components/editor/EditorActivityBar.vue'
 import SplitGroup from './components/split/SplitGroup.vue'
 import SplitHandle from './components/split/SplitHandle.vue'
 import SplitPanel from './components/split/SplitPanel.vue'
@@ -563,7 +563,7 @@ function selectSource(editorId: number, connectionId: number): void {
         :value="editor.id"
         class="flex min-h-0 min-w-0 flex-1"
       >
-        <panel-activity-bar :editor-id="editor.id" :active="editor.id === documents.activeId" />
+        <editor-activity-bar :editor-id="editor.id" :active="editor.id === documents.activeId" />
         <split-group direction="vertical" class="min-w-0 flex-1">
           <split-panel
             :id="`columns-panel-${editor.id}`"

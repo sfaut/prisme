@@ -1,67 +1,24 @@
 <!--
-  Activity bar of an editor's tab: a dark column on its left edge, under the
-  editors' tabs, whose buttons open and close the panels of the tab. First
-  the object navigator; then the panels of the view, from top to bottom
-  (editor, results, Pivoteur); then the data explorer and the console. A
-  closed panel leaves no trace in the tab: its button, released, is the way
-  back. A pressed button is lit, with a mark of the primary color on the
-  bar's edge. The tooltip, on the right of the button, names the panel,
-  then its shortcut, smaller: the state of the button says what the click
-  does.
-  At the bottom of the bar, a button resets the display of the editor (its
-  panels, its navigator, the grids and the sections of the Pivoteur of its
-  result tabs: `editorDisplays.reset`), and the last one shares the room
-  again: the open panels of the view take equal heights, the side panels
-  and the console their default size.
+  Activity bar of a document's tab: a dark column on its left edge, under the
+  documents' tabs, whose buttons (`groups`, given by the kind of the document:
+  `EditorActivityBar.vue`, `NotebookActivityBar.vue`) open and close the
+  panels of the tab. A closed panel leaves no trace in the tab: its button,
+  released, is the way back. A pressed button is lit, with a mark of the
+  primary color on the bar's edge. The tooltip, on the right of the button,
+  names the panel, then its shortcut, smaller: the state of the button says
+  what the click does.
+  At the bottom of the bar, a button resets the display of the document, and
+  the last one shares the room again.
   Each button has its shortcut, Ctrl-K then a key (`panelChord.ts`), given
-  in its tooltip; the bar of the active editor alone follows them. Those
+  in its tooltip; the bar of the active document alone follows them. Those
   common to the documents (library, saving, closing) are followed by the bar
   of the tabs (`DocumentTabBar.vue`).
-
-  The panels are those of the display of the editor (`editorDisplays`
-  store), kept even while it has no connection.
 -->
-<script setup lang="ts">
-import {
-  Braces,
-  Code,
-  LayoutDashboard,
-  ListTree,
-  RotateCcw,
-  SquareTerminal,
-  Table,
-  TableProperties,
-} from '@lucide/vue'
-import { type Component, computed, watchEffect } from 'vue'
-import { useI18n } from 'vue-i18n'
-
-import type { Panels } from '@/api/generated/Panels'
-
-import { useEditorDisplaysStore } from '@/stores/editorDisplays'
-import { useEditorsStore } from '@/stores/editors'
-import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
-
-import { chordLabel, followChords } from './panelChord'
-
-const props = defineProps<{
-  /**
-   * Id of the editor of the tab.
-   */
-  editorId: number
-  /**
-   * Is the editor the active one? Its bar follows the shortcuts.
-   */
-  active: boolean
-}>()
-
-const { t } = useI18n()
-const displays = useEditorDisplaysStore()
-const editors = useEditorsStore()
-
+<script lang="ts">
 /**
  * Button of a panel.
  */
-interface PanelButton {
+export interface PanelButton {
   /**
    * Name of the panel, its accessible label and its tooltip.
    */
@@ -83,64 +40,45 @@ interface PanelButton {
    */
   toggle: () => void
 }
+</script>
 
-/**
- * Buttons of the bar, in groups set apart by a line.
- */
-const groups = computed<PanelButton[][]>(() => {
-  const panels = displays.displayOf(props.editorId).panels
-  const toggle = (name: keyof Panels) => () => (panels[name].open = !panels[name].open)
-  return [
-    [
-      {
-        label: t('panel.panel.navigator'),
-        icon: ListTree,
-        key: 'n',
-        open: panels.navigator.open,
-        toggle: toggle('navigator'),
-      },
-    ],
-    [
-      {
-        label: t('panel.panel.editor'),
-        icon: Code,
-        key: 'e',
-        open: panels.editor.open,
-        toggle: toggle('editor'),
-      },
-      {
-        label: t('panel.panel.result'),
-        icon: Table,
-        key: 'r',
-        open: panels.results.open,
-        toggle: toggle('results'),
-      },
-      {
-        label: t('panel.panel.pivot'),
-        icon: TableProperties,
-        key: 'p',
-        open: panels.pivot.open,
-        toggle: toggle('pivot'),
-      },
-    ],
-    [
-      {
-        label: t('panel.panel.explorer'),
-        icon: Braces,
-        key: 'x',
-        open: panels.explorer.open,
-        toggle: toggle('explorer'),
-      },
-      {
-        label: t('panel.panel.console'),
-        icon: SquareTerminal,
-        key: 'c',
-        open: panels.console.open,
-        toggle: toggle('console'),
-      },
-    ],
-  ]
-})
+<script setup lang="ts">
+import { LayoutDashboard, RotateCcw } from '@lucide/vue'
+import { type Component, watchEffect } from 'vue'
+
+import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
+
+import { chordLabel, followChords } from './panelChord'
+
+const props = defineProps<{
+  /**
+   * Buttons of the bar, in groups set apart by a line.
+   */
+  groups: PanelButton[][]
+  /**
+   * Is the document the active one? Its bar follows the shortcuts.
+   */
+  active: boolean
+  /**
+   * What the reset brings back to its defaults, in the tooltip of its button.
+   */
+  resetDescription: string
+  /**
+   * How the room is shared again, in the tooltip of its button.
+   */
+  distributeDescription: string
+}>()
+
+const emit = defineEmits<{
+  /**
+   * The user brings the display of the document back to its defaults.
+   */
+  reset: []
+  /**
+   * The user shares the room again between the panels.
+   */
+  distribute: []
+}>()
 
 /**
  * Tooltip of a button: the name of its panel, and its shortcut.
@@ -152,29 +90,9 @@ function tooltip(button: PanelButton): Tooltip {
 }
 
 /**
- * Shares the room again: the results and the Pivoteur share the height
- * with the panel that fills, in equal parts (a height `null`), and the side
- * panels and the console take their default size.
- */
-function distribute(): void {
-  const panels = displays.displayOf(props.editorId).panels
-  for (const name of ['results', 'pivot', 'console', 'navigator', 'explorer'] as const) {
-    panels[name].size = null
-  }
-}
-
-/**
  * Second key of the shortcut that shares the room.
  */
 const DISTRIBUTE_KEY = '='
-
-/**
- * Brings the display of the editor back to the defaults.
- */
-function reset(): void {
-  const editor = editors.editors.find((candidate) => candidate.id === props.editorId)
-  displays.reset(props.editorId, editor?.connectionId ?? null)
-}
 
 /**
  * Second key of the shortcut that resets the display.
@@ -189,19 +107,19 @@ const RESET_KEY = '0'
  */
 function runChord(key: string): boolean {
   if (key === DISTRIBUTE_KEY) {
-    distribute()
+    emit('distribute')
     return true
   }
   if (key === RESET_KEY) {
-    reset()
+    emit('reset')
     return true
   }
-  const button = groups.value.flat().find((candidate) => candidate.key === key)
+  const button = props.groups.flat().find((candidate) => candidate.key === key)
   button?.toggle()
   return button !== undefined
 }
 
-// The bar of the active editor follows the shortcuts, while it is active.
+// The bar of the active document follows the shortcuts, while it is active.
 watchEffect((onCleanup) => {
   if (props.active) {
     onCleanup(followChords(runChord))
@@ -246,10 +164,10 @@ const BUTTON =
         :aria-label="$t('panel.reset.title')"
         v-tooltip:right="{
           title: $t('panel.reset.title'),
-          description: $t('panel.reset.description'),
+          description: resetDescription,
           shortcut: chordLabel(RESET_KEY),
         }"
-        @click="reset"
+        @click="emit('reset')"
       >
         <RotateCcw class="size-5" aria-hidden="true" />
       </button>
@@ -259,10 +177,10 @@ const BUTTON =
         :aria-label="$t('panel.distribute.title')"
         v-tooltip:right="{
           title: $t('panel.distribute.title'),
-          description: $t('panel.distribute.description'),
+          description: distributeDescription,
           shortcut: chordLabel(DISTRIBUTE_KEY),
         }"
-        @click="distribute"
+        @click="emit('distribute')"
       >
         <LayoutDashboard class="size-5" aria-hidden="true" />
       </button>

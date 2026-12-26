@@ -113,7 +113,11 @@ describe('closing a document', () => {
 
 describe('notebooks among the documents', () => {
   it('keep the order of the tabs, and save their name at once', async () => {
-    open = [editor(1), { kind: 'notebook', id: 5, name: 'Ventes', saved: false, display: null }, editor(2)]
+    open = [
+      editor(1),
+      { kind: 'notebook', id: 5, name: 'Ventes', saved: false, display: null },
+      editor(2),
+    ]
     const documents = useDocumentsStore()
     await documents.load()
     expect(documents.documents.map((entry) => entry.kind)).toEqual(['editor', 'notebook', 'editor'])
