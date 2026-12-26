@@ -74,8 +74,8 @@ preferences:
       label: 'Tamaño del texto'
       description: 'Un texto más grande no se guarda. Un texto de más de 64 MB no se puede ejecutar. De 1 a 50 MB.'
     purge:
-      label: 'Purga de los editores cerrados'
-      description: 'Un editor cerrado se puede reabrir durante este tiempo, luego se elimina con sus resultados. De 1 a 3650 días.'
+      label: 'Purga de los borradores cerrados'
+      description: 'Un borrador cerrado se puede reabrir durante este tiempo, luego se elimina con sus resultados. De 1 a 3650 días.'
     concat:
       label: 'Longitud de un GROUP_CONCAT'
       description: 'Más allá, el Pivoteur conserva los valores completos que caben, seguidos de «…» y del número de valores omitidos. De 100 bytes a 1 MB.'
@@ -167,11 +167,12 @@ bar:
   new: 'Nuevo'
   new_choose: 'Elegir qué crear'
   new_editor: 'Editor'
+  new_notebook: 'Cuaderno'
   new_connection: 'Conexión'
   account: 'Cuenta'
   profile: 'Perfil'
   connections: 'Conexiones'
-  library: 'Biblioteca de editores'
+  library: 'Biblioteca'
   preferences: 'Preferencias'
 new_editor:
   failed: 'Conexión imposible'

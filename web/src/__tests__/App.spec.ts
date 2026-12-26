@@ -50,9 +50,9 @@ const saveEditorDisplay = vi.hoisted(() =>
   vi.fn<(typeof import('@/api/editors'))['saveEditorDisplay']>(async () => {}),
 )
 
-// No saved editor: the interface creates one, without a connection.
+// No open document: the interface creates an editor, without a connection.
+vi.mock('@/api/documents', () => ({ listDocuments: async () => [] }))
 vi.mock('@/api/editors', () => ({
-  listEditors: async () => [],
   createEditor: async () => ({
     id: editorIds.next++,
     name: '',
@@ -103,7 +103,7 @@ describe('App', () => {
     const wrapper = mount(App)
     const frame = wrapper.find('main')
     await vi.waitFor(() => expect(frame.find('[id^="navigator-panel-"]').exists()).toBe(true))
-    const tabs = frame.find('[aria-label="Éditeurs"]').element
+    const tabs = frame.find('[aria-label="Documents"]').element
     const navigator = frame.find('[id^="navigator-panel-"]').element
     expect(tabs.compareDocumentPosition(navigator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(frame.find('[id^="explorer-panel-"]').exists()).toBe(true)
@@ -225,7 +225,7 @@ describe('App', () => {
 
   it('opens a new editor by the "Nouveau" button of the top bar', async () => {
     const wrapper = mount(App, { attachTo: document.body })
-    const tabs = () => wrapper.findAll('[aria-label="Éditeurs"] [role="tab"]')
+    const tabs = () => wrapper.findAll('[aria-label="Documents"] [role="tab"]')
     await vi.waitFor(() => expect(tabs()).toHaveLength(1))
     const button = wrapper.findAll('header button').find((item) => item.text() === 'Nouveau')
     // At the right of the bar, before the exports, its menu's chevron joined to it.

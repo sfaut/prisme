@@ -605,6 +605,7 @@ mod tests {
     use super::editor_tabs::EditorTabs;
     use super::*;
     use crate::api::{AppState, Folders};
+    use crate::documents::DocumentsError;
     use crate::editors::{self, NewEditor, NewTab};
     use crate::master_key::MasterKey;
     use crate::query_session::LimitReport;
@@ -630,7 +631,7 @@ mod tests {
                     }
                     saved.push((tab.id, rows));
                 }
-                Ok::<_, editors::EditorsError>(saved)
+                Ok::<_, DocumentsError>(saved)
             })
             .await
             .unwrap()
@@ -911,7 +912,7 @@ mod tests {
         let rename = |from: &'static str, to: &'static str| {
             state.with_db(move |db, _| {
                 db.execute_batch(&format!("ALTER TABLE {from} RENAME TO {to}"))
-                    .map_err(editors::EditorsError::from)
+                    .map_err(DocumentsError::from)
             })
         };
 

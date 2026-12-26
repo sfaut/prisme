@@ -42,7 +42,7 @@ const LEGACY_KEYS = new Set([
 export function defaultUserDisplay(): UserDisplay {
   return {
     theme: 'system',
-    active_editor: null,
+    active_document: null,
     console: {
       tab: 'history',
       all_editors: false,

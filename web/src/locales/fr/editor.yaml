@@ -1,13 +1,5 @@
-tab_bar:
-  label: 'Éditeurs'
 new_editor: 'Nouvel éditeur'
-close:
-  label: 'Fermer l’éditeur'
-  saved: 'Gardé dans la bibliothèque'
-  draft: 'Brouillon, rouvrable jusqu’à sa purge'
 save:
-  label: 'Enregistrer l’éditeur dans la bibliothèque'
-  title: 'Enregistrer dans la bibliothèque'
   refused: 'Enregistrement refusé.'
 transaction:
   open:

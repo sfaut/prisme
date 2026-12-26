@@ -1,5 +1,5 @@
 <!--
-  Tab of a document bar: the editor bar (`EditorTabBar.vue`) and the result
+  Tab of a document bar: that of the documents (`DocumentTabBar.vue`) and the result
   bar of each editor (`EditorView.vue`). Both bars look and behave the same:
 
   - Look: a pill (`tab-pill` in `main.css`, shared with the tabs of the

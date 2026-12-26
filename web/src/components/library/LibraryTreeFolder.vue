@@ -1,6 +1,6 @@
 <!--
   Folder of the tree of the library, with its subfolders under it, which
-  its chevron folds. A click shows it; it takes the editors and folders
+  its chevron folds. A click shows it; it takes the documents and folders
   dropped on it (`libraryDrag.ts`), and is dragged itself into another
   folder.
 -->
@@ -36,7 +36,7 @@ const expanded = ref(true)
  * Its subfolders, in the order of their names.
  */
 /**
- * Number of editors under the folder.
+ * Number of documents under the folder.
  */
 const count = computed(() => (store.library ? folderCount(store.library, props.folder.id) : 0))
 

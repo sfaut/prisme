@@ -6,6 +6,8 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { MYSQL_CAPABILITIES, MYSQL_SOURCE } from '@/api/__tests__/capabilities'
 import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 
+import { useDocumentsStore } from '@/stores/documents'
+
 import TopBar from '../TopBar.vue'
 
 /**
@@ -43,8 +45,22 @@ const createEditor = vi.hoisted(() =>
   })),
 )
 
+const createNotebook = vi.hoisted(() =>
+  vi.fn<(typeof import('@/api/notebooks'))['createNotebook']>(async (name) => ({
+    id: 2,
+    name,
+    saved: false,
+  })),
+)
+
+const isEngineBuilt = vi.hoisted(() =>
+  vi.fn<(typeof import('@/api/engines'))['isEngineBuilt']>(async () => true),
+)
+
 vi.mock('@/api/connections', () => ({ listConnections: async () => [PRODUCTION] }))
 vi.mock('@/api/editors', () => ({ createEditor }))
+vi.mock('@/api/notebooks', () => ({ createNotebook }))
+vi.mock('@/api/engines', () => ({ isEngineBuilt }))
 vi.mock('@/api/navigator', () => ({
   fetchNamespaces: async () => ({
     source: MYSQL_SOURCE,
@@ -106,6 +122,36 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('"Nouveau ▸ Carnet" of the top bar', () => {
+  it('opens a notebook under the default name', async () => {
+    const wrapper = mount(TopBar, { attachTo: document.body })
+    await flushPromises()
+    press(wrapper.find('[aria-label="Choisir quoi créer"]').element, 'Enter')
+    await vi.waitFor(() => choice('Carnet'))
+    choice('Carnet').click()
+    await flushPromises()
+    expect(createNotebook).toHaveBeenCalledExactlyOnceWith('Nouveau carnet')
+    expect(useDocumentsStore().active).toEqual({
+      kind: 'notebook',
+      id: 2,
+      name: 'Nouveau carnet',
+      saved: false,
+    })
+    await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')).toBeNull())
+    wrapper.unmount()
+  })
+
+  it('is missing from a build without DuckDB', async () => {
+    isEngineBuilt.mockResolvedValueOnce(false)
+    const wrapper = mount(TopBar, { attachTo: document.body })
+    await flushPromises()
+    press(wrapper.find('[aria-label="Choisir quoi créer"]').element, 'Enter')
+    await vi.waitFor(() => choice('Éditeur'))
+    expect(() => choice('Carnet')).toThrow('no choice "Carnet"')
+    wrapper.unmount()
+  })
 })
 
 describe('"Nouveau ▸ Éditeur" of the top bar', () => {

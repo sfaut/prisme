@@ -24,7 +24,7 @@ use ts_rs::TS;
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Field {
-    /// Name of a connection, an editor or a result tab.
+    /// Name of a connection, a document or a result tab.
     Name,
     /// Host of a connection.
     Host,
@@ -470,6 +470,13 @@ pub(crate) enum ErrorDetail {
     ConnectionInUse {
         /// Names of the documents, the open ones first.
         documents: Vec<String>,
+    },
+    /// The name of a notebook, that of its file, has a character forbidden in
+    /// the name of a file.
+    #[error("the name of a notebook cannot contain {character}")]
+    NameCharacter {
+        /// First character refused.
+        character: String,
     },
     /// The place of a folder of the library already holds a folder of this
     /// name, case ignored.

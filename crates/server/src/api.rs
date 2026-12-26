@@ -68,6 +68,7 @@ use crate::connections::{
     SourceFolders,
 };
 use crate::console::{self, Action, ConsoleEvent};
+use crate::documents;
 use crate::editors;
 use crate::error_detail::ErrorDetail;
 use crate::exports::{self, Exports};
@@ -75,6 +76,7 @@ use crate::library;
 use crate::master_key::MasterKey;
 use crate::navigator;
 use crate::new_files;
+use crate::notebooks;
 use crate::profile::{self, Profile, ProfileUpdate};
 use crate::query_session::{self, Source};
 use crate::recorder::Recorder;
@@ -214,6 +216,8 @@ struct AppVersion {
 struct EngineInfo {
     /// Engine.
     engine: Engine,
+    /// Is it in this build? The notebooks need DuckDB.
+    built: bool,
     /// Flavors it serves, in the order of `Flavor::ALL`.
     flavors: Vec<Flavor>,
     /// What it can do.
@@ -267,7 +271,9 @@ pub(crate) fn router(state: AppState) -> Router {
         .merge(connection_urls::routes())
         .merge(navigator::routes())
         .merge(console::routes())
+        .merge(documents::routes())
         .merge(editors::routes())
+        .merge(notebooks::routes())
         .merge(library::routes())
         .merge(user_display::routes())
         .merge(updater::routes())
@@ -300,6 +306,7 @@ async fn engines() -> Json<Vec<EngineInfo>> {
             .into_iter()
             .map(|engine| EngineInfo {
                 engine,
+                built: engine.is_built(),
                 flavors: Flavor::ALL
                     .into_iter()
                     .filter(|flavor| flavor.engine() == engine)
@@ -1036,12 +1043,18 @@ mod tests {
             "folder_id": folder["id"],
             "badges": ["rapport"],
         });
-        let (status, _) = send(&app, "PUT", &format!("/api/editors/{id}/save"), Some(card)).await;
+        let (status, _) = send(
+            &app,
+            "PUT",
+            &format!("/api/documents/{id}/save"),
+            Some(card),
+        )
+        .await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        let (_, editors) = send(&app, "GET", "/api/documents", None).await;
         assert_eq!(editors[0]["saved"], true);
         let (_, library) = send(&app, "GET", "/api/library", None).await;
-        assert_eq!(library["editors"][0]["folder_id"], folder["id"]);
+        assert_eq!(library["documents"][0]["folder_id"], folder["id"]);
         assert_eq!(library["badges"][0]["name"], "rapport");
 
         // A folder that holds an editor stays: 409.
@@ -1050,11 +1063,11 @@ mod tests {
         assert_eq!(status, StatusCode::CONFLICT);
         assert_eq!(error["detail"]["code"], "library_folder_not_empty");
 
-        let (status, _) = send(&app, "DELETE", &format!("/api/editors/{id}/save"), None).await;
+        let (status, _) = send(&app, "DELETE", &format!("/api/documents/{id}/save"), None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (status, _) = send(&app, "DELETE", &folder_uri, None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        let (status, _) = send(&app, "DELETE", "/api/editors/999/save", None).await;
+        let (status, _) = send(&app, "DELETE", "/api/documents/999/save", None).await;
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 
@@ -1068,17 +1081,20 @@ mod tests {
         let change = json!({ "name": "Sales", "sql": "SELECT 1", "connection_id": null });
         let (status, _) = send(&app, "PUT", &uri, Some(change)).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        let (_, editors) = send(&app, "GET", "/api/documents", None).await;
         assert_eq!(editors[0]["name"], "Sales");
 
-        let (status, _) = send(&app, "DELETE", &uri, None).await;
+        assert_eq!(editors[0]["kind"], "editor");
+
+        let document = format!("/api/documents/{id}");
+        let (status, _) = send(&app, "DELETE", &document, None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
         let (_, library) = send(&app, "GET", "/api/library", None).await;
-        assert_eq!(library["editors"][0]["name"], "Sales");
-        assert_eq!(library["editors"][0]["open"], false);
-        let (status, _) = send(&app, "POST", &format!("{uri}/reopen"), None).await;
+        assert_eq!(library["documents"][0]["name"], "Sales");
+        assert_eq!(library["documents"][0]["open"], false);
+        let (status, _) = send(&app, "POST", &format!("{document}/reopen"), None).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
-        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        let (_, editors) = send(&app, "GET", "/api/documents", None).await;
         assert_eq!(editors.as_array().unwrap().len(), 1);
 
         // Without a chosen connection, the editor has no session.
@@ -1114,7 +1130,7 @@ mod tests {
             refused["detail"],
             json!({ "code": "editor_text_too_large", "bytes": 10 * megabyte + 1, "max_megabytes": 10 })
         );
-        let (_, editors) = send(&app, "GET", "/api/editors", None).await;
+        let (_, editors) = send(&app, "GET", "/api/documents", None).await;
         assert_eq!(
             editors[0]["sql"].as_str().map(str::len),
             Some(10 * megabyte)

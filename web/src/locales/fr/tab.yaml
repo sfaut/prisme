@@ -1,3 +1,10 @@
+documents: 'Documents'
+close:
+  editor: 'Fermer l’éditeur'
+  notebook: 'Fermer le carnet'
+  saved: 'Gardé dans la bibliothèque'
+  draft: 'Brouillon, rouvrable jusqu’à sa purge'
+save: 'Enregistrer dans la bibliothèque'
 rename:
   label: 'Nom de l’onglet'
   title: 'Renommer'

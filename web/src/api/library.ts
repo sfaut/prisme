@@ -1,39 +1,39 @@
 /**
- * Library of the editors: saved editors, their folders and badges, and the
+ * Library of the documents: saved documents, their folders and badges, and the
  * drafts not purged yet (`crates/server/src/library.rs`).
  */
 
 import { request } from './http'
-import type { EditorCard } from './generated/EditorCard'
+import type { DocumentCard } from './generated/DocumentCard'
 import type { FolderInput } from './generated/FolderInput'
 import type { Library } from './generated/Library'
 import type { LibraryFolder } from './generated/LibraryFolder'
 
 /**
- * Folders, badges and editors of the user.
+ * Folders, badges and documents of the user.
  */
 export async function loadLibrary(): Promise<Library> {
   return request<Library>('GET', '/api/library')
 }
 
 /**
- * Saves the card of an editor, open or closed; a draft becomes saved.
+ * Saves the card of a document, open or closed; a draft becomes saved.
  *
- * @param id Id of the editor.
+ * @param id Id of the document.
  * @param card Name, description, folder and badges.
  */
-export async function saveEditorCard(id: number, card: EditorCard): Promise<void> {
-  await request('PUT', `/api/editors/${id}/save`, card)
+export async function saveDocumentCard(id: number, card: DocumentCard): Promise<void> {
+  await request('PUT', `/api/documents/${id}/save`, card)
 }
 
 /**
- * Takes an editor out of the library: it becomes a draft again, purged after
- * the retention of the closed editors.
+ * Takes a document out of the library: it becomes a draft again, purged after
+ * the retention of the closed documents.
  *
- * @param id Id of the editor.
+ * @param id Id of the document.
  */
-export async function unsaveEditor(id: number): Promise<void> {
-  await request('DELETE', `/api/editors/${id}/save`)
+export async function unsaveDocument(id: number): Promise<void> {
+  await request('DELETE', `/api/documents/${id}/save`)
 }
 
 /**

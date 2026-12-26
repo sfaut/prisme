@@ -1,5 +1,5 @@
 <!--
-  Field of the badges of an editor, in its card: the badges stand in the
+  Field of the badges of a document, in its card: the badges stand in the
   field itself, before the text being typed (`TagsInput` of Reka UI).
 
   - Enter, a comma, a semicolon or leaving the field adds the name typed
@@ -13,7 +13,7 @@
     holds the text typed, each added by a click, in place of the text
     typed: the field keeps the focus, so that leaving it does not add that
     text too. Only the badges other
-    editors carry are offered: one no editor carries any more is forgotten
+    documents carry are offered: one no document carries any more is forgotten
     by the server, and offering it would show it for an instant.
 -->
 <script setup lang="ts">
@@ -38,13 +38,13 @@ const props = defineProps<{
    */
   known: Badge[]
   /**
-   * Badges offered under the field, when the editor does not carry them.
+   * Badges offered under the field, when the document does not carry them.
    */
   offered: Badge[]
 }>()
 
 /**
- * Names of the badges of the editor.
+ * Names of the badges of the document.
  */
 const badges = defineModel<string[]>({ required: true })
 
@@ -64,7 +64,7 @@ const input = useTemplateRef<{ $el: HTMLInputElement }>('input')
 const hues = computed(() => new Map(props.known.map((badge) => [folded(badge.name), badge.hue])))
 
 /**
- * Offered badges the editor does not carry, those whose name holds the text typed.
+ * Offered badges the document does not carry, those whose name holds the text typed.
  */
 const suggestions = computed(() => {
   const carried = new Set(badges.value.map(folded))

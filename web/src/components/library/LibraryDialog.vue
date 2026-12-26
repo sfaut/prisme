@@ -1,16 +1,16 @@
 <!--
-  Library of the editors, one window to browse, save and change them
+  Library of the documents, one window to browse, save and change them
   (`stores/library.ts`): the search and the button that creates a folder,
   then the tree of the places (`LibraryTree`), the list of the place shown
-  (`LibraryList`) and, when an editor is selected, its card
+  (`LibraryList`) and, when a document is selected, its card
   (`LibraryCard`), hidden otherwise.
 
-  The search has the focus on opening: the arrows go through the editors
+  The search has the focus on opening: the arrows go through the documents
   of the list, their card shown, Enter opens the one selected. Escape hides
-  the card first, then closes the window. Opening an editor activates its
+  the card first, then closes the window. Opening a document activates its
   tab, or reopens it, and closes the window.
 
-  Opened by the button of the tab bar and Ctrl-K then O; saving an editor
+  Opened by the button of the tab bar and Ctrl-K then O; saving a document
   (Ctrl-K then S) opens it on its card.
 -->
 <script setup lang="ts">
@@ -18,7 +18,7 @@ import { FolderPlus, Search } from '@lucide/vue'
 import { computed, ref, watch } from 'vue'
 
 import { useConnectionsStore } from '@/stores/connections'
-import { useEditorsStore } from '@/stores/editors'
+import { useDocumentsStore } from '@/stores/documents'
 import { attempt, useLibraryStore } from '@/stores/library'
 
 import UiButton from '@/components/ui/UiButton.vue'
@@ -28,10 +28,10 @@ import UiInput from '@/components/ui/UiInput.vue'
 import LibraryCard from './LibraryCard.vue'
 import LibraryList from './LibraryList.vue'
 import LibraryTree from './LibraryTree.vue'
-import { shownEditors } from './libraryView'
+import { shownDocuments } from './libraryView'
 
 const store = useLibraryStore()
-const editors = useEditorsStore()
+const documents = useDocumentsStore()
 const connections = useConnectionsStore()
 
 /**
@@ -53,21 +53,21 @@ watch(
 )
 
 /**
- * Ids of the editors of the list, in its order, for the arrows.
+ * Ids of the documents of the list, in its order, for the arrows.
  */
 const listed = computed(() =>
   store.library === null
     ? []
-    : shownEditors(
+    : shownDocuments(
         store.library,
         store.place,
         query.value,
         (id) => connections.connections.find((connection) => connection.id === id)?.name ?? '',
-      ).map((editor) => editor.id),
+      ).map((entry) => entry.id),
 )
 
 /**
- * Selects the editor before or after the one selected.
+ * Selects the document before or after the one selected.
  *
  * @param step 1 for the next one, -1 for the previous one.
  */
@@ -82,13 +82,13 @@ function move(step: number): void {
 }
 
 /**
- * Opens an editor and closes the window.
+ * Opens a document and closes the window.
  *
- * @param id Id of the editor.
+ * @param id Id of the document.
  */
 function open(id: number): void {
   store.open = false
-  void attempt(() => editors.show(id))
+  void attempt(() => documents.show(id))
 }
 
 /**
@@ -137,7 +137,7 @@ function onEscape(event: KeyboardEvent): void {
     <div class="flex min-h-0 flex-1">
       <library-tree class="w-72 shrink-0" />
       <library-list :query="query" @open="open" />
-      <library-card v-if="store.selected !== null" :editor="store.selected" @open="open" />
+      <library-card v-if="store.selected !== null" :entry="store.selected" @open="open" />
     </div>
   </ui-dialog>
 </template>

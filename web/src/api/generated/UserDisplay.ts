@@ -12,10 +12,10 @@ export type UserDisplay = {
    */
   theme: Theme;
   /**
-   * Id of the active editor; `null`, or an editor no longer open: the
+   * Id of the active document; `null`, or a document no longer open: the
    * first one.
    */
-  active_editor: number | null;
+  active_document: number | null;
   /**
    * Console, common to all the editors.
    */

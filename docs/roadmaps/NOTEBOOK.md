@@ -119,10 +119,10 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 
 ## 4. Empty notebook
 
-- ⬜ Table `notebooks` and its API
-- ⬜ **Nouveau > Carnet**, tab, library, automatic save
-- ⬜ Drafts and their purge (decision 19)
-- ⬜ Names refused (decision 9)
+- ✅ Table `notebooks` and its API
+- ✅ **Nouveau > Carnet**, tab, library, automatic save
+- ✅ Drafts and their purge (decision 19)
+- ✅ Names refused (decision 9)
 
 ## 5. Cells
 

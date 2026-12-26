@@ -44,4 +44,23 @@ describe('DocumentTabLabel', () => {
     expect(wrapper.find('input').exists()).toBe(false)
     expect(wrapper.emitted('rename')).toHaveLength(1)
   })
+
+  it('keeps the field open on a refused name, given up when the field is left', async () => {
+    wrapper = mount(DocumentTabLabel, {
+      attachTo: document.body,
+      props: {
+        name: 'ventes',
+        defaultLabel: 'local',
+        refusal: (name: string) => (name.includes(':') ? 'refused' : null),
+      },
+    })
+    await wrapper.find('span').trigger('dblclick')
+    await wrapper.find('input').setValue('a:b')
+    expect(wrapper.find('[role="status"]').text()).toBe('refused')
+    await wrapper.find('input').trigger('keydown', { key: 'Enter' })
+    expect(wrapper.find('input').exists()).toBe(true)
+    await wrapper.find('input').trigger('blur')
+    expect(wrapper.find('input').exists()).toBe(false)
+    expect(wrapper.emitted('rename')).toBeUndefined()
+  })
 })

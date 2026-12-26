@@ -1,9 +1,9 @@
 /**
- * Library of the editors and its window: the saved editors, their folders
+ * Library of the documents and its window: the saved documents, their folders
  * and badges, the drafts not purged yet (`crates/server/src/library.rs`).
  *
  * One window browses, saves and changes: the tree of the folders, the list
- * of the place shown, and the card of the editor selected, changed in
+ * of the place shown, and the card of the document selected, changed in
  * place. Saving a draft opens the same window on its card; the folder shown
  * is where it goes. The library is read again from the server each time the
  * window opens and after each change: it is small, and the server alone
@@ -13,18 +13,18 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import type { EditorCard } from '@/api/generated/EditorCard'
+import type { DocumentCard } from '@/api/generated/DocumentCard'
 import type { Library } from '@/api/generated/Library'
-import type { LibraryEditor } from '@/api/generated/LibraryEditor'
+import type { LibraryDocument } from '@/api/generated/LibraryDocument'
 import {
   createFolder,
   deleteFolder,
   loadLibrary,
-  saveEditorCard,
-  unsaveEditor,
+  saveDocumentCard,
+  unsaveDocument,
   updateFolder,
 } from '@/api/library'
-import { useEditorsStore } from '@/stores/editors'
+import { useDocumentsStore } from '@/stores/documents'
 
 import type { LibraryPlace } from '@/components/library/libraryView'
 import { notify } from '@/components/ui/toasts'
@@ -44,17 +44,17 @@ export async function attempt(action: () => Promise<void>): Promise<void> {
 }
 
 /**
- * Card of an editor as it stands in the library: what saving it sends back.
+ * Card of a document as it stands in the library: what saving it sends back.
  *
- * @param editor Editor of the library.
+ * @param document Document of the library.
  * @param library Library, for the names of its badges.
  */
-export function cardOf(editor: LibraryEditor, library: Library): EditorCard {
+export function cardOf(entry: LibraryDocument, library: Library): DocumentCard {
   return {
-    name: editor.name,
-    description: editor.description,
-    folder_id: editor.folder_id,
-    badges: editor.badges.map((id) => library.badges.find((badge) => badge.id === id)?.name ?? ''),
+    name: entry.name,
+    description: entry.description,
+    folder_id: entry.folder_id,
+    badges: entry.badges.map((id) => library.badges.find((badge) => badge.id === id)?.name ?? ''),
   }
 }
 
@@ -80,7 +80,7 @@ export const useLibraryStore = defineStore('library', () => {
   const place = ref<LibraryPlace>({ kind: 'folder', id: null })
 
   /**
-   * Editor whose card is shown, `null` for none: the card is then hidden.
+   * Document whose card is shown, `null` for none: the card is then hidden.
    */
   const selectedId = ref<number | null>(null)
 
@@ -97,10 +97,10 @@ export const useLibraryStore = defineStore('library', () => {
   const renamingId = ref<number | null>(null)
 
   /**
-   * Editor whose card is shown, `null` for none.
+   * Document whose card is shown, `null` for none.
    */
   const selected = computed(
-    () => library.value?.editors.find((editor) => editor.id === selectedId.value) ?? null,
+    () => library.value?.documents.find((entry) => entry.id === selectedId.value) ?? null,
   )
 
   /**
@@ -124,21 +124,21 @@ export const useLibraryStore = defineStore('library', () => {
   }
 
   /**
-   * Saving of an editor, from its tab: a draft opens the window on its card,
-   * to be placed in the folder shown; a saved editor opens it on its card,
+   * Saving of a document, from its tab: a draft opens the window on its card,
+   * to be placed in the folder shown; a saved document opens it on its card,
    * in its folder.
    *
-   * @param id Id of the editor.
+   * @param id Id of the document.
    */
   async function save(id: number): Promise<void> {
     await load()
-    const editor = library.value?.editors.find((item) => item.id === id)
-    if (editor === undefined) {
+    const entry = library.value?.documents.find((item) => item.id === id)
+    if (entry === undefined) {
       return
     }
-    if (editor.saved) {
+    if (entry.saved) {
       savingId.value = null
-      place.value = { kind: 'folder', id: editor.folder_id }
+      place.value = { kind: 'folder', id: entry.folder_id }
     } else {
       savingId.value = id
       if (place.value.kind !== 'folder') {
@@ -161,63 +161,63 @@ export const useLibraryStore = defineStore('library', () => {
   }
 
   /**
-   * Selects an editor, its card shown; `null` hides the card, except that of
+   * Selects a document, its card shown; `null` hides the card, except that of
    * a draft being saved.
    *
-   * @param id Id of the editor, `null` for none.
+   * @param id Id of the document, `null` for none.
    */
   function select(id: number | null): void {
     selectedId.value = id ?? savingId.value
   }
 
   /**
-   * Saves the card of an editor; a draft becomes saved. The open editor
+   * Saves the card of a document; a draft becomes saved. The open document
    * takes its name.
    *
-   * @param id Id of the editor.
+   * @param id Id of the document.
    * @param card Its whole card.
    */
-  async function saveCard(id: number, card: EditorCard): Promise<void> {
-    const editors = useEditorsStore()
+  async function saveCard(id: number, card: DocumentCard): Promise<void> {
+    const documents = useDocumentsStore()
     // A text save waiting would send the name it holds, after this one.
-    await editors.save(id)
-    await saveEditorCard(id, card)
+    await documents.save(id)
+    await saveDocumentCard(id, card)
     if (savingId.value === id) {
       savingId.value = null
     }
     await load()
-    const saved = library.value?.editors.find((editor) => editor.id === id)
+    const saved = library.value?.documents.find((entry) => entry.id === id)
     if (saved !== undefined) {
-      editors.applyCard(id, saved.name, saved.saved)
+      documents.applyCard(id, saved.name, saved.saved)
     }
   }
 
   /**
-   * Moves a saved editor to a folder.
+   * Moves a saved document to a folder.
    *
-   * @param id Id of the editor.
+   * @param id Id of the document.
    * @param folderId Folder, `null` for the root.
    */
-  async function moveEditor(id: number, folderId: number | null): Promise<void> {
-    const editor = library.value?.editors.find((item) => item.id === id)
-    if (library.value !== null && editor !== undefined && editor.folder_id !== folderId) {
-      await saveCard(id, { ...cardOf(editor, library.value), folder_id: folderId })
+  async function moveDocument(id: number, folderId: number | null): Promise<void> {
+    const entry = library.value?.documents.find((item) => item.id === id)
+    if (library.value !== null && entry !== undefined && entry.folder_id !== folderId) {
+      await saveCard(id, { ...cardOf(entry, library.value), folder_id: folderId })
     }
   }
 
   /**
-   * Takes an editor out of the library: a draft again, purged after the
-   * retention of the closed editors once closed.
+   * Takes a document out of the library: a draft again, purged after the
+   * retention of the closed documents once closed.
    *
-   * @param id Id of the editor.
+   * @param id Id of the document.
    */
   async function unsave(id: number): Promise<void> {
-    await unsaveEditor(id)
+    await unsaveDocument(id)
     selectedId.value = null
     await load()
-    const editor = library.value?.editors.find((item) => item.id === id)
-    if (editor !== undefined) {
-      useEditorsStore().applyCard(id, editor.name, false)
+    const entry = library.value?.documents.find((item) => item.id === id)
+    if (entry !== undefined) {
+      useDocumentsStore().applyCard(id, entry.name, false)
     }
   }
 
@@ -281,7 +281,7 @@ export const useLibraryStore = defineStore('library', () => {
     goTo,
     select,
     saveCard,
-    moveEditor,
+    moveDocument,
     unsave,
     addFolder,
     changeFolder,

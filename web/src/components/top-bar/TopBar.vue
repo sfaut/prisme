@@ -6,12 +6,12 @@
   connection of the active one, its chevron a menu of what it creates: an
   editor, on the connection of the active one or, from its submenu, on a
   connection or one of its databases (`newEditorMenu.ts`), or a connection in
-  the connections manager (later, a notebook), exports
+  the connections manager, or a notebook, exports
   manager (`ExportManager`), synchronisation state
   (`SyncStatus`), theme choice, and the account menu, headed by the user
   (initials, name, email address), which opens the user's profile
   (`ProfileDialog`), the connections manager (`ConnectionManager`), the
-  library of the editors (`LibraryDialog`, also Ctrl-K then O) and the
+  library (`LibraryDialog`, also Ctrl-K then O) and the
   preferences, the settings (`PreferencesDialog`).
 
   The windows it opens are its own: the menu only chooses which one shows.
@@ -24,6 +24,7 @@ import {
   Library,
   Monitor,
   Moon,
+  Notebook,
   Plus,
   RefreshCw,
   Server,
@@ -34,12 +35,14 @@ import {
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
+import { isEngineBuilt } from '@/api/engines'
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
 import { useConnectionsStore } from '@/stores/connections'
 import { useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
 import { useNamespacesStore } from '@/stores/namespaces'
+import { useNotebooksStore } from '@/stores/notebooks'
 import { useProfileStore } from '@/stores/profile'
 import { useUpdateStore } from '@/stores/update'
 
@@ -68,6 +71,7 @@ const editors = useEditorsStore()
 const connections = useConnectionsStore()
 const library = useLibraryStore()
 const namespaces = useNamespacesStore()
+const notebooks = useNotebooksStore()
 const update = useUpdateStore()
 
 onMounted(async () => {
@@ -83,6 +87,19 @@ onMounted(async () => {
     await connections.ensureLoaded()
   } catch {
     // Server unreachable: "Éditeur" opens no submenu of connections, its action stays.
+  }
+})
+
+/**
+ * Are the notebooks offered? Their results live in DuckDB, which a build can leave out.
+ */
+const notebooksOffered = ref(false)
+
+onMounted(async () => {
+  try {
+    notebooksOffered.value = await isEngineBuilt('duckdb')
+  } catch {
+    // Server unreachable: "Carnet" stays out of the menu.
   }
 })
 
@@ -177,6 +194,15 @@ const newItems = computed<MenuItem[]>(() => {
       onSelect: newEditor,
       ...(onConnections.length > 0 && { items: onConnections }),
     },
+    ...(notebooksOffered.value
+      ? [
+          {
+            label: t('top-bar.bar.new_notebook'),
+            icon: Notebook,
+            onSelect: () => void notebooks.create(),
+          },
+        ]
+      : []),
     {
       label: t('top-bar.bar.new_connection'),
       icon: Server,

@@ -1,0 +1,4 @@
+new_notebook: 'Nuovo quaderno'
+name: 'Nome del quaderno'
+rename: 'Rinominare il quaderno'
+rename_failed: 'Impossibile rinominare il quaderno «{name}».'

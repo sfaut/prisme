@@ -1,8 +1,8 @@
 <!--
-  Folder in the list of the library, above the editors of the folder
-  shown: a click shows it, it takes the editors and folders dropped on it,
+  Folder in the list of the library, above the documents of the folder
+  shown: a click shows it, it takes the documents and folders dropped on it,
   and is dragged itself into another folder. Its count is that of the saved
-  editors in it, its subfolders included.
+  documents in it, its subfolders included.
 -->
 <script setup lang="ts">
 import { Folder } from '@lucide/vue'
@@ -26,11 +26,11 @@ const store = useLibraryStore()
 const { t } = useI18n()
 
 /**
- * Count of its editors, in words.
+ * Count of its documents, in words.
  */
 const count = computed(() => {
-  const editors = store.library ? folderCount(store.library, props.folder.id) : 0
-  return t('library.folder_count', { count: editors }, editors)
+  const documents = store.library ? folderCount(store.library, props.folder.id) : 0
+  return t('library.folder_count', { count: documents }, documents)
 })
 
 const drop = useFolderDrop(() => props.folder.id)

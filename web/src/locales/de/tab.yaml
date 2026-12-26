@@ -1,3 +1,10 @@
+documents: 'Dokumente'
+close:
+  editor: 'Editor schließen'
+  notebook: 'Notizbuch schließen'
+  saved: 'In der Bibliothek behalten'
+  draft: 'Entwurf, bis zur Bereinigung wieder zu öffnen'
+save: 'In der Bibliothek speichern'
 rename:
   label: 'Name des Tabs'
   title: 'Umbenennen'

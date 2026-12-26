@@ -1,5 +1,5 @@
 /**
- * Dates of the library of the editors: when an editor changed, and the time
+ * Dates of the library of the documents: when a document changed, and the time
  * left before the purge of a closed draft.
  */
 
@@ -102,7 +102,7 @@ export function formatWhen(iso: string, now: number): string {
  * left: the user sees what they would lose by waiting.
  *
  * @param purgeAt Date of the purge, in ISO 8601.
- * @param retentionDays Retention of the closed editors, in days.
+ * @param retentionDays Retention of the closed documents, in days.
  * @param now Current instant, in milliseconds since the Unix epoch.
  */
 export function purgeNotice(

@@ -13,6 +13,10 @@ export type EngineInfo = {
    */
   engine: Engine;
   /**
+   * Is it in this build? The notebooks need DuckDB.
+   */
+  built: boolean;
+  /**
    * Flavors it serves, in the order of `Flavor::ALL`.
    */
   flavors: Array<Flavor>;

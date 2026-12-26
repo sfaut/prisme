@@ -1,26 +1,26 @@
 <!--
   Middle column of the library: the path of the place shown, then its
-  folders and its editors, or the editors that match the search, wherever
+  folders and its documents, or the documents that match the search, wherever
   they are.
 
   - Path bar: each folder of the path shows it; for a folder, its name is
     typed in place (Renommer), and an empty folder is deleted.
   - A folder row shows the folder, and takes what is dropped on it.
-  - An editor row: its name and badges, its description with its line
+  - A document row: its name and badges, its description with its line
     breaks and spaces (`v-text`, which the formatting of the template
     leaves alone), the two in one block trimmed to their capitals, then its
     connection, its state (open, time left before the purge of a closed
     draft, folder in a search) and its last change. A click shows its card,
-    a double click opens it; a saved editor is dragged to a folder.
+    a double click opens it; a saved document is dragged to a folder.
   - While a draft is saved, it shows first, in dashes, where it will go.
   - A click beside the rows hides the card.
 -->
 <script setup lang="ts">
-import { FileCode, Pencil, Trash2 } from '@lucide/vue'
+import { FileCode, Notebook, Pencil, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { LibraryEditor } from '@/api/generated/LibraryEditor'
+import type { LibraryDocument } from '@/api/generated/LibraryDocument'
 import { useConnectionsStore } from '@/stores/connections'
 import { attempt, useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
@@ -38,7 +38,7 @@ import {
   folderLabel,
   folderPath,
   searchWords,
-  shownEditors,
+  shownDocuments,
 } from './libraryView'
 
 const props = defineProps<{
@@ -50,7 +50,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /**
-   * The user opens an editor.
+   * The user opens a document.
    */
   open: [id: number]
 }>()
@@ -61,7 +61,12 @@ const connections = useConnectionsStore()
 const settings = useSettingsStore()
 
 /**
- * Connection of an editor, `undefined` for none.
+ * Icon of each kind of document.
+ */
+const ICONS = { editor: FileCode, notebook: Notebook }
+
+/**
+ * Connection of a document, `undefined` for none.
  *
  * @param id Id of the connection, `null` for none.
  */
@@ -75,16 +80,16 @@ function connectionOf(id: number | null) {
 const searching = computed(() => searchWords(props.query).length > 0)
 
 /**
- * Editors shown.
+ * Documents shown.
  */
-const editors = computed(() =>
+const documents = computed(() =>
   store.library === null
     ? []
-    : shownEditors(store.library, store.place, props.query, (id) => connectionOf(id)?.name ?? ''),
+    : shownDocuments(store.library, store.place, props.query, (id) => connectionOf(id)?.name ?? ''),
 )
 
 /**
- * Folders shown above the editors: those of the folder shown, outside a search.
+ * Folders shown above the documents: those of the folder shown, outside a search.
  */
 const folders = computed(() =>
   store.place.kind === 'folder' && !searching.value
@@ -97,7 +102,7 @@ const folders = computed(() =>
  */
 const saving = computed(() =>
   store.place.kind === 'folder' && !searching.value
-    ? (store.library?.editors.find((editor) => editor.id === store.savingId) ?? null)
+    ? (store.library?.documents.find((entry) => entry.id === store.savingId) ?? null)
     : null,
 )
 
@@ -139,9 +144,9 @@ const folder = computed(() => {
 })
 
 /**
- * Is the folder shown empty: neither folder nor editor in it?
+ * Is the folder shown empty: neither folder nor document in it?
  */
-const empty = computed(() => folders.value.length === 0 && editors.value.length === 0)
+const empty = computed(() => folders.value.length === 0 && documents.value.length === 0)
 
 /**
  * Name typed for the folder shown.
@@ -185,48 +190,48 @@ function commitName(): void {
 }
 
 /**
- * Line under an editor's description: its state, then its place in a
+ * Line under a document's description: its state, then its place in a
  * search.
  *
- * @param editor Editor.
+ * @param document Document.
  */
-function stateOf(editor: LibraryEditor): { text: string; warning: boolean }[] {
+function stateOf(entry: LibraryDocument): { text: string; warning: boolean }[] {
   const state: { text: string; warning: boolean }[] = []
-  if (editor.open) {
+  if (entry.open) {
     state.push({ text: t('library.list.open'), warning: false })
-  } else if (editor.purge_at !== '') {
+  } else if (entry.purge_at !== '') {
     const notice = purgeNotice(
-      editor.purge_at,
+      entry.purge_at,
       settings.settings?.closed_editors_retention_days ?? 1,
       Date.now(),
     )
     state.push({ text: notice.text, warning: notice.soon })
   }
-  if (searching.value && editor.saved) {
+  if (searching.value && entry.saved) {
     state.push({
-      text: folderLabel(store.library?.folders ?? [], editor.folder_id),
+      text: folderLabel(store.library?.folders ?? [], entry.folder_id),
       warning: false,
     })
   }
   state.push({
-    text: t('library.list.modified', { when: formatWhen(editor.updated_at, Date.now()) }),
+    text: t('library.list.modified', { when: formatWhen(entry.updated_at, Date.now()) }),
     warning: false,
   })
   return state
 }
 
 /**
- * Badges of an editor, in the order of their names.
+ * Badges of a document, in the order of their names.
  *
- * @param editor Editor.
+ * @param document Document.
  */
-function badgesOf(editor: LibraryEditor) {
-  return (store.library?.badges ?? []).filter((badge) => editor.badges.includes(badge.id))
+function badgesOf(entry: LibraryDocument) {
+  return (store.library?.badges ?? []).filter((badge) => entry.badges.includes(badge.id))
 }
 
 const rows = useTemplateRef<HTMLElement[]>('rows')
 
-// The editor selected with the arrows stays in view.
+// The document selected with the arrows stays in view.
 watch(
   () => store.selectedId,
   async () => {
@@ -293,64 +298,70 @@ watch(
           role="option"
           aria-selected="true"
         >
-          <file-code class="size-5 shrink-0 text-primary" aria-hidden="true" />
+          <component
+            :is="ICONS[saving.kind]"
+            class="size-5 shrink-0 text-primary"
+            aria-hidden="true"
+          />
           <span class="text-lg font-semibold text-fg-strong italic">{{ saving.name }}</span>
         </li>
         <li
-          v-for="editor in editors"
-          :key="editor.id"
+          v-for="entry in documents"
+          :key="entry.id"
           ref="rows"
           class="flex cursor-pointer gap-3 border-b border-line-faint px-3 py-3"
           :class="
-            editor.id === store.selectedId
+            entry.id === store.selectedId
               ? 'bg-primary/10 shadow-[inset_var(--marker-width)_0_0_var(--color-primary)]'
               : 'hover:bg-surface-sunken'
           "
           role="option"
-          :aria-selected="editor.id === store.selectedId"
-          :draggable="editor.saved"
-          @click="store.select(editor.id)"
-          @dblclick="emit('open', editor.id)"
-          @dragstart="startDrag($event, { kind: 'editor', id: editor.id })"
+          :aria-selected="entry.id === store.selectedId"
+          :draggable="entry.saved"
+          @click="store.select(entry.id)"
+          @dblclick="emit('open', entry.id)"
+          @dragstart="startDrag($event, { kind: 'document', id: entry.id })"
           @dragend="endDrag"
         >
-          <file-code class="size-5 shrink-0 text-fg-secondary" aria-hidden="true" />
+          <component
+            :is="ICONS[entry.kind]"
+            class="size-5 shrink-0 text-fg-secondary"
+            aria-hidden="true"
+          />
           <div class="flex min-w-0 flex-1 flex-col gap-2">
             <!-- The name and its description, trimmed to their capitals: one block. -->
             <div class="flex flex-col">
               <div class="flex flex-wrap items-center gap-2">
                 <span
                   class="text-lg font-semibold text-fg-strong text-trim"
-                  :class="{ italic: !editor.saved }"
+                  :class="{ italic: !entry.saved }"
                 >
-                  {{ editor.name }}
+                  {{ entry.name }}
                 </span>
                 <library-badge
-                  v-for="badge in badgesOf(editor)"
+                  v-for="badge in badgesOf(entry)"
                   :key="badge.id"
                   :name="badge.name"
                   :hue="badge.hue"
                 />
               </div>
               <p
-                v-if="editor.description !== ''"
+                v-if="entry.description !== ''"
                 class="break-words whitespace-pre-wrap text-fg-secondary text-trim"
-                v-text="editor.description"
+                v-text="entry.description"
               />
             </div>
             <div class="flex flex-wrap items-center gap-2 text-sm text-fg-faint">
-              <template v-if="connectionOf(editor.connection_id)">
+              <template v-if="connectionOf(entry.connection_id)">
                 <connection-flavor-badge
-                  v-if="connectionOf(editor.connection_id)!.probe"
-                  :flavor="connectionOf(editor.connection_id)!.probe!.flavor"
-                  :version="connectionOf(editor.connection_id)!.probe!.version"
+                  v-if="connectionOf(entry.connection_id)!.probe"
+                  :flavor="connectionOf(entry.connection_id)!.probe!.flavor"
+                  :version="connectionOf(entry.connection_id)!.probe!.version"
                 />
-                <span class="text-fg-secondary">{{
-                  connectionOf(editor.connection_id)!.name
-                }}</span>
+                <span class="text-fg-secondary">{{ connectionOf(entry.connection_id)!.name }}</span>
               </template>
               <span
-                v-for="(part, index) in stateOf(editor)"
+                v-for="(part, index) in stateOf(entry)"
                 :key="index"
                 :class="{ 'text-warning': part.warning }"
               >

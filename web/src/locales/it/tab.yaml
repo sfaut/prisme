@@ -1,3 +1,10 @@
+documents: 'Documenti'
+close:
+  editor: 'Chiudere l’editor'
+  notebook: 'Chiudere il quaderno'
+  saved: 'Conservato nella libreria'
+  draft: 'Bozza, riapribile fino alla sua eliminazione'
+save: 'Salvare nella libreria'
 rename:
   label: 'Nome della scheda'
   title: 'Rinominare'

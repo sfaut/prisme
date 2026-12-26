@@ -1,6 +1,6 @@
 <!--
   Layout of the screen: on top, the application bar (`TopBar`), across the
-  whole width; below, the frame of the editors: their tabs (`EditorTabBar`),
+  whole width; below, the frame of the documents: their tabs (`DocumentTabBar`),
   across the whole width, then three columns: on the left, the object
   navigator; in the middle, the view of the active editor (`EditorView`):
   its connection, its session and its result tabs; on the right, the data
@@ -53,16 +53,19 @@ import type { SessionStatus } from './api/querySession/state'
 
 import { useConnectionsStore } from './stores/connections'
 import { useConsoleStore } from './stores/console'
+import { useDocumentsStore } from './stores/documents'
 import { useEditorDisplaysStore } from './stores/editorDisplays'
 import { type EditorEntry, useEditorsStore } from './stores/editors'
+import { useNotebooksStore } from './stores/notebooks'
 import { showEditor } from './components/ui/toasts'
 
 import TopBar from '@/components/top-bar/TopBar.vue'
 import ConsolePanel from '@/components/console/ConsolePanel.vue'
 import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
-import EditorTabBar from '@/components/editor/EditorTabBar.vue'
+import DocumentTabBar from '@/components/tab/DocumentTabBar.vue'
 import LibraryDialog from '@/components/library/LibraryDialog.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
+import NotebookView from '@/components/notebook/NotebookView.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
 import PanelActivityBar from '@/components/panel/PanelActivityBar.vue'
@@ -78,7 +81,9 @@ import { type Message } from '@/api/messages'
 
 const { t } = useI18n()
 const connections = useConnectionsStore()
+const documents = useDocumentsStore()
 const editors = useEditorsStore()
+const notebooks = useNotebooksStore()
 const displays = useEditorDisplaysStore()
 
 /**
@@ -95,7 +100,7 @@ const consoleStore = useConsoleStore()
 // its console is open, the only one mounted.
 watch(
   () => {
-    const id = editors.activeId
+    const id = editors.active?.id ?? null
     return id !== null && panelsOf(id).console.open ? id : null
   },
   (id) => consoleStore.follow(id),
@@ -104,12 +109,12 @@ watch(
 onUnmounted(() => consoleStore.follow(null))
 
 // The notifications go to the debug log of the editor on screen.
-watch(() => editors.activeId, showEditor, { immediate: true })
+watch(() => editors.active?.id ?? null, showEditor, { immediate: true })
 
 /**
- * Error loading or saving the editors, `null` if none.
+ * Error loading or saving the documents, `null` if none.
  */
-const editorsError = ref<Message | null>(null)
+const documentsError = ref<Message | null>(null)
 
 /**
  * Current database of each editor's session (it changes with `USE`); that
@@ -267,11 +272,11 @@ const openingNamespaces = ref<Record<number, Namespace>>({})
 const views = shallowReactive(new Map<number, InstanceType<typeof EditorView>>())
 
 /**
- * Active editor, in the form expected by Reka UI's tabs.
+ * Active document, in the form expected by Reka UI's tabs.
  */
 const activeTab = computed({
-  get: () => editors.activeId ?? 0,
-  set: (id: string | number) => editors.activate(Number(id)),
+  get: () => documents.activeId ?? 0,
+  set: (id: string | number) => documents.activate(Number(id)),
 })
 
 /**
@@ -284,16 +289,16 @@ function connectionOf(connectionId: number | null) {
 }
 
 /**
- * Reports a failure loading or saving the editors.
+ * Reports a failure loading or saving the documents.
  *
  * @param failure Received error.
  */
 function report(failure: unknown): void {
-  editorsError.value = errorMessage(failure)
+  documentsError.value = errorMessage(failure)
 }
 
 onMounted(() => {
-  editors.load().catch(report)
+  documents.load().catch(report)
 })
 
 // The source highlighted in the navigator is the connection of the active editor.
@@ -512,13 +517,14 @@ async function disconnect(editorId: number): Promise<void> {
 }
 
 /**
- * Closes an editor, after a confirmation if its transaction is open.
+ * Closes a document, after a confirmation if it is an editor whose
+ * transaction is open.
  *
- * @param editorId Id of the editor.
+ * @param id Id of the document.
  */
-async function closeEditor(editorId: number): Promise<void> {
-  if (await mayEnd(editorId, 'close')) {
-    await editors.close(editorId).catch(report)
+async function closeDocument(id: number): Promise<void> {
+  if (await mayEnd(id, 'close')) {
+    await documents.close(id).catch(report)
   }
 }
 
@@ -546,10 +552,10 @@ function selectSource(editorId: number, connectionId: number): void {
       as="main"
       class="flex min-h-0 min-w-0 flex-1 flex-col"
     >
-      <div v-if="editorsError" class="flex flex-col px-4 pt-3">
-        <ui-message tone="error" :message="editorsError" @close="editorsError = null" />
+      <div v-if="documentsError" class="flex flex-col px-4 pt-3">
+        <ui-message tone="error" :message="documentsError" @close="documentsError = null" />
       </div>
-      <editor-tab-bar @close="closeEditor" />
+      <document-tab-bar @close="closeDocument" />
       <library-dialog />
       <tabs-content
         v-for="editor in editors.editors"
@@ -557,11 +563,7 @@ function selectSource(editorId: number, connectionId: number): void {
         :value="editor.id"
         class="flex min-h-0 min-w-0 flex-1"
       >
-        <panel-activity-bar
-          :editor-id="editor.id"
-          :active="editor.id === editors.activeId"
-          @close="closeEditor(editor.id)"
-        />
+        <panel-activity-bar :editor-id="editor.id" :active="editor.id === documents.activeId" />
         <split-group direction="vertical" class="min-w-0 flex-1">
           <split-panel
             :id="`columns-panel-${editor.id}`"
@@ -588,7 +590,7 @@ function selectSource(editorId: number, connectionId: number): void {
                 >
                   <navigator-panel
                     :editor-id="editor.id"
-                    :active="editor.id === editors.activeId"
+                    :active="editor.id === documents.activeId"
                     :selected-id="editor.connectionId"
                     :current-namespace="namespaceOf(editor)"
                     :session-databases="sessionDatabasesOf(editor)"
@@ -649,7 +651,7 @@ function selectSource(editorId: number, connectionId: number): void {
                   "
                   :key="`${editor.connectionId}-${connections.versions[editor.connectionId!] ?? 0}-${attempts[editor.id] ?? 0}`"
                   :editor-id="editor.id"
-                  :active="editor.id === editors.activeId"
+                  :active="editor.id === documents.activeId"
                   :connection="connectionOf(editor.connectionId)!"
                   :opening-namespace="openingNamespaces[editor.id]"
                   :sql="editor.sql"
@@ -658,7 +660,7 @@ function selectSource(editorId: number, connectionId: number): void {
                   @status="(status) => followStatus(editor.id, status)"
                   @transaction="(open) => (editors.transactions[editor.id] = open)"
                   @databases="(list) => (sessionDatabases[editor.id] = list)"
-                  @progress="(progress) => (editors.progress[editor.id] = progress)"
+                  @progress="(progress) => (documents.progress[editor.id] = progress)"
                 />
                 <div v-else class="flex max-w-xs flex-col items-center gap-3 text-center">
                   <span class="flex rounded-full bg-surface-raised p-4">
@@ -718,13 +720,21 @@ function selectSource(editorId: number, connectionId: number): void {
             @update:folded="(folded: boolean) => (panelsOf(editor.id).console.open = !folded)"
           >
             <section
-              v-if="panelsOf(editor.id).console.open && editor.id === editors.activeId"
+              v-if="panelsOf(editor.id).console.open && editor.id === documents.activeId"
               class="flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-1 pb-4"
             >
               <console-panel />
             </section>
           </split-panel>
         </split-group>
+      </tabs-content>
+      <tabs-content
+        v-for="notebook in notebooks.notebooks"
+        :key="notebook.id"
+        :value="notebook.id"
+        class="flex min-h-0 min-w-0 flex-1"
+      >
+        <notebook-view :notebook="notebook" />
       </tabs-content>
     </tabs-root>
   </div>

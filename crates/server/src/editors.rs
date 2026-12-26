@@ -8,24 +8,18 @@
 //! Their rows are saved in chunks (`result_chunks`), which the page reads
 //! one by one: neither a value of the internal database nor an answer holds
 //! the rows of a whole result, whatever its size. Its display (panels,
-//! object navigator) is saved with it (`editor_display.rs`). Closing an editor marks
-//! it as closed (`closed_at`), with everything it holds. A draft, an editor
-//! never saved in the library (`library.rs`), stays reopenable for the days
-//! set in the preferences of the user (1 by default), then it is purged; a
-//! draft closed with a blank text is deleted at once, results included. A
-//! saved editor is kept, closed, in the library.
+//! object navigator) is saved with it (`editor_display.rs`). An editor is a
+//! document (`documents.rs`), which lists it, orders it, closes it and opens
+//! it again; a draft closed with a blank text holds nothing, and is deleted
+//! at once, results included.
 //!
 //! Routes:
 //!
 //! | Method and path                          | Role                                                    |
 //! |------------------------------------------|---------------------------------------------------------|
-//! | `GET /api/editors`                       | Open editors, in order.                                 |
 //! | `POST /api/editors`                      | Creates an empty editor, after the others.              |
 //! | `PUT /api/editors/{id}`                  | Changes the name, the text or the connection (204).     |
 //! | `PUT /api/editors/{id}/display`          | Saves the display of the editor (204).                  |
-//! | `DELETE /api/editors/{id}`               | Closes the editor, reopenable unless blank (204).       |
-//! | `PUT /api/editors/order`                 | Orders the open editors as given (204).                 |
-//! | `POST /api/editors/{id}/reopen`          | Reopens a closed editor (204).                          |
 //! | `GET /api/editors/{id}/results`          | Result tabs of the editor, with their number of chunks. |
 //! | `PUT /api/editors/{id}/results/order`    | Orders the result tabs as given (204).                  |
 //! | `PUT /api/results/{id}`                  | Renames or pins a result tab (204).                     |
@@ -52,17 +46,16 @@ use ts_rs::TS;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
-use crate::connections::count;
 use crate::default_namespace::DefaultNamespace;
+use crate::documents::{
+    self, DocumentsError, NOW, Order, check_name, no_content_or_not_found, normalize_name,
+};
 use crate::editor_display::EditorDisplay;
-use crate::error_detail::{ErrorDetail, Field};
+use crate::error_detail::ErrorDetail;
 use crate::grid_display::GridDisplay;
 use crate::query_session::LimitReport;
 use crate::settings::{EDITOR_MAX_MEGABYTES, MEGABYTE};
 use crate::tab_pivot::{ReplacedTab, TabPivot, carry_over};
-
-/// Maximum length of the name of an editor or a result tab, in characters.
-const NAME_MAX_LENGTH: usize = 100;
 
 /// Name of an editor that has neither a name given by its user nor a connection.
 const DEFAULT_NAME: &str = "Nouvel éditeur";
@@ -74,25 +67,6 @@ const DEFAULT_NAME: &str = "Nouvel éditeur";
 /// of about 1.9 MB. The setting of the user is checked on the text itself
 /// (`check_text_size`).
 const UPDATE_BODY_MAX_BYTES: usize = (2 * (*EDITOR_MAX_MEGABYTES.end() as usize) + 1) * MEGABYTE;
-
-/// Current instant, in the format of the internal database's date columns.
-pub(crate) const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
-
-/// Errors managing editors.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum EditorsError {
-    /// Invalid input: the message says which field and why.
-    #[error("{0}")]
-    Invalid(ErrorDetail),
-
-    /// Error of the internal database.
-    #[error("internal database: {0}")]
-    Sqlite(#[from] rusqlite::Error),
-
-    /// Unreadable saved result.
-    #[error("unreadable saved result: {0}")]
-    Json(#[from] serde_json::Error),
-}
 
 /// Open editor, as the interface receives it.
 #[derive(Debug, Serialize, TS)]
@@ -222,14 +196,6 @@ pub(crate) struct ResultTabUpdate {
     pub pinned: bool,
 }
 
-/// New order of a list: ids in display order.
-#[derive(Debug, Deserialize, TS)]
-#[ts(export)]
-pub(crate) struct Order {
-    /// Ids, from first to last.
-    pub ids: Vec<i64>,
-}
-
 /// Creation of an editor.
 #[derive(Debug, Default, Deserialize, TS)]
 #[ts(export)]
@@ -243,33 +209,13 @@ pub(crate) struct NewEditor {
     pub namespace: Namespace,
 }
 
-/// Checks the length of a name.
-pub(crate) fn check_name(name: &str) -> Result<(), EditorsError> {
-    let length = name.chars().count();
-    if length > NAME_MAX_LENGTH {
-        return Err(EditorsError::Invalid(ErrorDetail::FieldLength {
-            field: Field::Name,
-            min: 0,
-            max: count(NAME_MAX_LENGTH),
-            length: count(length),
-        }));
-    }
-    Ok(())
-}
-
-/// Cleans a name typed by the user: every run of blanks (space, tab, line
-/// breaks...) becomes a single space, and the ends are trimmed.
-pub(crate) fn normalize_name(name: &str) -> String {
-    name.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
 /// Name given to an editor that has none: the name of its connection, or
 /// `DEFAULT_NAME` without a connection (or with one of another user).
 pub(crate) fn default_name(
     db: &Connection,
     user_id: i64,
     connection_id: Option<i64>,
-) -> Result<String, EditorsError> {
+) -> Result<String, DocumentsError> {
     let name = db
         .query_row(
             "SELECT name FROM connections WHERE id = ?1 AND user_id = ?2",
@@ -280,23 +226,9 @@ pub(crate) fn default_name(
     Ok(name.unwrap_or_else(|| DEFAULT_NAME.to_string()))
 }
 
-/// Deletes the drafts closed for longer than the retention of their user
-/// (`closed_editors_retention_days`), all users together, with their result
-/// tabs: a saved editor is kept. Returns their number.
-pub(crate) fn purge(db: &Connection) -> Result<usize, EditorsError> {
-    Ok(db.execute(
-        "DELETE FROM documents WHERE closed_at != '' AND saved_at = ''
-         AND closed_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (
-             SELECT closed_editors_retention_days FROM users WHERE users.id = documents.user_id
-         ) || ' days')",
-        [],
-    )?)
-}
-
 /// Open editors of the user, in order (without their result tabs, read
 /// editor by editor: `results_of`).
-pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, EditorsError> {
-    purge(db)?;
+pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Editor>, DocumentsError> {
     let mut statement = db.prepare(
         "SELECT id, name, connection_id, sql, display, saved_at != ''
          FROM editors JOIN documents USING (id)
@@ -337,7 +269,7 @@ pub(crate) fn results_of(
     db: &Connection,
     user_id: i64,
     editor_id: i64,
-) -> Result<Option<Vec<ResultTab>>, EditorsError> {
+) -> Result<Option<Vec<ResultTab>>, DocumentsError> {
     if connection_of(db, user_id, editor_id)?.is_none() {
         return Ok(None);
     }
@@ -346,7 +278,7 @@ pub(crate) fn results_of(
 
 /// Result tabs of an editor, in display order, with the number of chunks of
 /// their saved run and whether they can run their query again.
-fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, EditorsError> {
+fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, DocumentsError> {
     let flavor: Option<String> = db
         .query_row(
             "SELECT probes.flavor FROM editors
@@ -411,7 +343,7 @@ pub(crate) fn saved_chunk(
     user_id: i64,
     id: i64,
     position: u32,
-) -> Result<Option<String>, EditorsError> {
+) -> Result<Option<String>, DocumentsError> {
     Ok(db
         .query_row(
             "SELECT result_chunks.rows FROM result_chunks
@@ -432,7 +364,7 @@ pub(crate) fn chunk(
     tab_id: i64,
     run: i64,
     position: u32,
-) -> Result<Option<String>, EditorsError> {
+) -> Result<Option<String>, DocumentsError> {
     Ok(db
         .query_row(
             "SELECT rows FROM result_chunks WHERE tab_id = ?1 AND run = ?2 AND position = ?3",
@@ -448,7 +380,7 @@ pub(crate) fn connection_of(
     db: &Connection,
     user_id: i64,
     id: i64,
-) -> Result<Option<Option<i64>>, EditorsError> {
+) -> Result<Option<Option<i64>>, DocumentsError> {
     Ok(db
         .query_row(
             "SELECT connection_id FROM editors JOIN documents USING (id)
@@ -467,7 +399,7 @@ pub(crate) fn namespace_of(
     db: &Connection,
     user_id: i64,
     id: i64,
-) -> Result<Namespace, EditorsError> {
+) -> Result<Namespace, DocumentsError> {
     let saved = db
         .query_row(
             "SELECT database_name, schema_name FROM editors JOIN documents USING (id)
@@ -490,7 +422,7 @@ pub(crate) fn save_namespace(
     db: &Connection,
     id: i64,
     namespace: &Namespace,
-) -> Result<(), EditorsError> {
+) -> Result<(), DocumentsError> {
     let connection_id = db
         .query_row(
             "SELECT connection_id FROM editors WHERE id = ?1",
@@ -510,7 +442,7 @@ pub(crate) fn save_namespace(
 /// Forgets the namespace saved for editor `id` if one of its levels is
 /// `name`, which no longer opens (database dropped, access withdrawn): its
 /// next session opens on the namespace of the connection.
-pub(crate) fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), EditorsError> {
+pub(crate) fn forget_namespace(db: &Connection, id: i64, name: &str) -> Result<(), DocumentsError> {
     db.execute(
         "UPDATE editors SET database_name = '', schema_name = ''
          WHERE id = ?1 AND ?2 IN (database_name, schema_name)",
@@ -526,7 +458,7 @@ fn default_namespace(
     db: &Connection,
     connection_id: Option<i64>,
     namespace: &Namespace,
-) -> Result<DefaultNamespace, EditorsError> {
+) -> Result<DefaultNamespace, DocumentsError> {
     let engine: Option<String> = db
         .query_row(
             "SELECT engine FROM connections WHERE id = ?1",
@@ -548,17 +480,11 @@ pub(crate) fn create(
     db: &Connection,
     user_id: i64,
     new: &NewEditor,
-) -> Result<Editor, EditorsError> {
+) -> Result<Editor, DocumentsError> {
     let name = default_name(db, user_id, new.connection_id)?;
     let opening = default_namespace(db, new.connection_id, &new.namespace)?;
     let transaction = db.unchecked_transaction()?;
-    transaction.execute(
-        "INSERT INTO documents (user_id, name, position)
-         SELECT ?1, ?2, COALESCE(MAX(position) + 1, 0) FROM documents
-         WHERE user_id = ?1 AND closed_at = ''",
-        params![user_id, name],
-    )?;
-    let id = transaction.last_insert_rowid();
+    let id = documents::insert(&transaction, user_id, &name)?;
     transaction.execute(
         "INSERT INTO editors (id, connection_id, database_name, schema_name)
          VALUES (?1, ?2, ?3, ?4)",
@@ -587,7 +513,7 @@ pub(crate) fn create(
 ///
 /// # Errors
 ///
-/// `EditorsError::Invalid` with `ErrorDetail::EditorTextTooLarge` for a text
+/// `DocumentsError::Invalid` with `ErrorDetail::EditorTextTooLarge` for a text
 /// larger than the setting of the user (`editor_max_megabytes`), with
 /// `ErrorDetail::FieldLength` for a name too long.
 pub(crate) fn update(
@@ -595,7 +521,7 @@ pub(crate) fn update(
     user_id: i64,
     id: i64,
     changed: &EditorUpdate,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     check_text_size(db, user_id, &changed.sql)?;
     let mut name = normalize_name(&changed.name);
     if name.is_empty() {
@@ -624,14 +550,14 @@ pub(crate) fn update(
 
 /// Checks that the text of an editor stays within the largest text of the
 /// settings of user `user_id`, in bytes of UTF-8.
-fn check_text_size(db: &Connection, user_id: i64, sql: &str) -> Result<(), EditorsError> {
+fn check_text_size(db: &Connection, user_id: i64, sql: &str) -> Result<(), DocumentsError> {
     let max_megabytes: u32 = db.query_row(
         "SELECT editor_max_megabytes FROM users WHERE id = ?1",
         params![user_id],
         |row| row.get(0),
     )?;
     if sql.len() > max_megabytes as usize * MEGABYTE {
-        return Err(EditorsError::Invalid(ErrorDetail::EditorTextTooLarge {
+        return Err(DocumentsError::Invalid(ErrorDetail::EditorTextTooLarge {
             bytes: u32::try_from(sql.len()).unwrap_or(u32::MAX),
             max_megabytes,
         }));
@@ -646,7 +572,7 @@ pub(crate) fn update_display(
     user_id: i64,
     id: i64,
     display: &EditorDisplay,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     let updated = db.execute(
         "UPDATE editors SET display = ?3
          WHERE id = ?1
@@ -656,64 +582,23 @@ pub(crate) fn update_display(
     Ok(updated == 1)
 }
 
-/// Orders the user's open editors as given.
-pub(crate) fn reorder(db: &Connection, user_id: i64, order: &Order) -> Result<(), EditorsError> {
-    for (position, id) in (0_i64..).zip(&order.ids) {
-        db.execute(
-            "UPDATE documents SET position = ?3 WHERE id = ?1 AND user_id = ?2",
-            params![id, user_id, position],
-        )?;
-    }
-    Ok(())
-}
-
 /// Is this text blank: made only of the characters of `\s` in a JavaScript
 /// regular expression? They are Unicode's white space (`char::is_whitespace`)
 /// without the next line (U+0085), plus the byte order mark (U+FEFF).
-fn is_blank(text: &str) -> bool {
+pub(crate) fn is_blank(text: &str) -> bool {
     text.chars()
         .all(|c| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
-/// Closes editor `id`: a saved editor stays in the library, a draft stays
-/// reopenable until its purge. A draft whose text is blank (`is_blank`) holds
-/// nothing worth reopening: it is deleted at once, with its result tabs.
-/// Returns `false` if it does not exist, is already closed or belongs to
-/// another user.
-pub(crate) fn close(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
-    let editor: Option<(String, bool)> = db
+/// Text of the editor `id`, `None` if no editor has this id.
+pub(crate) fn text_of(db: &Connection, id: i64) -> Result<Option<String>, DocumentsError> {
+    Ok(db
         .query_row(
-            "SELECT sql, saved_at != '' FROM editors JOIN documents USING (id)
-             WHERE id = ?1 AND user_id = ?2 AND closed_at = ''",
-            params![id, user_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()?;
-    let Some((text, saved)) = editor else {
-        return Ok(false);
-    };
-    if !saved && is_blank(&text) {
-        db.execute("DELETE FROM documents WHERE id = ?1", params![id])?;
-    } else {
-        db.execute(
-            &format!("UPDATE documents SET closed_at = {NOW} WHERE id = ?1"),
+            "SELECT sql FROM editors WHERE id = ?1",
             params![id],
-        )?;
-    }
-    Ok(true)
-}
-
-/// Reopens the closed editor `id`, after the open editors. Returns `false` if
-/// it does not exist, is already open or belongs to another user.
-pub(crate) fn reopen(db: &Connection, user_id: i64, id: i64) -> Result<bool, EditorsError> {
-    let reopened = db.execute(
-        "UPDATE documents SET closed_at = '',
-             position = (SELECT COALESCE(MAX(position) + 1, 0) FROM documents
-                         WHERE user_id = ?2 AND closed_at = '')
-         WHERE id = ?1 AND user_id = ?2 AND closed_at != ''",
-        params![id, user_id],
-    )?;
-    Ok(reopened == 1)
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 /// Renames or pins the result tab `id`, if it belongs to an editor of the
@@ -723,7 +608,7 @@ pub(crate) fn update_result_tab(
     user_id: i64,
     id: i64,
     changed: &ResultTabUpdate,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     check_name(&changed.name)?;
     let updated = db.execute(
         "UPDATE result_tabs SET name = ?3, pinned = ?4
@@ -747,7 +632,7 @@ pub(crate) fn update_result_grid(
     user_id: i64,
     id: i64,
     grid: &GridDisplay,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     let updated = db.execute(
         "UPDATE result_tabs SET grid = ?3
          WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
@@ -763,7 +648,7 @@ pub(crate) fn update_result_pivot(
     user_id: i64,
     id: i64,
     pivot: &TabPivot,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     let updated = db.execute(
         "UPDATE result_tabs SET pivot = ?3
          WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
@@ -778,7 +663,7 @@ pub(crate) fn delete_result_tab(
     db: &Connection,
     user_id: i64,
     id: i64,
-) -> Result<bool, EditorsError> {
+) -> Result<bool, DocumentsError> {
     let deleted = db.execute(
         "DELETE FROM result_tabs
          WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
@@ -793,7 +678,7 @@ pub(crate) fn reorder_result_tabs(
     user_id: i64,
     editor_id: i64,
     order: &Order,
-) -> Result<(), EditorsError> {
+) -> Result<(), DocumentsError> {
     for (position, id) in (0_i64..).zip(&order.ids) {
         db.execute(
             "UPDATE result_tabs SET position = ?3
@@ -806,7 +691,7 @@ pub(crate) fn reorder_result_tabs(
 }
 
 /// Unpinned result tabs of an editor, which the next batch replaces.
-fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, EditorsError> {
+fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, DocumentsError> {
     let mut statement = db.prepare(
         "SELECT query, sql, pivot, grid FROM result_tabs
          WHERE editor_id = ?1 AND pinned = 0 ORDER BY position, id",
@@ -856,7 +741,7 @@ pub(crate) fn start_batch(
     db: &Connection,
     editor_id: i64,
     queries: &[(u32, String)],
-) -> Result<Vec<NewTab>, EditorsError> {
+) -> Result<Vec<NewTab>, DocumentsError> {
     let carried = carry_over(replaced_tabs(db, editor_id)?, queries);
     let last: u32 = db.query_row(
         "SELECT COALESCE(MAX(ordinal), 0) FROM result_tabs WHERE editor_id = ?1",
@@ -912,7 +797,7 @@ pub(crate) fn add_tab(
     editor_id: i64,
     query: u32,
     sql: &str,
-) -> Result<(i64, u32), EditorsError> {
+) -> Result<(i64, u32), DocumentsError> {
     let (position, ordinal): (i64, u32) = db.query_row(
         "SELECT COALESCE(MAX(position) + 1, 0), COALESCE(MAX(ordinal), 0) + 1
          FROM result_tabs WHERE editor_id = ?1",
@@ -944,7 +829,7 @@ pub(crate) fn start_refresh(
     db: &Connection,
     editor_id: i64,
     tab_id: i64,
-) -> Result<Option<(i64, u32)>, EditorsError> {
+) -> Result<Option<(i64, u32)>, DocumentsError> {
     let saved: Option<(i64, u32)> = db
         .query_row(
             "SELECT run, ordinal FROM result_tabs WHERE id = ?1 AND editor_id = ?2",
@@ -971,7 +856,7 @@ pub(crate) fn save_chunk(
     run: i64,
     position: u32,
     rows: &str,
-) -> Result<(), EditorsError> {
+) -> Result<(), DocumentsError> {
     db.execute(
         "INSERT INTO result_chunks (tab_id, run, position, rows)
          SELECT id, ?2, ?3, ?4 FROM result_tabs WHERE id = ?1",
@@ -986,7 +871,7 @@ pub(crate) fn save_result(
     db: &Connection,
     tab_id: i64,
     result: &SavedResult,
-) -> Result<(), EditorsError> {
+) -> Result<(), DocumentsError> {
     db.execute(
         "UPDATE result_tabs SET result = ?2 WHERE id = ?1",
         params![tab_id, serde_json::to_string(result)?],
@@ -1002,7 +887,7 @@ pub(crate) fn finish_refresh(
     tab_id: i64,
     run: i64,
     result: &SavedResult,
-) -> Result<(), EditorsError> {
+) -> Result<(), DocumentsError> {
     let transaction = db.unchecked_transaction()?;
     transaction.execute(
         "UPDATE result_tabs SET result = ?2, run = ?3 WHERE id = ?1",
@@ -1019,7 +904,7 @@ pub(crate) fn finish_refresh(
 /// Deletes the chunks of run `run` of the result tab `tab_id`: those of a
 /// refresh that failed, or that the end of the session interrupted. The tab
 /// keeps its saved result.
-pub(crate) fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), EditorsError> {
+pub(crate) fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), DocumentsError> {
     db.execute(
         "DELETE FROM result_chunks WHERE tab_id = ?1 AND run = ?2",
         params![tab_id, run],
@@ -1030,15 +915,11 @@ pub(crate) fn discard_run(db: &Connection, tab_id: i64, run: i64) -> Result<(), 
 /// Routes of the editors.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/api/editors", get(list_editors).post(create_editor))
-        .route("/api/editors/order", put(reorder_editors))
+        .route("/api/editors", post(create_editor))
         .route(
             "/api/editors/{id}",
-            put(update_editor)
-                .layer(DefaultBodyLimit::max(UPDATE_BODY_MAX_BYTES))
-                .delete(close_editor),
+            put(update_editor).layer(DefaultBodyLimit::max(UPDATE_BODY_MAX_BYTES)),
         )
-        .route("/api/editors/{id}/reopen", post(reopen_editor))
         .route("/api/editors/{id}/display", put(save_display))
         .route("/api/editors/{id}/results", get(list_results))
         .route("/api/editors/{id}/results/order", put(reorder_results))
@@ -1049,15 +930,6 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/results/{id}/chunks/{position}", get(read_chunk))
         .route("/api/results/{id}/pivot", put(update_pivot))
         .route("/api/results/{id}/grid", put(update_grid))
-}
-
-/// `GET /api/editors`: open editors, in order.
-async fn list_editors(
-    State(state): State<AppState>,
-    user: CurrentUser,
-) -> Result<Json<Vec<Editor>>, ApiError> {
-    let editors = state.with_db(move |db, _| list_open(db, user.id)).await?;
-    Ok(Json(editors))
 }
 
 /// `POST /api/editors`: creates an empty editor.
@@ -1072,15 +944,6 @@ async fn create_editor(
     Ok((StatusCode::CREATED, Json(editor)))
 }
 
-/// Empty response (204) or 404 depending on whether the target was found.
-fn no_content_or_not_found(found: bool) -> Result<StatusCode, ApiError> {
-    if found {
-        Ok(StatusCode::NO_CONTENT)
-    } else {
-        Err(ApiError::NotFound)
-    }
-}
-
 /// `PUT /api/editors/{id}`: changes the name, the text or the connection.
 async fn update_editor(
     State(state): State<AppState>,
@@ -1091,42 +954,6 @@ async fn update_editor(
     let found = state
         .with_db(move |db, _| update(db, user.id, id, &changed))
         .await?;
-    no_content_or_not_found(found)
-}
-
-/// `DELETE /api/editors/{id}`: closes the editor.
-async fn close_editor(
-    State(state): State<AppState>,
-    user: CurrentUser,
-    Path(id): Path<i64>,
-) -> Result<StatusCode, ApiError> {
-    let found = state.with_db(move |db, _| close(db, user.id, id)).await?;
-    if found {
-        // A closed editor no longer has a session: its connection closes.
-        state.sessions.stop_editor(id);
-    }
-    no_content_or_not_found(found)
-}
-
-/// `PUT /api/editors/order`: orders the open editors.
-async fn reorder_editors(
-    State(state): State<AppState>,
-    user: CurrentUser,
-    Json(order): Json<Order>,
-) -> Result<StatusCode, ApiError> {
-    state
-        .with_db(move |db, _| reorder(db, user.id, &order))
-        .await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-/// `POST /api/editors/{id}/reopen`: reopens a closed editor.
-async fn reopen_editor(
-    State(state): State<AppState>,
-    user: CurrentUser,
-    Path(id): Path<i64>,
-) -> Result<StatusCode, ApiError> {
-    let found = state.with_db(move |db, _| reopen(db, user.id, id)).await?;
     no_content_or_not_found(found)
 }
 
@@ -1240,6 +1067,7 @@ async fn delete_result(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::documents::{close, purge, reopen, reorder};
     use crate::editor_display::{NavigatorTree, Panel, Panels, SqlPosition};
     use crate::grid_display::{GridFilter, GridSort, SortDirection};
     use crate::store;

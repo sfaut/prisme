@@ -387,6 +387,13 @@ export type ErrorDetail =
     documents: Array<string>;
   }
   | {
+    "code": "name_character";
+    /**
+     * First character refused.
+     */
+    character: string;
+  }
+  | {
     "code": "duplicate_library_folder";
     /**
      * Name taken.

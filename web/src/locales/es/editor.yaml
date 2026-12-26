@@ -1,13 +1,5 @@
-tab_bar:
-  label: 'Editores'
 new_editor: 'Nuevo editor'
-close:
-  label: 'Cerrar el editor'
-  saved: 'Conservado en la biblioteca'
-  draft: 'Borrador, se puede reabrir hasta que se purgue'
 save:
-  label: 'Guardar el editor en la biblioteca'
-  title: 'Guardar en la biblioteca'
   refused: 'Guardado rechazado.'
 transaction:
   open:

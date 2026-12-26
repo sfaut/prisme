@@ -114,7 +114,7 @@ async function inNode(connection, sql) {
           break
       }
     })
-  }).finally(() => call('DELETE', `/editors/${editor.id}`))
+  }).finally(() => call('DELETE', `/documents/${editor.id}`))
 }
 
 /**
@@ -155,7 +155,7 @@ function batchProbe() {
 async function inInterface(page, connection, sql) {
   // The interface opens on the editor of the query only: those of the previous scenarios close.
   for (const editor of await call('GET', '/editors')) {
-    await call('DELETE', `/editors/${editor.id}`)
+    await call('DELETE', `/documents/${editor.id}`)
   }
   const { identifier } = await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(${batchProbe})()`,
