@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-25 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-26 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
 >
-> **Left**: classes of numbers, filters by an expression, dialect, rest of the three lots.
+> **Left**: computations for the charts (section 7), classes of numbers, filters by an expression, dialect, rest of the three lots.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -206,7 +206,19 @@ What the engine lacks for the kinds of charts:
 | Classes of numbers | histogram | planned |
 | Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (below) |
 | Density | violin plot | to add with the violin plot |
-| Periods without a row | lines, bars | to add (proposal, below) |
+| Periods without a row | lines, bars | planned (below) |
+
+### Steps
+
+Done with the steps 7 and 9 of `docs/roadmaps/ABSCISSE.md` **[decided]** (2026-12-26); the pivot tables profit from them too.
+
+- ⬜ Values without an aggregate, for a result already computed by the SQL
+- ⬜ Periods without a row, with their value
+- ⬜ New periods: century, decade, half-year
+- ⬜ Free slices of dates, a number and a unit, from a fixed origin (decision 10 of Abscisse)
+- ⬜ Parts of a date, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second
+- ⬜ First and last dates of the data, given with the answer
+- ⬜ Classes of numbers (section 4)
 
 ### Time series
 
@@ -250,5 +262,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-11-16 | Streaming merged (v0.13.0) |
 | 2026-11-20 | Hidden elements, settings in the menus (v0.15.0) |
 | 2026-12-25 | Classes of numbers planned, for the histograms |
+| 2026-12-26 | Computations for the charts planned (section 7) |
 
 **Left**: the open boxes above: filters by an expression, classes of numbers, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.
