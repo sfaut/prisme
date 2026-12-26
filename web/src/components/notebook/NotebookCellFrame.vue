@@ -26,7 +26,6 @@ import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import { DOCUMENT_EXPLORER, injectDocumentExplorer } from '@/components/explorer/documentExplorer'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiProgressLine from '@/components/ui/UiProgressLine.vue'
-import { useConnectionsStore } from '@/stores/connections'
 import {
   cellDisplay,
   defaultCellName,
@@ -36,6 +35,7 @@ import {
 
 import { cellNameRefusal } from './cellName'
 import { type NotebookLinks, outdatedReason } from './cellLinks'
+import { useSourceEngine } from './cellEngine'
 import { cellServer } from './cellServer'
 import { TEXT_ICONS } from './cellKind'
 import { STATE_TONES, stateLabel } from './cellState'
@@ -108,7 +108,7 @@ const emit = defineEmits<{
 
 const { t } = useI18n()
 const cells = useNotebookCellsStore()
-const connections = useConnectionsStore()
+const engineOf = useSourceEngine()
 
 const content = useTemplateRef<{ focus: () => void }>('content')
 
@@ -150,9 +150,7 @@ const server = computed(() => {
   const source = sourceOf(props.cell)
   return cellServer(
     source === null ? null : (props.runs.channels.get(source)?.session.state.server ?? null),
-    source === 'results'
-      ? source
-      : connections.connections.find((connection) => connection.id === source),
+    engineOf(source),
   )
 })
 

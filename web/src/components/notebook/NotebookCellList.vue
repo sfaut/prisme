@@ -12,19 +12,18 @@
 import { shallowReactive, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import type { Flavor } from '@/api/generated/Flavor'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import { formatRowCount, outcomeSummary } from '@/api/querySession/labels'
 import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadge.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
-import { useConnectionsStore } from '@/stores/connections'
 
 import { useCellDrag } from './cellDrag'
 import type { NotebookLinks } from './cellLinks'
+import { useSourceEngine } from './cellEngine'
 import { TEXT_ICONS } from './cellKind'
 import { STATE_TONES, stateLabel } from './cellState'
 import NotebookLinkArcs from './NotebookLinkArcs.vue'
-import type { NotebookRuns } from './notebookRuns'
+import { type NotebookRuns, sourceOf } from './notebookRuns'
 
 const props = defineProps<{
   /**
@@ -57,7 +56,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
-const connections = useConnectionsStore()
+const engineOf = useSourceEngine()
 
 /**
  * Id of the cell under the pointer, `null` for none.
@@ -93,24 +92,6 @@ function detail(cell: NotebookCell): string {
   return run.columns.length > 0 || run.report === null
     ? formatRowCount(run.row_count, null)
     : outcomeSummary(run.report.verb, run.report.outcome)
-}
-
-/**
- * Engine of a cell: DuckDB for one that reads the results of the notebook,
- * that of its connection as last detected otherwise, absent while unknown.
- *
- * @param cell Cell.
- */
-function engineOf({
-  source,
-}: NotebookCell): { flavor: Flavor; version: string | null } | undefined {
-  if (source?.kind === 'notebook') {
-    return { flavor: 'duckdb', version: null }
-  }
-  return (
-    connections.connections.find((connection) => connection.id === source?.connection_id)?.probe ??
-    undefined
-  )
 }
 </script>
 
@@ -183,10 +164,10 @@ function engineOf({
             </span>
           </span>
           <connection-flavor-badge
-            v-if="engineOf(cell)"
+            v-if="engineOf(sourceOf(cell))"
             class="shrink-0"
-            :flavor="engineOf(cell)!.flavor"
-            :version="engineOf(cell)!.version"
+            :flavor="engineOf(sourceOf(cell))!.flavor"
+            :version="engineOf(sourceOf(cell))!.version"
           />
         </button>
       </li>

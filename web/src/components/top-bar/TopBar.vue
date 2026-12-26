@@ -23,7 +23,6 @@ import { Library, Monitor, Moon, Plus, RefreshCw, Server, Settings, Sun, User } 
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { isEngineBuilt } from '@/api/engines'
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
 import { useConnectionsStore } from '@/stores/connections'
@@ -79,14 +78,9 @@ onMounted(async () => {
   }
 })
 
-/**
- * Are the notebooks offered? Their results live in DuckDB, which a build can leave out.
- */
-const notebooksOffered = ref(false)
-
 onMounted(async () => {
   try {
-    notebooksOffered.value = await isEngineBuilt('duckdb')
+    await notebooks.loadFlavor()
   } catch {
     // Server unreachable: "Carnet" stays out of the menu.
   }
@@ -183,7 +177,8 @@ const newItems = computed<MenuItem[]>(() => {
       onSelect: newEditor,
       ...(onConnections.length > 0 && { items: onConnections }),
     },
-    ...(notebooksOffered.value
+    // The engine of their results can be left out of a build.
+    ...(notebooks.flavor !== null
       ? [
           {
             label: t('top-bar.bar.new_notebook'),

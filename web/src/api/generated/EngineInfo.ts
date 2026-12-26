@@ -13,9 +13,14 @@ export type EngineInfo = {
    */
   engine: Engine;
   /**
-   * Is it in this build? The notebooks need DuckDB.
+   * Is it in this build?
    */
   built: boolean;
+  /**
+   * Does it hold the results of the notebooks? Without it in the build,
+   * Prisme has no notebook.
+   */
+  notebooks: boolean;
   /**
    * Flavors it serves, in the order of `Flavor::ALL`.
    */

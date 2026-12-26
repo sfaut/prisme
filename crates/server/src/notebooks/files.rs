@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use prisme_connectors::api::ConnectorError;
+use prisme_connectors::flavor::Flavor;
 use prisme_connectors::results::{ResultFile, ResultFileError};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -25,6 +26,10 @@ use super::runs::RunOutcome;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::documents::DocumentsError;
+
+/// Engine of the files: the one place that names it for the rest of the server
+/// and, through `GET /api/engines`, for the interface.
+pub(crate) const FLAVOR: Flavor = Flavor::Duckdb;
 
 /// Folder of the files, in the data folder.
 pub(crate) const FOLDER: &str = "notebooks";
