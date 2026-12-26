@@ -23,4 +23,30 @@ describe('UiSelect', () => {
     // Its own classes stay.
     expect(button.classes()).toContain('rounded-control')
   })
+
+  it('marks the current choice before its label, in bold, and draws the slot after each', async () => {
+    Element.prototype.scrollIntoView = () => {}
+    wrapper = mount(UiSelect, {
+      attachTo: document.body,
+      props: {
+        items: [
+          { label: 'Clair', value: 'light' },
+          { label: 'Sombre', value: 'dark' },
+        ],
+        label: 'Thème',
+        modelValue: 'dark',
+      },
+      slots: { after: ({ value }: { value: string | number }) => `(${value})` },
+    })
+    await wrapper.find('button').trigger('keydown', { key: 'Enter' })
+    const choices = [...document.querySelectorAll('[role="option"]')]
+    expect(choices.map((choice) => choice.textContent)).toEqual(['Clair(light)', 'Sombre(dark)'])
+    expect(
+      choices.map((choice) => choice.firstElementChild!.querySelector('svg') !== null),
+    ).toEqual([false, true])
+    expect(choices.map((choice) => choice.querySelector('.font-semibold')?.textContent)).toEqual([
+      undefined,
+      'Sombre',
+    ])
+  })
 })

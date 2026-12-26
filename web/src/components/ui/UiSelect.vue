@@ -3,7 +3,9 @@
   accessibility). Each choice has a label, a value and, when needed, a Lucide
   icon, repeated in the button for the current choice; an inactive choice can say
   why in its tooltip. What the slot `after` draws for a choice follows its label,
-  in the list and in the button. The attributes (`class`...) go to the button: Reka UI's
+  in the list and in the button. The list is a grid whose columns its choices
+  share: check mark of the current one, label (bold for the current one), slot, each
+  aligned. The attributes (`class`...) go to the button: Reka UI's
   `SelectRoot` draws no element of its own, and would drop them.
 -->
 <script setup lang="ts" generic="T extends string | number">
@@ -97,23 +99,34 @@ const current = computed(() => props.items.find((item) => item.value === model.v
         :side-offset="OFFSET"
         class="z-50 max-h-(--reka-select-content-available-height) min-w-(--reka-select-trigger-width) overflow-hidden rounded-overlay border border-line bg-surface p-1 text-base shadow-lg"
       >
-        <select-viewport>
+        <select-viewport
+          class="grid"
+          :class="$slots.after ? 'grid-cols-[auto_auto_1fr]' : 'grid-cols-[auto_1fr]'"
+        >
           <select-item
             v-for="item in items"
             :key="item.value"
             :value="item.value"
             :disabled="item.disabled"
-            class="flex h-8 cursor-pointer items-center gap-3 rounded-control px-3 text-fg select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-surface-raised data-highlighted:text-fg-strong"
+            class="col-span-full grid h-8 cursor-pointer grid-cols-subgrid items-center gap-3 rounded-control px-3 text-fg select-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-highlighted:bg-surface-raised data-highlighted:text-fg-strong"
             v-tooltip="item.hint"
           >
-            <component :is="item.icon" v-if="item.icon" class="size-5 shrink-0" />
-            <span class="flex flex-1 items-center gap-3">
-              <select-item-text class="text-trim">{{ item.label }}</select-item-text>
+            <span class="size-5">
+              <select-item-indicator>
+                <Check class="size-5 text-primary" />
+              </select-item-indicator>
+            </span>
+            <span class="flex items-center gap-3">
+              <component :is="item.icon" v-if="item.icon" class="size-5 shrink-0" />
+              <select-item-text
+                class="text-trim"
+                :class="{ 'font-semibold': item.value === model }"
+                >{{ item.label }}</select-item-text
+              >
+            </span>
+            <span v-if="$slots.after" class="flex items-center">
               <slot name="after" :value="item.value" />
             </span>
-            <select-item-indicator>
-              <Check class="size-5 text-primary" />
-            </select-item-indicator>
           </select-item>
         </select-viewport>
       </select-content>
