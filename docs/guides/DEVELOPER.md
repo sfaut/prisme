@@ -215,11 +215,11 @@ Rules:
 |---|---|---|
 | `Plus` | New editor; add a connection; attach a database to a connection or a session | top bar, first of its right group, filled in the primary color (`TopBar`); connections manager (`ConnectionManagerList`, `ConnectionFormFiles`); source's menu ("Attacher une base…") |
 | `ChevronDown` | Menu of what "Nouveau" creates | top bar, joined to "Nouveau" (`UiSplitButton`) |
-| `Code`, `Server` | Create an editor, a connection | menu of "Nouveau" |
+| `Server` | Create a connection | menu of "Nouveau" |
 | `Save` | Save the active document in the library (Ctrl-K then S) | documents' bar |
 | `Library` | Open the library (Ctrl-K then O); its view "Tous les documents" | account menu of the top bar (`TopBar`); library's tree (`LibraryTree`) |
 | `FilePen` | Drafts of the library | library's tree |
-| `FileCode` | An editor of the library | library's list (`LibraryList`) |
+| `FileCode` | An editor; create one (`documentIcons.ts`) | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `Workflow` | Open / close the list of the cells of a notebook | activity bar (`NotebookActivityBar`) |
 | `FastForward` / `Square` | Run the whole notebook / stop every cell | header of the notebook (`NotebookPage`) |
 | `Play` / `Square` | Run a cell / stop it | header of the cell (`NotebookCellFrame`) |
@@ -228,7 +228,7 @@ Rules:
 | `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
 | `Pilcrow`, `CodeXml` | A Markdown, HTML cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
 | `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
-| `Notebook` | A notebook; create one | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
+| `Notebook` | A notebook; create one (`documentIcons.ts`) | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
 | `Folder` / `FolderOpen` | A folder of the library / the one shown | library's tree and list |
 | `Pencil` / `Trash2` | Rename / delete (when empty) the folder shown | library's path bar |

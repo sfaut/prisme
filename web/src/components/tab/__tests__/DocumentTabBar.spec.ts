@@ -46,7 +46,7 @@ function chord(key: string): KeyboardEvent {
 }
 
 describe('DocumentTabBar', () => {
-  it('marks a notebook with its icon, and names its cross after its kind', () => {
+  it('marks each kind of document with its icon, and names its cross after its kind', () => {
     useDocumentsStore().documents.push({
       kind: 'notebook',
       id: 3,
@@ -56,11 +56,9 @@ describe('DocumentTabBar', () => {
     })
     const { wrapper } = mountBar()
     const tabs = wrapper.findAll('[role="tab"]')
-    expect(tabs.map((tab) => tab.find('svg.lucide-notebook').exists())).toEqual([
-      false,
-      false,
-      true,
-    ])
+    const marked = (icon: string) => tabs.map((tab) => tab.find(`svg.lucide-${icon}`).exists())
+    expect(marked('file-code')).toEqual([true, true, false])
+    expect(marked('notebook')).toEqual([false, false, true])
     // Drafts in italics, a saved document upright.
     expect(tabs.map((tab) => tab.find('span.truncate').classes('italic'))).toEqual([
       true,

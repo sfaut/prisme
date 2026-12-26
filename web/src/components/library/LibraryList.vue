@@ -16,7 +16,7 @@
   - A click beside the rows hides the card.
 -->
 <script setup lang="ts">
-import { FileCode, Notebook, Pencil, Trash2 } from '@lucide/vue'
+import { Pencil, Trash2 } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -26,6 +26,7 @@ import { attempt, useLibraryStore } from '@/stores/library'
 import { useSettingsStore } from '@/stores/settings'
 
 import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadge.vue'
+import { DOCUMENT_ICONS } from '@/components/tab/documentIcons'
 import UiButton from '@/components/ui/UiButton.vue'
 
 import LibraryBadge from './LibraryBadge.vue'
@@ -59,11 +60,6 @@ const store = useLibraryStore()
 const { t } = useI18n()
 const connections = useConnectionsStore()
 const settings = useSettingsStore()
-
-/**
- * Icon of each kind of document.
- */
-const ICONS = { editor: FileCode, notebook: Notebook }
 
 /**
  * Connection of a document, `undefined` for none.
@@ -299,7 +295,7 @@ watch(
           aria-selected="true"
         >
           <component
-            :is="ICONS[saving.kind]"
+            :is="DOCUMENT_ICONS[saving.kind]"
             class="size-5 shrink-0 text-primary"
             aria-hidden="true"
           />
@@ -324,7 +320,7 @@ watch(
           @dragend="endDrag"
         >
           <component
-            :is="ICONS[entry.kind]"
+            :is="DOCUMENT_ICONS[entry.kind]"
             class="size-5 shrink-0 text-fg-secondary"
             aria-hidden="true"
           />
