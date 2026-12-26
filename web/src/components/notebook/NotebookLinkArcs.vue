@@ -16,12 +16,12 @@ import { cssPixels } from '@/utils/cssLength'
 import type { NotebookLinks } from './cellLinks'
 
 /**
- * Height of a row of the list, in pixels: `h-8`.
+ * Height of a row of the list, in pixels: `h-12`.
  *
  * Fixed size: the path of an SVG only takes numbers, so the step of the theme
  * is read once (`docs/guides/DEVELOPER.md`, section "Lengths in pixels").
  */
-const ROW = 8 * cssPixels('--spacing', 3)
+const ROW = 12 * cssPixels('--spacing', 3)
 
 /**
  * Radius of the bends, and size of the head of an arrow, in pixels.

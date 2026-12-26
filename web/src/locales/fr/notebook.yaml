@@ -39,7 +39,8 @@ state:
   error: 'En erreur'
   stopped: 'Arrêtée'
   incomplete: 'Arrêtée, résultat incomplet'
-  outdated: 'Pas à jour : {reason}'
+  outdated: 'Pas à jour'
+  outdated_because: 'Pas à jour : {reason}'
 view:
   label: 'Affichage de la cellule'
   sql: 'SQL seul'

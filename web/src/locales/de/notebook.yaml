@@ -39,7 +39,8 @@ state:
   error: 'Fehlgeschlagen'
   stopped: 'Gestoppt'
   incomplete: 'Gestoppt, Ergebnis unvollständig'
-  outdated: 'Nicht aktuell: {reason}'
+  outdated: 'Nicht aktuell'
+  outdated_because: 'Nicht aktuell: {reason}'
 view:
   label: 'Anzeige der Zelle'
   sql: 'Nur SQL'

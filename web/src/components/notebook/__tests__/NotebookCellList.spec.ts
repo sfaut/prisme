@@ -2,7 +2,9 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 
+import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
+import { useConnectionsStore } from '@/stores/connections'
 
 import type { NotebookLinks } from '../cellLinks'
 import NotebookCellList from '../NotebookCellList.vue'
@@ -29,6 +31,47 @@ beforeEach(() => {
 })
 
 describe('NotebookCellList', () => {
+  it('tells the state, the rows and the engine of each cell', () => {
+    const sql = (id: number, source: NotebookCell['source']) => ({
+      ...cell(id),
+      kind: 'sql' as const,
+      source,
+    })
+    const [fresh, stale, unread] = [
+      sql(1, { kind: 'notebook' }),
+      sql(2, { kind: 'connection', connection_id: 7, namespace: [] }),
+      sql(3, { kind: 'connection', connection_id: 8, namespace: [] }),
+    ]
+    useConnectionsStore().connections = [
+      { id: 7, name: 'Origen', probe: { flavor: 'mariadb', version: '11.8.5-MariaDB' } },
+      { id: 8, name: 'Jamais ouverte', probe: null },
+    ] as ConnectionSummary[]
+    const run = { row_count: 20000, columns: [{}], report: null, outcome: 'success' }
+    const states: Record<number, string> = { 1: 'success', 2: 'outdated', 3: 'never' }
+    const wrapper = mount(NotebookCellList, {
+      props: {
+        cells: [fresh, stale, unread, cell(4)],
+        activeId: null,
+        runs: { of: (id: number) => ({ run: id === 3 ? null : run }) } as unknown as NotebookRuns,
+        links: {
+          reads: () => [],
+          stateOf: ({ id }: NotebookCell) => states[id],
+        } as unknown as NotebookLinks,
+      },
+    })
+    const rows = wrapper.findAll('li').map((row) => ({
+      detail: row.find('.text-sm').text().replace(/\s/g, ' '),
+      engine: row.find('.flavor-badge').exists() ? row.find('.flavor-badge').text() : null,
+      dot: row.find('.rounded-full.size-2').exists(),
+    }))
+    expect(rows).toEqual([
+      { detail: '20 000 lignes', engine: 'duckdb', dot: true },
+      { detail: 'Pas à jour', engine: 'mariadb', dot: true },
+      { detail: 'Jamais exécutée', engine: null, dot: true },
+      { detail: 'Markdown', engine: null, dot: false },
+    ])
+  })
+
   it('keeps the same gap between the levels of the links, the last one shared beyond', () => {
     const cells = Array.from({ length: 13 }, (_, index) => cell(index + 1))
     const wrapper = mount(NotebookCellList, {

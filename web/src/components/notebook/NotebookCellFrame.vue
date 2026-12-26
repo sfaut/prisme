@@ -37,8 +37,8 @@ import {
 import { cellNameRefusal } from './cellName'
 import { type NotebookLinks, outdatedReason } from './cellLinks'
 import { cellServer } from './cellServer'
-import { KIND_ICONS } from './cellKind'
-import { STATE_TONES } from './cellState'
+import { TEXT_ICONS } from './cellKind'
+import { STATE_TONES, stateLabel } from './cellState'
 import NotebookCellResult from './NotebookCellResult.vue'
 import NotebookCellSource from './NotebookCellSource.vue'
 import NotebookSqlArea from './NotebookSqlArea.vue'
@@ -126,27 +126,11 @@ const state = computed(() => props.links.stateOf(props.cell))
  * State written in the header; nothing for a cell whose result is that of
  * its text.
  */
-const stateLabel = computed(() => {
-  switch (state.value) {
-    case 'never':
-      return t('notebook.state.never')
-    case 'waiting':
-      return t('notebook.state.waiting')
-    case 'running':
-      return t('notebook.state.running')
-    case 'error':
-      return t('notebook.state.error')
-    case 'outdated':
-      return t('notebook.state.outdated', {
-        reason: outdatedReason(props.links.outdatedOf(props.cell)!, t),
-      })
-    case 'stopped':
-      return props.runs.of(props.cell.id).run?.outcome === 'stopped'
-        ? t('notebook.state.incomplete')
-        : t('notebook.state.stopped')
-    default:
-      return ''
-  }
+const said = computed(() => {
+  const reason = props.links.outdatedOf(props.cell)
+  return reason === null
+    ? stateLabel(state.value, props.runs.of(props.cell.id).run, t)
+    : t('notebook.state.outdated_because', { reason: outdatedReason(reason, t) })
 })
 
 /**
@@ -314,8 +298,8 @@ defineExpose({
           @update:model-value="(source) => cells.setSource(notebookId, cell, source)"
         />
         <component
-          :is="KIND_ICONS[cell.kind]"
-          v-else-if="folded"
+          :is="TEXT_ICONS[cell.kind]"
+          v-else-if="folded && cell.kind !== 'sql'"
           class="size-5 shrink-0 text-fg-faint"
           aria-hidden="true"
         />
@@ -323,12 +307,12 @@ defineExpose({
           {{ cell.kind === 'markdown' ? $t('notebook.kind.markdown') : $t('notebook.kind.html') }}
         </span>
         <span
-          v-if="cell.kind === 'sql' && stateLabel"
+          v-if="cell.kind === 'sql' && said"
           role="status"
           class="text-sm"
           :class="STATE_TONES[state].text"
         >
-          {{ stateLabel }}
+          {{ said }}
         </span>
         <div class="flex min-w-0 flex-1 items-center justify-end gap-3">
           <span v-if="folded && rowCount" class="text-sm text-fg-secondary">{{ rowCount }}</span>
