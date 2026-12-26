@@ -1059,6 +1059,9 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
 
 .grid-scroller {
   position: relative;
+  /* Its layers (header, row numbers) stay inside: they covered the lower half
+     of the line that resizes, above a grid in a notebook. */
+  isolation: isolate;
   /* Safeguard: a scroll area taller than the window would draw all the rows
      and freeze the interface. */
   max-block-size: 100vh;
