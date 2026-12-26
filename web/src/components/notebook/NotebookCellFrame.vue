@@ -7,8 +7,9 @@
   its header follows its run.
 
   Folded, the cell is its header, of the same height: what stays in it (grip,
-  chevron, name, state, run) keeps its place, the kind of the cell and its
-  number of rows come in, the rest goes. Folded cells that follow one another
+  chevron, name, source, state, run) keeps its place, the source without its
+  list; the number of rows comes in, as does the icon of a text cell; the rest
+  goes. Folded cells that follow one another
   touch (`joinedAbove`, `joinedBelow`): one frame, a line between two cells.
 -->
 <script setup lang="ts">
@@ -271,16 +272,17 @@ defineExpose({
           :refusal="refusal"
           @rename="(name) => emit('rename', name)"
         />
+        <notebook-cell-source
+          v-if="cell.source"
+          :model-value="cell.source"
+          :folded="folded"
+          @update:model-value="(source) => cells.setSource(notebookId, cell, source)"
+        />
         <component
           :is="KIND_ICONS[cell.kind]"
-          v-if="folded"
+          v-else-if="folded"
           class="size-5 shrink-0 text-fg-faint"
           aria-hidden="true"
-        />
-        <notebook-cell-source
-          v-else-if="cell.source"
-          :model-value="cell.source"
-          @update:model-value="(source) => cells.setSource(notebookId, cell, source)"
         />
         <span v-else class="text-fg-secondary">
           {{ cell.kind === 'markdown' ? $t('notebook.kind.markdown') : $t('notebook.kind.html') }}

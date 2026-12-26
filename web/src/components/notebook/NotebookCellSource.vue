@@ -3,6 +3,9 @@
   reads by the names of the cells, or a connection, followed by the badge of
   its engine, in the list too, then the database or the schema of the run once its catalog is
   read. "Par défaut" leaves those of the connection.
+
+  Folded, the cell only tells its source: the same name and badge, at the place
+  they have in the list, whose border and padding are kept.
 -->
 <script setup lang="ts">
 import { computed } from 'vue'
@@ -16,6 +19,13 @@ import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadg
 import UiSelect from '@/components/ui/UiSelect.vue'
 import { useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
+
+defineProps<{
+  /**
+   * Is the cell folded?
+   */
+  folded: boolean
+}>()
 
 /**
  * Source of the cell.
@@ -47,6 +57,13 @@ const choices = computed<{ value: NotebookSource; label: string }[]>(() => [
  */
 const chosen = computed<NotebookSource | undefined>(() =>
   source.value.kind === 'notebook' ? 'results' : connection.value?.id,
+)
+
+/**
+ * Name of the source chosen, absent as long as there is none.
+ */
+const chosenLabel = computed(
+  () => choices.value.find((choice) => choice.value === chosen.value)?.label,
 )
 
 /**
@@ -122,7 +139,19 @@ function chooseNamespace(path: string | undefined): void {
 </script>
 
 <template>
-  <span class="flex min-w-0 items-center gap-2">
+  <span
+    v-if="folded"
+    class="flex min-w-0 items-center gap-3 border border-transparent px-3"
+    :class="chosenLabel ? 'text-fg-strong' : 'text-fg-faint'"
+  >
+    <span class="text-trim">{{ chosenLabel ?? $t('notebook.source.choose') }}</span>
+    <connection-flavor-badge
+      v-if="probeOf(chosen)"
+      :flavor="probeOf(chosen)!.flavor"
+      :version="probeOf(chosen)!.version"
+    />
+  </span>
+  <span v-else class="flex min-w-0 items-center gap-2">
     <ui-select
       :model-value="chosen"
       :items="choices"

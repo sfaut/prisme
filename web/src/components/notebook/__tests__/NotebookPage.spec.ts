@@ -3,10 +3,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive } from 'vue'
 
+import { MYSQL_CAPABILITIES } from '@/api/__tests__/capabilities'
 import type { CellLinks } from '@/api/generated/CellLinks'
 import type { CellKind } from '@/api/generated/CellKind'
 import type { NewCell } from '@/api/generated/NewCell'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
+import type { ConnectionSummary } from '@/api/generated/ConnectionSummary'
+import { useConnectionsStore } from '@/stores/connections'
 import { useNotebookCellsStore } from '@/stores/notebookCells'
 import type { NotebookEntry } from '@/stores/notebooks'
 
@@ -167,6 +170,32 @@ describe('NotebookPage', () => {
     await all('Tout replier').trigger('click')
     await all('Tout déplier').trigger('click')
     expect(wrapper.findAll('[aria-label="Replier la cellule"]')).toHaveLength(3)
+    wrapper.unmount()
+  })
+
+  it('tells the connection of a SQL cell and its engine, unfolded or folded', async () => {
+    useConnectionsStore().connections = [
+      {
+        id: 4,
+        name: 'Origen 2',
+        probe: { flavor: 'mariadb', version: '11.8.3-MariaDB' },
+        capabilities: MYSQL_CAPABILITIES,
+      },
+    ] as ConnectionSummary[]
+    const sql = cell(1, 'sql')
+    sql.source = { kind: 'connection', connection_id: 4, namespace: [] }
+    const { wrapper } = await mountPage([sql, cell(2, 'sql')])
+    const header = (index: number) => wrapper.findAll('article header')[index]!
+    const list = header(0).find('[aria-label="Source"]')
+    expect(list.text()).toMatch(/^Origen 2\s*mariadb$/)
+
+    for (const fold of wrapper.findAll('[aria-label="Replier la cellule"]')) {
+      await fold.trigger('click')
+    }
+    expect(header(0).find('[aria-label="Source"]').exists()).toBe(false)
+    expect(header(0).text()).toMatch(/Origen 2\s*mariadb/)
+    expect(header(1).text()).toContain('Choisir une source')
+    expect(header(1).find('.flavor-badge').exists()).toBe(false)
     wrapper.unmount()
   })
 

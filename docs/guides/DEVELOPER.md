@@ -226,7 +226,7 @@ Rules:
 | `ChevronDown` / `ChevronRight` | Fold / unfold a cell | header of the cell (`NotebookCellFrame`) |
 | `ChevronsDownUp` / `ChevronsUpDown` | Fold / unfold every cell | header of the notebook (`NotebookPage`) |
 | `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
-| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`), folded cell (`NotebookCellFrame`) |
+| `Pilcrow`, `CodeXml`, `Database` | A Markdown, HTML, SQL cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
 | `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
 | `Notebook` | A notebook; create one | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
