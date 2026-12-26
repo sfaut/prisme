@@ -139,7 +139,9 @@ describe('ResultView', () => {
     const wrapper = mountTab(tab)
     const status = wrapper.find('[role=status]')
     expect(status.text()).toBe('Calcul en cours…')
-    expect(status.element.nextElementSibling).toBe(wrapper.findComponent(UiStatusBar).element)
+    expect(
+      status.element.nextElementSibling?.contains(wrapper.findComponent(UiStatusBar).element),
+    ).toBe(true)
   })
 
   it('keeps the rows of a query stopped during the reception, marked as cut', () => {

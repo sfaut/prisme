@@ -388,6 +388,23 @@ Each cell has:
 
 A SQL cell runs on its own connection, chosen in its header, with its database or schema; a new one takes those of the SQL cell above it. It has one result: a second query that returns rows is underlined, and needs a cell of its own. Its height follows its text, up to 10 lines; the line under it sets another one, and a double click on that line goes back to the automatic height.
 
+**Exécuter** runs the cell to its end, without the row limit of the editors; **Arrêter** (Stop) takes its place meanwhile. The cells of one connection run one after the other, those of several connections at the same time. The grid under the SQL is that of the editors, with its filter, its exports and the data explorer; it shows 8 rows, and the line under it sets another height. A run that fails leaves the former result, with its date. Results are kept with the notebook: opening it again runs nothing.
+
+Choose **Ce carnet** (This notebook) as the source of a cell to query the results of the others by their names, in the SQL of DuckDB. This joins several databases, one cell for each:
+
+```sql
+SELECT c.pays, sum(v.total) AS ca
+FROM clients AS c              -- a cell that reads MySQL
+JOIN ventes AS v ON v.client_id = c.id   -- a cell that reads ClickHouse
+GROUP BY c.pays
+```
+
+A cell can create tables of its own there, if the preferences allow it, but the result of a cell only changes when it runs. Under each result, **Lit** (Reads) and **Lue par** (Read by) name the linked cells; arrows show the same links in the list of the cells. A result is marked **Pas à jour** (Out of date), with the reason, when a cell it read ran again, or when its SQL, its source or its database changed. Renaming or deleting a cell that others read asks for a confirmation.
+
+**Tout exécuter** (Run all) runs every cell, each one after those it reads, and shows the texts as rendered. It asks first when cells write in a database, and names them. A cell does not run when one it reads failed. **Tout arrêter** (Stop all) stops everything.
+
+The memory shown beside the volume of a result is what it takes in the page: showing only the SQL of a cell frees it, and the other cells still read the result.
+
 The column takes the whole width; **Largeur** (Width) narrows it. On the left, the list of the **Cellules** (Cells), opened and closed from the activity bar or by **Ctrl-K then N**, goes to the cell clicked.
 
 ### Library

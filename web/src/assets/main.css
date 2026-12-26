@@ -191,8 +191,10 @@
   --gutter-digits: 4;
 
   /* Cells of a notebook, read by the code (`cssPixels`): smallest height
-     set by hand of the SQL, about two lines. */
+     set by hand of the SQL, about two lines, and of the grid, its header
+     and two rows. */
   --notebook-sql-min-height: --spacing(12);
+  --notebook-grid-min-height: --spacing(24);
 
   /* Read by the code (`cssPixels`): height of a line of the navigator's
      tree (`h-(--row-height)`) and of the result grid (virtual scrolling),
@@ -334,6 +336,12 @@
 }
 
 @property --notebook-sql-min-height {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --notebook-grid-min-height {
   syntax: '<length>';
   inherits: true;
   initial-value: 0px;

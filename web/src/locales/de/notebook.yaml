@@ -23,6 +23,19 @@ cell:
   sql_height: 'Höhe des SQL von {name}'
   text: 'Text von {name}'
   never_run: 'Kein Ergebnis: Diese Zelle wurde nie ausgeführt.'
+  kept: 'Angezeigt wird das Ergebnis vom {date}.'
+  folded: 'Eingeklapptes Ergebnis: {rows}'
+  grid_height: 'Höhe des Ergebnisses von {name}'
+  stop: 'Stoppen'
+  progress: 'Fortschritt von {name}'
+state:
+  never: 'Nie ausgeführt'
+  waiting: 'Wartet'
+  running: 'Läuft'
+  error: 'Fehlgeschlagen'
+  stopped: 'Gestoppt'
+  incomplete: 'Gestoppt, Ergebnis unvollständig'
+  outdated: 'Nicht aktuell: {reason}'
 view:
   label: 'Anzeige der Zelle'
   sql: 'Nur SQL'
@@ -32,6 +45,7 @@ view:
   code_preview: 'Code und Vorschau'
   rendering: 'Nur fertiger Text'
 source:
+  notebook: 'Dieses Notizbuch'
   connection: 'Quelle'
   choose: 'Quelle wählen'
   default: 'Standard'
@@ -40,3 +54,23 @@ removal:
   sql: 'Ihr SQL und ihr Ergebnis werden gelöscht.'
   text: 'Ihr Text wird gelöscht.'
   confirm: 'Löschen'
+  readers: '{names} liest sie und kann ohne sie nicht mehr ausgeführt werden. | {names} lesen sie und können ohne sie nicht mehr ausgeführt werden.'
+renaming:
+  title: '„{name}“ in „{new_name}“ umbenennen?'
+  readers: '{names} liest diese Zelle unter ihrem aktuellen Namen. Das SQL muss korrigiert werden. | {names} lesen diese Zelle unter ihrem aktuellen Namen. Ihr SQL muss korrigiert werden.'
+  confirm: 'Umbenennen'
+links:
+  reads: 'Liest'
+  read_by: 'Gelesen von'
+outdated:
+  read: '{name} wurde seitdem erneut ausgeführt'
+  text: 'ihr SQL wurde geändert'
+  source: 'ihre Quelle wurde geändert'
+  namespace: 'ihre Datenbank oder ihr Schema wurde geändert'
+skipped: 'Nicht ausgeführt: Die Zelle „{name}“, die sie liest, war nicht erfolgreich.'
+run_all:
+  label: 'Alles ausführen'
+  stop: 'Alles stoppen'
+  title: 'Das ganze Notizbuch ausführen?'
+  writes: '{names} schreibt außerhalb des Notizbuchs, in eine Datenbank oder eine Datei. | {names} schreiben außerhalb des Notizbuchs, in eine Datenbank oder eine Datei.'
+  unread: 'Die Verknüpfungen der Zellen konnten nicht gelesen werden: Das Notizbuch wurde nicht ausgeführt.'

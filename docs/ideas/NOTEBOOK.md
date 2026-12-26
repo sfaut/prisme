@@ -1,10 +1,10 @@
 # Notebook over several databases
 
-> | 📌 Status | Study finished, first version under way (2026-12-26) |
+> | 📌 Status | Study finished, first version finished (2026-12-26) |
 > |---|---|
-> | **Code** | the tables common to the editors and the notebooks; nothing on screen yet |
+> | **Code** | the first version works: SQL and text cells, results kept in the file of the notebook, reuse of the results, state out of date, **Tout exécuter** |
 > | **Decisions and steps** | `docs/roadmaps/NOTEBOOK.md`, which prevails over this document |
-> | **Still open** | the store of the rows in the page (section 10) |
+> | **Still open** | later, the store of the rows in the page (section 10) |
 > | **After the first version** | parameters `$name`, runs with their dependencies, locked cells, reset, PDF, Pivoteur in a cell, results of the editors in DuckDB |
 > | **Charts** | a roadmap of their own, after this one (`docs/ideas/CHARTS.md`) |
 

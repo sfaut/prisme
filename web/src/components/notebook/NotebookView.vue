@@ -1,12 +1,21 @@
 <!--
   Tab of a notebook: its activity bar on its left edge, then the list of its
-  cells, in a side panel sized as the object navigator, and its page
-  (`NotebookPage.vue`). The catalog of the source of the active cell is read
-  when the cell becomes active: opening a notebook connects to nothing.
+  cells, in a side panel sized as the object navigator, its page
+  (`NotebookPage.vue`), and the data explorer of its grids on the right, as in
+  an editor. It holds the runs of the cells (`notebookRuns.ts`), read once the
+  cells are, and the links between them (`cellLinks.ts`), and tells the
+  document the progress of the runs and an open transaction. The catalog of the
+  source of the active cell is read when the cell becomes active: opening a
+  notebook connects to nothing.
 -->
 <script setup lang="ts">
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue'
 
+import { errorMessage } from '@/api/errorMessage'
+import type { Message } from '@/api/messages'
+import type { BatchProgress } from '@/api/querySession/selectors'
+import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
+import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import SplitPanel from '@/components/split/SplitPanel.vue'
@@ -17,6 +26,8 @@ import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
 import NotebookActivityBar from './NotebookActivityBar.vue'
 import NotebookCellList from './NotebookCellList.vue'
 import NotebookPage from './NotebookPage.vue'
+import { useCellLinks } from './cellLinks'
+import { useNotebookRuns } from './notebookRuns'
 
 const props = defineProps<{
   /**
@@ -27,6 +38,17 @@ const props = defineProps<{
    * Is the notebook the active document, on screen?
    */
   active: boolean
+}>()
+
+const emit = defineEmits<{
+  /**
+   * The progress of the cells run changed.
+   */
+  progress: [progress: BatchProgress | null]
+  /**
+   * A transaction opened on a session of the notebook, or none is left.
+   */
+  transaction: [open: boolean]
 }>()
 
 const notebooks = useNotebooksStore()
@@ -52,6 +74,47 @@ const activeConnection = computed(() => {
   const source = cells.value.find((cell) => cell.id === display.value.active_cell)?.source
   return props.active && source?.kind === 'connection' ? source.connection_id : null
 })
+
+/**
+ * Runs of the cells.
+ */
+const runs = useNotebookRuns(
+  props.notebook.id,
+  () => cells.value,
+  () => display.value.active_cell,
+)
+
+/**
+ * Links between the cells.
+ */
+const links = useCellLinks(props.notebook.id, () => cells.value, runs.of)
+
+provide(DOCUMENT_EXPLORER, {
+  documentId: props.notebook.id,
+  open: () => display.value.explorer.open,
+})
+
+/**
+ * Why the cells could not be read, `null` without a failure.
+ */
+const failure = ref<Message | null>(null)
+
+onMounted(async () => {
+  try {
+    await store.load(props.notebook.id)
+  } catch (error) {
+    failure.value = errorMessage(error)
+    return
+  }
+  await runs.readRuns()
+})
+
+watch(runs.progress, (progress) => emit('progress', progress))
+
+watch(
+  () => runs.transactions.value.length > 0,
+  (open) => emit('transaction', open),
+)
 
 watch(activeConnection, (connectionId) => {
   if (connectionId !== null) {
@@ -86,6 +149,8 @@ watch(activeConnection, (connectionId) => {
         <notebook-cell-list
           :cells="cells"
           :active-id="display.active_cell"
+          :runs="runs"
+          :links="links"
           @go="(cellId) => page?.go(cellId)"
         />
       </aside>
@@ -101,7 +166,43 @@ watch(activeConnection, (connectionId) => {
       min-size="var(--editors-min-width)"
       class="flex"
     >
-      <notebook-page ref="page" :notebook="notebook" :active="active" />
+      <notebook-page
+        ref="page"
+        v-model:failure="failure"
+        :notebook="notebook"
+        :active="active"
+        :runs="runs"
+        :links="links"
+      />
+    </split-panel>
+    <split-handle
+      v-if="display.explorer.open"
+      :controls="`explorer-panel-${notebook.id}`"
+      :tooltip="{
+        title: $t('app.resize.explorer.title'),
+        description: $t('app.resize.explorer.description'),
+      }"
+    />
+    <split-panel
+      :id="`explorer-panel-${notebook.id}`"
+      :size="display.explorer.size"
+      :folded="!display.explorer.open"
+      default-size="var(--side-panel-width)"
+      min-size="var(--side-panel-min-width)"
+      folded-size="0px"
+      class="flex"
+      @update:size="
+        (size: number | null) =>
+          notebooks.changeDisplay(notebook, { explorer: { ...display.explorer, size } })
+      "
+      @update:folded="
+        (folded: boolean) =>
+          notebooks.changeDisplay(notebook, { explorer: { ...display.explorer, open: !folded } })
+      "
+    >
+      <aside v-if="display.explorer.open" class="flex min-w-0 flex-1 flex-col px-4 pt-3 pb-4">
+        <explorer-panel :document-id="notebook.id" />
+      </aside>
     </split-panel>
   </split-group>
 </template>

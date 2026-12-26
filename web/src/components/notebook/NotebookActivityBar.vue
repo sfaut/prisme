@@ -1,10 +1,10 @@
 <!--
   Activity bar of a notebook's tab (`PanelActivityBar.vue`): the list of its
-  cells. The reset brings back its panels and its width; the sharing gives
+  cells, then the data explorer of its grids. The reset brings back its panels and its width; the sharing gives
   the side panels their default size.
 -->
 <script setup lang="ts">
-import { List } from '@lucide/vue'
+import { Braces, List } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -45,6 +45,18 @@ const groups = computed<PanelButton[][]>(() => [
       toggle: () =>
         notebooks.changeDisplay(props.notebook, {
           cells: { ...display.value.cells, open: !display.value.cells.open },
+        }),
+    },
+  ],
+  [
+    {
+      label: t('panel.panel.explorer'),
+      icon: Braces,
+      key: 'x',
+      open: display.value.explorer.open,
+      toggle: () =>
+        notebooks.changeDisplay(props.notebook, {
+          explorer: { ...display.value.explorer, open: !display.value.explorer.open },
         }),
     },
   ],

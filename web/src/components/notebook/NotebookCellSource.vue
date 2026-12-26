@@ -1,5 +1,6 @@
 <!--
-  Where a SQL cell runs, in its header: its connection, with the badge of its
+  Where a SQL cell runs, in its header: the results of the notebook, which it
+  reads by the names of the cells, or a connection, with the badge of its
   engine, then the database or the schema of the run once its catalog is
   read. "Par défaut" leaves those of the connection.
 -->
@@ -9,6 +10,7 @@ import { useI18n } from 'vue-i18n'
 
 import type { CellSource } from '@/api/generated/CellSource'
 import type { Namespace } from '@/api/generated/Namespace'
+import type { NotebookSource } from '@/api/querySession'
 import { innerLevel, levelNames } from '@/api/namespaceLevels'
 import ConnectionFlavorBadge from '@/components/connections/ConnectionFlavorBadge.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
@@ -33,11 +35,12 @@ const connection = computed(() => {
 })
 
 /**
- * Connections offered, by name.
+ * Sources offered: the notebook, then the connections, by name.
  */
-const choices = computed(() =>
-  connections.connections.map(({ id, name }) => ({ value: id, label: name })),
-)
+const choices = computed<{ value: NotebookSource; label: string }[]>(() => [
+  { value: 'results', label: t('notebook.source.notebook') },
+  ...connections.connections.map(({ id, name }) => ({ value: id, label: name })),
+])
 
 /**
  * Database and schema of the run, none for those of the connection.
@@ -72,13 +75,16 @@ const namespaces = computed(() => {
 const level = computed(() => levelNames(innerLevel(connection.value?.capabilities)).name)
 
 /**
- * Runs the cell on another connection, in its own database and schema.
+ * Runs the cell elsewhere: on the results of the notebook, or on a connection,
+ * in its own database and schema.
  *
- * @param id Id of the connection.
+ * @param chosen Source chosen.
  */
-function chooseConnection(id: number | undefined): void {
-  if (id !== undefined && id !== connection.value?.id) {
-    source.value = { kind: 'connection', connection_id: id, namespace: [] }
+function chooseSource(chosen: NotebookSource | undefined): void {
+  if (chosen === 'results') {
+    source.value = { kind: 'notebook' }
+  } else if (chosen !== undefined && chosen !== connection.value?.id) {
+    source.value = { kind: 'connection', connection_id: chosen, namespace: [] }
   }
 }
 
@@ -106,12 +112,12 @@ function chooseNamespace(path: string | undefined): void {
       :version="connection.probe.version"
     />
     <ui-select
-      :model-value="connection?.id"
+      :model-value="source.kind === 'notebook' ? 'results' : connection?.id"
       :items="choices"
       :label="$t('notebook.source.connection')"
       :placeholder="$t('notebook.source.choose')"
       class="min-w-0"
-      @update:model-value="chooseConnection"
+      @update:model-value="chooseSource"
     />
     <ui-select
       v-if="connection && namespaces.length > 1"

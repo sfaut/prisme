@@ -1,15 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { reactive } from 'vue'
+import { defineComponent, h, reactive } from 'vue'
 
+import type { CellLinks } from '@/api/generated/CellLinks'
 import type { CellKind } from '@/api/generated/CellKind'
 import type { NewCell } from '@/api/generated/NewCell'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
+import { useNotebookCellsStore } from '@/stores/notebookCells'
 import type { NotebookEntry } from '@/stores/notebooks'
 
 import NotebookInsertLine from '../NotebookInsertLine.vue'
 import NotebookPage from '../NotebookPage.vue'
+import NotebookTitle from '../NotebookTitle.vue'
+import { useCellLinks } from '../cellLinks'
+import { useNotebookRuns } from '../notebookRuns'
 
 const api = vi.hoisted(() => ({
   listCells: vi.fn<() => Promise<NotebookCell[]>>(),
@@ -23,8 +28,9 @@ const api = vi.hoisted(() => ({
   changeCellSource: vi.fn<() => Promise<void>>(async () => {}),
   createNotebook: vi.fn<() => Promise<void>>(async () => {}),
   renameNotebook: vi.fn<() => Promise<void>>(async () => {}),
+  listLinks: vi.fn<() => Promise<CellLinks[]>>(async () => []),
 }))
-vi.mock('@/api/notebooks', () => api)
+vi.mock('@/api/notebooks', () => ({ ...api, listRuns: async () => [], RUN_PAGE_ROWS: 10_000 }))
 vi.mock('@/api/analyze', () => ({ analyzeSql: async () => ({ statements: [], errors: [] }) }))
 
 /**
@@ -59,10 +65,18 @@ async function mountPage(cells: NotebookCell[]) {
     saved: false,
     display: null,
   })
-  const wrapper = mount(NotebookPage, {
-    attachTo: document.body,
-    props: { notebook, active: true },
+  const store = useNotebookCellsStore()
+  await store.load(1)
+  const Host = defineComponent(() => {
+    const runs = useNotebookRuns(
+      1,
+      () => store.cells[1] ?? [],
+      () => null,
+    )
+    const links = useCellLinks(1, () => store.cells[1] ?? [], runs.of)
+    return () => h(NotebookPage, { notebook, active: true, runs, links })
   })
+  const wrapper = mount(Host, { attachTo: document.body })
   await flushPromises()
   return { wrapper, notebook }
 }
@@ -150,6 +164,48 @@ describe('NotebookPage', () => {
     expect(area().style).toMatch(/height: \d+px/)
     await line.trigger('dblclick')
     expect(area()['data-auto']).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('asks before renaming or deleting a cell that another one reads', async () => {
+    api.listLinks.mockResolvedValue([{ cell_id: 2, reads: [1], writes: false }])
+    const { wrapper } = await mountPage([cell(1, 'sql'), cell(2, 'sql')])
+    const names = wrapper.findAllComponents(NotebookTitle)
+    names[1]!.vm.$emit('rename', 'clients')
+    await flushPromises()
+    expect(document.body.textContent).toContain('cellule_2 lit cette cellule sous son nom actuel')
+    expect(api.renameCell).not.toHaveBeenCalled()
+    const button = [...document.querySelectorAll('[role="dialog"] button')].find(
+      (candidate) => candidate.textContent.trim() === 'Renommer',
+    ) as HTMLElement
+    button.click()
+    await flushPromises()
+    expect(api.renameCell).toHaveBeenCalledWith(1, 1, 'clients')
+    // Nothing reads the second one.
+    names[2]!.vm.$emit('rename', 'pays')
+    await flushPromises()
+    expect(api.renameCell).toHaveBeenLastCalledWith(1, 2, 'pays')
+    await wrapper.find('[aria-label="Supprimer la cellule"]').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('la lit et ne pourra plus s’exécuter sans elle')
+    wrapper.unmount()
+  })
+
+  it('names the cells that write before the whole notebook runs', async () => {
+    api.listLinks.mockResolvedValue([{ cell_id: 2, reads: [], writes: true }])
+    const { wrapper } = await mountPage([cell(1, 'markdown', '# Ventes'), cell(2, 'sql', 'DELETE')])
+    const launch = wrapper.findAll('button').find((button) => button.text() === 'Tout exécuter')
+    await launch!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('cellule_2 écrit en dehors du carnet')
+    expect(wrapper.findAll('.cm-editor')).toHaveLength(2)
+    const button = [...document.querySelectorAll('[role="dialog"] button')].find(
+      (candidate) => candidate.textContent.trim() === 'Tout exécuter',
+    ) as HTMLElement
+    button.click()
+    await flushPromises()
+    // The text cell shows its rendering alone.
+    expect(wrapper.findAll('.cm-editor')).toHaveLength(1)
     wrapper.unmount()
   })
 })

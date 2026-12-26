@@ -4,12 +4,16 @@
  */
 
 import { type RequestOptions, request } from './http'
+import type { CellRun } from './generated/CellRun'
+import type { CellLinks } from './generated/CellLinks'
 import type { CellDisplay } from './generated/CellDisplay'
 import type { CellSource } from './generated/CellSource'
 import type { NewCell } from './generated/NewCell'
 import type { Notebook } from './generated/Notebook'
 import type { NotebookCell } from './generated/NotebookCell'
 import type { NotebookDisplay } from './generated/NotebookDisplay'
+import type { Cell } from './querySession/state'
+import { parseRows } from './rowsText'
 
 /**
  * Creates an empty notebook, after the other documents.
@@ -150,4 +154,42 @@ export async function saveCellDisplay(
   options: RequestOptions = {},
 ): Promise<void> {
   await request('PUT', `/api/notebooks/${id}/cells/${cellId}/display`, display, options)
+}
+
+/**
+ * Runs kept of the cells of a notebook, the oldest first: of each cell, the
+ * last success and the last attempt after it.
+ *
+ * @param id Id of the notebook.
+ */
+export async function listRuns(id: number): Promise<CellRun[]> {
+  return request<CellRun[]>('GET', `/api/notebooks/${id}/runs`)
+}
+
+/**
+ * What each SQL cell of a notebook reads, from the texts saved, and whether
+ * it writes out of the notebook.
+ *
+ * @param id Id of the notebook.
+ */
+export async function listLinks(id: number): Promise<CellLinks[]> {
+  return request<CellLinks[]>('GET', `/api/notebooks/${id}/links`)
+}
+
+/**
+ * Rows of a page of `readRunRows`, all but the last one.
+ */
+export const RUN_PAGE_ROWS = 10_000
+
+/**
+ * Reads a page of the rows of a run.
+ *
+ * @param id Id of the notebook.
+ * @param runId Id of the run.
+ * @param page Rank of the page, from 0.
+ */
+export async function readRunRows(id: number, runId: number, page: number): Promise<Cell[][]> {
+  return request<Cell[][]>('GET', `/api/notebooks/${id}/runs/${runId}/rows/${page}`, undefined, {
+    read: parseRows,
+  })
 }

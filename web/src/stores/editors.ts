@@ -96,7 +96,8 @@ export const useEditorsStore = defineStore('editors', () => {
   }
 
   /**
-   * Is a transaction open on each editor's session? Told by its view.
+   * Is a transaction open on the session of each document, on one of them for
+   * a notebook? Told by its view.
    */
   const transactions = ref<Record<number, boolean>>({})
 
@@ -266,7 +267,6 @@ export const useEditorsStore = defineStore('editors', () => {
    * @param id Id of the editor.
    */
   function forget(id: number): void {
-    delete transactions.value[id]
     useEditorDisplaysStore().forget(id)
     useExplorerStore().forget(id)
   }

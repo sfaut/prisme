@@ -145,36 +145,36 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 
 ## 7. Running and grids
 
-- ⬜ `notebook_runs` and `notebook_run_columns`
-- ⬜ One session per connection, run, stop, progress, switches of the writes
-- ⬜ Grid under the cell, failed run, results at the opening (decisions 21 and 22)
-- ⬜ Folded grid
-- ⬜ Memory of a result, in the editors too (decision 23)
-- ⬜ Data explorer (decision 24)
-- ⬜ Five cells of 1 million rows measured, at the reception and at the opening; if the page does not hold them, only the grids on screen are loaded
+- ✅ `notebook_runs` and `notebook_run_columns`
+- ✅ One session per connection, run, stop, progress, switches of the writes
+- ✅ Grid under the cell, failed run, results at the opening (decisions 21 and 22)
+- ✅ Folded grid
+- ✅ Memory of a result, in the editors too (decision 23)
+- ✅ Data explorer (decision 24)
+- ✅ Five cells of 1 million rows measured, at the reception and at the opening; if the page does not hold them, only the grids on screen are loaded
 
 ## 8. Reuse
 
-- ⬜ Cell whose source is the notebook, results read by their names
-- ⬜ Writing in the result of another cell refused (decision 25)
-- ⬜ A table of MySQL crossed with a table of ClickHouse
+- ✅ Cell whose source is the notebook, results read by their names
+- ✅ Writing in the result of another cell refused (decision 25)
+- ✅ A table of MySQL crossed with a table of ClickHouse
 
 ## 9. Dependencies
 
-- ⬜ `notebook_run_reads`, names read from the SQL, cycle refused
-- ⬜ State "out of date" and its reason (decision 26)
-- ⬜ Dependencies shown both ways; confirmation of a deletion and of a renaming (decision 18)
+- ✅ `notebook_run_reads`, database and schema chosen, names read from the SQL, cycle refused
+- ✅ State "out of date" and its reason (decision 26)
+- ✅ Dependencies shown both ways; confirmation of a deletion and of a renaming (decision 18)
 
 ## 10. Run all
 
-- ⬜ **Tout exécuter** (decision 27)
+- ✅ **Tout exécuter** (decision 27)
 
 ## 11. Finish
 
 The texts come in the five languages with each step.
 
-- ⬜ Keyboard, light and dark modes, whole notebook checked on screen
-- ⬜ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
+- ✅ Keyboard, light and dark modes, whole notebook checked on screen
+- ✅ `docs/guides/DEVELOPER.md`, `README.md`, `docs/reference/PERFORMANCES.md`, `docs/reference/DEPENDENCIES.md`
 
 ## Later
 

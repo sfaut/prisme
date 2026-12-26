@@ -1,5 +1,6 @@
 <!--
-  Buttons of the result tab shown, right of the result tabs, side by side
+  Buttons of the result tab shown, or of the result of a cell of a notebook,
+  right of the result tabs, side by side
   with the fold button of the results, as in the console's header:
 
   - Refresh: runs the query again in the tab; during the refresh, or while it
@@ -37,9 +38,10 @@ const props = defineProps<{
    */
   tab: QueryTab
   /**
-   * Refresh of the tab: running, waiting, possible or not.
+   * Refresh of the tab: running, waiting, possible or not; absent for a cell
+   * of a notebook, which runs again by its own button.
    */
-  refresh: RefreshState
+  refresh?: RefreshState
   /**
    * Choices of the export menu, by destination, given by the view of the
    * tab; absent until that view is mounted.
@@ -116,6 +118,7 @@ const filterLabel = computed(() => {
 
 <template>
   <ui-button
+    v-if="refresh"
     :icon="refreshing ? RefreshCwOff : RefreshCw"
     variant="ghost"
     :tone="refreshing ? 'primary' : 'neutral'"

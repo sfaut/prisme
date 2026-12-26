@@ -138,7 +138,7 @@ const statuses = ref<Record<number, SessionStatus>>({})
  * What ends a session: "Déconnecter", closing of the editor, change of its
  * source.
  */
-type Ending = 'disconnect' | 'close' | 'change'
+type Ending = 'disconnect' | 'close' | 'close_notebook' | 'change'
 
 /**
  * Title of the confirmation window and label of its button, per ending.
@@ -150,6 +150,10 @@ const ENDING_TEXTS: Record<Ending, () => { title: string; confirm: string }> = {
   }),
   close: () => ({
     title: t('app.ending.close.title'),
+    confirm: t('app.ending.close.confirm'),
+  }),
+  close_notebook: () => ({
+    title: t('app.ending.close_notebook.title'),
     confirm: t('app.ending.close.confirm'),
   }),
   change: () => ({
@@ -517,13 +521,14 @@ async function disconnect(editorId: number): Promise<void> {
 }
 
 /**
- * Closes a document, after a confirmation if it is an editor whose
- * transaction is open.
+ * Closes a document, after a confirmation if a transaction is open on a
+ * session of its own.
  *
  * @param id Id of the document.
  */
 async function closeDocument(id: number): Promise<void> {
-  if (await mayEnd(id, 'close')) {
+  const kind = documents.find(id)?.kind === 'notebook' ? 'close_notebook' : 'close'
+  if (await mayEnd(id, kind)) {
     await documents.close(id).catch(report)
   }
 }
@@ -734,7 +739,12 @@ function selectSource(editorId: number, connectionId: number): void {
         :value="notebook.id"
         class="flex min-h-0 min-w-0 flex-1"
       >
-        <notebook-view :notebook="notebook" :active="notebook.id === documents.activeId" />
+        <notebook-view
+          :notebook="notebook"
+          :active="notebook.id === documents.activeId"
+          @progress="(progress) => (documents.progress[notebook.id] = progress)"
+          @transaction="(open) => (editors.transactions[notebook.id] = open)"
+        />
       </tabs-content>
     </tabs-root>
   </div>

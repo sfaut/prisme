@@ -44,6 +44,11 @@ export interface RunTarget {
    * touches; without a selection, nothing runs.
    */
   exact?: boolean
+  /**
+   * Cell of a notebook whose text it is: all its queries run, one after the
+   * other, without a limit added.
+   */
+  cell?: number
 }
 
 /**
@@ -400,6 +405,11 @@ export interface SessionState {
    */
   batch: number
   /**
+   * Cell of a notebook that the current batch runs, `null` in an editor and
+   * before the first batch.
+   */
+  cell: number | null
+  /**
    * Id of the next tab created.
    */
   nextTabId: number
@@ -471,6 +481,7 @@ export function initialState(): SessionState {
     backedUp: null,
     tabs: [],
     batch: 0,
+    cell: null,
     nextTabId: 1,
     error: null,
     loading: false,

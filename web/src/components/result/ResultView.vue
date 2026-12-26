@@ -1,5 +1,9 @@
 <!--
-  Content of a query's tab: error if any, form of the user filter, result
+  Result of a query, in the tab of an editor or in a cell of a notebook
+  (`embedded`: the grid then has the height its cell gives it, without a
+  frame of its own, and the slots `below` and `status` put the line that sets
+  this height under it and the links of the cell at the end of the status
+  bar). Content: error if any, form of the user filter, result
   grid, then the status bar, one item each:
 
   - number of rows, with a grid: those received, preceded by those the user
@@ -70,10 +74,9 @@
 -->
 <script setup lang="ts">
 import { CircleCheck, LoaderCircle, TriangleAlert } from '@lucide/vue'
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { type StyleValue, computed, ref, useTemplateRef, watch } from 'vue'
 
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
-import type { SourceInfo } from '@/api/generated/SourceInfo'
 import type { GridLayout, QueryTab, UserFilter } from '@/api/querySession/state'
 import {
   executionDuration,
@@ -97,7 +100,7 @@ import { formatBytes, formatDuration, formatInstant } from '@/utils/format'
 import { useClock } from '@/utils/clock'
 import type { FullExport } from './fullExport'
 import { sameColumns } from './resultGrid'
-import { useResultExports } from './resultExports'
+import { type ResultServer, useResultExports } from './resultExports'
 import ResultFilter from './ResultFilter.vue'
 import ResultGrid from './ResultGrid.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
@@ -118,11 +121,19 @@ const props = defineProps<{
    * Server of the editor, `null` until its session is ready: its flavor,
    * its version and its modes write the CTE.
    */
-  server: SourceInfo | null
+  server: ResultServer | null
   /**
    * Width of an indentation level of the editor, in spaces.
    */
   indentSize: number
+  /**
+   * Is it the result of a cell of a notebook, its height that of the grid?
+   */
+  embedded?: boolean
+  /**
+   * Style of the grid of a cell: its height.
+   */
+  gridStyle?: StyleValue
 }>()
 
 const emit = defineEmits<{
@@ -335,13 +346,26 @@ const hasStatus = computed(
     transfer.value !== null,
 )
 
-const { exportGroups } = useResultExports(props, shown, grid, {
-  insertCte: (query) => emit('insert-cte', query),
-  insertIn: (clause) => emit('insert-in', clause),
-  exportFull: (requested) => emit('export-full', requested),
-})
+const { exportGroups } = useResultExports(
+  props,
+  shown,
+  grid,
+  props.embedded
+    ? null
+    : {
+        insertCte: (query) => emit('insert-cte', query),
+        insertIn: (clause) => emit('insert-in', clause),
+        exportFull: (requested) => emit('export-full', requested),
+      },
+)
 
-defineExpose({ exportGroups })
+defineExpose({
+  /**
+   * Element of the grid, `null` without one.
+   */
+  gridElement: computed(() => (grid.value?.$el as HTMLElement | undefined) ?? null),
+  exportGroups,
+})
 </script>
 
 <template>
@@ -350,7 +374,7 @@ defineExpose({ exportGroups })
     width of its content, and a wide grid overflowed, cut off on the right,
     instead of scrolling in its own area.
   -->
-  <div class="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3">
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col" :class="{ 'h-full gap-3': !embedded }">
     <ui-message v-if="shownError" tone="error" :message="shownError" />
     <ui-message
       v-else-if="tab.interrupted && !showsGrid(tab)"
@@ -360,11 +384,13 @@ defineExpose({ exportGroups })
     <result-filter
       v-if="shown && showsGrid(tab) && tab.filterOpen"
       v-model="filter"
+      :class="{ 'px-3 py-2': embedded }"
       :columns="shown.columns"
     />
     <result-grid
       v-if="shown && showsGrid(tab)"
       ref="grid"
+      :class="{ frameless: embedded }"
       :filter="filter"
       :columns="shown.columns"
       :right-aligned="shown.rightAligned"
@@ -373,6 +399,7 @@ defineExpose({ exportGroups })
       :row-count="shown.rowCount"
       :layout="tab.grid"
       :displayed="displayed"
+      :style="gridStyle"
       @update:layout="(layout) => emit('layout', layout)"
     />
     <!--
@@ -383,6 +410,7 @@ defineExpose({ exportGroups })
       v-else
       role="status"
       class="flex min-h-0 flex-1 items-center-safe justify-center gap-3 overflow-auto text-base text-fg-secondary"
+      :class="{ 'px-3 py-3': embedded }"
     >
       <template v-if="!tab.done">
         <LoaderCircle class="size-5 animate-spin" aria-hidden="true" />
@@ -408,47 +436,57 @@ defineExpose({ exportGroups })
         </div>
       </template>
     </div>
-    <ui-status-bar v-if="hasStatus">
-      <span
-        v-if="cut"
-        class="rounded-full bg-warning/14 px-2 font-medium text-warning"
-        v-tooltip="{
-          title: $t('result.status.reception_stopped'),
-          description: $t('result.status.received', {
-            rows: formatRowCount(shown?.rowCount ?? 0, null),
-          }),
-        }"
-      >
-        {{ $t('result.status.truncated') }}
-      </span>
-      <span
-        v-if="warningCount > 0"
-        class="rounded-full bg-warning/14 px-2 font-medium text-warning"
-      >
-        {{ formatWarnings(warningCount) }}
-      </span>
-      <span v-if="summary !== null">{{ summary }}</span>
-      <template v-if="showsGrid(tab)">
-        <span v-if="tab.awaitedRows !== null" class="tabular-nums">
-          {{ $t('result.status.loading', { rows: formatRowCount(tab.awaitedRows, shownCount) }) }}
+    <slot v-if="showsGrid(tab)" name="below" />
+    <div
+      v-if="hasStatus || $slots.status"
+      class="flex items-center gap-4"
+      :class="{ 'px-3 py-2': embedded }"
+    >
+      <ui-status-bar v-if="hasStatus" class="min-w-0 flex-1">
+        <span
+          v-if="cut"
+          class="rounded-full bg-warning/14 px-2 font-medium text-warning"
+          v-tooltip="{
+            title: $t('result.status.reception_stopped'),
+            description: $t('result.status.received', {
+              rows: formatRowCount(shown?.rowCount ?? 0, null),
+            }),
+          }"
+        >
+          {{ $t('result.status.truncated') }}
         </span>
-        <span v-if="tab.awaitedRows === null || keptCount !== null">
-          {{ formatRowCount(shownCount, keptCount) }}
+        <span
+          v-if="warningCount > 0"
+          class="rounded-full bg-warning/14 px-2 font-medium text-warning"
+        >
+          {{ formatWarnings(warningCount) }}
         </span>
-      </template>
-      <span v-if="execution !== null">
-        {{ $t('result.status.execution', { duration: formatDuration(execution) }) }}
-      </span>
-      <span v-if="stage !== null">{{ stage }}</span>
-      <template v-if="transfer !== null">
-        <span>{{ $t('result.status.transfer', { duration: formatDuration(transfer) }) }}</span>
-        <span>{{ $t('result.status.volume', { size: formatBytes(shownBytes) }) }}</span>
-        <span v-if="shownMemory > 0">
-          {{ $t('result.status.memory', { size: formatBytes(shownMemory) }) }}
+        <span v-if="summary !== null">{{ summary }}</span>
+        <template v-if="showsGrid(tab)">
+          <span v-if="tab.awaitedRows !== null" class="tabular-nums">
+            {{ $t('result.status.loading', { rows: formatRowCount(tab.awaitedRows, shownCount) }) }}
+          </span>
+          <span v-if="tab.awaitedRows === null || keptCount !== null">
+            {{ formatRowCount(shownCount, keptCount) }}
+          </span>
+        </template>
+        <span v-if="execution !== null">
+          {{ $t('result.status.execution', { duration: formatDuration(execution) }) }}
         </span>
-      </template>
-      <span v-if="rate !== null">{{ $t('result.status.rate', { size: formatBytes(rate) }) }}</span>
-      <span v-if="shown?.executedAt">{{ formatInstant(shown.executedAt) }}</span>
-    </ui-status-bar>
+        <span v-if="stage !== null">{{ stage }}</span>
+        <template v-if="transfer !== null">
+          <span>{{ $t('result.status.transfer', { duration: formatDuration(transfer) }) }}</span>
+          <span>{{ $t('result.status.volume', { size: formatBytes(shownBytes) }) }}</span>
+          <span v-if="shownMemory > 0">
+            {{ $t('result.status.memory', { size: formatBytes(shownMemory) }) }}
+          </span>
+        </template>
+        <span v-if="rate !== null">{{
+          $t('result.status.rate', { size: formatBytes(rate) })
+        }}</span>
+        <span v-if="shown?.executedAt">{{ formatInstant(shown.executedAt) }}</span>
+      </ui-status-bar>
+      <slot name="status" />
+    </div>
   </div>
 </template>

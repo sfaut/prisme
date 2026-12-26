@@ -2694,3 +2694,20 @@ The messages kept are outside the heap, inside the process.
 **Decision**: the estimate shown beside the volume received is this volume, plus
 36 bytes a row and 28 bytes a cell (`memoryEstimate`, `selectors.ts`): within 3 % of
 the process on these four cases.
+
+### 28.3 Five cells of 1 million rows
+
+An integer, a text and a decimal per row, 237 MB of text in all, the five cells on
+one connection, one after the other:
+
+| | Time | Heap |
+|---|---|---|
+| Reception | 24.5 s | 550 MB |
+| Opening of the notebook, first grid | 1.0 s | |
+| Opening of the notebook, last row | 24.3 s | 549 MB |
+
+During the reception, a timer of 50 ms was never late by more than 245 ms: the page
+stays usable.
+
+**Decision**: the page holds them, so every unfolded grid is loaded whole; loading
+only the grids on screen is not needed.

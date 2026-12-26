@@ -2,20 +2,21 @@
   SQL of a cell: the SQL editor of Prisme, without a frame of its own, and
   the line under it that sets its height. Its height is that of its text,
   from 4 lines to the number of the preferences, beyond which it scrolls;
-  one set by hand is kept (`docs/roadmaps/NOTEBOOK.md`, decision 37). As
-  long as no session is open, the dialect is that of the connection, as last
-  detected.
+  one set by hand is kept (`docs/roadmaps/NOTEBOOK.md`, decision 37). The
+  dialect is that of the session of the cell, or, as long as none is open,
+  that of its connection, as last detected (`cellServer.ts`).
 -->
 <script setup lang="ts">
 import { computed, useTemplateRef } from 'vue'
 
-import type { DialectOptions } from '@/api/generated/DialectOptions'
-import type { Flavor } from '@/api/generated/Flavor'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import { innerLevel } from '@/api/namespaceLevels'
+import { errorOffset } from '@/api/querySession/selectors'
+import type { QueryTab } from '@/api/querySession/state'
 import { DEFAULT_INDENT_SIZE } from '@/components/editor/editorIndent'
 import SqlEditor from '@/components/editor/SqlEditor.vue'
-import { useCatalogStore } from '@/stores/catalog'
+import type { ResultServer } from '@/components/result/resultExports'
+import { type CatalogSchema, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
 import { cellDisplay, useNotebookCellsStore } from '@/stores/notebookCells'
 import { useSettingsStore } from '@/stores/settings'
@@ -33,6 +34,20 @@ const props = defineProps<{
    * SQL cell.
    */
   cell: NotebookCell
+  /**
+   * Server of the cell, `null` while unknown.
+   */
+  server: ResultServer | null
+  /**
+   * Results offered by the completion to a cell that reads them, `null` for a
+   * cell on a connection.
+   */
+  results: CatalogSchema | null
+  /**
+   * Query of the last run that failed, whose error is underlined; `null`
+   * for none.
+   */
+  failed: QueryTab | null
 }>()
 
 const emit = defineEmits<{
@@ -60,35 +75,34 @@ const connection = computed(() => {
 })
 
 /**
- * Lexical settings of the source before its session: those of a session
- * without modes for MySQL and MariaDB, those of the other engines, always
- * the same.
- *
- * @param flavor Engine of the source.
+ * Error that the engine placed in the text, where it still is.
  */
-function dialectOptions(flavor: Flavor): DialectOptions {
-  const lineage = flavor === 'mysql' || flavor === 'mariadb'
-  return { ansi_quotes: !lineage, no_backslash_escapes: !lineage && flavor !== 'clickhouse' }
-}
+const engineErrors = computed(() => {
+  const answer = props.failed?.error?.answer?.text.split('\n')[0]
+  const at = props.failed ? errorOffset(props.failed, props.cell.text) : null
+  return at === null || answer === undefined ? [] : [{ at, message: answer }]
+})
 
 /**
  * Properties of the SQL editor that the source gives.
  */
 const editorProps = computed(() => {
-  const flavor = connection.value?.probe?.flavor ?? 'mysql'
   const read = connection.value && catalog.catalogOf(connection.value.id)
   const source = props.cell.source
   const namespace = source?.kind === 'connection' ? source.namespace : []
   return {
-    flavor,
-    version: connection.value?.probe?.version ?? null,
-    dialectOptions: dialectOptions(flavor),
-    schemas: read?.schemas ?? [],
+    flavor: props.server?.flavor ?? ('mysql' as const),
+    version: props.server?.version ?? null,
+    dialectOptions: {
+      ansi_quotes: props.server?.ansi_quotes ?? false,
+      no_backslash_escapes: props.server?.no_backslash_escapes ?? false,
+    },
+    schemas: props.results ? [props.results] : (read?.schemas ?? []),
     level: innerLevel(connection.value?.capabilities),
     typesAsWritten: connection.value?.capabilities.case_sensitive_types,
-    defaultSchema: namespace.at(-1) ?? null,
+    defaultSchema: props.results?.name ?? namespace.at(-1) ?? null,
     indentSize: settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE,
-    engineErrors: [],
+    engineErrors: engineErrors.value,
   }
 })
 

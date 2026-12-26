@@ -3,27 +3,36 @@
   cells), then its cells in one column, on the sunken background, with an
   insertion line around each one (`docs/roadmaps/NOTEBOOK.md`, decisions 28
   to 30). A cell is dragged by its spine, and goes to the line nearest to
-  the pointer. The deletion of a cell asks for a confirmation.
+  the pointer. The header runs the whole notebook, or stops it. A confirmation
+  comes before the deletion or the renaming of a cell that others read, and
+  before a whole run that writes out of the notebook.
 -->
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, shallowReactive, useTemplateRef, watch } from 'vue'
+import { FastForward, Square } from '@lucide/vue'
+import { computed, nextTick, provide, ref, shallowReactive, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
-import { errorMessage } from '@/api/errorMessage'
 import type { CellKind } from '@/api/generated/CellKind'
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 import type { Message } from '@/api/messages'
+import { showsGrid } from '@/api/querySession/selectors'
+import EditorTransactionBadge from '@/components/editor/EditorTransactionBadge.vue'
 import { dropPosition } from '@/components/result/resultGrid'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiDialog from '@/components/ui/UiDialog.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
-import { useNotebookCellsStore } from '@/stores/notebookCells'
+import { notify } from '@/components/ui/toasts'
+import { cellDisplay, useNotebookCellsStore } from '@/stores/notebookCells'
 import { type NotebookEntry, useNotebooksStore } from '@/stores/notebooks'
+import { formatBytes } from '@/utils/format'
 
+import { type NotebookLinks, readingOrder } from './cellLinks'
+import { GO_TO_CELL } from './goToCell'
 import NotebookCellFrame from './NotebookCellFrame.vue'
 import NotebookInsertLine from './NotebookInsertLine.vue'
 import { nameRefusal } from './notebookName'
+import type { NotebookRuns } from './notebookRuns'
 import NotebookTitle from './NotebookTitle.vue'
 
 const props = defineProps<{
@@ -35,7 +44,20 @@ const props = defineProps<{
    * Is the notebook the active document, on screen?
    */
   active: boolean
+  /**
+   * Runs of the notebook.
+   */
+  runs: NotebookRuns
+  /**
+   * Links between its cells.
+   */
+  links: NotebookLinks
 }>()
+
+/**
+ * Why the cells could not be read, `null` without a failure.
+ */
+const failure = defineModel<Message | null>('failure', { default: null })
 
 const { t } = useI18n()
 const notebooks = useNotebooksStore()
@@ -57,11 +79,6 @@ const display = computed(() => notebooks.displayOf(props.notebook))
  * Cells of the notebook, `undefined` before they are read.
  */
 const cells = computed(() => store.cells[props.notebook.id])
-
-/**
- * Why the cells could not be read, `null` without a failure.
- */
-const failure = ref<Message | null>(null)
 
 /**
  * Widths offered, and the one of the notebook when it is another one.
@@ -103,6 +120,8 @@ function go(cellId: number): void {
   activate(cellId)
   elementOf(cellId)?.scrollIntoView({ block: 'start' })
 }
+
+provide(GO_TO_CELL, go)
 
 /**
  * Inserts a cell, active and ready for typing.
@@ -229,6 +248,113 @@ function remove(): void {
 }
 
 /**
+ * Renaming that waits for a confirmation, as other cells read the cell under
+ * its present name; `null` for none.
+ */
+const renamed = ref<{ cell: NotebookCell; name: string } | null>(null)
+
+/**
+ * Is the confirmation of the renaming open?
+ */
+const renaming = ref(false)
+
+/**
+ * Renames a cell, after a confirmation when others read it. Another case of
+ * the same name still designates it.
+ *
+ * @param cell Cell.
+ * @param name New name.
+ */
+function askRenaming(cell: NotebookCell, name: string): void {
+  const same = cell.name.toLowerCase() === name.trim().toLowerCase()
+  if (same || props.links.readers(cell.id).length === 0) {
+    void store.rename(props.notebook.id, cell, name)
+    return
+  }
+  renamed.value = { cell, name }
+  renaming.value = true
+}
+
+/**
+ * Renames the cell, once confirmed.
+ */
+function rename(): void {
+  renaming.value = false
+  if (renamed.value) {
+    void store.rename(props.notebook.id, renamed.value.cell, renamed.value.name)
+  }
+}
+
+/**
+ * Names of the cells that read a cell, `''` for none.
+ *
+ * @param cell Cell, `null` for none.
+ */
+function readerNames(cell: NotebookCell | null | undefined): { names: string; count: number } {
+  const readers = cell ? props.links.readers(cell.id) : []
+  return { names: readers.map((reader) => reader.name).join(', '), count: readers.length }
+}
+
+/**
+ * Does a cell run, or wait?
+ */
+const busy = computed(() => (cells.value ?? []).some((cell) => props.runs.busy(cell.id)))
+
+/**
+ * Cells that write out of the notebook, named before the whole notebook
+ * runs.
+ */
+const writing = ref<NotebookCell[]>([])
+
+/**
+ * Is the confirmation of the run of the whole notebook open?
+ */
+const launching = ref(false)
+
+/**
+ * Runs the whole notebook, after a confirmation when a cell writes in a
+ * database. The links are those of the texts on screen, saved first.
+ */
+async function askRunAll(): Promise<void> {
+  await store.flush(props.notebook.id)
+  const links = await props.links.read()
+  if (links === null) {
+    notify(t('notebook.run_all.unread'), 'error')
+    return
+  }
+  const writers = new Set(links.filter((link) => link.writes).map((link) => link.cell_id))
+  writing.value = (cells.value ?? []).filter((cell) => writers.has(cell.id))
+  if (writing.value.length > 0) {
+    launching.value = true
+  } else {
+    runAll()
+  }
+}
+
+/**
+ * Runs the whole notebook: its SQL cells, each one after those it reads, and
+ * its text cells, shown as rendered.
+ */
+function runAll(): void {
+  launching.value = false
+  const all = cells.value ?? []
+  for (const cell of all) {
+    if (cell.kind !== 'sql' && cellDisplay(cell).view !== 'result') {
+      store.changeDisplay(cell, { view: 'result' })
+    }
+  }
+  const sql = all.filter((cell) => cell.kind === 'sql')
+  const order = readingOrder(
+    sql.map((cell) => cell.id),
+    (id) => props.links.reads(id).map((cell) => cell.id),
+  )
+  props.runs.runAll(
+    order.map((id) => sql.find((cell) => cell.id === id)!),
+    props.links.reads,
+  )
+}
+
+/**
  * Puts the page back where it was left.
  */
 async function restoreScroll(): Promise<void> {
@@ -246,13 +372,39 @@ function onScroll(): void {
   }
 }
 
-onMounted(async () => {
-  try {
-    await store.load(props.notebook.id)
-    await restoreScroll()
-  } catch (error) {
-    failure.value = errorMessage(error)
-  }
+// The place comes back once the cells are read.
+watch(
+  () => cells.value !== undefined,
+  (read) => read && restoreScroll(),
+  { immediate: true },
+)
+
+/**
+ * Last active cell that shows a grid: the data explorer follows it.
+ */
+const followed = ref<number | null>(null)
+
+watch(
+  () => {
+    const tab =
+      display.value.active_cell === null ? null : props.runs.shown(display.value.active_cell)
+    return tab !== null && showsGrid(tab) ? display.value.active_cell : null
+  },
+  (cellId) => {
+    if (cellId !== null) {
+      followed.value = cellId
+    }
+  },
+  { immediate: true },
+)
+
+/**
+ * Digits of the gutters: those of the row numbers of the largest result, so
+ * that every cell has the same ones.
+ */
+const gutter = computed(() => {
+  const digits = String(props.runs.largest.value).length
+  return { '--gutter-digits': Math.max(4, digits) }
 })
 
 watch(
@@ -272,6 +424,23 @@ defineExpose({ go })
         :refusal="nameRefusal"
         @rename="(name) => notebooks.rename(notebook.id, name)"
       />
+      <ui-button
+        v-if="busy"
+        :label="$t('notebook.run_all.stop')"
+        :icon="Square"
+        variant="solid"
+        tone="error"
+        @click="runs.stopAll()"
+      />
+      <ui-button
+        v-else
+        :label="$t('notebook.run_all.label')"
+        :icon="FastForward"
+        variant="solid"
+        tone="primary"
+        :disabled="!cells?.some((cell) => cell.text.trim() !== '')"
+        @click="askRunAll"
+      />
       <span class="flex items-center gap-2 text-fg-secondary">
         {{ $t('notebook.width') }}
         <ui-select
@@ -283,8 +452,16 @@ defineExpose({ go })
           "
         />
       </span>
+      <editor-transaction-badge
+        v-for="transaction in runs.transactions.value"
+        :key="transaction.source"
+        :failed="transaction.failed"
+      />
       <p v-if="cells" class="flex-1 text-end text-sm text-fg-secondary">
         {{ $t('notebook.cells', { count: cells.length }, cells.length) }}
+        <template v-if="runs.memory.value > 0">
+          · {{ $t('result.status.memory', { size: formatBytes(runs.memory.value) }) }}
+        </template>
       </p>
     </header>
     <ui-message v-if="failure" tone="error" :message="failure" @close="failure = null" />
@@ -299,7 +476,7 @@ defineExpose({ go })
       <div
         v-if="cells"
         class="flex flex-col justify-self-center px-4"
-        :style="{ inlineSize: `${display.width_percent}%` }"
+        :style="{ inlineSize: `${display.width_percent}%`, ...gutter }"
       >
         <notebook-insert-line
           :alone="cells.length === 0"
@@ -317,9 +494,12 @@ defineExpose({ go })
             :notebook-id="notebook.id"
             :cell="cell"
             :active="cell.id === display.active_cell"
+            :runs="runs"
+            :links="links"
+            :followed="active && cell.id === followed"
             @pointerdown="activate(cell.id)"
             @focusin="activate(cell.id)"
-            @rename="(name) => store.rename(notebook.id, cell, name)"
+            @rename="(name) => askRenaming(cell, name)"
             @remove="askRemoval(cell)"
             @drag-start="(event) => startDrag(event, index)"
             @step="(by) => step(index, by)"
@@ -338,6 +518,9 @@ defineExpose({ go })
     >
       <p class="text-fg-secondary">
         {{ removed?.kind === 'sql' ? $t('notebook.removal.sql') : $t('notebook.removal.text') }}
+        <template v-if="readerNames(removed).count > 0">
+          {{ $t('notebook.removal.readers', readerNames(removed), readerNames(removed).count) }}
+        </template>
       </p>
       <template #footer>
         <div class="flex w-full justify-end gap-3">
@@ -347,6 +530,58 @@ defineExpose({ go })
             variant="solid"
             tone="error"
             @click="remove"
+          />
+        </div>
+      </template>
+    </ui-dialog>
+    <ui-dialog
+      v-model:open="renaming"
+      :title="
+        $t('notebook.renaming.title', {
+          name: renamed?.cell.name ?? '',
+          new_name: renamed?.name ?? '',
+        })
+      "
+    >
+      <p class="text-fg-secondary">
+        {{
+          $t(
+            'notebook.renaming.readers',
+            readerNames(renamed?.cell),
+            readerNames(renamed?.cell).count,
+          )
+        }}
+      </p>
+      <template #footer>
+        <div class="flex w-full justify-end gap-3">
+          <ui-button :label="$t('app.ending.cancel')" @click="renaming = false" />
+          <ui-button
+            :label="$t('notebook.renaming.confirm')"
+            variant="solid"
+            tone="primary"
+            @click="rename"
+          />
+        </div>
+      </template>
+    </ui-dialog>
+    <ui-dialog v-model:open="launching" :title="$t('notebook.run_all.title')">
+      <p class="text-fg-secondary">
+        {{
+          $t(
+            'notebook.run_all.writes',
+            { names: writing.map((cell) => cell.name).join(', '), count: writing.length },
+            writing.length,
+          )
+        }}
+      </p>
+      <template #footer>
+        <div class="flex w-full justify-end gap-3">
+          <ui-button :label="$t('app.ending.cancel')" @click="launching = false" />
+          <ui-button
+            :label="$t('notebook.run_all.label')"
+            variant="solid"
+            tone="primary"
+            @click="runAll"
           />
         </div>
       </template>
