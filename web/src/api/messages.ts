@@ -499,6 +499,12 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       return plain(t('errors.describe.connection_in_use', { names: detail.documents.join(', ') }))
     case 'name_character':
       return plain(t('errors.describe.name_character', { character: detail.character }))
+    case 'cell_name_reserved':
+      return plain(t('errors.describe.cell_name_reserved', { suffix: detail.suffix }))
+    case 'duplicate_cell_name':
+      return plain(t('errors.describe.duplicate_cell_name', { name: detail.name }))
+    case 'second_result':
+      return plain(t('errors.describe.second_result'))
     case 'duplicate_library_folder':
       return plain(t('errors.describe.duplicate_library_folder', { name: detail.name }))
     case 'library_folder_not_empty':

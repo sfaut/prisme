@@ -1,5 +1,6 @@
 //! Notebooks (`docs/roadmaps/NOTEBOOK.md`): the documents (`documents.rs`)
-//! made of cells. None has a cell yet: a notebook is its name.
+//! made of cells (`notebooks/cells.rs`), with the display the user arranged
+//! (`notebooks/display.rs`).
 //!
 //! The name of a notebook is that of its file: the characters that Windows
 //! forbids there are refused (decision 9). The page gives the default name,
@@ -7,10 +8,16 @@
 //!
 //! Routes:
 //!
-//! | Method and path             | Role                                          |
-//! |-----------------------------|-----------------------------------------------|
-//! | `POST /api/notebooks`       | Creates an empty notebook, after the others.  |
-//! | `PUT /api/notebooks/{id}`   | Renames a notebook (204).                     |
+//! | Method and path                     | Role                                          |
+//! |-------------------------------------|-----------------------------------------------|
+//! | `POST /api/notebooks`               | Creates an empty notebook, after the others.  |
+//! | `PUT /api/notebooks/{id}`           | Renames a notebook (204).                     |
+//! | `PUT /api/notebooks/{id}/display`   | Saves the display of a notebook (204).        |
+//!
+//! Those of the cells are in `notebooks/cells.rs`.
+
+pub(crate) mod cells;
+pub(crate) mod display;
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -28,6 +35,8 @@ use crate::documents::{
 };
 use crate::error_detail::ErrorDetail;
 
+use self::display::NotebookDisplay;
+
 /// Characters that Windows forbids in the name of a file. The page refuses
 /// the same ones as they are typed (`web/src/components/notebook/notebookName.ts`).
 const FORBIDDEN_CHARACTERS: [char; 9] = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -43,6 +52,8 @@ pub(crate) struct Notebook {
     /// Saved in the library: kept when closed. `false` for a draft, purged
     /// after its closing.
     pub saved: bool,
+    /// Its display, `null` as long as none was saved.
+    pub display: Option<NotebookDisplay>,
 }
 
 /// Name of a notebook, to create or rename it.
@@ -68,20 +79,32 @@ pub(crate) fn notebook_name(name: &str) -> Result<String, DocumentsError> {
 
 /// Open notebooks of the user.
 pub(crate) fn list_open(db: &Connection, user_id: i64) -> Result<Vec<Notebook>, DocumentsError> {
-    let notebooks = db
+    let rows = db
         .prepare(
-            "SELECT id, name, saved_at != '' FROM notebooks JOIN documents USING (id)
+            "SELECT id, name, saved_at != '', display FROM notebooks JOIN documents USING (id)
              WHERE user_id = ?1 AND closed_at = ''",
         )?
         .query_map(params![user_id], |row| {
-            Ok(Notebook {
-                id: row.get(0)?,
-                name: row.get(1)?,
-                saved: row.get(2)?,
-            })
+            Ok((
+                row.get(0)?,
+                row.get(1)?,
+                row.get(2)?,
+                row.get::<_, String>(3)?,
+            ))
         })?
-        .collect::<Result<_, _>>()?;
-    Ok(notebooks)
+        .collect::<Result<Vec<_>, _>>()?;
+    rows.into_iter()
+        .map(|(id, name, saved, display)| {
+            Ok(Notebook {
+                id,
+                name,
+                saved,
+                display: (!display.is_empty())
+                    .then(|| serde_json::from_str(&display))
+                    .transpose()?,
+            })
+        })
+        .collect()
 }
 
 /// Creates an empty notebook, a draft, after the open documents.
@@ -99,6 +122,7 @@ pub(crate) fn create(
         id,
         name,
         saved: false,
+        display: None,
     })
 }
 
@@ -122,11 +146,30 @@ pub(crate) fn rename(
     Ok(renamed == 1)
 }
 
-/// Routes of the notebooks.
+/// Saves the display of the open notebook `id`. Returns `false` if it does
+/// not exist or belongs to another user.
+pub(crate) fn save_display(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+    display: &NotebookDisplay,
+) -> Result<bool, DocumentsError> {
+    let updated = db.execute(
+        "UPDATE notebooks SET display = ?3
+         WHERE id = ?1
+           AND id IN (SELECT id FROM documents WHERE user_id = ?2 AND closed_at = '')",
+        params![id, user_id, serde_json::to_string(display)?],
+    )?;
+    Ok(updated == 1)
+}
+
+/// Routes of the notebooks and of their cells.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route("/api/notebooks", post(create_notebook))
         .route("/api/notebooks/{id}", put(rename_notebook))
+        .route("/api/notebooks/{id}/display", put(update_display))
+        .merge(cells::routes())
 }
 
 /// `POST /api/notebooks`: creates an empty notebook.
@@ -150,6 +193,19 @@ async fn rename_notebook(
 ) -> Result<StatusCode, ApiError> {
     let found = state
         .with_db(move |db, _| rename(db, user.id, id, &input))
+        .await?;
+    no_content_or_not_found(found)
+}
+
+/// `PUT /api/notebooks/{id}/display`: saves the display of a notebook.
+async fn update_display(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    Json(display): Json<NotebookDisplay>,
+) -> Result<StatusCode, ApiError> {
+    let found = state
+        .with_db(move |db, _| save_display(db, user.id, id, &display))
         .await?;
     no_content_or_not_found(found)
 }

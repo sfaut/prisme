@@ -394,6 +394,21 @@ export type ErrorDetail =
     character: string;
   }
   | {
+    "code": "cell_name_reserved";
+    /**
+     * End refused.
+     */
+    suffix: string;
+  }
+  | {
+    "code": "duplicate_cell_name";
+    /**
+     * Name taken.
+     */
+    name: string;
+  }
+  | { "code": "second_result" }
+  | {
     "code": "duplicate_library_folder";
     /**
      * Name taken.

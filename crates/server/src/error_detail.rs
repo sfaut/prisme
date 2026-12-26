@@ -478,6 +478,22 @@ pub(crate) enum ErrorDetail {
         /// First character refused.
         character: String,
     },
+    /// The name of a cell ends as that of a result being received, which
+    /// Prisme keeps for itself.
+    #[error("the name of a cell cannot end with \"{suffix}\"")]
+    CellNameReserved {
+        /// End refused.
+        suffix: String,
+    },
+    /// Another cell of the notebook has this name, case ignored.
+    #[error("a cell named \"{name}\" already exists in the notebook")]
+    DuplicateCellName {
+        /// Name taken.
+        name: String,
+    },
+    /// A second query of a cell that returns rows: a cell has one result.
+    #[error("a cell has one result: this query needs a cell of its own")]
+    SecondResult,
     /// The place of a folder of the library already holds a folder of this
     /// name, case ignored.
     #[error("a folder named \"{name}\" already exists here")]

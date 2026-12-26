@@ -33,6 +33,7 @@ mod postgresql;
 pub mod qualified;
 pub mod refresh;
 mod rewriting;
+pub mod rows;
 mod rules;
 pub mod sqlite;
 pub mod syntax;

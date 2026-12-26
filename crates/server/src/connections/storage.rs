@@ -481,8 +481,13 @@ pub(crate) fn list(
 pub(crate) fn delete(db: &Connection, user_id: i64, id: i64) -> Result<bool, ConnectionsError> {
     let documents: Vec<String> = db
         .prepare(
-            "SELECT name FROM documents JOIN editors USING (id)
-             WHERE user_id = ?2 AND connection_id = ?1
+            "SELECT name FROM documents
+             WHERE user_id = ?2 AND id IN (
+                 SELECT id FROM editors WHERE connection_id = ?1
+                 UNION
+                 SELECT notebook_id FROM notebook_cells JOIN notebook_sql_cells USING (id)
+                 WHERE connection_id = ?1
+             )
              ORDER BY closed_at != '', position, id",
         )?
         .query_map(params![id, user_id], |row| row.get(0))?

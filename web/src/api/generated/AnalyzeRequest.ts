@@ -14,6 +14,10 @@ export type AnalyzeRequest = {
    */
   flavor: Flavor;
   /**
+   * Is the text that of a cell of a notebook, which has one result?
+   */
+  single_result?: boolean;
+  /**
    * Do double quotes delimit identifiers, no longer strings (MySQL's
    * `ANSI_QUOTES` mode, directly or through `ANSI`; always for SQLite)?
    */

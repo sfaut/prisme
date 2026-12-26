@@ -1,7 +1,9 @@
 //! Analysis of the editor's text, requested by the interface shortly after
 //! each keystroke: splitting into queries, to highlight the one Ctrl+Enter
 //! would run, and syntax errors, to underline them. It also tells how a query
-//! can be appended to the text, for the navigator's generated queries.
+//! can be appended to the text, for the navigator's generated queries. In a
+//! cell of a notebook, which has one result, it underlines each further query
+//! that returns rows (`docs/roadmaps/NOTEBOOK.md`, decision 15).
 //!
 //! The splitting is that of the query sessions (`splitter` crate): the
 //! interface shows exactly the query that will be sent. Each query is then
@@ -11,6 +13,7 @@
 use crate::error_detail::ErrorDetail;
 use prisme_connectors::api::SourceInfo;
 use prisme_connectors::flavor::Flavor;
+use prisme_dialects::rows::returns_rows;
 use prisme_dialects::syntax::syntax_error;
 use prisme_dialects::{DialectOptions, SessionDialect};
 use prisme_splitter::{Statement, split, text_end};
@@ -29,6 +32,10 @@ pub(crate) struct AnalyzeRequest {
     /// when it opened.
     #[serde(flatten)]
     pub dialect_options: DialectOptions,
+    /// Is the text that of a cell of a notebook, which has one result?
+    #[serde(default)]
+    #[ts(optional, as = "Option<bool>")]
+    pub single_result: bool,
 }
 
 /// Result of the analysis.
@@ -37,7 +44,7 @@ pub(crate) struct AnalyzeRequest {
 pub(crate) struct Analysis {
     /// Queries of the text, in order.
     pub statements: Vec<StatementSpan>,
-    /// Syntax errors, at most one per query.
+    /// Syntax errors, and the further results of a cell: at most one per query.
     pub errors: Vec<SyntaxIssue>,
     /// End of the text, for a query appended to it.
     pub text_end: TextEnd,
@@ -101,6 +108,11 @@ pub(crate) fn analyze(request: &AnalyzeRequest) -> Analysis {
         errors: statements
             .iter()
             .filter_map(|statement| issue(statement, dialect))
+            .chain(
+                further_results(&statements, dialect)
+                    .take_while(|_| request.single_result)
+                    .map(further_result),
+            )
             .collect(),
         statements: statements
             .iter()
@@ -116,6 +128,28 @@ pub(crate) fn analyze(request: &AnalyzeRequest) -> Analysis {
                 open_end: end.open_end,
             }
         },
+    }
+}
+
+/// Queries of `statements` that return rows beyond the first one: a cell of a
+/// notebook, which has one result, refuses them before anything runs.
+pub(crate) fn further_results(
+    statements: &[Statement],
+    dialect: SessionDialect,
+) -> impl Iterator<Item = &Statement> {
+    statements
+        .iter()
+        .filter(move |statement| returns_rows(&statement.sql, dialect))
+        .skip(1)
+}
+
+/// Issue of a further result, on its whole query.
+fn further_result(statement: &Statement) -> SyntaxIssue {
+    SyntaxIssue {
+        start: statement.start,
+        end: statement.end,
+        message: ErrorDetail::SecondResult.to_string(),
+        detail: ErrorDetail::SecondResult,
     }
 }
 
@@ -180,6 +214,7 @@ mod tests {
             sql: "SELECT 1;\n-- é\nSELECT 2".to_string(),
             flavor: Flavor::MariaDb,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         assert_eq!(
             analyze(&request).statements,
@@ -196,6 +231,7 @@ mod tests {
             sql: "SELECT 1;\nSELECT 2 # note".to_string(),
             flavor: Flavor::MySql,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         assert_eq!(
             analyze(&request).text_end,
@@ -213,6 +249,7 @@ mod tests {
             sql: "SELECT 'é';\nSELECT '😀'\nFROM t WHERE a = = 1;".to_string(),
             flavor: Flavor::MySql,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         let errors = analyze(&request).errors;
         assert_eq!(errors.len(), 1);
@@ -232,6 +269,7 @@ mod tests {
             sql: r#"CREATE TEMPORARY TABLE t ("col" VARCHAR(10))"#.to_string(),
             flavor: Flavor::MySql,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         assert_eq!(analyze(&request).errors.len(), 1);
         request.dialect_options.ansi_quotes = true;
@@ -244,6 +282,7 @@ mod tests {
             sql: r"SELECT 'C:\'; SELECT 1".to_string(),
             flavor: Flavor::MariaDb,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         // Without the mode, the string runs to the end of the text.
         assert_eq!(analyze(&request).statements.len(), 1);
@@ -254,11 +293,28 @@ mod tests {
     }
 
     #[test]
+    fn underlines_the_second_result_of_a_cell_only() {
+        let mut request = AnalyzeRequest {
+            sql: "SET @a = 1; SELECT 1; DELETE FROM t; SELECT 2".to_string(),
+            flavor: Flavor::MySql,
+            dialect_options: DialectOptions::default(),
+            single_result: false,
+        };
+        assert_eq!(analyze(&request).errors, vec![]);
+        request.single_result = true;
+        let errors = analyze(&request).errors;
+        assert_eq!(errors.len(), 1);
+        assert_eq!((errors[0].start, errors[0].end), (37, 45));
+        assert_eq!(errors[0].detail, ErrorDetail::SecondResult);
+    }
+
+    #[test]
     fn underlines_the_last_character_of_an_unfinished_statement() {
         let request = AnalyzeRequest {
             sql: "SELECT * FROM t WHERE".to_string(),
             flavor: Flavor::MySql,
             dialect_options: DialectOptions::default(),
+            single_result: false,
         };
         let errors = analyze(&request).errors;
         assert_eq!((errors[0].start, errors[0].end), (20, 21));

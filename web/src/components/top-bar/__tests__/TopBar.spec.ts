@@ -50,6 +50,7 @@ const createNotebook = vi.hoisted(() =>
     id: 2,
     name,
     saved: false,
+    display: null,
   })),
 )
 

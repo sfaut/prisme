@@ -28,6 +28,8 @@ erDiagram
     engines ||--o{ connections : engine
     engines ||--o{ flavors : engine
     flavors ||--o{ connection_probes : flavor
+    notebook_cells ||--o| notebook_sql_cells : id
+    notebooks ||--o{ notebook_cells : notebook_id
     result_tabs ||--o{ result_chunks : tab_id
     schemes ||--o{ connection_files : scheme
     setting_families ||--o{ engines : family
@@ -115,6 +117,35 @@ What a notebook has of its own.
 | Column | Type | Key | Default | Content |
 | --- | --- | --- | --- | --- |
 | `id` | `INTEGER` | primary; `documents`, `CASCADE` |  | Document of the notebook. |
+| `display` | `TEXT` |  | empty | Display, in JSON (`NotebookDisplay`): width of the column, panels, active cell; empty as long as none is saved. |
+
+#### `notebook_cells`
+
+Cells of the notebooks. Two cells of the same notebook have different names, case ignored.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | primary |  | Number of the cell, never given again after a deletion. |
+| `notebook_id` | `INTEGER` | `notebooks`, `CASCADE` |  | Notebook of the cell. |
+| `position` | `INTEGER` |  | `0` | Rank in the notebook, from 0. |
+| `kind` | `TEXT` |  |  | What the text is: `sql`, `markdown` or `html`. |
+| `name` | `TEXT` |  |  | Name by which the other cells read the result, never blank, 100 characters at most. |
+| `text` | `TEXT` |  | empty | Text. |
+| `display` | `TEXT` |  | empty | Display, in JSON (`CellDisplay`): what the cell shows, heights, grid; empty as long as none is saved. |
+| `created_at` | `TEXT` |  | `now` | Date of creation. |
+| `text_changed_at` | `TEXT` |  | `now` | Date of the last change of the text. |
+
+#### `notebook_sql_cells`
+
+Where the text of a SQL cell runs.
+
+| Column | Type | Key | Default | Content |
+| --- | --- | --- | --- | --- |
+| `id` | `INTEGER` | primary; `notebook_cells`, `CASCADE` |  | Cell. |
+| `source` | `TEXT` |  |  | `connection`, or `notebook` for the results of the other cells. |
+| `connection_id` | `INTEGER` or `NULL` | `connections`, `NO ACTION` |  | Connection; `NULL` as long as none is chosen, and for a cell of the notebook. A connection in use is not deleted. |
+| `database_name` | `TEXT` |  | empty | Database of the run (a catalog in DuckDB); empty for that of the connection, or when the engine lacks the level. |
+| `schema_name` | `TEXT` |  | empty | Schema of the run; empty for that of the connection, or when the engine lacks the level. |
 
 #### `result_tabs`
 
