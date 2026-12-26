@@ -623,7 +623,7 @@ export interface ChartOptions {
   /** Area under each line. Default: true when the lines are stacked. */
   area?: boolean
 
-  /** Of the areas. Default: 0.6 when stacked, 0.18 alone. */
+  /** Of the areas. Default: 0.25. */
   areaOpacity?: number
 
   /** Drawing of the points without a value. Default: 'cut'. */

@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: the default palette and the approval of the revised mock-ups (step 2), then steps 3 to 15.
+> **Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -55,12 +55,12 @@ Colors:
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are in the panel on the right alone, open at first, one category open at a time, « Général » first; the panel follows the selected chart.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. Their form is still to choose: beside the chart, or in the panel on the right.
 22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
 
 Added after the first mock-ups:
 
-23. **Known palettes**, beside the three of Prisme: Metabase, Power BI, Tableau 10, Excel, ECharts, D3, Observable, ColorBrewer Dark2, Okabe-Ito. Their colors are kept as they are, with the same measures shown.
+23. **Known palettes**, beside the three of Prisme: Metabase, Power BI, Tableau 10, Excel, ECharts, D3, Observable, ColorBrewer Dark2, Okabe-Ito. Their colors are kept as they are, with the same measures shown. « Vive », of Prisme, is the default, changed in Preferences > Graphiques. The colors of Excel 2023 are not confirmed by a source yet.
 24. **Palettes of the user**, made from one color or from any palette: up to 12 colors, ordered by drag and drop or with the keyboard, each with its two shades computed, then changed by hand if wanted. Legibility is told, never enforced. Made in Preferences > Graphiques, beside the preview.
 25. **The axis of dates on two rows**: the month, quarter or day, then the year (the month and the year for days), with a separator between two years. No grouping by period loses the year.
 26. **Numbers**: large numbers shortened never, on the axes, on the axes and the labels, or everywhere, with their number of decimals (12,690 with one decimal: « 12,7 k »); as a number or as money, whose base currency is a preference, the euro at first (« 12,7 k€ »). A currency is a format: nothing is converted. Unless shortened everywhere, the tooltip keeps the exact value.
@@ -72,9 +72,9 @@ The default is between brackets, and is set in Preferences > Graphiques.
 
 | Category | Settings with a default | In each chart alone |
 |---|---|---|
-| General | palette (that of Prisme), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
+| General | palette (« Vive »), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
 | Data | — | kind, X, Y, series, levels, names shown, grouping and extent of the dates, aggregate (or none), order, periods without a row and their value |
-| Lines | curve (straight), width (2 px), points (none), area (when stacked), opacity of the areas (stacked: 60%; alone: 18%), points without a value (line cut) | stack |
+| Lines | curve (straight), width (2 px), points (none), area (when stacked), opacity of the areas (25%), points without a value (line cut) | stack |
 | Bars | corners (1 px), largest width (40 px) | direction, stack |
 | Pie | hole (0; donut: 60%), center (total), labels (outside, name and share), "Autres" (under 2%, or beyond 8 slices), levels shown (all), width of the rings (equal) | — |
 | Histogram | number of classes (20), empty classes (at 0) | width and bounds of the classes |
@@ -103,9 +103,9 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Three drawings of the extended podium, equal ranks and fewer than three items included
 - ✅ Pie with one, two and three levels, and donut
 - ✅ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
-- ✅ Choices of the maintainer: podium in three steps, settings in the panel on the right, preferences in a window, chart shown first with its settings open
+- ✅ Choices of the maintainer: palette « Vive » by default, podium in three steps, preferences in a window, chart shown first with its settings open
 - ✅ Second version after these choices: shades further apart, known palettes, making of a palette, dates that keep the year, numbers and money, order of the series, several fixed lines, stacked areas, the ten other sections of the preferences at 90 rem
-- ⬜ Default palette chosen, second version approved
+- ⬜ Form of the settings chosen (beside the chart, or in the panel on the right), second version approved
 
 ## 3. Base
 
@@ -191,4 +191,4 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-26 | Mock-ups drawn |
 | 2026-12-27 | Choices of the maintainer, mock-ups drawn again, decisions 23 to 27 |
 
-**Left**: the default palette and the approval of the revised mock-ups (step 2), then steps 3 to 15. The conclusion is completed as the steps are done.
+**Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15. The conclusion is completed as the steps are done.
