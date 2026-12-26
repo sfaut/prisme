@@ -43,9 +43,16 @@
     outline: calc(var(--grip-thickness) / 2) solid var(--grip-color);
   }
 
-  /* A handle on a border already drawn: its grip and its band alone. */
+  /* A handle on a border already drawn, between its rounded corners: its grip
+     and its band alone. The band ends in half circles, as the grip, where the
+     corners start: a square end broke their curve. */
   &[data-line='none'] {
     border-color: transparent;
+
+    &::before {
+      inset-inline: --spacing(1);
+      border-radius: var(--grip-thickness);
+    }
   }
 
   /* A line without a grip (`grip`). */
