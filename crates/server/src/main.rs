@@ -133,6 +133,11 @@ async fn main() -> anyhow::Result<()> {
         tracing::info!("{interrupted} export(s) interrupted by the last stop");
     }
 
+    let interrupted = notebooks::runs::interrupt_unfinished(&db)?;
+    if interrupted > 0 {
+        tracing::info!("{interrupted} run(s) of notebooks interrupted by the last stop");
+    }
+
     let state = api::AppState::new(db, master_key, startup.user_id, folders);
     tokio::spawn(console::write(state.clone(), console_receiver));
     tokio::spawn(console::purge_regularly(state.clone()));
@@ -155,6 +160,9 @@ async fn main() -> anyhow::Result<()> {
         startup.listen.port()
     );
     state.updates.set_listen(startup.listen);
+    // Once the server listens: after an update, the former version could not
+    // read files migrated by one that did not start.
+    tokio::spawn(notebooks::files::bring_up_to_date(state.clone()));
     // The web server runs until an installation asks for a restart: it then
     // lets go of the port, for the new executable to take it.
     tokio::select! {

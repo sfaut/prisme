@@ -76,7 +76,7 @@ use crate::library;
 use crate::master_key::MasterKey;
 use crate::navigator;
 use crate::new_files;
-use crate::notebooks;
+use crate::notebooks::{self, files::NotebookFiles};
 use crate::profile::{self, Profile, ProfileUpdate};
 use crate::query_session::{self, Source};
 use crate::recorder::Recorder;
@@ -105,6 +105,8 @@ pub(crate) struct AppState {
     pub exports: Arc<Exports>,
     /// Folders the sources read and write (`connections::load_target`).
     sources: Arc<SourceFolders>,
+    /// Files of the results of the notebooks (`notebooks/files.rs`).
+    pub notebooks: Arc<NotebookFiles>,
     /// Updates of Prisme: the newer versions published (`updater.rs`).
     pub updates: Arc<Updater>,
 }
@@ -113,6 +115,8 @@ pub(crate) struct AppState {
 pub(crate) struct Folders {
     /// Exports of full results (`exports::FOLDER`).
     pub exports: PathBuf,
+    /// Files of the notebooks (`notebooks::files::FOLDER`).
+    pub notebooks: PathBuf,
     /// Folders the sources read and write.
     pub sources: SourceFolders,
     /// Folder of the update (`updater::FOLDER_NAME`).
@@ -124,6 +128,7 @@ impl Folders {
     pub(crate) fn of(data_dir: &std::path::Path) -> Self {
         Self {
             exports: data_dir.join(exports::FOLDER),
+            notebooks: data_dir.join(notebooks::files::FOLDER),
             sources: SourceFolders::of(data_dir),
             updates: data_dir.join(updater::FOLDER_NAME),
         }
@@ -153,6 +158,7 @@ impl AppState {
             sessions: Arc::default(),
             console: broadcast::Sender::new(console::EVENTS_CAPACITY),
             exports: Arc::new(Exports::new(folders.exports)),
+            notebooks: Arc::new(NotebookFiles::new(folders.notebooks)),
             sources: Arc::new(folders.sources),
             updates: Arc::new(Updater::new(folders.updates)),
         }

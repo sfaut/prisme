@@ -511,6 +511,14 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       return plain(t('errors.describe.duplicate_cell_name', { name: detail.name }))
     case 'second_result':
       return plain(t('errors.describe.second_result'))
+    case 'notebook_file_several':
+      return plain(t('errors.describe.notebook_file_several', { files: detail.files.join(', ') }))
+    case 'notebook_file_newer':
+      return plain(t('errors.describe.notebook_file_newer'))
+    case 'notebook_file_foreign':
+      return plain(t('errors.describe.notebook_file_foreign'))
+    case 'notebook_file_unusable':
+      return plain(t('errors.describe.notebook_file_unusable', { cause: detail.cause }))
     case 'duplicate_library_folder':
       return plain(t('errors.describe.duplicate_library_folder', { name: detail.name }))
     case 'library_folder_not_empty':

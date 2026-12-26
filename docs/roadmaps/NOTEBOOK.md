@@ -135,13 +135,13 @@ Nothing changes for the editor. One commit per extraction, and only what the not
 
 ## 6. Store of the results
 
-- ⬜ Interface of storage, which the editors can take later
-- ⬜ File of a notebook: creation, renaming, deletion (decision 8)
-- ⬜ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB. The connectors hand texts today: the most delicate part of this plan
-- ⬜ Version of a file, and migration of every notebook at the start (decision 40)
-- ⬜ `result_tables` and the replacement of a result (decisions 11 and 12)
-- ⬜ Cleaning (decision 14)
-- ⬜ Prisme killed during a run and a replacement, measured
+- ✅ Interface of storage, which the editors can take later: `Destination` of the recorder (`crates/server/src/recorder/destination.rs`), that the notebook implements over its file
+- ✅ File of a notebook: creation with its first result, renaming, deletion (decision 8)
+- ✅ Conversion of the types to DuckDB without loss, engine by engine: MySQL and MariaDB, PostgreSQL, ClickHouse, SQLite, DuckDB (`crates/connectors/src/duckdb/results/conversion.rs`). The connectors hand texts: each value is converted, then written again as text and compared, in the statement that stores it. A column with one value that would change (`0000-00-00`, `838:59:59`) goes back to `VARCHAR`. A `numeric` without scale takes that of its values. The lists, maps and structures of the engines other than DuckDB stay texts, as do the enumerations, the network addresses, the ranges and the geometries
+- ✅ Version of a file, and migration of every notebook at the start (decision 40)
+- ✅ `result_tables` and the replacement of a result (decisions 11 and 12)
+- ✅ Cleaning (decision 14): one comparison of the tables with the runs, after each change and at each opening. A closed draft purged leaves its file until the next start
+- ✅ Process killed during a run and a replacement, measured (`docs/reference/PERFORMANCES.md`, section 27)
 
 ## 7. Running and grids
 

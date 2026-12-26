@@ -241,6 +241,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/internal/0078_users_notebooks.sql"
         )),
+        M::up(include_str!(
+            "../migrations/internal/0079_notebook_runs.sql"
+        )),
     ])
 });
 

@@ -266,6 +266,7 @@ async fn close_document(
     if found {
         // A closed editor no longer has a session: its connection closes.
         state.sessions.stop_editor(id);
+        notebooks::files::close(&state, id);
     }
     no_content_or_not_found(found)
 }

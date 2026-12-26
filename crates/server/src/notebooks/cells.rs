@@ -30,6 +30,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::display::CellDisplay;
+use super::files;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
@@ -606,6 +607,9 @@ async fn remove_cell(
     let found = state
         .with_db(move |db, _| delete_cell(db, user.id, id, cell_id))
         .await?;
+    if found {
+        files::agree(&state, id).await;
+    }
     no_content_or_not_found(found)
 }
 
@@ -621,6 +625,7 @@ async fn rename_cell(
         .with_db(move |db, _| rename(db, user.id, id, cell_id, &input.name))
         .await?
         .ok_or(ApiError::NotFound)?;
+    files::agree(&state, id).await;
     Ok(Json(CellName { name }))
 }
 

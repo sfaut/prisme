@@ -14,10 +14,13 @@ use prisme_connectors::api::{ConnectorError, TlsMode};
 use prisme_connectors::failure::{ConnectFailure, FailureCause};
 use prisme_connectors::flavor::Flavor;
 use prisme_connectors::location::LocationError;
+use prisme_connectors::results::ResultFileError;
 use prisme_dialects::classify::WriteKind;
 use prisme_dialects::qualified::QualifiedKind;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+use crate::notebooks::files::FileError;
 
 /// Field of an input checked by the server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -332,6 +335,24 @@ pub(crate) enum ErrorDetail {
     /// The session ended before the query.
     #[error("session closed before the end of the query")]
     SessionClosed,
+    /// Two files bear the number of a notebook.
+    #[error("several files for one notebook: {}", files.join(", "))]
+    NotebookFileSeveral {
+        /// Names of the files.
+        files: Vec<String>,
+    },
+    /// The file of a notebook comes from a newer Prisme.
+    #[error("the file of the notebook comes from a newer version of Prisme")]
+    NotebookFileNewer,
+    /// The file of a notebook was not written by Prisme.
+    #[error("the file of the notebook was not written by Prisme")]
+    NotebookFileForeign,
+    /// The file of a notebook cannot be read or written.
+    #[error("the file of the notebook cannot be used: {cause}")]
+    NotebookFileUnusable {
+        /// Message of DuckDB or of the system.
+        cause: String,
+    },
     /// The server closed the connection of the session (`RELEASE`,
     /// `completion_type = 2`, `KILL`, restart...): the session ends.
     #[error("the server closed the connection of the session")]
@@ -518,6 +539,22 @@ pub(crate) enum ErrorDetail {
 }
 
 impl ErrorDetail {
+    /// Detail of the failure `error` of the file of a notebook.
+    pub(crate) fn of_notebook_file(error: &FileError) -> Self {
+        match error {
+            FileError::Several(files) => Self::NotebookFileSeveral {
+                files: files.clone(),
+            },
+            FileError::File(ResultFileError::Newer { .. }) => Self::NotebookFileNewer,
+            FileError::File(ResultFileError::Unversioned) => Self::NotebookFileForeign,
+            FileError::File(ResultFileError::Engine(_)) | FileError::Io(_) => {
+                Self::NotebookFileUnusable {
+                    cause: error.to_string(),
+                }
+            }
+        }
+    }
+
     /// Detail of a failure of a connector.
     ///
     /// # Arguments
