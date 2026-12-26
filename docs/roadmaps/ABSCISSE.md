@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-26 | — |
+> | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: the choices of step 2, then steps 3 to 15.
+> **Left**: the default palette and the approval of the revised mock-ups (step 2), then steps 3 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -16,7 +16,7 @@ Steps of the first version of Abscisse, the charting library of Prisme: a result
 
 ## Decisions
 
-Validated on 2026-12-26.
+Validated on 2026-12-26; decisions 11, 16, 17, 21 and 22 completed on 2026-12-27, after the first mock-ups, and 23 to 27 added.
 
 Scope:
 
@@ -36,7 +36,7 @@ Dates:
 
 9. **By period**: century, decade, year, half-year, quarter, month, ISO week, day, hour, minute, second, millisecond, microsecond.
 10. **By free slice**, a number and a unit (10 minutes, 2 months, 5 years). Every slice lasts the same, counted without a break from a fixed origin, which can be changed: a shortened slice would show a fall that does not exist. The rule is that of [`time_bucket`](https://duckdb.org/docs/2.0/sql/functions/timestamp.html) in DuckDB, so that a chart and the SQL agree: from 2000-01-01 for months and coarser units, else from 2000-01-03, a Monday. It is measured at step 3 before it is relied on.
-11. **By part**, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second.
+11. **By part**, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second. A choice apart from the periods, since the year is lost: the chart writes under its axis which dates it adds up, and « Une série par année » keeps the years apart.
 12. **First and last slices at the extent of the data**, on by default: a narrower bar, a dashed line. Turned off, a warning written in the chart follows it into a PDF. The figures never change. The extent is read in the data, or given by two bounds.
 
 Kinds:
@@ -44,19 +44,27 @@ Kinds:
 13. **Pie**: one ring per level, the children in shades of their parent; a click zooms, a click at the center goes back. The chart warns beyond three levels. The donut is the same kind with a hole, and a thumbnail of its own in the choice of the kind; its center shows nothing, the total, a title, or both.
 14. **Labels of the pie outside**, joined by a bent line, never one over another: name, value, share. When room lacks, the pie shrinks, then the labels of the smallest slices go to the tooltip. With several levels, the outer ring alone has its labels outside. The legend, useless then, hides.
 15. **"Autres"**: the slices under a threshold, a least share, a number of slices, or both. A slice alone under it keeps its name.
-16. **Ranking**, two forms: with a period, the rank of each series at each date (bump chart), described as « Le chassé-croisé des séries : qui dépasse qui, période après période (bump chart) »; without, an extended podium: three steps with rank, name and value, the first at the center, then the rest of the ranking below, without bars. The height of a step tells the rank, the values tell the gap. Equal values share a rank; the best is the highest value or the lowest.
+16. **Ranking**, two forms: with a period, the rank of each series at each date (bump chart), described as « Le chassé-croisé des séries : qui dépasse qui, période après période (bump chart) »; without, an extended podium: three steps with rank, name and value, the first at the center, then the rest of the ranking below, without bars. The height of a step tells the rank, the values tell the gap. Equal values share a rank; the best is the highest value or the lowest. Drawing chosen: three flat steps (« Trois marches »).
 
 Colors:
 
-17. **24 colors**: 8 distinct ones drawn from those of Prisme, each with a lighter and a darker one, given in that order; beyond, the smallest series go to "Autres". The same in light and dark, unless shades prove too close. A series keeps its color when others are filtered, sorted or hidden.
+17. **24 colors**: 8 distinct ones drawn from those of Prisme, each with a lighter and a darker one, given in that order; beyond, the smallest series go to "Autres". The same in light and dark. The lighter and the darker one lie at least 17 (OKLab distance × 100) from the color: the first drawings, at 5.5 to 8, were too close. The price is that these shades no longer all reach a contrast of 3 on both backgrounds. A series keeps its color when others are filtered, sorted or hidden.
 18. **3 grays**, for "Autres" and for a series set back, never given by default. Good / warning / bad are offered, never given by default.
 19. **Watched, without blocking**: colors distinct for a color-blind reader, shades distinct from one another. The legend and the tooltip always name the series.
 20. **`UiColorPicker`**, in `web/src/components/ui/`, over the color components of Reka UI: palette, colors of state, free color, « Couleur automatique ». A color hard to read is told, never refused. Abscisse receives colors and offers no choice of them.
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone.
-22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, confirmed on the mock-ups. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are in the panel on the right alone, open at first, one category open at a time, « Général » first; the panel follows the selected chart.
+22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
+
+Added after the first mock-ups:
+
+23. **Known palettes**, beside the three of Prisme: Metabase, Power BI, Tableau 10, Excel, ECharts, D3, Observable, ColorBrewer Dark2, Okabe-Ito. Their colors are kept as they are, with the same measures shown.
+24. **Palettes of the user**, made from one color or from any palette: up to 12 colors, ordered by drag and drop or with the keyboard, each with its two shades computed, then changed by hand if wanted. Legibility is told, never enforced. Made in Preferences > Graphiques, beside the preview.
+25. **The axis of dates on two rows**: the month, quarter or day, then the year (the month and the year for days), with a separator between two years. No grouping by period loses the year.
+26. **Numbers**: large numbers shortened never, on the axes, on the axes and the labels, or everywhere, with their number of decimals (12,690 with one decimal: « 12,7 k »); as a number or as money, whose base currency is a preference, the euro at first (« 12,7 k€ »). A currency is a format: nothing is converted. Unless shortened everywhere, the tooltip keeps the exact value.
+27. **Order of the series** set by drag and drop or with the keyboard, in « Général »; a series keeps its color when it moves. **Fixed lines**: as many as wanted, each with its name, its value and its color. **Stacked areas**: opacity set by the user, lines and points drawn over every area.
 
 ## Settings
 
@@ -64,19 +72,20 @@ The default is between brackets, and is set in Preferences > Graphiques.
 
 | Category | Settings with a default | In each chart alone |
 |---|---|---|
+| General | palette (that of Prisme), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
 | Data | — | kind, X, Y, series, levels, names shown, grouping and extent of the dates, aggregate (or none), order, periods without a row and their value |
-| Lines | curve (straight), width (2 px), points (none), area (when stacked), points without a value (line cut) | stack |
+| Lines | curve (straight), width (2 px), points (none), area (when stacked), opacity of the areas (stacked: 60%; alone: 18%), points without a value (line cut) | stack |
 | Bars | corners (1 px), largest width (40 px) | direction, stack |
 | Pie | hole (0; donut: 60%), center (total), labels (outside, name and share), "Autres" (under 2%, or beyond 8 slices), levels shown (all), width of the rings (equal) | — |
 | Histogram | number of classes (20), empty classes (at 0) | width and bounds of the classes |
 | Sankey | gap between flows (0 px), elbow (70%), outline (1 px), gap between nodes (18 px), width of the nodes (12 px), opacity (45%) | — |
 | Ranking | ranks shown (all), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
 | Dates | first and last slices at the extent of the data (yes) | — |
+| Numbers | format (number), currency (euro), large numbers shortened (never), their decimals (1), decimals (those of the data), decimals of the shares (1) | — |
 | Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: always; lines: no) | title, lowest, highest, linear or logarithmic |
-| Guides | vertical (line on lines, band on bars), horizontal (none), value on the axes (no) | fixed lines: target, threshold |
-| Texts | legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes), decimals of the shares (1), large numbers shortened on the axes (no) | — |
-| Tooltip | trigger (position on X), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (75%) | — |
-| General | palette (that of Prisme), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | color of a series, fixed size, plain drawing |
+| Guides | vertical (line on lines, band on bars), horizontal (none), value on the axes (no) | fixed lines, each with its name, value and color |
+| Texts | legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes) | — |
+| Tooltip | trigger (position on X), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (85%) | — |
 
 ## 1. Documents
 
@@ -94,7 +103,9 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Three drawings of the extended podium, equal ranks and fewer than three items included
 - ✅ Pie with one, two and three levels, and donut
 - ✅ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
-- ⬜ Choices of the maintainer: palette, podium, form of the settings, form of the preferences, what shows at first
+- ✅ Choices of the maintainer: podium in three steps, settings in the panel on the right, preferences in a window, chart shown first with its settings open
+- ✅ Second version after these choices: shades further apart, known palettes, making of a palette, dates that keep the year, numbers and money, order of the series, several fixed lines, stacked areas, the ten other sections of the preferences at 90 rem
+- ⬜ Default palette chosen, second version approved
 
 ## 3. Base
 
@@ -149,6 +160,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 ## 12. Preferences
 
 - ⬜ `UiColorPicker`
+- ⬜ Known palettes, palettes of the user (decisions 23 and 24)
 - ⬜ Section « Graphiques » with its preview, saved in the database
 - ⬜ The ten other sections adapted, checked one by one: before and after, light and dark, five languages, small screen, 150%, keyboard
 - ⬜ Tried by the maintainer
@@ -176,6 +188,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 |---|---|
 | 2026-12-25 | Libraries compared, Abscisse designed (`docs/ideas/CHARTS.md`, `docs/ideas/CHART-LIBRARY.md`) |
 | 2026-12-26 | Plan validated, roadmap created, work started |
-| 2026-12-26 | Mock-ups drawn, choices awaited |
+| 2026-12-26 | Mock-ups drawn |
+| 2026-12-27 | Choices of the maintainer, mock-ups drawn again, decisions 23 to 27 |
 
-**Left**: the choices of step 2, then steps 3 to 15. The conclusion is completed as the steps are done.
+**Left**: the default palette and the approval of the revised mock-ups (step 2), then steps 3 to 15. The conclusion is completed as the steps are done.
