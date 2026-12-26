@@ -76,6 +76,17 @@ const KINDS: { kind: CellKind; name: string }[] = [
 <style scoped>
 @reference "@/assets/main.css";
 
+/* Its room comes and goes with the folding of the cells around it. */
+.insert-line {
+  transition: height var(--default-transition-duration) var(--default-transition-timing-function);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .insert-line {
+    transition: none;
+  }
+}
+
 /* The line itself, a border across the column, behind its buttons. */
 .insert-line::before {
   content: '';
