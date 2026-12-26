@@ -402,6 +402,8 @@ Users, with their profile and their preferences.
 | `notebook_sql_lines` | `INTEGER` |  | `10` | Largest automatic height of the SQL of a cell, in lines. |
 | `notebook_result_rows` | `INTEGER` |  | `8` | Height of a result in a notebook, in rows. |
 | `notebook_width_percent` | `INTEGER` |  | `100` | Width of the column of a new notebook, in percent of the room. |
+| `notebook_link_levels` | `INTEGER` |  | `10` | Links between cells drawn side by side in the list of a notebook. |
+| `notebook_link_gap` | `INTEGER` |  | `3` | Gap between two of these links, in pixels. |
 
 #### `user_allowed_writes`
 

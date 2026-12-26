@@ -106,6 +106,14 @@ pub(crate) const NOTEBOOK_RESULT_ROWS: std::ops::RangeInclusive<u32> = 3..=50;
 /// The database checks the same.
 pub(crate) const NOTEBOOK_WIDTH_PERCENT: std::ops::RangeInclusive<u32> = 50..=100;
 
+/// Bounds of the links between cells drawn side by side in the list of a
+/// notebook. The database checks the same.
+pub(crate) const NOTEBOOK_LINK_LEVELS: std::ops::RangeInclusive<u32> = 1..=20;
+
+/// Bounds of the gap between two of these links, in pixels. The database
+/// checks the same.
+pub(crate) const NOTEBOOK_LINK_GAP: std::ops::RangeInclusive<u32> = 2..=8;
+
 /// Longest name of a time zone, in characters. The database checks the
 /// same.
 pub(crate) const TIME_ZONE_MAX_LENGTH: usize = 64;
@@ -184,6 +192,11 @@ pub(crate) struct Settings {
     /// Width of the column of a new notebook, in percent of the room, 100 by
     /// default.
     pub notebook_width_percent: u32,
+    /// Links between cells drawn side by side in the list of a notebook, 10 by
+    /// default; beyond, they share the last level.
+    pub notebook_link_levels: u32,
+    /// Gap between two of these links, in pixels, 3 by default.
+    pub notebook_link_gap: u32,
 }
 
 impl Settings {
@@ -255,6 +268,11 @@ pub(crate) struct SettingsUpdate {
     /// New width of the column of a new notebook, in percent
     /// (`NOTEBOOK_WIDTH_PERCENT`).
     pub notebook_width_percent: u32,
+    /// New number of links between cells drawn side by side
+    /// (`NOTEBOOK_LINK_LEVELS`).
+    pub notebook_link_levels: u32,
+    /// New gap between two of these links, in pixels (`NOTEBOOK_LINK_GAP`).
+    pub notebook_link_gap: u32,
 }
 
 /// Errors of settings management.
@@ -470,6 +488,16 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
             update.notebook_width_percent,
             NOTEBOOK_WIDTH_PERCENT,
         ),
+        (
+            Field::NotebookLinkLevels,
+            update.notebook_link_levels,
+            NOTEBOOK_LINK_LEVELS,
+        ),
+        (
+            Field::NotebookLinkGap,
+            update.notebook_link_gap,
+            NOTEBOOK_LINK_GAP,
+        ),
     ] {
         if !bounds.contains(&value) {
             return Err(SettingsError::OutOfRange {
@@ -512,7 +540,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 remote_download_timeout_minutes, remote_max_megabytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
                 editor_max_megabytes, language, notebook_sql_lines, notebook_result_rows,
-                notebook_width_percent
+                notebook_width_percent, notebook_link_levels, notebook_link_gap
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -540,6 +568,8 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 notebook_sql_lines: row.get(17)?,
                 notebook_result_rows: row.get(18)?,
                 notebook_width_percent: row.get(19)?,
+                notebook_link_levels: row.get(20)?,
+                notebook_link_gap: row.get(21)?,
             })
         },
     )?;
@@ -605,8 +635,9 @@ pub(crate) fn update(
                 remote_cache_days = ?11, closed_editors_retention_days = ?12,
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
                 editor_max_megabytes = ?16, language = ?17, notebook_sql_lines = ?18,
-                notebook_result_rows = ?19, notebook_width_percent = ?20
-         WHERE id = ?21",
+                notebook_result_rows = ?19, notebook_width_percent = ?20,
+                notebook_link_levels = ?21, notebook_link_gap = ?22
+         WHERE id = ?23",
         params![
             update.row_limit,
             update.read_only_session,
@@ -628,6 +659,8 @@ pub(crate) fn update(
             update.notebook_sql_lines,
             update.notebook_result_rows,
             update.notebook_width_percent,
+            update.notebook_link_levels,
+            update.notebook_link_gap,
             user_id
         ],
     )?;
@@ -705,6 +738,8 @@ mod tests {
             notebook_sql_lines: 10,
             notebook_result_rows: 8,
             notebook_width_percent: 100,
+            notebook_link_levels: 10,
+            notebook_link_gap: 3,
         }
     }
 
@@ -829,15 +864,22 @@ mod tests {
                 settings.notebook_sql_lines,
                 settings.notebook_result_rows,
                 settings.notebook_width_percent,
+                settings.notebook_link_levels,
+                settings.notebook_link_gap,
             )
         };
-        assert_eq!(read(load(&db, user_id).unwrap()), (10, 8, 100));
+        assert_eq!(read(load(&db, user_id).unwrap()), (10, 8, 100, 10, 3));
 
         let mut changed = update_of(1_000);
         changed.notebook_sql_lines = 50;
         changed.notebook_result_rows = 3;
         changed.notebook_width_percent = 50;
-        assert_eq!(read(update(&db, user_id, &changed).unwrap()), (50, 3, 50));
+        changed.notebook_link_levels = 20;
+        changed.notebook_link_gap = 8;
+        assert_eq!(
+            read(update(&db, user_id, &changed).unwrap()),
+            (50, 3, 50, 20, 8)
+        );
 
         changed.notebook_width_percent = 49;
         assert_eq!(
@@ -853,6 +895,8 @@ mod tests {
             "notebook_sql_lines = 3",
             "notebook_result_rows = 51",
             "notebook_width_percent = 101",
+            "notebook_link_levels = 0",
+            "notebook_link_gap = 9",
         ] {
             let written = db.execute(&format!("UPDATE users SET {refused}"), []);
             assert!(written.is_err(), "{refused}");

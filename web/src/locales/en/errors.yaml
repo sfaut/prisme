@@ -29,6 +29,8 @@ field:
   notebook_sql_lines: 'Height of the SQL'
   notebook_result_rows: 'Height of the results'
   notebook_width_percent: 'Width of a new notebook'
+  notebook_link_levels: 'Levels of the links'
+  notebook_link_gap: 'Gap between the links'
 unit:
   minutes: 'minutes'
   days: 'days'
@@ -39,6 +41,8 @@ unit:
   seconds: 'seconds'
   lines: 'lines'
   percent: '%'
+  levels: 'levels'
+  pixels: 'pixels'
 unreachable: 'Prisme server unreachable: check that it is running.'
 request_too_large: 'The Prisme server refused the request, too large (status 413)'
 request_refused: 'The Prisme server refused the request (status {status})'

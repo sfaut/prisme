@@ -36,6 +36,8 @@ const SAVED: Settings = {
   notebook_sql_lines: 10,
   notebook_result_rows: 8,
   notebook_width_percent: 100,
+  notebook_link_levels: 10,
+  notebook_link_gap: 3,
 }
 
 const settingsApi = vi.hoisted(() => ({
@@ -362,6 +364,8 @@ describe('sizes of the notebooks', () => {
 
     type(rows, '12')
     type(width, '70')
+    type(find<HTMLInputElement>('#preferences-notebook-link-levels'), '6')
+    type(find<HTMLInputElement>('#preferences-notebook-link-gap'), '4')
     await submit()
 
     expect(settingsApi.updateSettings).toHaveBeenCalledWith(
@@ -369,6 +373,8 @@ describe('sizes of the notebooks', () => {
         notebook_sql_lines: 20,
         notebook_result_rows: 12,
         notebook_width_percent: 70,
+        notebook_link_levels: 6,
+        notebook_link_gap: 4,
       }),
     )
   })

@@ -51,6 +51,8 @@ preferences:
     megabytes: 'MB'
     lines: 'líneas'
     percent: '%'
+    levels: 'niveles'
+    pixels: 'píxeles'
   row:
     row_limit:
       label: 'Límite de filas por defecto'
@@ -90,6 +92,12 @@ preferences:
     notebook_width:
       label: 'Anchura de un cuaderno nuevo'
       description: 'Parte del espacio disponible que ocupa la columna de las celdas. Del 50 al 100 %.'
+    notebook_link_levels:
+      label: 'Niveles de los enlaces'
+      description: 'Enlaces que la lista de las celdas dibuja uno al lado del otro; más allá, se juntan en el último nivel. De 1 a 20 niveles.'
+    notebook_link_gap:
+      label: 'Separación entre los enlaces'
+      description: 'Distancia entre dos niveles de enlaces en la lista de las celdas. De 2 a 8 píxeles.'
     concat:
       label: 'Longitud de un GROUP_CONCAT'
       description: 'Más allá, el Pivoteur conserva los valores completos que caben, seguidos de «…» y del número de valores omitidos. De 100 bytes a 1 MB.'

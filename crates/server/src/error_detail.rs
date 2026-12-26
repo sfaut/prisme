@@ -90,6 +90,10 @@ pub(crate) enum Field {
     NotebookResultRows,
     /// Width of the column of a notebook, in percent of the room.
     NotebookWidthPercent,
+    /// Links between cells drawn side by side in the list of a notebook.
+    NotebookLinkLevels,
+    /// Gap between two of these links, in pixels.
+    NotebookLinkGap,
 }
 
 impl fmt::Display for Field {

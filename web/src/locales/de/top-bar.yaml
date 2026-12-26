@@ -51,6 +51,8 @@ preferences:
     megabytes: 'MB'
     lines: 'Zeilen'
     percent: '%'
+    levels: 'Ebenen'
+    pixels: 'Pixel'
   row:
     row_limit:
       label: 'Standardzeilenlimit'
@@ -90,6 +92,12 @@ preferences:
     notebook_width:
       label: 'Breite eines neuen Notizbuchs'
       description: 'Anteil des verfügbaren Platzes, den die Spalte der Zellen einnimmt. Von 50 bis 100 %.'
+    notebook_link_levels:
+      label: 'Ebenen der Verknüpfungen'
+      description: 'Verknüpfungen, die die Liste der Zellen nebeneinander zeichnet; darüber hinaus teilen sie sich die letzte Ebene. Von 1 bis 20 Ebenen.'
+    notebook_link_gap:
+      label: 'Abstand der Verknüpfungen'
+      description: 'Abstand zwischen zwei Ebenen von Verknüpfungen in der Liste der Zellen. Von 2 bis 8 Pixeln.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
       description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'

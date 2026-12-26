@@ -97,6 +97,7 @@ Folded cells (2026-12-26):
 
 41. **A cell folds into its header**, by the chevron before its name, and **Tout replier** / **Tout déplier** in the header of the notebook does it for all. The header keeps its height: grip, chevron, name, state, progress and **Exécuter** stay in place; the connection of the cell too, name then badge of its engine, without the frame of its list. The number of rows comes in, as does the icon of a text cell. Folded cells that follow one another touch, in one frame; a cell is inserted between two of them on their border. The folding is saved with the display of the cell, apart from what it shows (decision 38), and frees the rows as a folded grid does (decision 22). Its height glides, in the time of the panels, and at once with reduced motion asked. Running a folded SQL cell leaves it folded; running a folded text cell unfolds it on its rendering.
 42. **The links of one cell are lit in the list of the cells**, what it reads and what reads it: those of the cell under the pointer, else those of the active one. They are drawn above the others, which are lighter.
+43. **Links side by side in the list of the cells**: each link has its own level, the shortest nearest to the list, and the gap between two levels is always the same. The room of every level is kept, so that the list does not move; beyond the last level, the links share it. The number of levels (10, from 1 to 20) and the gap (3 pixels, from 2 to 8) are preferences (decision 39).
 
 ## 1. Mockups
 

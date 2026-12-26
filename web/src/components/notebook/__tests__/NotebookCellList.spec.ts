@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { NotebookCell } from '@/api/generated/NotebookCell'
 
@@ -23,7 +24,33 @@ function cell(id: number): NotebookCell {
   } as NotebookCell
 }
 
+beforeEach(() => {
+  setActivePinia(createPinia())
+})
+
 describe('NotebookCellList', () => {
+  it('keeps the same gap between the levels of the links, the last one shared beyond', () => {
+    const cells = Array.from({ length: 13 }, (_, index) => cell(index + 1))
+    const wrapper = mount(NotebookCellList, {
+      props: {
+        cells,
+        activeId: null,
+        runs: {} as NotebookRuns,
+        // Each cell reads the first one.
+        links: {
+          reads: (id: number) => (id === 1 ? [] : [cells[0]]),
+        } as unknown as NotebookLinks,
+      },
+    })
+    const levels = wrapper
+      .findAll('.arcs path')
+      .map((arc) => Number(/Q([\d.]+) /.exec(arc.attributes('d')!)![1]))
+    // 12 links, 10 levels, 3 pixels.
+    const expected = Array.from({ length: 12 }, (_, index) => 27.5 - 3 * Math.min(index, 9))
+    expect(levels).toEqual(expected)
+    expect(wrapper.find('.arcs').attributes('width')).toBe('40')
+  })
+
   it('lights the links of the cell under the pointer, else those of the active one', async () => {
     const cells = [cell(1), cell(2), cell(3), cell(4)]
     // 1 is read by 2, which 3 reads; 4 reads 1.

@@ -118,4 +118,13 @@ export type Settings = {
    * default.
    */
   notebook_width_percent: number;
+  /**
+   * Links between cells drawn side by side in the list of a notebook, 10 by
+   * default; beyond, they share the last level.
+   */
+  notebook_link_levels: number;
+  /**
+   * Gap between two of these links, in pixels, 3 by default.
+   */
+  notebook_link_gap: number;
 };

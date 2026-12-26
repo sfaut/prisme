@@ -51,6 +51,8 @@ preferences:
     megabytes: 'MB'
     lines: 'righe'
     percent: '%'
+    levels: 'livelli'
+    pixels: 'pixel'
   row:
     row_limit:
       label: 'Limite di righe predefinito'
@@ -90,6 +92,12 @@ preferences:
     notebook_width:
       label: 'Larghezza di un nuovo quaderno'
       description: 'Parte dello spazio disponibile occupata dalla colonna delle celle. Dal 50 al 100%.'
+    notebook_link_levels:
+      label: 'Livelli dei collegamenti'
+      description: 'Collegamenti che l’elenco delle celle disegna uno accanto all’altro; oltre, si uniscono sull’ultimo livello. Da 1 a 20 livelli.'
+    notebook_link_gap:
+      label: 'Distanza tra i collegamenti'
+      description: 'Distanza tra due livelli di collegamenti nell’elenco delle celle. Da 2 a 8 pixel.'
     concat:
       label: 'Lunghezza di un GROUP_CONCAT'
       description: 'Oltre, il Pivoteur mantiene i valori interi che ci stanno, seguiti da «…» e dal numero di valori omessi. Da 100 byte a 1 MB.'

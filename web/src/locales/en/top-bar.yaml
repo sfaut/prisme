@@ -51,6 +51,8 @@ preferences:
     megabytes: 'MB'
     lines: 'lines'
     percent: '%'
+    levels: 'levels'
+    pixels: 'pixels'
   row:
     row_limit:
       label: 'Default row limit'
@@ -90,6 +92,12 @@ preferences:
     notebook_width:
       label: 'Width of a new notebook'
       description: 'Share of the available room taken by the column of the cells. From 50 to 100%.'
+    notebook_link_levels:
+      label: 'Levels of the links'
+      description: 'Links that the list of the cells draws side by side; beyond, they meet on the last level. From 1 to 20 levels.'
+    notebook_link_gap:
+      label: 'Gap between the links'
+      description: 'Distance between two levels of links in the list of the cells. From 2 to 8 pixels.'
     concat:
       label: 'Length of a GROUP_CONCAT'
       description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'

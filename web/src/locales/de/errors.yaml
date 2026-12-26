@@ -29,6 +29,8 @@ field:
   notebook_sql_lines: 'Höhe des SQL'
   notebook_result_rows: 'Höhe der Ergebnisse'
   notebook_width_percent: 'Breite eines neuen Notizbuchs'
+  notebook_link_levels: 'Ebenen der Verknüpfungen'
+  notebook_link_gap: 'Abstand der Verknüpfungen'
 unit:
   minutes: 'Minuten'
   days: 'Tage'
@@ -39,6 +41,8 @@ unit:
   seconds: 'Sekunden'
   lines: 'Zeilen'
   percent: '%'
+  levels: 'Ebenen'
+  pixels: 'Pixel'
 unreachable: 'Prisme-Server nicht erreichbar: prüfen, ob er läuft.'
 request_too_large: 'Der Prisme-Server hat die Anfrage abgelehnt, sie ist zu groß (Status 413)'
 request_refused: 'Der Prisme-Server hat die Anfrage abgelehnt (Status {status})'

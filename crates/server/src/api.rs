@@ -1592,6 +1592,8 @@ mod tests {
                 "notebook_sql_lines": 12,
                 "notebook_result_rows": 9,
                 "notebook_width_percent": 80,
+                "notebook_link_levels": 6,
+                "notebook_link_gap": 4,
             })
         };
         let (status, settings) = send(&app, "PUT", "/api/settings", Some(update(10000, 90))).await;
@@ -1604,6 +1606,8 @@ mod tests {
         assert_eq!(settings["notebook_sql_lines"], 12);
         assert_eq!(settings["notebook_result_rows"], 9);
         assert_eq!(settings["notebook_width_percent"], 80);
+        assert_eq!(settings["notebook_link_levels"], 6);
+        assert_eq!(settings["notebook_link_gap"], 4);
         assert_eq!(settings["allowed_writes"], json!(["insert", "delete"]));
         // In the order of the kinds, the others switched off.
         assert_eq!(

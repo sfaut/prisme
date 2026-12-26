@@ -51,6 +51,8 @@ preferences:
     megabytes: 'Mo'
     lines: 'lignes'
     percent: '%'
+    levels: 'niveaux'
+    pixels: 'pixels'
   row:
     row_limit:
       label: 'Limite de lignes par défaut'
@@ -90,6 +92,12 @@ preferences:
     notebook_width:
       label: 'Largeur d’un nouveau carnet'
       description: 'Part de la place disponible que prend la colonne des cellules. De 50 à 100 %.'
+    notebook_link_levels:
+      label: 'Niveaux des liens'
+      description: 'Liens que la liste des cellules dessine côte à côte ; au-delà, ils se rejoignent sur le dernier niveau. De 1 à 20 niveaux.'
+    notebook_link_gap:
+      label: 'Écart entre les liens'
+      description: 'Distance entre deux niveaux de liens dans la liste des cellules. De 2 à 8 pixels.'
     concat:
       label: 'Longueur d’un GROUP_CONCAT'
       description: 'Au-delà, le Pivoteur garde les valeurs entières qui tiennent, suivies de « … » et du nombre de valeurs omises. De 100 octets à 1 Mo.'

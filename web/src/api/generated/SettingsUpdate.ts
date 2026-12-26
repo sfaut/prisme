@@ -103,4 +103,13 @@ export type SettingsUpdate = {
    * (`NOTEBOOK_WIDTH_PERCENT`).
    */
   notebook_width_percent: number;
+  /**
+   * New number of links between cells drawn side by side
+   * (`NOTEBOOK_LINK_LEVELS`).
+   */
+  notebook_link_levels: number;
+  /**
+   * New gap between two of these links, in pixels (`NOTEBOOK_LINK_GAP`).
+   */
+  notebook_link_gap: number;
 };
