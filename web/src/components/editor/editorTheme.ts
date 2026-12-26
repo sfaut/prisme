@@ -58,6 +58,7 @@ const chrome = EditorView.theme({
     color: 'var(--color-surface)',
   },
   '.cm-completionDetail': { color: 'var(--color-fg-secondary)' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected] .cm-completionDetail': { color: 'inherit' },
   '.cm-panels': { backgroundColor: 'var(--color-surface-raised)', color: 'var(--color-fg)' },
   // Results of the search of the data explorer, the current one alike.
   '.cm-dataMatch, .cm-dataMatch-current': { backgroundColor: 'var(--editor-search-match)' },
