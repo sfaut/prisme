@@ -6,7 +6,7 @@
     result tab, from its first run on; before it, a grey, still dot
     (`idle`), so that the first run does not widen the tab. The dot stays
     while a new batch starts, until its queries are announced.
-  - Icon of a notebook, before its label.
+  - Icon of the kind of document, an editor or a notebook, before its label.
   - Label: the name given by the user, otherwise the default one of its
     kind, for an editor the name of its connection; a double click renames
     it (`DocumentTabLabel`). A draft, never saved in the library, is in
@@ -22,7 +22,7 @@
   To place in the Reka UI `TabsRoot` that holds the documents (`App.vue`).
 -->
 <script setup lang="ts">
-import { Notebook, Save } from '@lucide/vue'
+import { Save } from '@lucide/vue'
 import { TabsList } from 'reka-ui'
 import { onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -39,6 +39,7 @@ import {
   followChords,
 } from '@/components/panel/panelChord'
 import { nameRefusal } from '@/components/notebook/notebookName'
+import { DOCUMENT_ICONS } from './documentIcons'
 import DocumentTab from './DocumentTab.vue'
 import DocumentTabLabel from './DocumentTabLabel.vue'
 import { movedItems, useTabDrag } from './tabDrag'
@@ -156,7 +157,7 @@ onUnmounted(followChords(runChord))
         }"
         @close="emit('close', entry.id)"
       >
-        <notebook v-if="entry.kind === 'notebook'" class="size-4 shrink-0" aria-hidden="true" />
+        <component :is="DOCUMENT_ICONS[entry.kind]" class="size-4 shrink-0" aria-hidden="true" />
         <document-tab-label
           :class="{ italic: !entry.saved }"
           :name="entry.name === '' ? null : entry.name"
