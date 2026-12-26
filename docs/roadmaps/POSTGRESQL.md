@@ -1,12 +1,10 @@
 # PostgreSQL: progress
 
-> | 📌 Status | ✅ Finished |
-> |---|---|
-> | **Created** | 2026-12-13 |
-> | **Work started** | 2026-12-13 |
-> | **Finished** | 2026-12-17 |
-> | **Released** | v0.20.0 (2026-12-18) |
-> | **Left** | extensions, plans of a query, settings behind a pooler, moved to `docs/ideas/` |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | ✅ Finished | 2026-12-13 | 2026-12-13 | 2026-12-17 | — | v0.20.0 (2026-12-18) |
+>
+> **Left**: extensions, plans of a query, settings behind a pooler, moved to `docs/ideas/`.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 

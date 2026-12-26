@@ -1,13 +1,10 @@
 # DuckDB: progress
 
-> | 📌 Status | ✅ Finished |
-> |---|---|
-> | **Created** | 2026-12-02 |
-> | **Work started** | 2026-12-02 |
-> | **Finished** | 2026-12-05 |
-> | **Last change** | 2026-12-13 |
-> | **Released** | v0.17.0 (2026-12-06) |
-> | **Left** | features common to the engines, moved to `docs/ideas/` |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | ✅ Finished | 2026-12-02 | 2026-12-02 | 2026-12-05 | 2026-12-13 | v0.17.0 (2026-12-06) |
+>
+> **Left**: features common to the engines, moved to `docs/ideas/`.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 

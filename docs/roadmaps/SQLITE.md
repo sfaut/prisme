@@ -1,12 +1,8 @@
 # SQLite: progress
 
-> | 📌 Status | ✅ Finished |
-> |---|---|
-> | **Created** | 2026-11-22 |
-> | **Work started** | 2026-11-22 |
-> | **Finished** | 2026-11-24 |
-> | **Last change** | 2026-12-06 |
-> | **Released** | v0.15.0 (2026-11-24) |
+> | Status | Created | Work started | Finished | Last change | Released |
+> |---|---|---|---|---|---|
+> | ✅ Finished | 2026-11-22 | 2026-11-22 | 2026-11-24 | 2026-12-06 | v0.15.0 (2026-11-24) |
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
