@@ -2,7 +2,7 @@
   Result of a SQL cell, under its SQL (`docs/roadmaps/NOTEBOOK.md`, decisions
   21, 22 and 36): the error of its last run, whose cell keeps the former
   result, paler, with its date; then its grid, that of the editors
-  (`ResultView.vue`), with the line that sets its height. Folded, a line says
+  (`ResultView.vue`), whose height the bottom border of the cell sets. Folded, a line says
   how many rows it has, and unfolds it.
 -->
 <script setup lang="ts">
@@ -126,7 +126,7 @@ const gridStyle = computed(() => {
 })
 
 /**
- * Element of the grid, whose height the line under it sets.
+ * Element of the grid, whose height the bottom border of the cell sets.
  */
 const grid = computed(() => view.value?.gridElement ?? null)
 
@@ -197,14 +197,6 @@ defineExpose({
       @layout="keepLayout"
       @filtered="keepGrid"
     >
-      <template #below>
-        <notebook-resize-line
-          :label="$t('notebook.cell.grid_height', { name: cell.name })"
-          :target="grid"
-          :min="MIN_HEIGHT"
-          @resize="(height) => cells.changeDisplay(cell, { grid_height: height })"
-        />
-      </template>
       <template #status>
         <notebook-cell-links :cell-id="cell.id" :links="links" />
       </template>
@@ -212,5 +204,20 @@ defineExpose({
     <p v-else-if="result.state === 'never' && !folded" class="px-3 py-3 text-fg-secondary">
       {{ $t('notebook.cell.never_run') }}
     </p>
+    <!-- On the bottom border of the cell, the box it is placed in, between its
+         rounded corners: away from the scrollbar of the grid. Its grip has the
+         color of that border. -->
+    <div
+      v-if="grid"
+      class="absolute inset-x-(--radius-control) top-full group-data-active/cell:[--grip-color:var(--color-primary)]"
+    >
+      <notebook-resize-line
+        on-border
+        :label="$t('notebook.cell.grid_height', { name: cell.name })"
+        :target="grid"
+        :min="MIN_HEIGHT"
+        @resize="(height) => cells.changeDisplay(cell, { grid_height: height })"
+      />
+    </div>
   </div>
 </template>

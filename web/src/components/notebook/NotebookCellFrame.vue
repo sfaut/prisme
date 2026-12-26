@@ -263,12 +263,13 @@ defineExpose({
 
 <template>
   <article
-    class="flex rounded-control border bg-surface"
+    class="group/cell relative flex rounded-control border bg-surface"
     :class="[
       active ? 'border-primary' : 'border-line',
       { 'rounded-t-none border-t-0': joinedAbove, 'rounded-b-none': joinedBelow },
       activeBelow && 'border-b-primary',
     ]"
+    :data-active="active || undefined"
     :aria-label="cell.name"
   >
     <div

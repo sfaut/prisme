@@ -436,7 +436,6 @@ defineExpose({
         </div>
       </template>
     </div>
-    <slot v-if="showsGrid(tab)" name="below" />
     <div
       v-if="hasStatus || $slots.status"
       class="flex items-center gap-4"

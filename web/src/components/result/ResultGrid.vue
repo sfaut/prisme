@@ -1084,10 +1084,6 @@ defineExpose({ keptCount, selectedSize, selectedFull, exportFrame, order })
     border: var(--line-width) solid var(--color-line);
     border-radius: var(--radius-control);
   }
-
-  &.frameless {
-    @apply scrollbar-above-split;
-  }
 }
 
 .grid-row {

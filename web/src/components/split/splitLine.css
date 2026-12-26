@@ -43,6 +43,11 @@
     outline: calc(var(--grip-thickness) / 2) solid var(--grip-color);
   }
 
+  /* A handle on a border already drawn: its grip and its band alone. */
+  &[data-line='none'] {
+    border-color: transparent;
+  }
+
   /* A line without a grip (`grip`). */
   &[data-grip='none']::after {
     content: none;
