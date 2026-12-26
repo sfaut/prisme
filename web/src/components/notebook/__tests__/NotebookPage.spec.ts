@@ -188,6 +188,14 @@ describe('NotebookPage', () => {
     expect(chevron()).toBe('false')
     await header.trigger('click')
     expect(chevron()).toBe('true')
+    // In a browser, the icon clicked has left the page when the header hears of it.
+    const { element: button } = header.find('button')
+    const icon = button.querySelector('svg')!
+    icon.addEventListener('click', () => icon.remove(), { once: true })
+    icon.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    button.prepend(icon)
+    await flushPromises()
+    expect(chevron()).toBe('false')
     wrapper.unmount()
   })
 

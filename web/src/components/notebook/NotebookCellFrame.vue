@@ -239,12 +239,16 @@ function run(): void {
 
 /**
  * Unfolds a folded cell clicked in its header, but on a control: a button, or
- * the field of its name.
+ * the field of its name. The path of the click tells it, not its target: a
+ * button that folds the cell changes its icon before the click gets here.
  *
  * @param event Click in the header.
  */
 function unfold(event: MouseEvent): void {
-  if (folded.value && !(event.target as Element).closest('button, input')) {
+  if (
+    folded.value &&
+    !event.composedPath().some((step) => step instanceof Element && step.matches('button, input'))
+  ) {
     cells.changeDisplay(props.cell, { folded: false })
   }
 }
