@@ -63,6 +63,12 @@ renaming:
   title: '¿Renombrar «{name}» como «{new_name}»?'
   readers: '{names} lee esta celda por su nombre actual. Habrá que corregir su SQL. | {names} leen esta celda por su nombre actual. Habrá que corregir su SQL.'
   confirm: 'Renombrar'
+alert:
+  note: 'Nota'
+  tip: 'Consejo'
+  important: 'Importante'
+  warning: 'Advertencia'
+  caution: 'Precaución'
 links:
   reads: 'Lee'
   read_by: 'Leída por'

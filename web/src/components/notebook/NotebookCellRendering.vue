@@ -7,6 +7,7 @@
 -->
 <script setup lang="ts">
 import { onMounted, useTemplateRef, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { CellKind } from '@/api/generated/CellKind'
 
@@ -23,6 +24,8 @@ const props = defineProps<{
    */
   text: string
 }>()
+
+const { locale } = useI18n()
 
 const host = useTemplateRef<HTMLElement>('host')
 
@@ -42,7 +45,8 @@ function draw(): void {
 
 /**
  * Goes to the part of the cell that a link names (`#part`): the browser
- * looks for it in the page alone, outside the shadow tree.
+ * looks for it in the page alone, outside the shadow tree. The part is an
+ * element with this `id`, or an anchor of this `name`.
  *
  * @param event Click in the text.
  */
@@ -51,7 +55,8 @@ function followFragment(event: Event): void {
   const target = link?.getAttribute('href')
   if (target?.startsWith('#')) {
     event.preventDefault()
-    content?.querySelector(`#${CSS.escape(target.slice(1))}`)?.scrollIntoView()
+    const name = CSS.escape(decodeURIComponent(target.slice(1)))
+    content?.querySelector(`#${name}, a[name="${name}"]`)?.scrollIntoView()
   }
 }
 
@@ -66,7 +71,8 @@ onMounted(() => {
   draw()
 })
 
-watch(() => props.text, draw)
+// The alerts have their title in the language of the interface.
+watch([() => props.text, locale], draw)
 </script>
 
 <template>

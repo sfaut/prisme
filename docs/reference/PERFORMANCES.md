@@ -2729,4 +2729,7 @@ one shown (`App.vue`), and what only its text cells use has a file of its own
 | `vendor` | 296 KB | 161 KB | at once |
 | `notebook-text`, `notebook-view` | | 367 KB | with the first notebook |
 
+With the syntax of GitHub in the Markdown cells (2026-12-26), `notebook-text` and
+`notebook-view` take 431 KB together, still read with the first notebook.
+
 The page loads 364 KB less when no notebook is open. (KB of 1,000 bytes, minified.)
