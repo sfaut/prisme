@@ -13,4 +13,8 @@ export type RunColumn = {
    * Its type, on the server.
    */
   type_info: ColumnTypeInfo;
+  /**
+   * Are its values right-aligned?
+   */
+  right_aligned: boolean;
 };

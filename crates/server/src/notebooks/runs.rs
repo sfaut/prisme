@@ -17,7 +17,7 @@ use axum::http::StatusCode;
 use axum::routing::{delete, get};
 use axum::{Json, Router};
 use prisme_connectors::api::{Engine, Namespace};
-use prisme_connectors::columns::{Cell, ColumnOrigin, ColumnTypeInfo};
+use prisme_connectors::columns::{Cell, ColumnOrigin, ColumnTypeInfo, TypeFamily};
 use prisme_connectors::outcome::StatementOutcome;
 use prisme_connectors::results::{ResultColumn, ResultFile, ResultFileError, ResultTable};
 use prisme_dialects::verb::StatementVerb;
@@ -93,6 +93,8 @@ pub(crate) struct RunColumn {
     pub name: String,
     /// Its type, on the server.
     pub type_info: ColumnTypeInfo,
+    /// Are its values right-aligned?
+    pub right_aligned: bool,
 }
 
 /// Run of a cell, as the interface receives it.
@@ -311,10 +313,12 @@ fn columns_by_run(
             column: row.get(6)?,
             primary_key: row.get(7)?,
         };
+        let family: TypeFamily = serde_json::from_value(row.get::<_, String>(2)?.into())?;
         columns.entry(row.get(0)?).or_default().push(RunColumn {
             name: row.get(1)?,
+            right_aligned: family.is_right_aligned(),
             type_info: ColumnTypeInfo {
-                family: serde_json::from_value(row.get::<_, String>(2)?.into())?,
+                family,
                 name: row.get(3)?,
                 origin: (!origin.column.is_empty()).then_some(origin),
             },
