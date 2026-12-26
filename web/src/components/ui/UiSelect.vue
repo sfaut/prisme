@@ -2,7 +2,8 @@
   List of choices, on Reka UI's `Select` (keyboard, positioning of the list,
   accessibility). Each choice has a label, a value and, when needed, a Lucide
   icon, repeated in the button for the current choice; an inactive choice can say
-  why in its tooltip. The attributes (`class`...) go to the button: Reka UI's
+  why in its tooltip. What the slot `after` draws for a choice follows its label,
+  in the list and in the button. The attributes (`class`...) go to the button: Reka UI's
   `SelectRoot` draws no element of its own, and would drop them.
 -->
 <script setup lang="ts" generic="T extends string | number">
@@ -56,6 +57,13 @@ const props = defineProps<{
   placeholder?: string
 }>()
 
+defineSlots<{
+  /**
+   * Follows the label of a choice: a badge...
+   */
+  after?: (props: { value: T }) => unknown
+}>()
+
 /**
  * Chosen value; when absent, the button stays empty.
  */
@@ -78,6 +86,7 @@ const current = computed(() => props.items.find((item) => item.value === model.v
       <span class="min-w-0 flex-1 truncate text-start text-trim">{{
         current?.label ?? placeholder
       }}</span>
+      <slot v-if="current" name="after" :value="current.value" />
       <select-icon as-child>
         <ChevronDown class="size-5 shrink-0 text-fg-faint" />
       </select-icon>
@@ -98,7 +107,10 @@ const current = computed(() => props.items.find((item) => item.value === model.v
             v-tooltip="item.hint"
           >
             <component :is="item.icon" v-if="item.icon" class="size-5 shrink-0" />
-            <select-item-text class="flex-1 text-trim">{{ item.label }}</select-item-text>
+            <span class="flex flex-1 items-center gap-3">
+              <select-item-text class="text-trim">{{ item.label }}</select-item-text>
+              <slot name="after" :value="item.value" />
+            </span>
             <select-item-indicator>
               <Check class="size-5 text-primary" />
             </select-item-indicator>

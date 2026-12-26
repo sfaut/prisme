@@ -1,7 +1,7 @@
 <!--
   Where a SQL cell runs, in its header: the results of the notebook, which it
-  reads by the names of the cells, or a connection, with the badge of its
-  engine, then the database or the schema of the run once its catalog is
+  reads by the names of the cells, or a connection, followed by the badge of
+  its engine, in the list too, then the database or the schema of the run once its catalog is
   read. "Par défaut" leaves those of the connection.
 -->
 <script setup lang="ts">
@@ -43,6 +43,23 @@ const choices = computed<{ value: NotebookSource; label: string }[]>(() => [
 ])
 
 /**
+ * Source chosen, absent as long as there is none.
+ */
+const chosen = computed<NotebookSource | undefined>(() =>
+  source.value.kind === 'notebook' ? 'results' : connection.value?.id,
+)
+
+/**
+ * Engine of a source, as last detected: none for the notebook, nor for a
+ * connection never opened.
+ *
+ * @param value Source.
+ */
+function probeOf(value: NotebookSource | undefined) {
+  return connections.connections.find((candidate) => candidate.id === value)?.probe
+}
+
+/**
  * Database and schema of the run, none for those of the connection.
  */
 const namespace = computed<Namespace>(() =>
@@ -78,13 +95,13 @@ const level = computed(() => levelNames(innerLevel(connection.value?.capabilitie
  * Runs the cell elsewhere: on the results of the notebook, or on a connection,
  * in its own database and schema.
  *
- * @param chosen Source chosen.
+ * @param value Source chosen.
  */
-function chooseSource(chosen: NotebookSource | undefined): void {
-  if (chosen === 'results') {
+function chooseSource(value: NotebookSource | undefined): void {
+  if (value === 'results') {
     source.value = { kind: 'notebook' }
-  } else if (chosen !== undefined && chosen !== connection.value?.id) {
-    source.value = { kind: 'connection', connection_id: chosen, namespace: [] }
+  } else if (value !== undefined && value !== connection.value?.id) {
+    source.value = { kind: 'connection', connection_id: value, namespace: [] }
   }
 }
 
@@ -106,19 +123,22 @@ function chooseNamespace(path: string | undefined): void {
 
 <template>
   <span class="flex min-w-0 items-center gap-2">
-    <connection-flavor-badge
-      v-if="connection?.probe"
-      :flavor="connection.probe.flavor"
-      :version="connection.probe.version"
-    />
     <ui-select
-      :model-value="source.kind === 'notebook' ? 'results' : connection?.id"
+      :model-value="chosen"
       :items="choices"
       :label="$t('notebook.source.connection')"
       :placeholder="$t('notebook.source.choose')"
       class="min-w-0"
       @update:model-value="chooseSource"
-    />
+    >
+      <template #after="{ value }">
+        <connection-flavor-badge
+          v-if="probeOf(value)"
+          :flavor="probeOf(value)!.flavor"
+          :version="probeOf(value)!.version"
+        />
+      </template>
+    </ui-select>
     <ui-select
       v-if="connection && namespaces.length > 1"
       :model-value="JSON.stringify(namespace)"
