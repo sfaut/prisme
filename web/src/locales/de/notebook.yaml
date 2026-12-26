@@ -63,6 +63,12 @@ renaming:
   title: '„{name}“ in „{new_name}“ umbenennen?'
   readers: '{names} liest diese Zelle unter ihrem aktuellen Namen. Das SQL muss korrigiert werden. | {names} lesen diese Zelle unter ihrem aktuellen Namen. Ihr SQL muss korrigiert werden.'
   confirm: 'Umbenennen'
+alert:
+  note: 'Hinweis'
+  tip: 'Tipp'
+  important: 'Wichtig'
+  warning: 'Warnung'
+  caution: 'Vorsicht'
 links:
   reads: 'Liest'
   read_by: 'Gelesen von'

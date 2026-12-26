@@ -168,7 +168,7 @@ export default defineConfig({
             },
             {
               name: 'notebook-text',
-              test: /node_modules[\\/](@codemirror|@lezer|markdown-it|dompurify)[\\/]/,
+              test: /node_modules[\\/](@codemirror|@lezer|@mdit|markdown-it(-[a-z]+)?|dompurify)[\\/]/,
               priority: 28,
             },
             { name: 'reka-ui', test: /node_modules[\\/](reka-ui|@floating-ui)[\\/]/, priority: 25 },

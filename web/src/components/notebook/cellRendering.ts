@@ -1,17 +1,16 @@
 /**
  * Rendering of the text cells (`docs/roadmaps/NOTEBOOK.md`, decision 16): the
  * HTML of a cell, from its Markdown or from its own HTML, without any
- * script. Markdown shows the HTML written in it as text; HTML loses its
- * scripts, its event handlers and its forms (`dompurify`). A link opens in a
- * tab of its own: the page of Prisme never leaves its notebook.
+ * script, event handler nor form (`dompurify`). Markdown (`markdown.ts`) loses
+ * the styles written in it too, as on GitHub: its look is that of the page. A
+ * link opens in a tab of its own: the page of Prisme never leaves its notebook.
  */
 
-import DOMPurify from 'dompurify'
-import MarkdownIt from 'markdown-it'
+import DOMPurify, { type Config } from 'dompurify'
 
 import type { CellKind } from '@/api/generated/CellKind'
 
-const markdown = new MarkdownIt({ html: false, linkify: true })
+import { markdownHtml } from './markdown'
 
 /**
  * Cleaning of the HTML of the cells, apart from any other use of the
@@ -27,14 +26,25 @@ purifier.addHook('afterSanitizeAttributes', (node) => {
 })
 
 /**
+ * What each kind of text loses, besides its scripts.
+ */
+const CLEANING: Record<'markdown' | 'html', Config> = {
+  // The anchors keep any name (`links`): in the shadow tree of the cell, none
+  // hides a property of the page.
+  markdown: { FORBID_TAGS: ['form', 'style'], FORBID_ATTR: ['style'], SANITIZE_DOM: false },
+  // `FORCE_BODY` keeps a style written first, which the parser would move to
+  // the head of the document, then lose.
+  html: { FORBID_TAGS: ['form'], FORCE_BODY: true },
+}
+
+/**
  * HTML of a text cell, ready to be shown.
  *
  * @param kind What the text is: Markdown or HTML.
  * @param text Text of the cell.
  */
 export function renderedHtml(kind: CellKind, text: string): string {
-  const html = kind === 'markdown' ? markdown.render(text) : text
-  // `FORCE_BODY` keeps a style written first, which the parser would move to
-  // the head of the document, then lose.
-  return purifier.sanitize(html, { FORCE_BODY: true, FORBID_TAGS: ['form'] })
+  return kind === 'markdown'
+    ? purifier.sanitize(markdownHtml(text), CLEANING.markdown)
+    : purifier.sanitize(text, CLEANING.html)
 }

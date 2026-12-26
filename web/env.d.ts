@@ -8,3 +8,12 @@ declare module 'virtual:pivot-engine-path' {
   const path: string
   export default path
 }
+
+/**
+ * Emojis of the Markdown cells: the package has no types of its own.
+ */
+declare module 'markdown-it-emoji' {
+  import type { PluginWithOptions } from 'markdown-it'
+
+  export const full: PluginWithOptions<{ shortcuts?: Record<string, string | string[]> }>
+}

@@ -413,9 +413,29 @@ JSONPath of the search of the data explorer (`web/src/components/explorer/dataSe
 
 [Repository](https://github.com/markdown-it/markdown-it)
 
-HTML of the Markdown cells of a notebook (`cellRendering.ts`): CommonMark, with tables and links written as they are.
+HTML of the Markdown cells of a notebook (`cellRendering.ts`): CommonMark, with tables and links written as they are; its extensions, below, add the syntax of GitHub (`docs/roadmaps/NOTEBOOK.md`, decision 44).
 
-- **Chosen over**: `marked`, which lets the HTML written in Markdown through; `markdown-it` shows it as text by default (`docs/roadmaps/NOTEBOOK.md`, decision 16).
+- **Chosen over**: `marked`, when the HTML written in Markdown was to be shown as text, the default of `markdown-it`.
+
+### `@mdit/plugin-alert`, `@mdit/plugin-tasklist`, `@mdit/plugin-footnote`
+
+[Repository](https://github.com/mdit-plugins/mdit-plugins)
+
+Alerts (`> [!NOTE]`), task lists and footnotes of the Markdown cells (`markdown.ts`).
+
+- **Chosen over**: `markdown-it-task-lists`, not updated since 2022, `markdown-it-github-alerts` and `markdown-it-footnote`, to take the three from one project, written for the present version of `markdown-it`.
+
+### `markdown-it-emoji`
+
+[Repository](https://github.com/markdown-it/markdown-it-emoji)
+
+Emojis of the Markdown cells by their name (`:rocket:`), without the shortcuts (`:)`), which GitHub leaves as they are. The package has no types: `web/env.d.ts` declares what Prisme uses.
+
+### `markdown-it-anchor`
+
+[Repository](https://github.com/valeriangalliat/markdown-it-anchor)
+
+Anchors of the headings of the Markdown cells, by which a link goes to a part of the cell; `markdown.ts` names them by the rules of GitHub.
 
 ### `dompurify`
 

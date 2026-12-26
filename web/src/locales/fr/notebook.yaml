@@ -63,6 +63,12 @@ renaming:
   title: 'Renommer « {name} » en « {new_name} » ?'
   readers: '{names} lit cette cellule sous son nom actuel. Son SQL sera à corriger. | {names} lisent cette cellule sous son nom actuel. Leur SQL sera à corriger.'
   confirm: 'Renommer'
+alert:
+  note: 'Note'
+  tip: 'Conseil'
+  important: 'Important'
+  warning: 'Avertissement'
+  caution: 'Attention'
 links:
   reads: 'Lit'
   read_by: 'Lue par'
