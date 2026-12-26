@@ -167,3 +167,21 @@ Mockups of the structure first, validated before the code: form with TLS and por
 - ✅ `docs/guides/engines/CLICKHOUSE.md`, `docs/guides/DEVELOPER.md` (development servers), `README.md`, `docs/roadmaps/V1.md`, `docs/reference/DEPENDENCIES.md`, `docs/ideas/QUESTIONS.md`
 
 ClickHouse Cloud is not tested: the development servers and the CI run ClickHouse in Docker only.
+
+## Conclusion
+
+**Finished on 2026-12-23.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-22 | Roadmap created; work started the same evening, with the measures of step 0 |
+| 2026-12-22 | Decisions 3 and 4 settled by the measures (decision 16); steps 1 and 2, contracts and dialect |
+| 2026-12-23 | Steps 3 to 6: connector, server, interface, documentation. Finished |
+| 2026-12-23 | Released in v0.22.0 |
+| 2026-12-24 | Guide of the engine moved to `docs/guides/engines/CLICKHOUSE.md` |
+
+**Delivered**: the seven steps, every box ticked: ClickHouse is the fifth engine of Prisme.
+
+**Changed on the way**: two protocols were possible; the measures of step 0 chose HTTP, as ClickHouse then writes the text of each type itself (decision 16).
+
+**Left**: ClickHouse Cloud is not tested, and chDB waits for a build for Windows.

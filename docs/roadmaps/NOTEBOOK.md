@@ -190,3 +190,26 @@ The texts come in the five languages with each step.
 - Results of the editors in DuckDB; rows read on demand from the server.
 - Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
 - Chart cell, with Abscisse, whose roadmap follows this one. Before it is written, `docs/ideas/CHARTS.md` is closed and receives a status, everything on the library goes to `docs/ideas/CHART-LIBRARY.md`, and what belongs to the Pivoteur to `docs/roadmaps/PIVOTER.md`.
+
+## Conclusion
+
+**Finished on 2026-12-26.** Written on 2026-12-26; the dates come from the history of Git.
+
+| Date | Event |
+|---|---|
+| 2026-12-24 | First ideas gathered (`docs/ideas/NOTEBOOK.md`) |
+| 2026-12-25 | Roadmap created, once its plan was validated; work started the same evening, with the mockups; layout and look of the cells chosen (decisions 28 to 39) |
+| 2026-12-26 | Steps 2 to 11 done; decision 40 added for the migrations |
+| 2026-12-26 | Tried in use, and changed after the remarks: folded cells, links, Markdown of GitHub, alerts, list of the cells, resizing by the border of a cell (decisions 29, 36, 37 and 41 to 45) |
+| 2026-12-26 | Finished: no remark left |
+| Not released yet | After v0.22.0 |
+
+**Delivered**: the eleven steps, every box ticked. The aim is reached: one notebook crosses a table of MySQL with a table of ClickHouse (step 8).
+
+**Changed on the way**:
+
+- The line under a grid covered its horizontal scrollbar, and moving it aside left a blank: the bottom border of the cell now sets the height (decision 36).
+- A folded cell unfolds by a click anywhere in its header, and folds by its chevron alone (decision 41).
+- The engine of the results was named by the page: the server now tells it (decision 29), so that another one can take its place without a change of the interface.
+
+**Left**: the section "Later" above. The colour of the spine of a cell (decision 31) stays to be confirmed in use. The charts follow in a roadmap of their own.
