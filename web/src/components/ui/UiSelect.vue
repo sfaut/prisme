@@ -5,7 +5,7 @@
   why in its tooltip. What the slot `after` draws for a choice follows its label,
   in the list and in the button. The list is a grid whose columns its choices
   share: check mark of the current one, label (bold for the current one), slot, each
-  aligned. The attributes (`class`...) go to the button: Reka UI's
+  aligned, the slot at the end of the line. The attributes (`class`...) go to the button: Reka UI's
   `SelectRoot` draws no element of its own, and would drop them.
 -->
 <script setup lang="ts" generic="T extends string | number">
@@ -124,7 +124,7 @@ const current = computed(() => props.items.find((item) => item.value === model.v
                 >{{ item.label }}</select-item-text
               >
             </span>
-            <span v-if="$slots.after" class="flex items-center">
+            <span v-if="$slots.after" class="flex items-center justify-end">
               <slot name="after" :value="item.value" />
             </span>
           </select-item>
