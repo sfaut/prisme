@@ -1,6 +1,6 @@
 # Abscisse, the charting library
 
-This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The kinds, the computations and the reasons to write one are in `docs/ideas/CHARTS.md`. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
+This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The reasons to write one are in `docs/ideas/CHARTS.md`, the computations of the Pivoteur in `docs/roadmaps/PIVOTER.md`, section 7. Nothing is implemented. Settled points are marked **[decided]**, the others are proposals.
 
 ## 1. Aims
 
@@ -20,7 +20,7 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 |---|---|
 | Core written in strict TypeScript, delivered in JavaScript, without a framework | usable from any page with a `<script type="module">`; the types serve those who want them |
 | `d3-scale`, `d3-shape`, `d3-array`, then `d3-sankey` | the hard computations; ISC and BSD-3-Clause |
-| SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 5) |
+| SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 2) |
 | A Vue component as a separate entry, `abscisse/vue` | Prisme uses it; Vue is not a dependency of the core |
 | Vite and Vitest | those of Prisme |
 | MIT | that of Prisme |
@@ -870,6 +870,66 @@ Two more traits come from it: the widest flows are drawn first, so that the thin
 
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
-## 6. Open questions
+## 6. Kinds
 
-None: the plan of the work comes next.
+Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
+
+| Kind | Settings | Drawing |
+|---|---|---|
+| Lines | X (date or number), one or several Y, a column of series | none; reduced when the points outnumber the pixels (section 7) |
+| Lines with areas | as lines | the area under each line, light enough to see those behind |
+| Stacked lines | X, one or several Y, a column of series | the areas add up; in values, or in % of the total of each X (shares) |
+| Ranking | category, value; or a date too | horizontal bars, the greatest first; or the rank of each series at each date |
+| Bars | X (category), one or several Y, a column of series, side by side, stacked, or stacked in % (shares) | none |
+| Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
+| Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
+| Pie with levels | labels from the center outwards, value | one ring per level, each part under its parent |
+| Heatmap | X and Y (categories), value | one cell per pair, its color darker as the value grows |
+| Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
+| Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
+| Scatter plot | X, Y (numbers), a column of series | one point per row |
+| Sankey | source, target, value: one row per flow | the width of each flow follows its value; gap and elbow of the flows are settings |
+| Map | code of an area, or coordinates; value | the area colored by its value (section 8) |
+
+A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
+
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license.
+
+## 7. Large results
+
+A notebook has no row limit. A line of 1 million points is reduced to what the screen can show, keeping the lowest and the highest value of each step, so that no peak disappears; the chart says that it is reduced. Bars and pies of too many categories say so, rather than draw an unreadable picture.
+
+## 8. Maps
+
+A map colored by value, of known areas or of areas given by their coordinates **[decided]**. The rest of this section is a proposal.
+
+### Known areas
+
+| Areas | Source | License |
+|---|---|---|
+| Continents, countries of the world and of Europe | [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/) | public domain |
+| France: 18 regions, 101 departments, 333 arrondissements, 2,056 cantons, 34,877 communes, 45 municipal arrondissements | [ADMIN EXPRESS COG CARTO](https://www.data.gouv.fr/datasets/admin-express/) of IGN | Licence Ouverte 2.0 |
+
+- The numbers of areas were read from the [service of IGN](https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities) on 2026-12-25. The 45 municipal arrondissements are those of Paris (20), Lyon (9) and Marseille (16).
+- The areas of [Eurostat](https://ec.europa.eu/eurostat/web/gisco/geodata/administrative-units) are set aside: its terms exclude commercial use.
+- The outlines weigh: a [version simplified for small scales](https://www.data.gouv.fr/datasets/66fa71e97cb6aae7e2ea088b) with communes, departments, regions and intercommunalities still takes 57 MB. The executable carries the large maps alone, continents, countries, regions and departments; the others are fetched on demand, in several levels of precision to choose from **[decided]**.
+
+**Variants** are made from one set of outlines, by merging areas that share a border ([`topojson-client`](https://github.com/topojson/topojson-client#merging)): Corsica whole (20) or in two (2A, 2B), Paris, Lyon and Marseille whole or by arrondissement, overseas departments shown in boxes or left out. A variant is a list of merges, not another file.
+
+**Joining the rows to the areas** goes by code (ISO 3166 for countries, INSEE for France), as names vary in spelling and are shared between communes. The codes have traps: `01` read as the number 1, `2A` which is not a number, `75056` for Paris and `75101` to `75120` for its arrondissements, communes merged from one year to the next. The rows whose code finds no area are counted and told, as those out of the bounds of a histogram are.
+
+### Areas by coordinates
+
+- Points: two columns, X and Y. Areas: a column of [GeoJSON](https://datatracker.ietf.org/doc/html/rfc7946) or WKT, the forms the spatial functions of the engines give.
+- The system of coordinates is a setting, named by its EPSG code: WGS 84 (4326), Lambert-93 (2154), and so on. It is never guessed: the same pair of numbers falls elsewhere in another system. [`proj4`](https://github.com/proj4js/proj4js) 2.23.0 (MIT) converts to WGS 84.
+
+### Drawing
+
+- `d3-geo` 3.1.2 (ISC) projects and draws in SVG. The projection of the drawing is another setting than the system of the coordinates; one that keeps the areas suits a map colored by value, as Mercator enlarges the north.
+- A color suits a rate or a share; a count is better shown by a circle, whose size follows it, since a large area catches the eye whatever its value.
+- 34,877 communes in SVG remain to be measured; a canvas may be needed for them.
+- Abscisse knows no country: the outlines come from a provider, as the figures do. The French maps can then be published apart.
+
+### Open question
+
+- Levels of precision of the maps fetched on demand: how many, and their sizes, to measure.
