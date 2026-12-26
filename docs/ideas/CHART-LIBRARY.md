@@ -518,6 +518,9 @@ export interface ChartSpec {
   /** One line, one color of bars... per value of this column. */
   series?: Dimension
 
+  /** Names of the series, in the order wanted. Default: that of the data. */
+  order?: string[]
+
   /** Pie only: the levels after `x`, from the center outwards. */
   levels?: Dimension[]
 
@@ -619,6 +622,9 @@ export interface ChartOptions {
 
   /** Area under each line. Default: true when the lines are stacked. */
   area?: boolean
+
+  /** Of the areas. Default: 0.6 when stacked, 0.18 alone. */
+  areaOpacity?: number
 
   /** Drawing of the points without a value. Default: 'cut'. */
   absent?: 'cut' | 'zero' | 'join' | 'dashed'
@@ -757,6 +763,9 @@ export interface Reference {
   axis: 'x' | 'y'
   at: number | string
   label?: string
+
+  /** Default: that of the text. */
+  color?: string
 }
 
 export interface ValueLabelOptions {
@@ -785,7 +794,7 @@ export interface TooltipOptions {
   /** Dark (default), or that of the page. */
   tone?: 'dark' | 'surface'
 
-  /** Default: 0.75. */
+  /** Default: 0.85. */
   opacity?: number
 
   /** Color of the series. Default: true. */
@@ -910,7 +919,7 @@ Two settings, set apart: `size` follows the container, or keeps a width and a he
 
 ### Tooltip and guides
 
-- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (75% by default **[decided]**).
+- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (85% by default **[decided]**).
 - Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
 - Defaults **[decided]**: a vertical line on lines, a band on bars.
 - **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).
