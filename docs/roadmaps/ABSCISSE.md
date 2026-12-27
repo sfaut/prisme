@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 8 to 15.
+> **Left**: steps 9 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -141,8 +141,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 8. Pie and donut
 
-- ⬜ One level, then several with the zoom (decision 13)
-- ⬜ Labels outside, "Autres" (decisions 14 and 15), message for negative values
+- ✅ One level, then several with the zoom (decision 13)
+- ✅ Labels outside, "Autres" (decisions 14 and 15), message for negative values
 
 ## 9. Histogram
 
@@ -196,6 +196,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Bars (step 5) |
 | 2026-12-27 | Around the marks (step 6) |
 | 2026-12-27 | Computations of the Pivoteur for the charts, `pivotProvider` (step 7) |
+| 2026-12-27 | Pie and donut (step 8) |
 
 What changed on the way:
 
@@ -211,5 +212,12 @@ What changed on the way:
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
 - `web/` compiles Abscisse from its sources, under an alias, since `pivotProvider` (step 7): a dependency `file:` would need the library built at each change.
 - `pivotProvider` puts X in the rows of the table and the series in its columns, asks for the first and last dates and for the number of rows without a date in the same table, and keeps the order of the texts of the grid.
+- "Autres" opens as any slice does: a click shows what it gathers, each with a color of its own. When every slice is under the least share, the number alone counts, or the pie would be one gray disc.
+- Two slices drawn never share a color: those drawn take the first colors, in the order of the data, before those gathered.
+- With several levels, the legend stays, since the labels name the outer ring alone; the inner rings write the names that they can hold.
+- A pie zoomed on has a hole, even without the donut: it names the slice and takes the click that goes back.
+- The center of the donut shows the name of the figure as its title: the title of the chart is above the drawing already.
+- Shares of a computation that does not add up (average, lowest, highest) are drawn with a warning: their total is no figure of the data.
+- What a reader points goes through one contract (`scene/surface.ts`): the axes have theirs, the pie its own, and the kinds to come bring theirs.
 
-**Left**: steps 8 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 9 to 15. The conclusion is completed as the steps are done.

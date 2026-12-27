@@ -4,13 +4,54 @@
 
 import { type Ends, partialEnds, WHOLE } from '../dates/coverage'
 import type { ChartMessage } from '../messages'
+import { LINE } from './abscissa'
 import type { Along } from './along'
 import { losesBars } from './bars'
 import type { Model } from './model'
 import { isDense } from './reduce'
 import type { Setting } from './setting'
 import { figureAt, type Layer } from './stack'
+import { type Shape, textAt } from './shapes'
+import { wrap } from './texts'
 import { HAIR } from './trace'
+
+/**
+ * Room under the last line.
+ */
+const UNDER = 4
+
+/**
+ * A sentence under the drawing.
+ */
+export interface Note {
+  text: string
+
+  /**
+   * Whether it calls for care.
+   */
+  warning: boolean
+}
+
+/**
+ * Writes notes at the bottom of a drawing, on as many lines as they need.
+ *
+ * @param notes Sentences.
+ * @param setting Size, texts and colors.
+ * @returns The height that the lines take, and their shapes.
+ */
+export function writeNotes(
+  notes: readonly Note[],
+  { size, measure, theme }: Setting,
+): { height: number; shapes: Shape[] } {
+  const lines = notes.flatMap(({ text, warning }) =>
+    wrap(text, size.width, measure).map((line) => ({ line, warning })),
+  )
+  const shapes = lines.map(({ line, warning }, index) => {
+    const y = size.height - UNDER - (lines.length - 1 - index) * LINE
+    return textAt(0, y, line, warning ? theme.warning : theme.muted)
+  })
+  return { height: lines.length * LINE, shapes }
+}
 
 /**
  * What the drawing leaves out, cuts or shows in part, told under it.
@@ -29,7 +70,7 @@ export function tell(
   range: readonly [number, number],
   setting: Setting,
   outside: readonly string[] = [],
-): { partial: Ends; notes: { text: string; warning: boolean }[] } {
+): { partial: Ends; notes: Note[] } {
   const { spec, options, format, describe } = setting
   const { x, y } = options.axes
   const { field = '', step, part } = spec.x ?? {}

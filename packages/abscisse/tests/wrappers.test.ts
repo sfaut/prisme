@@ -293,6 +293,52 @@ describe.each([
     expect(picked).toHaveLength(1)
   })
 
+  it('opens a slice of a pie, tells it, and goes back', async () => {
+    const spec: ChartInput['spec'] = {
+      kind: 'pie',
+      x: { field: 'country' },
+      levels: [{ field: 'shelf' }],
+      y: [{ field: 'amount', compute: 'sum' }],
+    }
+    await start({ spec })
+    const said = () => host.querySelector('svg')?.getAttribute('aria-label')
+    const press = (key: string) =>
+      host
+        .querySelector('svg')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    const whole = 'Pie of sum(amount): France 61%, Belgique 39%'
+    expect(said()).toBe(whole)
+    host
+      .querySelector('.abscisse')
+      ?.dispatchEvent(new MouseEvent('click', { clientX: 215, clientY: 110, bubbles: true }))
+    expect(said()).toBe('Pie of sum(amount): Livres 57.4%, Jeux 42.6%')
+    expect(mounted.toSvg({ width: 400, height: 300 })).toContain('‹ France')
+    press('End')
+    press('Enter')
+    expect(picked).toEqual([{ x: 'France' }, { x: 'France', levels: ['Jeux'] }])
+    // Settings change, the slice stays open; another question starts from the whole pie.
+    mounted.update({ options: { ...INPUT.options, pie: { hole: 0.4 } } })
+    await settled()
+    expect(said()).toContain('Livres')
+    press('Home')
+    press('ArrowUp')
+    press('Enter')
+    expect(said()).toBe(whole)
+    press('Home')
+    press('Enter')
+    mounted.update({ spec: { ...spec, levels: [] } })
+    await settled()
+    await settled()
+    expect(said()).toBe(whole)
+    expect(states.at(-1)).toBe('drawn')
+  })
+
+  it('says that a pie of zeros has nothing to draw', async () => {
+    const provider = dataProvider([{ country: 'France', amount: 0 }])
+    await start({ provider, spec: { kind: 'pie', x: { field: 'country' }, y: INPUT.spec.y } })
+    expect(host.textContent).toBe('Nothing to draw')
+  })
+
   it('gives the drawing as a text, at a size of its own', async () => {
     await start()
     const text = mounted.toSvg({ width: 640, height: 320 })
@@ -371,9 +417,9 @@ describe('core', () => {
     const chart = createChart(host, INPUT)
     await settled()
     await settled()
-    chart.update({ spec: { ...INPUT.spec, kind: 'pie' } })
+    chart.update({ spec: { ...INPUT.spec, kind: 'histogram' } })
     await settled()
-    expect(host.textContent).toBe('the kind "pie" is not drawn yet')
+    expect(host.textContent).toBe('the kind "histogram" is not drawn yet')
     chart.destroy()
   })
 })

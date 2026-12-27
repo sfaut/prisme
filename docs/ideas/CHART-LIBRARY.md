@@ -511,7 +511,10 @@ export interface ChartSpec {
   /** One line, one color of bars... per value of this column. */
   series?: Dimension
 
-  /** Names of the series, in the order wanted. Default: that of the data. */
+  /**
+   * Names of the series, or of the first level of a pie, in the order wanted.
+   * Default: that of the data.
+   */
   order?: string[]
 
   /** Pie only: the levels after `x`, from the center outwards. */
@@ -525,7 +528,8 @@ export interface ChartSpec {
 
   /**
    * Order of X: that of the provider (default), or the greatest value first.
-   * Numbers and dates stay in their own order, unless 'value' is asked.
+   * Numbers and dates stay in their own order, unless 'value' is asked. A pie
+   * of texts puts the greatest slice first, unless 'given' is asked.
    */
   sort?: 'given' | 'value'
 
@@ -698,7 +702,10 @@ export interface PieOptions {
   /** Share of the radius left empty; above 0, a donut. Default: 0. */
   hole?: number
 
-  /** In the hole. Default: 'total'. */
+  /**
+   * In the hole: the total, the name of the figure, or both. Default: 'total'.
+   * In a slice zoomed on, its name shows in place of that of the figure.
+   */
   center?: 'none' | 'total' | 'title' | 'both'
 
   /** Default: 'outside', joined to the slice by a line. */
@@ -709,7 +716,8 @@ export interface PieOptions {
 
   /**
    * Gathered as one slice: those under a share of their parent, and those
-   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8.
+   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8. Past the
+   * number of colors, the smallest are gathered whatever the thresholds.
    */
   others?: { share?: number; count?: number }
 
@@ -837,7 +845,7 @@ export interface TooltipOptions {
   /** Default: false. */
   total?: boolean
 
-  /** Share of the total, in %. Default: false. */
+  /** Share of the total, in %. Default: false. A pie always tells it. */
   shares?: boolean
 }
 ```
@@ -952,6 +960,9 @@ export interface Chart {
 export interface Picked {
   x: Value
   series?: string
+
+  /** Pie only: values of the levels after X, down to the slice clicked. */
+  levels?: Value[]
 }
 ```
 
@@ -991,6 +1002,15 @@ None by default; all, the last of each line, or the lowest, set under its point,
 ### Points without a value
 
 `absent` chooses, for lines and areas **[decided]**: line cut, down to 0, joined to the next point, or joined by a dashed line.
+
+### Pie and donut
+
+- Slices go clockwise from the top. A value of zero has no slice; a negative one is refused by a message.
+- One ring per level. A slice of the first level has a color of its own, its children the same color more and more transparent, which works in light and in dark.
+- A click on a slice made of others zooms in on it, a click at the center goes back. The keyboard does the same: left and right go around a ring, down goes outward, up goes inward, Enter opens or goes back.
+- The labels outside stand in two columns, 16 pixels apart at least, each as near as it can be to its slice. For want of room, the pie shrinks down to half its size, then a label loses its share, then the end of its name; without the height for all, those of the smallest slices are left to the tooltip.
+- A label inside is written flat, along the ring or along the radius, whichever its slice can hold first.
+- The tooltip tells the figure, then its shares of its parent, of the circle and of the total.
 
 ### Rankings
 

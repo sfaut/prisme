@@ -209,6 +209,8 @@ export function settleSpec(spec: unknown): ChartSpec {
   if (kind !== 'ranks' && settled.x === undefined) {
     throw new ChartError('setting-missing', { path: 'spec.x', expected: '{ field: "month" }' })
   }
+  if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
+  if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
   if ((kind === 'flows' || kind === 'ranks') && settled.series === undefined) {
     throw new ChartError('setting-missing', {
       path: 'spec.series',

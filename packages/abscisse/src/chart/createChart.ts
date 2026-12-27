@@ -5,7 +5,7 @@
  */
 
 import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/chart'
-import type { ChartTable, DataQuery } from '../contracts/data'
+import type { ChartTable, DataQuery, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { checkQuestion, questionOf } from '../data/question'
 import { checkTable } from '../data/table'
@@ -16,6 +16,8 @@ import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
 import { type Model, modelOf } from '../scene/model'
+import { choose, type PieDrawing } from '../scene/pie/surface'
+import { type Key, type PieModel, treeOf } from '../scene/pie/tree'
 import { inkOn } from '../scene/ink'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
@@ -68,8 +70,10 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const stage = createStage(element, () => {
     if (!scheduled) draw()
   })
-  const reader = createReader(stage.root, ({ plot }, { place, series }) => {
-    if (plot === null || state.state !== 'drawn') return
+  const reader = createReader(stage.root, ({ plot, pie }, { place, series }) => {
+    if (state.state !== 'drawn') return
+    if (pie !== undefined) return pickSlice(pie, place)
+    if (plot === null) return
     const x = plot.model.x[place] ?? null
     const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name
     emitter.emit('pick', { x, ...(name === undefined ? {} : { series: name }) })
@@ -81,7 +85,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   let options: SettledOptions | null = null
   let query: DataQuery | null = null
   let table: ChartTable | null = null
-  let model: Model | null = null
+  let model: Model | PieModel | null = null
+  let zoom: Key[] = []
   let scene: Scene | null = null
   let state: ChartState = { state: 'waiting' }
   let reading: AbortController | null = null
@@ -101,6 +106,24 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     const same = next.state === state.state && next.state !== 'error'
     state = next
     if (!same || next.state === 'waiting') emitter.emit('state', next)
+  }
+
+  /**
+   * Tells the slice of a pie that is chosen, and shows what it is made of, or goes back.
+   *
+   * @param pie Drawing.
+   * @param place Slice, or the center.
+   */
+  function pickSlice(pie: PieDrawing, place: number): void {
+    const { values, zoom: next } = choose(pie, place)
+    if (values !== null) {
+      const [x = null, ...levels] = values as Value[]
+      emitter.emit('pick', { x, ...(levels.length === 0 ? {} : { levels }) })
+    }
+    // The application may have changed the chart as it was told.
+    if (next === null || state.state !== 'drawn') return
+    zoom = next
+    draw()
   }
 
   /**
@@ -158,7 +181,9 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
         throw new ChartError('setting-missing', { path: 'provider', expected })
       }
       checkQuestion(next, given.provider.capabilities)
-      const same = !provider && JSON.stringify(next) === JSON.stringify(query)
+      const asked = JSON.stringify(next) === JSON.stringify(query)
+      if (!asked) zoom = []
+      const same = !provider && asked
       query = next
       if (!same || (table === null && reading === null)) return read(next)
       if (table !== null) prepare(table, spec)
@@ -216,7 +241,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * @param what What to draw.
    */
   function prepare(answer: ChartTable, what: ChartSpec): void {
-    model = modelOf(answer, what)
+    model = what.kind === 'pie' ? treeOf(answer, what) : modelOf(answer, what)
     draw()
   }
 
@@ -233,6 +258,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     font: string,
   ): Setting {
     const settled = options as SettledOptions
+    const { surface } = resolve(stage.root)
     const series = settled.colors.map((color) =>
       colors === PAGE ? color : resolveColor(color, stage.root),
     )
@@ -244,7 +270,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       measure: measureIn(font),
       format: given.format ?? asIs,
       describe,
-      ink: (color) => inkOn(resolveColor(color, stage.root)),
+      ink: (color, opacity) => inkOn(resolveColor(color, stage.root), opacity, surface),
+      zoom,
     }
   }
 
@@ -277,6 +304,10 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     }
   }
 
+  // The page follows the system by itself; the texts over the colors are chosen again.
+  const scheme = element.ownerDocument.defaultView?.matchMedia?.('(prefers-color-scheme: dark)')
+  scheme?.addEventListener('change', draw)
+
   schedule()
 
   return {
@@ -302,6 +333,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       if (destroyed) return
       destroyed = true
       stopReading()
+      scheme?.removeEventListener('change', draw)
       reader.destroy()
       stage.remove()
       emitter.clear()
@@ -310,10 +342,12 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
 }
 
 /**
- * Whether there is nothing to draw: no value of X, or no figure.
+ * Whether there is nothing to draw: no value of X, no figure, or a pie without a slice.
  *
  * @param model Figures.
  */
-function isEmpty({ x, series }: Model): boolean {
+function isEmpty(model: Model | PieModel): boolean {
+  if ('root' in model) return model.root.children.length === 0
+  const { x, series } = model
   return x.length === 0 || series.every(({ values }) => values.every((value) => value === null))
 }

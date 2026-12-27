@@ -29,3 +29,9 @@ export const PALETTE: readonly string[] = [
   '#015b5f',
   '#98001f',
 ]
+
+/**
+ * Grays, read on a light background as on a dark one, for what stands back: the slices gathered.
+ * They are never given to a series (decision 18).
+ */
+export const GRAYS = ['#93939b', '#7c7c85', '#65656e'] as const

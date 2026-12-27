@@ -660,7 +660,7 @@ Scales of the axes: position of a value, bounds and steps on round values.
 
 [Repository](https://github.com/d3/d3-shape)
 
-Paths of the lines, cut where a value is missing.
+Paths of the lines, cut where a value is missing, and of the slices of a pie.
 
 ### `typescript-eslint`
 

@@ -12,7 +12,7 @@ import { BETWEEN } from './calendar'
 import { drawLabels, roomForLabels } from './labels'
 import type { Measure } from './measure'
 import type { Model } from './model'
-import { tell } from './notes'
+import { tell, writeNotes } from './notes'
 import { scaleOrdinate, startOfBars } from './ordinate'
 import { plotOf } from './plot'
 import { drawReferences, placeReferences } from './references'
@@ -48,10 +48,8 @@ export function layoutLying(model: Model, layers: readonly Layer[], setting: Set
   const about: [number, number] = [top, Math.max(top + 1, height - under)]
   const { outside } = placeReferences(model, placeBars(model, about), about, setting)
   const { partial, notes } = tell(model, layers, placeBars(model, about), about, setting, outside)
-  const written = notes.flatMap(({ text, warning }) =>
-    wrap(text, width, measure).map((line) => ({ line, warning })),
-  )
-  const bottom = Math.max(top + 1, height - under - written.length * LINE)
+  const written = writeNotes(notes, setting)
+  const bottom = Math.max(top + 1, height - under - written.height)
   const along = placeBars(model, [top, bottom])
 
   const names = namesOf(model, along.positions, along.slot, setting)
@@ -102,10 +100,7 @@ export function layoutLying(model: Model, layers: readonly Layer[], setting: Set
       ...bars.shapes,
       ...fixed,
       ...figures,
-      ...written.map(({ line, warning }, index) => {
-        const y = height - 4 - (written.length - 1 - index) * LINE
-        return textAt(0, y, line, warning ? theme.warning : theme.muted)
-      }),
+      ...written.shapes,
     ],
     spots,
     plot: plotOf({ model, layers, frame, along, scale, lying: true, stacked }),

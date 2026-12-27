@@ -17,7 +17,8 @@ export interface ChartSpec {
   series?: Dimension
 
   /**
-   * Names of the series, in the order wanted. Default: that of the data.
+   * Names of the series, or of the first level of a pie, in the order wanted. Default: that of the
+   * data.
    */
   order?: string[]
 
@@ -38,7 +39,8 @@ export interface ChartSpec {
 
   /**
    * Order of X: that of the provider (default), or the greatest value first. Numbers and dates
-   * stay in their own order, unless the greatest value is asked first.
+   * stay in their own order, unless the greatest value is asked first. A pie of texts puts the
+   * greatest slice first, unless 'given' is asked.
    */
   sort?: 'given' | 'value'
 

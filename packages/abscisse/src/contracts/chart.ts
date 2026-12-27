@@ -62,7 +62,8 @@ export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip'
 export interface Chart {
   /**
    * Draws again with what changes, and reads the figures only if needed. Without effect once the
-   * chart is destroyed.
+   * chart is destroyed. `update({})` draws again as it is, after a change of theme by the page: a
+   * text over a color is light or dark after the background.
    */
   update(change: Partial<ChartInput>): void
 
@@ -106,6 +107,11 @@ export interface ChartEvents {
 export interface Picked {
   x: Value
   series?: string
+
+  /**
+   * Pie only: values of the levels after X, down to the slice clicked.
+   */
+  levels?: Value[]
 }
 
 /**

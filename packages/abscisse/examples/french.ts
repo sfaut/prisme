@@ -45,6 +45,13 @@ const MESSAGES: Record<string, string> = {
   'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
   'reference-outside': 'Ligne fixe au-delà des axes : {names}',
   total: 'Total',
+  others: 'Autres ({count})',
+  'share-of': 'Part de {name}',
+  'share-of-total': 'Part du total',
+  'summary-pie': 'Camembert de {measure} : {names}',
+  'pie-negative':
+    '« {name} » a une valeur négative, qu’aucune part ne peut montrer : choisir des barres',
+  'many-levels': 'Difficile à lire : {count} niveaux',
   'summary-lines': 'Lignes de {names}, de {first} à {last}',
   'summary-bars': 'Barres de {names}, de {first} à {last}',
   crowded: 'Difficile à lire : {count} catégories',

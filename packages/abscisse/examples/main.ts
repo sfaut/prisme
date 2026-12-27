@@ -11,6 +11,7 @@ import type { Example } from './example'
 import { describe, format } from './french'
 import { LINES } from './lines'
 import { METABASE } from './palette'
+import { PIE } from './pie'
 
 /**
  * Makes an element with a text.
@@ -60,7 +61,12 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
   charts.push(drawn)
 }
 
-for (const [id, examples] of Object.entries({ around: AROUND, bars: BARS, lines: LINES })) {
+for (const [id, examples] of Object.entries({
+  pie: PIE,
+  around: AROUND,
+  bars: BARS,
+  lines: LINES,
+})) {
   const place = document.querySelector(`#${id}`) as Element
   for (const example of examples) show(example, place)
 }
