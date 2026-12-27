@@ -1290,6 +1290,7 @@ docs/              documents: README.md, their index, and CHANGELOG.md
   upstream/        drafts of tickets for the dependencies and for Chromium
 design/            brief of the interface for Claude Design (README.md)
   capture/         script that retakes the screenshots
+  logo/            logo of Prisme, one dated folder per version (README.md)
   screenshots/     screenshots of the interface, referred to by the brief
 servers/           data of the development servers (compose.yaml)
 ```
