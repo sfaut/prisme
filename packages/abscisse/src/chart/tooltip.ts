@@ -4,7 +4,7 @@
  */
 
 import type { CompleteOptions } from '../settings/schema'
-import type { Row, Told } from '../scene/reading'
+import type { Row, TooltipContent } from '../scene/reading'
 import type { Box } from '../scene/room'
 import { FONT_SIZE, type Theme } from '../scene/shapes'
 
@@ -21,7 +21,7 @@ export interface Tooltip {
   /**
    * Shows what is read, around a place of the window: that of the pointer, or of a mark.
    */
-  show(told: Told, around: Box, options: CompleteOptions['tooltip'], theme: Theme): void
+  show(told: TooltipContent, around: Box, options: CompleteOptions['tooltip'], theme: Theme): void
   hide(): void
 }
 
@@ -121,7 +121,7 @@ export function placeAround(
  * @param page Document that owns the elements.
  */
 function contentOf(
-  { title, rows, total, more }: Told,
+  { title, rows, total, more }: TooltipContent,
   { swatch, shares }: CompleteOptions['tooltip'],
   page: Document,
 ): HTMLElement[] {

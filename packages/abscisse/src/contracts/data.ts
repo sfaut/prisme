@@ -23,7 +23,7 @@ export interface DataSource {
     periods: Period[]
 
     /**
-     * Free slices, parts of dates, classes of numbers. Default: none.
+     * Intervals, parts of dates, bins of numbers. Default: none.
      */
     intervals?: boolean
     parts?: DatePart[]
@@ -55,7 +55,7 @@ export interface ChartTable {
   extent?: { from: string; to: string }
 
   /**
-   * Bounds of the class of each row, when X groups numbers by classes. The values of X are then
+   * Bounds of the bin of each row, when X groups numbers by bins. The values of X are then
    * the lower ones.
    */
   bins?: Bin[]
@@ -67,7 +67,7 @@ export interface ChartTable {
 }
 
 /**
- * A class of numbers, from its lower bound to its upper one, which belongs to the next class.
+ * A bin of numbers, from its lower bound to its upper one, which belongs to the next bin.
  */
 export interface Bin {
   from: number

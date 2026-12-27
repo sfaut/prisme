@@ -102,7 +102,7 @@ describe('funnel', () => {
     const { top = 0 } = scene.funnel?.[2]?.box ?? {}
     expect(surface.find(300, top + 5)).toEqual({ place: 2, series: -1 })
     const told = (place: number) =>
-      surface.tell({ place, series: -1 }).rows.map(({ name, value }) => `${name} ${value}`)
+      surface.content({ place, series: -1 }).rows.map(({ name, value }) => `${name} ${value}`)
     expect(told(0)).toEqual(['n 100'])
     expect(told(1)).toEqual(['n 50', 'Share of s1 50%'])
     expect(told(2)).toEqual(['n 10', 'Share of s1 10%', 'Share of s2 20%'])

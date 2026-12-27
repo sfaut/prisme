@@ -1,12 +1,12 @@
 /**
- * Names of the dates of a chart, read back: the neutral names of the slices (`slices.ts`), and the
+ * Names of the dates of a chart, read back: the neutral names of the intervals (`intervals.ts`), and the
  * dates as they are written. The axis takes from them where each one stands, and what is written
  * on its two rows: `2026-01` gives `01`, over `2026`.
  */
 
 import type { Period } from '../contracts/spec'
 import { dayOf, type Instant, readInstant } from './instant'
-import { PERIODS, weekdayOf } from './slices'
+import { PERIODS, weekdayOf } from './intervals'
 
 /**
  * A date read from its name.
@@ -37,19 +37,19 @@ const UNITS: Record<number, Period> = {
 }
 
 /**
- * Reads the name of a slice, or a date. `null` when it is neither.
+ * Reads the name of an interval, or a date. `null` when it is neither.
  *
  * @param name Name.
  */
 export function readName(name: string): Named | null {
   const second = name.charCodeAt(5)
-  // A date written in digits, the most common by far, needs none of the forms of a slice.
+  // A date written in digits, the most common by far, needs none of the forms of an interval.
   if (name.length > 13 && second >= 48 && second <= 57) return readDate(name)
   const round = /^(\d\d)(?:XX|(\d)X)$/.exec(name)
   if (round !== null) {
     const [, century, decade] = round
     const year = Number(`${century}${decade ?? '0'}0`)
-    // The slices of the first century start at the year 1, as no year 0 is read.
+    // The intervals of the first century start at the year 1, as no year 0 is read.
     const start = { day: dayOf(Math.max(year, 1), 1, 1), micros: 0 }
     return { start, unit: decade === undefined ? 'century' : 'decade' }
   }
@@ -109,7 +109,7 @@ export function finer(a: Period, b: Period): Period {
  * The longer period written under a name: the year of a month, the month of a day, the day of an
  * hour. `''` for a year and longer, which need none.
  *
- * @param name Name of a slice.
+ * @param name Name of an interval.
  */
 export function parentOf(name: string): string {
   if (/^\d{4}-(?:[HQW]\d+|\d\d)$/.test(name)) return name.slice(0, 4)
@@ -120,7 +120,7 @@ export function parentOf(name: string): string {
 /**
  * What a name says besides its longer period: `01`, `Q1`, `W05`, `10:20`.
  *
- * @param name Name of a slice.
+ * @param name Name of an interval.
  */
 export function shortOf(name: string): string {
   const short = name.slice(parentOf(name).length).replace(/^[-T]/, '')

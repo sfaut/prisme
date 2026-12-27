@@ -108,7 +108,7 @@ export interface ChartEvents {
  */
 export interface Picked {
   /**
-   * Value of X, the lower bound of a class, or the source of a flow.
+   * Value of X, the lower bound of a bin, or the source of a flow.
    */
   x: Value
 

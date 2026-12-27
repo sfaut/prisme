@@ -25,18 +25,18 @@ export function startsAtZero(spec: ChartSpec): boolean {
 }
 
 /**
- * Writes a value of X: a class by its two bounds, a value missing by a dash.
+ * Writes a value of X: a bin by its two bounds, a value missing by a dash.
  *
  * @param model Figures.
  * @param place Place on X.
  * @param write Writes a value.
  */
-export function writeX(
-  { x, classes }: Pick<Model, 'x' | 'classes'>,
+export function textOfX(
+  { x, bins }: Pick<Model, 'x' | 'bins'>,
   place: number,
   write: (value: Parameters<ValueFormat>[0]) => string,
 ): string {
-  const own = classes?.[place]
+  const own = bins?.[place]
   if (own !== undefined) return `${write(own.from)} – ${write(own.to)}`
   const value = x[place] ?? null
   return value === null ? '—' : write(value)

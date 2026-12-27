@@ -1,5 +1,5 @@
 /**
- * What the dates of X tell under a drawing without an axis: a slice covered in part cannot be
+ * What the dates of X tell under a drawing without an axis: an interval covered in part cannot be
  * drawn narrower there, as a bar is, and says it in words.
  */
 
@@ -9,13 +9,13 @@ import type { Note } from './notes'
 import type { Setting } from './setting'
 
 /**
- * Tells the dates taken together, and the first and last slices when the data covers them in part.
+ * Tells the dates taken together, and the first and last intervals when the data covers them in part.
  *
  * @param ends First and last values of X.
  * @param extent First and last dates of the data, if X groups dates.
  * @param setting What is drawn, and texts.
  */
-export function tellDates(
+export function notesOfDates(
   [first, last]: readonly [Value | undefined, Value | undefined],
   extent: ChartTable['extent'] | null,
   { spec, format, describe }: Setting,

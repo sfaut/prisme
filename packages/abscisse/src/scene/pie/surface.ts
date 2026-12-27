@@ -5,10 +5,10 @@
 
 import type { Box } from '../room'
 import type { Setting } from '../setting'
-import type { Surface, Told } from '../surface'
+import type { Surface, TooltipContent } from '../surface'
 import { polarOf, type Sector } from './inside'
 import { drawSector } from './layout'
-import { nameOf, shareOf } from './names'
+import { sliceNameOf, shareOf } from './names'
 import type { Focus, Slice } from './slices'
 import { type Key, type Node, OTHERS, type PieModel } from './tree'
 
@@ -147,7 +147,7 @@ export function pieSurface(pie: PieDrawing, setting: Setting): Surface {
       }
       return at(next[key] ?? place)
     },
-    tell: ({ place }) => tellPlace(pie, place, setting),
+    content: ({ place }) => tellPlace(pie, place, setting),
     guides({ place }) {
       const sector = sectors[place]
       if (sector === undefined) return { under: [], over: [] }
@@ -170,7 +170,11 @@ export function pieSurface(pie: PieDrawing, setting: Setting): Surface {
  * @param place Slice, or the center.
  * @param setting Settings and texts.
  */
-function tellPlace({ model, focus, slices }: PieDrawing, place: number, setting: Setting): Told {
+function tellPlace(
+  { model, focus, slices }: PieDrawing,
+  place: number,
+  setting: Setting,
+): TooltipContent {
   const { options, format, describe } = setting
   const slice = slices[place]
   const path = slice?.path ?? focus.path
@@ -193,11 +197,11 @@ function tellPlace({ model, focus, slices }: PieDrawing, place: number, setting:
     value: shareOf(node.value, whole, setting),
   })
   return {
-    title: path.map((one) => nameOf(one, setting)).join(' › '),
+    title: path.map((one) => sliceNameOf(one, setting)).join(' › '),
     rows: [
       { ...row, name, color, value: written(node.value) },
       ...[...wholes].flatMap((one) =>
-        one === undefined ? [] : [of('share-of', one.value, { name: nameOf(one, setting) })],
+        one === undefined ? [] : [of('share-of', one.value, { name: sliceNameOf(one, setting) })],
       ),
       of('share-of-total', total),
     ],

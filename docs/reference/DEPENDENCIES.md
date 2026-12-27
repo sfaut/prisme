@@ -660,7 +660,7 @@ Scales of the axes: position of a value, bounds and steps on round values.
 
 [Repository](https://github.com/d3/d3-sankey)
 
-Places of the nodes and of the flows of a Sankey; Abscisse draws them itself, with an elbow and a gap that the module does not have (`packages/abscisse/src/scene/flows/`).
+Places of the nodes and of the flows of a Sankey; Abscisse draws them itself, with an elbow and a gap that the module does not have (`packages/abscisse/src/scene/sankey/`).
 
 ### `d3-shape`, `@types/d3-shape`
 

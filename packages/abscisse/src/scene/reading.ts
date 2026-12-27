@@ -3,7 +3,7 @@
  * say of it. No browser is needed.
  */
 
-import { writeX } from './kinds'
+import { textOfX } from './kinds'
 import { colorOf } from './legend'
 import type { Model } from './model'
 import { isDense } from './reduce'
@@ -47,7 +47,7 @@ export interface Row {
 /**
  * What the tooltip says.
  */
-export interface Told {
+export interface TooltipContent {
   title: string
   rows: Row[]
 
@@ -114,9 +114,9 @@ export function placesToRead({ plot, spots }: Scene): number[] {
  * @param plot Drawing.
  * @param place Place.
  */
-function isShown({ positions, frame, lying }: Plot, place: number): boolean {
+function isShown({ positions, frame, horizontal }: Plot, place: number): boolean {
   const at = positions[place] ?? NaN
-  const [start, end] = lying ? [frame.top, frame.bottom] : [frame.left, frame.right]
+  const [start, end] = horizontal ? [frame.top, frame.bottom] : [frame.left, frame.right]
   return at >= start - 0.01 && at <= end + 0.01
 }
 
@@ -143,7 +143,7 @@ export function readAt(
   const { left, right, top, bottom } = plot.frame
   if (x < left - AROUND || x > right + AROUND) return null
   if (y < top - AROUND || y > bottom + AROUND) return null
-  const place = isCrowded(plot) ? crowdedPlace(spots, x, y, plot.lying) : placeAt(plot, x, y)
+  const place = isCrowded(plot) ? crowdedPlace(spots, x, y, plot.horizontal) : placeAt(plot, x, y)
   return place === null ? null : { place, series: seriesAt(scene, place, x, y) }
 }
 
@@ -155,7 +155,7 @@ export function readAt(
  * @param y Position of the pointer.
  */
 function placeAt(plot: Plot, x: number, y: number): number | null {
-  const pointer = plot.lying ? y : x
+  const pointer = plot.horizontal ? y : x
   let nearest: number | null = null
   let distance = Infinity
   plot.positions.forEach((at, place) => {
@@ -172,13 +172,18 @@ function placeAt(plot: Plot, x: number, y: number): number | null {
  * @param spots Marks.
  * @param x Position of the pointer.
  * @param y Position of the pointer.
- * @param lying Whether the figures go along the width.
+ * @param horizontal Whether the figures go along the width.
  */
-function crowdedPlace(spots: readonly Spot[], x: number, y: number, lying: boolean): number | null {
+function crowdedPlace(
+  spots: readonly Spot[],
+  x: number,
+  y: number,
+  horizontal: boolean,
+): number | null {
   let nearest: number | null = null
   let distance = Infinity
   for (const spot of spots) {
-    const [across, along] = lying ? [spot.y - y, spot.x - x] : [spot.x - x, spot.y - y]
+    const [across, along] = horizontal ? [spot.y - y, spot.x - x] : [spot.x - x, spot.y - y]
     const away = Math.round(Math.abs(across)) * 10_000 + Math.abs(along)
     if (away < distance) [nearest, distance] = [spot.place, away]
   }
@@ -219,8 +224,12 @@ function seriesAt({ plot, spots }: Scene, place: number, x: number, y: number): 
  * @param reading Place, and series pointed.
  * @param setting Settings and texts.
  */
-export function tellReading(plot: Plot, { place, series }: Reading, setting: Setting): Told {
-  const { model, lying, rankOf } = plot
+export function tooltipAt(
+  plot: Plot,
+  { place, series }: Reading,
+  setting: Setting,
+): TooltipContent {
+  const { model, horizontal, rankOf } = plot
   const { spec, options, format, describe } = setting
   const { trigger, values, sort, total, shares } = options.tooltip
   const figures = model.series.map((_, index) => figureOf(model, index, place))
@@ -240,7 +249,7 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
     indexes.sort((a, b) => (height(a) === height(b) ? a - b : height(b) - height(a)))
   }
   // The names go down as the stack does.
-  else if (spec.stack !== undefined && !lying) indexes.reverse()
+  else if (spec.stack !== undefined && !horizontal) indexes.reverse()
 
   let kept = indexes.slice(0, MOST)
   if (series >= 0 && indexes.includes(series) && !kept.includes(series)) {
@@ -248,7 +257,7 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
   }
   const { x: dimension } = spec
   return {
-    title: writeX(model, place, (value) => format(value, dimension?.field ?? '', 'tooltip')),
+    title: textOfX(model, place, (value) => format(value, dimension?.field ?? '', 'tooltip')),
     rows: kept.map((index): Row => {
       const figure = figures[index] ?? null
       const { name = '', field: own = '' } = model.series[index] ?? {}
@@ -283,7 +292,7 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
  */
 function figureOf(model: Model, series: number, place: number): number | null {
   const own = model.series[series]
-  return own === undefined || own.absent[place] === true ? null : (own.values[place] ?? null)
+  return own === undefined || own.empty[place] === true ? null : (own.values[place] ?? null)
 }
 
 /**
@@ -291,7 +300,7 @@ function figureOf(model: Model, series: number, place: number): number | null {
  *
  * @param told What the tooltip says.
  */
-export function sayReading({ title, rows, more }: Told): string {
+export function sentenceOf({ title, rows, more }: TooltipContent): string {
   const values = rows.map(({ name, value }) => `${name} ${value}`)
   return `${title}: ${[...values, ...(more > 0 ? [`+${more}`] : [])].join(', ')}`
 }

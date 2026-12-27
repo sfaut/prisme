@@ -17,7 +17,7 @@ import { drawGuides } from '../src/scene/guides'
 import { textColorOn } from '../src/scene/ink'
 import { layout, type Setting } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
-import { placesToRead, readAt, sayReading, tellReading } from '../src/scene/reading'
+import { placesToRead, readAt, sentenceOf, tooltipAt } from '../src/scene/reading'
 import type { Plot, Scene, Shape } from '../src/scene/shapes'
 import { completeSpec } from '../src/settings/spec'
 
@@ -240,7 +240,7 @@ describe('fixed lines', () => {
     expect(await at('2026-01-16', 'bar')).toBeCloseTo(0, 1)
   })
 
-  it('go along the other way on lying bars', async () => {
+  it('go along the other way on horizontal bars', async () => {
     const references = [
       { axis: 'y' as const, at: 40, label: 'Target' },
       { axis: 'x' as const, at: 'Mar' },
@@ -286,8 +286,8 @@ describe('values of the marks', () => {
     ['lines', SPEC],
     ['bars', BARS],
     ['stacked bars', { ...BARS, stack: 'value' }],
-    ['lying bars', { ...BARS, direction: 'horizontal' }],
-    ['lying stacked bars', { ...BARS, direction: 'horizontal', stack: 'share' }],
+    ['horizontal bars', { ...BARS, direction: 'horizontal' }],
+    ['horizontal stacked bars', { ...BARS, direction: 'horizontal', stack: 'share' }],
   ])('never cover one another nor leave the drawing: %s', async (_, spec) => {
     for (const width of [600, 260]) {
       const { scene } = await draw(
@@ -360,9 +360,9 @@ describe('reading', () => {
     const stacked = await draw(DATA, { ...SPEC, stack: 'value' })
     const under = (stacked.plot.heightOf(1, 2) as number) + 2
     expect(readAt(stacked.scene, stacked.plot.positions[2] as number, under, 'x')?.series).toBe(1)
-    const lying = await draw(DATA, { ...BARS, direction: 'horizontal' })
-    const box = lying.scene.spots.find(({ place, series }) => place === 4 && series === 1)?.box
-    expect(readAt(lying.scene, (box?.left ?? 0) + 5, (box?.top ?? 0) + 1, 'x')).toEqual({
+    const horizontal = await draw(DATA, { ...BARS, direction: 'horizontal' })
+    const box = horizontal.scene.spots.find(({ place, series }) => place === 4 && series === 1)?.box
+    expect(readAt(horizontal.scene, (box?.left ?? 0) + 5, (box?.top ?? 0) + 1, 'x')).toEqual({
       place: 4,
       series: 1,
     })
@@ -370,7 +370,7 @@ describe('reading', () => {
 
   it('tells the figures of the data, their total and their shares', async () => {
     const { plot, setting } = await draw(DATA, SPEC, { tooltip: { total: true, shares: true } })
-    const told = tellReading(plot, { place: 0, series: 1 }, setting)
+    const told = tooltipAt(plot, { place: 0, series: 1 }, setting)
     expect(told.title).toBe('Jan')
     expect(
       told.rows.map(({ name, value, share, pointed }) => [name, value, share, pointed]),
@@ -380,13 +380,13 @@ describe('reading', () => {
       ['Italy', '60', '60%', false],
     ])
     expect(told.total).toEqual({ name: 'Total', value: '100', share: '100%' })
-    expect(sayReading(told)).toBe('Jan: France 10, Spain 30, Italy 60')
+    expect(sentenceOf(told)).toBe('Jan: France 10, Spain 30, Italy 60')
   })
 
   it('puts the greatest first, or tells the one pointed alone', async () => {
     const names = async (tooltip: ChartOptions['tooltip'], spec = SPEC) => {
       const { plot, setting } = await draw(DATA, spec, { tooltip: tooltip ?? {} })
-      return tellReading(plot, { place: 0, series: 0 }, setting).rows.map(({ name }) => name)
+      return tooltipAt(plot, { place: 0, series: 0 }, setting).rows.map(({ name }) => name)
     }
     expect(await names({ sort: 'value' })).toEqual(['Italy', 'Spain', 'France'])
     expect(await names({ values: 'pointed' })).toEqual(['France'])
@@ -397,17 +397,17 @@ describe('reading', () => {
     const data = { x: ['a', 'a', 'b'], s: ['p', 'q', 'p'], n: [10, -5, 3] }
     const { plot, setting } = await draw(data, SPEC, { tooltip: { shares: true } })
     expect(
-      tellReading(plot, { place: 0, series: -1 }, setting).rows.map(({ share }) => share),
+      tooltipAt(plot, { place: 0, series: -1 }, setting).rows.map(({ share }) => share),
     ).toEqual(['', ''])
     expect(
-      tellReading(plot, { place: 1, series: -1 }, setting).rows.map(({ value }) => value),
+      tooltipAt(plot, { place: 1, series: -1 }, setting).rows.map(({ value }) => value),
     ).toEqual(['3', '–'])
   })
 
   it('counts the series beyond 24, the one pointed always told', async () => {
     const s = Array.from({ length: 40 }, (_, index) => `s${index}`)
     const { plot, setting } = await draw({ x: s.map(() => 'a'), s, n: s.map(() => 1) }, SPEC)
-    const told = tellReading(plot, { place: 0, series: 39 }, setting)
+    const told = tooltipAt(plot, { place: 0, series: 39 }, setting)
     expect([told.rows.length, told.more, told.rows.at(-1)?.name]).toEqual([24, 16, 's39'])
   })
 

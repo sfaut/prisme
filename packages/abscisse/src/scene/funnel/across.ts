@@ -6,11 +6,11 @@
 import { type Shape, FONT_SIZE, textAt } from '../shapes'
 import { cut } from '../texts'
 import {
-  BETWEEN,
+  STEP_GAP,
   type FunnelDrawing,
   type FunnelInput,
   JOINT,
-  LINE,
+  TEXT_HEIGHT,
   SHARE,
   type Step,
 } from './steps'
@@ -35,14 +35,14 @@ export function drawAcross({ steps, room, setting, texts }: FunnelInput): Funnel
   const width = room.right - room.left
   const widest = (list: readonly string[]) => Math.ceil(Math.max(0, ...list.map(measure)))
   const parts = texts.some(({ part }) => part !== '')
-  const top = room.top + LINE + APART
-  const bottom = Math.max(top + 1, room.bottom - (parts ? 2 : 1) * LINE - APART)
+  const top = room.top + TEXT_HEIGHT + APART
+  const bottom = Math.max(top + 1, room.bottom - (parts ? 2 : 1) * TEXT_HEIGHT - APART)
   const middle = (top + bottom) / 2
 
   const count = steps.length
   const slot = width / Math.max(1, count)
   const rates = widest(texts.map(({ rate }) => rate))
-  const gap = count < 2 ? 0 : Math.min(Math.max(BETWEEN, rates + APART), slot * SHARE)
+  const gap = count < 2 ? 0 : Math.min(Math.max(STEP_GAP, rates + APART), slot * SHARE)
   const thick = Math.max(1, Math.min(WIDEST, slot - gap))
   const pitch = thick + gap
   const start = room.left + Math.max(0, width - pitch * count + gap) / 2
@@ -102,7 +102,7 @@ export function drawAcross({ steps, room, setting, texts }: FunnelInput): Funnel
               theme.text,
             ),
             write(center, under, figure, theme.text),
-            ...(part === '' ? [] : [write(center, under + LINE, part, theme.muted)]),
+            ...(part === '' ? [] : [write(center, under + TEXT_HEIGHT, part, theme.muted)]),
           ]
         : []),
       ...(rate === '' || measure(rate) > gap

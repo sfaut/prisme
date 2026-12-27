@@ -22,13 +22,13 @@ export function questionOf(spec: ChartSpec): DataQuery {
 }
 
 /**
- * Completes what a histogram leaves out: the classes of its numbers, those of the settings. It has
- * none without a computation, its figures being those of classes already made.
+ * Completes what a histogram leaves out: the bins of its numbers, those of the settings. It has
+ * none without a computation, its figures being those of bins already made.
  *
  * @param spec What to draw.
  * @param options Settings.
  */
-export function withClasses(
+export function withBins(
   spec: ChartSpec,
   { histogram }: Pick<CompleteOptions, 'histogram'>,
 ): ChartSpec {

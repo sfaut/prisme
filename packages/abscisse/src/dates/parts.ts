@@ -4,7 +4,7 @@
 
 import type { DatePart } from '../contracts/spec'
 import { dateOf, type Instant } from './instant'
-import { isoWeek, weekdayOf } from './slices'
+import { isoWeek, weekdayOf } from './intervals'
 
 /**
  * The parts, from the longest.
@@ -67,7 +67,7 @@ export function partOf(instant: Instant, part: DatePart): number {
  *
  * @param part Part of a date.
  */
-export function valuesOf(part: DatePart): number[] {
+export function valuesOfPart(part: DatePart): number[] {
   const [first, last] = RANGES[part]
   return Array.from({ length: last - first + 1 }, (_, index) => first + index)
 }

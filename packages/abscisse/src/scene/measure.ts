@@ -8,7 +8,7 @@ import { FONT_SIZE } from './shapes'
 /**
  * Gives the width of a text, in pixels.
  */
-export type Measure = (text: string) => number
+export type TextMeasure = (text: string) => number
 
 /**
  * Widths of the characters of a sans serif font, as shares of its size, by class.
@@ -25,7 +25,7 @@ const WIDTHS: readonly (readonly [RegExp, number])[] = [
  *
  * @param text Text.
  */
-export const estimate: Measure = (text) =>
+export const estimate: TextMeasure = (text) =>
   [...text].reduce(
     (width, one) => width + (WIDTHS.find(([form]) => form.test(one))?.[1] ?? 0.55) * FONT_SIZE,
     0,
@@ -36,7 +36,7 @@ export const estimate: Measure = (text) =>
  *
  * @param font Family of the font.
  */
-export function measureIn(font: string): Measure {
+export function measureIn(font: string): TextMeasure {
   const context =
     typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d')
   if (context === null) return estimate

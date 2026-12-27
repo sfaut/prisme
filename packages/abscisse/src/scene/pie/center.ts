@@ -6,7 +6,7 @@
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Shape } from '../shapes'
 import { cut } from '../texts'
-import { nameOf } from './names'
+import { sliceNameOf } from './names'
 import type { Circle } from './outside'
 import type { Focus } from './slices'
 import type { PieModel } from './tree'
@@ -48,7 +48,7 @@ export function drawCenter(
   const lines: { text: string; size: number; strong: boolean }[] = []
   const small = (text: string) =>
     lines.push({ text: cut(text, room, measure), size: FONT_SIZE, strong: false })
-  if (path.length > 0) small(`‹ ${nameOf(node, setting)}`)
+  if (path.length > 0) small(`‹ ${sliceNameOf(node, setting)}`)
   else if (center === 'title' || center === 'both') small(figure.name)
   if (center === 'total' || center === 'both') {
     const text = format(node.value, figure.field, 'label')

@@ -7,7 +7,7 @@ import type { Size } from '../contracts/options'
 import type { ChartSpec } from '../contracts/spec'
 import type { ChartMessage } from '../messages'
 import type { CompleteOptions } from '../settings/schema'
-import type { Measure } from './measure'
+import type { TextMeasure } from './measure'
 import type { Key } from './pie/tree'
 import type { Theme } from './shapes'
 
@@ -24,7 +24,7 @@ export interface Setting {
   options: CompleteOptions
   size: Size
   theme: Theme
-  measure: Measure
+  measure: TextMeasure
   format: ValueFormat
 
   /**

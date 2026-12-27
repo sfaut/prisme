@@ -12,7 +12,7 @@ import { type Node, OTHERS } from './tree'
  * @param node Slice.
  * @param setting Texts.
  */
-export function nameOf(
+export function sliceNameOf(
   { key, field, children }: Node,
   { format, describe }: Pick<Setting, 'format' | 'describe'>,
 ): string {
@@ -43,7 +43,7 @@ export function shareOf(part: number, whole: number, { spec, format }: Setting):
 export function labelOf(node: Node, whole: number, room: number, setting: Setting): string {
   const { spec, options, format, measure } = setting
   const write = {
-    name: () => nameOf(node, setting),
+    name: () => sliceNameOf(node, setting),
     value: () => format(node.value, spec.y[0]?.field ?? '', 'label'),
     share: () => shareOf(node.value, whole, setting),
   }

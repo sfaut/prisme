@@ -5,7 +5,7 @@
 
 import type { Setting } from '../setting'
 import type { Shape } from '../shapes'
-import type { Point } from './layout'
+import type { Point } from '../arc'
 
 /**
  * Draws a series.

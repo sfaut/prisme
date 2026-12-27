@@ -126,7 +126,7 @@ describe('reading of a radar', () => {
     expect(surface.find(center.x + radius * 0.9, center.y + 5)).toEqual({ place: 1, series: 0 })
     expect(surface.find(center.x - radius * 0.8, center.y - 3)).toEqual({ place: 3, series: 1 })
     expect(surface.find(center.x + radius + 40, center.y)).toBeNull()
-    expect(surface.tell({ place: 1, series: 0 })).toMatchObject({
+    expect(surface.content({ place: 1, series: 0 })).toMatchObject({
       title: 'b',
       rows: [
         { name: 'x', value: '5', pointed: true },

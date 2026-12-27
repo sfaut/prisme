@@ -37,7 +37,7 @@ export interface Series {
   /**
    * Whether each figure stands for a period without data.
    */
-  absent: boolean[]
+  empty: boolean[]
 }
 
 /**
@@ -55,9 +55,9 @@ export interface Model {
   placing: Placing
 
   /**
-   * Bounds of each value of X, when they are classes of numbers.
+   * Bounds of each value of X, when they are bins of numbers.
    */
-  classes?: Bin[] | undefined
+  bins?: Bin[] | undefined
 
   /**
    * Series, in the order of the drawing.
@@ -88,7 +88,7 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
   const measures = table.columns.slice(names === null ? 1 : 2)
   const places = numbersOf(xs)
   const groups = names === null ? new Map<Value, number>([[null, 0]]) : numbersOf(names)
-  const absent = new Set(table.empty)
+  const empty = new Set(table.empty)
   const counts = countPoints(xs, names, places, groups)
   const twice = counts.findIndex((count) => count > 1)
   if (twice >= 0) {
@@ -106,7 +106,7 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
         field: spec.y[measure]?.field ?? column.name,
         color: group * measures.length + measure,
         values: Array.from({ length: places.size }, () => null),
-        absent: Array.from({ length: places.size }, () => false),
+        empty: Array.from({ length: places.size }, () => false),
       }
     }),
   )
@@ -117,13 +117,13 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
       const group = groups.get(names?.[row] ?? null) as number
       const one = series[group * measures.length + measure] as Series
       one.values[place] = figure
-      one.absent[place] = absent.has(row)
+      one.empty[place] = empty.has(row)
     })
   })
   const model: Model = {
     x: [...places.keys()],
     placing: { kind: 'texts' },
-    ...(table.bins === undefined ? {} : { classes: classesOf(table.bins, xs, places) }),
+    ...(table.bins === undefined ? {} : { bins: classesOf(table.bins, xs, places) }),
     series,
     extent: table.extent ?? null,
     notes: table.notes ?? [],
@@ -150,17 +150,17 @@ export function modelOfOne(table: ChartTable, spec: ChartSpec): Model {
 /**
  * Bounds of each value of X, from those of the rows.
  *
- * @param classes Bounds of the class of each row.
+ * @param bins Bounds of the bin of each row.
  * @param xs Value of X of each row.
  * @param places Number of each value of X.
  */
 function classesOf(
-  classes: readonly Bin[],
+  bins: readonly Bin[],
   xs: readonly Value[],
   places: ReadonlyMap<Value, number>,
 ): Bin[] {
   const own: Bin[] = []
-  xs.forEach((x, row) => (own[places.get(x) as number] = classes[row] as Bin))
+  xs.forEach((x, row) => (own[places.get(x) as number] = bins[row] as Bin))
   return own
 }
 
@@ -264,11 +264,11 @@ export function move(model: Model, places: readonly number[]): Model {
   return {
     ...model,
     x: take(model.x),
-    ...(model.classes === undefined ? {} : { classes: take(model.classes) }),
+    ...(model.bins === undefined ? {} : { bins: take(model.bins) }),
     series: model.series.map((one) => ({
       ...one,
       values: take(one.values),
-      absent: take(one.absent),
+      empty: take(one.empty),
     })),
   }
 }

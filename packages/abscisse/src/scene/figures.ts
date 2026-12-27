@@ -5,15 +5,15 @@
 
 import type { ChartTable } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
-import { type FlowModel, graphOf } from './flows/graph'
+import { type SankeyModel, graphOf } from './sankey/graph'
 import { type Model, modelOfOne } from './model'
 import { type PieModel, treeOf } from './pie/tree'
-import { type RankModel, rankingOf } from './ranks/standings'
+import { type RankingModel, rankingOf } from './ranking/standings'
 
 /**
  * Figures of a chart: along an axis, as slices, as flows, or as ranks.
  */
-export type Figures = Model | PieModel | FlowModel | RankModel
+export type Figures = Model | PieModel | SankeyModel | RankingModel
 
 /**
  * Prepares the answer of a source.

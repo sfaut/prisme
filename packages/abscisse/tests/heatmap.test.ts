@@ -60,11 +60,11 @@ describe('cells', () => {
     const { texts, surface, scene } = await draw(SPEC, ROWS)
     expect(texts).toEqual(expect.arrayContaining(['one', 'two', 'a', 'b', '1', '5', 'No data']))
     expect(surface.places).toHaveLength(4)
-    expect(surface.tell({ place: 2, series: -1 })).toMatchObject({
+    expect(surface.content({ place: 2, series: -1 })).toMatchObject({
       title: 'a',
       rows: [{ name: 'two', value: '5' }],
     })
-    expect(surface.tell({ place: 3, series: -1 }).rows[0]?.value).toBe('No data')
+    expect(surface.content({ place: 3, series: -1 }).rows[0]?.value).toBe('No data')
     expect(scene.own?.pick(1)).toEqual({ x: 'b', series: 'one' })
     for (const place of surface.places) {
       const { x, y } = surface.beside({ place, series: -1 })
@@ -105,7 +105,7 @@ describe('cells', () => {
 
   it('draws one row without a series, and refuses several measures', async () => {
     const { surface } = await draw({ ...SPEC, series: undefined } as never, ROWS.slice(0, 2))
-    expect(surface.tell({ place: 0, series: -1 }).rows[0]?.name).toBe('n')
+    expect(surface.content({ place: 0, series: -1 }).rows[0]?.name).toBe('n')
     await expect(draw({ ...SPEC, y: [{ field: 'n' }, { field: 'm' }] }, [])).rejects.toThrow('one')
   })
 })
@@ -126,7 +126,7 @@ describe('calendar', () => {
     expect(monday.x).toBeGreaterThan(first.x)
     // Thursday, three rows under the next Monday.
     expect(monday.y).toBeLessThan(first.y)
-    expect(surface.tell({ place: 2, series: -1 }).title).toBe('2026-01-01')
+    expect(surface.content({ place: 2, series: -1 }).title).toBe('2026-01-01')
   })
 
   it('refuses series, and dates that are not days', async () => {

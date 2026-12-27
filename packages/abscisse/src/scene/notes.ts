@@ -6,9 +6,9 @@ import { missingIn } from './stack'
 import { given, limitOf } from '../settings/words'
 import { type Ends, partialEnds, WHOLE } from '../dates/coverage'
 import type { ChartMessage } from '../messages'
-import { LINE } from './abscissa'
+import { LINE_HEIGHT } from './xAxis'
 import type { Along } from './along'
-import { losesBars } from './bars'
+import { losesBars } from './bar/bars'
 import type { Model } from './model'
 import { isDense } from './reduce'
 import type { Setting } from './setting'
@@ -42,7 +42,7 @@ export interface Note {
  * @param setting Size, texts and colors.
  * @returns The height that the lines take, and their shapes.
  */
-export function writeNotes(
+export function drawNotes(
   notes: readonly Note[],
   { size, measure, theme }: Setting,
 ): { height: number; shapes: Shape[] } {
@@ -50,10 +50,10 @@ export function writeNotes(
     wrap(text, size.width, measure).map((line) => ({ line, warning })),
   )
   const shapes = lines.map(({ line, warning }, index) => {
-    const y = size.height - UNDER - (lines.length - 1 - index) * LINE
+    const y = size.height - UNDER - (lines.length - 1 - index) * LINE_HEIGHT
     return textAt(0, y, line, warning ? theme.warning : theme.muted)
   })
-  return { height: lines.length * LINE, shapes }
+  return { height: lines.length * LINE_HEIGHT, shapes }
 }
 
 /**
@@ -66,7 +66,7 @@ export function writeNotes(
  * @param setting Settings and texts.
  * @param outside Names of the fixed lines that have no place.
  */
-export function tell(
+export function notesOf(
   model: Model,
   layers: readonly Layer[],
   along: Along,
@@ -87,7 +87,7 @@ export function tell(
     partial = partialEnds([first, last], period, dated)
     const names = [partial.first < 1 ? first : '', partial.last < 1 && last !== first ? last : '']
     const shown = names.filter((name) => name !== '')
-    // A slice alone has no line to dash: it is told in words. A bar is narrower.
+    // An interval alone has no line to dash: it is told in words. A bar is narrower.
     const alone = model.x.length === 1 && spec.kind === 'line'
     if (shown.length > 0 && (options.edges === 'full' || alone)) {
       const texts = shown.map(label).join(', ')
@@ -99,7 +99,7 @@ export function tell(
   const { positions } = along
   const bars = hasBars(spec)
   const { kind } = model.placing
-  const logX = x.scale === 'log' && (kind === 'classes' || (!bars && kind === 'numbers'))
+  const logX = x.scale === 'log' && (kind === 'bins' || (!bars && kind === 'numbers'))
   let below = 0
   let beyond = 0
   const bounded = [x.min, x.max, y.min, y.max].some((bound) => bound !== 'auto')
@@ -126,7 +126,7 @@ export function tell(
     notes.push({ code: 'reference-beyond-bounds', values: { names: outside.join(', ') } })
   }
   const { crowdedAbove } = options
-  if (bars && kind !== 'dates' && kind !== 'classes' && model.x.length > limitOf(crowdedAbove)) {
+  if (bars && kind !== 'dates' && kind !== 'bins' && model.x.length > limitOf(crowdedAbove)) {
     notes.push({ code: 'crowded', values: { count: model.x.length } })
   }
   const told = notes.map((message) => ({ text: describe(message), warning: true }))

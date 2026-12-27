@@ -8,7 +8,7 @@ import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/ch
 import type { ChartTable, DataQuery, DataSource, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { sourceOf } from '../data/dataSource'
-import { checkQuestion, questionOf, withClasses } from '../data/question'
+import { checkQuestion, questionOf, withBins } from '../data/question'
 import { checkTable } from '../data/table'
 import { shortOf } from '../dates/names'
 import { toElement, toText } from '../draw/svg'
@@ -17,7 +17,7 @@ import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
 import { type Figures, figuresOf, isEmpty } from '../scene/figures'
-import { pickedAt } from '../scene/flows/surface'
+import { pickedAt } from '../scene/sankey/surface'
 import { choose, type PieDrawing } from '../scene/pie/surface'
 import type { Key } from '../scene/pie/tree'
 import { textColorOn } from '../scene/ink'
@@ -85,11 +85,11 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   })
   const reader = createReader(
     stage.root,
-    ({ plot, pie, flows, podium, funnel, own }, { place, series }) => {
+    ({ plot, pie, sankey, podium, funnel, own }, { place, series }) => {
       if (state.state !== 'drawn') return
       if (own !== undefined) return emitter.emit('pick', own.pick(place))
       if (pie !== undefined) return pickSlice(pie, place)
-      if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
+      if (sankey !== undefined) return emitter.emit('pick', pickedAt(sankey, place))
       const standing = podium?.[place]
       if (standing !== undefined) return emitter.emit('pick', { x: null, series: standing.name })
       const step = funnel?.[place]
@@ -204,7 +204,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       spec ??= completeSpec(given.spec)
       options ??= completeOptions(given.options)
       stage.resize(options.size)
-      drawn = withClasses(spec, options)
+      drawn = withBins(spec, options)
       const next = questionOf(drawn)
       if (other || source === null) source = sourceOf(given.data)
       checkQuestion(next, source.capabilities)

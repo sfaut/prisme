@@ -6,7 +6,7 @@
 import { type Chart, type ChartOptions, createChart, type UnitOptions } from 'abscisse'
 
 import { METABASE } from './palette'
-import { FORM, FORMS } from './units'
+import { FORM, FORMS } from './unit'
 
 /**
  * A control: its option, its name, and the arrangements that it changes.

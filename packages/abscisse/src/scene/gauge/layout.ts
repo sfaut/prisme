@@ -9,12 +9,12 @@ import type { CompleteOptions } from '../../settings/schema'
 import { extentOfArc, type Point, polar, traceArc } from '../arc'
 import type { Entry } from '../legend'
 import type { Model } from '../model'
-import { type Note, writeNotes } from '../notes'
+import { type Note, drawNotes } from '../notes'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Scene, type Shape, textAt } from '../shapes'
 import { cut } from '../texts'
-import { tellDates } from '../whole'
-import { boundsOf, type Ring, ringsOf } from './dial'
+import { notesOfDates } from '../whole'
+import { dialBoundsOf, type Ring, ringsOf } from './dial'
 import { gaugeSurface } from './surface'
 
 /**
@@ -111,14 +111,14 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
   if (gauge.shape === 'needle' && all.length > 1) {
     throw new ChartError('gauge-needle', { count: all.length })
   }
-  const bounds = boundsOf(all, setting)
+  const bounds = dialBoundsOf(all, setting)
   const [min, max] = bounds
   const beyond = all.filter(({ value }) => value !== null && (value < min || value > max)).length
-  const dates = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
+  const dates = notesOfDates([model.x[0], model.x.at(-1)], model.extent, setting)
   const without = all.filter(({ value }) => value === null).length
   const warn = (code: string, count: number): Note[] =>
     count > 0 ? [{ text: describe({ code, values: { count } }), warning: true }] : []
-  const notes = writeNotes(
+  const notes = drawNotes(
     [
       ...dates.together,
       ...model.notes.flatMap(({ code, count }) => warn(code, count)),

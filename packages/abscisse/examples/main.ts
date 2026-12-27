@@ -6,21 +6,21 @@ import { type Chart, type ChartOptions, createChart } from 'abscisse'
 import 'abscisse/element'
 
 import { AROUND } from './around'
-import { BARS } from './bars'
+import { BAR } from './bar'
 import type { Example } from './example'
 import { describe, format } from './french'
-import { FLOWS } from './flows'
+import { SANKEY } from './sankey'
 import { FUNNEL } from './funnel'
 import { GAUGE } from './gauge'
 import { HEATMAP } from './heatmap'
 import { HISTOGRAM } from './histogram'
-import { LINES } from './lines'
+import { LINE } from './line'
 import { METABASE } from './palette'
 import { showPlayground } from './playground'
 import { RADAR } from './radar'
-import { RANKS } from './ranks'
+import { RANKING } from './ranking'
 import { PIE } from './pie'
-import { FORM, FORMS, UNITS, WAFFLES } from './units'
+import { FORM, FORMS, UNIT, WAFFLES } from './unit'
 
 /**
  * Makes an element with a text.
@@ -73,18 +73,18 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
 
 for (const [id, examples] of Object.entries({
   gauge: GAUGE,
-  units: UNITS,
+  unit: UNIT,
   waffle: WAFFLES,
   heatmap: HEATMAP,
   funnel: FUNNEL,
   radar: RADAR,
-  ranks: RANKS,
-  flows: FLOWS,
+  ranking: RANKING,
+  sankey: SANKEY,
   histogram: HISTOGRAM,
   pie: PIE,
   around: AROUND,
-  bars: BARS,
-  lines: LINES,
+  bar: BAR,
+  line: LINE,
 })) {
   const place = document.querySelector(`#${id}`) as Element
   for (const example of examples) show(example, place)
@@ -112,8 +112,8 @@ function showForms(place: Element): void {
     }
   }
 }
-showForms(document.querySelector('#units') as Element)
-charts.push(showPlayground(document.querySelector('#units') as Element))
+showForms(document.querySelector('#unit') as Element)
+charts.push(showPlayground(document.querySelector('#unit') as Element))
 
 /**
  * Writes the table of contents: the kinds, and the examples of the one being read.
@@ -161,7 +161,7 @@ const state = document.querySelector('#state') as HTMLElement
 chart.addEventListener('abscisse-state', (event) => {
   state.textContent = `State: ${(event as CustomEvent<{ state: string }>).detail.state}`
 })
-const [first] = BARS
+const [first] = BAR
 const texts = {
   spec: first?.spec,
   options: { bar: { radius: 3 }, colors: METABASE.slice(0, 8) },

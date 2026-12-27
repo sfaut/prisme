@@ -6,7 +6,7 @@ import { limitOf } from '../../settings/words'
 import type { ChartMessage } from '../../messages'
 import type { Note } from '../notes'
 import type { Setting } from '../setting'
-import { tellDates } from '../whole'
+import { notesOfDates } from '../whole'
 import type { PieModel } from './tree'
 
 /**
@@ -27,10 +27,15 @@ const ADDITIVE = ['sum', 'count']
  * @param count Slices of the outer ring.
  * @param setting Settings and texts.
  */
-export function tellPie(model: PieModel, rings: number, count: number, setting: Setting): Note[] {
+export function notesOfPie(
+  model: PieModel,
+  rings: number,
+  count: number,
+  setting: Setting,
+): Note[] {
   const { options, describe } = setting
   const { ends, extent, measure, notes } = model
-  const { together, partial } = tellDates(ends, extent, setting)
+  const { together, partial } = notesOfDates(ends, extent, setting)
   const { compute } = measure
   const { crowdedAbove } = options
   const warn = (code: string, values: ChartMessage['values']): Note => ({

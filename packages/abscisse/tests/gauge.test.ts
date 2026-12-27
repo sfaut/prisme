@@ -54,7 +54,7 @@ describe('gauge', () => {
     const { paths, surface } = await one(50, { gauge: { zones } })
     // The dial ends with its zones: 50 is at the middle.
     expect(paths.at(-1)?.attributes.stroke).toBe('#aa0000')
-    expect(surface.tell({ place: 0, series: -1 }).rows[0]).toMatchObject({
+    expect(surface.content({ place: 0, series: -1 }).rows[0]).toMatchObject({
       name: 'high',
       value: '50',
     })

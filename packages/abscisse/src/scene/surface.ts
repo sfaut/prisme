@@ -3,18 +3,25 @@
  * and however the keyboard goes through them. The reader (`chart/reader.ts`) knows nothing else.
  */
 
-import { flowSurface } from './flows/surface'
+import { sankeySurface } from './sankey/surface'
 import { funnelSurface } from './funnel/surface'
 import { drawGuides, type Guides } from './guides'
 import { pieSurface } from './pie/surface'
-import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
+import {
+  placesToRead,
+  readAt,
+  type Reading,
+  spotNear,
+  tooltipAt,
+  type TooltipContent,
+} from './reading'
 import { radarSurface } from './radar/surface'
-import { bumpGuides, podiumSurface } from './ranks/surface'
+import { bumpGuides, podiumSurface } from './ranking/surface'
 import type { Box } from './room'
 import type { Setting } from './setting'
 import type { Plot, Scene } from './shapes'
 
-export type { Told } from './reading'
+export type { TooltipContent } from './reading'
 
 /**
  * Where a reading stands: a point, and the room of its mark when it has one.
@@ -65,7 +72,7 @@ export interface Surface {
   /**
    * What the tooltip says of a reading.
    */
-  tell(reading: Reading): Told
+  content(reading: Reading): TooltipContent
 
   /**
    * What is drawn over a reading, the pointer at a position.
@@ -82,7 +89,7 @@ export interface Surface {
 export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
   if (scene.own !== undefined) return scene.own.surface
   if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
-  if (scene.flows !== undefined) return flowSurface(scene.flows, setting)
+  if (scene.sankey !== undefined) return sankeySurface(scene.sankey, setting)
   if (scene.podium !== undefined) return podiumSurface(scene.podium, setting)
   if (scene.funnel !== undefined) return funnelSurface(scene.funnel, setting)
   const { plot, bump, radar } = scene
@@ -117,28 +124,28 @@ function seriesInOrder({ model, rankOf, heightOf }: Plot, place: number): number
  * @param setting Settings and texts.
  */
 function plotSurface(scene: Scene, plot: Plot, setting: Setting): Surface {
-  const { lying, frame, positions } = plot
+  const { horizontal, frame, positions } = plot
   const { spots } = scene
   const places = placesToRead(scene)
   const { trigger } = setting.options.tooltip
   return {
-    orientation: lying ? 'vertical' : 'horizontal',
+    orientation: horizontal ? 'vertical' : 'horizontal',
     places,
     find: (x, y) => readAt(scene, x, y, trigger),
     pick: (x, y) => spotNear(spots, x, y),
     // Beside the highest mark, or that of the series chosen.
     beside({ place, series }) {
       const own = spots.filter((spot) => spot.place === place)
-      const [first] = own.toSorted((a, b) => (lying ? b.x - a.x : a.y - b.y))
+      const [first] = own.toSorted((a, b) => (horizontal ? b.x - a.x : a.y - b.y))
       const mark = own.find((spot) => spot.series === series) ?? first
       const at = positions[place] ?? 0
-      const middle = lying ? (frame.left + frame.right) / 2 : (frame.top + frame.bottom) / 2
-      const along = mark === undefined ? middle : lying ? mark.x : mark.y
+      const middle = horizontal ? (frame.left + frame.right) / 2 : (frame.top + frame.bottom) / 2
+      const along = mark === undefined ? middle : horizontal ? mark.x : mark.y
       const box = mark?.box === undefined ? {} : { box: mark.box }
-      return lying ? { x: along, y: at, ...box } : { x: at, y: along, ...box }
+      return horizontal ? { x: along, y: at, ...box } : { x: at, y: along, ...box }
     },
     move(key, reading) {
-      const [before, after, up, down] = lying
+      const [before, after, up, down] = horizontal
         ? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']
         : ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
       const current = reading ?? { place: places[0] ?? 0, series: -1 }
@@ -165,7 +172,7 @@ function plotSurface(scene: Scene, plot: Plot, setting: Setting): Surface {
       const place = places[Math.max(0, Math.min(places.length - 1, move))] ?? current.place
       return { ...current, place }
     },
-    tell: (reading) => tellReading(plot, reading, setting),
-    guides: (reading, x, y) => drawGuides(plot, reading, lying ? x : y, setting),
+    content: (reading) => tooltipAt(plot, reading, setting),
+    guides: (reading, x, y) => drawGuides(plot, reading, horizontal ? x : y, setting),
   }
 }

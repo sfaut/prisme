@@ -47,7 +47,7 @@ export function missingIn({ spec, options }: Pick<Setting, 'spec' | 'options'>):
  * @param missing What the settings do of a missing figure.
  */
 export function figureAt(series: Series, place: number, missing: Missing): number | null {
-  const figure = series.absent[place] === true ? null : (series.values[place] ?? null)
+  const figure = series.empty[place] === true ? null : (series.values[place] ?? null)
   return figure === null && missing === 'zero' ? 0 : figure
 }
 

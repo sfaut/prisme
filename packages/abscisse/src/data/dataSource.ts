@@ -16,7 +16,7 @@ import type {
 } from '../contracts/data'
 import type { Dimension } from '../contracts/spec'
 import { PARTS } from '../dates/parts'
-import { PERIODS } from '../dates/slices'
+import { PERIODS } from '../dates/intervals'
 import { ChartError } from '../messages'
 import { aggregate, type Compute, COMPUTES, valueOfNothing } from './aggregates'
 import { BEYOND, extentOf, groupBy, type Groups, LEFT_OUT, WITHOUT_NUMBER } from './groups'
@@ -229,8 +229,8 @@ function compute(source: Source, query: DataQuery): ChartTable {
     const values = shown.map((cell) => names[cell.groups[index] as number] ?? null)
     return { name: nameOfGroup(group), type, values }
   })
-  const absent = shown.flatMap(({ from }, row) => (from === null ? [row] : []))
-  const { classes } = columns[0] ?? {}
+  const empty = shown.flatMap(({ from }, row) => (from === null ? [row] : []))
+  const { bins } = columns[0] ?? {}
   const notes = [
     ...LEFT.map(([left, code]) => ({
       code,
@@ -241,11 +241,11 @@ function compute(source: Source, query: DataQuery): ChartTable {
   const extent = columns[0]?.extent ?? null
   return {
     columns: [...groups, ...measures],
-    ...(absent.length > 0 ? { empty: absent } : {}),
+    ...(empty.length > 0 ? { empty } : {}),
     ...(extent === null ? {} : { extent }),
-    ...(classes === undefined
+    ...(bins === undefined
       ? {}
-      : { bins: shown.map(({ groups: [own] }) => classes[own as number] as Bin) }),
+      : { bins: shown.map(({ groups: [own] }) => bins[own as number] as Bin) }),
     ...(notes.length > 0 ? { notes } : {}),
   }
 }

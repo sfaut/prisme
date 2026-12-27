@@ -7,7 +7,7 @@ import { ChartError } from '../../messages'
 import type { Model } from '../model'
 import { nameOfValue, paint } from '../paint'
 import type { Value } from '../../contracts/data'
-import { writeX } from '../kinds'
+import { textOfX } from '../kinds'
 import type { Setting } from '../setting'
 
 /**
@@ -40,10 +40,10 @@ export function ringsOf(model: Model, { spec, options, format }: Setting): Ring[
   }
   const { field = '' } = spec.x
   return x.map((value, place) => ({
-    name: writeX(model, place, (one) => format(one, field, 'label')),
+    name: textOfX(model, place, (one) => format(one, field, 'label')),
     field: series[0]?.field ?? '',
     x: value,
-    value: series[0]?.absent[place] === true ? null : (series[0]?.values[place] ?? null),
+    value: series[0]?.empty[place] === true ? null : (series[0]?.values[place] ?? null),
     color: paint(options, place, nameOfValue(value)),
   }))
 }
@@ -66,7 +66,10 @@ export function roundUp(value: number): number {
  * @param setting Settings.
  * @throws ChartError When the greatest value is not above the lowest one.
  */
-export function boundsOf(rings: readonly Ring[], { options }: Setting): readonly [number, number] {
+export function dialBoundsOf(
+  rings: readonly Ring[],
+  { options }: Setting,
+): readonly [number, number] {
   const { min, zones, targets } = options.gauge
   const max = given(options.gauge.max)
   if (max !== null) {

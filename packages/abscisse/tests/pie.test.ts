@@ -444,7 +444,7 @@ describe('reading', () => {
       zoom: ['F'],
       options: { tooltip: { total: true } },
     })
-    const { title, rows, total } = surface.tell({ place: 2, series: -1 })
+    const { title, rows, total } = surface.content({ place: 2, series: -1 })
     expect(title).toBe('F › l › p')
     expect(rows.map(({ name, value }) => `${name}: ${value}`)).toEqual([
       'n: 20',
@@ -453,7 +453,7 @@ describe('reading', () => {
       'Share of the total: 20%',
     ])
     expect(total?.value).toBe('100')
-    expect(surface.tell({ place: -1, series: -1 }).title).toBe('F')
+    expect(surface.content({ place: -1, series: -1 }).title).toBe('F')
   })
 })
 

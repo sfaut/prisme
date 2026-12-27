@@ -68,13 +68,13 @@ export const HISTOGRAM: Example[] = [
   },
   {
     title: 'Whole numbers',
-    text: 'A class is never narrower than 1 between whole numbers.',
+    text: 'A bin is never narrower than 1 between whole numbers.',
     data: BASKETS,
     spec: { kind: 'histogram', x: { field: 'items' }, y: [{ field: 'items', compute: 'count' }] },
   },
   {
-    title: 'An average by class',
-    text: 'Any computation goes by class: here the average number of items by amount.',
+    title: 'An average by bin',
+    text: 'Any computation goes by bin: here the average number of items by amount.',
     data: BASKETS,
     spec: {
       kind: 'histogram',

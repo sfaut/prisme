@@ -5,12 +5,12 @@
  */
 
 import type { Model } from '../model'
-import { writeNotes } from '../notes'
+import { drawNotes } from '../notes'
 import type { Setting } from '../setting'
 import type { Scene } from '../shapes'
 import { drawAcross } from './across'
 import { drawDown } from './down'
-import { stepsOf, tell, textsOf } from './steps'
+import { stepsOf, notesOfFunnel, textsOf } from './steps'
 
 /**
  * Places a funnel.
@@ -22,7 +22,7 @@ import { stepsOf, tell, textsOf } from './steps'
 export function layoutFunnel(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const { spec, size, above = 0 } = setting
   const steps = stepsOf(model, setting)
-  const notes = writeNotes(tell(model, steps.length, setting), setting)
+  const notes = drawNotes(notesOfFunnel(model, steps.length, setting), setting)
   const room = {
     left: 0,
     right: size.width,

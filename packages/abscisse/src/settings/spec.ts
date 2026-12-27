@@ -6,7 +6,7 @@
 import type { Bins, ChartSpec, Dimension, Measure, Interval } from '../contracts/spec'
 import { PARTS } from '../dates/parts'
 import { readInstant } from '../dates/instant'
-import { PERIODS } from '../dates/slices'
+import { PERIODS } from '../dates/intervals'
 import { ChartError } from '../messages'
 import {
   choice,

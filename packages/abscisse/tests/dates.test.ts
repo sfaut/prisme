@@ -3,16 +3,16 @@ import { describe, expect, it } from 'vitest'
 import type { DatePart, Period, Interval } from '../src/contracts/spec'
 import { type Instant, readInstant } from '../src/dates/instant'
 import { partOf } from '../src/dates/parts'
-import { PERIODS, slicingOf } from '../src/dates/slices'
+import { PERIODS, intervalsOf } from '../src/dates/intervals'
 
 const read = (text: string) => readInstant(text) as Instant
 
 /**
- * Name of the slice of a date.
+ * Name of the interval of a date.
  */
 function sliceOf(text: string, step: Period | Interval): string {
-  const slicing = slicingOf(step)
-  return slicing.nameOf(slicing.indexOf(read(text)))
+  const intervals = intervalsOf(step)
+  return intervals.nameOf(intervals.indexOf(read(text)))
 }
 
 describe('dates', () => {
@@ -81,25 +81,25 @@ describe('periods', () => {
   })
 
   it.each(PERIODS)('puts the names of a %s in the order of time', (period) => {
-    const slicing = slicingOf(period)
-    const first = slicing.indexOf(read('1999-12-31 23:59:59.999990'))
-    const names = Array.from({ length: 30 }, (_, index) => slicing.nameOf(first + index))
+    const intervals = intervalsOf(period)
+    const first = intervals.indexOf(read('1999-12-31 23:59:59.999990'))
+    const names = Array.from({ length: 30 }, (_, index) => intervals.nameOf(first + index))
     expect(names.toSorted()).toEqual(names)
     expect(new Set(names).size).toBe(30)
   })
 
-  it.each(PERIODS)('finds the slice of a %s back from its start', (period) => {
-    const slicing = slicingOf(period)
+  it.each(PERIODS)('finds the interval of a %s back from its start', (period) => {
+    const intervals = intervalsOf(period)
     for (const date of ['0001-01-01', '1582-10-10', '1969-12-31 23:59:59.9', '9999-12-31']) {
-      const index = slicing.indexOf(read(date))
-      const start = slicing.startOf(index)
-      if (date !== '0001-01-01') expect(slicing.indexOf(start)).toBe(index)
+      const index = intervals.indexOf(read(date))
+      const start = intervals.startOf(index)
+      if (date !== '0001-01-01') expect(intervals.indexOf(start)).toBe(index)
       expect(start.day).toBeLessThanOrEqual(read(date).day)
     }
   })
 })
 
-describe('free slices', () => {
+describe('intervals', () => {
   // Measured on DuckDB 2.0.1: docs/reference/SQL-COMPARISON.md, section 3.24.
   it.each<[number, Period, string, string]>([
     [10, 'minute', '2026-01-04 10:27:31', '2026-01-04T10:20'],
@@ -125,7 +125,7 @@ describe('free slices', () => {
     expect(sliceOf('2026-04-05', { every: 3, unit: 'month', origin: '2026-01-10' })).toBe('2026-04')
   })
 
-  it('names a slice that does not start with its unit by a shorter one', () => {
+  it('names an interval that does not start with its unit by a shorter one', () => {
     expect(sliceOf('2026-04-05', { every: 1, unit: 'half-year', origin: '2026-03-01' })).toBe(
       '2026-03',
     )

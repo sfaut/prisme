@@ -51,7 +51,7 @@ export function gaugeSurface(dial: Dial, setting: Setting): NonNullable<Scene['o
         return polar(center, (inner + outer) / 2, from + sweep / 2)
       },
       move: listMoves(places),
-      tell({ place }) {
+      content({ place }) {
         const ring = rings[place]
         if (ring === undefined) return { title: '', rows: [], total: null, more: 0 }
         const { name, value, field, color } = ring

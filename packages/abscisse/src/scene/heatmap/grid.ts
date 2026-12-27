@@ -4,7 +4,7 @@
 
 import { parentOf } from '../../dates/names'
 import { gridOf } from '../grid'
-import { writeX } from '../kinds'
+import { textOfX } from '../kinds'
 import type { CompleteOptions } from '../../settings/schema'
 import type { Model } from '../model'
 import type { Box } from '../room'
@@ -31,7 +31,7 @@ const REGULAR = Math.sqrt(3) / 2
 /**
  * Cells placed, and what is written around them.
  */
-export interface Placed {
+export interface PlacedCells {
   cells: Cell[]
   texts: Shape[]
 }
@@ -43,7 +43,7 @@ export interface Placed {
  * @param room Room.
  * @param setting Settings and texts.
  */
-export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
+export function placeGrid(model: Model, room: Box, setting: Setting): PlacedCells {
   const { options, theme, measure, format, spec, pixel } = setting
   const { gap: asked, shape } = options.heatmap
   const [columns, rows] = [model.x.length, model.series.length]
@@ -54,7 +54,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
   const beside = Math.ceil(Math.max(0, ...names.map(measure))) + GAP
   const dated = model.placing.kind === 'dates'
   const texts = model.x.map((_, place) =>
-    writeX(model, place, (value) => format(value, field, dated ? 'tick' : 'label')),
+    textOfX(model, place, (value) => format(value, field, dated ? 'tick' : 'label')),
   )
   const above = model.x.map((value) => (dated && typeof value === 'string' ? parentOf(value) : ''))
   const tiered = above.some((name) => name !== '')
@@ -76,7 +76,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
   // The names and their rows stand together in the middle.
   const free = (roomX - stepX) * (columns + (hexagon && rows > 1 ? 0.5 : 0))
   const start = grid.near(room.left + beside + free / 2)
-  const cells = model.series.flatMap(({ values, absent }, row) =>
+  const cells = model.series.flatMap(({ values, empty }, row) =>
     values.map((value, place): Cell => {
       const shift = hexagon && row % 2 === 1 ? stepX / 2 : 0
       return {
@@ -88,7 +88,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
         top: top + row * stepY + gap / 2,
         width: stepX - gap,
         height: stepY - gap,
-        value: absent[place] === true ? null : value,
+        value: empty[place] === true ? null : value,
       }
     }),
   )

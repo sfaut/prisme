@@ -4,7 +4,7 @@
  */
 
 import type { HeatmapOptions } from '../../contracts/options'
-import { writeX } from '../kinds'
+import { textOfX } from '../kinds'
 import type { Model } from '../model'
 import type { Setting } from '../setting'
 import type { Scene } from '../shapes'
@@ -29,7 +29,7 @@ interface Drawn {
  * @param drawn What is drawn.
  * @param setting Settings and texts.
  */
-export function heatSurface(
+export function heatmapSurface(
   { cells, model, tones, strip, shape }: Drawn,
   setting: Setting,
 ): NonNullable<Scene['own']> {
@@ -78,11 +78,11 @@ export function heatSurface(
         const next = known.get(`${cell.column + step[0]} ${cell.row + step[1]}`)
         return { place: next ?? reading.place, series: -1 }
       },
-      tell({ place }) {
+      content({ place }) {
         const cell = cells[place]
         if (cell === undefined) return { title: '', rows: [], total: null, more: 0 }
         const { value, series } = cell
-        const title = writeX(model, cell.place, (one) =>
+        const title = textOfX(model, cell.place, (one) =>
           format(one, spec.x?.field ?? '', 'tooltip'),
         )
         const row = {

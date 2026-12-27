@@ -121,8 +121,8 @@ export class AbscisseChartElement extends Base {
     if (getComputedStyle(this).display === 'inline') this.style.display = 'block'
     // What is missing shows as an error of the chart, which names it.
     this.#chart = createChart(this, this.#input as ChartInput)
-    this.#chart.on('pick', (detail) => this.#tell('pick', detail))
-    this.#chart.on('state', (detail) => this.#tell('state', detail))
+    this.#chart.on('pick', (detail) => this.#emit('pick', detail))
+    this.#chart.on('state', (detail) => this.#emit('state', detail))
   }
 
   disconnectedCallback() {
@@ -146,7 +146,7 @@ export class AbscisseChartElement extends Base {
    * @param name Event.
    * @param detail What it tells.
    */
-  #tell<Name extends keyof ChartEvents>(name: Name, detail: ChartEvents[Name]) {
+  #emit<Name extends keyof ChartEvents>(name: Name, detail: ChartEvents[Name]) {
     this.dispatchEvent(new CustomEvent(`abscisse-${name}`, { detail, bubbles: true }))
   }
 }

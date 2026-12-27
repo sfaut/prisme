@@ -1,6 +1,6 @@
 # Names of Abscisse
 
-Proposal validated on 2026-12-27 (`docs/roadmaps/ABSCISSE-OPENING.md`, step 1). Every public name and every default was read; the internal names follow the same rules, and are listed file by file once the public ones are settled.
+Proposal validated on 2026-12-27 (`docs/roadmaps/ABSCISSE-OPENING.md`, step 1). Every public name and every default was read; the internal names follow the same rules. Applied on the same day, down to the charts saved by Prisme.
 
 ## Rules
 
@@ -146,9 +146,9 @@ The Vue component `<Abscisse>` becomes **`<AbscisseChart>`** **[decided]**: the 
 ## Internal names
 
 - A folder or a file of `src/scene/` bears the name of its kind: `flows/` → `sankey/`, `ranks/` → `ranking/`, `units/` → `unit/`, `bars.ts` → `bar/`, `lines.ts` → `line/`.
-- One verb per role: `place` computes positions, `draw` makes shapes, `describe` makes messages. `tell`, `say` and `write` give way to them.
+- One role, one form: `place…` computes positions, `draw…` makes shapes, `…Of` reads or makes a value (`notesOfPie`, `sentenceOf`). `tell`, `say` and `write` leave the names of the functions.
 - Plain words over learned ones: `abscissa.ts` and `ordinate.ts` → `xAxis.ts` and `yAxis.ts`; `lying.ts` → `horizontalBars.ts`.
-- A name that two files give to two things (`Slice`, `Step`, `Placed`, `Part`, `Point`, `ringsOf`, `colorOf`) gets one per thing.
+- A name that two files gave to two things (`Slice`, `Step`, `Placed`, `Part`, `Fill`, `Measure`, `ringsOf`) has one per thing; one thing declared several times (`Point`) is declared once.
 
 ## Defaults
 

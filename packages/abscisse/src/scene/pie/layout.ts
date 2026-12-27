@@ -9,16 +9,16 @@ import type { Value } from '../../contracts/data'
 
 import { prepareHeadings } from '../headings'
 import { prepareLegend } from '../legend'
-import { writeNotes } from '../notes'
+import { drawNotes } from '../notes'
 import { nameOfValue } from '../paint'
 import type { Setting } from '../setting'
 import type { Scene, Shape } from '../shapes'
 import { drawCenter } from './center'
 import { drawInside, type Sector } from './inside'
-import { labelOf, nameOf, shareOf } from './names'
-import { tellPie } from './notes'
+import { labelOf, sliceNameOf, shareOf } from './names'
+import { notesOfPie } from './notes'
 import { drawOutside, hasSides, OVER, radiusBeside } from './outside'
-import { colorsOf, focusOn, placeSlices, ringsOf, type Slice, TURN } from './slices'
+import { colorsOfSlices, focusOn, placeSlices, depthOf, type Slice, TURN } from './slices'
 import type { PieModel } from './tree'
 
 /**
@@ -50,14 +50,14 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
   const { pie, interactive } = options
   const focus = focusOn(model, setting.zoom ?? [], setting)
   const zoomed = focus.path.length > 0
-  const rings = ringsOf(focus.node, limitOf(pie.maxLevels))
-  const colorOf = colorsOf(model, setting)
+  const rings = depthOf(focus.node, limitOf(pie.maxLevels))
+  const colorOf = colorsOfSlices(model, setting)
   const headings = prepareHeadings(setting)
   // What the slices are depends on no size, but for those too thin to be seen.
   const place = (radius: number) => placeSlices(focus, rings, radius, colorOf, setting)
   const drafts = place(Math.min(width, height) / 2)
   const isEdge = ({ last }: Slice) => last === rings - 1
-  const notes = writeNotes(tellPie(model, rings, drafts.filter(isEdge).length, setting), setting)
+  const notes = drawNotes(notesOfPie(model, rings, drafts.filter(isEdge).length, setting), setting)
 
   const free = height - headings.height - notes.height
   const outside = pie.labels === 'outside' && pie.labelContent.length > 0 && hasSides(width, free)
@@ -94,7 +94,7 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
   const texts = slices.flatMap((slice, index): Shape[] => {
     const ends = isEdge(slice)
     if (pie.labels === 'none' || (ends && pie.labels === 'outside')) return []
-    const name = nameOf(slice.node, setting)
+    const name = sliceNameOf(slice.node, setting)
     const choices = ends ? [labelOf(slice.node, whole, Infinity, setting)] : [name]
     if (ends && pie.labelContent.includes('name')) choices.push(name)
     const shape = drawInside(slice, sectors[index] as Sector, choices, setting)
@@ -186,7 +186,7 @@ export function drawSector(
  * @param setting Texts.
  */
 function entryOf({ node, color, opacity }: Slice, setting: Setting) {
-  return { name: nameOf(node, setting), color, opacity }
+  return { name: sliceNameOf(node, setting), color, opacity }
 }
 
 /**
@@ -208,7 +208,7 @@ function summaryOf(
   const names = first
     .toSorted((a, b) => b.node.value - a.node.value)
     .slice(0, TOLD)
-    .map(({ node }) => `${nameOf(node, setting)} ${shareOf(node.value, whole, setting)}`)
+    .map(({ node }) => `${sliceNameOf(node, setting)} ${shareOf(node.value, whole, setting)}`)
   const texts = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   const more = first.length > TOLD ? [`+${first.length - TOLD}`] : []
   const values = { measure: measure.name, names: [...names, ...more].join(', ') }
