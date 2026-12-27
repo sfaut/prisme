@@ -10,7 +10,7 @@
 //! a timestamp with time zone (`docs/roadmaps/DUCKDB.md`, decision 41), and the
 //! language of the interface (`docs/roadmaps/I18N.md`, decision 3), and the
 //! heights and the width of the notebooks (`docs/roadmaps/NOTEBOOK.md`,
-//! decision 39).
+//! decision 39), and those of the charts (`chart_settings.rs`).
 //!
 //! The settings are stored in the `users` table (see `migrations/internal/0003_users_row_limit.sql`,
 //! `migrations/internal/0011_users_read_only_session.sql`,
@@ -27,11 +27,13 @@
 //! `migrations/internal/0067_users_language.sql`,
 //! `migrations/internal/0071_users_remote_max_megabytes.sql`,
 //! `migrations/internal/0072_users_concat_max_bytes_bound.sql` and
-//! `migrations/internal/0078_users_notebooks.sql`), the allowed writes in the
+//! `migrations/internal/0078_users_notebooks.sql`,
+//! `migrations/internal/0082_users_charts.sql`), the allowed writes in the
 //! `user_allowed_writes` table (`migrations/internal/0017_user_allowed_writes.sql`,
 //! its kinds in `write_kinds` since `migrations/internal/0038_write_kinds.sql`).
 //! Synchronous functions (`rusqlite`), called from blocking tasks.
 
+use crate::chart_settings::ChartPreferences;
 use crate::error_detail::{ErrorDetail, Field};
 use std::time::Duration;
 
@@ -197,6 +199,8 @@ pub(crate) struct Settings {
     pub notebook_link_levels: u32,
     /// Gap between two of these links, in pixels, 3 by default.
     pub notebook_link_gap: u32,
+    /// Settings of the charts and palettes of the user, empty by default.
+    pub charts: ChartPreferences,
 }
 
 impl Settings {
@@ -273,6 +277,8 @@ pub(crate) struct SettingsUpdate {
     pub notebook_link_levels: u32,
     /// New gap between two of these links, in pixels (`NOTEBOOK_LINK_GAP`).
     pub notebook_link_gap: u32,
+    /// New settings of the charts and palettes.
+    pub charts: ChartPreferences,
 }
 
 /// Errors of settings management.
@@ -329,6 +335,11 @@ pub(crate) enum SettingsError {
     #[error("language: \"{0}\" is no code of a language")]
     InvalidLanguage(String),
 
+    /// Settings of the charts too long, or a palette without a name or whose
+    /// colors are none.
+    #[error("charts: settings too long, or a palette that cannot be read")]
+    InvalidCharts,
+
     /// Error of the internal database.
     #[error("internal database: {0}")]
     Sqlite(#[from] rusqlite::Error),
@@ -379,6 +390,7 @@ impl SettingsError {
             Self::InvalidLanguage(value) => ErrorDetail::InvalidLanguage {
                 value: value.clone(),
             },
+            Self::InvalidCharts => ErrorDetail::InvalidCharts,
             Self::OutOfRange { field, min, max } => ErrorDetail::FieldRange {
                 field: *field,
                 min: *min,
@@ -416,7 +428,8 @@ pub(crate) fn check_row_limit(row_limit: u32) -> Result<u32, SettingsError> {
 /// `SettingsError::PivotRefreshMsOutOfRange` if the delay is out of
 /// `PIVOT_REFRESH_MS`, `SettingsError::OutOfRange` if a preference of
 /// the remote locations (`REMOTE_*`) or of the notebooks (`NOTEBOOK_*`) is out
-/// of its bounds.
+/// of its bounds, `SettingsError::InvalidCharts` if the settings of the charts
+/// cannot be kept.
 pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError> {
     check_row_limit(update.row_limit)?;
     for (field, days) in [
@@ -445,6 +458,9 @@ pub(crate) fn check_update(update: &SettingsUpdate) -> Result<(), SettingsError>
     }
     if !is_language_code(&update.language) {
         return Err(SettingsError::InvalidLanguage(update.language.clone()));
+    }
+    if !update.charts.is_valid() {
+        return Err(SettingsError::InvalidCharts);
     }
     if !CONCAT_MAX_BYTES.contains(&update.concat_max_bytes) {
         return Err(SettingsError::ConcatMaxBytesOutOfRange);
@@ -540,7 +556,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 remote_download_timeout_minutes, remote_max_megabytes, remote_cache_days,
                 closed_editors_retention_days, time_zone, zoned_text, editor_save_ms,
                 editor_max_megabytes, language, notebook_sql_lines, notebook_result_rows,
-                notebook_width_percent, notebook_link_levels, notebook_link_gap
+                notebook_width_percent, notebook_link_levels, notebook_link_gap, charts
          FROM users WHERE id = ?1",
         params![user_id],
         |row| {
@@ -570,6 +586,7 @@ pub(crate) fn load(db: &Connection, user_id: i64) -> Result<Settings, SettingsEr
                 notebook_width_percent: row.get(19)?,
                 notebook_link_levels: row.get(20)?,
                 notebook_link_gap: row.get(21)?,
+                charts: serde_json::from_str(&row.get::<_, String>(22)?).unwrap_or_default(),
             })
         },
     )?;
@@ -626,6 +643,7 @@ pub(crate) fn update(
     update: &SettingsUpdate,
 ) -> Result<Settings, SettingsError> {
     check_update(update)?;
+    let charts = serde_json::to_string(&update.charts).map_err(|_| SettingsError::InvalidCharts)?;
     let transaction = db.unchecked_transaction()?;
     transaction.execute(
         "UPDATE users SET row_limit = ?1, read_only_session = ?2,
@@ -636,8 +654,8 @@ pub(crate) fn update(
                 time_zone = ?13, zoned_text = ?14, editor_save_ms = ?15,
                 editor_max_megabytes = ?16, language = ?17, notebook_sql_lines = ?18,
                 notebook_result_rows = ?19, notebook_width_percent = ?20,
-                notebook_link_levels = ?21, notebook_link_gap = ?22
-         WHERE id = ?23",
+                notebook_link_levels = ?21, notebook_link_gap = ?22, charts = ?23
+         WHERE id = ?24",
         params![
             update.row_limit,
             update.read_only_session,
@@ -661,6 +679,7 @@ pub(crate) fn update(
             update.notebook_width_percent,
             update.notebook_link_levels,
             update.notebook_link_gap,
+            charts,
             user_id
         ],
     )?;
@@ -740,7 +759,34 @@ mod tests {
             notebook_width_percent: 100,
             notebook_link_levels: 10,
             notebook_link_gap: 3,
+            charts: ChartPreferences::default(),
         }
+    }
+
+    #[test]
+    fn keeps_the_settings_of_the_charts() {
+        let db = store::open_in_memory();
+        let user_id = store::ensure_user(&db, "charts@example.com").unwrap();
+        assert_eq!(
+            load(&db, user_id).unwrap().charts,
+            ChartPreferences::default()
+        );
+
+        let mut change = update_of(1_000);
+        change.charts = serde_json::from_value(serde_json::json!({
+            "values": { "palette": "shop", "line.width": 3 },
+            "palettes": [{ "id": "shop", "name": "Shop",
+                           "colors": [["#217bf4", "#85b6ff", "#004ba5"]] }]
+        }))
+        .unwrap();
+        update(&db, user_id, &change).unwrap();
+        assert_eq!(load(&db, user_id).unwrap().charts, change.charts);
+
+        change.charts.palettes[0].name.clear();
+        assert!(matches!(
+            update(&db, user_id, &change),
+            Err(SettingsError::InvalidCharts)
+        ));
     }
 
     #[test]

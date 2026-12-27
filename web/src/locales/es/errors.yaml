@@ -136,6 +136,7 @@ describe:
   invalid_tls_authority: 'La autoridad de certificación es ilegible: se esperan uno o varios certificados PEM (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '«{value}» no es un nombre de zona horaria (Europe/Paris, UTC…).'
   invalid_language: '«{value}» no es un código de idioma (fr, en…).'
+  invalid_charts: 'No se pueden guardar los ajustes de los gráficos: un texto es demasiado largo o una paleta no tiene nombre.'
   relative_folder: 'La carpeta permitida «{folder}» debe ser una ruta absoluta.'
   duplicate_folder: 'La carpeta permitida «{folder}» se da dos veces.'
   init_sql_not_understood: 'Al conectar: Prisme no entiende la consulta «{statement}».'

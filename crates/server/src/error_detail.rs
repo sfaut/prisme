@@ -251,6 +251,11 @@ pub(crate) enum ErrorDetail {
         /// Language refused.
         value: String,
     },
+
+    /// Settings of the charts that cannot be kept: too long, or a palette
+    /// without a name or whose colors are none.
+    #[error("charts: settings too long, or a palette that cannot be read")]
+    InvalidCharts,
     /// A TLS mode that the engine does not offer (`ServerRules::tls_modes`).
     #[error("tls_mode {}: not offered by {engine}", mode.key())]
     TlsModeNotOffered {

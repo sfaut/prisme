@@ -136,6 +136,7 @@ describe:
   invalid_tls_authority: 'Die Zertifizierungsstelle ist nicht lesbar: Ein oder mehrere PEM-Zertifikate werden erwartet (-----BEGIN CERTIFICATE-----).'
   invalid_time_zone: '„{value}“ ist kein Zeitzonenname (Europe/Paris, UTC …).'
   invalid_language: '„{value}“ ist kein Sprachcode (fr, en …).'
+  invalid_charts: 'Die Einstellungen der Diagramme können nicht gespeichert werden: Ein Text ist zu lang, oder eine Palette hat keinen Namen.'
   relative_folder: 'Der erlaubte Ordner „{folder}“ muss ein absoluter Pfad sein.'
   duplicate_folder: 'Der erlaubte Ordner „{folder}“ ist zweimal angegeben.'
   init_sql_not_understood: 'Beim Verbinden: Prisme versteht die Abfrage „{statement}“ nicht.'

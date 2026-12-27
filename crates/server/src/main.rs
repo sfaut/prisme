@@ -15,6 +15,7 @@ mod api;
 mod api_error;
 mod api_log;
 mod auth;
+mod chart_settings;
 mod config;
 mod connection_urls;
 mod connections;

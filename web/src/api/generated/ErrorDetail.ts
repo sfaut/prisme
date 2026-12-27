@@ -169,6 +169,7 @@ export type ErrorDetail =
      */
     value: string;
   }
+  | { "code": "invalid_charts" }
   | {
     "code": "tls_mode_not_offered";
     /**
