@@ -786,14 +786,43 @@ mod tests {
             run_on_session(&mut socket, sql).await;
 
             let uri = format!("/api/connections/{id}/catalog?editor={editor_id}");
-            let events = catalog_events(app, &uri).await;
+            let events = catalog_events(app.clone(), &uri).await;
             let told = serde_json::to_string(&events).unwrap();
-            assert!(!told.contains("\"error\""), "{location}: {told}");
+            assert!(!told.contains("\"error\""), "{uri}, {location}: {told}");
             assert_eq!(
                 told.contains("\"name\":\"navigated\""),
                 writes,
                 "{location}: {told}"
             );
+
+            // The test of the connection opens beside it too, saved or typed.
+            let typed = json!({ "saved_id": id, "connection": {
+                "name": "typed",
+                "engine": "duckdb",
+                "settings": {
+                    "family": "files",
+                    "databases": [{ "alias": "", "location": location }],
+                },
+            } });
+            for (uri, body) in [
+                (format!("/api/connections/{id}/probe"), String::new()),
+                ("/api/connections/probe".to_string(), typed.to_string()),
+            ] {
+                let request = Request::post(&uri)
+                    .header("host", "localhost:8484")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body))
+                    .unwrap();
+                let response = app.clone().oneshot(request).await.unwrap();
+                let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+                    .await
+                    .unwrap();
+                let told = String::from_utf8_lossy(&bytes);
+                assert!(
+                    told.contains(r#""status":"open""#),
+                    "{uri}, {location}: {told}"
+                );
+            }
         }
     }
 

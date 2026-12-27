@@ -100,6 +100,7 @@ mod unsupported {
         fn probe<'a>(
             &'a self,
             _target: &'a Target,
+            _options: OpenOptions,
         ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
             Box::pin(async { Err(ConnectorError::Unsupported(UNSUPPORTED)) })
         }

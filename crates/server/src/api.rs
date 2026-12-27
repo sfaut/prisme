@@ -42,7 +42,7 @@ use axum::response::Response;
 use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use axum_extra::extract::Query;
-use prisme_connectors::api::{Capabilities, Engine, Namespace, SourceInfo};
+use prisme_connectors::api::{Capabilities, Engine, Namespace, OpenOptions, SourceInfo};
 use prisme_connectors::drivers;
 use prisme_connectors::flavor::Flavor;
 use prisme_dialects::Dialect;
@@ -964,13 +964,21 @@ async fn probe_settings(
     let user_id = user.id;
     let name = request.connection.name.clone();
     let folders = state.sources();
-    let target = state
-        .with_db(move |db, key| connections::probe_target(db, key, user_id, request, &folders))
+    let saved_id = request.saved_id;
+    let (target, read_only_sessions) = state
+        .with_db(move |db, key| {
+            let target = connections::probe_target(db, key, user_id, request, &folders)?;
+            let read_only = settings::load(db, user_id)?.read_only_session;
+            Ok::<_, ApiError>(target.map(|target| (target, read_only)))
+        })
         .await?
         .ok_or(ApiError::NotFound)?;
 
     let span = console::sql_span(user_id, &name, None, Action::Probe);
-    let probing = drivers::of(target.engine).probe(&target);
+    let options = state
+        .sessions
+        .for_typed(target.engine, saved_id, read_only_sessions);
+    let probing = drivers::of(target.engine).probe(&target, options);
     Ok(Json(probing.instrument(span).await?))
 }
 
@@ -982,17 +990,22 @@ async fn probe_connection(
 ) -> Result<Json<SourceInfo>, ApiError> {
     let user_id = user.id;
     let folders = state.sources();
-    let (target, name) = state
+    let (target, name, read_only_sessions) = state
         .with_db(move |db, key| {
             let target = connections::load_target(db, key, user_id, id, &folders)?;
             let name = connections::name_of(db, user_id, id)?;
-            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
+            let read_only = settings::load(db, user_id)?.read_only_session;
+            Ok::<_, ApiError>(target.map(|target| (target, name, read_only)))
         })
         .await?
         .ok_or(ApiError::NotFound)?;
 
     let span = console::sql_span(user_id, &name, None, Action::Probe);
-    let probing = drivers::of(target.engine).probe(&target);
+    let (target, options) =
+        state
+            .sessions
+            .for_editor(None, id, target, OpenOptions::default(), read_only_sessions);
+    let probing = drivers::of(target.engine).probe(&target, options);
     let info = probing.instrument(span).await?;
     let server = info.clone();
     state

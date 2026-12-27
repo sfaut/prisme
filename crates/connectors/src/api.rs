@@ -730,9 +730,14 @@ pub trait Driver: Send + Sync {
 
     /// Connects to the source, reads its identity, then disconnects. For a
     /// source held in files, the identity tells the state of each database,
-    /// the main one included, even when a session could not open.
-    fn probe<'a>(&'a self, target: &'a Target)
-    -> BoxFuture<'a, Result<SourceInfo, ConnectorError>>;
+    /// the main one included, even when a session could not open. `options` say
+    /// how it opens: beside the sessions of the source, in their mode when the
+    /// engine shares it (`Capabilities::shared_mode`).
+    fn probe<'a>(
+        &'a self,
+        target: &'a Target,
+        options: OpenOptions,
+    ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>>;
 
     /// Creates the empty database of `location`, which must not exist yet,
     /// as the engine opens it (`docs/roadmaps/DUCKDB.md`, decision 11): an empty

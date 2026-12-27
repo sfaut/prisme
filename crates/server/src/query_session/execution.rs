@@ -18,7 +18,9 @@ use prisme_connectors::columns::Cell;
 use prisme_connectors::drivers;
 use prisme_connectors::outcome::StatementOutcome;
 use prisme_connectors::sql_log::{self, Sent};
-use prisme_dialects::classify::{StatementKind, changes_database, classify, classify_with};
+use prisme_dialects::classify::{
+    StatementKind, attaches_for_writing, changes_database, classify, classify_with,
+};
 use prisme_dialects::limit::{LimitOutcome, LimitedQuery, apply_default_limit, written_limit};
 use prisme_dialects::qualified::unqualified_names;
 use prisme_dialects::temporary::TableName;
@@ -83,7 +85,7 @@ enum RowsRead {
 /// # Errors
 ///
 /// The detail of the refusal, or of a text that cannot be limited.
-fn prepared(
+pub(super) fn prepared(
     sql: &str,
     language: Language,
     limits: &RunLimits,
@@ -92,6 +94,9 @@ fn prepared(
     let kind = classify_with(sql, language.dialect, temporary);
     if let Some(refusal) = write_refusal(&kind, &limits.writes) {
         return Err(refusal);
+    }
+    if limits.writes.read_only && attaches_for_writing(sql, language.dialect) {
+        return Err(ErrorDetail::WriteReadOnly);
     }
     let unqualified = unqualified_names(sql, language.dialect, temporary);
     if let Some(refusal) = qualified_refusal(&unqualified, &limits.writes) {

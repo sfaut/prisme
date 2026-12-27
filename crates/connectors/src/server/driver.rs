@@ -116,9 +116,9 @@ impl<E: ServerEngine> Driver for ServerDriver<E> {
     fn probe<'a>(
         &'a self,
         target: &'a Target,
+        options: OpenOptions,
     ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
         Box::pin(async move {
-            let options = OpenOptions::default();
             let target = ServerTarget::of(target, &options)?;
             let mut link = E::connect(&target, &options).await?;
             let info = E::identity(&mut link).await;
