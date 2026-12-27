@@ -1482,7 +1482,7 @@ A map colored by value, of known areas or of areas given by their coordinates **
 
 ## 9. In public
 
-Another subject, with a roadmap of its own once the first version is done **[decided]**. What was already said of it:
+The roadmap is `docs/roadmaps/ABSCISSE-OPENING.md`, whose decisions prevail. What was said of it before:
 
 - **Repository** `sfaut/abscisse`, created by the maintainer, whose root is `packages/abscisse/` with its history.
 - **npm**, free for a public package. The maintainer creates an account protected by two factors and makes the first publication; the CI makes the next ones, on a tag and with their agreement. `abscisse` was free on 2026-12-26; npm may refuse it, as it asks for [names that do not resemble others](https://docs.npmjs.com/package-name-guidelines) and `abscissa` is in its registry. Fallback: `@sfaut/abscisse`.
