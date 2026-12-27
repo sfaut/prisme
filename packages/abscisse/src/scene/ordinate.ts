@@ -22,7 +22,7 @@ export function ticksIn(height: number, share: boolean): number {
 
 /**
  * Scale of the figures. It starts at 0 under bars and filled areas, since their length tells the
- * figure, and holds the fixed lines that its bounds let in.
+ * figure, unless the axis is logarithmic, which has no 0. It holds the fixed lines that its bounds let in.
  *
  * @param layers Figures placed.
  * @param setting Settings.
@@ -45,8 +45,19 @@ export function scaleOrdinate(
   const fixed = valuesOf({ options })
     .filter((value) => value >= (settings.min ?? -Infinity) && value <= (settings.max ?? Infinity))
     .filter((value) => !log || value > 0)
-  const bounds = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
+  const reached = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
+  const under = log && spec.kind === 'bars' && reached !== null
+  const bounds = under ? ([powerUnder(reached[0]), reached[1]] as const) : reached
   return scaleNumbers(bounds, settings, positions, count, path)
+}
+
+/**
+ * The power of ten under a figure, never the figure itself: the smallest bar must be seen.
+ *
+ * @param figure Figure above 0.
+ */
+function powerUnder(figure: number): number {
+  return 10 ** (Math.ceil(Math.log10(figure) - 1e-9) - 1)
 }
 
 /**
@@ -75,7 +86,8 @@ export function* positive(figures: readonly (number | null)[]): Generator<number
 }
 
 /**
- * Lines and values of the axis of the figures. Bars keep the line of 0, from which they start.
+ * Lines and values of the axis of the figures. Bars keep the line from which they
+ * start: 0, or the lowest value of a logarithmic axis.
  *
  * @param scale Scale of the figures.
  * @param ticks Values written.
@@ -90,6 +102,7 @@ export function drawOrdinate(
   write: (value: number) => string,
   { spec, options, theme }: Setting,
 ): Shape[] {
+  const start = startOfBars(ticks, options.axes.y.scale)
   return ticks.flatMap((value): Shape[] => {
     const y = scale.at(value)
     const line: Shape = {
@@ -97,6 +110,19 @@ export function drawOrdinate(
       attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.line },
     }
     const label = textAt(frame.left - GAP, y + FONT_SIZE / 3, write(value), theme.muted, 'end')
-    return [...(options.axes.y.grid || (spec.kind === 'bars' && value === 0) ? [line] : []), label]
+    return [
+      ...(options.axes.y.grid || (spec.kind === 'bars' && value === start) ? [line] : []),
+      label,
+    ]
   })
+}
+
+/**
+ * The value from which the bars start.
+ *
+ * @param ticks Values written along the axis.
+ * @param scale Kind of the axis.
+ */
+export function startOfBars(ticks: readonly number[], scale: 'linear' | 'log'): number {
+  return scale === 'log' ? Math.min(...ticks) : 0
 }

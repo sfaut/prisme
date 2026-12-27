@@ -13,7 +13,7 @@ import { drawLabels, roomForLabels } from './labels'
 import type { Measure } from './measure'
 import type { Model } from './model'
 import { tell } from './notes'
-import { scaleOrdinate } from './ordinate'
+import { scaleOrdinate, startOfBars } from './ordinate'
 import { plotOf } from './plot'
 import { drawReferences, placeReferences } from './references'
 import { createRoom } from './room'
@@ -226,6 +226,7 @@ function drawValues(
   write: (value: number) => string,
   { options, theme }: Setting,
 ): Shape[] {
+  const start = startOfBars(ticks, options.axes.y.scale)
   return ticks.flatMap((value): Shape[] => {
     const x = scale.at(value)
     const line: Shape = {
@@ -233,6 +234,6 @@ function drawValues(
       attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.line },
     }
     const label = textAt(x, bottom + GAP + FONT_SIZE, write(value), theme.muted, 'middle')
-    return [...(options.axes.y.grid || value === 0 ? [line] : []), label]
+    return [...(options.axes.y.grid || value === start ? [line] : []), label]
   })
 }

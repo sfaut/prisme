@@ -36,10 +36,9 @@ export type { Setting } from './setting'
  *     with the figures.
  */
 export function layout(model: Model, setting: Setting): Scene {
-  const { spec, options, size } = setting
+  const { spec, size } = setting
   const { kind } = spec
   if (kind !== 'lines' && kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
-  if (kind === 'bars' && options.axes.y.scale === 'log') throw new ChartError('log-and-bars')
   const legend = prepareLegend(model, setting)
   const { top, right, bottom } = legend.inset
   const inner: Setting = {

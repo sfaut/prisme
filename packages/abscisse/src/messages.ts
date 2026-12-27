@@ -36,8 +36,6 @@ const ENGLISH = {
   'value-date': '"{field}" holds {given} in row {row}, not a date',
   'share-negative': '"{x}" has a negative value, which has no share: use stack "values"',
   'log-and-stack': 'a stack starts at 0, which a logarithmic axis does not have: use one of them',
-  'log-and-bars':
-    'bars start at 0, which a logarithmic axis does not have: use a linear axis, or lines',
   'point-twice': '{count} values for {point}: say what to compute, with compute: "sum" for example',
   'table-type': 'the provider answered with {given}, not with a table',
   'table-columns': 'the provider answered with {given} columns, {expected} asked',

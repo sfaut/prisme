@@ -56,7 +56,8 @@ export function roomForLabels(
   if (show === 'none' || isInside(setting)) return { low: 0, high: 0 }
   const own = model.series.map(({ values, field }) => ({ bounds: boundsOf(values), field }))
   const negative = own.some(({ bounds }) => bounds !== null && bounds[0] < 0)
-  const low = setting.spec.kind === 'bars' ? negative : show === 'extremes'
+  const log = setting.options.axes.y.scale === 'log'
+  const low = setting.spec.kind === 'bars' ? negative && !log : show === 'extremes'
   if (!lying) return { low: low ? HEIGHT : 0, high: HEIGHT }
   const widths = own.flatMap(({ bounds, field }) =>
     (bounds ?? []).map((value) => setting.measure(setting.format(value, field, 'label'))),

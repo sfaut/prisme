@@ -109,9 +109,45 @@ describe('length of the bars', () => {
     expect(left?.right).toBeCloseTo(right?.left as number)
   })
 
-  it('has no place on a logarithmic axis', async () => {
-    const drawn = draw({ x: ['a'], n: [1] }, { x: X, y: Y }, { axes: { y: { scale: 'log' } } })
-    await expect(drawn).rejects.toThrow('bars start at 0, which a logarithmic axis does not have')
+  describe.each([
+    ['upright', {}],
+    ['lying', LYING],
+  ])('on a logarithmic axis, %s', (_, way) => {
+    const log = { axes: { y: { scale: 'log' as const } } }
+    const lengths = async (n: number[], options: ChartOptions = log) => {
+      const scene = await draw({ x: n.map((_, i) => `c${i}`), n }, { x: X, y: Y, ...way }, options)
+      const lying = 'direction' in way
+      return boxes(scene).map(({ left, right, top, bottom }) =>
+        lying ? right - left : bottom - top,
+      )
+    }
+
+    it('grow by as much at each power of ten, the smallest one seen', async () => {
+      const [ten = 0, hundred = 0, thousand = 0] = await lengths([10, 100, 1000])
+      expect(ten).toBeGreaterThan(10)
+      expect(hundred / ten).toBeCloseTo(2)
+      expect(thousand / ten).toBeCloseTo(3)
+    })
+
+    it('start at the bound given', async () => {
+      const options = { axes: { y: { scale: 'log' as const, min: 0.1 } } }
+      const [ten = 0, hundred = 0] = await lengths([10, 100], options)
+      expect(hundred / ten).toBeCloseTo(1.5)
+    })
+
+    it('leave out 0 and below, and tell it', async () => {
+      const scene = await draw({ x: ['a', 'b', 'c'], n: [0, 50, -3] }, { x: X, y: Y, ...way }, log)
+      expect(boxes(scene)).toHaveLength(1)
+      expect(scene.shapes.flatMap(({ text }) => text ?? [])).toContain(
+        describeInEnglish({ code: 'log-left-out', values: { count: 2 } }),
+      )
+    })
+  })
+
+  it('has no stack on a logarithmic axis', async () => {
+    const spec = { x: X, y: Y, stack: 'values' as const }
+    const drawn = draw({ x: ['a'], n: [1] }, spec, { axes: { y: { scale: 'log' } } })
+    await expect(drawn).rejects.toThrow('a stack starts at 0')
   })
 })
 
