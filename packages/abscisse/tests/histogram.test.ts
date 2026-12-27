@@ -185,7 +185,9 @@ describe('histogram', () => {
     const x = { field: 'n', bins: { width: 10 } }
     const scene = await draw({ n }, { x }, { references: [{ axis: 'x', at: 20 }] })
     const line = scene.shapes.find(({ attributes }) => attributes['stroke-dasharray'] === '6 4')
-    expect(line?.attributes.x1).toBeCloseTo((boxes(scene)[1]?.right ?? 0) + 0.5)
+    const away = Number(line?.attributes.x1) - (boxes(scene)[1]?.right ?? 0)
+    // In the space between the two classes, to the pixel.
+    expect(Math.abs(away - 0.5)).toBeLessThanOrEqual(0.5)
   })
 
   it('refuses classes elsewhere than on X', () => {

@@ -249,6 +249,7 @@ What changed on the way:
 - A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
 - The radar, asked on the way, joined the six kinds after step 15. It reads its figures on the axis of the lines and of the bars, with their settings.
 - The funnel, asked on the way too, writes the share of the first step and that of the step before: they answer two questions.
+- The bars of a stack are parted by one line of a pixel of the screen, on whole pixels: between 1 and 3 pixels wide and blurred before, it looked irregular. Measured on the screen at 100, 125 and 150%.
 - A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 
 What was delivered: the library, `packages/abscisse/`, with its core, its wrappers for Vue and for plain HTML, its palettes, its examples and its README; `pivotProvider`, which computes the figures by the Pivoteur; the section **Graphiques** of the preferences; charts in the result tabs of the editor and in the SQL cells of a notebook, and the chart cell.

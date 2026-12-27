@@ -10,6 +10,7 @@ import type { Along } from './along'
 import type { NumberScale } from './axes'
 import type { Model } from './model'
 import { paint } from './paint'
+import { type Grid, gridOf } from './grid'
 import type { Shape, Spot } from './shapes'
 import type { Layer } from './stack'
 
@@ -53,6 +54,11 @@ export interface BarsInput {
    */
   lying: boolean
   options: SettledOptions
+
+  /**
+   * Size of a pixel of the screen. Default: 1.
+   */
+  pixel?: number
 }
 
 /**
@@ -138,17 +144,23 @@ export function drawBars(input: BarsInput): { shapes: Shape[]; spots: Spot[] } {
 /**
  * The bars, each with its room.
  *
+ * Their sides that face another bar stand on the pixels of the screen: between two of them, a thin
+ * space would look wider here than there.
+ *
  * @param input Figures placed, and settings.
  * @param lanes Number of bars side by side at each place.
  */
 function barsOf(input: BarsInput, lanes: number): Bar[] {
-  const { layers, along, ends, stacked, options, touching = false } = input
+  const { layers, along, ends, stacked, options, touching = false, pixel } = input
+  const grid = gridOf(pixel)
   const { positions, slot, sides } = along
-  const hair = slot < TOUCHING ? 0 : 1
+  const hair = slot < TOUCHING ? 0 : grid.line(1)
   const room = slot < TOUCHING ? slot : touching ? slot - hair : slot * FILLED
-  const gap = room / lanes >= 6 ? 2 : room / lanes >= 3 ? 1 : 0
+  const gap = room / lanes >= 6 ? grid.line(2) : room / lanes >= 3 ? grid.line(1) : 0
   const most = touching ? Infinity : options.bar.maxWidth
-  const width = Math.min(most, (room - (lanes - 1) * gap) / lanes)
+  const free = Math.min(most, (room - (lanes - 1) * gap) / lanes)
+  const width = free < LEAST ? free : grid.down(free)
+  const snap = free < LEAST ? (value: number) => value : grid.near
   const total = lanes * width + (lanes - 1) * gap
   const outer = stacked ? outermost(layers, positions.length) : null
   const bars: Bar[] = []
@@ -158,21 +170,29 @@ function barsOf(input: BarsInput, lanes: number): Bar[] {
       // The whole group keeps to the time covered, its bars beside one another.
       const share = Math.min(1, Math.max(partOf(place, input), leastOf(width) / width))
       const skip = place === 0 && ends.first < 1 ? total * (1 - share) : 0
-      const from = position - total / 2 + skip + lane * (width + gap) * share
-      const [start, end] = sides?.[place] ?? []
+      const from = snap(position - total / 2 + skip) + lane * (width + gap) * share
+      const [start, end] =
+        sides?.[place] ??
+        (touching ? [position - slot / 2 + skip, position - slot / 2 + skip + slot * share] : [])
       const bar =
         start === undefined || end === undefined
           ? barAt(input, series, place, from, from + width * share)
           : end - start <= hair
             ? null
-            : barAt(input, series, place, start + hair / 2, end - hair / 2)
+            : barAt(input, series, place, snap(start), snap(end) - hair)
       if (bar === null) return
       const inner = outer !== null && !outer(series, place)
-      bars.push(inner ? partBar(bar, width) : bar)
+      bars.push(stacked ? stackBar(bar, inner && width >= LEAST, grid, input) : bar)
     })
   })
   return bars
 }
+
+/**
+ * Least width of a bar that stands on whole pixels, parted from the next one of its stack: thinner,
+ * the pixels would weigh more than the figures.
+ */
+const LEAST = 3
 
 /**
  * Least width of a bar of a slice covered in part: a day out of a quarter must still be seen.
@@ -180,7 +200,7 @@ function barsOf(input: BarsInput, lanes: number): Bar[] {
  * @param width Width of the other bars.
  */
 function leastOf(width: number): number {
-  return Math.min(width, 3)
+  return Math.min(width, LEAST)
 }
 
 /**
@@ -247,16 +267,23 @@ function outermost(
 }
 
 /**
- * Parts a bar from the next one of its stack: a line of the background, never wider than a third of
- * the bar, which would hide a small figure.
+ * Puts a bar of a stack on the pixels of the screen, and parts it from the next one by a line of
+ * the background, the same everywhere. A bar too short for that line has none, or it would hide a
+ * small figure.
  *
  * @param bar Bar.
- * @param width Its width.
+ * @param parted Whether another bar follows it.
+ * @param grid Pixels of the screen.
+ * @param input Bounds of the figures, which are kept.
  */
-function partBar(bar: Bar, width: number): Bar {
-  const size = bar.end - bar.base
-  const gap = width < 3 ? 0 : Math.min(2, Math.abs(size) / 3)
-  return { ...bar, end: bar.end - Math.sign(size) * gap, free: false }
+function stackBar(bar: Bar, parted: boolean, grid: Grid, { limits }: BarsInput): Bar {
+  const snap = (value: number) => (limits.includes(value) ? value : grid.near(value))
+  const [base, end] = [snap(bar.base), snap(bar.end)]
+  const line = grid.line(1)
+  // Less than half a pixel: the bar keeps its own height, which is hardly seen.
+  if (base === end) return { ...bar, free: bar.free && !parted }
+  if (!parted || Math.abs(end - base) < 2 * line - 1e-6) return { ...bar, base, end }
+  return { ...bar, base, end: end - Math.sign(end - base) * line, free: false }
 }
 
 /**

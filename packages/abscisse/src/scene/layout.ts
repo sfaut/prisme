@@ -211,6 +211,7 @@ function layoutUpright(model: Model, setting: Setting): Omit<Scene, 'series'> {
         limits: [top, bottom],
         lying: false,
         touching: spec.kind === 'histogram',
+        pixel: setting.pixel,
       })
     : drawLines({ ...common, positions: along.positions, frame, theme })
   const room = createRoom()

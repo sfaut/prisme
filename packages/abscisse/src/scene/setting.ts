@@ -28,6 +28,11 @@ export interface Setting {
   format: ValueFormat
 
   /**
+   * Size of a pixel of the screen, in units of the drawing: 0.8 on a screen at 125%. Default: 1.
+   */
+  pixel?: number
+
+  /**
    * Text of a message, for the notes written under the drawing: they follow it into an export.
    */
   describe: (message: ChartMessage) => string

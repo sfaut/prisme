@@ -288,6 +288,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       size,
       theme: colors,
       measure: measureIn(font),
+      pixel: 1 / (stage.root.ownerDocument.defaultView?.devicePixelRatio || 1),
       format: given.format ?? asIs,
       describe,
       ink: (color, opacity) => inkOn(resolveColor(color, stage.root), opacity, surface),
