@@ -34,8 +34,51 @@ preferences:
       label: 'Remote databases'
       description: 'How Prisme reads the databases on a web server (http, https).'
   group:
-    results: 'Results'
-    dates: 'Dates and times'
+    interface:
+      label: 'Interface'
+      description: 'Applies as soon as it is saved.'
+    results:
+      label: 'Results'
+      description: 'What protects from a result too long.'
+    dates:
+      label: 'Dates and times'
+      description: 'For the databases that keep a time zone per session.'
+    sessions:
+      label: 'Sessions'
+      description: 'The safest protection: the database itself refuses.'
+    names:
+      label: 'Full names'
+      description: 'Avoids aiming at the current database unnoticed.'
+    writes:
+      label: 'Writes'
+      description: 'What the queries are allowed to change.'
+    format:
+      label: 'Formatting'
+      description: 'In the editor and for Beautify.'
+    saving:
+      label: 'Saving'
+      description: 'The text is saved by itself while typing.'
+    drafts:
+      label: 'Drafts'
+      description: 'Those closed without being saved.'
+    cells:
+      label: 'Cells'
+      description: 'A new notebook starts from these sizes.'
+    links:
+      label: 'List of the cells'
+      description: 'The links that show which cell reads which other.'
+    computation:
+      label: 'Computation'
+      description: 'In the browser, on the rows received.'
+    retention:
+      label: 'Retention'
+      description: 'After this time, the lines are deleted.'
+    download:
+      label: 'Download'
+      description: 'When to give up on a database too slow or too large.'
+    copies:
+      label: 'Copies'
+      description: 'Prisme keeps a copy of each remote database.'
   time_zone:
     placeholder: 'system'
   zoned:

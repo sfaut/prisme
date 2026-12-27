@@ -20,6 +20,7 @@ import { useUpdateStore } from '@/stores/update'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
+import UiSettingGroup from '@/components/ui/UiSettingGroup.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
@@ -87,65 +88,73 @@ async function checkNow(): Promise<void> {
     tone="info"
     :message="{ text: t('update.preferences.disabled'), answer: null }"
   />
-  <ui-setting-list>
-    <ui-setting-row
-      :label="t('update.preferences.check.label')"
-      :description="t('update.preferences.check.description')"
-      for="preferences-update-check"
-    >
-      <ui-switch id="preferences-update-check" v-model="settings.check" :disabled="disabled" />
-    </ui-setting-row>
-    <ui-setting-row
-      :label="t('update.preferences.mode.label')"
-      :description="t('update.preferences.mode.description')"
-      for="preferences-update-mode"
-    >
-      <ui-select
-        id="preferences-update-mode"
-        v-model="settings.mode"
-        :items="modeItems"
+  <ui-setting-group
+    :title="t('update.preferences.group.search.label')"
+    :description="t('update.preferences.group.search.description')"
+    ><ui-setting-list>
+      <ui-setting-row
+        :label="t('update.preferences.check.label')"
+        :description="t('update.preferences.check.description')"
+        for="preferences-update-check"
+      >
+        <ui-switch id="preferences-update-check" v-model="settings.check" :disabled="disabled" />
+      </ui-setting-row>
+      <ui-setting-row
         :label="t('update.preferences.mode.label')"
-        class="w-64"
-      />
-    </ui-setting-row>
-    <ui-setting-row
-      v-if="settings.ignored_version !== ''"
-      :label="t('update.preferences.ignored.label')"
-      :description="
-        t('update.preferences.ignored.description', { version: settings.ignored_version })
-      "
-    >
-      <ui-button
-        :label="t('update.preferences.ignored.reset')"
-        @click="settings.ignored_version = ''"
-      />
-    </ui-setting-row>
-    <ui-setting-row
-      :label="t('update.preferences.last_check.label')"
-      :description="
-        update.info?.error
-          ? t('update.preferences.last_check.failed', { elapsed: lastCheck })
-          : lastCheck
-      "
-    >
-      <ui-button
-        :label="t('update.preferences.last_check.now')"
-        :disabled="disabled"
-        :loading="checking"
-        @click="checkNow()"
-      />
-    </ui-setting-row>
-    <ui-setting-row
-      v-if="canRevert"
-      :label="t('update.preferences.revert.label')"
-      :description="t('update.preferences.revert.description')"
-    >
-      <ui-button
-        :label="t('update.preferences.revert.action')"
-        tone="error"
-        @click="update.revert()"
-      />
-    </ui-setting-row>
-  </ui-setting-list>
+        :description="t('update.preferences.mode.description')"
+        for="preferences-update-mode"
+      >
+        <ui-select
+          id="preferences-update-mode"
+          v-model="settings.mode"
+          :items="modeItems"
+          :label="t('update.preferences.mode.label')"
+          class="w-72"
+        />
+      </ui-setting-row>
+      <ui-setting-row
+        v-if="settings.ignored_version !== ''"
+        :label="t('update.preferences.ignored.label')"
+        :description="
+          t('update.preferences.ignored.description', { version: settings.ignored_version })
+        "
+      >
+        <ui-button
+          :label="t('update.preferences.ignored.reset')"
+          @click="settings.ignored_version = ''"
+        />
+      </ui-setting-row>
+      <ui-setting-row
+        :label="t('update.preferences.last_check.label')"
+        :description="
+          update.info?.error
+            ? t('update.preferences.last_check.failed', { elapsed: lastCheck })
+            : lastCheck
+        "
+      >
+        <ui-button
+          :label="t('update.preferences.last_check.now')"
+          :disabled="disabled"
+          :loading="checking"
+          @click="checkNow()"
+        />
+      </ui-setting-row> </ui-setting-list
+  ></ui-setting-group>
+  <ui-setting-group
+    v-if="canRevert"
+    :title="t('update.preferences.group.revert.label')"
+    :description="t('update.preferences.group.revert.description')"
+    ><ui-setting-list
+      ><ui-setting-row
+        :label="t('update.preferences.revert.label')"
+        :description="t('update.preferences.revert.description')"
+      >
+        <ui-button
+          :label="t('update.preferences.revert.action')"
+          tone="error"
+          @click="update.revert()"
+        />
+      </ui-setting-row> </ui-setting-list
+  ></ui-setting-group>
   <ui-message v-if="update.error" tone="error" :message="update.error" />
 </template>

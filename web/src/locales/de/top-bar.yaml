@@ -34,8 +34,51 @@ preferences:
       label: 'Entfernte Datenbanken'
       description: 'Wie Prisme Datenbanken auf einem Webserver liest (http, https).'
   group:
-    results: 'Ergebnisse'
-    dates: 'Datum und Uhrzeit'
+    interface:
+      label: 'Oberfläche'
+      description: 'Gilt sofort nach dem Speichern.'
+    results:
+      label: 'Ergebnisse'
+      description: 'Schutz vor einem zu langen Ergebnis.'
+    dates:
+      label: 'Datum und Uhrzeit'
+      description: 'Für Datenbanken mit einer Zeitzone je Sitzung.'
+    sessions:
+      label: 'Sitzungen'
+      description: 'Der sicherste Schutz: Die Datenbank selbst lehnt ab.'
+    names:
+      label: 'Vollständige Namen'
+      description: 'Verhindert, unbemerkt die aktuelle Datenbank zu treffen.'
+    writes:
+      label: 'Schreiboperationen'
+      description: 'Was Abfragen ändern dürfen.'
+    format:
+      label: 'Formatierung'
+      description: 'Im Editor und für Verschönern.'
+    saving:
+      label: 'Speicherung'
+      description: 'Der Text wird beim Tippen von selbst gespeichert.'
+    drafts:
+      label: 'Entwürfe'
+      description: 'Solche, die ohne Speichern geschlossen werden.'
+    cells:
+      label: 'Zellen'
+      description: 'Ein neues Notizbuch beginnt mit diesen Größen.'
+    links:
+      label: 'Liste der Zellen'
+      description: 'Die Verknüpfungen, die zeigen, welche Zelle welche andere liest.'
+    computation:
+      label: 'Berechnung'
+      description: 'Im Browser, auf den empfangenen Zeilen.'
+    retention:
+      label: 'Aufbewahrung'
+      description: 'Nach dieser Frist werden die Zeilen gelöscht.'
+    download:
+      label: 'Download'
+      description: 'Wann eine zu langsame oder zu große Datenbank aufgegeben wird.'
+    copies:
+      label: 'Kopien'
+      description: 'Prisme behält eine Kopie jeder entfernten Datenbank.'
   time_zone:
     placeholder: 'System'
   zoned:

@@ -42,6 +42,13 @@ section:
     label: 'Versiones'
     description: 'La versión instalada y el historial de versiones.'
 preferences:
+  group:
+    search:
+      label: 'Búsqueda'
+      description: 'Prisme consulta GitHub.'
+    revert:
+      label: 'Vuelta atrás'
+      description: 'La copia hecha antes de la última actualización.'
   disabled: 'La búsqueda de actualizaciones está desactivada en esta ejecución (--no-update-check).'
   check:
     label: 'Buscar actualizaciones'
@@ -67,7 +74,12 @@ preferences:
     description: 'Prisme vuelve a la versión que ejecutaba antes de la última actualización, con la copia de su base de datos.'
     action: 'Volver atrás'
 versions:
-  installed: 'Versión instalada'
+  installed:
+    label: 'Versión instalada'
+    description: 'Para adjuntar al informar de un problema.'
+  history:
+    label: 'Historial'
+    description: 'De la más reciente a la más antigua.'
   copy: 'Copiar'
   copied: 'Versión copiada'
   copy_refused: 'El navegador ha rechazado la copia'

@@ -22,6 +22,9 @@ import { notify } from '@/components/ui/toasts'
 import ReleaseNotes from './ReleaseNotes.vue'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
+import UiSettingGroup from '@/components/ui/UiSettingGroup.vue'
+import UiSettingList from '@/components/ui/UiSettingList.vue'
+import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 
 /**
  * Number of versions shown before the fold.
@@ -97,55 +100,64 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="flex items-center justify-between gap-3">
-    <div class="flex flex-col gap-1">
-      <span class="font-medium text-fg-strong">{{ $t('update.versions.installed') }}</span>
-      <span class="text-sm text-fg-secondary">{{ identity }}</span>
-    </div>
-    <ui-button :icon="Copy" :label="$t('update.versions.copy')" @click="copyIdentity" />
-  </div>
+  <ui-setting-group
+    :title="$t('update.versions.installed.label')"
+    :description="$t('update.versions.installed.description')"
+    ><ui-setting-list
+      ><ui-setting-row :label="identity">
+        <ui-button
+          :icon="Copy"
+          :label="$t('update.versions.copy')"
+          @click="copyIdentity"
+        /> </ui-setting-row></ui-setting-list
+  ></ui-setting-group>
 
   <ui-message v-if="error" tone="error" :message="error" />
 
-  <ol class="flex flex-col">
-    <li
-      v-for="(entry, index) in shown"
-      :key="entry.version"
-      class="grid grid-cols-[auto_1fr] gap-x-4"
-    >
-      <div class="flex flex-col items-center" aria-hidden="true">
-        <!-- One line of the title high (`text-lg`), which centers the node on the version. -->
-        <span class="flex h-lh items-center text-lg">
-          <span class="size-3 rounded-full border-2" :class="nodeClass(entry.status)" />
-        </span>
-        <span v-if="index < shown.length - 1 || hidden > 0" class="flex-1 border-s border-line" />
-      </div>
-      <div class="flex min-w-0 flex-col gap-3 pb-6">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h4 class="text-lg font-semibold text-fg-strong">{{ `v${entry.version}` }}</h4>
-          <span class="text-sm text-fg-faint">{{ formatDate(entry.date) }}</span>
-          <span
-            v-if="entry.status === 'newer'"
-            class="rounded-full bg-primary/15 px-2 text-xs leading-5 font-medium text-primary"
-          >
-            {{ $t('update.versions.available') }}
+  <ui-setting-group
+    :title="$t('update.versions.history.label')"
+    :description="$t('update.versions.history.description')"
+  >
+    <ol class="flex flex-col">
+      <li
+        v-for="(entry, index) in shown"
+        :key="entry.version"
+        class="grid grid-cols-[auto_1fr] gap-x-4"
+      >
+        <div class="flex flex-col items-center" aria-hidden="true">
+          <!-- One line of the title high (`text-lg`), which centers the node on the version. -->
+          <span class="flex h-lh items-center text-lg">
+            <span class="size-3 rounded-full border-2" :class="nodeClass(entry.status)" />
           </span>
-          <span
-            v-else-if="entry.status === 'installed'"
-            class="rounded-full bg-surface-strong px-2 text-xs leading-5 font-medium text-fg-secondary"
-          >
-            {{ $t('update.versions.current') }}
-          </span>
+          <span v-if="index < shown.length - 1 || hidden > 0" class="flex-1 border-s border-line" />
         </div>
-        <release-notes v-if="entry.notes_html" :html="entry.notes_html" class="max-w-prose" />
-      </div>
-    </li>
-  </ol>
+        <div class="flex min-w-0 flex-col gap-3 pb-6">
+          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h4 class="text-lg font-semibold text-fg-strong">{{ `v${entry.version}` }}</h4>
+            <span class="text-sm text-fg-faint">{{ formatDate(entry.date) }}</span>
+            <span
+              v-if="entry.status === 'newer'"
+              class="rounded-full bg-primary/15 px-2 text-xs leading-5 font-medium text-primary"
+            >
+              {{ $t('update.versions.available') }}
+            </span>
+            <span
+              v-else-if="entry.status === 'installed'"
+              class="rounded-full bg-surface-strong px-2 text-xs leading-5 font-medium text-fg-secondary"
+            >
+              {{ $t('update.versions.current') }}
+            </span>
+          </div>
+          <release-notes v-if="entry.notes_html" :html="entry.notes_html" class="max-w-prose" />
+        </div>
+      </li>
+    </ol>
 
-  <div v-if="hidden > 0 && !unfolded" class="flex">
-    <ui-button
-      :label="$t('update.versions.previous', { count: hidden }, hidden)"
-      @click="unfolded = true"
-    />
-  </div>
+    <div v-if="hidden > 0 && !unfolded" class="flex">
+      <ui-button
+        :label="$t('update.versions.previous', { count: hidden }, hidden)"
+        @click="unfolded = true"
+      />
+    </div>
+  </ui-setting-group>
 </template>

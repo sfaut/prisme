@@ -34,8 +34,51 @@ preferences:
       label: 'Bases de datos remotas'
       description: 'Cómo lee Prisme las bases de datos en un servidor web (http, https).'
   group:
-    results: 'Resultados'
-    dates: 'Fechas y horas'
+    interface:
+      label: 'Interfaz'
+      description: 'Se aplica al guardar.'
+    results:
+      label: 'Resultados'
+      description: 'Lo que protege de un resultado demasiado largo.'
+    dates:
+      label: 'Fechas y horas'
+      description: 'Para las bases de datos que guardan una zona horaria por sesión.'
+    sessions:
+      label: 'Sesiones'
+      description: 'La protección más segura: la propia base de datos rechaza.'
+    names:
+      label: 'Nombres completos'
+      description: 'Evita apuntar a la base de datos actual sin darse cuenta.'
+    writes:
+      label: 'Escrituras'
+      description: 'Lo que las consultas pueden modificar.'
+    format:
+      label: 'Formato'
+      description: 'En el editor y para Embellecer.'
+    saving:
+      label: 'Guardado'
+      description: 'El texto se guarda solo al escribir.'
+    drafts:
+      label: 'Borradores'
+      description: 'Los que se cierran sin guardarlos.'
+    cells:
+      label: 'Celdas'
+      description: 'Un cuaderno nuevo parte de estos tamaños.'
+    links:
+      label: 'Lista de las celdas'
+      description: 'Los enlaces que muestran qué celda lee a qué otra.'
+    computation:
+      label: 'Cálculo'
+      description: 'En el navegador, con las filas recibidas.'
+    retention:
+      label: 'Conservación'
+      description: 'Pasado este plazo, las líneas se eliminan.'
+    download:
+      label: 'Descarga'
+      description: 'Cuándo abandonar una base de datos demasiado lenta o grande.'
+    copies:
+      label: 'Copias'
+      description: 'Prisme conserva una copia de cada base de datos remota.'
   time_zone:
     placeholder: 'sistema'
   zoned:

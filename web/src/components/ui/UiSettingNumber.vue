@@ -44,6 +44,6 @@ const model = defineModel<number>({ required: true })
 <template>
   <ui-setting-row :label :description :for="id">
     <ui-input :id v-model="model" type="number" :min :max :step required class="w-27" />
-    <span class="w-18 text-fg-secondary">{{ unit }}</span>
+    <span class="w-22 text-fg-secondary">{{ unit }}</span>
   </ui-setting-row>
 </template>
