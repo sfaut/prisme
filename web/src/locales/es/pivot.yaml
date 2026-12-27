@@ -120,6 +120,7 @@ separator:
   usual: 'Separadores habituales'
   help: "\\n salto de línea, \\r retorno de carro, \\t tabulación"
 menu:
+  element: 'Elemento'
   filter: 'Filtro'
   aggregate: 'Agregado'
   level: 'Nivel'

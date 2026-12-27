@@ -120,6 +120,7 @@ separator:
   usual: 'Séparateurs courants'
   help: "\\n retour à la ligne, \\r retour chariot, \\t tabulation"
 menu:
+  element: 'Élément'
   filter: 'Filtre'
   aggregate: 'Agrégat'
   level: 'Niveau'

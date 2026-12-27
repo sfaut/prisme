@@ -517,7 +517,7 @@ function elementGroups(zone: PivotZone, index: number): MenuGroup[] {
       }),
     )
   }
-  groups.push({ label: 'Élément', items: elementItems(zone, index) })
+  groups.push({ label: t('pivot.menu.element'), items: elementItems(zone, index) })
   return groups
 }
 

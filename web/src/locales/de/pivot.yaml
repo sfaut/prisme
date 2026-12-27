@@ -120,6 +120,7 @@ separator:
   usual: 'Übliche Trennzeichen'
   help: "\\n Zeilenvorschub, \\r Wagenrücklauf, \\t Tabulator"
 menu:
+  element: 'Element'
   filter: 'Filter'
   aggregate: 'Aggregat'
   level: 'Ebene'

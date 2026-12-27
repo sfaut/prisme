@@ -120,6 +120,7 @@ separator:
   usual: 'Usual separators'
   help: "\\n line feed, \\r carriage return, \\t tab"
 menu:
+  element: 'Element'
   filter: 'Filter'
   aggregate: 'Aggregate'
   level: 'Level'

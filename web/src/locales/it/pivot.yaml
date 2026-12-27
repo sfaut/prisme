@@ -120,6 +120,7 @@ separator:
   usual: 'Separatori comuni'
   help: "\\n a capo, \\r ritorno a capo, \\t tabulazione"
 menu:
+  element: 'Elemento'
   filter: 'Filtro'
   aggregate: 'Aggregato'
   level: 'Livello'
