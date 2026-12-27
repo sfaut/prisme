@@ -116,6 +116,23 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         provider: dataProvider(rows),
       }
     }
+    case 'funnel': {
+      const steps = [
+        t('chart.sample.visits'),
+        t('chart.sample.baskets'),
+        t('chart.sample.orders'),
+        t('chart.sample.payments'),
+      ]
+      const rows = steps.map((step, rank) => ({ step, people: [18_400, 7300, 4100, 3650][rank]! }))
+      return {
+        spec: {
+          kind,
+          x: { field: 'step', label: t('chart.data.steps') },
+          y: [{ field: 'people', label: t('chart.sample.visitors') }],
+        },
+        provider: dataProvider(rows),
+      }
+    }
     case 'radar': {
       const axes = COUNTRIES.slice(12, 18).map((code) => names.of(code)!)
       const rows = countries.flatMap((name, rank) =>

@@ -6,6 +6,7 @@
 import type { DrawnSeries } from '../contracts/chart'
 import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
+import type { Step } from './funnel/layout'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
 import type { Radar } from './radar/layout'
@@ -98,6 +99,11 @@ export interface Scene {
    * Where a radar stands.
    */
   radar?: Radar
+
+  /**
+   * Steps of a funnel.
+   */
+  funnel?: readonly Step[]
 }
 
 /**

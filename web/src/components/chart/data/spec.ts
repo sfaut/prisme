@@ -57,6 +57,8 @@ export function chartSpec(
         ...('order' in ordered ? { sort: 'given' } : {}),
       }
     }
+    case 'funnel':
+      return { kind, x: group(x), y, ...(text('sort') === 'value' ? { sort: 'value' } : {}) }
     case 'flows':
       return series === NONE ? null : { kind, x: plain(x), y, series: plain(series) }
     case 'ranks':

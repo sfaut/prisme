@@ -5,6 +5,7 @@
 
 import type { ChartSpec } from 'abscisse'
 import {
+  ChartBarDecreasing,
   ChartColumn,
   ChartColumnBig,
   ChartLine,
@@ -37,4 +38,5 @@ export const KINDS: readonly { value: ChartKind; icon: Component; label: () => s
   { value: 'flows', icon: Spline, label: () => t('chart.kind.flows') },
   { value: 'ranks', icon: Trophy, label: () => t('chart.kind.ranks') },
   { value: 'radar', icon: Pentagon, label: () => t('chart.kind.radar') },
+  { value: 'funnel', icon: ChartBarDecreasing, label: () => t('chart.kind.funnel') },
 ]

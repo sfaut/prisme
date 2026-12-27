@@ -165,7 +165,7 @@ const DATA: SettingGroup = {
     {
       name: 'sort',
       label: () => t('chart.setting.sort'),
-      kinds: ['bars', ...ROUND],
+      kinds: ['bars', 'funnel', ...ROUND],
       own: true,
       option: null,
       control: {
@@ -340,7 +340,7 @@ const BARS: SettingGroup = {
       name: 'bar.radius',
       label: () => t('chart.setting.bar_radius'),
       help: () => t('chart.help.bar_radius'),
-      kinds: ['bars', 'histogram'],
+      kinds: ['bars', 'histogram', 'funnel'],
       control: { type: 'number', fallback: 1, min: 0, max: 8, unit: pixels },
     },
     {
@@ -587,6 +587,38 @@ const RANKS: SettingGroup = {
       help: () => t('chart.help.ranks_gap'),
       kinds: ['ranks'],
       control: { type: 'switch', fallback: false },
+    },
+  ],
+}
+
+/**
+ * Settings of the funnel.
+ */
+const FUNNEL: SettingGroup = {
+  id: 'funnel',
+  label: () => t('chart.group.funnel'),
+  settings: [
+    {
+      name: 'funnel.shares',
+      label: () => t('chart.setting.funnel_shares'),
+      help: () => t('chart.help.funnel_shares'),
+      kinds: ['funnel'],
+      control: {
+        type: 'choice',
+        fallback: 'both',
+        choices: [
+          ['both', () => t('chart.choice.both_shares')],
+          ['first', () => t('chart.choice.of_first')],
+          ['previous', () => t('chart.choice.of_previous')],
+          ['none', () => t('chart.choice.none_f')],
+        ],
+      },
+    },
+    {
+      name: 'funnel.joined',
+      label: () => t('chart.setting.funnel_joined'),
+      kinds: ['funnel'],
+      control: { type: 'switch', fallback: true },
     },
   ],
 }
@@ -1110,7 +1142,7 @@ export const CATEGORIES: readonly SettingCategory[] = [
     id: 'shape',
     icon: Shapes,
     label: () => t('chart.category.shape'),
-    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS],
+    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL],
   },
   { id: 'numbers', icon: Hash, label: () => t('chart.category.numbers'), groups: [NUMBERS] },
   { id: 'axes', icon: Move3d, label: () => t('chart.category.axes'), groups: [AXES] },

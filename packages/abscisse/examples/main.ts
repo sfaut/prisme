@@ -10,6 +10,7 @@ import { BARS } from './bars'
 import type { Example } from './example'
 import { describe, format } from './french'
 import { FLOWS } from './flows'
+import { FUNNEL } from './funnel'
 import { HISTOGRAM } from './histogram'
 import { LINES } from './lines'
 import { METABASE } from './palette'
@@ -66,6 +67,7 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
 }
 
 for (const [id, examples] of Object.entries({
+  funnel: FUNNEL,
   radar: RADAR,
   ranks: RANKS,
   flows: FLOWS,

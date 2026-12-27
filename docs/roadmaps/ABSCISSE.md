@@ -205,6 +205,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Charts in the SQL cells of a notebook, chart cell (step 14) |
 | 2026-12-27 | Measures, README of Abscisse, contracts compared with the code (step 15) |
 | 2026-12-27 | Radar |
+| 2026-12-27 | Funnel |
 
 What changed on the way:
 
@@ -247,8 +248,9 @@ What changed on the way:
 - A chart cell has no run: it shows the state of the cell it draws, and its button runs that cell. **Tout exécuter** runs the SQL cells, and the charts follow.
 - A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
 - The radar, asked on the way, joined the six kinds after step 15. It reads its figures on the axis of the lines and of the bars, with their settings.
+- The funnel, asked on the way too, writes the share of the first step and that of the step before: they answer two questions.
 - A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 
 What was delivered: the library, `packages/abscisse/`, with its core, its wrappers for Vue and for plain HTML, its palettes, its examples and its README; `pivotProvider`, which computes the figures by the Pivoteur; the section **Graphiques** of the preferences; charts in the result tabs of the editor and in the SQL cells of a notebook, and the chart cell.
 
-**Left**: the trials of the maintainer (steps 12 to 14). The kinds to come, among them the radar and the funnel, are in section 6 of `docs/ideas/CHART-LIBRARY.md`, the publication in its section 9.
+**Left**: the trials of the maintainer (steps 12 to 14). The kinds to come are in section 6 of `docs/ideas/CHART-LIBRARY.md`, the publication in its section 9.

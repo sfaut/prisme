@@ -23,7 +23,7 @@ import {
 /**
  * Kinds of charts.
  */
-const KINDS = ['lines', 'bars', 'pie', 'histogram', 'ranks', 'flows', 'radar'] as const
+const KINDS = ['lines', 'bars', 'pie', 'histogram', 'ranks', 'flows', 'radar', 'funnel'] as const
 
 /**
  * Reads a key that may be left out.
@@ -214,6 +214,9 @@ export function settleSpec(spec: unknown): ChartSpec {
     throw new ChartError('flows-one-figure', { count: y.length })
   if (kind === 'ranks' && y.length > 1)
     throw new ChartError('ranks-one-figure', { count: y.length })
+  if (kind === 'funnel' && y.length > 1)
+    throw new ChartError('funnel-one-figure', { count: y.length })
+  if (kind === 'funnel' && settled.series !== undefined) throw new ChartError('funnel-series')
   if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
   const others = [settled.series, ...(settled.levels ?? [])]
   const along = kind === 'lines' || kind === 'bars' || kind === 'histogram'

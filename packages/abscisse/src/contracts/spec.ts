@@ -3,7 +3,7 @@
  */
 
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar'
+  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
 
   /**
    * Left out by a ranking without a period alone, drawn as a podium.

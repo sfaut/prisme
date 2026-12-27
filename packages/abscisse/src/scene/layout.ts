@@ -13,6 +13,7 @@ import { drawBars } from './bars'
 import { placeClasses } from './classes'
 import type { Figures } from './figures'
 import { layoutFlows } from './flows/layout'
+import { layoutFunnel } from './funnel/layout'
 import { prepareHeadings } from './headings'
 import { drawLines } from './lines'
 import { hasBars, writeX } from './kinds'
@@ -56,9 +57,9 @@ export function layout(model: Figures, setting: Setting): Scene {
     size: { width: size.width - right, height: size.height - bottom },
     above: headings.height + top,
   }
-  const settled = spec.kind === 'radar' ? { model, setting: inner } : settleKind(model, inner)
-  const place = spec.kind === 'radar' ? layoutRadar : layoutUpright
-  const scene = place(settled.model, settled.setting)
+  const own = { radar: layoutRadar, funnel: layoutFunnel }[spec.kind as string]
+  const settled = own === undefined ? settleKind(model, inner) : { model, setting: inner }
+  const scene = (own ?? layoutUpright)(settled.model, settled.setting)
   const label = summaryOf(settled.model, setting)
   return {
     ...scene,
