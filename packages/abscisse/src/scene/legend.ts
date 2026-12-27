@@ -53,14 +53,15 @@ interface Item {
  * @param setting Settings, size and texts.
  */
 export function prepareLegend(model: Model, setting: Setting): { inset: Inset; shapes: Shape[] } {
-  const { options, size } = setting
+  const { options, size, above = 0 } = setting
   const { place, single } = options.legend
   const none = { inset: { top: 0, right: 0, bottom: 0 }, shapes: [] }
-  if (place === 'none' || (model.series.length < 2 && !single) || size.height < LEAST) return none
+  if (place === 'none' || (model.series.length < 2 && !single) || size.height - above < LEAST)
+    return none
   if (place === 'right') return besideFigures(model, setting)
   const { items, rows } = inRows(model, setting)
   const height = rows * ROW + 4
-  const top = place === 'top' ? 0 : size.height - rows * ROW
+  const top = place === 'top' ? above : size.height - rows * ROW
   return {
     inset: { ...none.inset, [place]: height },
     shapes: items.flatMap((item) => drawItem({ ...item, y: item.y + top }, setting)),
@@ -74,8 +75,8 @@ export function prepareLegend(model: Model, setting: Setting): { inset: Inset; s
  * @param setting Settings, size and texts.
  */
 function inRows(model: Model, setting: Setting): { items: Item[]; rows: number } {
-  const { size, measure } = setting
-  const most = Math.max(1, Math.floor((size.height * HIGHEST) / ROW))
+  const { size, measure, above = 0 } = setting
+  const most = Math.max(1, Math.floor(((size.height - above) * HIGHEST) / ROW))
   const count = model.series.length
   const items: Item[] = []
   let [x, row] = [0, 0]
@@ -105,16 +106,17 @@ function inRows(model: Model, setting: Setting): { items: Item[]; rows: number }
  * @param setting Settings, size and texts.
  */
 function besideFigures(model: Model, setting: Setting): { inset: Inset; shapes: Shape[] } {
-  const { size, measure } = setting
+  const { size, measure, above = 0 } = setting
+  const height = size.height - above
   const count = model.series.length
-  const most = Math.max(1, Math.floor(size.height / ROW))
+  const most = Math.max(1, Math.floor(height / ROW))
   const kept = count > most ? most - 1 : count
   const room = size.width * WIDEST - SQUARE - NEAR
   const texts = model.series.slice(0, kept).map(({ name }) => cut(name, room, measure))
   const width = SQUARE + NEAR + Math.ceil(Math.max(0, ...texts.map(measure)))
   const x = size.width - width
   const lines = kept + (kept < count ? 1 : 0)
-  const top = Math.max(0, (size.height - lines * ROW) / 2)
+  const top = above + Math.max(0, (height - lines * ROW) / 2)
   const items = texts.map((text, index): Item => {
     return { x, y: top + index * ROW, text, color: colorOf(model, index, setting) }
   })

@@ -84,7 +84,7 @@ The default is between brackets, and is set in Preferences > Graphiques.
 | Numbers | format (number), currency (euro), large numbers shortened (never), their decimals (1), decimals (those of the data), decimals of the shares (1) | — |
 | Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: yes, unless a bound is given; lines: no) | title, lowest, highest, linear or logarithmic |
 | Guides | vertical (line on lines, band on bars), horizontal (none), value on the axes (no) | fixed lines, each with its name, value and color |
-| Texts | legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes) | — |
+| Texts | sizes, side and weight of the title (16 px, left, bold) and of the subtitle (13 px, left, regular), legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes) | — |
 | Tooltip | trigger (position on X), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (85%) | — |
 
 ## 1. Documents
@@ -132,6 +132,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 - ✅ Tooltip, guides, fixed lines, legend, labels that never overlap (`docs/reference/PERFORMANCES.md`, section 32)
 - ✅ Keyboard, screen readers
+- ✅ Title and subtitle, each with its text, side, size, weight and color (added on 2026-12-27)
 
 ## 7. Pivoteur
 

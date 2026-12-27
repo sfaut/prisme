@@ -42,6 +42,27 @@ const TOWNS = Array.from({ length: 60 * 6 }, (_, index) => ({
  */
 export const AROUND: Example[] = [
   {
+    title: 'Title and subtitle',
+    text: 'Above the legend, at the left by default. Too long for a line, they go on the next one.',
+    data: SALES,
+    spec: BY_MONTH,
+    options: {
+      title: { text: 'Sales by country' },
+      subtitle: { text: 'Amounts by month, from January 2025' },
+    },
+  },
+  {
+    title: 'Title and subtitle, each with its settings',
+    text: 'Side, size, weight and color. They follow the chart into an export.',
+    data: SALES,
+    spec: { ...BY_QUARTER, stack: 'values' },
+    options: {
+      title: { text: 'Sales by country', align: 'center', size: 20, bold: false },
+      subtitle: { text: 'Amounts by quarter', align: 'center', size: 12, color: '#217bf4' },
+      legend: { place: 'bottom' },
+    },
+  },
+  {
     title: 'Tooltip: total and shares',
     text: 'Point the chart, or reach it with the Tab key: the arrows move from month to month, up and down from country to country, Escape leaves.',
     data: SALES,

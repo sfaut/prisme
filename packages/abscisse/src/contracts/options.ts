@@ -55,12 +55,46 @@ export interface ChartOptions {
   legible?: number
 
   // Around the marks
+  title?: HeadingOptions
+  subtitle?: HeadingOptions
   axes?: { x?: AxisOptions; y?: AxisOptions }
   guides?: { x?: GuideOptions; y?: GuideOptions }
   references?: Reference[]
   valueLabels?: ValueLabelOptions
   legend?: LegendOptions
   tooltip?: TooltipOptions
+}
+
+/**
+ * The title or the subtitle, above the chart and its legend.
+ */
+export interface HeadingOptions {
+  /**
+   * Nothing is written, and no room taken, without a text. Too long for a line, it goes on the
+   * next ones.
+   */
+  text?: string
+
+  /**
+   * Default: 'left'.
+   */
+  align?: 'left' | 'center' | 'right'
+
+  /**
+   * Height of the letters, in pixels. Default: 16 for the title, 13 for the subtitle.
+   */
+  size?: number
+
+  /**
+   * Default: true for the title, false for the subtitle.
+   */
+  bold?: boolean
+
+  /**
+   * Hexadecimal, or a variable of the page. Default: '', that of the text for the title, that of
+   * the axes for the subtitle.
+   */
+  color?: string
 }
 
 /**
