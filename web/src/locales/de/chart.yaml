@@ -10,8 +10,8 @@ kind:
   funnel: 'Trichter'
 kinds: 'Diagrammtyp'
 category:
-  general: 'Allgemein'
   data: 'Daten'
+  look: 'Darstellung'
   shape: 'Form'
   numbers: 'Zahlen'
   axes: 'Achsen'

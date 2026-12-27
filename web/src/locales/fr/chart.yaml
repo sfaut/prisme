@@ -10,8 +10,8 @@ kind:
   funnel: 'Entonnoir'
 kinds: 'Type de graphique'
 category:
-  general: 'Général'
   data: 'Données'
+  look: 'Apparence'
   shape: 'Forme'
   numbers: 'Nombres'
   axes: 'Axes'

@@ -8,7 +8,7 @@
  * numbers. The defaults are those of Abscisse, which a test checks.
  */
 
-import { Database, Hash, MessageSquare, Move3d, Settings2, Shapes, Target, Type } from '@lucide/vue'
+import { Database, Hash, MessageSquare, Move3d, Palette, Shapes, Target, Type } from '@lucide/vue'
 import type { Component } from 'vue'
 
 import type { ChartValue } from '@/api/generated/ChartValue'
@@ -1063,10 +1063,10 @@ const TOOLTIP: SettingGroup = {
 }
 
 /**
- * General settings: the palette, and what a new chart starts with.
+ * Look of the whole chart: the palette, and what a new chart starts with.
  */
-const GENERAL: SettingGroup = {
-  id: 'general',
+const LOOK: SettingGroup = {
+  id: 'look',
   settings: [
     {
       name: 'palette',
@@ -1131,13 +1131,8 @@ const GENERAL: SettingGroup = {
  * Every setting, by category.
  */
 export const CATEGORIES: readonly SettingCategory[] = [
-  {
-    id: 'general',
-    icon: Settings2,
-    label: () => t('chart.category.general'),
-    groups: [GENERAL],
-  },
   { id: 'data', icon: Database, label: () => t('chart.category.data'), groups: [DATA] },
+  { id: 'look', icon: Palette, label: () => t('chart.category.look'), groups: [LOOK] },
   {
     id: 'shape',
     icon: Shapes,

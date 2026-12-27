@@ -55,7 +55,7 @@ Colors:
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Apparence » first, and follow the selected chart. Their order is the kind, « Données », « Apparence », then the others. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
 22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
 
 Added after the first mock-ups:
@@ -64,7 +64,7 @@ Added after the first mock-ups:
 24. **Palettes of the user**, made from one color or from any palette: up to 12 colors, ordered by drag and drop or with the keyboard, each with its two shades computed, then changed by hand if wanted. Legibility is told, never enforced. Made in Preferences > Graphiques, beside the preview.
 25. **The axis of dates on two rows**: the month, quarter or day, then the year (the month and the year for days), with a separator between two years. No grouping by period loses the year.
 26. **Numbers**: large numbers shortened never, on the axes, on the axes and the labels, or everywhere, with their number of decimals (12,690 with one decimal: « 12,7 k »); as a number or as money, whose base currency is a preference, the euro at first (« 12,7 k€ »). A currency is a format: nothing is converted. Unless shortened everywhere, the tooltip keeps the exact value.
-27. **Order of the series** set by drag and drop or with the keyboard, in « Général »; a series keeps its color when it moves. **Fixed lines**: as many as wanted, each with its name, its value and its color. **Stacked areas**: opacity set by the user, lines and points drawn over every area.
+27. **Order of the series** set by drag and drop or with the keyboard, in « Apparence »; a series keeps its color when it moves. **Fixed lines**: as many as wanted, each with its name, its value and its color. **Stacked areas**: opacity set by the user, lines and points drawn over every area.
 
 ## Settings
 
@@ -72,7 +72,7 @@ The default is between brackets, and is set in Preferences > Graphiques.
 
 | Category | Settings with a default | In each chart alone |
 |---|---|---|
-| General | palette (« Vive »), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
+| Look | palette (« Vive »), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
 | Data | — | kind, X, Y, series, levels, names shown, grouping and extent of the dates, aggregate (or none), order, periods without a row and their value |
 | Lines | curve (straight), width (2 px), points (none), area (when stacked), opacity of the areas (25%), points without a value (line cut) | stack |
 | Bars | corners (1 px), largest width (40 px) | direction, stack |

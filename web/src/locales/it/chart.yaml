@@ -10,8 +10,8 @@ kind:
   funnel: 'Imbuto'
 kinds: 'Tipo di grafico'
 category:
-  general: 'Generale'
   data: 'Dati'
+  look: 'Aspetto'
   shape: 'Forma'
   numbers: 'Numeri'
   axes: 'Assi'

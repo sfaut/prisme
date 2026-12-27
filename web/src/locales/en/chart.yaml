@@ -10,8 +10,8 @@ kind:
   funnel: 'Funnel'
 kinds: 'Kind of chart'
 category:
-  general: 'General'
   data: 'Data'
+  look: 'Appearance'
   shape: 'Shape'
   numbers: 'Numbers'
   axes: 'Axes'
