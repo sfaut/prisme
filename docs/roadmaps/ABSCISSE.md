@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
+> | ✅ Finished | 2026-12-26 | 2026-12-26 | 2026-12-27 | 2026-12-27 | not yet |
 >
-> **Left**: the trials of the maintainer (steps 12 to 14).
+> **Left**: nothing.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -164,18 +164,18 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Known palettes, palettes of the user (decisions 23 and 24)
 - ✅ Section « Graphiques » with its preview, saved in the database
 - ✅ The ten other sections adapted, checked one by one: before and after, light and dark, five languages, small screen, 150%, keyboard
-- ⬜ Tried by the maintainer
+- ✅ Tried by the maintainer
 
 ## 13. Editor
 
 - ✅ The six kinds in the result tab, settings saved with it, drawing that follows the reception at the pace set for the Pivoteur
-- ⬜ Tried by the maintainer
+- ✅ Tried by the maintainer
 
 ## 14. Notebook
 
 - ✅ The six kinds in a SQL cell
 - ✅ Chart cell: source by its name, out of date, **Tout exécuter**, links between cells
-- ⬜ Tried by the maintainer
+- ✅ Tried by the maintainer
 
 ## 15. Finish
 
@@ -206,6 +206,9 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Measures, README of Abscisse, contracts compared with the code (step 15) |
 | 2026-12-27 | Radar |
 | 2026-12-27 | Funnel |
+| 2026-12-27 | Changes after the trials: order of the settings, place of the tooltip, funnel to the right, lines of a ranking, even spaces in stacked bars |
+| 2026-12-27 | Tried and closed by the maintainer |
+| not yet | Released |
 
 What changed on the way:
 
@@ -254,4 +257,4 @@ What changed on the way:
 
 What was delivered: the library, `packages/abscisse/`, with its core, its wrappers for Vue and for plain HTML, its palettes, its examples and its README; `pivotProvider`, which computes the figures by the Pivoteur; the section **Graphiques** of the preferences; charts in the result tabs of the editor and in the SQL cells of a notebook, and the chart cell.
 
-**Left**: the trials of the maintainer (steps 12 to 14). The kinds to come are in section 6 of `docs/ideas/CHART-LIBRARY.md`, the publication in its section 9.
+**Left**: nothing in this roadmap. The kinds to come are in section 6 of `docs/ideas/CHART-LIBRARY.md`, the publication in its section 9.
