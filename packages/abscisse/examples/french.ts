@@ -9,6 +9,11 @@ const NUMBER = new Intl.NumberFormat('fr')
 const SHARE = new Intl.NumberFormat('fr', { maximumFractionDigits: 1 })
 
 /**
+ * Days of the week, from Monday.
+ */
+const WEEKDAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.']
+
+/**
  * Forms of the dates, by the place and by the length of their name.
  */
 const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
@@ -24,6 +29,7 @@ const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
 
 export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
   if (place === 'share') return `${SHARE.format(value as number)} %`
+  if (place === 'weekday') return WEEKDAYS[Number(value) - 1] ?? String(value)
   if (typeof value === 'number') return NUMBER.format(value)
   const quarter = /^(\d{4})-Q(\d)$/.exec(value)
   if (quarter !== null) return `T${quarter[2]}${place === 'tick' ? '' : ` ${quarter[1]}`}`
@@ -65,6 +71,16 @@ const MESSAGES: Record<string, string> = {
   'summary-flows': 'Flux de {measure} : {names}',
   'summary-lines': 'Lignes de {names}, de {first} à {last}',
   'summary-bars': 'Barres de {names}, de {first} à {last}',
+  'summary-gauge': 'Jauge de {names}, de {first} à {last}',
+  'summary-units': 'Unités de {names}, de {first} à {last}',
+  'summary-heatmap': 'Carte de chaleur de {names}, de {first} à {last}',
+  'one-mark': '1 marque = {value}',
+  'without-data': 'Sans donnée',
+  'without-value': 'Laissées de côté, faute de valeur : {count}',
+  'dial-bounds': 'Valeurs au-delà des bornes du cadran : {count}',
+  'color-bounds': 'Valeurs au-delà des bornes des couleurs : {count}',
+  rest: 'Reste',
+  target: 'Objectif',
   crowded: 'Difficile à lire : {count} catégories',
   'out-of-bounds': 'Valeurs au-delà des bornes des axes : {count}',
   reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',

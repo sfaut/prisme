@@ -7,42 +7,49 @@
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
-      <h1>Abscisse</h1>
-      <p>
-        Each chart is drawn from the JSON beside it, in a plain page without a framework. Click a
-        mark to read it.
-      </p>
-    </header>
-    <label class="switch"
-      ><input id="french" type="checkbox" /> Values and messages in French, by
-      <code>format</code> and <code>describe</code></label
-    >
-    <main>
-      <section id="funnel"><h2>Funnel</h2></section>
-      <section id="radar"><h2>Radar</h2></section>
-      <section id="ranks"><h2>Ranking</h2></section>
-      <section id="flows"><h2>Sankey</h2></section>
-      <section id="histogram"><h2>Histogram</h2></section>
-      <section id="pie"><h2>Pie and donut</h2></section>
-      <section id="around"><h2>Around the figures</h2></section>
-      <section id="bars"><h2>Bars</h2></section>
-      <section id="lines"><h2>Lines</h2></section>
-    </main>
-    <section class="try">
-      <h2>Try it</h2>
-      <p>
-        The element <code>&lt;abscisse-chart&gt;</code>, whose three attributes are the texts below.
-        A mistake is named in place of the chart.
-      </p>
-      <div class="fields">
-        <label>spec <textarea id="spec" spellcheck="false" rows="12"></textarea></label>
-        <label>options <textarea id="options" spellcheck="false" rows="12"></textarea></label>
-        <label>data <textarea id="data" spellcheck="false" rows="12"></textarea></label>
-      </div>
-      <abscisse-chart id="chart" class="chart"></abscisse-chart>
-      <p id="state" class="told" role="status"></p>
-    </section>
+    <nav id="contents" aria-label="Contents"><ul></ul></nav>
+    <div class="page">
+      <header>
+        <h1>Abscisse</h1>
+        <p>
+          Each chart is drawn from the JSON beside it, in a plain page without a framework. Click a
+          mark to read it.
+        </p>
+      </header>
+      <label class="switch"
+        ><input id="french" type="checkbox" /> Values and messages in French, by
+        <code>format</code> and <code>describe</code></label
+      >
+      <main>
+        <section id="gauge"><h2>Gauge and radial bars</h2></section>
+        <section id="units"><h2>Units</h2></section>
+        <section id="waffle"><h2>Waffle</h2></section>
+        <section id="heatmap"><h2>Heatmap</h2></section>
+        <section id="funnel"><h2>Funnel</h2></section>
+        <section id="radar"><h2>Radar</h2></section>
+        <section id="ranks"><h2>Ranking</h2></section>
+        <section id="flows"><h2>Sankey</h2></section>
+        <section id="histogram"><h2>Histogram</h2></section>
+        <section id="pie"><h2>Pie and donut</h2></section>
+        <section id="around"><h2>Around the figures</h2></section>
+        <section id="bars"><h2>Bars</h2></section>
+        <section id="lines"><h2>Lines</h2></section>
+      </main>
+      <section id="try" class="try">
+        <h2>Try it</h2>
+        <p>
+          The element <code>&lt;abscisse-chart&gt;</code>, whose three attributes are the texts
+          below. A mistake is named in place of the chart.
+        </p>
+        <div class="fields">
+          <label>spec <textarea id="spec" spellcheck="false" rows="12"></textarea></label>
+          <label>options <textarea id="options" spellcheck="false" rows="12"></textarea></label>
+          <label>data <textarea id="data" spellcheck="false" rows="12"></textarea></label>
+        </div>
+        <abscisse-chart id="chart" class="chart"></abscisse-chart>
+        <p id="state" class="told" role="status"></p>
+      </section>
+    </div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>
