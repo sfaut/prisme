@@ -212,6 +212,8 @@ export function settleSpec(spec: unknown): ChartSpec {
   if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
   if (kind === 'flows' && y.length > 1)
     throw new ChartError('flows-one-figure', { count: y.length })
+  if (kind === 'ranks' && y.length > 1)
+    throw new ChartError('ranks-one-figure', { count: y.length })
   if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
   const others = [settled.series, ...(settled.levels ?? [])]
   const along = kind === 'lines' || kind === 'bars' || kind === 'histogram'

@@ -220,7 +220,7 @@ function seriesAt({ plot, spots }: Scene, place: number, x: number, y: number): 
  * @param setting Settings and texts.
  */
 export function tellReading(plot: Plot, { place, series }: Reading, setting: Setting): Told {
-  const { model, lying } = plot
+  const { model, lying, rankOf } = plot
   const { spec, options, format, describe } = setting
   const { trigger, values, order, total, shares } = options.tooltip
   const figures = model.series.map((_, index) => figureOf(model, index, place))
@@ -232,7 +232,10 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
 
   let indexes = [...model.series.keys()]
   if ((trigger === 'mark' || values === 'pointed') && series >= 0) indexes = [series]
-  else if (order === 'value') {
+  else if (rankOf !== undefined) {
+    const rank = (index: number) => rankOf(index, place) ?? Infinity
+    indexes.sort((a, b) => (rank(a) === rank(b) ? a - b : rank(a) - rank(b)))
+  } else if (order === 'value') {
     const height = (index: number) => figures[index] ?? -Infinity
     indexes.sort((a, b) => (height(a) === height(b) ? a - b : height(b) - height(a)))
   }
@@ -249,8 +252,9 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
     rows: kept.map((index): Row => {
       const figure = figures[index] ?? null
       const { name = '', field: own = '' } = model.series[index] ?? {}
+      const rank = rankOf?.(index, place) ?? null
       return {
-        name,
+        name: rank === null ? name : `${rank}. ${name}`,
         color: colorOf(model, index, setting),
         value: figure === null ? '–' : format(figure, own, 'tooltip'),
         share: share(figure),

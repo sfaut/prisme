@@ -13,6 +13,7 @@ import { FLOWS } from './flows'
 import { HISTOGRAM } from './histogram'
 import { LINES } from './lines'
 import { METABASE } from './palette'
+import { RANKS } from './ranks'
 import { PIE } from './pie'
 
 /**
@@ -64,6 +65,7 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
 }
 
 for (const [id, examples] of Object.entries({
+  ranks: RANKS,
   flows: FLOWS,
   histogram: HISTOGRAM,
   pie: PIE,

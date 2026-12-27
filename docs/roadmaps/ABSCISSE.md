@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 11 to 15.
+> **Left**: steps 12 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -113,7 +113,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Contracts, settings merged and checked, errors that name the faulty setting
 - ✅ `time_bucket` of DuckDB measured; grouping of the dates (decisions 9 to 12)
 - ✅ `dataProvider`, `tableFromRows`
-- ✅ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart; a kind not drawn yet says so
+- ✅ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart
 - ✅ Vue component and HTML element, one suite of tests for both
 - ✅ Example page without Prisme nor Vue, run again at each kind added
 
@@ -155,8 +155,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 11. Ranking
 
-- ⬜ With a period: bump chart
-- ⬜ Without: extended podium, after the drawing chosen
+- ✅ With a period: bump chart
+- ✅ Without: extended podium, after the drawing chosen
 
 ## 12. Preferences
 
@@ -199,6 +199,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Pie and donut (step 8) |
 | 2026-12-27 | Histogram (step 9) |
 | 2026-12-27 | Sankey (step 10) |
+| 2026-12-27 | Ranking (step 11) |
 
 What changed on the way:
 
@@ -229,5 +230,6 @@ What changed on the way:
 - A flow without a source or without a target is left out and counted: a NULL on both sides would join flows that have nothing in common.
 - A flow takes the color of its target, and that of its source in the last column, where it tells where it comes from.
 - The gaps of a Sankey take half of its height at most, whatever is asked, so that the flows stay readable; more than 5,000 flows are refused, as their placing would freeze the page.
+- Two equal series of a ranking along periods share their rank and stand one under the other: at the same height, one would hide the other.
 
-**Left**: steps 11 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 12 to 15. The conclusion is completed as the steps are done.

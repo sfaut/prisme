@@ -71,10 +71,12 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const stage = createStage(element, () => {
     if (!scheduled) draw()
   })
-  const reader = createReader(stage.root, ({ plot, pie, flows }, { place, series }) => {
+  const reader = createReader(stage.root, ({ plot, pie, flows, podium }, { place, series }) => {
     if (state.state !== 'drawn') return
     if (pie !== undefined) return pickSlice(pie, place)
     if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
+    const standing = podium?.[place]
+    if (standing !== undefined) return emitter.emit('pick', { x: null, series: standing.name })
     if (plot === null) return
     const x = plot.model.x[place] ?? null
     const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name

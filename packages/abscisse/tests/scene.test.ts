@@ -175,12 +175,6 @@ describe('layout', () => {
       expect(y).toBeLessThanOrEqual(178)
     }
   })
-
-  it('says that a kind is not drawn yet', () => {
-    expect(() =>
-      layout(modelOf(TABLE, SPEC), { ...SETTING, spec: { ...SPEC, kind: 'ranks' } }),
-    ).toThrow('the kind "ranks" is not drawn yet')
-  })
 })
 
 describe('drawing', () => {
