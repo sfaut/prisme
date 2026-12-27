@@ -25,7 +25,7 @@ preferences:
       label: 'Diagramme'
       description: 'Was jede Einstellung gilt, solange ein Diagramm sie nicht ändert.'
     pivot:
-      label: 'Pivoteur'
+      label: 'Pivotierer'
       description: 'Die Berechnung der Pivot-Tabellen.'
     console:
       label: 'Konsole'
@@ -146,7 +146,7 @@ preferences:
       description: 'Abstand zwischen zwei Ebenen von Verknüpfungen in der Liste der Zellen. Von 2 bis 8 Pixeln.'
     concat:
       label: 'Länge eines GROUP_CONCAT'
-      description: 'Darüber hinaus behält der Pivoteur die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'
+      description: 'Darüber hinaus behält der Pivotierer die vollständigen Werte, die hineinpassen, gefolgt von „…“ und der Anzahl der ausgelassenen Werte. Von 100 Bytes bis 1 MB.'
     refresh:
       label: 'Aktualisierung während des Empfangs'
       description: 'Während die Zeilen eintreffen, die kürzeste Zeit zwischen zwei Berechnungen der Tabelle. Von 0,2 bis 60 Sekunden.'

@@ -1,4 +1,4 @@
-title: 'Pivoteur'
+title: 'Pivoter'
 common:
   all: 'All'
   none: 'None'
@@ -222,8 +222,8 @@ refusal:
   filter_overflow: 'The filter {filter} exceeds 38 digits.'
   filter_not_numeric: 'The filter {filter} needs a column of numbers.'
   filter_operand: 'A value of the filter {filter} cannot be compared to what it filters.'
-  crash: 'The engine of the Pivoteur stopped: {detail}'
-  default: 'The engine of the Pivoteur refuses the computation ({kind}).'
+  crash: 'The engine of the Pivoter stopped: {detail}'
+  default: 'The engine of the Pivoter refuses the computation ({kind}).'
 form:
   number: 'A number is expected, such as 100 or 12.5'
   float: 'A number is expected, such as 100 or 1.5e3'

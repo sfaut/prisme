@@ -25,7 +25,7 @@ preferences:
       label: 'Charts'
       description: 'What each setting is worth as long as a chart does not change it.'
     pivot:
-      label: 'Pivoteur'
+      label: 'Pivoter'
       description: 'The computation of the pivot tables.'
     console:
       label: 'Console'
@@ -146,7 +146,7 @@ preferences:
       description: 'Distance between two levels of links in the list of the cells. From 2 to 8 pixels.'
     concat:
       label: 'Length of a GROUP_CONCAT'
-      description: 'Beyond it, the Pivoteur keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'
+      description: 'Beyond it, the Pivoter keeps the whole values that fit, followed by “…” and the number of values left out. From 100 bytes to 1 MB.'
     refresh:
       label: 'Update during the reception'
       description: 'While the rows arrive, the shortest delay between two computations of the table. From 0.2 to 60 seconds.'

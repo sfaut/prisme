@@ -1,4 +1,4 @@
-title: 'Pivoteur'
+title: 'Pivotatore'
 common:
   all: 'Tutto'
   none: 'Nessuno'
@@ -222,8 +222,8 @@ refusal:
   filter_overflow: 'Il filtro {filter} supera le 38 cifre.'
   filter_not_numeric: 'Il filtro {filter} richiede una colonna di numeri.'
   filter_operand: 'Un valore del filtro {filter} non è confrontabile con ciò che filtra.'
-  crash: 'Il motore del Pivoteur si è fermato: {detail}'
-  default: 'Il motore del Pivoteur rifiuta il calcolo ({kind}).'
+  crash: 'Il motore del Pivotatore si è fermato: {detail}'
+  default: 'Il motore del Pivotatore rifiuta il calcolo ({kind}).'
 form:
   number: 'È atteso un numero, come 100 o 12.5'
   float: 'È atteso un numero, come 100 o 1.5e3'

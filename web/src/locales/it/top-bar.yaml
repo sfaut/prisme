@@ -25,7 +25,7 @@ preferences:
       label: 'Grafici'
       description: 'Il valore di ogni impostazione finché un grafico non la cambia.'
     pivot:
-      label: 'Pivoteur'
+      label: 'Pivotatore'
       description: 'Il calcolo delle tabelle pivot.'
     console:
       label: 'Console'
@@ -146,7 +146,7 @@ preferences:
       description: 'Distanza tra due livelli di collegamenti nell’elenco delle celle. Da 2 a 8 pixel.'
     concat:
       label: 'Lunghezza di un GROUP_CONCAT'
-      description: 'Oltre, il Pivoteur mantiene i valori interi che ci stanno, seguiti da «…» e dal numero di valori omessi. Da 100 byte a 1 MB.'
+      description: 'Oltre, il Pivotatore mantiene i valori interi che ci stanno, seguiti da «…» e dal numero di valori omessi. Da 100 byte a 1 MB.'
     refresh:
       label: 'Aggiornamento durante la ricezione'
       description: 'Mentre le righe arrivano, intervallo più breve tra due calcoli della tabella. Da 0,2 a 60 secondi.'

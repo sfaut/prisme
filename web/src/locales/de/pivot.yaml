@@ -1,4 +1,4 @@
-title: 'Pivoteur'
+title: 'Pivotierer'
 common:
   all: 'Alle'
   none: 'Keine'
@@ -222,8 +222,8 @@ refusal:
   filter_overflow: 'Der Filter {filter} überschreitet 38 Stellen.'
   filter_not_numeric: 'Der Filter {filter} erfordert eine Zahlenspalte.'
   filter_operand: 'Ein Wert des Filters {filter} lässt sich nicht mit dem Gefilterten vergleichen.'
-  crash: 'Die Engine des Pivoteur wurde angehalten: {detail}'
-  default: 'Die Engine des Pivoteur lehnt die Berechnung ab ({kind}).'
+  crash: 'Die Engine des Pivotierers wurde angehalten: {detail}'
+  default: 'Die Engine des Pivotierers lehnt die Berechnung ab ({kind}).'
 form:
   number: 'Erwartet wird eine Zahl, etwa 100 oder 12.5'
   float: 'Erwartet wird eine Zahl, etwa 100 oder 1.5e3'
