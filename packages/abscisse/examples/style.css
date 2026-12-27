@@ -32,12 +32,17 @@ body {
 
 h1,
 h2,
+h3,
 p,
 pre {
   margin: 0;
 }
 
 h2 {
+  font-size: 1.5rem;
+}
+
+h3 {
   font-size: 1.125rem;
 }
 
@@ -53,7 +58,8 @@ article > p {
   max-width: 42rem;
 }
 
-main {
+main,
+main > section {
   display: grid;
   gap: 2.5rem;
 }
@@ -64,7 +70,7 @@ article {
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
 }
 
-article > h2,
+article > h3,
 article > p {
   grid-column: 1 / -1;
 }

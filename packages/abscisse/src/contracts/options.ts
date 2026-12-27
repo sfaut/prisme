@@ -48,6 +48,12 @@ export interface ChartOptions {
    */
   edges?: 'extent' | 'full'
 
+  /**
+   * Number of categories beyond which a chart says that it is hard to read; 0, never. Dates do not
+   * count: they are read as a whole. Default: 50.
+   */
+  legible?: number
+
   // Around the marks
   axes?: { x?: AxisOptions; y?: AxisOptions }
   guides?: { x?: GuideOptions; y?: GuideOptions }
@@ -192,8 +198,8 @@ export interface AxisOptions {
   max?: number | null
 
   /**
-   * Axis of the figures: starts at 0, whatever the figures. Default: false. Areas and stacks
-   * always do.
+   * Axis of the figures: starts at 0, whatever the figures. Default: false. Bars, areas and
+   * stacks always do.
    */
   zero?: boolean
 

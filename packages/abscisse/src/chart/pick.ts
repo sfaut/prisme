@@ -1,5 +1,5 @@
 /**
- * Click on a mark: the point nearest to the pointer, when it is near enough.
+ * Click on a mark: the point or the bar nearest to the pointer, when it is near enough.
  */
 
 import type { Scene, Spot } from '../scene/shapes'
@@ -25,7 +25,13 @@ export function spotAt(scene: Scene, svg: Element, event: MouseEvent): Spot | nu
   let nearest: Spot | null = null
   let distance = REACH
   for (const spot of scene.spots) {
-    const away = Math.hypot(spot.x - x, spot.y - y)
+    const { left, right, top, bottom } = spot.box ?? {
+      left: spot.x,
+      right: spot.x,
+      top: spot.y,
+      bottom: spot.y,
+    }
+    const away = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))
     if (away <= distance) [nearest, distance] = [spot, away]
   }
   return nearest

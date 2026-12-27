@@ -638,7 +638,7 @@ npm run format                       # formatting (Prettier)
 npm run build                        # the three entries (core, Vue, HTML element) and their types, in dist/
 ```
 
-One suite (`tests/wrappers.test.ts`) runs on the core, on the Vue component and on the HTML element: they hold the same contract. The names of the slices of dates are those measured on DuckDB ([SQL-COMPARISON.md](../reference/SQL-COMPARISON.md), section 3.24). A new kind of chart adds its examples to `examples/cases.ts`.
+One suite (`tests/wrappers.test.ts`) runs on the core, on the Vue component and on the HTML element: they hold the same contract. The names of the slices of dates are those measured on DuckDB ([SQL-COMPARISON.md](../reference/SQL-COMPARISON.md), section 3.24). A new kind of chart adds its examples in a file of its own, `examples/<kind>.ts`.
 
 ## Benchmarks
 

@@ -22,6 +22,8 @@ const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
 export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
   if (place === 'share') return `${NUMBER.format(value as number)} %`
   if (typeof value === 'number') return NUMBER.format(value)
+  const quarter = /^(\d{4})-Q(\d)$/.exec(value)
+  if (quarter !== null) return `T${quarter[2]}${place === 'tick' ? '' : ` ${quarter[1]}`}`
   const form = FORMS[`${place} ${value.length}`]
   if (form !== undefined && /^\d{4}-\d\d/.test(value)) {
     const date = new Date(`${value.padEnd(10, '-01')}T00:00Z`)
@@ -38,7 +40,9 @@ const MESSAGES: Record<string, string> = {
   'slices-partial': 'Incomplet : {names}',
   'dates-together': 'Dates du {from} au {to}, toutes confondues',
   'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
-  'out-of-bounds': 'Points au-delà des bornes des axes : {count}',
+  'bars-from-zero': 'Les barres partent de 0 : une borne qui l’exclut est sans effet',
+  crowded: 'Difficile à lire : {count} catégories',
+  'out-of-bounds': 'Valeurs au-delà des bornes des axes : {count}',
   reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',
 }
 

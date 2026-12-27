@@ -1,0 +1,97 @@
+/**
+ * Axis of the figures: its scale, and its values and lines when it stands on the left.
+ */
+
+import { boundsOf, type Frame, type NumberScale, scaleNumbers } from './axes'
+import { hasArea } from './lines'
+import { GAP, type Setting } from './setting'
+import { FONT_SIZE, type Shape, textAt } from './shapes'
+import type { Layer } from './stack'
+
+/**
+ * Number of values written along the axis of the figures.
+ *
+ * @param height Height of the drawing.
+ * @param share Whether they are shares, which read best by quarters.
+ */
+export function ticksIn(height: number, share: boolean): number {
+  const count = Math.max(2, Math.min(6, Math.floor(height / 45)))
+  return share ? Math.min(4, count) : count
+}
+
+/**
+ * Scale of the figures. It starts at 0 under bars and filled areas, since their length tells the
+ * figure.
+ *
+ * @param layers Figures placed.
+ * @param setting Settings.
+ * @param positions Lowest and highest positions.
+ * @param count Number of values to round the bounds for.
+ */
+export function scaleOrdinate(
+  layers: readonly Layer[],
+  { spec, options }: Setting,
+  positions: readonly [number, number],
+  count: number,
+): NumberScale {
+  const settings = options.axes.y
+  const path = 'options.axes.y'
+  if (spec.stack === 'shares') return shares(scaleNumbers([0, 100], settings, positions, 0, path))
+  const log = settings.scale === 'log'
+  const drawn = layers.flatMap(({ top }) => boundsOf(log ? positive(top) : top) ?? [])
+  const filled = spec.kind === 'bars' || hasArea(options.area, spec.stack !== undefined)
+  const zero = settings.zero || filled
+  const bounds = boundsOf(zero && !log ? [0, ...drawn] : drawn)
+  return scaleNumbers(bounds, settings, positions, count, path)
+}
+
+/**
+ * Writes the shares by quarters, when the bounds are those of a whole.
+ *
+ * @param scale Scale of the shares.
+ */
+function shares(scale: NumberScale): NumberScale {
+  return {
+    at: scale.at,
+    ticks: (count) => {
+      const [low, high] = [0, 100].map((share) => scale.ticks(count).includes(share))
+      return low && high && count > 2 ? [0, 25, 50, 75, 100] : scale.ticks(count)
+    },
+  }
+}
+
+/**
+ * The figures that a logarithmic axis can show.
+ *
+ * @param figures Figures.
+ */
+export function* positive(figures: readonly (number | null)[]): Generator<number> {
+  for (const figure of figures) if (figure !== null && figure > 0) yield figure
+}
+
+/**
+ * Lines and values of the axis of the figures. Bars keep the line of 0, from which they start.
+ *
+ * @param scale Scale of the figures.
+ * @param ticks Values written.
+ * @param frame Room of the figures.
+ * @param write Writes a value.
+ * @param setting Settings and colors.
+ */
+export function drawOrdinate(
+  scale: NumberScale,
+  ticks: readonly number[],
+  frame: Frame,
+  write: (value: number) => string,
+  { spec, options, theme }: Setting,
+): Shape[] {
+  return ticks.flatMap((value): Shape[] => {
+    const y = scale.at(value)
+    const line: Shape = {
+      name: 'line',
+      attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.line },
+    }
+    const label = textAt(frame.left - GAP, y + FONT_SIZE / 3, write(value), theme.muted, 'end')
+    return [...(options.axes.y.grid || (spec.kind === 'bars' && value === 0) ? [line] : []), label]
+  })
+}

@@ -1,0 +1,328 @@
+/**
+ * The bars, from the data to the shapes: the length of a bar is its figure, whatever the settings.
+ */
+
+import { describe, expect, it } from 'vitest'
+
+import { spotAt } from '../src/chart/pick'
+import type { Columns } from '../src/contracts/data'
+import type { ChartOptions } from '../src/contracts/options'
+import type { ChartSpec } from '../src/contracts/spec'
+import { questionOf } from '../src/data/question'
+import { shortOf } from '../src/dates/names'
+import { PAGE } from '../src/draw/theme'
+import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { layout } from '../src/scene/layout'
+import { modelOf } from '../src/scene/model'
+import type { Scene, Spot } from '../src/scene/shapes'
+import { settleSpec } from '../src/settings/spec'
+
+const SIZE = { width: 600, height: 300 }
+
+/**
+ * Draws bars, texts at 6 pixels a character.
+ */
+async function draw(
+  data: Columns,
+  spec: Omit<ChartSpec, 'kind'>,
+  options: ChartOptions = {},
+  size = SIZE,
+): Promise<Scene> {
+  const settled = settleSpec({ kind: 'bars', ...spec })
+  const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
+  return layout(modelOf(table, settled), {
+    spec: settled,
+    options: settleOptions(options),
+    size,
+    theme: PAGE,
+    measure: (text) => text.length * 6,
+    format: (value, _field, place) => (place === 'tick' ? shortOf(String(value)) : String(value)),
+    describe: describeInEnglish,
+  })
+}
+
+const texts = ({ shapes }: Scene) =>
+  shapes.flatMap(({ text }) => (text === undefined ? [] : [text]))
+const paths = ({ shapes }: Scene) => shapes.filter(({ name }) => name === 'path')
+const boxes = ({ spots }: Scene) => spots.map(({ box }) => box as NonNullable<Spot['box']>)
+const tall = (scene: Scene) => boxes(scene).map(({ top, bottom }) => bottom - top)
+const wide = (scene: Scene) => boxes(scene).map(({ left, right }) => right - left)
+
+const X = { field: 'x' }
+const Y = [{ field: 'n' }]
+const LYING = { direction: 'horizontal' } as const
+const TWO = { x: ['a', 'a', 'b', 'b'], s: ['p', 'q', 'p', 'q'], n: [10, 30, 20, 20] }
+const STACK = { x: X, y: Y, series: { field: 's' }, stack: 'values' } as const
+
+describe('length of the bars', () => {
+  it.each([
+    ['upright', {}, tall],
+    ['lying', LYING, wide],
+  ])('is in proportion to the figures, %s', async (_, direction, length) => {
+    const [a = 0, b = 0, c = 0] = length(
+      await draw({ x: ['a', 'b', 'c'], n: [50, 100, 25] }, { x: X, y: Y, ...direction }),
+    )
+    expect(b / a).toBeCloseTo(2)
+    expect(a / c).toBeCloseTo(2)
+  })
+
+  it.each([{ min: 40 }, { min: 40, max: 200 }, { zero: false }])(
+    'starts at 0 with %j',
+    async (y) => {
+      const scene = await draw({ x: ['a', 'b'], n: [50, 100] }, { x: X, y: Y }, { axes: { y } })
+      const [a = 0, b = 0] = tall(scene)
+      expect(b / a).toBeCloseTo(2)
+      expect(texts(scene).includes('Bars start at 0: a bound that leaves it out is not used')).toBe(
+        'min' in y,
+      )
+    },
+  )
+
+  it('is cut at the bounds given, and told', async () => {
+    for (const direction of ['vertical', 'horizontal'] as const) {
+      const scene = await draw(
+        { x: ['a', 'b'], n: [50, 100] },
+        { x: X, y: Y, direction },
+        { axes: { y: { max: 50 } } },
+      )
+      const [a = 0, b = 0] = direction === 'vertical' ? tall(scene) : wide(scene)
+      expect(b).toBeCloseTo(a)
+      expect(texts(scene)).toContain('Values beyond the bounds of the axes: 1')
+    }
+  })
+
+  it('goes the other way below 0', async () => {
+    const data = { x: ['a', 'b'], n: [10, -10] }
+    const [up, down] = boxes(await draw(data, { x: X, y: Y }))
+    expect(down?.top).toBeCloseTo(up?.bottom as number)
+    const [right, left] = boxes(await draw(data, { x: X, y: Y, ...LYING }))
+    expect(left?.right).toBeCloseTo(right?.left as number)
+  })
+
+  it('has no place on a logarithmic axis', async () => {
+    const drawn = draw({ x: ['a'], n: [1] }, { x: X, y: Y }, { axes: { y: { scale: 'log' } } })
+    await expect(drawn).rejects.toThrow('bars start at 0, which a logarithmic axis does not have')
+  })
+})
+
+describe('width of the bars', () => {
+  it('has a limit, and is that of the setting', async () => {
+    const data = { x: ['a', 'b'], n: [1, 2] }
+    expect(wide(await draw(data, { x: X, y: Y }))).toEqual([40, 40])
+    expect(wide(await draw(data, { x: X, y: Y }, { bar: { maxWidth: 12 } }))).toEqual([12, 12])
+    expect(tall(await draw(data, { x: X, y: Y, ...LYING }, { bar: { maxWidth: 12 } }))).toEqual([
+      12, 12,
+    ])
+  })
+
+  it('keeps the series of a group apart, in their order', async () => {
+    for (const direction of ['vertical', 'horizontal'] as const) {
+      const scene = await draw(TWO, { x: X, y: Y, series: { field: 's' }, direction })
+      const sides = scene.spots
+        .toSorted((a, b) => a.place - b.place || a.series - b.series)
+        .map(({ box }) =>
+          direction === 'vertical' ? [box?.left, box?.right] : [box?.top, box?.bottom],
+        )
+      sides.forEach(([from = 0], index) =>
+        expect(from).toBeGreaterThanOrEqual((sides[index - 1]?.[1] ?? 0) + 2),
+      )
+    }
+  })
+
+  it('follows the time that the data cover', async () => {
+    const sales = {
+      x: ['2026-01-16', '2026-02-10', '2026-03-31', '2026-04-05'],
+      n: [10, 20, 30, 2],
+    }
+    const spec = { x: { field: 'x', step: 'month' as const }, y: [{ field: 'n', compute: 'sum' }] }
+    const scene = await draw(sales, spec)
+    const [first = 0, second = 0, , last = 0] = wide(scene)
+    expect(first / second).toBeCloseTo(16 / 31)
+    expect(last / second).toBeCloseTo(5 / 30)
+    // January is covered at its end, April at its start.
+    const gaps = boxes(scene).map(({ left }, index, all) => left - (all[index - 1]?.right ?? 0))
+    expect(gaps[1]).toBeCloseTo(gaps[2] as number)
+    expect(gaps[3]).toBeCloseTo(gaps[2] as number)
+    const full = await draw(sales, spec, { edges: 'full' })
+    expect(new Set(wide(full).map(Math.round)).size).toBe(1)
+    expect(texts(full)).toContain('Incomplete: 2026-01, 2026-04')
+    const ratio = (scene: Scene) => (tall(scene)[0] as number) / (tall(scene)[2] as number)
+    expect(ratio(full)).toBeCloseTo(ratio(scene))
+  })
+
+  it('keeps a slice hardly started visible, its bars together', async () => {
+    const x = ['2026-01-01', '2026-06-30', '2026-07-01']
+    const data = {
+      x: [...x, ...x, ...x],
+      s: ['p', 'p', 'p', 'q', 'q', 'q', 'r', 'r', 'r'],
+      n: x.concat(x, x).map(() => 1),
+    }
+    const spec = {
+      x: { field: 'x', step: 'quarter' as const },
+      y: [{ field: 'n', compute: 'sum' }],
+    }
+    const scene = await draw(data, { ...spec, series: { field: 's' } })
+    const last = scene.spots
+      .filter(({ place }) => place === 2)
+      .map(({ box }) => box as NonNullable<Spot['box']>)
+    expect(last.map(({ left, right }) => Math.round((right - left) * 100) / 100)).toEqual([3, 3, 3])
+    expect((last[1]?.left ?? 0) - (last[0]?.right ?? 0)).toBeLessThan(1)
+  })
+
+  it('leaves the room of a date without data', async () => {
+    const scene = await draw(
+      { x: ['2026-01', '2026-02', '2026-05'], n: [1, 2, 3] },
+      { x: { field: 'x', type: 'date' }, y: Y },
+    )
+    const [a = 0, b = 0, c = 0] = scene.spots.map(({ x }) => x)
+    expect((c - b) / (b - a)).toBeCloseTo(3)
+  })
+})
+
+describe('stacked bars', () => {
+  it.each([
+    ['upright', {}],
+    ['lying', LYING],
+  ])('stand one over another, %s', async (_, direction) => {
+    const scene = await draw(TWO, { ...STACK, ...direction })
+    const ends = scene.spots
+      .filter(({ series }) => series === 1)
+      .map(({ x, y }) => ('direction' in direction ? x : y))
+    expect(ends[0]).toBeCloseTo(ends[1] as number)
+    expect(paths(scene)).toHaveLength(2)
+  })
+
+  it('goes down from 0 for what is negative', async () => {
+    const scene = await draw(
+      { x: ['a'], in: [30], out: [-20], fees: [-10] },
+      { x: X, y: [{ field: 'in' }, { field: 'out' }, { field: 'fees' }], stack: 'values' },
+    )
+    const [up, out, fees] = boxes(scene)
+    expect(out?.top).toBeCloseTo(up?.bottom as number)
+    expect(fees?.top).toBeGreaterThanOrEqual(out?.bottom as number)
+    expect((fees?.bottom ?? 0) - (out?.top ?? 0)).toBeCloseTo((up?.bottom ?? 0) - (up?.top ?? 0))
+  })
+
+  it('keeps a small figure visible under the line that parts it', async () => {
+    const scene = await draw({ x: ['a', 'a'], s: ['p', 'q'], n: [1, 99] }, STACK)
+    expect(tall(scene)[0]).toBeGreaterThan(1)
+  })
+
+  it('fills 100%', async () => {
+    const scene = await draw(TWO, { ...STACK, stack: 'shares', ...LYING })
+    expect(texts(scene)).toEqual(expect.arrayContaining(['0', '25', '50', '75', '100']))
+  })
+})
+
+describe('bars of numbers and names', () => {
+  it('put numbers side by side, in their order', async () => {
+    const scene = await draw({ x: [1000, 1, 2], n: [3, 1, 2] }, { x: X, y: Y })
+    const [a = 0, b = 0, c = 0] = scene.spots.map(({ x }) => x)
+    expect(c - b).toBeCloseTo(b - a)
+    expect(
+      texts(scene)
+        .filter((text) => ['1', '2', '1000'].includes(text))
+        .slice(-3),
+    ).toEqual(['1', '2', '1000'])
+  })
+
+  it('leave out the numbers beyond the bounds of X, and tell it', async () => {
+    const scene = await draw(
+      { x: [1, 2, 3], n: [1, 2, 3] },
+      { x: X, y: Y },
+      { axes: { x: { min: 2 } } },
+    )
+    expect(scene.spots).toHaveLength(2)
+    expect(texts(scene)).toContain('Values beyond the bounds of the axes: 1')
+  })
+
+  it('put the greatest at the top', async () => {
+    const scene = await draw(
+      { x: ['a', 'b', 'c'], n: [1, 3, 2] },
+      { x: X, y: Y, sort: 'value', ...LYING },
+    )
+    const names = scene.shapes.filter(
+      ({ text = '', attributes }) => 'abc'.includes(text) && attributes['text-anchor'] === 'end',
+    )
+    const sorted = names.toSorted((a, b) => Number(a.attributes.y) - Number(b.attributes.y))
+    expect(sorted.map(({ text }) => text)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('write the names whole when they lie, never one over another', async () => {
+    const x = Array.from({ length: 40 }, (_, i) => `Shop of the street ${i}`)
+    const scene = await draw({ x, n: x.map((_, i) => i) }, { x: X, y: Y, ...LYING })
+    const rows = scene.shapes
+      .filter(({ text }) => text?.startsWith('Shop'))
+      .map(({ attributes }) => Number(attributes.y))
+    expect(texts(scene)).toContain('Shop of the street 0')
+    rows.forEach((y, index) => expect(y).toBeGreaterThanOrEqual((rows[index - 1] ?? -99) + 12))
+  })
+
+  it('tell too many categories, never too many dates', async () => {
+    const x = Array.from({ length: 51 }, (_, i) => `n${i}`)
+    const note = 'Hard to read: 51 categories'
+    const data = { x, n: x.map(() => 1) }
+    expect(texts(await draw(data, { x: X, y: Y }))).toContain(note)
+    expect(texts(await draw(data, { x: X, y: Y }, { legible: 0 }))).not.toContain(note)
+    const dates = x.map((_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10))
+    const scene = await draw({ ...data, x: dates }, { x: { field: 'x', type: 'date' }, y: Y })
+    expect(texts(scene).join()).not.toContain('Hard')
+  })
+})
+
+describe('bars thinner than a pixel', () => {
+  const x = Array.from({ length: 5000 }, (_, i) =>
+    new Date(Date.UTC(2010, 0, 1 + i)).toISOString().slice(0, 10),
+  )
+  const n = x.map((_, i) => (i === 1234 ? 900 : i === 4001 ? -300 : i % 50))
+
+  it('keep the highest and the lowest of each pixel, and tell it', async () => {
+    const scene = await draw({ x, n }, { x: { field: 'x', type: 'date' }, y: Y })
+    expect(scene.spots.map(({ place }) => place)).toEqual(expect.arrayContaining([1234, 4001]))
+    expect(scene.spots.length).toBeLessThanOrEqual(1200)
+    expect(texts(scene)).toContain('Reduced to what the screen can show, peaks kept: 5000 points')
+  })
+
+  it('draw the longest first, for the others to show', async () => {
+    const s = [...x.map(() => 'p'), ...x.map(() => 'q')]
+    const scene = await draw(
+      { x: [...x, ...x], s, n: [...x.map(() => 5), ...x.map(() => 10)] },
+      { x: { field: 'x', type: 'date' }, y: Y, series: { field: 's' } },
+    )
+    const [under, over] = paths(scene)
+    expect(under?.attributes.fill).not.toBe(over?.attributes.fill)
+    expect(tall(scene)[0]).toBeGreaterThan(tall(scene)[1] as number)
+  })
+})
+
+describe('any size', () => {
+  it.each([
+    [1, 1],
+    [60, 40],
+    [200, 80],
+    [600, 2000],
+  ])('gives finite positions at %i by %i', async (width, height) => {
+    for (const direction of ['vertical', 'horizontal'] as const) {
+      for (const stack of ['values', 'shares'] as const) {
+        const scene = await draw(TWO, { ...STACK, stack, direction }, {}, { width, height })
+        expect(JSON.stringify(scene)).not.toMatch(/NaN|null|Infinity/)
+      }
+    }
+  })
+})
+
+describe('click', () => {
+  it('finds a bar anywhere on it, and nothing far from it', async () => {
+    const scene = await draw({ x: ['a', 'b'], n: [100, 100] }, { x: X, y: Y })
+    const svg = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 600 }),
+    } as unknown as Element
+    const [, second] = boxes(scene)
+    const { left = 0, bottom = 0, top = 0 } = second ?? {}
+    const at = (clientX: number, clientY: number) =>
+      spotAt(scene, svg, { clientX, clientY } as MouseEvent)
+    expect(at(left + 1, bottom - 1)?.place).toBe(1)
+    expect(at(left + 20, (top + bottom) / 2)?.place).toBe(1)
+    expect(at(left - 60, bottom - 1)).toBeNull()
+  })
+})

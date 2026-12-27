@@ -219,7 +219,7 @@ function leaveOut(model: Model, known: readonly number[], type: 'number' | 'date
  * @param model Model.
  * @param places Places to take, in order.
  */
-function move(model: Model, places: readonly number[]): Model {
+export function move(model: Model, places: readonly number[]): Model {
   const take = <T>(list: readonly T[]) => places.map((place) => list[place] as T)
   return {
     ...model,

@@ -1,0 +1,87 @@
+/**
+ * What a drawing leaves out, cuts, reduces or shows in part, told in words under it.
+ */
+
+import { type Ends, partialEnds, WHOLE } from '../dates/coverage'
+import type { ChartMessage } from '../messages'
+import type { Along } from './along'
+import { losesBars } from './bars'
+import type { Model } from './model'
+import { isDense } from './reduce'
+import type { Setting } from './setting'
+import { figureAt, type Layer } from './stack'
+import { HAIR } from './trace'
+
+/**
+ * What the drawing leaves out, cuts or shows in part, told under it.
+ *
+ * @param model Figures.
+ * @param layers Figures placed.
+ * @param along Places along X.
+ * @param range First and last positions.
+ * @param setting Settings and texts.
+ */
+export function tell(
+  model: Model,
+  layers: readonly Layer[],
+  along: Along,
+  range: readonly [number, number],
+  setting: Setting,
+): { partial: Ends; notes: { text: string; warning: boolean }[] } {
+  const { spec, options, format, describe } = setting
+  const { x, y } = options.axes
+  const { field = '', step, part } = spec.x ?? {}
+  const notes = model.notes.map(({ code, count }): ChartMessage => ({ code, values: { count } }))
+  const label = (value: string) => format(value, field, 'label')
+
+  let partial = WHOLE
+  const [first, last] = [model.x[0], model.x.at(-1)]
+  const dated = step !== undefined && model.placing.kind === 'dates' && model.extent
+  if (dated && typeof first === 'string' && typeof last === 'string') {
+    partial = partialEnds([first, last], step, dated)
+    const names = [partial.first < 1 ? first : '', partial.last < 1 && last !== first ? last : '']
+    const shown = names.filter((name) => name !== '')
+    // A slice alone has no line to dash: it is told in words. A bar is narrower.
+    const alone = model.x.length === 1 && spec.kind === 'lines'
+    if (shown.length > 0 && (options.edges === 'full' || alone)) {
+      const texts = shown.map(label).join(', ')
+      notes.push({ code: 'slices-partial', values: { names: texts } })
+    }
+    if (options.edges === 'full') partial = WHOLE
+  }
+
+  const { positions } = along
+  const bars = spec.kind === 'bars'
+  const logX = !bars && x.scale === 'log' && model.placing.kind === 'numbers'
+  let below = 0
+  let beyond = 0
+  const bounded = [x.min, x.max, y.min, y.max].some((bound) => bound !== null)
+  if (bounded || logX || y.scale === 'log') {
+    model.series.forEach((series, index) => {
+      positions.forEach((position, place) => {
+        if (figureAt(series, place, options.absent) === null) return
+        const top = layers[index]?.top[place] as number
+        if (!Number.isFinite(position) || (y.scale === 'log' && top <= 0)) below += 1
+        else if (position < range[0] - HAIR || position > range[1] + HAIR) beyond += 1
+        else if (top < (y.min ?? -Infinity) || top > (y.max ?? Infinity)) beyond += 1
+      })
+    })
+  }
+  if (below > 0) notes.push({ code: 'log-left-out', values: { count: below } })
+  if (beyond > 0) notes.push({ code: 'out-of-bounds', values: { count: beyond } })
+  const lanes = spec.stack === undefined ? model.series.length : 1
+  const dense = bars ? losesBars(along, lanes) : isDense(positions.length, range[1] - range[0])
+  if (dense) {
+    notes.push({ code: 'reduced', values: { count: positions.length } })
+  }
+  const { legible } = options
+  if (bars && model.placing.kind !== 'dates' && legible > 0 && model.x.length > legible) {
+    notes.push({ code: 'crowded', values: { count: model.x.length } })
+  }
+  const told = notes.map((message) => ({ text: describe(message), warning: true }))
+  if (part === undefined || !model.extent) return { partial, notes: told }
+  const [from, to] = [model.extent.from, model.extent.to].map((date) => label(date.slice(0, 10)))
+  const values = { from: from as string, to: to as string }
+  const together = { text: describe({ code: 'dates-together', values }), warning: false }
+  return { partial, notes: [together, ...told] }
+}

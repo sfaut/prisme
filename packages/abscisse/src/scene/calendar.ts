@@ -7,7 +7,7 @@
 import type { ValueFormat } from '../contracts/chart'
 import type { Period } from '../contracts/spec'
 import { DAY } from '../dates/instant'
-import { parentOf } from '../dates/names'
+import { parentOf, readName } from '../dates/names'
 import { PERIODS, type Slicing, slicingOf } from '../dates/slices'
 import type { Measure } from './measure'
 import { placeOf, type Placing } from './places'
@@ -21,6 +21,11 @@ export interface DateTick {
    */
   x: number
   text: string
+
+  /**
+   * Place where its longer period starts.
+   */
+  start: number
 
   /**
    * Name of the longer period under it, `''` without one.
@@ -123,6 +128,7 @@ export function writeDates(calendar: Calendar): { ticks: DateTick[]; tiers: Date
   for (const names of candidates(calendar)) {
     const ticks = names.map(({ name, place }) => ({
       x: calendar.at(place),
+      start: startOf(name, place, calendar.placing),
       text: calendar.format(name, calendar.field, 'tick'),
       parent: parentOf(name),
     }))
@@ -196,6 +202,22 @@ function gapOf({ at, unit }: Calendar['placing']): number | null {
 }
 
 /**
+ * Place where the longer period of a date starts: halfway between its first date and the one
+ * before, which may not be written.
+ *
+ * @param name Name of the date.
+ * @param place Its place.
+ * @param placing Places of the dates.
+ */
+function startOf(name: string, place: number, placing: Calendar['placing']): number {
+  const slicing = slicingOf(placing.unit)
+  const one = placeOf(slicing.startOf(1), placing.unit) - placeOf(slicing.startOf(0), placing.unit)
+  const own = place - (gapOf(placing) ?? one) / 2
+  const parent = readName(parentOf(name))
+  return parent === null ? own : Math.min(own, placeOf(parent.start, placing.unit) - one / 2)
+}
+
+/**
  * The slices that start between two places, `null` when there are too many to be written.
  *
  * @param slicing Slices.
@@ -227,8 +249,7 @@ function datesBetween(
 }
 
 /**
- * The longer periods under the dates, each one from the first of its dates to the first of the
- * next.
+ * The longer periods under the dates, each one from its start to that of the next.
  *
  * @param ticks Dates written.
  * @param calendar Their room.
@@ -240,8 +261,7 @@ function tiersOf(ticks: readonly DateTick[], calendar: Calendar): DateTier[] {
   ticks.forEach((tick, index) => {
     if (tick.parent === '' || tick.parent === parent) return
     parent = tick.parent
-    const before = ticks[index - 1]
-    const from = before === undefined ? start : (before.x + tick.x) / 2
+    const from = index === 0 ? start : Math.max(start, calendar.at(tick.start))
     const previous = tiers.at(-1)
     if (previous !== undefined) previous.to = from
     tiers.push({ text: calendar.format(parent, calendar.field, 'tier'), from, to: end })
