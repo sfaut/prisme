@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-27 | 2026-12-27 | — | 2026-12-27 | — |
 >
-> **Left**: every step. The names are to be validated first.
+> **Left**: every step. The names are validated, their renaming comes first.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -31,7 +31,7 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 
 ### 1. Names and API
 
-- ⬜ Lexicon and proposal of names, `docs/ideas/ABSCISSE-NAMES.md`, validated by the maintainer.
+- ✅ Lexicon and proposal of names, `docs/ideas/ABSCISSE-NAMES.md`, validated by the maintainer.
 - ⬜ Public names, then internal ones, in Abscisse and in Prisme together. The saved charts of Prisme keep their meaning, which a test checks.
 - ⬜ `data` in the three forms, under one suite of tests, and live in Vue; its measure in `docs/reference/PERFORMANCES.md`.
 - ⬜ JSON Schema and check of a chart without drawing.
@@ -72,7 +72,7 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 
 ## After
 
-Other wrappers (React, Alpine, then on demand), maps, kinds to come: `docs/ideas/CHART-LIBRARY.md`.
+The kind `alluvial`, right after v0.1.0 (`docs/ideas/ABSCISSE-NAMES.md`): one column per axis, without preparing the flows. Other wrappers (React, Alpine, then on demand), maps, kinds to come: `docs/ideas/CHART-LIBRARY.md`.
 
 ## Conclusion
 

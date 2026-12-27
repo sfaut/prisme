@@ -53,7 +53,7 @@ What is not decided, or not started.
 - [ideas/PARQUET.md](ideas/PARQUET.md): exporting results as Parquet, and one path for every export format.
 - [ideas/CHARTS.md](ideas/CHARTS.md): comparison of eight charting libraries and of one of our own. Study finished on 2026-12-25; what was chosen is in `ideas/CHART-LIBRARY.md`.
 - [ideas/CHART-LIBRARY.md](ideas/CHART-LIBRARY.md): Abscisse, the charting library: name, stack, contracts, data providers, rendering, kinds, large results, maps.
-- [ideas/ABSCISSE-NAMES.md](ideas/ABSCISSE-NAMES.md): names of Abscisse: rules, lexicon and renamings proposed, to be validated.
+- [ideas/ABSCISSE-NAMES.md](ideas/ABSCISSE-NAMES.md): names of Abscisse: rules, lexicon and renamings, validated on 2026-12-27.
 - [ideas/EXPLAIN.md](ideas/EXPLAIN.md): showing the plan of a query, the same for every engine.
 - [ideas/VIZ.md](ideas/VIZ.md): drawing a database and its relations as a graph.
 - [ideas/SUMMARY.md](ideas/SUMMARY.md): a summary of a table, the same on every engine.

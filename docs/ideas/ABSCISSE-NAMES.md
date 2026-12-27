@@ -1,6 +1,6 @@
 # Names of Abscisse
 
-Proposal of 2026-12-27, to be validated before any renaming (`docs/roadmaps/ABSCISSE-OPENING.md`, step 1). Every public name and every default was read; the internal names follow the same rules, and are listed file by file once the public ones are settled.
+Proposal validated on 2026-12-27 (`docs/roadmaps/ABSCISSE-OPENING.md`, step 1). Every public name and every default was read; the internal names follow the same rules, and are listed file by file once the public ones are settled.
 
 ## Rules
 
@@ -44,6 +44,8 @@ Proposal of 2026-12-27, to be validated before any renaming (`docs/roadmaps/ABSC
 | `flows` | `sankey` | Rule 9; Prisme and the messages say Sankey |
 | `units` | `unit` | Rule 2 |
 | `pie`, `histogram`, `radar`, `funnel`, `gauge`, `heatmap` | unchanged | |
+
+`sankey` and `alluvial` are two kinds **[decided]**. A Sankey is given a source, a target and a value: its columns follow from the flows, one of which can skip a column or end early. An alluvial, to come after v0.1.0, is given one column per axis and a value, each axis being a variable, as [Data Viz Project](https://datavizproject.com/data-type/alluvial-diagram/) defines it. [D3](https://github.com/d3/d3-sankey) and [ECharts](https://echarts.apache.org/en/option.html#series-sankey) name `sankey` what Abscisse draws.
 
 Options: `ranks`, `flows`, `units`, `heat` become `ranking`, `sankey`, `unit`, `heatmap`.
 
