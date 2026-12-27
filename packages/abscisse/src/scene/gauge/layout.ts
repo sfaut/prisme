@@ -45,9 +45,22 @@ const PARTED = 3
 const OPEN = 200
 
 /**
- * Height kept under the axis of a needle for its figure and its name.
+ * Least height kept under the axis of a needle for its figure and its name.
  */
 const UNDER_NEEDLE = 52
+
+/**
+ * The figure of a needle on a half dial, as shares of the inner radius: its distance to the axis,
+ * and its size, up to `LARGEST` pixels.
+ */
+const FIGURE_AWAY = 0.08
+const FIGURE_SIZE = 0.2
+const LARGEST = 48
+
+/**
+ * Between the baselines of the figure and of the name under it.
+ */
+const NAME_AWAY = FONT_SIZE + 6
 
 /**
  * Turn from which the names of the rings stand in the quarter left empty.
@@ -63,6 +76,16 @@ export interface Dial {
   sweep: number
   bounds: readonly [number, number]
   rings: readonly (Ring & { inner: number; outer: number })[]
+}
+
+/**
+ * Height taken under the axis of a needle by its figure and its name, which grow with the dial.
+ *
+ * @param inner Inner radius of the dial.
+ */
+function heightUnderNeedle(inner: number): number {
+  const figure = Math.max(FONT_SIZE, Math.min(inner * FIGURE_SIZE, LARGEST))
+  return Math.max(UNDER_NEEDLE, inner * FIGURE_AWAY + figure + NAME_AWAY + FONT_SIZE / 3)
 }
 
 /**
@@ -148,17 +171,6 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
     gauge.ticks || labels ? { x: wide + NEAR + 4, y: FONT_SIZE + NEAR } : { x: 2, y: 2 }
   const needle = gauge.shape === 'needle'
   const ends = !gauge.ticks && sweep < 360
-  // The bounds stand under the ends of the dial, and the figure of a needle under its axis.
-  const under = Math.max(
-    ends && !inside ? FONT_SIZE + NEAR : 0,
-    needle && gauge.value && sweep <= OPEN ? UNDER_NEEDLE : 0,
-  )
-  const room = {
-    left: around.x,
-    right: size.width - around.x,
-    top: above + around.y,
-    bottom: size.height - notes.height - around.y - under,
-  }
   const share = given(gauge.thickness) ?? (alone ? ONE : SEVERAL)
   const extent = extentOfArc(from, from + sweep)
   if (gauge.rounded) {
@@ -171,14 +183,29 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
       extent.right = Math.max(extent.right, end.x + cap)
     }
   }
-  const [width, height] = [Math.max(1, room.right - room.left), Math.max(1, room.bottom - room.top)]
-  const radius = Math.max(
-    4,
-    Math.min(width / (extent.right - extent.left), height / (extent.bottom - extent.top)),
-  )
+  const top = above + around.y
+  const width = Math.max(1, size.width - 2 * around.x)
+  const heightOver = (under: number) =>
+    Math.max(1, size.height - notes.height - around.y - under - top)
+  const radiusOver = (under: number) =>
+    Math.max(
+      4,
+      Math.min(
+        width / (extent.right - extent.left),
+        heightOver(under) / (extent.bottom - extent.top),
+      ),
+    )
+  // The bounds stand under the ends of the dial, and the figure of a needle under its axis: its
+  // height is that of the largest dial, which can only be reduced by it.
+  const underEnds = ends && !inside ? FONT_SIZE + NEAR : 0
+  const under =
+    needle && gauge.value && sweep <= OPEN
+      ? Math.max(underEnds, heightUnderNeedle(radiusOver(UNDER_NEEDLE) * (1 - share)))
+      : underEnds
+  const radius = radiusOver(under)
   const center = {
-    x: room.left + (width - radius * (extent.right + extent.left)) / 2,
-    y: room.top + (height - radius * (extent.bottom + extent.top)) / 2,
+    x: around.x + (width - radius * (extent.right + extent.left)) / 2,
+    y: top + (heightOver(under) - radius * (extent.bottom + extent.top)) / 2,
   }
   const zoned = gauge.zones.length > 0 && gauge.shape === 'arc'
   const outside = zoned ? radius - ZONE - PARTED : radius
@@ -377,21 +404,21 @@ function writeValue({ center, rings, sweep }: Dial, setting: Setting): Shape[] {
   const size = Math.max(
     FONT_SIZE,
     Math.min(
-      inner * (needle ? (open ? 0.3 : 0.2) : 0.5),
-      48,
+      inner * (needle ? (open ? 0.3 : FIGURE_SIZE) : 0.5),
+      LARGEST,
       (FONT_SIZE * room) / Math.max(1, measure(text) * 1.1),
     ),
   )
   // A dial opened under its center writes over it; a needle leaves the center to its axis.
   const base = needle
-    ? center.y + (open ? inner * 0.62 : inner * 0.08 + size)
+    ? center.y + (open ? inner * 0.62 : inner * FIGURE_AWAY + size)
     : center.y + (open ? size / 3 : -4)
   const figure = textAt(center.x, base, text, theme.text, 'middle')
   const small = cut(name, inner * 1.5, measure)
   const under = inner > 3 * FONT_SIZE && name !== ''
   return [
     { ...figure, attributes: { ...figure.attributes, 'font-size': size, 'font-weight': 600 } },
-    ...(under ? [textAt(center.x, base + FONT_SIZE + 6, small, theme.muted, 'middle')] : []),
+    ...(under ? [textAt(center.x, base + NAME_AWAY, small, theme.muted, 'middle')] : []),
   ]
 }
 
