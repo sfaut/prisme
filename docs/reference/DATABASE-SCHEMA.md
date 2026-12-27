@@ -404,6 +404,7 @@ Users, with their profile and their preferences.
 | `notebook_width_percent` | `INTEGER` |  | `100` | Width of the column of a new notebook, in percent of the room. |
 | `notebook_link_levels` | `INTEGER` |  | `10` | Links between cells drawn side by side in the list of a notebook. |
 | `notebook_link_gap` | `INTEGER` |  | `3` | Gap between two of these links, in pixels. |
+| `charts` | `TEXT` |  | `'{}'` | Settings of the charts and palettes of the user, in JSON (`ChartPreferences`). |
 
 #### `user_allowed_writes`
 

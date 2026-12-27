@@ -42,6 +42,13 @@ section:
     label: 'Versions'
     description: 'The version installed and the history of the versions.'
 preferences:
+  group:
+    search:
+      label: 'Search'
+      description: 'Prisme asks GitHub.'
+    revert:
+      label: 'Going back'
+      description: 'The copy made before the last update.'
   disabled: 'Checking for updates is turned off for this run (--no-update-check).'
   check:
     label: 'Check for updates'
@@ -67,7 +74,12 @@ preferences:
     description: 'Prisme goes back to the version it ran before the last update, with the copy of its database.'
     action: 'Go back'
 versions:
-  installed: 'Installed version'
+  installed:
+    label: 'Installed version'
+    description: 'To give when reporting a problem.'
+  history:
+    label: 'History'
+    description: 'From the newest to the oldest.'
   copy: 'Copy'
   copied: 'Version copied'
   copy_refused: 'The browser refused the copy'

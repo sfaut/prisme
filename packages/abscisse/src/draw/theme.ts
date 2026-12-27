@@ -46,8 +46,10 @@ export const PAGE: Colors = {
  */
 export function resolve(element: Element): Colors {
   const style = getComputedStyle(element)
-  const value = ([name, fallback]: readonly [string, string]) =>
-    style.getPropertyValue(name).trim() || fallback
+  const value = ([name, fallback]: readonly [string, string]) => {
+    const own = style.getPropertyValue(name).trim()
+    return own === '' ? fallback : plainColor(own, element)
+  }
   return {
     text: value(VARIABLES.text),
     muted: value(VARIABLES.muted),
@@ -70,5 +72,40 @@ export function resolve(element: Element): Colors {
 export function resolveColor(color: string, element: Element): string {
   const name = /^var\((--[\w-]+)\)$/.exec(color)?.[1]
   if (name === undefined) return color
-  return getComputedStyle(element).getPropertyValue(name).trim() || 'currentColor'
+  const own = getComputedStyle(element).getPropertyValue(name).trim()
+  return own === '' ? 'currentColor' : plainColor(own, element)
+}
+
+/**
+ * Colors already turned into their digits, by what the browser computes for them.
+ */
+const PLAIN = new Map<string, string>()
+
+/**
+ * Writes a color by its digits, `#217bf4`: a page can use `light-dark()`, `oklch()` or another
+ * variable, which a drawing exported cannot, and on which no text could choose its color.
+ *
+ * @param color Color of the page.
+ * @param element Element where it is used, whose light or dark mode counts.
+ */
+function plainColor(color: string, element: Element): string {
+  if (color.startsWith('#')) return color
+  const probe = element.ownerDocument.createElement('span')
+  probe.style.color = color
+  element.append(probe)
+  const computed = getComputedStyle(probe).color
+  probe.remove()
+  const known = PLAIN.get(computed)
+  if (known !== undefined) return known
+  // Without a canvas, on a server or in a test, the color stays as the page writes it.
+  const context =
+    typeof OffscreenCanvas === 'undefined' ? null : new OffscreenCanvas(1, 1).getContext('2d')
+  if (context === null) return color
+  context.fillStyle = computed
+  context.fillRect(0, 0, 1, 1)
+  const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data
+  const digits = [red, green, blue].map((part) => part.toString(16).padStart(2, '0'))
+  const plain = `#${digits.join('')}`
+  PLAIN.set(computed, plain)
+  return plain
 }

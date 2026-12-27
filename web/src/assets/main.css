@@ -124,6 +124,16 @@
   --tooltip-fg: light-dark(var(--color-zinc-100), var(--color-zinc-100));
   --tooltip-fg-subtle: light-dark(var(--color-zinc-400), var(--color-zinc-400));
 
+  /* Charts (`packages/abscisse/`): the library reads its colors here. */
+  --abscisse-text: var(--color-fg);
+  --abscisse-muted: var(--color-fg-secondary);
+  --abscisse-line: var(--color-line);
+  --abscisse-surface: var(--color-surface);
+  --abscisse-warning: var(--color-warning);
+  --abscisse-error: var(--color-error);
+  --abscisse-tooltip: var(--tooltip-bg);
+  --abscisse-tooltip-text: var(--tooltip-fg);
+
   /* Badge of a source's flavor, in the navigator: text in the engine's
      color (MySQL blue, MariaDB brown, PostgreSQL the sky blue of its
      elephant, ClickHouse yellow, SQLite teal) on a background tinted with the same color;

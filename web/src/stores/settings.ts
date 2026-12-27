@@ -111,6 +111,7 @@ export const useSettingsStore = defineStore('settings', () => {
       notebook_width_percent: current.notebook_width_percent,
       notebook_link_levels: current.notebook_link_levels,
       notebook_link_gap: current.notebook_link_gap,
+      charts: current.charts,
       time_zone: current.time_zone,
       zoned_text: current.zoned_text,
       language: current.language,

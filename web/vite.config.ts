@@ -97,7 +97,9 @@ function pivotEngine(): Plugin {
           alias: [{ find: /^@pivot-engine(\?.*)?$/, replacement: `${modulePath}$1` }],
         },
         // Setting the allowed folders replaces the default one, the workspace: it is given back.
-        server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), abscisse, normalizePath(folder)] } },
+        server: {
+          fs: { allow: [searchForWorkspaceRoot(process.cwd()), abscisse, normalizePath(folder)] },
+        },
       }
     },
     resolveId(id) {
@@ -143,9 +145,16 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
-      // The charting library, from its sources: its build is for the applications of others.
+      // The charting library, from its sources: its build is for the applications of others. Its
+      // entries come first, as a name also stands for what it starts.
+      'abscisse/vue': fileURLToPath(new URL('../packages/abscisse/src/vue.ts', import.meta.url)),
+      'abscisse/palette': fileURLToPath(
+        new URL('../packages/abscisse/src/palette.ts', import.meta.url),
+      ),
       abscisse: fileURLToPath(new URL('../packages/abscisse/src/index.ts', import.meta.url)),
     },
+    // The library has its own Vue, for its tests: the page keeps one.
+    dedupe: ['vue'],
   },
   build: {
     rolldownOptions: {
@@ -173,6 +182,12 @@ export default defineConfig({
               name: 'notebook-text',
               test: /node_modules[\\/](@codemirror|@lezer|@mdit|markdown-it(-[a-z]+)?|dompurify)[\\/]/,
               priority: 28,
+            },
+            // The charts, with the parts of D3 they use.
+            {
+              name: 'abscisse',
+              test: /packages[\\/]abscisse[\\/]/,
+              priority: 24,
             },
             { name: 'reka-ui', test: /node_modules[\\/](reka-ui|@floating-ui)[\\/]/, priority: 25 },
             // One file per language, not one per area: the page loads the language it shows.

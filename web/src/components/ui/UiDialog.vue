@@ -101,7 +101,7 @@ function focusFirst(event: Event): void {
           large
             ? 'h-236 max-h-[calc(100dvh-(--spacing(11)))] max-w-308 overflow-hidden'
             : wide
-              ? 'h-207 max-h-[calc(100dvh-(--spacing(11)))] max-w-266 overflow-hidden'
+              ? 'h-207 max-h-[calc(100dvh-(--spacing(11)))] max-w-360 overflow-hidden'
               : 'max-w-149 gap-4 p-4'
         "
         :aria-describedby="description ? undefined : ''"

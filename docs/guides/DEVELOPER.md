@@ -140,6 +140,15 @@ The positions in the SQL text are brought back within the text when it is shorte
 
 The widths, the order, the sort and the scroll apply only to a result with the same `columns`; the filter applies to any result, on all the columns if they changed. A new run gives each new tab the display of the tab it replaces, with the configuration of the Pivoteur (`carry_over`, see "Pivoteur"). The configuration of the Pivoteur, the widths of its sections (`fields_px`, `zones_px`) and of its table are saved in `result_tabs.pivot` (see "Pivoteur"), the preferences in `users` (`GET` / `PUT /api/settings`).
 
+**Charts** (`users.charts`, part of the preferences; types `ChartPreferences`, `ChartPalette`, `crates/server/src/chart_settings.rs`):
+
+| Field | Type | Default | Role |
+|---|---|---|---|
+| `values` | setting → value | `{}` | Settings of the charts that differ from the default. The server checks their shape and their number; the names, the bounds and the defaults belong to one table of the page, `web/src/components/chart/settings/catalog.ts`, so that a setting is added there alone. A saved value that its setting no longer accepts gives the default |
+| `palettes` | `{ id, name, colors }` | `[]` | Palettes of the user: up to 12 colors, each with its light and its dark shade |
+
+The name of a setting is its path in the options of Abscisse (`line.width`), and a test compares every default with that of the library. A chart that uses a palette deleted since takes the default one.
+
 **Notebook** (`notebooks.display`, `PUT /api/notebooks/{id}/display`, `notebooks` store, received with the documents; type `NotebookDisplay`, `crates/server/src/notebooks/display.rs`):
 
 | Field | Type | Default | Role |

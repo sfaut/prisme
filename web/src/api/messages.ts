@@ -561,6 +561,8 @@ export function describe(detail: ErrorDetail, statement = ''): Message {
       )
     case 'invalid_time_zone':
       return plain(t('errors.describe.invalid_time_zone', { value: detail.value }))
+    case 'invalid_charts':
+      return plain(t('errors.describe.invalid_charts'))
     case 'invalid_language':
       return plain(t('errors.describe.invalid_language', { value: detail.value }))
     case 'relative_folder':

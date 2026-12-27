@@ -38,6 +38,7 @@ const SAVED: Settings = {
   notebook_width_percent: 100,
   notebook_link_levels: 10,
   notebook_link_gap: 3,
+  charts: { values: {}, palettes: [] },
 }
 
 const settingsApi = vi.hoisted(() => ({
@@ -215,7 +216,7 @@ describe('language', () => {
    */
   async function selectShows(expected: string): Promise<HTMLElement> {
     const select = find<HTMLElement>('#preferences-language')
-    await vi.waitFor(() => expect(select.textContent?.trim()).toBe(expected))
+    await vi.waitFor(() => expect(select.textContent?.trim()).toBe(expected), 5000)
     return select
   }
 

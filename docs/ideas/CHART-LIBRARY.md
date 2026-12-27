@@ -22,6 +22,7 @@ This document gathers the ideas for the charting library of Prisme: its name, it
 | `d3-scale`, `d3-shape`, `d3-array`, `d3-sankey`, `d3-hierarchy` | the hard computations; ISC and BSD-3-Clause |
 | SVG | follows the CSS variables of the theme, sharp in print (`docs/ideas/CHARTS.md`, section 2) |
 | A Vue component as a separate entry, `abscisse/vue` | Prisme uses it; Vue is not a dependency of the core |
+| Palettes and measures of colors as an entry of their own, `abscisse/palette` | A chart receives its colors, and knows no palette: an application takes this part only if it offers a choice |
 | An HTML element as another entry, `abscisse/element` | `<abscisse-chart>` serves a plain page, htmx and the frameworks without a wrapper |
 | Vite and Vitest | those of Prisme |
 | MIT | that of Prisme |
@@ -1157,5 +1158,13 @@ Another subject, with a roadmap of its own once the first version is done **[dec
 
 To think about later: what the library can offer in addition to drawing charts.
 
-- **Palettes at random**, from a seed: the same seed gives the same palette. To settle: the colors kept apart enough to be told from one another, checked as the known palettes are.
+- **Palettes at random**, from a seed: the same seed gives the same palette. Made: `randomPalette(seed, count)` of `abscisse/palette` draws 48 colors for each place, and keeps the farthest from those already there, for every reader, color-blind ones included. Over 50 seeds of 8 colors, the two closest are always more than 7 apart (OKLab distance × 100), and the contrast with both backgrounds above 2.5 (`packages/abscisse/tests/palette.test.ts`).
+- **Known palettes** and what they are worth for the eye, in `abscisse/palette`:
+
+  | Palette | Source of the colors |
+  |---|---|
+  | Tableau 10, Observable, D3 and Plotly (Category10), ColorBrewer Dark2 | [`d3-scale-chromatic`](https://github.com/d3/d3-scale-chromatic/tree/main/src/categorical), read on 2026-12-27 |
+  | ECharts 6 | [`tokens.ts`](https://github.com/apache/echarts/blob/master/src/visual/tokens.ts), read on 2026-12-27 |
+  | Okabe-Ito | [Color Universal Design](https://jfly.uni-koeln.de/color/), its black replaced with a gray |
+  | Metabase, Power BI, Excel | not confirmed by a source yet |
 - **Helpers by theme**, various: list to make. The parts that the charts already use are candidates, such as the grouping of dates, the shades of a palette, the color of a text over a background.

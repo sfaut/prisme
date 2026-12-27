@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Carnets'
       description: 'La taille des cellules et de la page, tant qu’elle n’est pas réglée à la main.'
+    charts:
+      label: 'Graphiques'
+      description: 'Ce que vaut chaque réglage tant qu’un graphique ne le change pas.'
     pivot:
       label: 'Pivoteur'
       description: 'Le calcul des tableaux croisés.'
@@ -31,8 +34,51 @@ preferences:
       label: 'Bases distantes'
       description: 'Comment Prisme lit les bases sur un serveur web (http, https).'
   group:
-    results: 'Résultats'
-    dates: 'Dates et heures'
+    interface:
+      label: 'Interface'
+      description: 'S’applique dès l’enregistrement.'
+    results:
+      label: 'Résultats'
+      description: 'Ce qui protège d’un résultat trop long.'
+    dates:
+      label: 'Dates et heures'
+      description: 'Pour les bases qui gardent un fuseau par session.'
+    sessions:
+      label: 'Sessions'
+      description: 'La protection la plus sûre : la base refuse elle-même.'
+    names:
+      label: 'Noms complets'
+      description: 'Évite de viser la base courante sans s’en apercevoir.'
+    writes:
+      label: 'Écritures'
+      description: 'Ce que les requêtes ont le droit de modifier.'
+    format:
+      label: 'Mise en forme'
+      description: 'Dans l’éditeur et pour Enjoliver.'
+    saving:
+      label: 'Enregistrement'
+      description: 'Le texte s’enregistre seul pendant la frappe.'
+    drafts:
+      label: 'Brouillons'
+      description: 'Ceux que l’on ferme sans les enregistrer.'
+    cells:
+      label: 'Cellules'
+      description: 'Un nouveau carnet part de ces tailles.'
+    links:
+      label: 'Liste des cellules'
+      description: 'Les liens qui montrent quelle cellule lit quelle autre.'
+    computation:
+      label: 'Calcul'
+      description: 'Dans le navigateur, sur les lignes reçues.'
+    retention:
+      label: 'Conservation'
+      description: 'Passé ce délai, les lignes sont supprimées.'
+    download:
+      label: 'Téléchargement'
+      description: 'Quand abandonner une base trop lente ou trop grande.'
+    copies:
+      label: 'Copies'
+      description: 'Prisme garde une copie de chaque base distante.'
   time_zone:
     placeholder: 'système'
   zoned:

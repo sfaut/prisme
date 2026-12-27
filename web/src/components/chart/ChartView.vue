@@ -1,0 +1,113 @@
+<!--
+  A chart in the interface: Abscisse with the settings of the user, the
+  numbers, the dates and the messages in the language shown, and the colors of
+  the theme (`--abscisse-*` of `main.css`). Every place that draws a chart goes
+  through it.
+-->
+<script setup lang="ts">
+import {
+  type ChartSpec,
+  type ChartState,
+  type DataProvider,
+  mergeOptions,
+  type Picked,
+  type Size,
+} from 'abscisse'
+import { Abscisse } from 'abscisse/vue'
+import { computed, useTemplateRef } from 'vue'
+
+import type { ChartPalette } from '@/api/generated/ChartPalette'
+import { colorMode } from '@/utils/colorMode'
+
+import { describeChart } from './messages'
+import { chartFormat } from './numbers'
+import type { ChartKind } from './settings/kinds'
+import { type ChartValues, chartOptions } from './settings/values'
+
+const props = defineProps<{
+  /**
+   * Kind chosen: a donut is a pie for Abscisse.
+   */
+  kind: ChartKind
+  /**
+   * What to draw.
+   */
+  spec: ChartSpec
+  /**
+   * Where the figures come from.
+   */
+  provider: DataProvider
+  /**
+   * Settings changed: those of the preferences, then those of the chart over
+   * them.
+   */
+  values: ChartValues
+  /**
+   * Palettes of the user.
+   */
+  palettes: readonly ChartPalette[]
+  /**
+   * Currency of the figures; absent, none.
+   */
+  currency?: string
+  /**
+   * Title and subtitle above the chart; absent, none.
+   */
+  title?: string
+  subtitle?: string
+}>()
+
+const emit = defineEmits<{
+  /**
+   * Click on a mark.
+   */
+  pick: [picked: Picked]
+  /**
+   * The chart waits, is drawn, has nothing to draw, or cannot be drawn.
+   */
+  state: [state: ChartState]
+}>()
+
+/**
+ * Settings of the drawing. Made again with the theme too: a text over a color
+ * is light or dark after the background.
+ */
+const options = computed(() => {
+  void colorMode.value
+  const { kind, values, palettes, title, subtitle } = props
+  return mergeOptions(chartOptions(kind, values, palettes), {
+    title: { text: title },
+    subtitle: { text: subtitle },
+  })
+})
+
+/**
+ * Texts of the values.
+ */
+const format = computed(() => chartFormat(props.spec, props.values, props.currency))
+
+/**
+ * The chart in the page, for its export.
+ */
+const chart = useTemplateRef<{ toSvg: (size: Size) => string }>('chart')
+
+defineExpose({
+  /**
+   * The drawing as a text, for an export.
+   */
+  toSvg: (size: Size) => chart.value?.toSvg(size) ?? '',
+})
+</script>
+
+<template>
+  <abscisse
+    ref="chart"
+    :spec
+    :provider
+    :options
+    :format
+    :describe="describeChart"
+    @pick="emit('pick', $event)"
+    @state="emit('state', $event)"
+  />
+</template>

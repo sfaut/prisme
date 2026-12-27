@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Quaderni'
       description: 'La dimensione delle celle e della pagina, finché non viene regolata a mano.'
+    charts:
+      label: 'Grafici'
+      description: 'Il valore di ogni impostazione finché un grafico non la cambia.'
     pivot:
       label: 'Pivoteur'
       description: 'Il calcolo delle tabelle pivot.'
@@ -31,8 +34,51 @@ preferences:
       label: 'Database remoti'
       description: 'Come Prisme legge i database su un server web (http, https).'
   group:
-    results: 'Risultati'
-    dates: 'Date e orari'
+    interface:
+      label: 'Interfaccia'
+      description: 'Si applica al salvataggio.'
+    results:
+      label: 'Risultati'
+      description: 'Ciò che protegge da un risultato troppo lungo.'
+    dates:
+      label: 'Date e ore'
+      description: 'Per i database che conservano un fuso orario per sessione.'
+    sessions:
+      label: 'Sessioni'
+      description: 'La protezione più sicura: è il database stesso a rifiutare.'
+    names:
+      label: 'Nomi completi'
+      description: 'Evita di agire sul database corrente senza accorgersene.'
+    writes:
+      label: 'Scritture'
+      description: 'Ciò che le query possono modificare.'
+    format:
+      label: 'Formattazione'
+      description: 'Nell’editor e per Abbellire.'
+    saving:
+      label: 'Salvataggio'
+      description: 'Il testo si salva da solo durante la digitazione.'
+    drafts:
+      label: 'Bozze'
+      description: 'Quelle chiuse senza salvarle.'
+    cells:
+      label: 'Celle'
+      description: 'Un nuovo quaderno parte da queste dimensioni.'
+    links:
+      label: 'Elenco delle celle'
+      description: 'I collegamenti che mostrano quale cella legge quale altra.'
+    computation:
+      label: 'Calcolo'
+      description: 'Nel browser, sulle righe ricevute.'
+    retention:
+      label: 'Conservazione'
+      description: 'Trascorso questo tempo, le righe vengono eliminate.'
+    download:
+      label: 'Download'
+      description: 'Quando rinunciare a un database troppo lento o troppo grande.'
+    copies:
+      label: 'Copie'
+      description: 'Prisme conserva una copia di ogni database remoto.'
   time_zone:
     placeholder: 'sistema'
   zoned:

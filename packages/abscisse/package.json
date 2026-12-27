@@ -21,6 +21,10 @@
       "types": "./dist/vue.d.ts",
       "default": "./dist/vue.js"
     },
+    "./palette": {
+      "types": "./dist/palette.d.ts",
+      "default": "./dist/palette.js"
+    },
     "./element": {
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"

@@ -13,7 +13,11 @@
     "paths": {
       "@/*": ["./src/*"],
       // The charting library, from its sources (`vite.config.ts`).
-      "abscisse": ["../packages/abscisse/src/index.ts"]
+      "abscisse": ["../packages/abscisse/src/index.ts"],
+      "abscisse/vue": ["../packages/abscisse/src/vue.ts"],
+      "abscisse/palette": ["../packages/abscisse/src/palette.ts"],
+      // One Vue for the page and for the library, which has its own for its tests.
+      "vue": ["./node_modules/vue"]
     },
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.

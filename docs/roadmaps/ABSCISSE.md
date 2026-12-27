@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 12 to 15.
+> **Left**: steps 13 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -160,10 +160,10 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 12. Preferences
 
-- ⬜ `UiColorPicker`
-- ⬜ Known palettes, palettes of the user (decisions 23 and 24)
-- ⬜ Section « Graphiques » with its preview, saved in the database
-- ⬜ The ten other sections adapted, checked one by one: before and after, light and dark, five languages, small screen, 150%, keyboard
+- ✅ `UiColorPicker`
+- ✅ Known palettes, palettes of the user (decisions 23 and 24)
+- ✅ Section « Graphiques » with its preview, saved in the database
+- ✅ The ten other sections adapted, checked one by one: before and after, light and dark, five languages, small screen, 150%, keyboard
 - ⬜ Tried by the maintainer
 
 ## 13. Editor
@@ -200,6 +200,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Histogram (step 9) |
 | 2026-12-27 | Sankey (step 10) |
 | 2026-12-27 | Ranking (step 11) |
+| 2026-12-27 | Preferences > Graphiques, palettes, the other sections at 90 rem (step 12) |
 
 What changed on the way:
 
@@ -231,5 +232,9 @@ What changed on the way:
 - A flow takes the color of its target, and that of its source in the last column, where it tells where it comes from.
 - The gaps of a Sankey take half of its height at most, whatever is asked, so that the flows stay readable; more than 5,000 flows are refused, as their placing would freeze the page.
 - Two equal series of a ranking along periods share their rank and stand one under the other: at the same height, one would hide the other.
+- One table of the page describes the settings of the charts (`web/src/components/chart/settings/catalog.ts`): name, text, control, default, kinds. The server keeps a map of values without knowing their names, so that a setting is added in one place; only what differs from the default is saved.
+- A donut is a kind of its own for the reader, and a pie with a hole for Abscisse.
+- An axis keeps the decimals that its ticks need, whatever the setting: two ticks would otherwise read the same.
+- A palette can also be drawn at random, then changed; the preview shows all its colors while it is made.
 
-**Left**: steps 12 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 13 to 15. The conclusion is completed as the steps are done.

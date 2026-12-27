@@ -131,7 +131,8 @@ impl From<SettingsError> for ApiError {
             | SettingsError::PivotRefreshMsOutOfRange
             | SettingsError::OutOfRange { .. }
             | SettingsError::InvalidTimeZone(_)
-            | SettingsError::InvalidLanguage(_) => Self::BadRequest(error.detail()),
+            | SettingsError::InvalidLanguage(_)
+            | SettingsError::InvalidCharts => Self::BadRequest(error.detail()),
             SettingsError::Sqlite(_) => {
                 tracing::error!("{error}");
                 Self::Internal

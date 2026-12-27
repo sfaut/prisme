@@ -131,6 +131,7 @@ pub(crate) fn allow_writes(db: &rusqlite::Connection, user_id: i64, writes: &[Wr
         notebook_width_percent: current.notebook_width_percent,
         notebook_link_levels: current.notebook_link_levels,
         notebook_link_gap: current.notebook_link_gap,
+        charts: current.charts,
     };
     settings::update(db, user_id, &update).unwrap();
 }
