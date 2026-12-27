@@ -1,6 +1,6 @@
 # Abscisse
 
-Charts drawn in SVG from plain JSON, without a framework: lines, bars, pie and donut, histogram, ranking, radar, funnel, Sankey. The charts follow the size of their container, the light and dark modes of the page, and the format of numbers and dates that the page gives.
+Charts drawn in SVG from plain JSON, without a framework: lines, bars, pie and donut, histogram, ranking, radar, funnel, Sankey, gauge and radial bars, units and waffle, heatmap. The charts follow the size of their container, the light and dark modes of the page, and the format of numbers and dates that the page gives.
 
 Abscisse is written for [Prisme](../../README.md) and knows nothing of it. It is not on npm yet: it is used from this repository, or from the files of `npm run build`, which need its dependencies `d3-scale`, `d3-shape` and `d3-sankey`.
 
@@ -48,6 +48,9 @@ A chart is made of **what** to draw (`spec`), **where** the figures come from (`
 | `radar`     | One spoke per value of X, one outline per series      | `options.line`      |
 | `funnel`    | What is left of a quantity, step after step           | `options.funnel`    |
 | `flows`     | Sankey: flows from a source to a target               | `options.flows`     |
+| `gauge`     | A figure on a dial, or one ring per value             | `options.gauge`     |
+| `units`     | One mark per unit: waffle, assembly, pictograms       | `options.units`     |
+| `heatmap`   | Two dimensions and a color, or days in a calendar     | `options.heat`      |
 
 Every setting has a default. They are described where they are declared: `src/contracts/spec.ts` and `src/contracts/options.ts`.
 

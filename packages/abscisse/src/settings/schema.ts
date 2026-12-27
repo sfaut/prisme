@@ -5,6 +5,7 @@
 
 import type { ChartOptions, Reference, Size } from '../contracts/options'
 import { PALETTE } from './colors'
+import { layoutRule, markRule, readBand, readTarget } from './marks'
 import {
   choice,
   color,
@@ -116,6 +117,11 @@ const heading = (height: number, bold: boolean) => ({
   color: orEmpty,
 })
 
+/**
+ * Most marks of a drawing: beyond, they are no longer told apart, and slow the page.
+ */
+export const MOST_MARKS = 5000
+
 const SCHEMA: Schema<ChartOptions> = {
   size,
   interactive: flag(true),
@@ -157,6 +163,52 @@ const SCHEMA: Schema<ChartOptions> = {
   funnel: {
     joined: flag(true),
     shares: choice('both', ['both', 'first', 'previous', 'none']),
+  },
+  gauge: {
+    min: number(0),
+    max: orNull(number(0)),
+    sweep: number(270, 90, 360),
+    shape: choice('arc', ['arc', 'needle']),
+    width: number(0, 0, 0.95),
+    round: flag(false),
+    ticks: flag(false),
+    bands: list([], readBand),
+    targets: list([], readTarget),
+    value: flag(true),
+  },
+  units: {
+    mark: markRule,
+    layout: layoutRule,
+    count: choice('value', ['value', 'share']),
+    each: number(0, 0),
+    most: whole(400, 1, MOST_MARKS),
+    total: whole(100, 1, MOST_MARKS),
+    whole: number(0, 0),
+    columns: whole(0),
+    fill: choice('auto', ['auto', 'down', 'up', 'right']),
+    sweep: number(0, 0, 360),
+    hole: orNull(number(0, 0, 0.9)),
+    rows: whole(0),
+    turn: number(0, -360, 360),
+    neck: number(0.28, 0.02, 1),
+    tube: number(0.4, 0, 0.95),
+    across: whole(0),
+    names: flag(true),
+    gap: number(0.15, 0, 0.9),
+  },
+  heat: {
+    layout: choice('grid', ['grid', 'calendar']),
+    shape: choice('square', ['square', 'circle', 'diamond', 'hexagon']),
+    scale: choice('auto', ['auto', 'one', 'two']),
+    middle: number(0),
+    color: orEmpty,
+    under: orEmpty,
+    steps: whole(0, 0, 12),
+    stretch: flag(false),
+    min: orNull(number(0)),
+    max: orNull(number(0)),
+    gap: number(2, 0),
+    radius: number(2, 0),
   },
   area: choice('auto', ['auto', true, false]),
   areaOpacity: number(0.25, 0, 1),

@@ -17,10 +17,14 @@
   color-scheme: dark;
 }
 
+html {
+  scroll-padding-top: 1.5rem;
+}
+
 body {
   display: grid;
-  gap: 2.5rem;
-  max-width: 72rem;
+  gap: 2rem 3rem;
+  max-width: 90rem;
   margin: 0 auto;
   padding: 2rem 1.25rem 4rem;
   background: var(--abscisse-surface);
@@ -28,6 +32,12 @@ body {
   font:
     1rem/1.5 system-ui,
     sans-serif;
+}
+
+.page {
+  display: grid;
+  gap: 2.5rem;
+  min-width: 0;
 }
 
 h1,
@@ -73,6 +83,107 @@ article {
 article > h3,
 article > p {
   grid-column: 1 / -1;
+}
+
+.controls {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+}
+
+.controls label {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  align-items: center;
+}
+
+.controls label[hidden] {
+  display: none;
+}
+
+pre.whole {
+  grid-column: 1 / -1;
+}
+
+article.forms {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.gallery {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+}
+
+figure {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  text-align: center;
+}
+
+figcaption {
+  color: var(--abscisse-muted);
+}
+
+.small {
+  height: 8rem;
+}
+
+#contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#contents a {
+  color: var(--abscisse-muted);
+  text-decoration: none;
+}
+
+#contents a:hover,
+#contents a:focus-visible {
+  color: var(--abscisse-text);
+  text-decoration: underline;
+}
+
+#contents [aria-current] > a {
+  color: var(--abscisse-text);
+  font-weight: 600;
+}
+
+#contents ul ul {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  body {
+    grid-template-columns: 13rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  #contents {
+    position: sticky;
+    top: 2rem;
+    max-height: calc(100vh - 4rem);
+    overflow: auto;
+  }
+
+  #contents ul {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  #contents [aria-current] > ul {
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.5rem 0 0.25rem 1rem;
+    font-size: 0.875rem;
+  }
 }
 
 .chart {

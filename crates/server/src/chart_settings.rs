@@ -19,6 +19,10 @@ const MAX_VALUES: usize = 200;
 const MAX_ITEMS: usize = 200;
 const MAX_LENGTH: usize = 1_000;
 
+/// Most characters of the text of a setting: the image of the units, written in
+/// its own address (`docs/roadmaps/ABSCISSE-KINDS.md`, decision 5).
+const MAX_TEXT_LENGTH: usize = 100_000;
+
 /// Most palettes of a user, and longest name of one, in characters.
 const MAX_PALETTES: usize = 100;
 const MAX_NAME_LENGTH: usize = 50;
@@ -98,7 +102,7 @@ pub(crate) fn are_valid(values: &ChartValues) -> bool {
                 && match value {
                     ChartValue::Flag(_) => true,
                     ChartValue::Number(number) => number.is_finite(),
-                    ChartValue::Text(text) => is_short(text),
+                    ChartValue::Text(text) => text.chars().count() <= MAX_TEXT_LENGTH,
                     ChartValue::List(items) => {
                         items.len() <= MAX_ITEMS && items.iter().all(|item| is_short(item))
                     }
@@ -156,8 +160,13 @@ mod tests {
 
     #[test]
     fn refuses_values_too_long() {
-        let long = "a".repeat(MAX_LENGTH + 1);
-        for value in [json!(long), json!([long])] {
+        let of_length = |length| "a".repeat(length);
+        let image = json!(of_length(MAX_TEXT_LENGTH));
+        assert!(preferences(json!({ "values": { "units.mark.image": image } })).is_valid());
+        for value in [
+            json!(of_length(MAX_TEXT_LENGTH + 1)),
+            json!([of_length(MAX_LENGTH + 1)]),
+        ] {
             assert!(!preferences(json!({ "values": { "axes.x.title": value } })).is_valid());
         }
     }

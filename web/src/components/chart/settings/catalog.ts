@@ -11,93 +11,25 @@
 import { Database, Hash, MessageSquare, Move3d, Palette, Shapes, Target, Type } from '@lucide/vue'
 import type { Component } from 'vue'
 
-import type { ChartValue } from '@/api/generated/ChartValue'
 import { i18n } from '@/i18n'
 
+import { GAUGE } from './gauges'
+import { HEAT } from './heat'
 import { type ChartKind, KINDS } from './kinds'
+import {
+  bound,
+  type Choice,
+  percent,
+  pixels,
+  type Setting,
+  type SettingGroup,
+  share,
+} from './setting'
+import { UNIT } from './units'
+
+export type { Setting } from './setting'
 
 const t = i18n.global.t
-
-/**
- * A choice: its value and its text.
- */
-export type Choice = readonly [value: string, label: () => string]
-
-/**
- * What a setting is changed with, and its default.
- */
-export type SettingControl =
-  | { type: 'switch'; fallback: boolean }
-  | { type: 'choice'; fallback: string; choices: readonly Choice[] }
-  | { type: 'several'; fallback: string[]; choices: readonly Choice[] }
-  | { type: 'number'; fallback: number; min: number; max: number; unit?: () => string }
-  | { type: 'bound'; fallback: ''; min?: number }
-  | { type: 'text'; fallback: '' }
-  | { type: 'color'; fallback: '' }
-  | { type: 'currency'; fallback: string }
-  | { type: 'palette'; fallback: string }
-
-/**
- * What tells whether a setting of a chart is of use.
- */
-export interface SettingContext {
-  /**
-   * Value of another setting, by its name.
-   */
-  value: (name: string) => ChartValue
-  /**
-   * Are the values of X numbers?
-   */
-  numericX: boolean
-}
-
-/**
- * A setting.
- */
-export interface Setting {
-  /**
-   * What is saved, and the path in the options of Abscisse.
-   */
-  name: string
-  label: () => string
-  help?: () => string
-  control: SettingControl
-
-  /**
-   * Kinds it changes; absent, all of them.
-   */
-  kinds?: readonly ChartKind[]
-
-  /**
-   * In the preferences only, a chart having no use for it.
-   */
-  preferences?: true
-
-  /**
-   * In each chart only, as it says something of its data.
-   */
-  own?: true
-
-  /**
-   * Is it of use with these values? Absent, always.
-   */
-  when?: (context: SettingContext) => boolean
-
-  /**
-   * Makes the value of Abscisse from that of the setting; absent, the same; `null`, not an option
-   * of Abscisse.
-   */
-  option?: ((value: ChartValue) => unknown) | null
-}
-
-/**
- * Settings of one kind of chart, under its name.
- */
-export interface SettingGroup {
-  id: string
-  label?: () => string
-  settings: readonly Setting[]
-}
 
 /**
  * Category of settings: a title of the preferences, an icon of the panel of a chart.
@@ -116,18 +48,15 @@ const ON_AXES: readonly ChartKind[] = ['lines', 'bars', 'histogram']
 const WITH_SERIES: readonly ChartKind[] = ['lines', 'bars']
 const ROUND: readonly ChartKind[] = ['pie', 'donut']
 
-const pixels = () => t('chart.unit.pixels')
-const percent = () => t('chart.unit.percent')
+/**
+ * Kinds whose legend tells the rings, the parts, or the colors of the cells.
+ */
+const NAMED: readonly ChartKind[] = ['gauge', 'radial', 'units', 'waffle', 'heatmap', 'calendar']
 
 /**
  * Size of a chart that does not follow its container, in pixels.
  */
 const FIXED_SIZE = { width: 640, height: 300 }
-
-/**
- * A share, set in percent.
- */
-const share = (value: ChartValue) => Number(value) / 100
 
 /**
  * Values of Abscisse for the area under the lines.
@@ -142,11 +71,6 @@ const SIDES: readonly Choice[] = [
   ['center', () => t('chart.choice.center')],
   ['right', () => t('chart.choice.right')],
 ]
-
-/**
- * Value of a bound: a number, or none, read in the figures.
- */
-const bound = (value: ChartValue) => (value === '' ? null : value)
 
 /**
  * Scales of an axis.
@@ -165,7 +89,7 @@ const DATA: SettingGroup = {
     {
       name: 'sort',
       label: () => t('chart.setting.sort'),
-      kinds: ['bars', 'funnel', ...ROUND],
+      kinds: ['bars', 'funnel', ...ROUND, 'radial', 'units', 'waffle'],
       own: true,
       option: null,
       control: {
@@ -899,7 +823,7 @@ const TEXTS: SettingGroup = {
       name: 'legend.place',
       label: () => t('chart.setting.legend'),
       help: () => t('chart.help.legend'),
-      kinds: [...WITH_SERIES, 'radar', ...ROUND],
+      kinds: [...WITH_SERIES, 'radar', ...ROUND, ...NAMED],
       control: {
         type: 'choice',
         fallback: 'top',
@@ -1165,7 +1089,7 @@ export const CATEGORIES: readonly SettingCategory[] = [
     id: 'shape',
     icon: Shapes,
     label: () => t('chart.category.shape'),
-    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL],
+    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL, GAUGE, UNIT, HEAT],
   },
   { id: 'numbers', icon: Hash, label: () => t('chart.category.numbers'), groups: [NUMBERS] },
   { id: 'axes', icon: Move3d, label: () => t('chart.category.axes'), groups: [AXES] },

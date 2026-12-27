@@ -14,7 +14,9 @@ import type { ChartValue } from '@/api/generated/ChartValue'
 
 import { type Setting, SETTINGS } from './catalog'
 import type { ChartKind } from './kinds'
+import { isImageAddress } from './markImage'
 import { shadesOfPalette } from './palettes'
+import { readZone } from './zones'
 
 /**
  * Values changed, by the name of their setting.
@@ -44,6 +46,10 @@ function accepts({ control }: Setting, value: ChartValue): boolean {
       return value === '' || /^#[0-9a-f]{6}$/i.test(String(value))
     case 'currency':
       return /^[A-Z]{3}$/.test(String(value))
+    case 'image':
+      return typeof value === 'string' && isImageAddress(value)
+    case 'zones':
+      return Array.isArray(value) && value.every((item) => readZone(item) !== null)
     case 'palette':
     case 'text':
       return typeof value === 'string'
@@ -113,6 +119,14 @@ function put(options: Record<string, unknown>, path: string, value: unknown): vo
 }
 
 /**
+ * Options that make a kind of the interface from one of Abscisse.
+ */
+const MADE_BY: Partial<Record<ChartKind, Record<string, unknown>>> = {
+  waffle: { 'units.count': 'share' },
+  calendar: { 'heat.layout': 'calendar' },
+}
+
+/**
  * Makes the options of Abscisse from the settings.
  *
  * @param kind Kind of the chart.
@@ -128,13 +142,17 @@ export function chartOptions(
   const options: Record<string, unknown> = {
     colors: colorsOf(shadesOfPalette(palette, palettes)),
   }
+  const context = { kind, value: (name: string) => valueNamed(name, values) }
   for (const setting of SETTINGS.values()) {
-    const { name, kinds, option } = setting
+    const { name, kinds, option, path = name } = setting
     if (option === null || (kinds !== undefined && !kinds.includes(kind))) {
       continue
     }
     const value = valueOf(setting, values)
-    put(options, name, option === undefined ? value : option(value))
+    put(options, path, option === undefined ? value : option(value, context))
+  }
+  for (const [path, value] of Object.entries(MADE_BY[kind] ?? {})) {
+    put(options, path, value)
   }
   return options as ChartOptions
 }

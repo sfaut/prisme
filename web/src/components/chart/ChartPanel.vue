@@ -107,6 +107,7 @@ const marked = computed(() => ['lines', 'bars', 'histogram'].includes(props.kind
 const categories = computed(() => {
   const context = {
     value: (name: string) => valueNamed(name, values.value),
+    kind: props.kind,
     numericX: props.numericX,
   }
   return CATEGORIES.map(({ id: name, icon, label, groups }) => {
@@ -225,13 +226,22 @@ function resetSeries(): void {
 }
 
 /**
+ * Can the series of a kind be put in another order? The places of a Sankey and of a ranking follow
+ * their figures; the parts of a gauge and of units, their column.
+ *
+ * @param kind Kind.
+ */
+const isMovable = (kind: ChartKind) =>
+  !['flows', 'ranks', 'gauge', 'radial', 'units', 'waffle'].includes(kind)
+
+/**
  * Is the control of a setting too wide for the right of its name?
  *
  * @param setting Setting.
  */
 function isStacked({ control }: Setting): boolean {
   return (
-    ['several', 'text', 'currency', 'palette'].includes(control.type) ||
+    ['several', 'text', 'currency', 'palette', 'image', 'zones'].includes(control.type) ||
     (control.type === 'choice' && control.choices.some(([, label]) => label().length > LONGEST))
   )
 }
@@ -344,7 +354,7 @@ const LONGEST = 13
               <chart-panel-series
                 :series
                 :palette
-                :movable="kind !== 'flows' && kind !== 'ranks'"
+                :movable="isMovable(kind)"
                 :colors="model.colors"
                 @update:colors="model = { ...model, colors: $event }"
                 @reorder="reorder"

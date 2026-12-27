@@ -30,3 +30,8 @@ export const SALES: Rows = Array.from({ length: 1400 }, (_, sale) => {
   )
   return { sold_at: date.toISOString().slice(0, 16), country, amount }
 })
+
+/**
+ * The same sales, without the first days of a third year.
+ */
+export const TWO_YEARS: Rows = SALES.filter(({ sold_at }) => String(sold_at) < '2027')

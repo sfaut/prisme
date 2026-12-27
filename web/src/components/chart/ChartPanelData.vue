@@ -17,7 +17,11 @@ import {
   COMPUTES,
   type DataChoices,
   dataChoices,
+  groupsDates,
+  hasSeries,
   hasSeveralFigures,
+  hasX,
+  hasYears,
   xFields,
   yFields,
 } from './data/choices'
@@ -100,6 +104,15 @@ const xLabel = computed(() => {
       return t('chart.data.ranked')
     case 'funnel':
       return t('chart.data.steps')
+    case 'radial':
+      return t('chart.data.rings')
+    case 'units':
+    case 'waffle':
+      return props.choices.series === NONE ? t('chart.data.parts') : t('chart.data.drawings')
+    case 'heatmap':
+      return t('chart.data.columns')
+    case 'calendar':
+      return t('chart.data.days')
     case 'radar':
       return t('chart.data.spokes')
     case 'histogram':
@@ -136,11 +149,29 @@ const alongItems = computed(() => [none.value, ...itemsOf(free.value)])
 
 const seriesItems = computed(() => [
   ...(props.kind === 'flows' ? [] : [none.value]),
-  ...(hasSeveralFigures(props.kind) && isPart(props.choices.grouping)
+  ...(hasYears(props.kind) && isPart(props.choices.grouping)
     ? [{ value: YEARS, label: t('chart.data.years') }]
     : []),
   ...itemsOf(free.value),
 ])
+
+/**
+ * Name of the series: the target of the flows, the rows of a heatmap, the parts of units, which
+ * then have a drawing per value of X.
+ */
+const seriesLabel = computed(() => {
+  switch (props.kind) {
+    case 'flows':
+      return t('chart.data.target')
+    case 'heatmap':
+      return t('chart.data.lines')
+    case 'units':
+    case 'waffle':
+      return t('chart.data.parts_of_each')
+    default:
+      return t('chart.data.series')
+  }
+})
 
 const computeItems = computed(() => {
   const labels = {
@@ -159,7 +190,7 @@ const computeItems = computed(() => {
  */
 const dated = computed(() => {
   const name = props.kind === 'ranks' ? props.choices.along : props.choices.x
-  return props.choices.compute === NONE
+  return props.choices.compute === NONE || !groupsDates(props.kind)
     ? undefined
     : props.fields.find((field) => field.name === name && isDated(field))
 })
@@ -204,6 +235,7 @@ const sliced = computed(() => {
 
 <template>
   <chart-panel-row
+    v-if="hasX(kind)"
     :label="xLabel"
     :for="`${id}-x`"
     :changed="'x' in model"
@@ -301,8 +333,8 @@ const sliced = computed(() => {
     />
   </chart-panel-row>
   <chart-panel-row
-    v-if="kind !== 'pie' && kind !== 'donut' && kind !== 'ranks' && kind !== 'funnel'"
-    :label="kind === 'flows' ? $t('chart.data.target') : $t('chart.data.series')"
+    v-if="hasSeries(kind)"
+    :label="seriesLabel"
     :for="`${id}-series`"
     :changed="'series' in model"
     @undo="change('series', undefined)"
@@ -311,7 +343,7 @@ const sliced = computed(() => {
       :id="`${id}-series`"
       :model-value="choices.series"
       :items="seriesItems"
-      :label="kind === 'flows' ? $t('chart.data.target') : $t('chart.data.series')"
+      :label="seriesLabel"
       class="w-full"
       @update:model-value="change('series', $event)"
     />

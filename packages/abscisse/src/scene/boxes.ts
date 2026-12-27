@@ -21,6 +21,28 @@ export interface Boxed {
 }
 
 /**
+ * Moves of the keyboard along a list.
+ *
+ * @param order Its places, in order.
+ */
+export function listMoves(order: readonly number[]): Surface['move'] {
+  return (key, reading) => {
+    const index = reading === null ? -1 : order.indexOf(reading.place)
+    const moves: Record<string, number> = {
+      ArrowUp: index - 1,
+      ArrowLeft: index - 1,
+      ArrowDown: index + 1,
+      ArrowRight: index + 1,
+      Home: 0,
+      End: order.length - 1,
+    }
+    const next = moves[key]
+    if (next === undefined) return null
+    return { place: order[Math.max(0, Math.min(order.length - 1, next))] ?? 0, series: -1 }
+  }
+}
+
+/**
  * Makes a list of boxes readable.
  *
  * @param list What is drawn.
@@ -53,20 +75,7 @@ export function boxSurface<T extends Boxed>(
       const middle = { x: (left + right) / 2, y: (top + bottom) / 2 }
       return mark === undefined ? middle : { ...middle, box: mark }
     },
-    move(key, reading) {
-      const index = reading === null ? -1 : order.indexOf(reading.place)
-      const moves: Record<string, number> = {
-        ArrowUp: index - 1,
-        ArrowLeft: index - 1,
-        ArrowDown: index + 1,
-        ArrowRight: index + 1,
-        Home: 0,
-        End: order.length - 1,
-      }
-      const next = moves[key]
-      if (next === undefined) return null
-      return { place: order[Math.max(0, Math.min(order.length - 1, next))] ?? 0, series: -1 }
-    },
+    move: listMoves(order),
     tell({ place }) {
       const one = list[place]
       return one === undefined ? { title: '', rows: [], total: null, more: 0 } : tell(one)

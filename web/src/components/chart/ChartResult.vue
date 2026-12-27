@@ -124,6 +124,14 @@ const spec = computed(() =>
   ),
 )
 
+/**
+ * What the result lacks for this kind.
+ */
+const missing = computed(() => {
+  if (kind.value === 'calendar') return t('chart.data.no_date')
+  return kind.value === 'histogram' ? t('chart.data.no_number') : t('chart.data.no_target')
+})
+
 const numericX = computed(() =>
   fields.value.some((field) => field.name === choices.value.x && isNumber(field)),
 )
@@ -163,7 +171,7 @@ function follow(state: ChartState): void {
   <div ref="root" class="flex min-h-0 min-w-0 flex-1">
     <div class="flex min-h-0 min-w-0 flex-1 overflow-auto p-3">
       <p v-if="spec === null" role="status" class="m-auto text-center text-fg-secondary">
-        {{ kind === 'histogram' ? $t('chart.data.no_number') : $t('chart.data.no_target') }}
+        {{ missing }}
       </p>
       <chart-view
         v-else-if="provider"

@@ -5,7 +5,7 @@
 import type { ChartSpec, DatePart, Dimension, Period } from 'abscisse'
 
 import { ROWS } from '../pivotProvider'
-import type { ChartKind } from '../settings/kinds'
+import { type ChartKind, drawnAs } from '../settings/kinds'
 import { type ChartValues, valueNamed } from '../settings/values'
 import type { DataChoices } from './choices'
 import { type Field, isDated, NONE, YEARS } from './fields'
@@ -36,10 +36,13 @@ export function chartSpec(
     const dated = fields.some((field) => field.name === name && isDated(field))
     return { field: name, label: name, ...(dated ? { type: 'date' } : {}) }
   }
+  const y = measuresOf(choices, rows)
+  if (kind === 'gauge') {
+    return { kind, y }
+  }
   if (x === null) {
     return null
   }
-  const y = measuresOf(choices, rows)
   const order = values.order
   const ordered = Array.isArray(order) && order.length > 0 ? { order } : {}
   switch (kind) {
@@ -75,6 +78,23 @@ export function chartSpec(
         series: plain(x),
         best: text('best') as 'highest' | 'lowest',
       }
+    case 'radial':
+    case 'units':
+    case 'waffle':
+      return {
+        kind: drawnAs(kind),
+        x: group(x),
+        y,
+        ...(series === NONE ? {} : { series: plain(series) }),
+        ...(text('sort') === 'value' ? { sort: 'value' } : {}),
+        ...ordered,
+      }
+    case 'calendar': {
+      const own = { field: x, label: x }
+      const days: Dimension =
+        choices.compute === NONE ? { ...own, type: 'date' } : { ...own, step: 'day' }
+      return { kind: drawnAs(kind), x: days, y }
+    }
     default: {
       const stack = text('stack')
       const sort = text('sort')

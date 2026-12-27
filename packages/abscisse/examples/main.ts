@@ -2,7 +2,7 @@
  * The page of the examples: the core in a plain page, then the HTML element.
  */
 
-import { type Chart, createChart, dataProvider } from 'abscisse'
+import { type Chart, type ChartOptions, createChart, dataProvider } from 'abscisse'
 import 'abscisse/element'
 
 import { AROUND } from './around'
@@ -11,12 +11,16 @@ import type { Example } from './example'
 import { describe, format } from './french'
 import { FLOWS } from './flows'
 import { FUNNEL } from './funnel'
+import { GAUGE } from './gauge'
+import { HEATMAP } from './heatmap'
 import { HISTOGRAM } from './histogram'
 import { LINES } from './lines'
 import { METABASE } from './palette'
+import { showPlayground } from './playground'
 import { RADAR } from './radar'
 import { RANKS } from './ranks'
 import { PIE } from './pie'
+import { FORM, FORMS, UNITS, WAFFLES } from './units'
 
 /**
  * Makes an element with a text.
@@ -50,6 +54,7 @@ const charts: Chart[] = []
  */
 function show({ title, text, data, spec, options }: Example, place: Element): void {
   const article = document.createElement('article')
+  article.id = `${place.id}-${place.querySelectorAll('article').length + 1}`
   const chart = make('div', '', 'chart')
   const told = make('p', '', 'told')
   told.setAttribute('role', 'status')
@@ -67,6 +72,10 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
 }
 
 for (const [id, examples] of Object.entries({
+  gauge: GAUGE,
+  units: UNITS,
+  waffle: WAFFLES,
+  heatmap: HEATMAP,
   funnel: FUNNEL,
   radar: RADAR,
   ranks: RANKS,
@@ -80,6 +89,67 @@ for (const [id, examples] of Object.entries({
   const place = document.querySelector(`#${id}`) as Element
   for (const example of examples) show(example, place)
 }
+
+/**
+ * Shows every form of the units, one small chart each.
+ *
+ * @param place Where they go.
+ */
+function showForms(place: Element): void {
+  for (const [title, forms] of Object.entries(FORMS)) {
+    const article = make('article', '', 'forms')
+    article.id = `${place.id}-${title.toLowerCase()}`
+    const list = make('div', '', 'gallery')
+    article.append(make('h3', title), list)
+    place.append(article)
+    for (const { name, options } of forms) {
+      const figure = document.createElement('figure')
+      const chart = make('div', '', 'small')
+      figure.append(chart, make('figcaption', name))
+      list.append(figure)
+      const own: ChartOptions = { colors: METABASE, legend: { place: 'none' }, ...options }
+      charts.push(createChart(chart, { ...FORM, provider: dataProvider(FORM.data), options: own }))
+    }
+  }
+}
+showForms(document.querySelector('#units') as Element)
+charts.push(showPlayground(document.querySelector('#units') as Element))
+
+/**
+ * Writes the table of contents: the kinds, and the examples of the one being read.
+ */
+function writeContents(): void {
+  const list = document.querySelector('#contents ul') as Element
+  const sections = [...document.querySelectorAll('section[id]')]
+  const link = (target: Element, title: string) => {
+    const item = make('li')
+    const anchor = document.createElement('a')
+    anchor.href = `#${target.id}`
+    anchor.textContent = title
+    item.append(anchor)
+    return item
+  }
+  const items = sections.map((section) => {
+    const item = link(section, section.querySelector('h2')?.textContent ?? '')
+    const own = make('ul')
+    for (const article of section.querySelectorAll('article')) {
+      own.append(link(article, article.querySelector('h3')?.textContent ?? ''))
+    }
+    if (own.childElementCount > 0) item.append(own)
+    list.append(item)
+    return item
+  })
+  const follow = () => {
+    const past = sections.findLastIndex((one) => one.getBoundingClientRect().top < innerHeight / 3)
+    items.forEach((item, index) => {
+      if (index === Math.max(0, past)) item.setAttribute('aria-current', 'true')
+      else item.removeAttribute('aria-current')
+    })
+  }
+  addEventListener('scroll', follow, { passive: true })
+  follow()
+}
+writeContents()
 
 document.querySelector('#french')?.addEventListener('change', (event) => {
   const { checked } = event.target as HTMLInputElement

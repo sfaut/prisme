@@ -504,12 +504,19 @@ Plain JSON: it is what an application saves.
 ```ts
 export interface ChartSpec {
   kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
+    | 'gauge' | 'units' | 'heatmap'
 
-  /** Left out by a ranking without a period alone, drawn as a podium. */
+  /**
+   * Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by
+   * units whose parts are the series.
+   */
   x?: Dimension
   y: Measure[]
 
-  /** One line, one color of bars... per value of this column. */
+  /**
+   * One line, one color of bars, one row of a heatmap... per value of this column. In units, the
+   * parts of each drawing, one drawing per value of X.
+   */
   series?: Dimension
 
   /**
@@ -633,6 +640,9 @@ export interface ChartOptions {
   ranks?: RankOptions
   flows?: FlowOptions
   funnel?: FunnelOptions
+  gauge?: GaugeOptions
+  units?: UnitOptions
+  heat?: HeatOptions
 
   /** Area under each line. Default: 'auto', when the lines are stacked. */
   area?: boolean | 'auto'
@@ -779,6 +789,223 @@ export interface FunnelOptions {
    * 'both'.
    */
   shares?: 'both' | 'first' | 'previous' | 'none'
+}
+
+/** Gauge: one arc for a figure, or one ring per value of X, or per measure. */
+export interface GaugeOptions {
+  /**
+   * Bounds of the dial. Default: 0, and the round number that follows the greatest figure, band and
+   * target. A figure beyond them is drawn at the bound, and told.
+   */
+  min?: number
+  max?: number | null
+
+  /** Part of the circle that the dial takes, in degrees, from 90 to 360. Default: 270. */
+  sweep?: number
+
+  /**
+   * How the figure is shown: by the length of the arc (default), or by a needle, for one figure
+   * alone.
+   */
+  shape?: 'arc' | 'needle'
+
+  /**
+   * Thickness of the ring, or of all the rings, as a share of the radius. Default: 0, for 0.26
+   * with one ring and 0.7 with several.
+   */
+  width?: number
+
+  /** Rounded ends. Default: false. */
+  round?: boolean
+
+  /** Values written along the dial, with their ticks. Default: false. */
+  ticks?: boolean
+
+  /** Zones of the dial: the arc takes the color of the one that holds its figure. */
+  bands?: GaugeBand[]
+
+  /** Values to reach, marked across the rings. */
+  targets?: GaugeTarget[]
+
+  /** Figure written in the middle. Default: true. */
+  value?: boolean
+}
+
+export interface GaugeBand {
+  from: number
+  to: number
+  color: string
+  label?: string
+}
+
+export interface GaugeTarget {
+  at: number
+  label?: string
+
+  /** Default: that of the texts. */
+  color?: string
+}
+
+/** Outlines that the library knows, each one as a mark and as an arrangement. */
+export type OutlineName =
+  | 'triangle'
+  | 'diamond'
+  | 'hexagon'
+  | 'star'
+  | 'heart'
+  | 'drop'
+  | 'house'
+  | 'person'
+  | 'tree'
+  | 'bolt'
+
+/**
+ * An outline of one's own: the `d` of an SVG path, in a box of 100 by 100 unless `box` says
+ * another one.
+ */
+export interface OwnOutline {
+  path: string
+
+  /** Left, top, width and height, as the `viewBox` of an SVG. */
+  box?: number[]
+}
+
+/** An image as a mark: its address, or a file as a `data:` address. */
+export interface OwnImage {
+  image: string
+
+  /**
+   * Fills the image with the color of its part, its transparent areas left aside. Without it, the
+   * image keeps its colors, which no longer tell the parts. Default: true.
+   */
+  tint?: boolean
+}
+
+/**
+ * Units: one mark for one unit, or for a number of them. A waffle is the arrangement 'grid' with
+ * the mark 'square'.
+ */
+export interface UnitOptions {
+  /** Default: 'circle'. */
+  mark?: 'circle' | 'square' | OutlineName | OwnOutline | OwnImage
+
+  /**
+   * How the marks stand together: in rows, as seats around a circle or a half circle, in one group
+   * or in one column per part, or inside an outline. Default: 'grid'.
+   */
+  layout?: 'grid' | 'circle' | 'half' | 'groups' | 'columns' | 'funnel' | OutlineName | OwnOutline
+
+  /** What the marks count: the values (default), or the shares of a whole. */
+  count?: 'value' | 'share'
+
+  /**
+   * Value of one mark. Default: 0, for the round number that keeps `most` marks at most; it is
+   * then written under the drawing.
+   */
+  each?: number
+
+  /** Default: 400. */
+  most?: number
+
+  /** Marks of a drawing of shares. Default: 100. */
+  total?: number
+
+  /**
+   * The whole that the parts are taken from, the rest being drawn in gray. Default: 0, for their
+   * sum.
+   */
+  whole?: number
+
+  /**
+   * Marks of a row, in a grid and in each column of 'columns'. Default: 0, for as many as make the
+   * greatest marks; 10 in a grid of shares.
+   */
+  columns?: number
+
+  /**
+   * Way the parts follow one another in a grid, in an outline and around a circle, where 'right'
+   * gives each one a sector, 'down' the outer rows first, 'up' the inner ones first. Default:
+   * 'auto', 'right' around a circle, 'down' elsewhere.
+   */
+  fill?: 'auto' | 'down' | 'up' | 'right'
+
+  /**
+   * Seats of 'circle' and 'half': the part of the circle that they take, in degrees, from 30 to
+   * 360. Default: 0, for 360 and 180.
+   */
+  sweep?: number
+
+  /**
+   * Seats: radius of the hole in the middle, as a share of that of the whole. Default: null, for
+   * 0.18 around a circle and 0.36 in a half circle.
+   */
+  hole?: number | null
+
+  /** Seats: number of rows, which then decides of the hole. Default: 0, as the marks need. */
+  rows?: number
+
+  /** Turns the seats or an outline, clockwise, in degrees. Default: 0. */
+  turn?: number
+
+  /** Funnel: width of its tube and height of its tube, as shares of its own. Default: 0.28 and 0.4. */
+  neck?: number
+  tube?: number
+
+  /**
+   * 'groups' and 'columns': parts side by side. Default: 0, for as many as make the greatest groups,
+   * and for all the columns.
+   */
+  across?: number
+
+  /** 'groups' and 'columns': writes the name and the figure of each part under it. Default: true. */
+  names?: boolean
+
+  /** Room between two marks, as a share of their distance. Default: 0.15. */
+  gap?: number
+}
+
+/** Heatmap: one cell per value of X and per series, its color telling its figure. */
+export interface HeatOptions {
+  /**
+   * One row per series (default), or days as in a calendar: one column per week, one row per day
+   * of the week, one block per year.
+   */
+  layout?: 'grid' | 'calendar'
+
+  /** Default: 'square'. */
+  shape?: 'square' | 'circle' | 'diamond' | 'hexagon'
+
+  /**
+   * One color, from light to full, or two on both sides of `middle`. Default: 'auto', two when the
+   * figures stand on both sides of it.
+   */
+  scale?: 'auto' | 'one' | 'two'
+  middle?: number
+
+  /** Color above the middle, or the only one. Default: '', the first of the palette. */
+  color?: string
+
+  /** Color under the middle. Default: '', the one of the palette farthest from the other. */
+  under?: string
+
+  /** Number of colors on each side of the middle. Default: 0, as many as there are figures. */
+  steps?: number
+
+  /**
+   * Bounds of the colors. Default: those of the figures. A figure beyond them takes the color of
+   * the bound, and is told.
+   */
+  min?: number | null
+  max?: number | null
+
+  /** Stretches the cells over the room, instead of keeping them as wide as high. Default: false. */
+  stretch?: boolean
+
+  /** Between two cells, in pixels. Default: 2. */
+  gap?: number
+
+  /** Corners of the squares, in pixels. Default: 2. */
+  radius?: number
 }
 
 export interface FlowOptions {
@@ -983,7 +1210,7 @@ export interface ChartInput {
   format?: (
     value: number | string,
     field: string,
-    place: 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip',
+    place: 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'weekday',
   ) => string
 
   /** Text of a message, in the language of the reader. Default: English. */
@@ -1134,6 +1361,57 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 - One figure, without series. A negative one is refused by a message; a step without a figure is left out and counted.
 - The widest bar is that of the greatest figure, which is not always the first one: a step may grow.
 
+### Gauge and radial bars
+
+`kind: 'gauge'` places a figure between two bounds, on a dial. Without `x`, there is one ring per measure, hence a single one most often; with `x`, one ring per value, known as radial bars. They are one kind: the same dial, the same bounds, and the number of rings alone changes.
+
+- `options.gauge.shape`: the length of an arc, or a needle, for one figure alone.
+- The dial ends at `max`, else at the end of its zones, else at the round number after the greatest figure. A figure beyond the bounds is drawn at the bound, written whole, and told under the chart. The arc starts at 0 when the dial goes below it.
+- `bands` are the zones: the arc takes the color of the one that holds its figure, and the tooltip its name. `targets` are the values to reach, marked across the rings.
+- `sweep` opens the dial from a quarter to the whole circle. Between 180 and 270 degrees, the names of several rings stand in the part left empty; otherwise the legend has them.
+- With rounded ends (`round`), the figure is at the middle of the round, as are the bounds.
+
+The rings nearer to the center are shorter for the same figure: angles compare, lengths do not. Horizontal bars compare better, and stay the proposal of a reader in doubt.
+
+### Units, waffle
+
+`kind: 'units'` draws one mark per unit, or per round number of them, told under the chart (`1 mark = 50`). The marks of a value have its color. Three choices are independent:
+
+- **What the marks count** (`count`): the values, or the shares of a whole. Shares take 100 marks (`total`), given by the greatest remainders, so that their number is exact; a part with a value keeps one mark at least. `whole` gives the whole that the parts are taken from, the rest being gray.
+- **How they stand** (`layout`): in a grid, as seats around a circle or in a half circle, in one group or one column per value, or inside an outline: a funnel, ten outlines of the library, or the path of an SVG.
+- **What they are** (`mark`): a circle, a square, one of the same ten outlines, the path of an SVG, or an image. An image is given by its address, or by a file written in a `data:` address; it is filled with the color of its part unless `tint` is false, so that the parts are still told apart. Only images of the page, of the web (`http`, `https`) or `data:image/` are accepted. A browser runs no script in an image shown this way. An export of the chart keeps the address: a program that opens it without the network shows only the images written in it.
+
+Every arrangement has its settings, each one chosen after the room and the marks when it is left alone:
+
+| Arrangement | Settings |
+|---|---|
+| Seats, `circle` and `half` | `sweep`, `hole`, `rows`, `turn`, `fill` |
+| `grid` | `columns`, `fill` |
+| `groups` | `across`, `names` |
+| `columns` | `columns` (marks of a row of each one), `across`, `names` |
+| `funnel` | `neck`, `tube`, `turn`, `fill` |
+| Outlines | `turn`, `fill`, or a path of one's own |
+
+`gap` sets the room between the marks in all of them.
+
+The **waffle** is `layout: 'grid'`, `mark: 'square'`, `count: 'share'`. With a series, each value of X has its own drawing, all with the same value of a mark: dates on X give one waffle per period.
+
+The outlines were drawn for Abscisse. The unit chart and the waffle of ApexCharts are paid kinds, outside its free license: their behaviours were read in their documents, neither their code nor their drawings.
+
+A negative figure is refused, and more than 5,000 marks too.
+
+### Heatmap
+
+`kind: 'heatmap'` puts a column per value of X, a row per series, and tells the figure of each cell by its color.
+
+- The color goes from light to full as an opacity over the background, so that light and dark pages each have their own light end. With figures on both sides of `middle` (0), a second color, the farthest in the palette, takes those under it; both sides are on one scale, so that two equal gaps have the same strength.
+- `steps` cuts the scale into a few colors, `min` and `max` bound it. The strip of the legend writes its bounds, and shows the figure under the pointer.
+- A cell without data is gray, and the legend says so: it is neither 0 nor the lowest figure.
+- `shape`: squares, or cells stretched over the room with `stretch`; hexagons are regular and shifted by half a cell; circles and diamonds.
+- `layout: 'calendar'` puts days on X in columns of weeks and rows of weekdays, from Monday, one block per year.
+
+The waffle and the heatmap look alike and answer two questions: the squares of a waffle are counted, the cells of a heatmap are read by their color. Hence two kinds, which share neither their data nor their settings.
+
 ## 6. Kinds
 
 Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
@@ -1148,7 +1426,9 @@ Every kind considered. The others of the table were compared too, as they weighe
 | Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
 | Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
 | Pie with levels | labels from the center outwards, value | one ring per level, each part under its parent |
-| Heatmap | X and Y (categories), value | one cell per pair, its color darker as the value grows |
+| Heatmap | X and a column of series, value; or days alone | one cell per pair, or per day of a calendar, its color stronger as the value grows |
+| Gauge, radial bars | one Y; or X (category) and one Y; or several Y | one arc per figure between two bounds, or a needle |
+| Units, waffle | label, value; or a date too | one mark per unit, in a grid, around a circle or inside an outline |
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
 | Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
 | Scatter plot | X, Y (numbers), a column of series | one point per row |
@@ -1159,7 +1439,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5).
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5). The **gauge**, the **units** with their waffle, and the **heatmap** were made then too (`docs/roadmaps/ABSCISSE-KINDS.md`, section 5).
 
 ## 7. Large results
 

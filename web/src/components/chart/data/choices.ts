@@ -23,7 +23,8 @@ export const COMPUTES = ['sum', 'avg', 'count', 'min', 'max', NONE] as const
  */
 export interface DataChoices {
   /**
-   * Column of X; the numbers cut in classes of a histogram, the names of a ranking.
+   * Column of X; the numbers cut in classes of a histogram, the names of a ranking; `null` for a
+   * gauge, or for a result without a column that fits.
    */
   x: string | null
   /**
@@ -57,7 +58,48 @@ export interface DataChoices {
  * Kinds that draw several figures.
  */
 export function hasSeveralFigures(kind: ChartKind): boolean {
-  return kind === 'lines' || kind === 'bars' || kind === 'radar'
+  return kind === 'lines' || kind === 'bars' || kind === 'radar' || kind === 'gauge'
+}
+
+/**
+ * Has a kind a group of its own for X? A gauge has figures alone.
+ */
+export function hasX(kind: ChartKind): boolean {
+  return kind !== 'gauge'
+}
+
+/**
+ * Kinds without a column of series.
+ */
+const WITHOUT_SERIES: readonly ChartKind[] = [
+  'pie',
+  'donut',
+  'ranks',
+  'funnel',
+  'gauge',
+  'radial',
+  'calendar',
+]
+
+/**
+ * Can a kind take a column of series, or the target of the flows?
+ */
+export function hasSeries(kind: ChartKind): boolean {
+  return !WITHOUT_SERIES.includes(kind)
+}
+
+/**
+ * Can a kind have one series per year, the dates being grouped all years together?
+ */
+export function hasYears(kind: ChartKind): boolean {
+  return kind === 'heatmap' || (hasSeries(kind) && hasSeveralFigures(kind))
+}
+
+/**
+ * Does a kind group the dates as asked? A calendar has days.
+ */
+export function groupsDates(kind: ChartKind): boolean {
+  return kind !== 'calendar'
 }
 
 /**
@@ -76,6 +118,8 @@ function isRound(kind: ChartKind): boolean {
  * @param fields Columns of the result.
  */
 export function xFields(kind: ChartKind, fields: Field[]): Field[] {
+  if (!hasX(kind)) return []
+  if (kind === 'calendar') return fields.filter(isDated)
   return kind === 'histogram' ? fields.filter(isNumber) : fields
 }
 
@@ -86,12 +130,14 @@ export function xFields(kind: ChartKind, fields: Field[]): Field[] {
  * @param fields Columns of the result.
  */
 function proposedX(kind: ChartKind, fields: Field[]): Field | undefined {
+  if (!hasX(kind)) return undefined
+  if (kind === 'calendar') return fields.find(isDated)
   if (kind === 'histogram') {
     return fields.find(isFigure) ?? fields.find(isNumber)
   }
   const dated = fields.find(isDated)
   const named = fields.find((field) => !isNumber(field) && !isDated(field))
-  const along = kind === 'lines' || kind === 'bars'
+  const along = kind === 'lines' || kind === 'bars' || kind === 'heatmap'
   return (
     (along ? (dated ?? named) : (named ?? dated)) ??
     fields.find((field) => !isFigure(field)) ??
@@ -157,7 +203,10 @@ export function dataChoices(kind: ChartKind, fields: Field[], values: ChartValue
   const along = kind === 'ranks' && has(savedAlong, free) ? savedAlong : NONE
   const dates = kind === 'ranks' ? along : x
   // Dates are grouped to compute on them: values drawn as they are keep theirs.
-  const isDate = compute !== NONE && fields.some((field) => field.name === dates && isDated(field))
+  const isDate =
+    groupsDates(kind) &&
+    compute !== NONE &&
+    fields.some((field) => field.name === dates && isDated(field))
   const grouping = isDate ? ((chosen(values, 'grouping') ?? 'auto') as Grouping | 'auto') : 'none'
   const every = values.every
 
@@ -190,13 +239,16 @@ function seriesOf(
   parted: boolean,
   y: string[],
 ): string {
-  if (free.some(({ name }) => name === saved)) {
-    return isRound(kind) || kind === 'ranks' || kind === 'funnel' ? NONE : saved!
-  }
+  if (!hasSeries(kind)) return NONE
+  if (free.some(({ name }) => name === saved)) return saved!
   if (kind === 'flows') {
     const others = free.filter(({ name }) => !y.includes(name))
     const target = others.find((field) => !isNumber(field) && !isDated(field)) ?? others[0]
     return target?.name ?? NONE
   }
-  return hasSeveralFigures(kind) && parted && saved !== NONE ? YEARS : NONE
+  if (saved === NONE) return NONE
+  if (hasYears(kind) && parted) return YEARS
+  // The rows of a heatmap; one alone says little.
+  const named = free.find((field) => !isNumber(field) && !isDated(field) && !y.includes(field.name))
+  return kind === 'heatmap' ? (named?.name ?? NONE) : NONE
 }

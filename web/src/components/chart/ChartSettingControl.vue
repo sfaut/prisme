@@ -1,7 +1,7 @@
 <!--
   Control of a setting of the charts, after its type in the catalog
   (`settings/catalog.ts`): switch, list, boxes, number with its unit, color,
-  currency. The palette has its own place (`ChartPalettePicker`).
+  currency, image, zones of a dial. The palette has its own place (`ChartPalettePicker`).
 -->
 <script setup lang="ts">
 import type { Shades } from 'abscisse/palette'
@@ -14,6 +14,8 @@ import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 
+import ChartImageField from './ChartImageField.vue'
+import ChartZones from './ChartZones.vue'
 import { currencyChoices } from './currencies'
 import { readNumber } from './numbers'
 import type { Setting } from './settings/catalog'
@@ -48,6 +50,17 @@ const model = defineModel<ChartValue>({
 })
 
 const { locale } = useI18n()
+
+/**
+ * Color drawn as long as none is chosen.
+ */
+const automatic = computed(() => {
+  const { control } = props.setting
+  const first = props.palette[0]?.[0]
+  return control.type === 'color' && control.automatic === 'palette' && first !== undefined
+    ? first
+    : 'var(--color-fg-strong)'
+})
 
 /**
  * Longest text of a chart, in characters.
@@ -112,11 +125,18 @@ function tick(choice: string, event: Event): void {
       setting.control.unit?.()
     }}</span>
   </template>
+  <chart-image-field
+    v-else-if="setting.control.type === 'image'"
+    :id
+    v-model="model as string"
+    :class="fluid ? 'w-full' : 'w-53'"
+  />
+  <chart-zones v-else-if="setting.control.type === 'zones'" v-model="model as string[]" :palette />
   <ui-input
     v-else-if="setting.control.type === 'text'"
     :id
     v-model="model as string"
-    :maxlength="LONGEST_TEXT"
+    :maxlength="setting.control.longest ?? LONGEST_TEXT"
     :class="fluid ? 'w-full' : 'w-53'"
   />
   <ui-input
@@ -124,7 +144,7 @@ function tick(choice: string, event: Event): void {
     :id
     :model-value="String(model)"
     inputmode="decimal"
-    :placeholder="$t('chart.unit.auto')"
+    :placeholder="setting.control.absent ? $t('chart.choice.none') : $t('chart.unit.auto')"
     :class="fluid ? 'w-full' : 'w-27'"
     @update:model-value="bind(String($event))"
   />
@@ -147,7 +167,7 @@ function tick(choice: string, event: Event): void {
     :id
     v-model="model as string"
     :label="setting.label()"
-    automatic="var(--color-fg-strong)"
+    :automatic
     :palette
     :class="fluid ? 'w-full' : 'w-53'"
   />

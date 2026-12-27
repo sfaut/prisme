@@ -61,6 +61,26 @@ describe('dataChoices', () => {
     expect(sales('ranks')).toMatchObject({ x: 'country', along: NONE, grouping: 'none' })
   })
 
+  it('proposes the figures of a gauge, the rows of a heatmap and the days of a calendar', () => {
+    expect(sales('gauge', { x: 'day', series: 'country' })).toMatchObject({
+      x: null,
+      y: ['amount'],
+      series: NONE,
+      grouping: 'none',
+    })
+    expect(sales('radial')).toMatchObject({ x: 'country', series: NONE })
+    expect(sales('units', { series: 'family' })).toMatchObject({ x: 'country', series: 'family' })
+    expect(sales('heatmap')).toMatchObject({ x: 'day', series: 'country' })
+    expect(sales('heatmap', { series: NONE }).series).toBe(NONE)
+    expect(sales('heatmap', { grouping: 'part:month' }).series).toBe(YEARS)
+    expect(sales('calendar', { x: 'country', series: 'country' })).toMatchObject({
+      x: 'day',
+      series: NONE,
+      grouping: 'none',
+    })
+    expect(dataChoices('calendar', fields({ country: 'text' }), {}).x).toBeNull()
+  })
+
   it('counts the rows of a result without a figure', () => {
     const names = fields({ country: 'text', city: 'text' })
     expect(dataChoices('bars', names, {})).toMatchObject({ x: 'country', y: [ROWS] })

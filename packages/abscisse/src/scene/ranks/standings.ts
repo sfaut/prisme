@@ -5,7 +5,7 @@
 
 import type { ChartTable } from '../../contracts/data'
 import type { ChartSpec } from '../../contracts/spec'
-import { type Model, modelOf } from '../model'
+import { type Model, modelOfOne } from '../model'
 
 /**
  * What a ranking draws, ready to be placed.
@@ -42,10 +42,7 @@ export interface RankModel {
  */
 export function rankingOf(table: ChartTable, spec: ChartSpec): RankModel {
   const alone = spec.x === undefined
-  const [names] = table.columns
-  const once = { name: '', type: 'text' as const, values: names?.values.map(() => null) ?? [] }
-  const whole = alone ? { ...table, columns: [once, ...table.columns] } : table
-  const figures = modelOf(whole, spec)
+  const figures = modelOfOne(table, spec)
   const { series, x } = figures
   const ranks = series.map(() => x.map((): number | null => null))
   const rows = series.map(() => x.map((): number | null => null))
