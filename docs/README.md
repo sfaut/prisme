@@ -32,7 +32,7 @@ Plans of work: their decisions, and their steps, ticked as they are done. The co
 - [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Finished on 2026-12-26.
 - [roadmaps/ABSCISSE.md](roadmaps/ABSCISSE.md): Abscisse, the charting library, and the charts of the editor and of the notebook. Finished on 2026-12-27.
 - [roadmaps/ABSCISSE-KINDS.md](roadmaps/ABSCISSE-KINDS.md): more kinds of charts: gauge and radial bars, units and waffle, heatmap. Finished.
-- [roadmaps/ABSCISSE-OPENING.md](roadmaps/ABSCISSE-OPENING.md): Abscisse in public: npm, repository of its own, site. Planned.
+- [roadmaps/ABSCISSE-OPENING.md](roadmaps/ABSCISSE-OPENING.md): Abscisse in public: npm, repository of its own, site. Under way.
 - [roadmaps/DUCKDB.md](roadmaps/DUCKDB.md): DuckDB as a source. Finished on 2026-12-05; its open boxes wait for features common to the engines (`ideas/`).
 - [roadmaps/SQLITE.md](roadmaps/SQLITE.md): SQLite as a source. Finished on 2026-11-24.
 - [roadmaps/POSTGRESQL.md](roadmaps/POSTGRESQL.md): PostgreSQL as a source. Finished on 2026-12-17.
@@ -53,6 +53,7 @@ What is not decided, or not started.
 - [ideas/PARQUET.md](ideas/PARQUET.md): exporting results as Parquet, and one path for every export format.
 - [ideas/CHARTS.md](ideas/CHARTS.md): comparison of eight charting libraries and of one of our own. Study finished on 2026-12-25; what was chosen is in `ideas/CHART-LIBRARY.md`.
 - [ideas/CHART-LIBRARY.md](ideas/CHART-LIBRARY.md): Abscisse, the charting library: name, stack, contracts, data providers, rendering, kinds, large results, maps.
+- [ideas/ABSCISSE-NAMES.md](ideas/ABSCISSE-NAMES.md): names of Abscisse: rules, lexicon and renamings proposed, to be validated.
 - [ideas/EXPLAIN.md](ideas/EXPLAIN.md): showing the plan of a query, the same for every engine.
 - [ideas/VIZ.md](ideas/VIZ.md): drawing a database and its relations as a graph.
 - [ideas/SUMMARY.md](ideas/SUMMARY.md): a summary of a table, the same on every engine.
