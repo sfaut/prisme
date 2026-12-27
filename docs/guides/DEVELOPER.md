@@ -694,7 +694,7 @@ npm test -- --run --update           # writes schema.json again, after a change 
 npm run type-check                   # type checking (tsc)
 npm run lint                         # ESLint, which refuses an import of Prisme
 npm run format                       # formatting (Prettier)
-npm run build                        # the three entries (core, Vue, HTML element) and their types, in dist/
+npm run build                        # the four entries, their types and the single file, in dist/
 ```
 
 The interface imports it as `abscisse`, an alias to its sources (`web/vite.config.ts`, `web/tsconfig.app.json`): a change of the library shows at once, without a build. Its dependencies come from its own `node_modules`, which `npm install` fills in its folder.
@@ -1273,7 +1273,7 @@ web/               Vue interface
   src/utils/       utilities of no area: shared clock, delayed flag, downloads, formats of the volumes, durations and instants, theme lengths, color mode, stored preferences
 packages/
   abscisse/        charting library, which knows nothing of Prisme; the interface compiles it from its sources
-    src/           contracts/, settings/, dates/, data/ (question, source), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
+    src/           contracts/, settings/, dates/, data/ (question, source), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts, element.ts and palette.ts are its entries, single.ts that of the single file
     tests/         tests, run without Prisme
     examples/      example page, without a framework
     tools/         generator of schema.json, the JSON Schema of the settings; last step of the build

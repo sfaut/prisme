@@ -2995,3 +2995,21 @@ Each row is an object of its own, which Vue follows value by value; a column is 
 that are not reactive (`shallowRef`) and sources (`dataSource(rows)`) are not walked through at all:
 the README gives them for more than some 10,000 rows, and says that columns cost less. Prisme gives
 its charts a source.
+
+## 41. Size of Abscisse in one file
+
+**Question**, on 2026-12-27: what does a page download when it loads Abscisse from a CDN, D3 and
+`<abscisse-chart>` included (`docs/roadmaps/ABSCISSE-OPENING.md`, decision 11)?
+
+`packages/abscisse/dist/abscisse.js`, built by Vite 8.4.6 for ES2023.
+
+| File | Plain | gzip -9 | Brotli |
+|---|---|---|---|
+| Names shortened, spaces kept (what Vite does for a module) | 318 kB | 99 kB | 84 kB |
+| Spaces removed too | 229 kB | 85 kB | 74 kB |
+
+The whole package weighs 235 kB to download and 743 kB once installed, declarations included.
+
+**Decision**: the spaces go (`output.minify` in `vite.single.config.ts`), as nobody builds this file
+again. The modules of the npm package keep them: the application that takes them has a build of its
+own.

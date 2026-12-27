@@ -21,7 +21,7 @@ export default defineConfig(
   {
     name: 'abscisse/core',
     files: ['src/**/*.ts'],
-    ignores: ['src/vue.ts', 'src/element.ts'],
+    ignores: ['src/vue.ts', 'src/element.ts', 'src/single.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
         'error',

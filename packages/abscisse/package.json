@@ -5,9 +5,13 @@
   "description": "Charts drawn in SVG from plain JSON, without a framework",
   "license": "MIT",
   "type": "module",
+  "jsdelivr": "./dist/abscisse.js",
+  "unpkg": "./dist/abscisse.js",
   "sideEffects": [
     "./dist/element.js",
-    "./src/element.ts"
+    "./dist/abscisse.js",
+    "./src/element.ts",
+    "./src/single.ts"
   ],
   "files": [
     "dist",
@@ -33,7 +37,7 @@
     "./schema.json": "./schema.json"
   },
   "scripts": {
-    "build": "vite build && tsc --project tsconfig.build.json && node tools/declarations.ts",
+    "build": "vite build && vite build --config vite.single.config.ts && tsc --project tsconfig.build.json && node tools/declarations.ts",
     "examples": "vite --config vite.examples.config.ts",
     "test": "vitest",
     "type-check": "tsc --noEmit",
