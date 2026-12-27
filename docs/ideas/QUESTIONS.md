@@ -96,6 +96,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Secrets of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/roadmaps/DUCKDB.md`, step 7): DuckDB keeps managing its secrets, its persistent ones in clear under the switch **Secrets enregistrés**; a management common to the engines comes later (`docs/ideas/SECRETS.md`). |
 | Logos of the engines | Postponed | Asked on 2026-12-05: the small icons and the official files of the engines are in `web/src/assets/engines/`; their use in the interface comes later (`docs/ideas/ICONS.md`). |
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
+| Metrics on the databases, the tables and the columns (size, rows, NULL rate, distinct values...) | After the v1 | Taken out of the v1 on 2026-12-27, their list never having been set. The estimated row count of the tables is in the navigator. The figures of a column mean reading the whole table: `docs/ideas/SUMMARY.md` studies them, the same on every engine. |
 | Tutorial D | After the v1 | Taken out of the v1 on 2026-12-27. No database speaks it: it is translated to SQL for each source, which is the work of the federated engine (`docs/ideas/FEDERATED.md`). It starts there with a subset (`WHERE`, projection, `JOIN`) on a single source. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |
@@ -122,7 +123,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 2. **`ts-rs` or `specta`** to generate the TypeScript types: settled, `ts-rs`, simpler to read and sufficient.
 3. **MariaDB in `sqlparser-rs`**: settled (2026-10-25). `sqlparser-rs` has no MariaDB dialect and plans none: a syntax specific to one database is read by that database's dialect and by `GenericDialect`, and `MySqlDialect` serves MySQL and MariaDB. Prisme extends the MySQL dialect and tells the two apart itself (`docs/guides/DEVELOPER.md`, section "Workarounds"; question 31).
 4. **DDL**: leave it in the native dialect in v1 (proposal)? **[to confirm]**
-5. **v1 metrics**: which ones exactly (size, estimated row count, cardinality, NULL rate, per-column statistics)? And how often to refresh them?
+5. **Metrics**, after the v1 (2026-12-27, section 3): which ones exactly (size, estimated row count, cardinality, NULL rate, per-column statistics)? And how often to refresh them?
 6. **Authentication in v1**: settled. The v1 targets the workstation (a single user, `me@local` by default, asked on first launch, without authentication, listening on `127.0.0.1`) and must evolve easily towards a multi-user server. Roles come after the v1 (see `docs/roadmaps/V1.md`, section 2.8).
 7. **Notebook persistence**: cells, order, and results kept or recomputed? Taken up by `docs/ideas/NOTEBOOK.md`.
 8. **Versioned dialects**: the version is detected on connection; what does it change (highlighting, autocompletion, translation warnings)?
