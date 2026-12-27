@@ -81,6 +81,7 @@ import UiDialog from '@/components/ui/UiDialog.vue'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSettingList from '@/components/ui/UiSettingList.vue'
+import UiSettingNumber from '@/components/ui/UiSettingNumber.vue'
 import UiSettingRow from '@/components/ui/UiSettingRow.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 import { type Message } from '@/api/messages'
@@ -628,326 +629,173 @@ async function save(): Promise<void> {
             </template>
 
             <ui-setting-list v-else-if="item.value === 'editor'">
-              <ui-setting-row
+              <ui-setting-number
+                id="preferences-indent"
+                v-model="form.indent_size"
                 :label="$t('top-bar.preferences.row.indent.label')"
                 :description="$t('top-bar.preferences.row.indent.description')"
-                for="preferences-indent"
-              >
-                <ui-input
-                  id="preferences-indent"
-                  v-model="form.indent_size"
-                  type="number"
-                  :min="INDENT_MIN"
-                  :max="INDENT_MAX"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.spaces')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.spaces')"
+                :min="INDENT_MIN"
+                :max="INDENT_MAX"
+              />
+              <ui-setting-number
+                id="preferences-save"
+                v-model="saveSeconds"
                 :label="$t('top-bar.preferences.row.save.label')"
                 :description="$t('top-bar.preferences.row.save.description')"
-                for="preferences-save"
-              >
-                <ui-input
-                  id="preferences-save"
-                  v-model="saveSeconds"
-                  type="number"
-                  :min="SAVE_MIN_SECONDS"
-                  :max="SAVE_MAX_SECONDS"
-                  :step="SAVE_STEP_SECONDS"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.seconds')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.seconds')"
+                :min="SAVE_MIN_SECONDS"
+                :max="SAVE_MAX_SECONDS"
+                :step="SAVE_STEP_SECONDS"
+              />
+              <ui-setting-number
+                id="preferences-editor-size"
+                v-model="form.editor_max_megabytes"
                 :label="$t('top-bar.preferences.row.size.label')"
                 :description="$t('top-bar.preferences.row.size.description')"
-                for="preferences-editor-size"
-              >
-                <ui-input
-                  id="preferences-editor-size"
-                  v-model="form.editor_max_megabytes"
-                  type="number"
-                  :min="EDITOR_SIZE.min"
-                  :max="EDITOR_SIZE.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.megabytes')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.megabytes')"
+                :min="EDITOR_SIZE.min"
+                :max="EDITOR_SIZE.max"
+              />
+              <ui-setting-number
+                id="preferences-closed-editors"
+                v-model="form.closed_editors_retention_days"
                 :label="$t('top-bar.preferences.row.purge.label')"
                 :description="$t('top-bar.preferences.row.purge.description')"
-                for="preferences-closed-editors"
-              >
-                <ui-input
-                  id="preferences-closed-editors"
-                  v-model="form.closed_editors_retention_days"
-                  type="number"
-                  :min="RETENTION_MIN"
-                  :max="RETENTION_MAX"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.days')
-                }}</span>
-              </ui-setting-row>
+                :unit="$t('top-bar.preferences.unit.days')"
+                :min="RETENTION_MIN"
+                :max="RETENTION_MAX"
+              />
             </ui-setting-list>
 
             <ui-setting-list v-else-if="item.value === 'notebook'">
-              <ui-setting-row
+              <ui-setting-number
+                id="preferences-notebook-sql"
+                v-model="form.notebook_sql_lines"
                 :label="$t('top-bar.preferences.row.notebook_sql.label')"
                 :description="$t('top-bar.preferences.row.notebook_sql.description')"
-                for="preferences-notebook-sql"
-              >
-                <ui-input
-                  id="preferences-notebook-sql"
-                  v-model="form.notebook_sql_lines"
-                  type="number"
-                  :min="NOTEBOOK.sql.min"
-                  :max="NOTEBOOK.sql.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.lines')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.lines')"
+                :min="NOTEBOOK.sql.min"
+                :max="NOTEBOOK.sql.max"
+              />
+              <ui-setting-number
+                id="preferences-notebook-result"
+                v-model="form.notebook_result_rows"
                 :label="$t('top-bar.preferences.row.notebook_result.label')"
                 :description="$t('top-bar.preferences.row.notebook_result.description')"
-                for="preferences-notebook-result"
-              >
-                <ui-input
-                  id="preferences-notebook-result"
-                  v-model="form.notebook_result_rows"
-                  type="number"
-                  :min="NOTEBOOK.result.min"
-                  :max="NOTEBOOK.result.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.lines')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.lines')"
+                :min="NOTEBOOK.result.min"
+                :max="NOTEBOOK.result.max"
+              />
+              <ui-setting-number
+                id="preferences-notebook-width"
+                v-model="form.notebook_width_percent"
                 :label="$t('top-bar.preferences.row.notebook_width.label')"
                 :description="$t('top-bar.preferences.row.notebook_width.description')"
-                for="preferences-notebook-width"
-              >
-                <ui-input
-                  id="preferences-notebook-width"
-                  v-model="form.notebook_width_percent"
-                  type="number"
-                  :min="NOTEBOOK.width.min"
-                  :max="NOTEBOOK.width.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.percent')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.percent')"
+                :min="NOTEBOOK.width.min"
+                :max="NOTEBOOK.width.max"
+              />
+              <ui-setting-number
+                id="preferences-notebook-link-levels"
+                v-model="form.notebook_link_levels"
                 :label="$t('top-bar.preferences.row.notebook_link_levels.label')"
                 :description="$t('top-bar.preferences.row.notebook_link_levels.description')"
-                for="preferences-notebook-link-levels"
-              >
-                <ui-input
-                  id="preferences-notebook-link-levels"
-                  v-model="form.notebook_link_levels"
-                  type="number"
-                  :min="NOTEBOOK.linkLevels.min"
-                  :max="NOTEBOOK.linkLevels.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.levels')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.levels')"
+                :min="NOTEBOOK.linkLevels.min"
+                :max="NOTEBOOK.linkLevels.max"
+              />
+              <ui-setting-number
+                id="preferences-notebook-link-gap"
+                v-model="form.notebook_link_gap"
                 :label="$t('top-bar.preferences.row.notebook_link_gap.label')"
                 :description="$t('top-bar.preferences.row.notebook_link_gap.description')"
-                for="preferences-notebook-link-gap"
-              >
-                <ui-input
-                  id="preferences-notebook-link-gap"
-                  v-model="form.notebook_link_gap"
-                  type="number"
-                  :min="NOTEBOOK.linkGap.min"
-                  :max="NOTEBOOK.linkGap.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.pixels')
-                }}</span>
-              </ui-setting-row>
+                :unit="$t('top-bar.preferences.unit.pixels')"
+                :min="NOTEBOOK.linkGap.min"
+                :max="NOTEBOOK.linkGap.max"
+              />
             </ui-setting-list>
 
             <ui-setting-list v-else-if="item.value === 'pivot'">
-              <ui-setting-row
+              <ui-setting-number
+                id="preferences-concat"
+                v-model="form.concat_max_bytes"
                 :label="$t('top-bar.preferences.row.concat.label')"
                 :description="$t('top-bar.preferences.row.concat.description')"
-                for="preferences-concat"
-              >
-                <ui-input
-                  id="preferences-concat"
-                  v-model="form.concat_max_bytes"
-                  type="number"
-                  :min="CONCAT_MIN"
-                  :max="CONCAT_MAX"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.bytes')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.bytes')"
+                :min="CONCAT_MIN"
+                :max="CONCAT_MAX"
+              />
+              <ui-setting-number
+                id="preferences-refresh"
+                v-model="refreshSeconds"
                 :label="$t('top-bar.preferences.row.refresh.label')"
                 :description="$t('top-bar.preferences.row.refresh.description')"
-                for="preferences-refresh"
-              >
-                <ui-input
-                  id="preferences-refresh"
-                  v-model="refreshSeconds"
-                  type="number"
-                  :min="REFRESH_MIN_SECONDS"
-                  :max="REFRESH_MAX_SECONDS"
-                  :step="REFRESH_STEP_SECONDS"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.seconds')
-                }}</span>
-              </ui-setting-row>
+                :unit="$t('top-bar.preferences.unit.seconds')"
+                :min="REFRESH_MIN_SECONDS"
+                :max="REFRESH_MAX_SECONDS"
+                :step="REFRESH_STEP_SECONDS"
+              />
             </ui-setting-list>
 
             <ui-setting-list v-else-if="item.value === 'console'">
-              <ui-setting-row
+              <ui-setting-number
+                id="preferences-history"
+                v-model="form.history_retention_days"
                 :label="$t('top-bar.preferences.row.history.label')"
                 :description="$t('top-bar.preferences.row.history.description')"
-                for="preferences-history"
-              >
-                <ui-input
-                  id="preferences-history"
-                  v-model="form.history_retention_days"
-                  type="number"
-                  :min="RETENTION_MIN"
-                  :max="RETENTION_MAX"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.days')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.days')"
+                :min="RETENTION_MIN"
+                :max="RETENTION_MAX"
+              />
+              <ui-setting-number
+                id="preferences-debug"
+                v-model="form.debug_retention_days"
                 :label="$t('top-bar.preferences.row.debug.label')"
                 :description="$t('top-bar.preferences.row.debug.description')"
-                for="preferences-debug"
-              >
-                <ui-input
-                  id="preferences-debug"
-                  v-model="form.debug_retention_days"
-                  type="number"
-                  :min="RETENTION_MIN"
-                  :max="RETENTION_MAX"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.days')
-                }}</span>
-              </ui-setting-row>
+                :unit="$t('top-bar.preferences.unit.days')"
+                :min="RETENTION_MIN"
+                :max="RETENTION_MAX"
+              />
             </ui-setting-list>
 
             <ui-setting-list v-else-if="item.value === 'remote'">
-              <ui-setting-row
+              <ui-setting-number
+                id="preferences-remote-connect"
+                v-model="form.remote_connect_timeout_seconds"
                 :label="$t('top-bar.preferences.row.connect.label')"
                 :description="$t('top-bar.preferences.row.connect.description')"
-                for="preferences-remote-connect"
-              >
-                <ui-input
-                  id="preferences-remote-connect"
-                  v-model="form.remote_connect_timeout_seconds"
-                  type="number"
-                  :min="REMOTE.connect.min"
-                  :max="REMOTE.connect.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.seconds')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.seconds')"
+                :min="REMOTE.connect.min"
+                :max="REMOTE.connect.max"
+              />
+              <ui-setting-number
+                id="preferences-remote-download"
+                v-model="form.remote_download_timeout_minutes"
                 :label="$t('top-bar.preferences.row.download.label')"
                 :description="$t('top-bar.preferences.row.download.description')"
-                for="preferences-remote-download"
-              >
-                <ui-input
-                  id="preferences-remote-download"
-                  v-model="form.remote_download_timeout_minutes"
-                  type="number"
-                  :min="REMOTE.download.min"
-                  :max="REMOTE.download.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.minutes')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.minutes')"
+                :min="REMOTE.download.min"
+                :max="REMOTE.download.max"
+              />
+              <ui-setting-number
+                id="preferences-remote-size"
+                v-model="form.remote_max_megabytes"
                 :label="$t('top-bar.preferences.row.largest.label')"
                 :description="$t('top-bar.preferences.row.largest.description')"
-                for="preferences-remote-size"
-              >
-                <ui-input
-                  id="preferences-remote-size"
-                  v-model="form.remote_max_megabytes"
-                  type="number"
-                  :min="REMOTE.size.min"
-                  :max="REMOTE.size.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.megabytes')
-                }}</span>
-              </ui-setting-row>
-              <ui-setting-row
+                :unit="$t('top-bar.preferences.unit.megabytes')"
+                :min="REMOTE.size.min"
+                :max="REMOTE.size.max"
+              />
+              <ui-setting-number
+                id="preferences-remote-cache"
+                v-model="form.remote_cache_days"
                 :label="$t('top-bar.preferences.row.cache.label')"
                 :description="$t('top-bar.preferences.row.cache.description')"
-                for="preferences-remote-cache"
-              >
-                <ui-input
-                  id="preferences-remote-cache"
-                  v-model="form.remote_cache_days"
-                  type="number"
-                  :min="REMOTE.cache.min"
-                  :max="REMOTE.cache.max"
-                  required
-                  class="w-27"
-                />
-                <span class="w-18 text-fg-secondary">{{
-                  $t('top-bar.preferences.unit.days')
-                }}</span>
-              </ui-setting-row>
+                :unit="$t('top-bar.preferences.unit.days')"
+                :min="REMOTE.cache.min"
+                :max="REMOTE.cache.max"
+              />
             </ui-setting-list>
             <preferences-updates
               v-else-if="item.value === 'updates' && updateForm"
