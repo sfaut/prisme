@@ -197,7 +197,7 @@ The texts come in the five languages with each step.
 - Parameters `$name`, locked cell, reset, PDF, Pivoteur in a cell (`docs/ideas/NOTEBOOK.md`).
 - Results of the editors in DuckDB; rows read on demand from the server.
 - Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
-- Chart cell, with Abscisse (`docs/roadmaps/ABSCISSE.md`, step 14).
+- Chart cell, with Abscisse: made in step 14 of `docs/roadmaps/ABSCISSE.md`.
 
 ## Conclusion
 

@@ -254,6 +254,10 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
         M::up(include_str!(
             "../migrations/internal/0083_result_tabs_chart.sql"
         )),
+        M::up(include_str!(
+            "../migrations/internal/0084_notebook_chart_cells.sql"
+        ))
+        .foreign_key_check(),
     ])
 });
 
@@ -351,6 +355,48 @@ mod tests {
     /// Number of migrations of the oldest published version, v0.1.0: an
     /// update may start from a database that old (`docs/roadmaps/UPDATE.md`).
     const OLDEST_PUBLISHED_MIGRATIONS: usize = 8;
+
+    #[test]
+    fn the_cells_of_the_notebooks_keep_what_they_hold_and_their_numbers() {
+        let mut connection = at_version(83);
+        connection
+            .execute_batch(
+                "INSERT INTO users (id, email) VALUES (1, 'test@example.com');
+                 INSERT INTO documents (id, user_id, name) VALUES (1, 1, 'Ventes');
+                 INSERT INTO notebooks (id) VALUES (1);
+                 INSERT INTO notebook_cells (id, notebook_id, kind, name, text)
+                 VALUES (4, 1, 'sql', 'ventes', 'SELECT 1'), (9, 1, 'html', 'fin', '');
+                 INSERT INTO notebook_sql_cells (id, source) VALUES (4, 'notebook');
+                 DELETE FROM notebook_cells WHERE id = 9;",
+            )
+            .unwrap();
+        MIGRATIONS.to_latest(&mut connection).unwrap();
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .unwrap();
+        connection
+            .execute_batch(
+                "INSERT INTO notebook_cells (notebook_id, kind, name) VALUES (1, 'chart', 'courbe')",
+            )
+            .unwrap();
+        // The number of a deleted cell is never given again.
+        assert_eq!(connection.last_insert_rowid(), 10);
+        let count = |table: &str| -> i64 {
+            connection
+                .query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+                    row.get(0)
+                })
+                .unwrap()
+        };
+        assert_eq!(
+            (count("notebook_cells"), count("notebook_sql_cells")),
+            (2, 1)
+        );
+        connection
+            .execute_batch("DELETE FROM notebook_cells WHERE id = 4")
+            .unwrap();
+        assert_eq!(count("notebook_sql_cells"), 0);
+    }
 
     #[test]
     fn raises_a_database_of_the_oldest_published_version_to_the_current_schema() {

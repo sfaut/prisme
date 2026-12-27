@@ -4,18 +4,20 @@
   draws is proposed after the types of the columns, then changed in the panel;
   it follows the rows as they come.
 
-  The chart belongs to the tab, which saves it: this component gives each
-  change to its parent.
+  The chart belongs to a result tab or to a cell of a notebook, which saves it:
+  this component gives each change to its parent. The figures are computed only
+  while the chart is on screen.
 -->
 <script setup lang="ts">
 import type { ChartState, DrawnSeries } from 'abscisse'
-import { computed, shallowRef } from 'vue'
+import { computed, shallowRef, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { ResultChart } from '@/api/generated/ResultChart'
 import { shownResult } from '@/api/querySession/selectors'
 import type { QueryTab } from '@/api/querySession/state'
 import { useSettingsStore } from '@/stores/settings'
+import { useOnScreen } from '@/utils/onScreen'
 
 import ChartPanel from './ChartPanel.vue'
 import ChartView from './ChartView.vue'
@@ -30,13 +32,17 @@ import { type ChartValues, valueNamed } from './settings/values'
 
 const props = defineProps<{
   /**
-   * Result tab, with its chart.
+   * Result drawn.
    */
   tab: QueryTab
   /**
-   * Is the tab on screen? The figures are computed only then.
+   * What is changed in the chart.
    */
-  displayed: boolean
+  chart: ResultChart
+  /**
+   * Is the whole result drawn, whatever the filter of its grid keeps?
+   */
+  whole?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -49,6 +55,9 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const settings = useSettingsStore()
 
+const root = useTemplateRef<HTMLElement>('root')
+const onScreen = useOnScreen(root)
+
 const result = computed(() => shownResult(props.tab))
 
 /**
@@ -60,8 +69,9 @@ const fields = computed(() =>
 
 const provider = useChartProvider(
   () => props.tab,
-  () => props.displayed,
+  () => onScreen.value,
   () => fields.value,
+  () => (props.whole ? null : props.tab.filter),
 )
 
 /**
@@ -69,10 +79,10 @@ const provider = useChartProvider(
  */
 const below = computed(() => settings.settings?.charts.values ?? {})
 const palettes = computed(() => settings.settings?.charts.palettes ?? [])
-const values = computed<ChartValues>(() => ({ ...below.value, ...props.tab.chart.values }))
+const values = computed<ChartValues>(() => ({ ...below.value, ...props.chart.values }))
 
 const kind = computed(() => valueNamed('kind', values.value) as ChartKind)
-const choices = computed(() => dataChoices(kind.value, fields.value, props.tab.chart.values))
+const choices = computed(() => dataChoices(kind.value, fields.value, props.chart.values))
 
 /**
  * Column of dates that the chart groups, `undefined` for none.
@@ -126,7 +136,7 @@ const currency = computed(() =>
 
 const references = computed(() =>
   drawnReferences(
-    props.tab.chart.references,
+    props.chart.references,
     numericX.value ? 'number' : dated.value === undefined ? 'text' : 'date',
   ),
 )
@@ -150,7 +160,7 @@ function follow(state: ChartState): void {
 </script>
 
 <template>
-  <div class="flex min-h-0 min-w-0 flex-1">
+  <div ref="root" class="flex min-h-0 min-w-0 flex-1">
     <div class="flex min-h-0 min-w-0 flex-1 overflow-auto p-3">
       <p v-if="spec === null" role="status" class="m-auto text-center text-fg-secondary">
         {{ kind === 'histogram' ? $t('chart.data.no_number') : $t('chart.data.no_target') }}
@@ -163,7 +173,7 @@ function follow(state: ChartState): void {
         :values
         :palettes
         :currency
-        :colors="tab.chart.colors"
+        :colors="chart.colors"
         :references
         class="min-h-0 min-w-0 flex-1"
         @state="follow"
@@ -173,8 +183,8 @@ function follow(state: ChartState): void {
       </p>
     </div>
     <chart-panel
-      v-if="tab.chart.settings_open"
-      :model-value="tab.chart"
+      v-if="chart.settings_open"
+      :model-value="chart"
       :kind
       :fields
       :choices

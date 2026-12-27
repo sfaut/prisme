@@ -67,6 +67,7 @@ function follow(tab: QueryTab) {
       () => tab,
       () => active.value,
       () => [{ name: 'a', family: 'integer' }],
+      () => tab.filter,
     ),
   ) as Readonly<ShallowRef<DataProvider | null>>
   const read = () =>

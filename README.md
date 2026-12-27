@@ -374,7 +374,7 @@ The current database of each editor (the last `USE`, or the database made curren
 
 ### Notebooks
 
-**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors: the icon of a tab tells an editor from a notebook. It is one column of cells: SQL, Markdown or HTML. The **+** between two cells, before the first and after the last offers the three kinds; the new cell goes there, ready for typing.
+**Nouveau** › **Carnet** (New › Notebook) opens a notebook, in a tab among those of the editors: the icon of a tab tells an editor from a notebook. It is one column of cells: SQL, Markdown, HTML or charts. The **+** between two cells, before the first and after the last offers the four kinds; the new cell goes there, ready for typing.
 
 Its name, "Nouveau carnet" at first, is changed in its tab by a double click, or in its header by a double click or by the pencil shown on hover; an emptied name goes back to the first one. The characters that Windows forbids in the name of a file (`\ / : * ? " < > |`) are refused as they are typed. A notebook is saved in the [library](#library), closed and reopened as an editor; a draft closed while empty is deleted at once.
 
@@ -386,6 +386,8 @@ Each cell has:
 - a button that deletes it, after a confirmation.
 
 The chevron before its name folds a cell into one line: its name, its connection with the type of its database, its state, its number of rows and **Exécuter**, which still runs it. A click anywhere else in this line unfolds it. Folded cells that follow one another share one frame; point at the border between two of them to insert a cell. **Tout replier** (Collapse all) and **Tout déplier** (Expand all), at the top of the notebook, act on every cell.
+
+A **Graphique** (Chart) cell draws the result of a SQL cell, chosen by its name in its header: the nearest one above it at first. It is out of date when that result is, and its **Exécuter** button runs that cell. A SQL cell can also show its own result as a chart, by the switch in its header. Both are set as the [charts](#charts) of the editors.
 
 **Exécuter**, or **Ctrl+Enter**, shows the rendering of a text cell alone. A Markdown cell takes the [syntax of GitHub](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax): headings, tables, alerts, task lists, footnotes, emojis, links to its headings, and HTML; type `[!` to choose an alert. [Markdown of the notebooks](docs/guides/MARKDOWN.md) shows how to write each of them. An HTML cell keeps its styles to itself, and its scripts never run.
 

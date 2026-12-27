@@ -15,6 +15,7 @@ distribute: 'Dimensione predefinita per i pannelli'
 kind:
   markdown: 'Markdown'
   html: 'HTML'
+  chart: 'Grafico'
 cell:
   word: 'cella_'
   name: 'Nome della cella'
@@ -55,6 +56,7 @@ source:
   choose: 'Scegliere un’origine'
   default: 'Predefinito'
 removal:
+  chart: 'Il grafico e le sue impostazioni saranno eliminati. Il risultato che disegna resta.'
   title: 'Eliminare la cella «{name}»?'
   sql: 'Il suo SQL e il suo risultato saranno eliminati.'
   text: 'Il suo testo sarà eliminato.'
@@ -74,6 +76,7 @@ links:
   reads: 'Legge'
   read_by: 'Letta da'
 outdated:
+  drawn: '{name} non è aggiornata'
   read: '{name} è stata rieseguita'
   text: 'il suo SQL è cambiato'
   source: 'la sua origine è cambiata'
@@ -85,3 +88,9 @@ run_all:
   title: 'Eseguire tutto il notebook?'
   writes: '{names} scrive fuori dal notebook, in un database o in un file. | {names} scrivono fuori dal notebook, in un database o in un file.'
   unread: 'Impossibile leggere i legami tra le celle: il notebook non è stato eseguito.'
+chart:
+  source: 'Cella da disegnare'
+  choose: 'Scegliere una cella'
+  none: 'Scegliere la cella SQL il cui risultato è da disegnare.'
+  missing: 'La cella «{name}» non esiste più: sceglierne un’altra.'
+  no_result: 'La cella «{name}» non ha ancora un risultato da disegnare.'

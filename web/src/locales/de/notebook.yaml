@@ -15,6 +15,7 @@ distribute: 'Standardgröße für die Bereiche'
 kind:
   markdown: 'Markdown'
   html: 'HTML'
+  chart: 'Diagramm'
 cell:
   word: 'zelle_'
   name: 'Name der Zelle'
@@ -55,6 +56,7 @@ source:
   choose: 'Quelle wählen'
   default: 'Standard'
 removal:
+  chart: 'Das Diagramm und seine Einstellungen werden gelöscht. Das gezeichnete Ergebnis bleibt.'
   title: 'Zelle „{name}“ löschen?'
   sql: 'Ihr SQL und ihr Ergebnis werden gelöscht.'
   text: 'Ihr Text wird gelöscht.'
@@ -74,6 +76,7 @@ links:
   reads: 'Liest'
   read_by: 'Gelesen von'
 outdated:
+  drawn: '{name} ist nicht aktuell'
   read: '{name} wurde seitdem erneut ausgeführt'
   text: 'ihr SQL wurde geändert'
   source: 'ihre Quelle wurde geändert'
@@ -85,3 +88,9 @@ run_all:
   title: 'Das ganze Notizbuch ausführen?'
   writes: '{names} schreibt außerhalb des Notizbuchs, in eine Datenbank oder eine Datei. | {names} schreiben außerhalb des Notizbuchs, in eine Datenbank oder eine Datei.'
   unread: 'Die Verknüpfungen der Zellen konnten nicht gelesen werden: Das Notizbuch wurde nicht ausgeführt.'
+chart:
+  source: 'Zu zeichnende Zelle'
+  choose: 'Zelle wählen'
+  none: 'Die SQL-Zelle wählen, deren Ergebnis gezeichnet werden soll.'
+  missing: 'Die Zelle „{name}“ existiert nicht mehr: eine andere wählen.'
+  no_result: 'Die Zelle „{name}“ hat noch kein Ergebnis zum Zeichnen.'

@@ -15,6 +15,7 @@ distribute: 'Taille par défaut pour les volets'
 kind:
   markdown: 'Markdown'
   html: 'HTML'
+  chart: 'Graphique'
 cell:
   word: 'cellule_'
   name: 'Nom de la cellule'
@@ -55,6 +56,7 @@ source:
   choose: 'Choisir une source'
   default: 'Par défaut'
 removal:
+  chart: 'Le graphique et ses réglages seront supprimés. Le résultat qu’il dessine reste.'
   title: 'Supprimer la cellule « {name} » ?'
   sql: 'Son SQL et son résultat seront supprimés.'
   text: 'Son texte sera supprimé.'
@@ -74,6 +76,7 @@ links:
   reads: 'Lit'
   read_by: 'Lue par'
 outdated:
+  drawn: '{name} n’est pas à jour'
   read: '{name} a été relancée depuis'
   text: 'son SQL a changé'
   source: 'sa source a changé'
@@ -85,3 +88,9 @@ run_all:
   title: 'Exécuter tout le carnet ?'
   writes: '{names} écrit en dehors du carnet, dans une base ou un fichier. | {names} écrivent en dehors du carnet, dans une base ou un fichier.'
   unread: 'Les liens entre les cellules n’ont pas pu être lus : le carnet n’a pas été exécuté.'
+chart:
+  source: 'Cellule à dessiner'
+  choose: 'Choisir une cellule'
+  none: 'Choisir la cellule SQL dont le résultat est à dessiner.'
+  missing: 'La cellule « {name} » n’existe plus : en choisir une autre.'
+  no_result: 'La cellule « {name} » n’a pas encore de résultat à dessiner.'

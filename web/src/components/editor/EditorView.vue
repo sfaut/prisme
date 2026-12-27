@@ -1106,7 +1106,7 @@ defineExpose({
               @refresh="refresh(shownTab)"
               @stop-refresh="session.stopRefresh(shownTab)"
               @toggle-filter="toggleFilter(shownTab)"
-              charts
+              :chart="shownTab.chart"
               @chart="(chart) => keepChart(shownTab!, chart)"
             />
           </div>
@@ -1147,6 +1147,7 @@ defineExpose({
             :indent-size="indentSize"
             @layout="(layout) => keepGridLayout(tab, layout)"
             @filtered="scheduleGridSave(tab)"
+            :chart="tab.chart"
             @chart="(chart) => keepChart(tab, chart)"
             @insert-cte="insertCte"
             @insert-in="insertIn"

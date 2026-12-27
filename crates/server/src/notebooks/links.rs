@@ -1,6 +1,7 @@
 //! Links between the cells of a notebook (`docs/roadmaps/NOTEBOOK.md`,
 //! decisions 25 and 26): a cell whose source is the notebook reads the results
-//! of the others by their names, found in its SQL (`prisme_dialects::relations`).
+//! of the others by their names, found in its SQL (`prisme_dialects::relations`),
+//! and a chart cell that of the cell its text names.
 //!
 //! | Method and path                 | Role                                    |
 //! |---------------------------------|-----------------------------------------|
@@ -112,6 +113,18 @@ fn cell_name(path: &[String]) -> Option<&str> {
     }
 }
 
+/// Cells that draw a chart, by their id, with the name of the cell each one
+/// draws, those of the notebook `id`, in order.
+fn charts(db: &Connection, id: i64) -> Result<Vec<(i64, String)>, DocumentsError> {
+    Ok(db
+        .prepare(
+            "SELECT id, text FROM notebook_cells
+             WHERE notebook_id = ?1 AND kind = 'chart' ORDER BY position, id",
+        )?
+        .query_map(params![id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<_, _>>()?)
+}
+
 /// SQL cells of the notebook `id`, in order.
 fn linked_cells(db: &Connection, id: i64) -> Result<Vec<LinkedCell>, DocumentsError> {
     let cells = db
@@ -160,17 +173,21 @@ fn designated(cells: &[LinkedCell], read: &[TablePath]) -> Vec<i64> {
         .collect()
 }
 
-/// What each SQL cell of the notebook `id` reads.
+/// What each cell of the notebook `id` reads, the SQL cells then the charts.
 fn links(db: &Connection, id: i64) -> Result<Vec<CellLinks>, DocumentsError> {
     let cells = linked_cells(db, id)?;
-    Ok(cells
-        .iter()
-        .map(|cell| CellLinks {
-            cell_id: cell.id,
-            reads: designated(&cells, &cell.read()),
-            writes: cell.writes(),
-        })
-        .collect())
+    let of_sql = cells.iter().map(|cell| CellLinks {
+        cell_id: cell.id,
+        reads: designated(&cells, &cell.read()),
+        writes: cell.writes(),
+    });
+    let drawn = charts(db, id)?;
+    let of_charts = drawn.into_iter().map(|(cell_id, name)| CellLinks {
+        cell_id,
+        reads: designated(&cells, &[vec![name]]),
+        writes: false,
+    });
+    Ok(of_sql.chain(of_charts).collect())
 }
 
 /// Cells of the notebook `id` that `text` reads, when it runs on the results.
@@ -257,7 +274,7 @@ pub(super) fn routes() -> Router<AppState> {
     Router::new().route("/api/notebooks/{id}/links", get(list_links))
 }
 
-/// `GET /api/notebooks/{id}/links`: what each SQL cell of the notebook reads.
+/// `GET /api/notebooks/{id}/links`: what each cell of the notebook reads.
 async fn list_links(
     State(state): State<AppState>,
     user: CurrentUser,
@@ -304,6 +321,29 @@ mod tests {
         );
         // A table of the user has its schema.
         assert_eq!(read("SELECT * FROM main.clients"), Vec::<i64>::new());
+    }
+
+    #[test]
+    fn a_chart_reads_the_cell_that_its_text_names() {
+        let db = crate::store::open_in_memory();
+        db.execute_batch(
+            "INSERT INTO users (id, email) VALUES (1, 'test@example.com');
+             INSERT INTO documents (id, user_id, name) VALUES (1, 1, 'Ventes');
+             INSERT INTO notebooks (id) VALUES (1);
+             INSERT INTO notebook_cells (id, notebook_id, position, kind, name, text) VALUES
+                 (1, 1, 0, 'chart', 'courbe', 'VENTES'), (2, 1, 1, 'sql', 'ventes', ''),
+                 (3, 1, 2, 'sql', 'lecture', 'SELECT * FROM courbe'),
+                 (4, 1, 3, 'chart', 'vide', '');
+             INSERT INTO notebook_sql_cells (id, source) VALUES (2, 'notebook'), (3, 'notebook');",
+        )
+        .unwrap();
+        let read: Vec<_> = links(&db, 1)
+            .unwrap()
+            .into_iter()
+            .map(|link| (link.cell_id, link.reads))
+            .collect();
+        // A chart has no result to read.
+        assert_eq!(read, [(2, vec![]), (3, vec![]), (1, vec![2]), (4, vec![])]);
     }
 
     #[test]

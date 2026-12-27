@@ -238,14 +238,14 @@ const renaming = ref(false)
 
 /**
  * Renames a cell, after a confirmation when others read it. Another case of
- * the same name still designates it.
+ * the same name still designates it, and the charts follow the new one.
  *
  * @param cell Cell.
  * @param name New name.
  */
 function askRenaming(cell: NotebookCell, name: string): void {
   const same = cell.name.toLowerCase() === name.trim().toLowerCase()
-  if (same || props.links.readers(cell.id).length === 0) {
+  if (same || readerNames(cell, 'sql').count === 0) {
     void store.rename(props.notebook.id, cell, name)
     return
   }
@@ -267,9 +267,15 @@ function rename(): void {
  * Names of the cells that read a cell, `''` for none.
  *
  * @param cell Cell, `null` for none.
+ * @param kind Kind of the readers named; absent, every one.
  */
-function readerNames(cell: NotebookCell | null | undefined): { names: string; count: number } {
-  const readers = cell ? props.links.readers(cell.id) : []
+function readerNames(
+  cell: NotebookCell | null | undefined,
+  kind?: CellKind,
+): { names: string; count: number } {
+  const readers = (cell ? props.links.readers(cell.id) : []).filter(
+    (reader) => kind === undefined || reader.kind === kind,
+  )
   return { names: readers.map((reader) => reader.name).join(', '), count: readers.length }
 }
 
@@ -317,7 +323,7 @@ function runAll(): void {
   launching.value = false
   const all = cells.value ?? []
   for (const cell of all) {
-    if (cell.kind !== 'sql' && cellDisplay(cell).view !== 'result') {
+    if (['markdown', 'html'].includes(cell.kind) && cellDisplay(cell).view !== 'result') {
       store.changeDisplay(cell, { view: 'result' })
     }
   }
@@ -507,7 +513,11 @@ defineExpose({ go })
       :title="$t('notebook.removal.title', { name: removed?.name ?? '' })"
     >
       <p class="text-fg-secondary">
-        {{ removed?.kind === 'sql' ? $t('notebook.removal.sql') : $t('notebook.removal.text') }}
+        <template v-if="removed?.kind === 'sql'">{{ $t('notebook.removal.sql') }}</template>
+        <template v-else-if="removed?.kind === 'chart'">
+          {{ $t('notebook.removal.chart') }}
+        </template>
+        <template v-else>{{ $t('notebook.removal.text') }}</template>
         <template v-if="readerNames(removed).count > 0">
           {{ $t('notebook.removal.readers', readerNames(removed), readerNames(removed).count) }}
         </template>
@@ -537,8 +547,8 @@ defineExpose({ go })
         {{
           $t(
             'notebook.renaming.readers',
-            readerNames(renamed?.cell),
-            readerNames(renamed?.cell).count,
+            readerNames(renamed?.cell, 'sql'),
+            readerNames(renamed?.cell, 'sql').count,
           )
         }}
       </p>

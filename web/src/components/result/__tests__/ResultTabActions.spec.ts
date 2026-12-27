@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { mount } from '@vue/test-utils'
 
-import type { QueryTab } from '@/api/querySession/state'
+import { NO_CHART, type QueryTab } from '@/api/querySession/state'
 import type { RefreshState } from '@/api/querySession/selectors'
 
 import ResultTabActions from '../ResultTabActions.vue'
@@ -84,7 +84,7 @@ describe('ResultTabActions', () => {
   it('switches between the table and the chart, and opens the settings of the chart', async () => {
     const tab = finishedTab(['id'], [['1']])
     const mountCharts = (shown: QueryTab) =>
-      mount(ResultTabActions, { props: { tab: shown, refresh: 'idle', charts: true } })
+      mount(ResultTabActions, { props: { tab: shown, refresh: 'idle', chart: shown.chart } })
     const table = mountCharts(tab)
     expect(table.find('[aria-label="Réglages du graphique"]').exists()).toBe(false)
     await table.find('[aria-label="Graphique"]').trigger('click')
@@ -102,7 +102,7 @@ describe('ResultTabActions', () => {
         .exists(),
     ).toBe(false)
     const wrapper = mount(ResultTabActions, {
-      props: { tab: finishedTab([]), refresh: 'idle', charts: true },
+      props: { tab: finishedTab([]), refresh: 'idle', chart: NO_CHART },
     })
     expect(wrapper.find('[aria-label="Graphique"]').exists()).toBe(false)
   })

@@ -3,4 +3,4 @@
 /**
  * What the text of a cell is.
  */
-export type CellKind = "sql" | "markdown" | "html";
+export type CellKind = "sql" | "markdown" | "html" | "chart";

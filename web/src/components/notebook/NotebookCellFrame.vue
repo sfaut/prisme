@@ -1,5 +1,5 @@
 <!--
-  Cell of a notebook, SQL or text, in its frame: on the left its spine, by
+  Cell of a notebook, SQL, text or chart, in its frame: on the left its spine, by
   which it is moved (dragged, or with the up and down arrows); its header:
   name changed in place, source of a SQL cell, displays, deletion, run; then
   its content. The active cell has a coloured frame. A SQL cell writes its
@@ -16,7 +16,15 @@
   room it has meanwhile.
 -->
 <script setup lang="ts">
-import { ChevronDown, ChevronRight, GripVertical, Play, Square, Trash } from '@lucide/vue'
+import {
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+  Play,
+  SlidersHorizontal,
+  Square,
+  Trash,
+} from '@lucide/vue'
 import { computed, nextTick, provide, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 
@@ -26,6 +34,7 @@ import ResultTabActions from '@/components/result/ResultTabActions.vue'
 import { DOCUMENT_EXPLORER, injectDocumentExplorer } from '@/components/explorer/documentExplorer'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiProgressLine from '@/components/ui/UiProgressLine.vue'
+import { vTooltip } from '@/components/ui/tooltip'
 import {
   cellDisplay,
   defaultCellName,
@@ -37,10 +46,13 @@ import { cellNameRefusal } from './cellName'
 import { type NotebookLinks, outdatedReason } from './cellLinks'
 import { useSourceEngine } from './cellEngine'
 import { cellServer } from './cellServer'
-import { TEXT_ICONS } from './cellKind'
+import { KIND_ICONS } from './cellKind'
 import { STATE_TONES, stateLabel } from './cellState'
+import { ranCell } from './chartSource'
 import NotebookCellResult from './NotebookCellResult.vue'
 import NotebookCellSource from './NotebookCellSource.vue'
+import NotebookChartBody from './NotebookChartBody.vue'
+import NotebookChartSource from './NotebookChartSource.vue'
 import NotebookSqlArea from './NotebookSqlArea.vue'
 import { type NotebookRuns, sourceOf } from './notebookRuns'
 import NotebookTextBody from './NotebookTextBody.vue'
@@ -118,7 +130,18 @@ const result = useTemplateRef<InstanceType<typeof NotebookCellResult>>('result')
 provide(DOCUMENT_EXPLORER, { ...injectDocumentExplorer(), source: () => props.cell.name })
 
 /**
- * State of a SQL cell.
+ * Cell whose runs this one shows: itself, or the one that a chart draws;
+ * `null` for a chart without one.
+ */
+const ran = computed(() => ranCell(props.cell, cells.cells[props.notebookId] ?? []))
+
+/**
+ * Does the cell show runs: SQL, or a chart of a SQL cell?
+ */
+const runnable = computed(() => props.cell.kind === 'sql' || props.cell.kind === 'chart')
+
+/**
+ * State of a SQL cell, or of the one that a chart draws.
  */
 const state = computed(() => props.links.stateOf(props.cell))
 
@@ -129,14 +152,16 @@ const state = computed(() => props.links.stateOf(props.cell))
 const said = computed(() => {
   const reason = props.links.outdatedOf(props.cell)
   return reason === null
-    ? stateLabel(state.value, props.runs.of(props.cell.id).run, t)
+    ? ran.value === null
+      ? ''
+      : stateLabel(state.value, props.runs.of(ran.value.id).run, t)
     : t('notebook.state.outdated_because', { reason: outdatedReason(reason, t) })
 })
 
 /**
  * Progress of the cell that runs, `null` otherwise.
  */
-const progress = computed(() => props.runs.progressOf(props.cell.id))
+const progress = computed(() => (ran.value ? props.runs.progressOf(ran.value.id) : null))
 
 /**
  * Result shown, whose buttons are in the header.
@@ -153,6 +178,11 @@ const server = computed(() => {
     engineOf(source),
   )
 })
+
+/**
+ * Chart of the cell.
+ */
+const chart = computed(() => cellDisplay(props.cell).chart)
 
 /**
  * What the cell shows.
@@ -225,11 +255,13 @@ function refusal(name: string): string | null {
 
 /**
  * Runs the cell: a text cell shows its rendering alone, unfolded, as it has no
- * other result; a folded SQL cell stays so.
+ * other result; a folded SQL cell stays so. A chart runs the cell it draws.
  */
 function run(): void {
-  if (props.cell.kind === 'sql') {
-    void props.runs.run(props.cell)
+  if (runnable.value) {
+    if (ran.value) {
+      void props.runs.run(ran.value)
+    }
   } else {
     cells.changeDisplay(props.cell, { view: 'result', folded: false })
   }
@@ -273,7 +305,7 @@ defineExpose({
     <div
       class="flex w-7 shrink-0 cursor-grab items-start justify-center rounded-s-control border-e border-line hover:text-fg-strong active:cursor-grabbing"
       :class="[
-        (cell.kind === 'sql' && STATE_TONES[state].spine) || 'text-fg-faint',
+        (runnable && STATE_TONES[state].spine) || 'text-fg-faint',
         { 'rounded-ss-none': joinedAbove, 'rounded-es-none': joinedBelow },
       ]"
       role="button"
@@ -317,8 +349,15 @@ defineExpose({
           :folded="folded"
           @update:model-value="(source) => cells.setSource(notebookId, cell, source)"
         />
+        <notebook-chart-source
+          v-else-if="cell.kind === 'chart'"
+          :model-value="cell.text"
+          :cells="cells.cells[notebookId] ?? []"
+          :folded="folded"
+          @update:model-value="(name) => cells.setText(cell, name)"
+        />
         <component
-          :is="TEXT_ICONS[cell.kind]"
+          :is="KIND_ICONS[cell.kind]"
           v-else-if="folded && cell.kind !== 'sql'"
           class="size-5 shrink-0 text-fg-faint"
           aria-hidden="true"
@@ -327,7 +366,7 @@ defineExpose({
           {{ cell.kind === 'markdown' ? $t('notebook.kind.markdown') : $t('notebook.kind.html') }}
         </span>
         <span
-          v-if="cell.kind === 'sql' && said"
+          v-if="runnable && said"
           role="status"
           class="text-sm"
           :class="STATE_TONES[state].text"
@@ -336,13 +375,34 @@ defineExpose({
         </span>
         <div class="flex min-w-0 flex-1 items-center justify-end gap-3">
           <span v-if="folded && rowCount" class="text-sm text-fg-secondary">{{ rowCount }}</span>
-          <notebook-view-switch v-if="!folded" v-model="view" :sql="cell.kind === 'sql'" />
+          <notebook-view-switch
+            v-if="!folded && cell.kind !== 'chart'"
+            v-model="view"
+            :sql="cell.kind === 'sql'"
+          />
           <div v-if="!folded" class="flex items-center">
             <result-tab-actions
               v-if="shown"
               :tab="shown"
               :export-groups="result?.exportGroups"
+              :chart="chart"
+              @chart="(changed) => cells.changeDisplay(cell, { chart: changed })"
               @toggle-filter="shown.filterOpen = !shown.filterOpen"
+            />
+            <ui-button
+              v-if="cell.kind === 'chart'"
+              :icon="SlidersHorizontal"
+              variant="ghost"
+              :tone="chart.settings_open ? 'primary' : 'neutral'"
+              small
+              :aria-pressed="chart.settings_open"
+              :aria-label="$t('chart.panel.title')"
+              v-tooltip="$t('chart.panel.title')"
+              @click="
+                cells.changeDisplay(cell, {
+                  chart: { ...chart, settings_open: !chart.settings_open },
+                })
+              "
             />
             <ui-button
               :icon="Trash"
@@ -353,12 +413,12 @@ defineExpose({
             />
           </div>
           <ui-button
-            v-if="runs.busy(cell.id)"
+            v-if="ran && runs.busy(ran.id)"
             :label="$t('notebook.cell.stop')"
             :icon="Square"
             variant="solid"
             tone="error"
-            @click="runs.stop(cell.id)"
+            @click="runs.stop(ran.id)"
           />
           <ui-button
             v-else
@@ -366,7 +426,7 @@ defineExpose({
             :icon="Play"
             variant="solid"
             tone="primary"
-            :disabled="cell.kind === 'sql' && sourceOf(cell) === null"
+            :disabled="runnable && (ran === null || sourceOf(ran) === null)"
             @click="run"
           />
         </div>
@@ -385,7 +445,14 @@ defineExpose({
         :data-moving="moving || undefined"
         :inert="folded"
       >
-        <notebook-text-body v-if="cell.kind !== 'sql'" ref="content" :cell="cell" @run="run" />
+        <notebook-text-body v-if="!runnable" ref="content" :cell="cell" @run="run" />
+        <notebook-chart-body
+          v-else-if="cell.kind === 'chart'"
+          :cell="cell"
+          :drawn="ran"
+          :runs="runs"
+          :links="links"
+        />
         <div v-else class="flex flex-col border-t border-line">
           <notebook-sql-area
             v-if="view !== 'result'"

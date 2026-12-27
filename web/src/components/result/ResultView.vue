@@ -77,7 +77,15 @@
 -->
 <script setup lang="ts">
 import { CircleCheck, LoaderCircle, TriangleAlert } from '@lucide/vue'
-import { type StyleValue, computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import {
+  type ComponentPublicInstance,
+  type StyleValue,
+  computed,
+  defineAsyncComponent,
+  ref,
+  useTemplateRef,
+  watch,
+} from 'vue'
 
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
 import type { ResultChart } from '@/api/generated/ResultChart'
@@ -141,6 +149,10 @@ const props = defineProps<{
    * Style of the grid of a cell: its height.
    */
   gridStyle?: StyleValue
+  /**
+   * Chart of the result, absent where none can take the place of the grid.
+   */
+  chart?: ResultChart
 }>()
 
 const emit = defineEmits<{
@@ -276,12 +288,13 @@ watch(
 )
 
 const grid = useTemplateRef<InstanceType<typeof ResultGrid>>('grid')
+const drawing = useTemplateRef<ComponentPublicInstance>('drawing')
 
 /**
  * Does the chart take the place of the grid? The grid stays mounted, hidden:
  * it keeps its scroll, the rows its filter keeps, and what it exports.
  */
-const charted = computed(() => props.tab.chart.shown && !props.embedded)
+const charted = computed(() => props.chart?.shown === true)
 
 /**
  * Number of rows the user filter keeps, `null` without a filter.
@@ -378,9 +391,11 @@ const { exportGroups } = useResultExports(
 
 defineExpose({
   /**
-   * Element of the grid, `null` without one.
+   * Element of the grid, or of the chart in its place, `null` without one.
    */
-  gridElement: computed(() => (grid.value?.$el as HTMLElement | undefined) ?? null),
+  gridElement: computed(
+    () => ((charted.value ? drawing : grid).value?.$el as HTMLElement | undefined) ?? null,
+  ),
   exportGroups,
 })
 </script>
@@ -406,10 +421,12 @@ defineExpose({
     />
     <chart-result
       v-if="charted && shown && showsGrid(tab)"
-      class="rounded-control border border-line"
+      ref="drawing"
+      :class="embedded ? 'h-108 flex-none' : 'rounded-control border border-line'"
+      :style="gridStyle"
       :tab="tab"
-      :displayed="displayed"
-      @change="(chart) => emit('chart', chart)"
+      :chart="chart!"
+      @change="(changed) => emit('chart', changed)"
     />
     <result-grid
       v-if="shown && showsGrid(tab)"

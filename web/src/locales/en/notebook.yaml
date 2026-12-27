@@ -15,6 +15,7 @@ distribute: 'Default size for the panels'
 kind:
   markdown: 'Markdown'
   html: 'HTML'
+  chart: 'Chart'
 cell:
   word: 'cell_'
   name: 'Name of the cell'
@@ -55,6 +56,7 @@ source:
   choose: 'Choose a source'
   default: 'Default'
 removal:
+  chart: 'The chart and its settings will be deleted. The result it draws stays.'
   title: 'Delete the cell “{name}”?'
   sql: 'Its SQL and its result will be deleted.'
   text: 'Its text will be deleted.'
@@ -74,6 +76,7 @@ links:
   reads: 'Reads'
   read_by: 'Read by'
 outdated:
+  drawn: '{name} is out of date'
   read: '{name} ran again since'
   text: 'its SQL changed'
   source: 'its source changed'
@@ -85,3 +88,9 @@ run_all:
   title: 'Run the whole notebook?'
   writes: '{names} writes outside the notebook, in a database or a file. | {names} write outside the notebook, in a database or a file.'
   unread: 'The links between the cells could not be read: the notebook did not run.'
+chart:
+  source: 'Cell to draw'
+  choose: 'Choose a cell'
+  none: 'Choose the SQL cell whose result is to be drawn.'
+  missing: 'The cell “{name}” no longer exists: choose another one.'
+  no_result: 'The cell “{name}” has no result to draw yet.'

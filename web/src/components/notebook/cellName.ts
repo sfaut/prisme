@@ -29,3 +29,13 @@ export function cellNameRefusal(name: string, others: string[]): string | null {
     ? null
     : i18n.global.t('errors.describe.duplicate_cell_name', { name: taken })
 }
+
+/**
+ * Do two names designate the same cell? The case is ignored.
+ *
+ * @param one Name.
+ * @param other Other name.
+ */
+export function isSameName(one: string, other: string): boolean {
+  return one.toLowerCase() === other.toLowerCase()
+}

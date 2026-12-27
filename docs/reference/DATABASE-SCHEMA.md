@@ -135,10 +135,10 @@ Cells of the notebooks. Two cells of the same notebook have different names, cas
 | `id` | `INTEGER` | primary |  | Number of the cell, never given again after a deletion. |
 | `notebook_id` | `INTEGER` | `notebooks`, `CASCADE` |  | Notebook of the cell. |
 | `position` | `INTEGER` |  | `0` | Rank in the notebook, from 0. |
-| `kind` | `TEXT` |  |  | What the text is: `sql`, `markdown` or `html`. |
+| `kind` | `TEXT` |  |  | What the text is: `sql`, `markdown`, `html`, or `chart` for the name of a cell. |
 | `name` | `TEXT` |  |  | Name by which the other cells read the result, never blank, 100 characters at most. |
-| `text` | `TEXT` |  | empty | Text. |
-| `display` | `TEXT` |  | empty | Display, in JSON (`CellDisplay`): what the cell shows, heights, grid; empty as long as none is saved. |
+| `text` | `TEXT` |  | empty | Text; for a chart, the name of the cell whose result it draws, empty as long as none is chosen. |
+| `display` | `TEXT` |  | empty | Display, in JSON (`CellDisplay`): what the cell shows, heights, grid, chart; empty as long as none is saved. |
 | `created_at` | `TEXT` |  | `now` | Date of creation. |
 | `text_changed_at` | `TEXT` |  | `now` | Date of the last change of the text. |
 

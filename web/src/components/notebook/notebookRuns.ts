@@ -43,8 +43,8 @@ import { notify } from '@/components/ui/toasts'
 import { i18n } from '@/i18n'
 import { type CatalogSchema, useCatalogStore } from '@/stores/catalog'
 import { useConnectionsStore } from '@/stores/connections'
-import { showsResult } from '@/stores/notebookCells'
 
+import { needsRows } from './chartSource'
 import { pageCount, representative, runTab } from './runTab'
 
 /**
@@ -202,12 +202,12 @@ export function useNotebookRuns(
   }
 
   /**
-   * Is the result of a cell folded?
+   * Is the result of a cell folded, and drawn by no chart?
    *
    * @param cell Cell.
    */
   function folded(cell: NotebookCell): boolean {
-    return !showsResult(cell)
+    return !needsRows(cell, cells())
   }
 
   /**

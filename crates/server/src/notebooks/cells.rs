@@ -1,6 +1,7 @@
 //! Cells of a notebook (`docs/roadmaps/NOTEBOOK.md`, decisions 2, 13 and 15
-//! to 18): SQL, whose result the other cells read by its name, and text, in
-//! Markdown or in HTML.
+//! to 18): SQL, whose result the other cells read by its name, text, in
+//! Markdown or in HTML, and charts, whose text is the name of the cell whose
+//! result they draw (`docs/roadmaps/ABSCISSE.md`, step 14).
 //!
 //! The name of a cell is that of the table of its result (decision 10): unique
 //! in its notebook, case ignored, and never ended by ` (partial)`, the mark of
@@ -61,6 +62,9 @@ pub(crate) enum CellKind {
     Markdown,
     /// HTML.
     Html,
+    /// Name of the cell whose result a chart draws, empty as long as none is
+    /// chosen.
+    Chart,
 }
 
 impl CellKind {
@@ -70,6 +74,7 @@ impl CellKind {
             Self::Sql => "sql",
             Self::Markdown => "markdown",
             Self::Html => "html",
+            Self::Chart => "chart",
         }
     }
 
@@ -78,6 +83,7 @@ impl CellKind {
         match key {
             "sql" => Self::Sql,
             "markdown" => Self::Markdown,
+            "chart" => Self::Chart,
             _ => Self::Html,
         }
     }
@@ -111,7 +117,7 @@ pub(crate) struct NotebookCell {
     pub name: String,
     /// Text.
     pub text: String,
-    /// Where it runs; `null` for a text cell.
+    /// Where it runs; `null` for a cell that is not SQL.
     pub source: Option<CellSource>,
     /// Its display, `null` as long as none was saved.
     pub display: Option<CellDisplay>,
@@ -478,8 +484,27 @@ pub(crate) fn delete_cell(
     Ok(true)
 }
 
-/// Renames the cell `cell_id` of the open notebook `id`, and returns its name
-/// as cleaned; `None` if it does not exist or belongs to another user.
+/// Gives the charts of the notebook `id` that draw the cell named `former` its
+/// new name, case ignored: their text is no writing of the user, which a
+/// rename leaves as it is.
+fn follow_name(db: &Connection, id: i64, former: &str, name: &str) -> Result<(), DocumentsError> {
+    let charts = db
+        .prepare("SELECT id, text FROM notebook_cells WHERE notebook_id = ?1 AND kind = 'chart'")?
+        .query_map(params![id], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .collect::<Result<Vec<(i64, String)>, _>>()?;
+    for (chart, drawn) in charts {
+        if drawn.to_lowercase() == former.to_lowercase() {
+            db.execute(
+                "UPDATE notebook_cells SET text = ?2 WHERE id = ?1",
+                params![chart, name],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// Renames the cell `cell_id` of the open notebook `id`, which the charts that
+/// draw it follow, and returns its name as cleaned; `None` if it does not exist or belongs to another user.
 pub(crate) fn rename(
     db: &Connection,
     user_id: i64,
@@ -491,11 +516,19 @@ pub(crate) fn rename(
         return Ok(None);
     }
     let name = cell_name(db, id, cell_id, name)?;
-    db.execute(
+    let transaction = db.unchecked_transaction()?;
+    let former: String = transaction.query_row(
+        "SELECT name FROM notebook_cells WHERE id = ?1",
+        params![cell_id],
+        |row| row.get(0),
+    )?;
+    transaction.execute(
         "UPDATE notebook_cells SET name = ?2 WHERE id = ?1",
         params![cell_id, name],
     )?;
-    touch(db, id)?;
+    follow_name(&transaction, id, &former, &name)?;
+    touch(&transaction, id)?;
+    transaction.commit()?;
     Ok(Some(name))
 }
 
@@ -561,6 +594,9 @@ pub(crate) fn save_display(
     cell_id: i64,
     display: &CellDisplay,
 ) -> Result<bool, DocumentsError> {
+    if !display.chart.is_valid() {
+        return Err(DocumentsError::Invalid(ErrorDetail::InvalidCharts));
+    }
     if !is_cell(db, user_id, id, cell_id)? {
         return Ok(false);
     }
@@ -708,6 +744,7 @@ mod tests {
     use crate::documents::close;
     use crate::notebooks::display::CellView;
     use crate::notebooks::{NotebookInput, create};
+    use crate::result_chart::ResultChart;
     use crate::store;
 
     /// Test database with one user and one open notebook.
@@ -887,9 +924,39 @@ mod tests {
             sql_height: None,
             grid_height: Some(320.5),
             grid: None,
+            chart: ResultChart::default(),
         };
         assert!(save_display(&db, user_id, id, 1, &display).unwrap());
-        assert_eq!(cells_of(&db, id).unwrap()[0].display, Some(display));
+        assert_eq!(cells_of(&db, id).unwrap()[0].display, Some(display.clone()));
+
+        let color = ("France".to_string(), "red".to_string());
+        let chart = ResultChart {
+            colors: [color].into(),
+            ..ResultChart::default()
+        };
+        assert!(matches!(
+            save_display(&db, user_id, id, 1, &CellDisplay { chart, ..display }),
+            Err(DocumentsError::Invalid(ErrorDetail::InvalidCharts))
+        ));
+    }
+
+    #[test]
+    fn the_charts_of_a_cell_follow_its_name() {
+        let (db, user_id, id) = setup();
+        insert(&db, user_id, id, &new_cell(CellKind::Sql, 0)).unwrap();
+        for text in ["CELLULE_1", "autre"] {
+            let chart = insert(&db, user_id, id, &new_cell(CellKind::Chart, 1)).unwrap();
+            let chart = chart.unwrap();
+            assert_eq!(chart.source, None);
+            save_text(&db, user_id, id, chart.id, text).unwrap();
+        }
+        rename(&db, user_id, id, 1, "ventes").unwrap();
+        let texts: Vec<_> = cells_of(&db, id)
+            .unwrap()
+            .into_iter()
+            .map(|cell| cell.text)
+            .collect();
+        assert_eq!(texts, ["", "autre", "ventes"]);
     }
 
     #[test]
