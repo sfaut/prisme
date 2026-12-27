@@ -20,11 +20,12 @@
 -->
 <script setup lang="ts">
 import { Library, Monitor, Moon, Plus, RefreshCw, Server, Settings, Sun, User } from '@lucide/vue'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import { getVersion } from '@/api/version'
 import { type ColorMode, colorMode } from '@/utils/colorMode'
+import { onceTrue } from '@/utils/onceTrue'
 import { useConnectionsStore } from '@/stores/connections'
 import { useEditorsStore } from '@/stores/editors'
 import { attempt, useLibraryStore } from '@/stores/library'
@@ -35,11 +36,8 @@ import { useUpdateStore } from '@/stores/update'
 
 import ExportManager from './ExportManager.vue'
 import { newEditorItems } from './newEditorMenu'
-import PreferencesDialog from './PreferencesDialog.vue'
 import PrismeLogo from './PrismeLogo.vue'
-import ProfileDialog from './ProfileDialog.vue'
 import SyncStatus from './SyncStatus.vue'
-import ConnectionManager from '@/components/connections/ConnectionManager.vue'
 import UpdatePill from '@/components/update/UpdatePill.vue'
 import UpdateRestart from '@/components/update/UpdateRestart.vue'
 import { notify } from '@/components/ui/toasts'
@@ -48,6 +46,13 @@ import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import UiChoiceSwitch from '@/components/ui/UiChoiceSwitch.vue'
 import UiSplitButton from '@/components/ui/UiSplitButton.vue'
 import type { MenuItem } from '@/components/ui/menuItem'
+
+// Loaded with the first opening of each window.
+const ConnectionManager = defineAsyncComponent(
+  () => import('@/components/connections/ConnectionManager.vue'),
+)
+const PreferencesDialog = defineAsyncComponent(() => import('./PreferencesDialog.vue'))
+const ProfileDialog = defineAsyncComponent(() => import('./ProfileDialog.vue'))
 
 /**
  * Version of Prisme shown next to its name ("v0.2.0"), `null` as long as the
@@ -133,6 +138,13 @@ const profileOpen = ref(false)
  * Preferences window open or closed.
  */
 const preferencesOpen = ref(false)
+
+/**
+ * Has each window been opened once? It is then in the page, and stays there.
+ */
+const profileLoaded = onceTrue(profileOpen)
+const preferencesLoaded = onceTrue(preferencesOpen)
+const managerLoaded = onceTrue(() => connections.manager.open)
 
 /**
  * Checks for a newer version, from the account menu: a version found opens the popover of the
@@ -270,9 +282,9 @@ const menuItems = computed<MenuItem[]>(() => [
         </template>
       </ui-dropdown-menu>
     </div>
-    <profile-dialog v-model:open="profileOpen" />
-    <connection-manager />
-    <preferences-dialog v-model:open="preferencesOpen" />
+    <profile-dialog v-if="profileLoaded" v-model:open="profileOpen" />
+    <connection-manager v-if="managerLoaded" />
+    <preferences-dialog v-if="preferencesLoaded" v-model:open="preferencesOpen" />
     <update-restart />
   </header>
 </template>

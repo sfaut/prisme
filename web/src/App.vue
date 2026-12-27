@@ -65,14 +65,14 @@ import { useConsoleStore } from './stores/console'
 import { useDocumentsStore } from './stores/documents'
 import { useEditorDisplaysStore } from './stores/editorDisplays'
 import { type EditorEntry, useEditorsStore } from './stores/editors'
+import { useLibraryStore } from './stores/library'
 import { useNotebooksStore } from './stores/notebooks'
+import { onceTrue } from './utils/onceTrue'
 import { showEditor } from './components/ui/toasts'
 
 import TopBar from '@/components/top-bar/TopBar.vue'
 import ConsolePanel from '@/components/console/ConsolePanel.vue'
-import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import DocumentTabBar from '@/components/tab/DocumentTabBar.vue'
-import LibraryDialog from '@/components/library/LibraryDialog.vue'
 import NavigatorPanel from '@/components/navigator/NavigatorPanel.vue'
 import type { NavigatorFile } from '@/components/navigator/navigatorNodes'
 import EditorView from '@/components/editor/EditorView.vue'
@@ -88,9 +88,11 @@ import UiTooltip from './components/ui/UiTooltip.vue'
 import { type Message } from '@/api/messages'
 
 /**
- * View of a notebook, with the libraries of its text cells, in files of their
- * own: they load with the first notebook shown.
+ * What is not on screen when the page opens is in files of its own, loaded with its first opening:
+ * the data explorer, the library, and the view of a notebook with the libraries of its text cells.
  */
+const ExplorerPanel = defineAsyncComponent(() => import('@/components/explorer/ExplorerPanel.vue'))
+const LibraryDialog = defineAsyncComponent(() => import('@/components/library/LibraryDialog.vue'))
 const NotebookView = defineAsyncComponent(() => import('@/components/notebook/NotebookView.vue'))
 
 const { t } = useI18n()
@@ -98,6 +100,13 @@ const connections = useConnectionsStore()
 const documents = useDocumentsStore()
 const editors = useEditorsStore()
 const notebooks = useNotebooksStore()
+const library = useLibraryStore()
+
+/**
+ * Has the library been opened once? It is then in the page, and stays there.
+ */
+const libraryLoaded = onceTrue(() => library.open)
+
 const displays = useEditorDisplaysStore()
 
 /**
@@ -575,7 +584,7 @@ function selectSource(editorId: number, connectionId: number): void {
         <ui-message tone="error" :message="documentsError" @close="documentsError = null" />
       </div>
       <document-tab-bar @close="closeDocument" />
-      <library-dialog />
+      <library-dialog v-if="libraryLoaded" />
       <tabs-content
         v-for="editor in editors.editors"
         :key="editor.id"

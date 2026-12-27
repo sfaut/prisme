@@ -66,21 +66,25 @@ const fullName = computed(() => `${names.first_name} ${names.last_name}`.trim())
  * Loads the profile in the window each time it opens, so that it starts
  * from the saved names.
  */
-watch(open, async (isOpen) => {
-  if (!isOpen) {
-    return
-  }
-  error.value = null
-  try {
-    await profile.load()
-  } catch (failure) {
-    error.value = errorMessage(failure)
-    return
-  }
-  names.first_name = profile.profile?.first_name ?? ''
-  names.last_name = profile.profile?.last_name ?? ''
-  email.value = profile.profile?.email ?? ''
-})
+watch(
+  open,
+  async (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    error.value = null
+    try {
+      await profile.load()
+    } catch (failure) {
+      error.value = errorMessage(failure)
+      return
+    }
+    names.first_name = profile.profile?.first_name ?? ''
+    names.last_name = profile.profile?.last_name ?? ''
+    email.value = profile.profile?.email ?? ''
+  },
+  { immediate: true },
+)
 
 /**
  * Saves the names, then closes the window.
