@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import {
+  type Bins,
   type ChartTable,
   dataProvider,
   type DataQuery,
@@ -166,6 +167,7 @@ async function differences(
     ),
     columns: same(({ columns }) => columns.map(({ name, type }) => [name, type])),
     extent: same(({ extent }) => extent && [extent.from, extent.to]),
+    classes: same(({ classes }) => classes?.map(({ from, to }) => [from, to]).toSorted()),
     notes: same(({ notes }) => notes?.map(({ code, count }) => [code, count])),
     // The texts keep the order of the grid.
     order:
@@ -245,6 +247,25 @@ describe('pivotProvider', () => {
     ] as const) {
       expect(await differences(years, result, [{ field: 'at', part }, country])).toEqual([])
     }
+  })
+
+  it('answers as dataProvider does for the classes of numbers', async () => {
+    const result = await resultOf(years)
+    for (const bins of [
+      {},
+      { count: 7 },
+      { count: 7, min: 10 },
+      { count: 9, min: 10, max: 80 },
+      { width: 0.1, empty: 'omit' },
+      { width: 0.7, min: -3 },
+      { width: 15, min: 0, max: 100 },
+      { width: 15, max: 72.5 },
+      { width: 15, min: 12.5, max: 80, empty: 'omit' },
+    ] satisfies Bins[]) {
+      expect(await differences(years, result, [{ field: 'amount', bins }])).toEqual([])
+      expect(await differences(years, result, [{ field: 'amount', bins }, country])).toEqual([])
+    }
+    expect(await differences(years, result, [{ field: 'size', bins: { count: 20 } }])).toEqual([])
   })
 
   it('answers as dataProvider does for values, for dates as they are and for several groups', async () => {

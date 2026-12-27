@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 9 to 15.
+> **Left**: steps 10 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -146,8 +146,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 9. Histogram
 
-- ⬜ Classes of numbers in the Pivoteur, by width or by number, for the pivot tables too
-- ⬜ Drawing; empty classes at 0 or left out; rows out of the bounds counted and told
+- ✅ Classes of numbers in the Pivoteur, by width or by number, for the pivot tables too
+- ✅ Drawing; empty classes at 0 or left out; rows out of the bounds counted and told
 
 ## 10. Sankey
 
@@ -197,6 +197,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Around the marks (step 6) |
 | 2026-12-27 | Computations of the Pivoteur for the charts, `pivotProvider` (step 7) |
 | 2026-12-27 | Pie and donut (step 8) |
+| 2026-12-27 | Histogram (step 9) |
 
 What changed on the way:
 
@@ -219,5 +220,10 @@ What changed on the way:
 - The center of the donut shows the name of the figure as its title: the title of the chart is above the drawing already.
 - Shares of a computation that does not add up (average, lowest, highest) are drawn with a warning: their total is no figure of the data.
 - What a reader points goes through one contract (`scene/surface.ts`): the axes have theirs, the pie its own, and the kinds to come bring theirs.
+- The slice read of a pie is marked by a veil, without an outline.
+- A number of classes is a most: their width stays round, 1, 2 or 5 followed by zeros. Between two bounds given, the number is exact, and the width what it can be.
+- The bars of a histogram go from one bound of their class to the other, and the bounds are written under their edges. Without the empty classes, the others stand side by side, each named by its two bounds.
+- The series of a histogram always stand on one another: side by side, their bars would no longer have the width of their class.
+- A histogram whose figures are not computed reads X as the start of classes already made, by an SQL query for example.
 
-**Left**: steps 9 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 10 to 15. The conclusion is completed as the steps are done.

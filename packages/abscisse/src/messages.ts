@@ -29,6 +29,7 @@ const ENGLISH = {
   'data-column':
     '"{field}" holds {given}, not a list of values: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }',
   'data-lengths': 'columns of different lengths: {lengths}',
+  'bins-elsewhere': 'classes of numbers go with X alone, on lines, bars and histograms',
   'column-unknown': 'no column "{field}": the rows have {known}',
   'column-twice': 'two measures of "{field}": rows cannot tell them apart, answer with columns',
   'value-type': '"{field}" holds {given} in row {row}: a value is a number, a text or null',
@@ -42,6 +43,7 @@ const ENGLISH = {
   'pie-series': 'a pie has no series: give this column in "levels"',
   'table-type': 'the provider answered with {given}, not with a table',
   'table-columns': 'the provider answered with {given} columns, {expected} asked',
+  'table-classes': 'the provider answered with {given} as classes: give the bounds of each row',
   'read-failed': 'the figures could not be read: {reason}',
 
   // Errors of the drawing
@@ -54,6 +56,7 @@ const ENGLISH = {
   'share-of-total': 'Share of the total',
   'summary-lines': 'Lines of {names}, from {first} to {last}',
   'summary-bars': 'Bars of {names}, from {first} to {last}',
+  'summary-histogram': 'Histogram of {names}, from {first} to {last}',
   'summary-pie': 'Pie of {measure}: {names}',
 
   // Told beside the drawing
@@ -61,7 +64,8 @@ const ENGLISH = {
   empty: 'Nothing to draw',
   'without-date': 'Rows left out for want of a date: {count}',
   'without-number': 'Rows left out for want of a number: {count}',
-  'periods-not-filled': 'Too many periods: those without data are not shown',
+  'beyond-classes': 'Rows left out, beyond the bounds of the classes: {count}',
+  'periods-not-filled': 'Too many periods or classes: those without data are not shown',
   'dates-together': 'Dates from {from} to {to}, taken together',
   'slices-partial': 'Incomplete: {names}',
   'out-of-bounds': 'Values beyond the bounds of the axes: {count}',

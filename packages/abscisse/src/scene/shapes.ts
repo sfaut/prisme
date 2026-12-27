@@ -93,6 +93,11 @@ export interface Plot {
   slot: number
 
   /**
+   * Room of one value of X, when they are not all the same.
+   */
+  widthAt?: (place: number) => number
+
+  /**
    * Position of the figure of a series, `null` without one.
    */
   heightOf(series: number, place: number): number | null

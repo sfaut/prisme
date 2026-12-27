@@ -7,7 +7,7 @@
 import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/chart'
 import type { ChartTable, DataQuery, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
-import { checkQuestion, questionOf } from '../data/question'
+import { checkQuestion, questionOf, withClasses } from '../data/question'
 import { checkTable } from '../data/table'
 import { shortOf } from '../dates/names'
 import { toElement, toText } from '../draw/svg'
@@ -83,6 +83,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const changed = new Set<string>(['spec', 'provider', 'options'])
   let spec: ChartSpec | null = null
   let options: SettledOptions | null = null
+  // What is drawn once the settings have completed what is asked.
+  let drawn: ChartSpec | null = null
   let query: DataQuery | null = null
   let table: ChartTable | null = null
   let model: Model | PieModel | null = null
@@ -175,7 +177,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       spec ??= settleSpec(given.spec)
       options ??= settleOptions(given.options)
       stage.resize(options.size)
-      const next = questionOf(spec)
+      drawn = withClasses(spec, options)
+      const next = questionOf(drawn)
       if (typeof given.provider?.read !== 'function') {
         const expected = 'a provider, dataProvider(rows) for example'
         throw new ChartError('setting-missing', { path: 'provider', expected })
@@ -186,7 +189,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       const same = !provider && asked
       query = next
       if (!same || (table === null && reading === null)) return read(next)
-      if (table !== null) prepare(table, spec)
+      if (table !== null) prepare(table, drawn)
     } catch (error) {
       stopReading()
       // What was wrong is read again whole once it is right.
@@ -221,7 +224,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
           stopReading()
           try {
             table = checkTable(answer, asked)
-            prepare(table, spec as ChartSpec)
+            prepare(table, drawn as ChartSpec)
           } catch (error) {
             fail(error)
           }
@@ -263,7 +266,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       colors === PAGE ? color : resolveColor(color, stage.root),
     )
     return {
-      spec: spec as ChartSpec,
+      spec: drawn as ChartSpec,
       options: { ...settled, colors: series },
       size,
       theme: colors,

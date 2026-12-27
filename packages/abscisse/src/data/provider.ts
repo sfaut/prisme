@@ -9,6 +9,7 @@ import type {
   Columns,
   DataProvider,
   DataQuery,
+  NumberClass,
   Rows,
   Value,
 } from '../contracts/data'
@@ -17,7 +18,7 @@ import { PARTS } from '../dates/parts'
 import { PERIODS } from '../dates/slices'
 import { ChartError } from '../messages'
 import { aggregate, type Compute, COMPUTES, valueOfNothing } from './aggregates'
-import { extentOf, groupBy, type Groups, LEFT_OUT } from './groups'
+import { BEYOND, extentOf, groupBy, type Groups, LEFT_OUT, WITHOUT_NUMBER } from './groups'
 import { readSource, type Source } from './source'
 import { nameOfGroup, nameOfMeasure, readNumbers } from './values'
 
@@ -33,7 +34,7 @@ export function dataProvider(data: Rows | Columns): DataProvider {
       steps: [...PERIODS],
       slices: true,
       parts: [...PARTS],
-      bins: false,
+      bins: true,
     },
     async read(query) {
       const source = readSource(data)
@@ -80,7 +81,7 @@ function pick(source: Source, query: DataQuery): ChartTable {
  */
 interface Cells {
   /**
-   * Number of the cell of each row.
+   * Number of the cell of each row, negative for a row left out.
    */
   codes: number[]
 
@@ -105,7 +106,8 @@ function combine(columns: readonly Groups[], length: number): Cells {
     const next: number[][] = []
     codes = codes.map((code, row) => {
       const group = own[row] as number
-      if (code < 0 || group === LEFT_OUT) return LEFT_OUT
+      if (code < 0) return code
+      if (group < 0) return group
       const key = code * width + group
       const known = cells.get(key)
       if (known !== undefined) return known
@@ -162,6 +164,15 @@ function complete(
 }
 
 /**
+ * Rows left out, and what tells each reason.
+ */
+const LEFT = [
+  [LEFT_OUT, 'without-date'],
+  [WITHOUT_NUMBER, 'without-number'],
+  [BEYOND, 'beyond-classes'],
+] as const
+
+/**
  * Groups the rows and computes a figure per group.
  *
  * @param source Data.
@@ -195,9 +206,12 @@ function compute(source: Source, query: DataQuery): ChartTable {
     return { name: nameOfGroup(group), type, values }
   })
   const absent = shown.flatMap(({ from }, row) => (from === null ? [row] : []))
-  const without = cells.codes.filter((code) => code === LEFT_OUT).length
+  const { classes } = columns[0] ?? {}
   const notes = [
-    ...(without > 0 ? [{ code: 'without-date', count: without }] : []),
+    ...LEFT.map(([left, code]) => ({
+      code,
+      count: cells.codes.reduce((count, cell) => count + (cell === left ? 1 : 0), 0),
+    })).filter(({ count }) => count > 0),
     ...(columns[0]?.overflow === true ? [{ code: 'periods-not-filled', count: 1 }] : []),
   ]
   const extent = columns[0]?.extent ?? null
@@ -205,6 +219,9 @@ function compute(source: Source, query: DataQuery): ChartTable {
     columns: [...groups, ...measures],
     ...(absent.length > 0 ? { absent } : {}),
     ...(extent === null ? {} : { extent }),
+    ...(classes === undefined
+      ? {}
+      : { classes: shown.map(({ groups: [own] }) => classes[own as number] as NumberClass) }),
     ...(notes.length > 0 ? { notes } : {}),
   }
 }

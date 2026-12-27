@@ -13,6 +13,7 @@ import type { Setting } from './setting'
 import { figureAt, type Layer } from './stack'
 import { type Shape, textAt } from './shapes'
 import { wrap } from './texts'
+import { hasBars } from './kinds'
 import { HAIR } from './trace'
 
 /**
@@ -94,8 +95,9 @@ export function tell(
   }
 
   const { positions } = along
-  const bars = spec.kind === 'bars'
-  const logX = !bars && x.scale === 'log' && model.placing.kind === 'numbers'
+  const bars = hasBars(spec)
+  const { kind } = model.placing
+  const logX = x.scale === 'log' && (kind === 'classes' || (!bars && kind === 'numbers'))
   let below = 0
   let beyond = 0
   const bounded = [x.min, x.max, y.min, y.max].some((bound) => bound !== null)
@@ -121,7 +123,7 @@ export function tell(
     notes.push({ code: 'reference-outside', values: { names: outside.join(', ') } })
   }
   const { legible } = options
-  if (bars && model.placing.kind !== 'dates' && legible > 0 && model.x.length > legible) {
+  if (bars && kind !== 'dates' && kind !== 'classes' && legible > 0 && model.x.length > legible) {
     notes.push({ code: 'crowded', values: { count: model.x.length } })
   }
   const told = notes.map((message) => ({ text: describe(message), warning: true }))

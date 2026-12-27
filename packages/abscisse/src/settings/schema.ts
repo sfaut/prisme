@@ -125,6 +125,7 @@ const SCHEMA: Schema<ChartOptions> = {
     points: choice('none', ['none', 'all']),
   },
   bar: { maxWidth: number(40, 1), radius: number(1, 0) },
+  histogram: { classes: whole(20, 1), empty: choice('zero', ['zero', 'omit']) },
   pie: {
     hole: number(0, 0, 0.95),
     center: choice('total', ['none', 'total', 'title', 'both']),

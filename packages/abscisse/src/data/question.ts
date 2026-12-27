@@ -6,6 +6,7 @@
 import type { DataProvider, DataQuery } from '../contracts/data'
 import type { ChartSpec, Dimension } from '../contracts/spec'
 import { ChartError } from '../messages'
+import type { SettledOptions } from '../settings/schema'
 
 /**
  * The question of a chart: the groups, X then the levels then the series, and the measures.
@@ -18,6 +19,26 @@ export function questionOf(spec: ChartSpec): DataQuery {
     groups: groups.filter((group) => group !== undefined),
     measures: spec.y,
   }
+}
+
+/**
+ * Completes what a histogram leaves out: the classes of its numbers, those of the settings. It has
+ * none without a computation, its figures being those of classes already made.
+ *
+ * @param spec What to draw.
+ * @param options Settings.
+ */
+export function withClasses(
+  spec: ChartSpec,
+  { histogram }: Pick<SettledOptions, 'histogram'>,
+): ChartSpec {
+  const { kind, x, y } = spec
+  const made = y.every(({ compute }) => compute === undefined)
+  if (kind !== 'histogram' || made || x === undefined) return spec
+  if (x.step !== undefined || x.part !== undefined) return spec
+  const { classes: count, empty } = histogram
+  const size = x.bins?.width === undefined ? { count } : {}
+  return { ...spec, x: { ...x, bins: { ...size, empty, ...x.bins } } }
 }
 
 /**

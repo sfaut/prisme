@@ -2841,3 +2841,17 @@ of the slices, prepared once per answer, then the layout, computed again at each
 gathered, and what a slice thinner than half a pixel holds is not drawn: the number of
 shapes stays bounded whatever the data. 100,000 slices on one level are sorted at each
 drawing, which is slow but rare, and tells nothing that a pie can show.
+
+## 35. Classes of numbers
+
+**Measure** on 2026-12-27, in Node.js, without a Worker: the first answer to a question,
+`COUNT` on 1,000,000 decimals between 0 and 1,000, in this order.
+
+| Question | `pivotProvider`, engine in WebAssembly | `dataProvider`, in the page |
+|---|---|---|
+| 20 classes | 474 ms, the reading of the numbers included | 997 ms |
+| 20 classes, by 4 series | 89 ms | 996 ms |
+| Width of 0.1, 10,001 classes | 169 ms | 1,046 ms |
+
+**Decision**: the classes are numbered as the periods of dates are, by one computation on
+exact decimals, without a path of their own for floats: they cost no more than a period.

@@ -553,14 +553,22 @@ export type DatePart =
   | 'quarter' | 'month' | 'week' | 'monthday' | 'weekday'
   | 'hour' | 'minute' | 'second'
 
-/** Classes of a histogram, by their width or by their number. */
+/** Classes of numbers, by their width or by their number. */
 export interface Bins {
+  /** Wins over the number of classes. */
   width?: number
+
+  /**
+   * At most, their width being round; exactly between two bounds given.
+   * Default: that of the options of the histogram, 20.
+   */
   count?: number
+
+  /** Bounds: the rows beyond are left out, counted and told. */
   min?: number
   max?: number
 
-  /** Classes without a row. Default: 'zero'. */
+  /** Classes without a row. Default: that of the options, 'zero'. */
   empty?: 'zero' | 'omit'
 }
 
@@ -577,7 +585,7 @@ export interface Dimension {
   /** Dates only: bounds of the data. Default: read in them. */
   extent?: { from?: string; to?: string }
 
-  /** Numbers only: classes. */
+  /** Numbers only: classes, for X alone. A histogram has them unasked. */
   bins?: Bins
 
   /** Default: 'date' with a step, 'number' for numbers, else 'text'. */
@@ -616,6 +624,7 @@ export interface ChartOptions {
   // Marks
   line?: LineOptions
   bar?: BarOptions
+  histogram?: HistogramOptions
   pie?: PieOptions
   ranks?: RankOptions
   flows?: FlowOptions
@@ -696,6 +705,15 @@ export interface BarOptions {
 
   /** Corners, in pixels. Default: 1. */
   radius?: number
+}
+
+/** Classes of a histogram whose `bins` does not say otherwise. */
+export interface HistogramOptions {
+  /** Number of classes, at most. Default: 20. */
+  classes?: number
+
+  /** Classes without a row. Default: 'zero'. */
+  empty?: 'zero' | 'omit'
 }
 
 export interface PieOptions {
@@ -883,6 +901,12 @@ export interface ChartTable {
   /** First and last dates of the data, when X groups dates. */
   extent?: { from: string; to: string }
 
+  /**
+   * Bounds of the class of each row, when X groups numbers by classes. The
+   * values of X are then the lower ones.
+   */
+  classes?: { from: number; to: number }[]
+
   /** What the drawing must tell: rows left out, result cut. */
   notes?: { code: string; count: number }[]
 }
@@ -1002,6 +1026,13 @@ None by default; all, the last of each line, or the lowest, set under its point,
 ### Points without a value
 
 `absent` chooses, for lines and areas **[decided]**: line cut, down to 0, joined to the next point, or joined by a dashed line.
+
+### Histogram
+
+- A class holds its lower bound and leaves its upper one to the next class: 10 falls into 10 – 20. With a highest value given, the last class holds it, and ends there even if it is narrower.
+- The bars touch, a pixel apart. The bounds are written under their edges, one in two, in five or in ten when there is no room for all; those given always are.
+- The rows beyond the bounds, and those without a number, are counted under the chart.
+- Slices of dates (`step`) make a histogram too, whose bars touch.
 
 ### Pie and donut
 

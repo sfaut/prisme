@@ -3,15 +3,17 @@
  * is needed: the widths of the texts are given.
  */
 
-import type { Value } from '../contracts/data'
+import type { NumberClass } from '../contracts/data'
 import type { Size } from '../contracts/options'
 import { ChartError } from '../messages'
 import { LINE, prepareAbscissa } from './abscissa'
 import { placeBars, placeLines, roomAtEnds } from './along'
 import type { Frame } from './axes'
 import { drawBars } from './bars'
+import { placeClasses } from './classes'
 import { prepareHeadings } from './headings'
 import { drawLines } from './lines'
+import { hasBars, writeX } from './kinds'
 import { drawLabels, roomForLabels } from './labels'
 import { entriesOf, prepareLegend } from './legend'
 import { layoutLying } from './lying'
@@ -42,7 +44,7 @@ export function layout(model: Model | PieModel, setting: Setting): Scene {
   const { spec, size } = setting
   const { kind } = spec
   if ('root' in model) return layoutPie(model, setting)
-  if (kind !== 'lines' && kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
+  if (kind !== 'lines' && !hasBars(spec)) throw new ChartError('kind-not-drawn', { kind })
   const headings = prepareHeadings(setting)
   const legend = prepareLegend(entriesOf(model, setting), { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
@@ -51,7 +53,7 @@ export function layout(model: Model | PieModel, setting: Setting): Scene {
     size: { width: size.width - right, height: size.height - bottom },
     above: headings.height + top,
   }
-  const settled = kind === 'bars' ? settleBars(model, inner) : { model, setting: inner }
+  const settled = settleKind(model, inner)
   const scene = layoutUpright(settled.model, settled.setting)
   const label = summaryOf(settled.model, setting)
   return {
@@ -68,14 +70,46 @@ export function layout(model: Model | PieModel, setting: Setting): Scene {
  * @param model Figures.
  * @param setting What is drawn, and texts.
  */
-function summaryOf({ series, x }: Model, setting: Setting): string {
+function summaryOf(model: Model, setting: Setting): string {
+  const { series, x } = model
   const { spec, options, format, describe } = setting
-  const write = (value: Value | undefined) =>
-    value === null || value === undefined ? '—' : format(value, spec.x?.field ?? '', 'label')
+  const write = (place: number) =>
+    writeX(model, place, (value) => format(value, spec.x?.field ?? '', 'label'))
   const names = series.map(({ name }) => name).join(', ')
-  const values = { names, first: write(x[0]), last: write(x.at(-1)) }
+  const values = { names, first: write(0), last: write(x.length - 1) }
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   return [...headings, describe({ code: `summary-${spec.kind}`, values })].join('. ')
+}
+
+/**
+ * Settles what each kind changes on X: classes stand between their bounds in a histogram, unless
+ * the empty ones are left out.
+ *
+ * @param model Figures.
+ * @param setting Settings.
+ */
+function settleKind(model: Model, setting: Setting): { model: Model; setting: Setting } {
+  const { spec } = setting
+  if (spec.kind === 'lines') return { model, setting }
+  const classes = spec.kind === 'histogram' && spec.x?.part === undefined ? classesOf(model) : null
+  if (classes === null || spec.x?.bins?.empty === 'omit') return settleBars(model, setting)
+  return { model: { ...model, classes, placing: { kind: 'classes', classes } }, setting }
+}
+
+/**
+ * Classes of numbers, `null` for anything else. Those of figures already computed start at their
+ * value of X, all of the smallest width found.
+ *
+ * @param model Figures.
+ */
+function classesOf({ classes, placing }: Model): NumberClass[] | null {
+  if (placing.kind !== 'numbers') return null
+  if (classes !== undefined) return classes
+  const { at } = placing
+  const widths = at.slice(1).map((from, index) => from - (at[index] as number))
+  const width = widths.reduce((least, one) => Math.min(least, one), Infinity)
+  const size = Number.isFinite(width) ? width : 1
+  return at.map((from) => ({ from, to: Number((from + size).toPrecision(15)) }))
 }
 
 /**
@@ -114,8 +148,9 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   if (stacked && axisY.scale === 'log') throw new ChartError('log-and-stack')
 
   const layers = layersOf(model, spec.stack, options.absent)
-  const bars = spec.kind === 'bars'
-  if (bars && spec.direction === 'horizontal') return layoutLying(model, layers, setting)
+  const bars = hasBars(spec)
+  if (spec.kind === 'bars' && spec.direction === 'horizontal')
+    return layoutLying(model, layers, setting)
   const top = above + (axisY.title === '' ? FONT_SIZE / 2 + 2 : LINE + FONT_SIZE / 2 + 4)
   const labels = roomForLabels(model, setting, false)
   const range = (bottom: number) => {
@@ -136,7 +171,13 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   const left = Math.min(Math.max(widest + GAP, ends.left), width / 2)
   const right = Math.max(left + 1, width - ends.right)
   const sides: [number, number] = [left, right]
-  const along = bars ? placeBars(model, sides) : placeLines(model, options, sides)
+  const { placing } = model
+  const along =
+    placing.kind === 'classes'
+      ? placeClasses(placing.classes, axisX, spec.x?.bins, sides)
+      : bars
+        ? placeBars(model, sides)
+        : placeLines(model, options, sides)
   const { placed, outside } = placeReferences(model, along, sides, setting)
   const { partial, notes } = tell(model, layers, along, sides, setting, outside)
   const written = writeNotes(notes, setting)
@@ -158,7 +199,13 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   const scale = range(bottom)
   const common = { model, layers, scale, ends: partial, stacked, options }
   const marks = bars
-    ? drawBars({ ...common, along, limits: [top, bottom], lying: false })
+    ? drawBars({
+        ...common,
+        along,
+        limits: [top, bottom],
+        lying: false,
+        touching: spec.kind === 'histogram',
+      })
     : drawLines({ ...common, positions: along.positions, frame, theme })
   const room = createRoom()
   const fixed = drawReferences(placed, scale.at, frame, false, room, setting)
