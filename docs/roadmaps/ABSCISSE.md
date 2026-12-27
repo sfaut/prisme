@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 4 to 15.
+> **Left**: steps 5 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -113,15 +113,15 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Contracts, settings merged and checked, errors that name the faulty setting
 - ✅ `time_bucket` of DuckDB measured; grouping of the dates (decisions 9 to 12)
 - ✅ `dataProvider`, `tableFromRows`
-- ✅ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart; plain lines alone are drawn, the other kinds say that they are not yet
+- ✅ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart; a kind not drawn yet says so
 - ✅ Vue component and HTML element, one suite of tests for both
 - ✅ Example page without Prisme nor Vue, run again at each kind added
 
 ## 4. Lines
 
-- ⬜ Axes of numbers and dates, areas, stacks in values or in %, points without a value
-- ⬜ First and last slices (decision 12)
-- ⬜ Large results reduced without losing a peak, and told
+- ✅ Axes of numbers and dates, areas, stacks in values or in %, points without a value
+- ✅ First and last slices (decision 12); a slice counts as whole from 98%
+- ✅ Large results reduced without losing a peak, and told (`docs/reference/PERFORMANCES.md`, section 30)
 
 ## 5. Bars
 
@@ -191,10 +191,14 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-26 | Mock-ups drawn |
 | 2026-12-27 | Choices of the maintainer, mock-ups drawn again and approved, decisions 23 to 27 |
 | 2026-12-27 | Base of the library, `packages/abscisse/` (step 3) |
+| 2026-12-27 | Lines (step 4) |
 
 What changed on the way:
 
-- The extent of the dates is read by the provider and given in its answer, but the first and last slices are drawn as the others until step 4.
+- Numbers and dates stand on X where their value says, where the mock-ups spread them evenly: dates that come irregularly showed slopes that do not exist.
+- A line beyond the bounds given to an axis is cut by computation, without a mask of SVG, which needs a name unique in the page; the points left out are counted under the chart.
+- `format` is told where a value is written: a date (`tick`), the longer period under it (`tier`), a share (`share`).
+- The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
 - `web/` does not depend on Abscisse yet: the dependency comes with its first use, at step 12.
 
-**Left**: steps 4 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 5 to 15. The conclusion is completed as the steps are done.

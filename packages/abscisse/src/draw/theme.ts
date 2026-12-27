@@ -12,6 +12,7 @@ const VARIABLES = {
   text: ['--abscisse-text', '#27272a'],
   muted: ['--abscisse-muted', '#71717a'],
   line: ['--abscisse-line', '#e4e4e7'],
+  surface: ['--abscisse-surface', '#ffffff'],
   warning: ['--abscisse-warning', '#a16207'],
   error: ['--abscisse-error', '#dc2626'],
 } as const
@@ -28,6 +29,7 @@ export const PAGE: Colors = {
   text: `var(${VARIABLES.text.join(', ')})`,
   muted: `var(${VARIABLES.muted.join(', ')})`,
   line: `var(${VARIABLES.line.join(', ')})`,
+  surface: `var(${VARIABLES.surface.join(', ')})`,
   warning: `var(${VARIABLES.warning.join(', ')})`,
   error: `var(${VARIABLES.error.join(', ')})`,
   font: 'inherit',
@@ -46,6 +48,7 @@ export function resolve(element: Element): Colors {
     text: value(VARIABLES.text),
     muted: value(VARIABLES.muted),
     line: value(VARIABLES.line),
+    surface: value(VARIABLES.surface),
     warning: value(VARIABLES.warning),
     error: value(VARIABLES.error),
     font: style.fontFamily || 'sans-serif',

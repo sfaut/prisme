@@ -37,7 +37,8 @@ export interface ChartOptions {
   areaOpacity?: number
 
   /**
-   * Drawing of the points without a value. Default: 'cut'.
+   * Drawing of the points without a value. Default: 'cut'. In a stack, the line is only cut where
+   * no series has a value: a series without one adds nothing to the others.
    */
   absent?: 'cut' | 'zero' | 'join' | 'dashed'
 
@@ -184,10 +185,22 @@ export interface AxisOptions {
   title?: string
 
   /**
-   * Lowest and highest values shown. Default: `null`, read in the figures.
+   * Axis of numbers: lowest and highest values shown. Default: `null`, read in the figures. What
+   * lies beyond is cut, and told in the chart.
    */
   min?: number | null
   max?: number | null
+
+  /**
+   * Axis of the figures: starts at 0, whatever the figures. Default: false. Areas and stacks
+   * always do.
+   */
+  zero?: boolean
+
+  /**
+   * Axis of numbers. Default: 'linear'. A logarithmic axis has no place for 0 nor below: these
+   * values are left out, and told in the chart.
+   */
   scale?: 'linear' | 'log'
   grid?: boolean
   labels?: AxisLabelOptions
@@ -195,12 +208,14 @@ export interface AxisOptions {
 
 export interface AxisLabelOptions {
   /**
-   * What to do when the labels do not fit.
+   * What to do when the labels do not fit: one in two and so on, turned, on several lines, or cut.
+   * Default: 'auto', one in two for dates and numbers, cut for texts as long as something of them
+   * is left to read. Dates and numbers are only thinned or turned: cut, they would be others.
    */
-  overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'
+  overflow?: 'auto' | 'thin' | 'rotate' | 'wrap' | 'truncate'
 
   /**
-   * Room they may take, in pixels. Default: 90.
+   * Longest label once turned, in pixels. Default: 90.
    */
   maxSize?: number
 }

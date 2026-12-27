@@ -31,7 +31,7 @@ describe('options', () => {
     [{ tooltip: { opacity: 85 } }, 'options.tooltip.opacity is 85: give a number from 0 to 1'],
     [
       { axes: { x: { labels: { overflow: 'hide' } } } },
-      'options.axes.x.labels.overflow is "hide": give "thin", "rotate", "wrap", "truncate"',
+      'options.axes.x.labels.overflow is "hide": give "auto", "thin", "rotate", "wrap", "truncate"',
     ],
     [{ size: { width: 100 } }, 'options.size is an object: give "container", or'],
     [{ colors: ['#123456', 'red'] }, 'options.colors[1] is "red": give a color'],

@@ -66,6 +66,11 @@ export interface Theme {
   line: string
 
   /**
+   * Background of the chart, around the points.
+   */
+  surface: string
+
+  /**
    * Notes that call for care.
    */
   warning: string

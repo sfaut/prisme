@@ -28,7 +28,8 @@ export interface ChartInput {
   options?: ChartOptions
 
   /**
-   * Text of a value, in the language of the reader. Default: the value as it is.
+   * Text of a value, in the language of the reader. Default: the value as it is, a date without
+   * what the row under it says (`01` over `2026`), a share with its sign.
    */
   format?: ValueFormat
 
@@ -44,9 +45,16 @@ export interface ChartInput {
 export type ValueFormat = (value: number | string, field: string, place: TextPlace) => string
 
 /**
- * Where a value is shown.
+ * Where a value is shown:
+ *
+ * - `axis`: a figure, a number or a text along an axis;
+ * - `tick`: a date along its axis (`2026-01`), whose longer period is written under it;
+ * - `tier`: this longer period, a year (`2026`), a month (`2026-01`) or a day (`2026-01-04`);
+ * - `share`: a share of the total, from 0 to 100;
+ * - `label`: a value whole, beside a mark or in a note;
+ * - `tooltip`: a value in the tooltip.
  */
-export type TextPlace = 'axis' | 'label' | 'tooltip'
+export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip'
 
 /**
  * A chart in the page.

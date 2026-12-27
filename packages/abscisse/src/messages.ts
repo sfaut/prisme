@@ -34,6 +34,8 @@ const ENGLISH = {
   'value-type': '"{field}" holds {given} in row {row}: a value is a number, a text or null',
   'value-number': '"{field}" holds {given} in row {row}, not a number',
   'value-date': '"{field}" holds {given} in row {row}, not a date',
+  'share-negative': '"{x}" has a negative value, which has no share: use stack "values"',
+  'log-and-stack': 'a stack starts at 0, which a logarithmic axis does not have: use one of them',
   'point-twice': '{count} values for {point}: say what to compute, with compute: "sum" for example',
   'table-type': 'the provider answered with {given}, not with a table',
   'table-columns': 'the provider answered with {given} columns, {expected} asked',
@@ -46,7 +48,13 @@ const ENGLISH = {
   waiting: 'Reading the figures…',
   empty: 'Nothing to draw',
   'without-date': 'Rows left out for want of a date: {count}',
+  'without-number': 'Rows left out for want of a number: {count}',
   'periods-not-filled': 'Too many periods: those without data are not shown',
+  'dates-together': 'Dates from {from} to {to}, taken together',
+  'slices-partial': 'Incomplete: {names}',
+  'out-of-bounds': 'Points beyond the bounds of the axes: {count}',
+  'log-left-out': 'Points left out, 0 or below on a logarithmic axis: {count}',
+  reduced: 'Reduced to what the screen can show, peaks kept: {count} points',
 } as const
 
 /**

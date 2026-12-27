@@ -2,10 +2,11 @@
  * The page of the examples: the core in a plain page, then the HTML element.
  */
 
-import { createChart, dataProvider } from 'abscisse'
+import { type Chart, createChart, dataProvider } from 'abscisse'
 import 'abscisse/element'
 
 import { type Example, EXAMPLES } from './cases'
+import { describe, format } from './french'
 
 /**
  * Makes an element with a text.
@@ -22,6 +23,16 @@ function make(name: string, text = '', className = ''): HTMLElement {
 }
 
 /**
+ * Texts of the library itself.
+ */
+const NEUTRAL = { format: undefined, describe: undefined }
+
+/**
+ * The charts of the page.
+ */
+const charts: Chart[] = []
+
+/**
  * Shows an example: its chart, its JSON, and the point clicked.
  *
  * @param example Example.
@@ -35,14 +46,21 @@ function show({ title, text, data, spec, options }: Example): void {
   code.tabIndex = 0
   article.append(make('h2', title), make('p', text), chart, code, told)
   document.querySelector('#cases')?.append(article)
-  createChart(chart, {
+  const drawn = createChart(chart, {
     spec,
     provider: dataProvider(data),
     ...(options === undefined ? {} : { options }),
-  }).on('pick', (picked) => (told.textContent = `Clicked: ${JSON.stringify(picked)}`))
+  })
+  drawn.on('pick', (picked) => (told.textContent = `Clicked: ${JSON.stringify(picked)}`))
+  charts.push(drawn)
 }
 
 EXAMPLES.forEach(show)
+
+document.querySelector('#french')?.addEventListener('change', (event) => {
+  const { checked } = event.target as HTMLInputElement
+  for (const one of charts) one.update(checked ? { format, describe } : NEUTRAL)
+})
 
 const chart = document.querySelector('#chart') as HTMLElement
 const state = document.querySelector('#state') as HTMLElement

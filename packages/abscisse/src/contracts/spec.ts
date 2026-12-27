@@ -37,7 +37,8 @@ export interface ChartSpec {
   direction?: 'vertical' | 'horizontal'
 
   /**
-   * Order of X: that of the provider (default), or the greatest value first.
+   * Order of X: that of the provider (default), or the greatest value first. Numbers and dates
+   * stay in their own order, unless the greatest value is asked first.
    */
   sort?: 'given' | 'value'
 

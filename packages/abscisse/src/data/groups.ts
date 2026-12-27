@@ -66,11 +66,28 @@ export interface Groups {
 export function groupBy(values: readonly Value[], group: Dimension): Groups {
   if (group.step !== undefined || group.part !== undefined) return groupDates(values, group)
   const plain = groupValues(values, group)
-  if (group.type !== 'date') return plain
-  const dated = values.flatMap((value, row) =>
-    value === null ? [] : [{ text: value, order: orderOf(value, group.field, row) }],
-  )
-  return { ...plain, extent: extentOf(dated, group) }
+  return group.type === 'date' ? { ...plain, extent: extentOf(values, group) } : plain
+}
+
+/**
+ * The first and the last dates of a column, a bound given taking the place of one read.
+ *
+ * @param values Values of the column.
+ * @param group How they are grouped.
+ * @throws ChartError On a value that is not a date.
+ */
+export function extentOf(values: readonly Value[], group: Dimension): Groups['extent'] {
+  const { from, to } = group.extent ?? {}
+  let [first, last]: [Value, Value] = [null, null]
+  let [lowest, highest] = [Infinity, -Infinity]
+  values.forEach((value, row) => {
+    if (value === null) return
+    const order = orderOf(value, group.field, row)
+    if (order < lowest) [first, lowest] = [value, order]
+    if (order > highest) [last, highest] = [value, order]
+  })
+  const [start, end] = [from ?? first, to ?? last]
+  return start === null || end === null ? null : { from: String(start), to: String(end) }
 }
 
 /**
@@ -149,27 +166,6 @@ function instantOf(value: number | string, field: string, row: number) {
 }
 
 /**
- * The first and the last dates of the data, a bound given taking the place of one read.
- *
- * @param dates Dates, with their place in time.
- * @param group How they are grouped.
- */
-function extentOf(
-  dates: readonly { text: number | string; order: number }[],
-  group: Dimension,
-): Groups['extent'] {
-  let first = dates[0]
-  let last = dates[0]
-  for (const one of dates) {
-    if (first !== undefined && one.order < first.order) first = one
-    if (last !== undefined && one.order > last.order) last = one
-  }
-  const from = group.extent?.from ?? first?.text
-  const to = group.extent?.to ?? last?.text
-  return from === undefined || to === undefined ? null : { from: String(from), to: String(to) }
-}
-
-/**
  * Groups dates by period, by free slice or by part. A text read once is not read again: a result
  * holds few distinct dates beside its rows.
  *
@@ -179,22 +175,18 @@ function extentOf(
 function groupDates(values: readonly Value[], group: Dimension): Groups {
   const slicing = group.step === undefined ? null : slicingOf(group.step)
   const { part = 'month' } = group
-  const read = new Map<Value, { text: string; order: number; index: number }>()
+  const read = new Map<Value, number>()
   const indexes = values.map((value, row) => {
     if (value === null) return null
     const known = read.get(value)
-    if (known !== undefined) return known.index
+    if (known !== undefined) return known
     const instant = instantOf(value, group.field, row)
     const index = slicing === null ? partOf(instant, part) : slicing.indexOf(instant)
-    read.set(value, {
-      text: String(value),
-      order: instant.day + instant.micros / 86_400_000_000,
-      index,
-    })
+    read.set(value, index)
     return index
   })
-  const found = [...new Set([...read.values()].map(({ index }) => index))].toSorted((a, b) => a - b)
-  const extent = extentOf([...read.values()], group)
+  const found = [...new Set(read.values())].toSorted((a, b) => a - b)
+  const extent = extentOf([...read.keys()], group)
   const every =
     slicing === null
       ? valuesOf(part)
@@ -206,7 +198,7 @@ function groupDates(values: readonly Value[], group: Dimension): Groups {
     names: slicing === null ? all : all.map((index) => slicing.nameOf(index)),
     type: slicing === null ? 'number' : 'date',
     filled: every !== null,
-    extent: slicing === null ? null : extent,
+    extent,
     overflow: every === null,
   }
 }

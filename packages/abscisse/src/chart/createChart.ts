@@ -9,6 +9,7 @@ import type { ChartTable, DataQuery } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { checkQuestion, questionOf } from '../data/question'
 import { checkTable } from '../data/table'
+import { shortOf } from '../dates/names'
 import { toElement, toText } from '../draw/svg'
 import { type Colors, PAGE, resolve, resolveColor } from '../draw/theme'
 import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
@@ -29,11 +30,16 @@ import { createStage } from './stage'
 const WAIT_DELAY = 300
 
 /**
- * Writes a value as it is.
+ * Writes a value as it is, a date without what the row under it says, a share with its sign.
  *
  * @param value Value.
+ * @param _field Its column.
+ * @param place Where it is written.
  */
-const asIs: ValueFormat = (value) => String(value)
+const asIs: ValueFormat = (value, _field, place) => {
+  if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
+  return place === 'tick' ? shortOf(String(value)) : String(value)
+}
 
 /**
  * The error of a chart: its own, or the reason a provider gives.
@@ -230,7 +236,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       theme: colors,
       measure: measureIn(font),
       format: given.format ?? asIs,
-      notes: figures.notes.map(({ code, count }) => describe({ code, values: { count } })),
+      describe,
     })
   }
 

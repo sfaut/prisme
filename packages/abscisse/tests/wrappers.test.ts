@@ -125,7 +125,7 @@ describe.each([
     await start()
     expect(states).toEqual(['waiting', 'drawn'])
     expect(host.querySelectorAll('path')).toHaveLength(2)
-    expect(host.querySelector('svg')?.textContent).toContain('2026-01')
+    expect(host.querySelector('svg')?.textContent).toContain('01022026')
   })
 
   it('draws again with other settings, without reading again', async () => {
@@ -139,7 +139,7 @@ describe.each([
     await settled()
     expect(read).toHaveBeenCalledTimes(1)
     expect(host.querySelector('path')?.getAttribute('stroke-width')).toBe('7')
-    expect(host.textContent).toContain('axis 2026-01')
+    expect(host.textContent).toContain('tick 2026-01')
   })
 
   it('reads again when the question changes, and gives up the last answer', async () => {
