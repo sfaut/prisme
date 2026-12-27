@@ -749,7 +749,10 @@ export interface AxisOptions {
   min?: number | null
   max?: number | null
 
-  /** Axis of the figures: starts at 0. Default: false; always under bars and areas. */
+  /**
+   * Axis of the figures: starts at 0. Default: false; bars and areas do, unless
+   * `min` or `max` says otherwise.
+   */
   zero?: boolean
   scale?: 'linear' | 'log'
   grid?: boolean

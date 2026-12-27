@@ -66,15 +66,25 @@ describe('length of the bars', () => {
     expect(a / c).toBeCloseTo(2)
   })
 
-  it.each([{ min: 40 }, { min: 40, max: 200 }, { zero: false }])(
-    'starts at 0 with %j',
-    async (y) => {
-      const scene = await draw({ x: ['a', 'b'], n: [50, 100] }, { x: X, y: Y }, { axes: { y } })
-      const [a = 0, b = 0] = tall(scene)
-      expect(b / a).toBeCloseTo(2)
-      expect(texts(scene).includes('Bars start at 0: a bound that leaves it out is not used')).toBe(
-        'min' in y,
+  it.each([
+    ['upright', {}, tall],
+    ['lying', LYING, wide],
+  ])(
+    'starts at the bound given, without a word: the axis shows it, %s',
+    async (_, direction, length) => {
+      const data = { x: ['a', 'b'], n: [50, 100] }
+      const spec = { x: X, y: Y, ...direction }
+      const scene = await draw(data, spec, { axes: { y: { min: 40, max: 100 } } })
+      const [a = 0, b = 0] = length(scene)
+      expect(b / a).toBeCloseTo(6)
+      expect(texts(scene)).toContain('40')
+      expect(texts(scene).filter((text) => text.includes(' '))).toEqual([])
+      const [c = 0, d = 0] = length(
+        await draw({ x: ['a', 'b'], n: [-50, -100] }, spec, {
+          axes: { y: { min: -100, max: -40 } },
+        }),
       )
+      expect(d / c).toBeCloseTo(6)
     },
   )
 

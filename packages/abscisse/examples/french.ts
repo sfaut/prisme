@@ -40,7 +40,6 @@ const MESSAGES: Record<string, string> = {
   'slices-partial': 'Incomplet : {names}',
   'dates-together': 'Dates du {from} au {to}, toutes confondues',
   'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
-  'bars-from-zero': 'Les barres partent de 0 : une borne qui l’exclut est sans effet',
   crowded: 'Difficile à lire : {count} catégories',
   'out-of-bounds': 'Valeurs au-delà des bornes des axes : {count}',
   reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',

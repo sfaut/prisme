@@ -39,34 +39,22 @@ export function layout(model: Model, setting: Setting): Scene {
 }
 
 /**
- * Settles what bars change in the settings: they start at 0, which bounds cannot leave out, and
- * numbers on X are categories, those beyond the bounds given left out.
+ * Settles what bars change on X: numbers are categories, those beyond the bounds given left out.
  *
  * @param model Figures.
  * @param setting Settings.
  */
 function settleBars(model: Model, setting: Setting): { model: Model; setting: Setting } {
+  if (model.placing.kind !== 'numbers') return { model, setting }
   const { x, y } = setting.options.axes
-  const notes = [...model.notes]
-  const min = y.min !== null && y.min > 0 ? null : y.min
-  const max = y.max !== null && y.max < 0 ? null : y.max
-  if (min !== y.min || max !== y.max) notes.push({ code: 'bars-from-zero', count: 0 })
-  let kept = model
-  if (model.placing.kind === 'numbers') {
-    const { at } = model.placing
-    const inside = (value: number) => value >= (x.min ?? -Infinity) && value <= (x.max ?? Infinity)
-    const places = [...at.keys()].filter((place) => inside(at[place] as number))
-    if (places.length < at.length) {
-      notes.push({ code: 'out-of-bounds', count: at.length - places.length })
-      kept = move(model, places)
-    }
-  }
-  const axes = {
-    x: { ...x, min: null, max: null, scale: 'linear' as const },
-    y: { ...y, min, max },
-  }
+  const { at } = model.placing
+  const inside = (value: number) => value >= (x.min ?? -Infinity) && value <= (x.max ?? Infinity)
+  const places = [...at.keys()].filter((place) => inside(at[place] as number))
+  const count = at.length - places.length
+  const notes = count === 0 ? model.notes : [...model.notes, { code: 'out-of-bounds', count }]
+  const axes = { x: { ...x, min: null, max: null, scale: 'linear' as const }, y }
   return {
-    model: { ...kept, notes },
+    model: { ...move(model, places), notes },
     setting: { ...setting, options: { ...setting.options, axes } },
   }
 }

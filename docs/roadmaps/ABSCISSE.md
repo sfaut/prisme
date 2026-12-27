@@ -82,7 +82,7 @@ The default is between brackets, and is set in Preferences > Graphiques.
 | Ranking | ranks shown (all), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
 | Dates | first and last slices at the extent of the data (yes) | — |
 | Numbers | format (number), currency (euro), large numbers shortened (never), their decimals (1), decimals (those of the data), decimals of the shares (1) | — |
-| Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: always; lines: no) | title, lowest, highest, linear or logarithmic |
+| Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: yes, unless a bound is given; lines: no) | title, lowest, highest, linear or logarithmic |
 | Guides | vertical (line on lines, band on bars), horizontal (none), value on the axes (no) | fixed lines, each with its name, value and color |
 | Texts | legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes) | — |
 | Tooltip | trigger (position on X), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (85%) | — |
@@ -199,7 +199,7 @@ What changed on the way:
 - Numbers and dates stand on X where their value says, where the mock-ups spread them evenly: dates that come irregularly showed slopes that do not exist.
 - A line beyond the bounds given to an axis is cut by computation, without a mask of SVG, which needs a name unique in the page; the points left out are counted under the chart.
 - `format` is told where a value is written: a date (`tick`), the longer period under it (`tier`), a share (`share`).
-- Bars start at 0 whatever the bounds given: one that leaves 0 out is not used, and the chart says so. A logarithmic axis is refused, as it has no 0.
+- Bars start at 0 by default, but a bound given is applied even when it leaves 0 out, without a warning: the axes and the labels show the scale and the values. For the same reason, a bound given is always written on its axis, for lines too. A logarithmic axis is refused, as it has no 0.
 - Numbers on X stand side by side under bars, which show categories, and where their value says under lines. Dates stand where they fall under both.
 - A slice covered in part narrows the whole group of bars, which stay together, down to 3 pixels a bar: 5 days out of a quarter would not be seen.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).

@@ -160,11 +160,11 @@ export const BARS: Example[] = [
     spec: { kind: 'bars', x: { field: 'product' }, y: [{ field: 'stock' }] },
   },
   {
-    title: 'Bounds that would lie',
-    text: 'From 180, Lille would look like next to nothing. Bars start at 0 whatever the lowest bound; the highest one, 400, cuts Paris and tells it.',
+    title: 'Bounds given',
+    text: 'Bars start at 0, unless a bound says otherwise: here from 180 to 450.',
     data: SHOPS,
     spec: BY_SHOP,
-    options: { axes: { y: { min: 180, max: 400 } } },
+    options: { axes: { y: { min: 180, max: 450 } } },
   },
   {
     title: 'Settings of the bars',

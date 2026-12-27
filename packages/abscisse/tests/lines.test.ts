@@ -319,6 +319,21 @@ describe('axes of numbers', () => {
     }
   })
 
+  it.each([
+    [{ min: 180, max: 450 }, ['180', '250', '300', '350', '400', '450']],
+    [{ min: 183.5 }, ['183.5']],
+    [{ min: 3, max: 700, scale: 'log' as const }, ['3', '700']],
+    [{ min: 0, max: 500 }, ['0', '100', '200', '300', '400', '500']],
+  ])('writes the bounds given: %j', async (y, written) => {
+    const scene = await draw({ x: ['a', 'b'], n: [190, 420] }, spec, { axes: { y } })
+    expect(texts(scene)).toEqual(expect.arrayContaining(written))
+    const heights = scene.shapes
+      .filter(({ attributes }) => attributes['text-anchor'] === 'end')
+      .map(({ attributes }) => Number(attributes.y))
+      .toSorted((a, b) => a - b)
+    heights.forEach((y, index) => expect(y - (heights[index - 1] ?? -99)).toBeGreaterThan(12))
+  })
+
   it('tells the figures that a logarithmic axis cannot show', async () => {
     const scene = await draw({ x: ['a', 'b', 'c'], n: [1, 0, 1000] }, spec, {
       axes: { y: { scale: 'log' } },
