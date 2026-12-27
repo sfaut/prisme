@@ -65,7 +65,12 @@ pub enum DuckdbStatement {
     /// `ALTER SEQUENCE name ...`.
     AlterSequence,
     /// `ATTACH [OR REPLACE] [DATABASE] [IF NOT EXISTS] path [AS alias] [(options)]`.
-    Attach,
+    Attach {
+        /// Does it ask to write the database, whatever the mode of the
+        /// instance (`READ_WRITE`, `READ_ONLY false`)? Not for a database
+        /// in memory, which holds no file.
+        for_writing: bool,
+    },
     /// `CONNECT path [AS alias] [(options)]`.
     Connect,
     /// `[FORCE] INSTALL name [FROM repository] [VERSION version]`,
@@ -359,8 +364,47 @@ fn attach(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
     parse_words(parser, &["OR", "REPLACE"]);
     parse_word(parser, "DATABASE");
     parse_words(parser, &["IF", "NOT", "EXISTS"]);
-    database_location(parser)?;
-    Ok(DuckdbStatement::Attach)
+    let in_memory = matches!(
+        &parser.peek_token_ref().token,
+        Token::SingleQuotedString(path) if path.starts_with(":memory:")
+    );
+    name_and_alias(parser)?;
+    let options = parser.index();
+    skip_parentheses(parser)?;
+    let written: Vec<Token> = (options..parser.index())
+        .map(|index| parser.token_at(index).token.clone())
+        .filter(|token| !matches!(token, Token::Whitespace(_)))
+        .collect();
+    Ok(DuckdbStatement::Attach {
+        for_writing: !in_memory && asks_to_write(&written),
+    })
+}
+
+/// Do the options of an `ATTACH`, `(READ_WRITE, TYPE duckdb)`, ask to write
+/// the database? An option without a value is true; a value that is no
+/// known "false" counts as true for `READ_WRITE`, and as false for
+/// `READ_ONLY`, so that what is not understood is refused.
+fn asks_to_write(options: &[Token]) -> bool {
+    let inside = options.get(1..options.len().saturating_sub(1));
+    inside
+        .unwrap_or_default()
+        .split(|token| *token == Token::Comma)
+        .any(|option| {
+            let Some((Token::Word(name), value)) = option.split_first() else {
+                return false;
+            };
+            let value = value.iter().find(|token| **token != Token::Eq);
+            let text = value.map(|token| match token {
+                Token::SingleQuotedString(text) => text.to_ascii_lowercase(),
+                token => token.to_string().to_ascii_lowercase(),
+            });
+            let is = |known: [&str; 4]| text.as_deref().is_some_and(|text| known.contains(&text));
+            match name.value.to_ascii_lowercase().as_str() {
+                "read_write" | "readwrite" => !is(["false", "0", "off", "no"]),
+                "read_only" | "readonly" => text.is_some() && !is(["true", "1", "on", "yes"]),
+                _ => false,
+            }
+        })
 }
 
 /// `CONNECT path [AS alias] [(options)]`.
@@ -372,11 +416,17 @@ fn connect(parser: &mut Parser) -> Result<DuckdbStatement, ParserError> {
 
 /// `path [AS alias] [(options)]` of an `ATTACH` or a `CONNECT`.
 fn database_location(parser: &mut Parser) -> Result<(), ParserError> {
+    name_and_alias(parser)?;
+    skip_parentheses(parser)
+}
+
+/// `path [AS alias]`.
+fn name_and_alias(parser: &mut Parser) -> Result<(), ParserError> {
     name_or_string(parser)?;
     if parse_word(parser, "AS") {
         parser.parse_identifier()?;
     }
-    skip_parentheses(parser)
+    Ok(())
 }
 
 /// `[FORCE] INSTALL name [FROM repository] [VERSION version]`,
@@ -534,11 +584,17 @@ mod tests {
             ("DROP MACRO TABLE IF EXISTS m", DropMacro),
             ("DROP MACRO m", DropMacro),
             ("ALTER SEQUENCE s RESTART WITH 1", AlterSequence),
-            ("ATTACH 'ducklake:x.ducklake' AS l (DATA_PATH 'd')", Attach),
-            ("ATTACH OR REPLACE 'a.duckdb' AS a", Attach),
+            (
+                "ATTACH 'ducklake:x.ducklake' AS l (DATA_PATH 'd')",
+                Attach { for_writing: false },
+            ),
+            (
+                "ATTACH OR REPLACE 'a.duckdb' AS a",
+                Attach { for_writing: false },
+            ),
             (
                 "ATTACH DATABASE IF NOT EXISTS 'a.db' AS a (TYPE sqlite, READ_ONLY)",
-                Attach,
+                Attach { for_writing: false },
             ),
             ("CONNECT 'quack:host' AS r", Connect),
             ("INSTALL h3 FROM community", Install),

@@ -80,7 +80,7 @@ fn statement_need(statement: &DuckdbStatement) -> Need {
         DuckdbStatement::CreateTrigger => Need::Forbidden,
         DuckdbStatement::DropMacro => Need::Write(vec![DropFunction]),
         DuckdbStatement::AlterSequence => Need::Write(vec![AlterTable]),
-        DuckdbStatement::Attach | DuckdbStatement::Connect => Need::Write(vec![Attach]),
+        DuckdbStatement::Attach { .. } | DuckdbStatement::Connect => Need::Write(vec![Attach]),
         DuckdbStatement::Install => Need::Write(vec![Extensions]),
         DuckdbStatement::CopyFromDatabase | DuckdbStatement::ImportDatabase => {
             Need::Write(database_copy())

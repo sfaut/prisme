@@ -599,6 +599,31 @@ fn a_read_only_session_still_attaches_under_its_switch() {
     );
 }
 
+#[test]
+fn a_read_only_session_refuses_an_attachment_for_writing() {
+    use super::session::Language;
+
+    let refusal = |sql: &str, read_only: bool| {
+        let limits = super::limits::RunLimits {
+            max_rows: 100,
+            writes: super::limits::Writes {
+                read_only,
+                allowed: [WriteKind::Attach].into(),
+                qualified: Default::default(),
+            },
+        };
+        let language = Language {
+            flavor: Flavor::Duckdb,
+            dialect: Dialect::Duckdb.into(),
+        };
+        super::execution::prepared(sql, language, &limits, &|_| false).err()
+    };
+    let for_writing = "ATTACH 'a.duckdb' AS a (READ_WRITE)";
+    assert_eq!(refusal(for_writing, true), Some(ErrorDetail::WriteReadOnly));
+    assert_eq!(refusal(for_writing, false), None);
+    assert_eq!(refusal("ATTACH 'a.duckdb' AS a", true), None);
+}
+
 #[tokio::test]
 async fn unreachable_server_sends_an_error() {
     // Port 1: no server listens there.

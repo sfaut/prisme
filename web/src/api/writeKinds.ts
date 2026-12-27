@@ -97,7 +97,8 @@ export function writeKindStatement(kind: WriteKind): string {
 /**
  * Kinds that a read-only session still allows, under their switch
  * (`WriteKind::allowed_read_only`): `ATTACH` / `DETACH`, as a file attached
- * by a read-only connection is read-only too.
+ * by a read-only connection is read-only too. The server refuses the option
+ * of DuckDB that asks to write it (`attaches_for_writing`).
  */
 export const READ_ONLY_KINDS: readonly WriteKind[] = ['attach']
 

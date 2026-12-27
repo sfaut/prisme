@@ -385,7 +385,8 @@ impl WriteKind {
     /// Does a read-only session still allow the kind, under its switch? Only
     /// `ATTACH` / `DETACH`: a file attached by a read-only connection is
     /// read-only too, and a missing one is not created
-    /// (`docs/reference/SQL-COMPARISON.md`, section 6).
+    /// (`docs/reference/SQL-COMPARISON.md`, section 6), unless an option of
+    /// DuckDB asks for it (`attaches_for_writing`).
     pub fn allowed_read_only(self) -> bool {
         matches!(self, Self::Attach)
     }
@@ -394,6 +395,22 @@ impl WriteKind {
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == name)
     }
+}
+
+/// Does the text `sql` attach a file to write it, by an option that prevails
+/// over the read-only mode of the session (`ATTACH 'a.duckdb' (READ_WRITE)` of
+/// DuckDB, which creates the file if it is missing)? A read-only session
+/// refuses it, where it allows the other attachments
+/// (`WriteKind::allowed_read_only`).
+pub fn attaches_for_writing(sql: &str, dialect: impl Into<SessionDialect>) -> bool {
+    parse_statements(sql, dialect).is_ok_and(|statements| {
+        statements.iter().any(|statement| {
+            matches!(
+                statement,
+                Parsed::Duckdb(DuckdbStatement::Attach { for_writing: true })
+            )
+        })
+    })
 }
 
 /// Classifies the text `sql`, read in the lexical settings of the session,
@@ -1757,6 +1774,39 @@ mod tests {
         }
         // A table of MySQL may bear the name of a pragma function.
         assert_eq!(kind("SELECT * FROM pragma_optimize"), StatementKind::Read);
+    }
+
+    #[test]
+    fn tells_an_attachment_that_asks_to_write_its_file() {
+        for (sql, expected) in [
+            ("ATTACH 'a.duckdb' (READ_WRITE)", true),
+            ("ATTACH 'a.duckdb' AS a (TYPE duckdb, read_write)", true),
+            (
+                "ATTACH IF NOT EXISTS 'a.duckdb' AS a (READ_WRITE true)",
+                true,
+            ),
+            ("ATTACH 'a.duckdb' AS a (READ_ONLY false)", true),
+            ("ATTACH 'a.duckdb' AS a (READONLY 0)", true),
+            ("ATTACH 'a.duckdb' AS a (READ_ONLY 'maybe')", true),
+            ("SELECT 1; ATTACH 'a.duckdb' (READ_WRITE)", true),
+            ("ATTACH 'a.duckdb' AS a", false),
+            ("ATTACH 'a.duckdb' AS a (READ_ONLY)", false),
+            ("ATTACH 'a.duckdb' AS a (READ_ONLY 1, TYPE duckdb)", false),
+            ("ATTACH 'a.duckdb' AS a (READ_WRITE false)", false),
+            ("ATTACH ':memory:' AS m (READ_WRITE)", false),
+            ("SELECT 'ATTACH (READ_WRITE)'", false),
+        ] {
+            assert_eq!(
+                attaches_for_writing(sql, Dialect::Duckdb),
+                expected,
+                "query: {sql}"
+            );
+        }
+        // No other engine has such an option.
+        assert!(!attaches_for_writing(
+            "ATTACH ':memory:' AS m",
+            Dialect::Sqlite
+        ));
     }
 
     #[test]
