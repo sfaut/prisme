@@ -43,7 +43,7 @@ Rules of the documents:
 - **Delivery**: a single executable, with `web/dist` embedded by `rust-embed`. No external service at runtime. npm and Cargo dependencies are accepted for development.
 - **Tests**: the development servers of `compose.yaml` (Docker) for MySQL, MariaDB, PostgreSQL and ClickHouse, SQLite and DuckDB in memory.
 
-Each Rust crate and each package of `web/package.json` is presented in `docs/reference/DEPENDENCIES.md` (role, stage for a crate, features, constraint of version). Any dependency added to a manifest is documented there in the same change. A dependency that leaves the project (`web/package.json`, every `Cargo.toml`) gets its entry in `docs/reference/DROPPED-DEPENDENCIES.md`, in the same change.
+Each Rust crate and each package of `web/package.json` and of `packages/abscisse/package.json` is presented in `docs/reference/DEPENDENCIES.md` (role, stage for a crate, features, constraint of version). Any dependency added to a manifest is documented there in the same change. A dependency that leaves the project (every `package.json`, every `Cargo.toml`) gets its entry in `docs/reference/DROPPED-DEPENDENCIES.md`, in the same change.
 
 ## Repository layout
 
@@ -57,6 +57,7 @@ crates/        Cargo workspace
   store/       rows of a result in columns: text of the cells, dictionaries, numbers
   web-engine/  engine of the Pivoteur compiled to WebAssembly, for the Worker of the page
 web/           Vue application
+packages/      abscisse/: charting library, which knows nothing of Prisme (docs/roadmaps/ABSCISSE.md)
 bench/         benchmarks outside the workspace (one folder per subject: batches/, clickhouse/, duckdb/, parser/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/guides/DEVELOPER.md)
 docs/          guides/, reference/, roadmaps/, ideas/, upstream/, and the changelog
 design/        brief of the interface for Claude Design, its screenshots and their capture
@@ -117,6 +118,8 @@ npm run lint                      # Oxlint and ESLint
 npm run format                    # Prettier, on web/src, bench and design/capture (.prettierrc.json at the root)
 npm run build                     # interface compiled into web/dist, embedded by rust-embed
 ```
+
+In `packages/abscisse/`, `npm run examples` serves the example page; `npm test -- --run`, `npm run type-check`, `npm run lint`, `npm run format` and `npm run build` are run before a commit that touches it.
 
 `cargo test` regenerates the TypeScript types of `web/src/api/generated/` (`ts-rs`): commit them with the Rust change that modifies them.
 

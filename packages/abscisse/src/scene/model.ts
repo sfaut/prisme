@@ -1,0 +1,167 @@
+/**
+ * Preparation of a table for the drawing: the values of X, and one list of figures per series, at
+ * the same places. Nothing is computed here: a point given twice is an error.
+ */
+
+import type { ChartTable, Value } from '../contracts/data'
+import type { ChartSpec } from '../contracts/spec'
+import { readNumbers } from '../data/values'
+import { ChartError } from '../messages'
+
+/**
+ * A series of a chart.
+ */
+export interface Series {
+  /**
+   * Name shown.
+   */
+  name: string
+
+  /**
+   * Column of its figures.
+   */
+  field: string
+
+  /**
+   * Place of the series in the data, from which it takes its color: a series keeps it when the
+   * others are put in another order.
+   */
+  color: number
+
+  /**
+   * Figure at each value of X, `null` without one.
+   */
+  values: (number | null)[]
+
+  /**
+   * Whether each figure stands for a period without data.
+   */
+  absent: boolean[]
+}
+
+/**
+ * What a chart draws, ready to be placed.
+ */
+export interface Model {
+  /**
+   * Values of X, in the order of the drawing.
+   */
+  x: Value[]
+
+  /**
+   * Series, in the order of the drawing.
+   */
+  series: Series[]
+
+  /**
+   * What the drawing must tell.
+   */
+  notes: NonNullable<ChartTable['notes']>
+}
+
+/**
+ * Prepares a table whose groups are X, then the series if any.
+ *
+ * @param table Answer of the provider, checked.
+ * @param spec What to draw.
+ * @throws ChartError When a point has several values.
+ */
+export function modelOf(table: ChartTable, spec: ChartSpec): Model {
+  const xs = table.columns[0]?.values ?? []
+  const names = spec.series === undefined ? null : (table.columns[1]?.values ?? [])
+  const measures = table.columns.slice(names === null ? 1 : 2)
+  const places = numbersOf(xs)
+  const groups = names === null ? new Map<Value, number>([[null, 0]]) : numbersOf(names)
+  const absent = new Set(table.absent)
+  const counts = countPoints(xs, names, places, groups)
+  const twice = counts.findIndex((count) => count > 1)
+  if (twice >= 0) {
+    const x = [...places.keys()][Math.floor(twice / groups.size)]
+    const name = [...groups.keys()][twice % groups.size]
+    const point = [x, ...(names === null ? [] : [name])].map((one) => String(one)).join(', ')
+    throw new ChartError('point-twice', { count: counts[twice] as number, point: `"${point}"` })
+  }
+  const series = [...groups.keys()].flatMap((name, group) =>
+    measures.map((column, measure): Series => {
+      const own = names === null ? '' : name === null ? '—' : String(name)
+      const label = [own, ...(measures.length > 1 || own === '' ? [column.name] : [])]
+      return {
+        name: label.filter((part) => part !== '').join(', '),
+        field: spec.y[measure]?.field ?? column.name,
+        color: group * measures.length + measure,
+        values: Array.from({ length: places.size }, () => null),
+        absent: Array.from({ length: places.size }, () => false),
+      }
+    }),
+  )
+  measures.forEach((column, measure) => {
+    const figures = readNumbers(column.values, column.name)
+    figures.forEach((figure, row) => {
+      const place = places.get(xs[row] ?? null) as number
+      const group = groups.get(names?.[row] ?? null) as number
+      const one = series[group * measures.length + measure] as Series
+      one.values[place] = figure
+      one.absent[place] = absent.has(row)
+    })
+  })
+  const model = { x: [...places.keys()], series, notes: table.notes ?? [] }
+  return arrange(model, spec)
+}
+
+/**
+ * Numbers values in the order they come.
+ *
+ * @param values Values.
+ */
+function numbersOf(values: readonly Value[]): Map<Value, number> {
+  const numbers = new Map<Value, number>()
+  for (const value of values) if (!numbers.has(value)) numbers.set(value, numbers.size)
+  return numbers
+}
+
+/**
+ * Counts the rows of each point, X after X.
+ *
+ * @param xs Value of X of each row.
+ * @param names Series of each row, `null` without series.
+ * @param places Number of each value of X.
+ * @param groups Number of each series.
+ */
+function countPoints(
+  xs: readonly Value[],
+  names: readonly Value[] | null,
+  places: ReadonlyMap<Value, number>,
+  groups: ReadonlyMap<Value, number>,
+): number[] {
+  const counts = Array.from({ length: places.size * groups.size }, () => 0)
+  xs.forEach((x, row) => {
+    const point = (places.get(x) as number) * groups.size + (groups.get(names?.[row] ?? null) ?? 0)
+    counts[point] = (counts[point] as number) + 1
+  })
+  return counts
+}
+
+/**
+ * Puts the series, then X, in the order asked. A series that the order does not name comes after
+ * those it names; a name without a series is left out.
+ *
+ * @param model Series and values of X in the order of the data.
+ * @param spec What to draw.
+ */
+function arrange(model: Model, { order = [], sort }: ChartSpec): Model {
+  const rank = ({ name }: Series) => (order.includes(name) ? order.indexOf(name) : order.length)
+  const series = model.series.toSorted((a, b) => rank(a) - rank(b))
+  if (sort !== 'value') return { ...model, series }
+  const totals = model.x.map((_, place) =>
+    series.reduce((total, { values }) => total + (values[place] ?? 0), 0),
+  )
+  const places = [...totals.keys()].toSorted(
+    (a, b) => (totals[b] as number) - (totals[a] as number),
+  )
+  const move = <T>(list: readonly T[]) => places.map((place) => list[place] as T)
+  return {
+    ...model,
+    x: move(model.x),
+    series: series.map((one) => ({ ...one, values: move(one.values), absent: move(one.absent) })),
+  }
+}

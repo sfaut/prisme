@@ -1,0 +1,210 @@
+/**
+ * The provider that comes with the library: data already in the page, drawn as it is, or grouped
+ * and computed when `compute` asks.
+ */
+
+import type {
+  ChartColumn,
+  ChartTable,
+  Columns,
+  DataProvider,
+  DataQuery,
+  Rows,
+  Value,
+} from '../contracts/data'
+import type { Dimension } from '../contracts/spec'
+import { PARTS } from '../dates/parts'
+import { PERIODS } from '../dates/slices'
+import { ChartError } from '../messages'
+import { aggregate, type Compute, COMPUTES, valueOfNothing } from './aggregates'
+import { groupBy, type Groups, LEFT_OUT } from './groups'
+import { readSource, type Source } from './source'
+import { nameOfGroup, nameOfMeasure, readNumbers } from './values'
+
+/**
+ * Rows or columns, in the page. They are read at each question, and never modified.
+ *
+ * @param data Rows, one object each, or columns, one list of values each.
+ */
+export function dataProvider(data: Rows | Columns): DataProvider {
+  return {
+    capabilities: {
+      computes: [...COMPUTES],
+      steps: [...PERIODS],
+      slices: true,
+      parts: [...PARTS],
+      bins: false,
+    },
+    async read(query) {
+      const source = readSource(data)
+      const computed = query.measures.some(({ compute }) => compute !== undefined)
+      return computed ? compute(source, query) : pick(source, query)
+    },
+  }
+}
+
+/**
+ * Type of the values of a column.
+ *
+ * @param values Values.
+ * @param group Group they come from.
+ */
+function typeOf(values: readonly Value[], group: Dimension): ChartColumn['type'] {
+  if (group.type !== undefined) return group.type
+  const numbers = values.every((value) => typeof value !== 'string')
+  return numbers && values.some((value) => value !== null) ? 'number' : 'text'
+}
+
+/**
+ * Takes the columns as they are, in the order of the data.
+ *
+ * @param source Data.
+ * @param query Question, without a computation.
+ */
+function pick(source: Source, query: DataQuery): ChartTable {
+  const groups = query.groups.map((group) => {
+    const values = source.column(group.field)
+    return { name: nameOfGroup(group), type: typeOf(values, group), values }
+  })
+  const measures = query.measures.map((measure): ChartColumn => {
+    const values = readNumbers(source.column(measure.field), measure.field)
+    return { name: nameOfMeasure(measure), type: 'number', values }
+  })
+  const [first] = query.groups
+  const extent = first?.type === 'date' ? groupBy(groups[0]?.values ?? [], first).extent : null
+  return { columns: [...groups, ...measures], ...(extent === null ? {} : { extent }) }
+}
+
+/**
+ * The rows put together by every group at once.
+ */
+interface Cells {
+  /**
+   * Number of the cell of each row.
+   */
+  codes: number[]
+
+  /**
+   * Group of each cell, column by column.
+   */
+  groups: number[][]
+}
+
+/**
+ * Puts the rows of one same combination of groups in one cell.
+ *
+ * @param columns Groups of each column.
+ * @param length Number of rows.
+ */
+function combine(columns: readonly Groups[], length: number): Cells {
+  let codes = Array.from({ length }, () => 0)
+  let groups: number[][] = [[]]
+  for (const { codes: own, names } of columns) {
+    const width = names.length + 1
+    const cells = new Map<number, number>()
+    const next: number[][] = []
+    codes = codes.map((code, row) => {
+      const group = own[row] as number
+      if (code < 0 || group === LEFT_OUT) return LEFT_OUT
+      const key = code * width + group
+      const known = cells.get(key)
+      if (known !== undefined) return known
+      cells.set(key, next.length)
+      next.push([...(groups[code] as number[]), group])
+      return next.length - 1
+    })
+    groups = next
+  }
+  return { codes, groups }
+}
+
+/**
+ * Compares two cells by the order of their groups, the first column first.
+ *
+ * @param a Groups of a cell.
+ * @param b Groups of another.
+ */
+function byGroups(a: readonly number[], b: readonly number[]): number {
+  const column = a.findIndex((group, index) => group !== b[index])
+  return column < 0 ? 0 : (a[column] as number) - (b[column] as number)
+}
+
+/**
+ * The cells of the answer: those with rows, then those of the periods without data, every one in
+ * the order of the groups.
+ *
+ * @param cells Cells with rows.
+ * @param columns Groups of each column.
+ */
+function complete(
+  cells: Cells,
+  columns: readonly Groups[],
+): { groups: number[]; from: number | null }[] {
+  const present = cells.groups.map((groups, from) => ({ groups, from }))
+  const [periods] = columns
+  if (periods === undefined || !periods.filled) {
+    return present.toSorted((a, b) => byGroups(a.groups, b.groups))
+  }
+  const lines = new Map<string, number[]>()
+  const known = new Map<string, number>()
+  for (const { groups, from } of present) {
+    const rest = groups.slice(1)
+    lines.set(rest.join(), rest)
+    known.set(groups.join(), from)
+  }
+  const order = [...lines.values()].toSorted(byGroups)
+  return periods.names.flatMap((_, period) =>
+    order.map((rest) => {
+      const groups = [period, ...rest]
+      return { groups, from: known.get(groups.join()) ?? null }
+    }),
+  )
+}
+
+/**
+ * Groups the rows and computes a figure per group.
+ *
+ * @param source Data.
+ * @param query Question, with a computation for each measure.
+ */
+function compute(source: Source, query: DataQuery): ChartTable {
+  const columns = query.groups.map((group) => groupBy(source.column(group.field), group))
+  const cells = combine(columns, source.length)
+  const shown = complete(cells, columns)
+  const measures = query.measures.map((measure): ChartColumn => {
+    const name = measure.compute as Compute
+    if (!COMPUTES.includes(name)) {
+      throw new ChartError('compute-unknown', { compute: name, known: COMPUTES.join(', ') })
+    }
+    const values = source.column(measure.field)
+    // Every value counts, a text as well: only the other computations need numbers.
+    const numbers = name === 'count' ? values.map((value) => (value === null ? null : 1)) : null
+    const read = numbers ?? readNumbers(values, measure.field)
+    const figures = aggregate(name, cells.codes, cells.groups.length, (row) => read[row] ?? null)
+    return {
+      name: nameOfMeasure(measure),
+      type: 'number',
+      values: shown.map(({ from }) =>
+        from === null ? valueOfNothing(name) : (figures[from] ?? null),
+      ),
+    }
+  })
+  const groups = query.groups.map((group, index): ChartColumn => {
+    const { names, type } = columns[index] as Groups
+    const values = shown.map((cell) => names[cell.groups[index] as number] ?? null)
+    return { name: nameOfGroup(group), type, values }
+  })
+  const absent = shown.flatMap(({ from }, row) => (from === null ? [row] : []))
+  const without = cells.codes.filter((code) => code === LEFT_OUT).length
+  const notes = [
+    ...(without > 0 ? [{ code: 'without-date', count: without }] : []),
+    ...(columns[0]?.overflow === true ? [{ code: 'periods-not-filled', count: 1 }] : []),
+  ]
+  const extent = columns[0]?.extent ?? null
+  return {
+    columns: [...groups, ...measures],
+    ...(absent.length > 0 ? { absent } : {}),
+    ...(extent === null ? {} : { extent }),
+    ...(notes.length > 0 ? { notes } : {}),
+  }
+}

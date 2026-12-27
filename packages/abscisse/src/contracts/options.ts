@@ -1,0 +1,293 @@
+/**
+ * How a chart is drawn: plain JSON too. Every key is optional; the defaults, and what each key
+ * accepts, are in `settings/schema.ts`.
+ */
+
+export interface ChartOptions {
+  /**
+   * Follows its container (default), or keeps one size.
+   */
+  size?: 'container' | Size
+
+  /**
+   * `false`: no tooltip, no guide, no keyboard, no click. Default: true.
+   */
+  interactive?: boolean
+
+  /**
+   * Colors of the series, in the order they are given: hexadecimal, or a variable of the page.
+   */
+  colors?: string[]
+
+  // Marks
+  line?: LineOptions
+  bar?: BarOptions
+  pie?: PieOptions
+  ranks?: RankOptions
+  flows?: FlowOptions
+
+  /**
+   * Area under each line. Default: 'auto', when the lines are stacked.
+   */
+  area?: boolean | 'auto'
+
+  /**
+   * Of the areas. Default: 0.25.
+   */
+  areaOpacity?: number
+
+  /**
+   * Drawing of the points without a value. Default: 'cut'.
+   */
+  absent?: 'cut' | 'zero' | 'join' | 'dashed'
+
+  /**
+   * First and last slices of dates: drawn over the time the data cover
+   * (default), or as the others, with a warning in the chart.
+   */
+  edges?: 'extent' | 'full'
+
+  // Around the marks
+  axes?: { x?: AxisOptions; y?: AxisOptions }
+  guides?: { x?: GuideOptions; y?: GuideOptions }
+  references?: Reference[]
+  valueLabels?: ValueLabelOptions
+  legend?: LegendOptions
+  tooltip?: TooltipOptions
+}
+
+/**
+ * A size, in pixels.
+ */
+export interface Size {
+  width: number
+  height: number
+}
+
+export interface LineOptions {
+  /**
+   * Default: 2.
+   */
+  width?: number
+
+  /**
+   * Default: 'straight'.
+   */
+  curve?: 'straight' | 'smooth' | 'step'
+
+  /**
+   * Default: 'none'.
+   */
+  points?: 'none' | 'all'
+}
+
+export interface BarOptions {
+  /**
+   * Default: 40.
+   */
+  maxWidth?: number
+
+  /**
+   * Corners, in pixels. Default: 1.
+   */
+  radius?: number
+}
+
+export interface PieOptions {
+  /**
+   * Share of the radius left empty; above 0, a donut. Default: 0.
+   */
+  hole?: number
+
+  /**
+   * In the hole. Default: 'total'.
+   */
+  center?: 'none' | 'total' | 'title' | 'both'
+
+  /**
+   * Default: 'outside', joined to the slice by a line.
+   */
+  labels?: 'outside' | 'inside' | 'none'
+
+  /**
+   * Default: name and share.
+   */
+  content?: ('name' | 'value' | 'share')[]
+
+  /**
+   * Gathered as one slice: those under a share of their parent, and those
+   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8.
+   */
+  others?: { share?: number; count?: number }
+
+  /**
+   * Rings shown. Default: 0, for all.
+   */
+  depth?: number
+}
+
+export interface RankOptions {
+  /**
+   * Ranks shown. Default: 0, for all.
+   */
+  top?: number
+
+  /**
+   * Share of the gap taken by the turn; 0 draws a straight line. Default: 0.5.
+   */
+  bend?: number
+
+  /**
+   * Names at both ends (default), or at the right end alone.
+   */
+  names?: 'both' | 'end'
+
+  /**
+   * Podium: gap with the first. Default: false.
+   */
+  gap?: boolean
+}
+
+export interface FlowOptions {
+  /**
+   * Between the flows of a node, in pixels. Default: 0.
+   */
+  gap?: number
+
+  /**
+   * Share of the gap between two nodes taken by the turn. Default: 0.7.
+   */
+  bend?: number
+
+  /**
+   * Edge in the color of the background, seen where flows cross. Default: 1.
+   */
+  outline?: number
+
+  /**
+   * Default: 0.45.
+   */
+  opacity?: number
+
+  /**
+   * Between two nodes, in pixels. Default: 18.
+   */
+  nodeGap?: number
+
+  /**
+   * Default: 12.
+   */
+  nodeWidth?: number
+}
+
+export interface AxisOptions {
+  title?: string
+
+  /**
+   * Lowest and highest values shown. Default: `null`, read in the figures.
+   */
+  min?: number | null
+  max?: number | null
+  scale?: 'linear' | 'log'
+  grid?: boolean
+  labels?: AxisLabelOptions
+}
+
+export interface AxisLabelOptions {
+  /**
+   * What to do when the labels do not fit.
+   */
+  overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'
+
+  /**
+   * Room they may take, in pixels. Default: 90.
+   */
+  maxSize?: number
+}
+
+/**
+ * Follows the pointer.
+ */
+export interface GuideOptions {
+  line?: 'none' | 'solid' | 'dashed' | 'band'
+
+  /**
+   * Value shown on the axis. Default: false.
+   */
+  label?: boolean
+}
+
+/**
+ * A fixed line: a target, a threshold, a date.
+ */
+export interface Reference {
+  axis: 'x' | 'y'
+  at: number | string
+  label?: string
+
+  /**
+   * Default: that of the text.
+   */
+  color?: string
+}
+
+export interface ValueLabelOptions {
+  /**
+   * Default: 'none'.
+   */
+  show?: 'none' | 'all' | 'last' | 'extremes'
+
+  /**
+   * A label that would cover another is hidden (default), or kept.
+   */
+  overlap?: 'hide' | 'keep'
+}
+
+export interface LegendOptions {
+  /**
+   * Default: 'top'.
+   */
+  place?: 'top' | 'right' | 'bottom' | 'none'
+}
+
+export interface TooltipOptions {
+  /**
+   * The position on X (default), the mark alone, or no tooltip.
+   */
+  trigger?: 'group' | 'mark' | 'none'
+
+  /**
+   * Every series at that X (default), or the one pointed.
+   */
+  values?: 'all' | 'pointed'
+
+  /**
+   * Order of the series (default), or the greatest value first.
+   */
+  order?: 'series' | 'value'
+
+  /**
+   * Dark (default), or that of the page.
+   */
+  tone?: 'dark' | 'surface'
+
+  /**
+   * Default: 0.85.
+   */
+  opacity?: number
+
+  /**
+   * Color of the series. Default: true.
+   */
+  swatch?: boolean
+
+  /**
+   * Default: false.
+   */
+  total?: boolean
+
+  /**
+   * Share of the total, in %. Default: false.
+   */
+  shares?: boolean
+}

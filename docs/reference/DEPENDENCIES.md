@@ -1,6 +1,6 @@
 # Dependencies
 
-This document lists the dependencies of Prisme: those of the crates of the workspace (`crates/*/Cargo.toml`) and those of the interface (`web/package.json`). Each dependency has its entry, with its role in Prisme and, as far as they apply, its features, the options it was chosen over, its constraint of version and what to check on an upgrade. A dependency that enters a manifest gets its entry in the same change; a dependency that leaves the manifests moves to `docs/reference/DROPPED-DEPENDENCIES.md`, in the same change.
+This document lists the dependencies of Prisme: those of the crates of the workspace (`crates/*/Cargo.toml`), those of the interface (`web/package.json`) and those of its charting library, Abscisse (`packages/abscisse/package.json`). Each dependency has its entry, with its role in Prisme and, as far as they apply, its features, the options it was chosen over, its constraint of version and what to check on an upgrade. A dependency that enters a manifest gets its entry in the same change; a dependency that leaves the manifests moves to `docs/reference/DROPPED-DEPENDENCIES.md`, in the same change.
 
 The benchmarks (`bench/*`) have manifests of their own, outside this inventory: each one is described in `docs/guides/DEVELOPER.md`, section "Benchmarks".
 
@@ -16,11 +16,11 @@ An entry is a heading of the third level that names the dependency, or the depen
 
 `crates/server/tests/integration/dependencies.rs` checks this inventory against the manifests: a dependency without its entry, an entry without its dependency, or a constraint fixed on purpose that differs from the table "Pinned versions" fails `cargo test`.
 
-The versions themselves are those of the manifests and of the lock files (`Cargo.lock`, `web/package-lock.json`): an entry only names a version when it is constrained.
+The versions themselves are those of the manifests and of the lock files (`Cargo.lock`, `web/package-lock.json`, `packages/abscisse/package-lock.json`): an entry only names a version when it is constrained.
 
 ## Pinned versions
 
-Most dependencies accept any compatible version (`^` in `web/package.json`, the default in `Cargo.toml`). The ones below are fixed on purpose, to an exact version or to a minor version (`~`). They are not left behind: the update of the dependencies before each release moves them too, deliberately, under all the checks (see `docs/guides/DEVELOPER.md`, section "Held-back dependencies").
+Most dependencies accept any compatible version (`^` in a `package.json`, the default in `Cargo.toml`). The ones below are fixed on purpose, to an exact version or to a minor version (`~`). They are not left behind: the update of the dependencies before each release moves them too, deliberately, under all the checks (see `docs/guides/DEVELOPER.md`, section "Held-back dependencies").
 
 | Dependency | Constraint | Reason |
 |---|---|---|
@@ -640,9 +640,33 @@ Lint written in Rust, run before ESLint (`.oxlintrc.json`); the plugin turns off
 
 [Repository](https://github.com/prettier/prettier)
 
-Formatting of `web/src`, `bench` and `design/capture` (`npm run format`, `.prettierrc.json` at the root); the configuration turns off the rules of ESLint that Prettier makes needless.
+Formatting of `web/src`, `bench` and `design/capture`, and of `packages/abscisse` (`npm run format` in each of the two folders, `.prettierrc.json` at the root); the configuration turns off the rules of ESLint that Prettier makes needless.
 
 - **Version**: `prettier` pinned to an exact version (see "Pinned versions").
+
+## npm: Abscisse
+
+The charting library (`packages/abscisse`) also uses, for its development alone, `vue` (its component and the tests of it), `vite`, `vitest`, `jsdom`, `typescript`, `@types/node`, `eslint`, `eslint-config-prettier`, `jiti` and `prettier`, whose entries are above.
+
+### `d3-scale`, `@types/d3-scale`
+
+[Repository](https://github.com/d3/d3-scale)
+
+Scales of the axes: position of a value, bounds and steps on round values.
+
+- **Chosen over**: the whole of `d3`, whose modules that write in the page would end the layout tested without a browser and the export as a text (`docs/roadmaps/ABSCISSE.md`, decision 6).
+
+### `d3-shape`, `@types/d3-shape`
+
+[Repository](https://github.com/d3/d3-shape)
+
+Paths of the lines, cut where a value is missing.
+
+### `typescript-eslint`
+
+[Repository](https://github.com/typescript-eslint/typescript-eslint)
+
+Rules of the TypeScript files of Abscisse, among them the ones that refuse an import of Prisme, of a module of D3 that draws, or of a wrapper in the core (`packages/abscisse/eslint.config.ts`). The interface takes the same rules through `@vue/eslint-config-typescript`.
 
 ## Planned
 

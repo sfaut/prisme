@@ -1,0 +1,115 @@
+/**
+ * What the library tells the reader: a code and its values, so that an application writes them in
+ * its own language (`describe`), and their text in English, the default.
+ */
+
+/**
+ * Texts in English, by code, `{name}` standing for a value of the message.
+ */
+const ENGLISH = {
+  // Errors of the settings
+  'setting-unknown': '{path} is unknown: use {known}',
+  'setting-type': '{path} is {given}: give {expected}',
+  'setting-missing': '{path} is missing: give {expected}',
+  'step-and-part': '{path} has both "step" and "part": give one of them',
+
+  // Errors of the question
+  'compute-some':
+    '"{field}" has no computation, another measure has one: give one to each, or to none',
+  'compute-unknown': '"{compute}" is unknown: this provider computes {known}',
+  'group-without-compute':
+    '{group} given without a computation: say what to compute, with compute: "sum" for example',
+  'group-unknown': 'this provider cannot group by {group}',
+
+  // Errors of the data
+  'data-type':
+    'the data is {given}: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }',
+  'data-row':
+    'row {row} is {given}, without names of columns: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }',
+  'data-column':
+    '"{field}" holds {given}, not a list of values: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }',
+  'data-lengths': 'columns of different lengths: {lengths}',
+  'column-unknown': 'no column "{field}": the rows have {known}',
+  'column-twice': 'two measures of "{field}": rows cannot tell them apart, answer with columns',
+  'value-type': '"{field}" holds {given} in row {row}: a value is a number, a text or null',
+  'value-number': '"{field}" holds {given} in row {row}, not a number',
+  'value-date': '"{field}" holds {given} in row {row}, not a date',
+  'point-twice': '{count} values for {point}: say what to compute, with compute: "sum" for example',
+  'table-type': 'the provider answered with {given}, not with a table',
+  'table-columns': 'the provider answered with {given} columns, {expected} asked',
+  'read-failed': 'the figures could not be read: {reason}',
+
+  // Errors of the drawing
+  'kind-not-drawn': 'the kind "{kind}" is not drawn yet',
+
+  // Told beside the drawing
+  waiting: 'Reading the figures…',
+  empty: 'Nothing to draw',
+  'without-date': 'Rows left out for want of a date: {count}',
+  'periods-not-filled': 'Too many periods: those without data are not shown',
+} as const
+
+/**
+ * Code of a message.
+ */
+export type MessageCode = keyof typeof ENGLISH
+
+/**
+ * A message: its code, or that of a note of the provider, and its values.
+ */
+export interface ChartMessage {
+  code: MessageCode | (string & {})
+  values: Readonly<Record<string, number | string>>
+}
+
+/**
+ * Writes a message in English. A code of a provider the library does not know shows as it is, with
+ * its values, rather than nothing.
+ *
+ * @param message Message to write.
+ */
+export function describeInEnglish(message: ChartMessage): string {
+  const { code, values } = message
+  if (!Object.hasOwn(ENGLISH, code)) {
+    return [code, ...Object.values(values)].join(' ')
+  }
+  return ENGLISH[code as MessageCode].replace(/\{(\w+)\}/g, (whole, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : whole,
+  )
+}
+
+/**
+ * An error that a chart shows in its place, and that a provider of one's own can throw.
+ */
+export class ChartError extends Error {
+  /**
+   * The message, to write it in another language.
+   */
+  readonly detail: ChartMessage
+
+  /**
+   * @param code Code of the message.
+   * @param values Values of the message.
+   */
+  constructor(code: ChartMessage['code'], values: ChartMessage['values'] = {}) {
+    const detail = { code, values }
+    super(describeInEnglish(detail))
+    this.name = 'ChartError'
+    this.detail = detail
+  }
+}
+
+/**
+ * Names a value in a message: its text when it is short, else its type.
+ *
+ * @param value Value given in place of the one expected.
+ */
+export function nameOf(value: unknown): string {
+  if (value === null || value === undefined || typeof value === 'number') return String(value)
+  if (typeof value === 'boolean') return String(value)
+  if (typeof value === 'string') {
+    return value.length > 40 ? `"${value.slice(0, 40)}…"` : `"${value}"`
+  }
+  if (Array.isArray(value)) return 'a list'
+  return typeof value === 'object' ? 'an object' : `a ${typeof value}`
+}

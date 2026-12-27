@@ -1,8 +1,8 @@
 //! Inventory of the dependencies, `docs/reference/DEPENDENCIES.md`, checked
-//! against the manifests: every dependency of `crates/*/Cargo.toml` and of
-//! `web/package.json` has its entry, every entry names a dependency still
+//! against the manifests: every dependency of `crates/*/Cargo.toml`, of
+//! `web/package.json` and of `packages/abscisse/package.json` has its entry, every entry names a dependency still
 //! there, and every constraint fixed on purpose (`=` in a `Cargo.toml`, an
-//! exact version or `~` in `web/package.json`, the channel of
+//! exact version or `~` in a `package.json`, the channel of
 //! `rust-toolchain.toml`) is the one of the table "Pinned versions".
 //!
 //! The document is written by hand, so this test only reads it: a change
@@ -40,12 +40,12 @@ fn quoted(text: &str) -> Vec<String> {
 #[derive(Default)]
 struct Manifests {
     constraints: BTreeMap<String, BTreeSet<String>>,
-    /// The packages of `web/package.json`, whose exact versions are pins.
+    /// The packages of the `package.json`, whose exact versions are pins.
     npm: BTreeSet<String>,
 }
 
 impl Manifests {
-    /// Reads every manifest of the workspace and of the interface.
+    /// Reads every manifest of the workspace, of the interface and of Abscisse.
     fn read() -> Self {
         let mut manifests = Self::default();
         let crates = root().join("crates");
@@ -59,6 +59,7 @@ impl Manifests {
             manifests.add_cargo(&folder.join("Cargo.toml"));
         }
         manifests.add_npm(&root().join("web/package.json"));
+        manifests.add_npm(&root().join("packages/abscisse/package.json"));
         manifests.add_toolchain(&root().join(TOOLCHAIN));
         manifests
     }
@@ -98,8 +99,8 @@ impl Manifests {
         }
     }
 
-    /// The dependencies of `web/package.json`, those of the page and those
-    /// of the development.
+    /// The dependencies of a `package.json`, those of the page and those of
+    /// the development.
     fn add_npm(&mut self, path: &Path) {
         let manifest: serde_json::Value = serde_json::from_str(&read(path))
             .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
