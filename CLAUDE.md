@@ -147,6 +147,6 @@ More detailed logs: `$env:RUST_LOG="debug"` (PowerShell) before `cargo run`. Tes
 3. Notebook, splitter, Ctrl+Enter and Ctrl+Shift+Enter, result tabs, successive execution.
 4. Transactions, cancellation, parallel execution, write switches.
 5. PostgreSQL and SQLite, then translation between dialects with the conformance suite.
-6. Metrics, DuckDB, then Tutorial D (subset first).
+6. Metrics, DuckDB.
 
 Details and risks of each stage in `docs/roadmaps/V1.md`.

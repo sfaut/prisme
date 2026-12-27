@@ -96,6 +96,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 | Secrets of the engines | Postponed | Asked on 2026-12-05 for DuckDB (`docs/roadmaps/DUCKDB.md`, step 7): DuckDB keeps managing its secrets, its persistent ones in clear under the switch **Secrets enregistrés**; a management common to the engines comes later (`docs/ideas/SECRETS.md`). |
 | Logos of the engines | Postponed | Asked on 2026-12-05: the small icons and the official files of the engines are in `web/src/assets/engines/`; their use in the interface comes later (`docs/ideas/ICONS.md`). |
 | `UPDATE` and `DELETE` on CSV | Postponed | Full rewrite of the file and lock; only if a real need appears. |
+| Tutorial D | After the v1 | Taken out of the v1 on 2026-12-27. No database speaks it: it is translated to SQL for each source, which is the work of the federated engine (`docs/ideas/FEDERATED.md`). It starts there with a subset (`WHERE`, projection, `JOIN`) on a single source. |
 | Strict mode of Tutorial D | Postponed | Not critical. Only nullability must exist right now. |
 | Real in-house database system | Future option | Not ruled out later. |
 | System of lake: several files of a folder read as one table (`FROM 'D:\data\*.parquet'`) | Postponed | Asked on 2026-12-04, beside the files of the allowed folders in the navigator (`docs/roadmaps/DUCKDB.md`, decision 49): reading the files one by one comes first, a lake gathering them later. |
@@ -126,7 +127,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 7. **Notebook persistence**: cells, order, and results kept or recomputed? Taken up by `docs/ideas/NOTEBOOK.md`.
 8. **Versioned dialects**: the version is detected on connection; what does it change (highlighting, autocompletion, translation warnings)?
 9. **Parallel and transactions**: parallel execution on distinct connections, hence outside the session's transaction. Behaviour and message to set.
-10. **Tutorial D in v1**: placed last, as a subset on a single source. Is that fine?
+10. **Tutorial D in v1**: settled (2026-12-27), it comes after the v1 (section 3).
 11. **Code language**: settled, the repository is in English (see `CLAUDE.md`, "Languages"); the interface stays in French for now.
 31. **Own SQL parser in place of `sqlparser-rs`.** Needs behind it: the gaps of `sqlparser-rs` (see `docs/guides/DEVELOPER.md`, section "Workarounds"); a parser strict per dialect and per version, which rejects what the target server rejects (`sqlparser-rs` is permissive by design, and reads MariaDB with its MySQL dialect); a tree that Prisme masters, for the translation between dialects and the logical plan (nullability, types, rule 5 of `CLAUDE.md`); error messages in the language of the interface.
     - Gains: the `sqlparser` workarounds go away (`mysql/statements.rs`, `mysql/parser.rs` and the pin of the version, the position read from the error text, `offsets.rs`); MySQL and MariaDB are told apart by the parser itself.
