@@ -15,6 +15,9 @@ export default mergeConfig(
       // One worker per core makes the tests that mount CodeMirror under jsdom
       // exceed their 5 s, for no fault of theirs; four workers take as long.
       maxWorkers: 4,
+      // The longest tests mount a whole window and take 3 s on a fast machine: the default 5 s
+      // are too short for the runners of the CI.
+      testTimeout: 30_000,
       exclude: [...configDefaults.exclude, 'e2e/**'],
       root: fileURLToPath(new URL('./', import.meta.url)),
     },

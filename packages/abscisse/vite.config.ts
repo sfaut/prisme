@@ -16,5 +16,6 @@ export default defineConfig({
     },
     rolldownOptions: { external: [/^d3-/, 'vue'] },
   },
-  test: { environment: 'jsdom', maxWorkers: 4 },
+  // The default 5 s are too short for the test that starts a server, on a busy machine.
+  test: { environment: 'jsdom', maxWorkers: 4, testTimeout: 30_000 },
 })

@@ -145,10 +145,12 @@ describe('App', () => {
 
     await button('Explorateur de données').trigger('click')
     // Its file loads with its first opening.
-    await vi.waitFor(() =>
-      expect(wrapper.findAll('aside h2').map((title) => title.text())).toContain(
-        'Explorateur de données',
-      ),
+    await vi.waitFor(
+      () =>
+        expect(wrapper.findAll('aside h2').map((title) => title.text())).toContain(
+          'Explorateur de données',
+        ),
+      { timeout: 20_000 },
     )
     wrapper.unmount()
   })
