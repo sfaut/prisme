@@ -13,10 +13,10 @@ import { drawBars } from './bars'
 import { prepareHeadings } from './headings'
 import { drawLines } from './lines'
 import { drawLabels, roomForLabels } from './labels'
-import { prepareLegend } from './legend'
+import { entriesOf, prepareLegend } from './legend'
 import { layoutLying } from './lying'
 import { type Model, move } from './model'
-import { tell } from './notes'
+import { tell, writeNotes } from './notes'
 import { drawOrdinate, scaleOrdinate, ticksIn } from './ordinate'
 import { plotOf } from './plot'
 import { drawReferences, placeReferences } from './references'
@@ -24,7 +24,7 @@ import { createRoom } from './room'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Scene, textAt } from './shapes'
 import { layersOf } from './stack'
-import { cut, wrap } from './texts'
+import { cut } from './texts'
 
 export type { Setting } from './setting'
 
@@ -41,7 +41,7 @@ export function layout(model: Model, setting: Setting): Scene {
   const { kind } = spec
   if (kind !== 'lines' && kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
   const headings = prepareHeadings(setting)
-  const legend = prepareLegend(model, { ...setting, above: headings.height })
+  const legend = prepareLegend(entriesOf(model, setting), { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
   const inner: Setting = {
     ...setting,
@@ -136,9 +136,7 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   const along = bars ? placeBars(model, sides) : placeLines(model, options, sides)
   const { placed, outside } = placeReferences(model, along, sides, setting)
   const { partial, notes } = tell(model, layers, along, sides, setting, outside)
-  const written = notes.flatMap(({ text, warning }) =>
-    wrap(text, width, measure).map((line) => ({ line, warning })),
-  )
+  const written = writeNotes(notes, setting)
   const abscissa = prepareAbscissa({
     model,
     settings: axisX,
@@ -151,7 +149,7 @@ function layoutUpright(model: Model, setting: Setting): Scene {
     width,
     ...along,
   })
-  const foot = abscissa.height + 4 + written.length * LINE
+  const foot = abscissa.height + 4 + written.height
   const bottom = Math.max(top + 1, height - foot)
   const frame: Frame = { left, right, top, bottom }
   const scale = range(bottom)
@@ -174,10 +172,7 @@ function layoutUpright(model: Model, setting: Setting): Scene {
       ...marks.shapes,
       ...fixed,
       ...figures,
-      ...written.map(({ line, warning }, index) => {
-        const y = height - 4 - (written.length - 1 - index) * LINE
-        return textAt(0, y, line, warning ? theme.warning : theme.muted)
-      }),
+      ...written.shapes,
     ],
     spots,
     plot: plotOf({ model, layers, frame, along, scale, lying: false, stacked }),
