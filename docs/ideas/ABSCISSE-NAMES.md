@@ -151,4 +151,4 @@ The defaults were read with the names. None changes what is drawn: those written
 
 ## In Prisme
 
-The settings saved by Prisme have names of their own, put into the options of Abscisse by one table (`web/src/components/chart/settings/catalog.ts`): the table changes, the charts and the preferences already saved do not.
+The names that Prisme saves are those of Abscisse, wherever both name one thing: kinds, settings (`heat.shape` → `heatmap.shape`) and their values, in the preferences, the result tabs and the notebooks. Its code, its files and the keys of its texts follow too. v1.0.0 has saved charts under the former names: a migration of the internal database renames them, and a test compares each chart before and after.
