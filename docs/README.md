@@ -30,7 +30,7 @@ Plans of work: their decisions, and their steps, ticked as they are done. The co
 - [roadmaps/V1.md](roadmaps/V1.md): scope, technical decisions and development order of the v1; to read first. Under way.
 - [roadmaps/PIVOTER.md](roadmaps/PIVOTER.md): the Pivoteur, the pivot table under the results. Under way.
 - [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Finished on 2026-12-26.
-- [roadmaps/ABSCISSE.md](roadmaps/ABSCISSE.md): Abscisse, the charting library, and the charts of the editor and of the notebook. Under way.
+- [roadmaps/ABSCISSE.md](roadmaps/ABSCISSE.md): Abscisse, the charting library, and the charts of the editor and of the notebook. Finished on 2026-12-27.
 - [roadmaps/DUCKDB.md](roadmaps/DUCKDB.md): DuckDB as a source. Finished on 2026-12-05; its open boxes wait for features common to the engines (`ideas/`).
 - [roadmaps/SQLITE.md](roadmaps/SQLITE.md): SQLite as a source. Finished on 2026-11-24.
 - [roadmaps/POSTGRESQL.md](roadmaps/POSTGRESQL.md): PostgreSQL as a source. Finished on 2026-12-17.
