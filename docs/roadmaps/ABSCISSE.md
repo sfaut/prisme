@@ -199,7 +199,7 @@ What changed on the way:
 - Numbers and dates stand on X where their value says, where the mock-ups spread them evenly: dates that come irregularly showed slopes that do not exist.
 - A line beyond the bounds given to an axis is cut by computation, without a mask of SVG, which needs a name unique in the page; the points left out are counted under the chart.
 - `format` is told where a value is written: a date (`tick`), the longer period under it (`tier`), a share (`share`).
-- Bars start at 0 by default, but a bound given is applied even when it leaves 0 out, without a warning: the axes and the labels show the scale and the values. A logarithmic axis is refused, as it has no 0.
+- Bars start at 0 by default, but a bound given is applied even when it leaves 0 out, without a warning: the axes and the labels show the scale and the values. For the same reason, a bound given is always written on its axis, for lines too. A logarithmic axis is refused, as it has no 0.
 - Numbers on X stand side by side under bars, which show categories, and where their value says under lines. Dates stand where they fall under both.
 - A slice covered in part narrows the whole group of bars, which stay together, down to 3 pixels a bar: 5 days out of a quarter would not be seen.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).

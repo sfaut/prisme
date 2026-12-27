@@ -87,10 +87,35 @@ export function scaleNumbers(
   const first = min ?? (max !== null && from >= max ? spread(max, log)[0] : from)
   const last = max ?? (to <= first ? spread(first, log)[1] : to)
   const settled = rounded.domain([first, last])
+  const at = (value: number) => settled(value)
   return {
-    at: (value) => settled(value),
-    ticks: (count) => (log ? ticksOfLog(first, last, count) : settled.ticks(count)),
+    at,
+    ticks: (count) => {
+      const ticks = log ? ticksOfLog(first, last, count) : settled.ticks(count)
+      return withBounds(ticks, [min, max], at)
+    },
   }
+}
+
+/**
+ * Writes the bounds given among the values of an axis, which must tell where it starts and ends.
+ * The values closer to a bound than to one another make room for it.
+ *
+ * @param ticks Values, in order.
+ * @param given Lowest and highest values given, `null` for those read in the data.
+ * @param at Position of a value.
+ */
+function withBounds(
+  ticks: readonly number[],
+  given: readonly [number | null, number | null],
+  at: (value: number) => number,
+): number[] {
+  const away = (a: number, b: number) => Math.abs(at(a) - at(b))
+  const steps = ticks.slice(1).map((tick, index) => away(tick, ticks[index] as number))
+  const step = Math.min(...steps) - 0.01
+  const bounds = given.filter((bound) => bound !== null)
+  const free = ticks.filter((tick) => bounds.every((bound) => away(tick, bound) >= step))
+  return [...free, ...bounds].toSorted((a, b) => a - b)
 }
 
 /**
