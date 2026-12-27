@@ -71,6 +71,7 @@ describe('gauge', () => {
     expect(texts).toEqual(expect.arrayContaining(['a  80', 'b  20']))
     expect(surface.places).toEqual([0, 1])
     expect(scene.own?.pick(1)).toEqual({ x: 'b' })
+    expect(scene.series.map(({ name }) => name)).toEqual(['a', 'b'])
     const measures = { kind: 'gauge' as const, y: [{ field: 'r' }, { field: 'w' }] }
     const several = await draw(measures, [{ r: 3, w: 4 }], { gauge: { sweep: 180 } })
     // Without room for the names at the start of the rings, the legend has them.

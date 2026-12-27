@@ -75,16 +75,25 @@ function namesInside(count: number, sweep: number): boolean {
 }
 
 /**
+ * Names of the rings, with their colors.
+ *
+ * @param model Figures.
+ * @param setting Settings and texts.
+ */
+export function entriesOfGauge(model: Model, setting: Setting): Entry[] {
+  return ringsOf(model, setting).map(({ name, color }) => ({ name, color }))
+}
+
+/**
  * Names of the legend: those of the rings, when nothing else writes them.
  *
  * @param model Figures.
  * @param setting Settings and texts.
  */
 export function legendOfGauge(model: Model, setting: Setting): Entry[] {
-  const rings = ringsOf(model, setting)
+  const rings = entriesOfGauge(model, setting)
   const { sweep } = setting.options.gauge
-  if (rings.length < 2 || namesInside(rings.length, sweep)) return []
-  return rings.map(({ name, color }) => ({ name, color }))
+  return rings.length < 2 || namesInside(rings.length, sweep) ? [] : rings
 }
 
 /**
