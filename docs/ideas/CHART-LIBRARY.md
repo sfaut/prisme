@@ -860,8 +860,17 @@ export interface LegendOptions {
 }
 
 export interface TooltipOptions {
-  /** The position on X (default), the mark alone, or no tooltip. */
+  /**
+   * What opens it: the pointer anywhere over the figures, which reads the nearest value of X
+   * (default), a mark alone, or nothing.
+   */
   trigger?: 'group' | 'mark' | 'none'
+
+  /**
+   * Where it stands: near the pointer, which it follows (default), beside the mark read, or over
+   * it.
+   */
+  place?: 'pointer' | 'beside' | 'over'
 
   /** Every series at that X (default), or the one pointed. */
   values?: 'all' | 'pointed'
@@ -1031,7 +1040,7 @@ Two settings, set apart: `size` follows the container, or keeps a width and a he
 
 ### Tooltip and guides
 
-- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (85% by default **[decided]**).
+- Tooltip, optional **[decided]**: `trigger` (what opens it: the pointer anywhere over the figures, a mark alone, nothing), `place` (where it stands: near the pointer, beside the mark, over it), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (85% by default **[decided]**).
 - Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
 - Defaults **[decided]**: a vertical line on lines, a band on bars.
 - **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).

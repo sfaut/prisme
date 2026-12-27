@@ -358,9 +358,16 @@ export interface LegendOptions {
 
 export interface TooltipOptions {
   /**
-   * The position on X (default), the mark alone, or no tooltip.
+   * What opens it: the pointer anywhere over the figures, which reads the nearest value of X
+   * (default), a mark alone, or nothing.
    */
   trigger?: 'group' | 'mark' | 'none'
+
+  /**
+   * Where it stands: near the pointer, which it follows (default), beside the mark read, or over
+   * it.
+   */
+  place?: 'pointer' | 'beside' | 'over'
 
   /**
    * Every series at that X (default), or the one pointed.

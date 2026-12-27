@@ -992,9 +992,24 @@ const TOOLTIP: SettingGroup = {
         type: 'choice',
         fallback: 'group',
         choices: [
-          ['group', () => t('chart.choice.position')],
+          ['group', () => t('chart.choice.everywhere')],
           ['mark', () => t('chart.choice.mark')],
-          ['none', () => t('chart.choice.none')],
+          ['none', () => t('chart.choice.never')],
+        ],
+      },
+    },
+    {
+      name: 'tooltip.place',
+      label: () => t('chart.setting.tooltip_place'),
+      help: () => t('chart.help.tooltip_place'),
+      when: ({ value }) => value('tooltip.trigger') !== 'none',
+      control: {
+        type: 'choice',
+        fallback: 'pointer',
+        choices: [
+          ['pointer', () => t('chart.choice.near_pointer')],
+          ['beside', () => t('chart.choice.beside_mark')],
+          ['over', () => t('chart.choice.over_mark')],
         ],
       },
     },

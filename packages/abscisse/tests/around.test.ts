@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { placeBeside } from '../src/chart/tooltip'
+import { placeAround } from '../src/chart/tooltip'
 import type { Columns } from '../src/contracts/data'
 import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
@@ -463,6 +463,7 @@ describe('guides', () => {
 
 describe('tooltip', () => {
   const VIEW = { width: 1000, height: 600 }
+  const at = (x: number, y: number) => ({ left: x, right: x, top: y, bottom: y })
 
   it.each([
     ['at the right', 100, 300, { left: 114, top: 250 }],
@@ -470,15 +471,29 @@ describe('tooltip', () => {
     ['below the top edge', 100, 10, { left: 114, top: 8 }],
     ['above the bottom edge', 100, 595, { left: 114, top: 492 }],
   ])('stands %s', (_, x, y, place) => {
-    expect(placeBeside(x, y, 200, 100, VIEW)).toEqual(place)
+    expect(placeAround(at(x, y), { width: 200, height: 100 }, false, VIEW)).toEqual(place)
+  })
+
+  it('stands beside a mark, or over it, without covering it', () => {
+    const [bar, size] = [
+      { left: 100, right: 140, top: 200, bottom: 400 },
+      { width: 200, height: 100 },
+    ]
+    expect(placeAround(bar, size, false, VIEW)).toEqual({ left: 154, top: 250 })
+    expect(placeAround(bar, size, true, VIEW)).toEqual({ left: 20, top: 86 })
+    expect(placeAround({ ...bar, top: 50 }, size, true, VIEW)).toEqual({ left: 20, top: 428 })
   })
 
   it('stands over or under the pointer in a narrow window, never on it', () => {
-    expect(placeBeside(160, 300, 280, 100, { width: 320, height: 600 })).toEqual({
+    expect(
+      placeAround(at(160, 300), { width: 280, height: 100 }, false, { width: 320, height: 600 }),
+    ).toEqual({
       left: 20,
       top: 186,
     })
-    expect(placeBeside(160, 50, 280, 100, { width: 320, height: 600 })).toEqual({
+    expect(
+      placeAround(at(160, 50), { width: 280, height: 100 }, false, { width: 320, height: 600 }),
+    ).toEqual({
       left: 20,
       top: 78,
     })

@@ -173,6 +173,7 @@ const SCHEMA: Schema<ChartOptions> = {
   legend: { place: choice('top', ['top', 'right', 'bottom', 'none']), single: flag(false) },
   tooltip: {
     trigger: choice('group', ['group', 'mark', 'none']),
+    place: choice('pointer', ['pointer', 'beside', 'over']),
     values: choice('all', ['all', 'pointed']),
     order: choice('series', ['series', 'value']),
     tone: choice('dark', ['dark', 'surface']),

@@ -1,14 +1,15 @@
 /**
- * The tooltip of a chart: a table over the page, beside the pointer, that never leaves the window
+ * The tooltip of a chart: a table over the page, beside the pointer or a mark, that never leaves the window
  * and never catches the pointer.
  */
 
 import type { SettledOptions } from '../settings/schema'
 import type { Row, Told } from '../scene/reading'
+import type { Box } from '../scene/room'
 import { FONT_SIZE, type Theme } from '../scene/shapes'
 
 /**
- * Distance to the pointer, and to the edges of the window.
+ * Distance to what is read, and to the edges of the window.
  */
 const AWAY = 14
 const EDGE = 8
@@ -18,9 +19,9 @@ const EDGE = 8
  */
 export interface Tooltip {
   /**
-   * Shows what is read, beside a point of the window.
+   * Shows what is read, around a place of the window: that of the pointer, or of a mark.
    */
-  show(told: Told, x: number, y: number, options: SettledOptions['tooltip'], theme: Theme): void
+  show(told: Told, around: Box, options: SettledOptions['tooltip'], theme: Theme): void
   hide(): void
 }
 
@@ -52,7 +53,7 @@ export function createTooltip(root: HTMLElement): Tooltip {
   })
 
   return {
-    show(told, x, y, options, theme) {
+    show(told, around, options, theme) {
       if (box.parentNode !== root) root.append(box)
       const dark = options.tone === 'dark'
       const back = dark ? theme.tooltip : theme.surface
@@ -68,7 +69,7 @@ export function createTooltip(root: HTMLElement): Tooltip {
       box.hidden = false
       const { width, height } = box.getBoundingClientRect()
       const view = page.defaultView
-      const place = placeBeside(x, y, width, height, {
+      const place = placeAround(around, { width, height }, options.place === 'over', {
         width: page.documentElement.clientWidth || (view?.innerWidth ?? 0),
         height: view?.innerHeight ?? 0,
       })
@@ -83,32 +84,32 @@ export function createTooltip(root: HTMLElement): Tooltip {
 }
 
 /**
- * Place of the tooltip: at the right of the pointer, else at its left, else over or under it.
+ * Place of the tooltip: at the right of what is read, else at its left, else over or under it.
  *
- * @param x Position of the pointer in the window.
- * @param y Position of the pointer in the window.
- * @param width Width of the tooltip.
- * @param height Height of the tooltip.
+ * @param around Place of what is read in the window, a point for the pointer.
+ * @param size Size of the tooltip.
+ * @param over Whether it stands over what is read, whatever room the sides have.
  * @param view Size of the window.
  */
-export function placeBeside(
-  x: number,
-  y: number,
-  width: number,
-  height: number,
+export function placeAround(
+  around: Box,
+  { width, height }: { width: number; height: number },
+  over: boolean,
   view: { width: number; height: number },
 ): { left: number; top: number } {
   const within = (value: number, size: number, room: number) =>
     Math.max(EDGE, Math.min(room - EDGE - size, value))
-  const right = x + AWAY
-  const left = x - AWAY - width
-  const middle = within(y - height / 2, height, view.height)
-  if (right + width <= view.width - EDGE) return { left: right, top: middle }
-  if (left >= EDGE) return { left, top: middle }
-  const over = y - AWAY - height
+  if (!over) {
+    const right = around.right + AWAY
+    const left = around.left - AWAY - width
+    const middle = within((around.top + around.bottom - height) / 2, height, view.height)
+    if (right + width <= view.width - EDGE) return { left: right, top: middle }
+    if (left >= EDGE) return { left, top: middle }
+  }
+  const top = around.top - AWAY - height
   return {
-    left: within(x - width / 2, width, view.width),
-    top: over >= EDGE ? over : within(y + 2 * AWAY, height, view.height),
+    left: within((around.left + around.right - width) / 2, width, view.width),
+    top: top >= EDGE ? top : within(around.bottom + 2 * AWAY, height, view.height),
   }
 }
 
