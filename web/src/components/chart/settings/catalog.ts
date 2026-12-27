@@ -13,6 +13,8 @@ import type { Component } from 'vue'
 
 import { i18n } from '@/i18n'
 
+import { GAUGE } from './gauges'
+import { HEAT } from './heat'
 import { type ChartKind, KINDS } from './kinds'
 import {
   bound,
@@ -23,6 +25,7 @@ import {
   type SettingGroup,
   share,
 } from './setting'
+import { UNIT } from './units'
 
 export type { Setting } from './setting'
 
@@ -44,6 +47,11 @@ export interface SettingCategory {
 const ON_AXES: readonly ChartKind[] = ['lines', 'bars', 'histogram']
 const WITH_SERIES: readonly ChartKind[] = ['lines', 'bars']
 const ROUND: readonly ChartKind[] = ['pie', 'donut']
+
+/**
+ * Kinds whose legend tells the rings, the parts, or the colors of the cells.
+ */
+const NAMED: readonly ChartKind[] = ['gauge', 'radial', 'units', 'waffle', 'heatmap', 'calendar']
 
 /**
  * Size of a chart that does not follow its container, in pixels.
@@ -81,7 +89,7 @@ const DATA: SettingGroup = {
     {
       name: 'sort',
       label: () => t('chart.setting.sort'),
-      kinds: ['bars', 'funnel', ...ROUND],
+      kinds: ['bars', 'funnel', ...ROUND, 'radial', 'units', 'waffle'],
       own: true,
       option: null,
       control: {
@@ -815,7 +823,7 @@ const TEXTS: SettingGroup = {
       name: 'legend.place',
       label: () => t('chart.setting.legend'),
       help: () => t('chart.help.legend'),
-      kinds: [...WITH_SERIES, 'radar', ...ROUND],
+      kinds: [...WITH_SERIES, 'radar', ...ROUND, ...NAMED],
       control: {
         type: 'choice',
         fallback: 'top',
@@ -1081,7 +1089,7 @@ export const CATEGORIES: readonly SettingCategory[] = [
     id: 'shape',
     icon: Shapes,
     label: () => t('chart.category.shape'),
-    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL],
+    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL, GAUGE, UNIT, HEAT],
   },
   { id: 'numbers', icon: Hash, label: () => t('chart.category.numbers'), groups: [NUMBERS] },
   { id: 'axes', icon: Move3d, label: () => t('chart.category.axes'), groups: [AXES] },

@@ -50,6 +50,25 @@ describe('chartSpec', () => {
     })
   })
 
+  it('draws the kinds made of another one', () => {
+    expect(draw('gauge')).toEqual({ kind: 'gauge', y: [AMOUNT] })
+    expect(draw('radial', { sort: 'value' })).toEqual({
+      kind: 'gauge',
+      x: COUNTRY,
+      y: [AMOUNT],
+      sort: 'value',
+    })
+    expect(draw('waffle', { x: 'day', series: 'country' })).toEqual({
+      kind: 'units',
+      x: { ...DAY, step: 'month' },
+      y: [AMOUNT],
+      series: COUNTRY,
+    })
+    expect(draw('heatmap')).toMatchObject({ kind: 'heatmap', x: DAY, series: COUNTRY })
+    expect(draw('calendar')).toEqual({ kind: 'heatmap', x: { ...DAY, step: 'day' }, y: [AMOUNT] })
+    expect(draw('calendar', {}, FIELDS.slice(1, 2))).toBeNull()
+  })
+
   it('draws nothing without the column that a kind needs', () => {
     const names = FIELDS.slice(1, 2)
     expect(draw('histogram', {}, names)).toBeNull()

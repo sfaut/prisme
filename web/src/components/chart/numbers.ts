@@ -92,6 +92,8 @@ export function chartFormat(
     currency !== null && counted.size > 0 && !histogram ? chartFormat(spec, values) : null
 
   return (value, field, place) => {
+    // Beside a calendar.
+    if (place === 'weekday') return writePart(Number(value), 'weekday', language)
     if (plainly !== null && counted.has(field)) return plainly(value, field, place)
     if (typeof value === 'string') {
       return isDate(dimensions.get(field)) ? writeDate(value, place, language) : value

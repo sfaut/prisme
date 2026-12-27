@@ -697,12 +697,15 @@ A result can be drawn as a chart: **Graphique** (Chart), beside **Tableau** (Tab
 
 Its settings stand on its right, by category; the sliders button closes them.
 
-- **Type de graphique** (Kind of chart): lines, bars, pie, donut, histogram, Sankey, ranking, radar, funnel. The columns chosen stay when the kind changes.
+- **Type de graphique** (Kind of chart): lines, bars, pie, donut, histogram, Sankey, ranking, radar, funnel, gauge, radial bars, units, waffle, heatmap, calendar. The columns chosen stay when the kind changes.
 - **Données** (Data): the column of X, the figures, their computation (sum, average, count, lowest, highest, or the values as they are), the series. Dates are grouped by period, from the second to the decade, or by part, all years together (month, day of the week...): each year then has its own series.
 - **Apparence** (Appearance): the palette, then the color and the order of each series: drag its grip, or use the arrow keys on it.
-- The other categories: shape, numbers and money, axes, fixed lines (a target, a date), texts, tooltip.
+- **Forme** (Shape): what belongs to the kind. For a gauge, its bounds, a target and colored zones. For units, the mark (a disc, a square, ten outlines, an SVG path of your own, or an image, by its address or from a file) and how the marks stand together (grid, half circle as an assembly, circle, groups, columns, funnel, or inside an outline), each arrangement with its settings. For a heatmap, the cells and their colors.
+- The other categories: numbers and money, axes, fixed lines (a target, a date), texts, tooltip.
 
 A setting starts from the one of the preferences (**Graphiques** section). Changed in a chart, it is in bold, with a button that gives its value back; **Tout rétablir** (Restore everything) gives them all back, and leaves the kind. The chart is saved with its tab, and a new run gives it to the new tab.
+
+Units, waffles and heatmaps take dates too: with a date and a second column, units and waffles make one drawing per period; a heatmap has one column per period, and a calendar one cell per day. An image given by its address is read from its site each time the chart is drawn; that of a file is kept with the chart, and redrawn at 128 pixels when it is too large.
 
 ### Console
 

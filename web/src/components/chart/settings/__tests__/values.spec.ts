@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type Setting, SETTINGS } from '../catalog'
 import { KINDS } from '../kinds'
-import { chartOptions, valueNamed, withValue } from '../values'
+import { chartOptions, type ChartValues, valueNamed, withValue } from '../values'
 
 /**
  * Reads the value at a path of the options.
@@ -34,10 +34,10 @@ describe('catalog', () => {
       const made = chartOptions(kind, {}, [])
       const differences = [...SETTINGS.values()]
         .filter(({ option, kinds }) => option !== null && (kinds?.includes(kind) ?? true))
-        // The hole is what makes a donut of a pie.
-        .filter(({ name }) => name !== 'pie.hole')
-        .filter(({ name }) => {
-          const [own, library] = [at(made, name), at(settled, name)]
+        // The hole is what makes a donut of a pie, and the square a waffle of units.
+        .filter(({ name }) => name !== 'pie.hole' && !(kind === 'waffle' && name === 'units.mark'))
+        .filter(({ name, path = name }) => {
+          const [own, library] = [at(made, path), at(settled, path)]
           return JSON.stringify(own || null) !== JSON.stringify(library || null)
         })
         .map(({ name }) => name)
@@ -107,6 +107,35 @@ describe('chartOptions', () => {
   it('makes a hole in a donut alone', () => {
     expect(chartOptions('pie', { 'pie.hole': 50 }, []).pie?.hole).toBeFalsy()
     expect(chartOptions('donut', { 'pie.hole': 50 }, []).pie?.hole).toBe(0.5)
+  })
+
+  it('makes a waffle of units, and a calendar of a heatmap', () => {
+    const waffle = chartOptions('waffle', { 'units.layout': 'half', 'units.count': 'value' }, [])
+    expect(waffle.units).toMatchObject({ mark: 'square', count: 'share' })
+    expect(waffle.units?.layout).toBeUndefined()
+    expect(chartOptions('calendar', {}, []).heat?.layout).toBe('calendar')
+  })
+
+  it('draws the usual mark until a path or an image is given', () => {
+    const mark = (values: ChartValues) => chartOptions('units', values, []).units?.mark
+    expect(mark({ 'units.mark': 'path' })).toBe('circle')
+    expect(mark({ 'units.mark': 'path', 'units.mark.path': 'M0 0H24V24Z' })).toEqual({
+      path: 'M0 0H24V24Z',
+      box: [0, 0, 24, 24],
+    })
+    const image = 'data:image/png;base64,AAAA'
+    const own = { 'units.mark': 'image', 'units.mark.image': image }
+    expect(mark(own)).toEqual({ image, tint: true })
+    expect(mark({ ...own, 'units.mark.image': 'javascript:alert(1)' })).toBe('circle')
+  })
+
+  it('puts the zones of a dial one after another, those without an end left out', () => {
+    const zones = ['80|#222222|High', '|#333333|', '50|#111111|Low', '5|#444444|']
+    const { gauge } = chartOptions('gauge', { 'gauge.min': 10, 'gauge.bands': zones }, [])
+    expect(gauge?.bands).toEqual([
+      { from: 10, to: 50, color: '#111111', label: 'Low' },
+      { from: 50, to: 80, color: '#222222', label: 'High' },
+    ])
   })
 
   it('draws with the palette of the user, the default one once it is deleted', () => {

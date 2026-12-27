@@ -227,6 +227,7 @@ Rules:
 | `SlidersHorizontal` | Open / close the settings of the chart | bar of the result tabs, while the chart is shown |
 | `Undo2` | Give a setting its former value back | settings of a chart (`ChartPanelRow`) |
 | `GripVertical` | Move a series, by dragging or with the arrow keys | settings of a chart (`ChartPanelSeries`) |
+| `ImageUp` | Choose the file of an image | settings of a chart (`ChartImageField`) |
 | `Funnel` | Show / hide the filter of a list; in the data explorer, keep only the search results | bar of the result tabs (`ResultTabActions`), console's header, data explorer's search |
 | `Search` | Mark of a search or filter field; open the search | result's filter field (`ResultFilter`); data explorer; filter of the connections manager |
 | `ChevronUp` / `ChevronDown` | Previous / next search result | data explorer |
@@ -505,7 +506,9 @@ The spec `pivotProvider` asks the same questions to `dataProvider`, which comput
 
 `ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartProvider.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen (`utils/onScreen.ts`), and gives a new provider each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
 
-`ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved.
+`ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved. `settings/setting.ts` says what a setting is; the settings of the gauges, of the units and of the heatmaps have their own files (`gauges.ts`, `units.ts`, `heat.ts`).
+
+A kind of the interface is not always one of Abscisse: a donut is a pie, radial bars a gauge, a waffle units, a calendar a heatmap. `drawnAs` (`settings/kinds.ts`) gives the kind drawn, and `MADE_BY` (`settings/values.ts`) the options that make it.
 
 ## Notebook
 

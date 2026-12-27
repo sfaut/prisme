@@ -7,7 +7,7 @@ import { type ChartSpec, type DataProvider, dataProvider } from 'abscisse'
 
 import { i18n } from '@/i18n'
 
-import type { ChartKind } from './settings/kinds'
+import { type ChartKind, drawnAs } from './settings/kinds'
 
 const t = i18n.global.t
 
@@ -140,6 +140,38 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
       )
       const x = { field: 'target', label: t('chart.sample.destination') }
       return { spec: { kind, x, y, series: country }, provider: dataProvider(rows) }
+    }
+    case 'gauge': {
+      const rows = [{ sales: 72 }]
+      return { spec: { kind, y }, provider: dataProvider(rows) }
+    }
+    case 'radial':
+    case 'units':
+    case 'waffle': {
+      const rows = countries.map((name, rank) => ({
+        country: name,
+        sales: Math.round(90 - (rank * 60) / countries.length),
+      }))
+      return { spec: { kind: drawnAs(kind), x: country, y }, provider: dataProvider(rows) }
+    }
+    case 'heatmap': {
+      const rows = countries.flatMap((name, rank) =>
+        Array.from({ length: 12 }, (_, month) => ({
+          day: `2026-${String(month + 1).padStart(2, '0')}-15`,
+          country: name,
+          sales: amount(rank, month),
+        })),
+      )
+      const x = { field: 'day', step: 'month', label: t('chart.sample.month') } as const
+      return { spec: { kind, x, y, series: country }, provider: dataProvider(rows) }
+    }
+    case 'calendar': {
+      const rows = Array.from({ length: 181 }, (_, day) => ({
+        day: new Date(Date.UTC(2026, 0, day + 1)).toISOString().slice(0, 10),
+        sales: amount(day % 7, day / 9),
+      }))
+      const x = { field: 'day', step: 'day', label: t('chart.sample.day') } as const
+      return { spec: { kind: drawnAs(kind), x, y }, provider: dataProvider(rows) }
     }
     case 'ranks': {
       const shown =

@@ -23,9 +23,13 @@ export type SettingControl =
   | { type: 'choice'; fallback: string; choices: readonly Choice[] }
   | { type: 'several'; fallback: string[]; choices: readonly Choice[] }
   | { type: 'number'; fallback: number; min: number; max: number; unit?: () => string }
-  | { type: 'bound'; fallback: ''; min?: number }
-  | { type: 'text'; fallback: '' }
-  | { type: 'color'; fallback: '' }
+  // A bound left empty is found by the chart, or, `absent`, is not drawn.
+  | { type: 'bound'; fallback: ''; min?: number; absent?: true }
+  | { type: 'text'; fallback: ''; longest?: number }
+  | { type: 'image'; fallback: '' }
+  | { type: 'zones'; fallback: string[] }
+  // Without a color chosen, that of the texts, or the first of the palette.
+  | { type: 'color'; fallback: ''; automatic?: 'palette' }
   | { type: 'currency'; fallback: string }
   | { type: 'palette'; fallback: string }
 
@@ -37,6 +41,10 @@ export interface SettingContext {
    * Value of another setting, by its name.
    */
   value: (name: string) => ChartValue
+  /**
+   * Kind of the chart.
+   */
+  kind: ChartKind
   /**
    * Are the values of X numbers?
    */
@@ -76,10 +84,15 @@ export interface Setting {
   when?: (context: SettingContext) => boolean
 
   /**
-   * Makes the value of Abscisse from that of the setting; absent, the same; `null`, not an option
-   * of Abscisse.
+   * Makes the value of Abscisse from that of the setting, and from those of others; absent, the
+   * same; `null`, not an option of Abscisse.
    */
-  option?: ((value: ChartValue) => unknown) | null
+  option?: ((value: ChartValue, context: Omit<SettingContext, 'numericX'>) => unknown) | null
+
+  /**
+   * Path in the options of Abscisse, when another setting has it as its name.
+   */
+  path?: string
 }
 
 /**
@@ -96,6 +109,7 @@ export interface SettingGroup {
  */
 export const pixels = () => t('chart.unit.pixels')
 export const percent = () => t('chart.unit.percent')
+export const degrees = () => t('chart.unit.degrees')
 
 /**
  * A share, set in percent.
@@ -106,3 +120,8 @@ export const share = (value: ChartValue) => Number(value) / 100
  * Value of a bound: a number, or none, read in the figures.
  */
 export const bound = (value: ChartValue) => (value === '' ? null : value)
+
+/**
+ * Value of a number that 0 stands for when nothing is typed.
+ */
+export const orZero = (value: ChartValue) => (value === '' ? 0 : value)
