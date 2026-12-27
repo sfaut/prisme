@@ -72,7 +72,7 @@ export type TooltipValue = string | Tooltip | null | undefined
 /**
  * Side of the element where the bubble shows.
  */
-export type TooltipSide = 'top' | 'right'
+export type TooltipSide = 'top' | 'right' | 'left'
 
 /**
  * Side of an element's tooltip.
@@ -80,7 +80,8 @@ export type TooltipSide = 'top' | 'right'
  * @param element Element of the tooltip.
  */
 export function tooltipSideOf(element: HTMLElement): TooltipSide {
-  return element.getAttribute(TOOLTIP_SIDE_ATTRIBUTE) === 'right' ? 'right' : 'top'
+  const side = element.getAttribute(TOOLTIP_SIDE_ATTRIBUTE)
+  return side === 'right' || side === 'left' ? side : 'top'
 }
 
 /**
@@ -143,14 +144,14 @@ function setOrRemove(element: HTMLElement, name: string, value: string): void {
  * @param element Element of the tooltip.
  * @param value Title of the tooltip, or its parts; empty or absent, no
  *     tooltip.
- * @param side Side of the bubble, `right` or the top when absent.
+ * @param side Side of the bubble, `right`, `left`, or the top when absent.
  */
 function mark(element: HTMLElement, value: TooltipValue, side?: string): void {
   const parts = tooltipParts(value)
   setOrRemove(element, TOOLTIP_ATTRIBUTE, parts.title)
   setOrRemove(element, TOOLTIP_DESCRIPTION_ATTRIBUTE, parts.description)
   setOrRemove(element, TOOLTIP_SHORTCUT_ATTRIBUTE, parts.shortcut)
-  setOrRemove(element, TOOLTIP_SIDE_ATTRIBUTE, side === 'right' ? side : '')
+  setOrRemove(element, TOOLTIP_SIDE_ATTRIBUTE, side === 'right' || side === 'left' ? side : '')
   if (shownTooltip.element === element) {
     Object.assign(shownTooltip, parts)
     if (parts.title === '') {
@@ -162,7 +163,7 @@ function mark(element: HTMLElement, value: TooltipValue, side?: string): void {
 /**
  * `v-tooltip="'Title'"` or `v-tooltip="{ title, description, shortcut }"`:
  * tooltip of the element, empty or absent for none, above it;
- * `v-tooltip:right="…"`, on its right. A tooltip that changes while it shows
+ * `v-tooltip:right="…"`, on its right, `v-tooltip:left="…"` on its left. A tooltip that changes while it shows
  * (a button that turns into a stop button) changes in the bubble too.
  */
 export const vTooltip: Directive<HTMLElement, TooltipValue> = {
