@@ -2,7 +2,7 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | ✅ Finished | 2026-12-25 | 2026-12-25 | 2026-12-26 | — | not yet |
+> | ✅ Finished | 2026-12-25 | 2026-12-25 | 2026-12-26 | — | v1.0.0 (2026-12-27) |
 >
 > **Left**: section "Later".
 
@@ -212,7 +212,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-26 | Steps 2 to 11 done; decision 40 added for the migrations |
 | 2026-12-26 | Tried in use, and changed after the remarks: folded cells, links, Markdown of GitHub, alerts, list of the cells, resizing by the border of a cell (decisions 29, 36, 37 and 41 to 45) |
 | 2026-12-26 | Finished: no remark left |
-| Not released yet | After v0.22.0 |
+| 2026-12-27 | Released in v1.0.0 |
 
 **Delivered**: the eleven steps, every box ticked. The aim is reached: one notebook crosses a table of MySQL with a table of ClickHouse (step 8).
 

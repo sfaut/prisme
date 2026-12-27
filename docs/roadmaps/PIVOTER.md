@@ -2,7 +2,7 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-27 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-27 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24); the periods and the classes of the charts in v1.0.0 (2026-12-27) |
 >
 > **Left**, after the v1 of Prisme (decided on 2026-12-27): filters by an expression, dialect, rest of the three lots.
 

@@ -2,7 +2,7 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | ✅ Finished | 2026-12-26 | 2026-12-26 | 2026-12-27 | 2026-12-27 | not yet |
+> | ✅ Finished | 2026-12-26 | 2026-12-26 | 2026-12-27 | 2026-12-27 | v1.0.0 (2026-12-27) |
 >
 > **Left**: nothing.
 
@@ -208,7 +208,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Funnel |
 | 2026-12-27 | Changes after the trials: order of the settings, place of the tooltip, funnel to the right, lines of a ranking, even spaces in stacked bars |
 | 2026-12-27 | Tried and closed by the maintainer |
-| not yet | Released |
+| 2026-12-27 | Released in Prisme v1.0.0 |
 
 What changed on the way:
 
