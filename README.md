@@ -14,7 +14,7 @@
 
 Prisme is a multi-database web client shaped like a SQL notebook: several sources, one view. It runs on your computer as a single executable and opens in your browser.
 
-Prisme is at the start of its first version (v1). Today it queries **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite**, **DuckDB** and **ClickHouse**, read-only by default: each kind of write is allowed by its own switch of the preferences. Translation between SQL dialects comes next.
+Prisme queries **MySQL**, **MariaDB**, **PostgreSQL**, **SQLite**, **DuckDB** and **ClickHouse**, read-only by default: each kind of write is allowed by its own switch of the preferences.
 
 > The interface is available in French, English, Spanish, German and Italian. This guide quotes its labels as they appear in French, with a translation, for example **Exécuter** (Run).
 
