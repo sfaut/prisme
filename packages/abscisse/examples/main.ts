@@ -10,6 +10,7 @@ import { BARS } from './bars'
 import type { Example } from './example'
 import { describe, format } from './french'
 import { LINES } from './lines'
+import { METABASE } from './palette'
 
 /**
  * Makes an element with a text.
@@ -53,7 +54,7 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
   const drawn = createChart(chart, {
     spec,
     provider: dataProvider(data),
-    ...(options === undefined ? {} : { options }),
+    options: { colors: METABASE, ...options },
   })
   drawn.on('pick', (picked) => (told.textContent = `Clicked: ${JSON.stringify(picked)}`))
   charts.push(drawn)
@@ -75,7 +76,11 @@ chart.addEventListener('abscisse-state', (event) => {
   state.textContent = `State: ${(event as CustomEvent<{ state: string }>).detail.state}`
 })
 const [first] = BARS
-const texts = { spec: first?.spec, options: { bar: { radius: 3 } }, data: first?.data }
+const texts = {
+  spec: first?.spec,
+  options: { bar: { radius: 3 }, colors: METABASE.slice(0, 8) },
+  data: first?.data,
+}
 for (const [name, value] of Object.entries(texts)) {
   const field = document.querySelector(`#${name}`) as HTMLTextAreaElement
   const write = () => chart.setAttribute(name, field.value)

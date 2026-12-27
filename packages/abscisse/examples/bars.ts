@@ -204,7 +204,7 @@ export const BARS: Example[] = [
     spec: BY_SHOP,
     options: {
       bar: { maxWidth: 16, radius: 4 },
-      colors: ['#7c3aed'],
+      colors: ['#885eb1'],
       axes: { x: { labels: { overflow: 'wrap' } } },
     },
   },
