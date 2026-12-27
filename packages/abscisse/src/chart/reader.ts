@@ -142,6 +142,16 @@ export function createReader(
   }
 
   /**
+   * Shows the outline of the focus for the keyboard alone: browsers draw it around an SVG that is
+   * clicked too, unlike the other elements.
+   *
+   * @param on Drawing.
+   */
+  function outline({ svg }: Drawn): void {
+    svg.style.outline = svg.matches(':focus-visible') ? '' : 'none'
+  }
+
+  /**
    * Moves with the arrows, chooses with Enter, leaves with Escape.
    *
    * @param event Key.
@@ -149,6 +159,7 @@ export function createReader(
   function press(event: KeyboardEvent): void {
     if (drawn === null || event.target !== drawn.svg) return
     if (event.ctrlKey || event.altKey || event.metaKey) return
+    outline(drawn)
     const { key } = event
     if (key === 'Escape') {
       if (reading === null) return
@@ -184,7 +195,9 @@ export function createReader(
   root.addEventListener(
     'focusin',
     () => {
-      if (drawn === null || reading !== null || !drawn.svg.matches(':focus-visible')) return
+      if (drawn === null) return
+      outline(drawn)
+      if (reading !== null || !drawn.svg.matches(':focus-visible')) return
       readPlace(drawn, { place: drawn.surface.places[0] ?? 0, series: -1 })
     },
     { signal },
