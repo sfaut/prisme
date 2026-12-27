@@ -147,6 +147,7 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Checks: `cargo test`, tests of the interface, screen in light and dark modes, reload
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-49, its acceptance, A12
+- ⬜ Design, before the two steps below: computed columns and filters set by choices (columns, operations, values), with as little code to type as possible (decided on 2026-12-27); what still needs the dialect and its editor follows from it
 - ⬜ Filters by an expression (F-19), with the dialect: an expression without an aggregate filters the rows, with one the groups; later, a custom expression in a filter on values (F-21), `LIKE` and relative dates
 - ✅ Classes of numbers (binning): a level groups a column of numbers by classes, as a precision groups dates, by their width or by their number, both settings offered; a lowest and a highest bound can be set, and the classes without a row between them are shown at 0 or left out, on choice; the histogram of the charts reads them too (section 7)
 - ⬜ Lot 1, next slices (ANSI SQL): dialect (parsed by `sqlparser`, typing, ANSI catalog), calendar, editor, nested date levels, computed columns, filters, fold, caches, copy, CSV, conformance
