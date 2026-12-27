@@ -52,9 +52,10 @@ export type ValueFormat = (value: number | string, field: string, place: TextPla
  * - `tier`: this longer period, a year (`2026`), a month (`2026-01`) or a day (`2026-01-04`);
  * - `share`: a share of the total, from 0 to 100;
  * - `label`: a value whole, beside a mark or in a note;
- * - `tooltip`: a value in the tooltip.
+ * - `tooltip`: a value in the tooltip;
+ * - `weekday`: a day of the week, from 1 for Monday to 7, beside a calendar.
  */
-export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip'
+export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'weekday'
 
 /**
  * A chart in the page.

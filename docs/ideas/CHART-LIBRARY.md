@@ -504,7 +504,7 @@ Plain JSON: it is what an application saves.
 ```ts
 export interface ChartSpec {
   kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
-    | 'gauge' | 'units'
+    | 'gauge' | 'units' | 'heatmap'
 
   /**
    * Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by
@@ -642,6 +642,7 @@ export interface ChartOptions {
   funnel?: FunnelOptions
   gauge?: GaugeOptions
   units?: UnitOptions
+  heat?: HeatOptions
 
   /** Area under each line. Default: 'auto', when the lines are stacked. */
   area?: boolean | 'auto'
@@ -963,6 +964,69 @@ export interface UnitOptions {
   gap?: number
 }
 
+/** Heatmap: one cell per value of X and per series, its color telling its figure. */
+export interface HeatOptions {
+  /**
+   * One row per series (default), or days as in a calendar: one column per week, one row per day
+   * of the week, one block per year.
+   */
+  layout?: 'grid' | 'calendar'
+
+  /** Default: 'square'. */
+  shape?: 'square' | 'circle' | 'diamond' | 'hexagon'
+
+  /**
+   * One color, from light to full, or two on both sides of `middle`. Default: 'auto', two when the
+   * figures stand on both sides of it.
+   */
+  scale?: 'auto' | 'one' | 'two'
+  middle?: number
+
+  /** Color above the middle, or the only one. Default: '', the first of the palette. */
+  color?: string
+
+  /** Color under the middle. Default: '', the one of the palette farthest from the other. */
+  under?: string
+
+  /** Number of colors on each side of the middle. Default: 0, as many as there are figures. */
+  steps?: number
+
+  /**
+   * Bounds of the colors. Default: those of the figures. A figure beyond them takes the color of
+   * the bound, and is told.
+   */
+  min?: number | null
+  max?: number | null
+
+  /** Stretches the cells over the room, instead of keeping them as wide as high. Default: false. */
+  stretch?: boolean
+
+  /** Between two cells, in pixels. Default: 2. */
+  gap?: number
+
+  /** Corners of the squares, in pixels. Default: 2. */
+  radius?: number
+}
+
+export interface FlowOptions {
+  /** Between the flows of a node, in pixels. Default: 0. */
+  gap?: number
+
+  /** Share of the gap between two nodes taken by the turn. Default: 0.7. */
+  bend?: number
+
+  /** Edge in the color of the background, seen where flows cross. Default: 1. */
+  outline?: number
+
+  /** Default: 0.45. */
+  opacity?: number
+
+  /** Between two nodes, in pixels. Default: 18. */
+  nodeGap?: number
+
+  /** Default: 12. */
+  nodeWidth?: number
+}
 ```
 
 Around the marks:
@@ -1336,6 +1400,18 @@ The outlines were drawn for Abscisse. The unit chart and the waffle of ApexChart
 
 A negative figure is refused, and more than 5,000 marks too.
 
+### Heatmap
+
+`kind: 'heatmap'` puts a column per value of X, a row per series, and tells the figure of each cell by its color.
+
+- The color goes from light to full as an opacity over the background, so that light and dark pages each have their own light end. With figures on both sides of `middle` (0), a second color, the farthest in the palette, takes those under it; both sides are on one scale, so that two equal gaps have the same strength.
+- `steps` cuts the scale into a few colors, `min` and `max` bound it. The strip of the legend writes its bounds, and shows the figure under the pointer.
+- A cell without data is gray, and the legend says so: it is neither 0 nor the lowest figure.
+- `shape`: squares, or cells stretched over the room with `stretch`; hexagons are regular and shifted by half a cell; circles and diamonds.
+- `layout: 'calendar'` puts days on X in columns of weeks and rows of weekdays, from Monday, one block per year.
+
+The waffle and the heatmap look alike and answer two questions: the squares of a waffle are counted, the cells of a heatmap are read by their color. Hence two kinds, which share neither their data nor their settings.
+
 ## 6. Kinds
 
 Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
@@ -1350,6 +1426,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 | Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
 | Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
 | Pie with levels | labels from the center outwards, value | one ring per level, each part under its parent |
+| Heatmap | X and a column of series, value; or days alone | one cell per pair, or per day of a calendar, its color stronger as the value grows |
 | Gauge, radial bars | one Y; or X (category) and one Y; or several Y | one arc per figure between two bounds, or a needle |
 | Units, waffle | label, value; or a date too | one mark per unit, in a grid, around a circle or inside an outline |
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |

@@ -35,6 +35,7 @@ export interface ChartOptions {
   funnel?: FunnelOptions
   gauge?: GaugeOptions
   units?: UnitOptions
+  heat?: HeatOptions
 
   /**
    * Area under each line. Default: 'auto', when the lines are stacked.
@@ -452,6 +453,66 @@ export interface UnitOptions {
    * Room between two marks, as a share of their distance. Default: 0.15.
    */
   gap?: number
+}
+
+/**
+ * Heatmap: one cell per value of X and per series, its color telling its figure.
+ */
+export interface HeatOptions {
+  /**
+   * One row per series (default), or days as in a calendar: one column per week, one row per day
+   * of the week, one block per year.
+   */
+  layout?: 'grid' | 'calendar'
+
+  /**
+   * Default: 'square'.
+   */
+  shape?: 'square' | 'circle' | 'diamond' | 'hexagon'
+
+  /**
+   * One color, from light to full, or two on both sides of `middle`. Default: 'auto', two when the
+   * figures stand on both sides of it.
+   */
+  scale?: 'auto' | 'one' | 'two'
+  middle?: number
+
+  /**
+   * Color above the middle, or the only one. Default: '', the first of the palette.
+   */
+  color?: string
+
+  /**
+   * Color under the middle. Default: '', the one of the palette farthest from the other.
+   */
+  under?: string
+
+  /**
+   * Number of colors on each side of the middle. Default: 0, as many as there are figures.
+   */
+  steps?: number
+
+  /**
+   * Bounds of the colors. Default: those of the figures. A figure beyond them takes the color of
+   * the bound, and is told.
+   */
+  min?: number | null
+  max?: number | null
+
+  /**
+   * Stretches the cells over the room, instead of keeping them as wide as high. Default: false.
+   */
+  stretch?: boolean
+
+  /**
+   * Between two cells, in pixels. Default: 2.
+   */
+  gap?: number
+
+  /**
+   * Corners of the squares, in pixels. Default: 2.
+   */
+  radius?: number
 }
 
 export interface FlowOptions {

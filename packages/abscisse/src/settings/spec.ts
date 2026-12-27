@@ -34,6 +34,7 @@ const KINDS = [
   'funnel',
   'gauge',
   'units',
+  'heatmap',
 ] as const
 
 /**
@@ -229,7 +230,8 @@ export function settleSpec(spec: unknown): ChartSpec {
     throw new ChartError('ranks-one-figure', { count: y.length })
   if (kind === 'funnel' && y.length > 1)
     throw new ChartError('funnel-one-figure', { count: y.length })
-  if (kind === 'units' && y.length > 1) throw new ChartError('one-figure', { count: y.length })
+  if ((kind === 'units' || kind === 'heatmap') && y.length > 1)
+    throw new ChartError('one-figure', { count: y.length })
   if (kind === 'gauge' && settled.x !== undefined && y.length > 1)
     throw new ChartError('gauge-rings', { count: y.length })
   if (kind === 'gauge' && settled.series !== undefined) throw new ChartError('gauge-series')

@@ -40,6 +40,11 @@ const WAIT_DELAY = 300
 let made = 0
 
 /**
+ * Days of the week, from Monday.
+ */
+const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
+/**
  * Writes a value as it is, a date without what the row under it says, a share with its sign.
  *
  * @param value Value.
@@ -48,6 +53,7 @@ let made = 0
  */
 const asIs: ValueFormat = (value, _field, place) => {
   if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
+  if (place === 'weekday') return WEEKDAYS[Number(value) - 1] ?? String(value)
   return place === 'tick' ? shortOf(String(value)) : String(value)
 }
 

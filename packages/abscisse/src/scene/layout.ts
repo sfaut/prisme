@@ -20,6 +20,7 @@ import { hasBars, writeX } from './kinds'
 import { drawLabels, roomForLabels } from './labels'
 import { entriesOf, prepareLegend } from './legend'
 import { layoutGauge, legendOfGauge } from './gauge/layout'
+import { layoutHeatmap } from './heatmap/layout'
 import { layoutUnits } from './units/layout'
 import { entriesOfUnits } from './units/parts'
 import { layoutLying } from './lying'
@@ -52,7 +53,12 @@ export function layout(model: Figures, setting: Setting): Scene {
   if ('flows' in model) return layoutFlows(model, setting)
   if ('ranks' in model) return layoutRanks(model, setting)
   const headings = prepareHeadings(setting)
-  const series = spec.kind === 'units' ? entriesOfUnits(model, setting) : entriesOf(model, setting)
+  const series =
+    spec.kind === 'units'
+      ? entriesOfUnits(model, setting)
+      : spec.kind === 'heatmap'
+        ? []
+        : entriesOf(model, setting)
   const entries = spec.kind === 'gauge' ? legendOfGauge(model, setting) : series
   const legend = prepareLegend(entries, { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
@@ -66,6 +72,7 @@ export function layout(model: Figures, setting: Setting): Scene {
     funnel: layoutFunnel,
     gauge: layoutGauge,
     units: layoutUnits,
+    heatmap: layoutHeatmap,
   }[spec.kind as string]
   const settled = own === undefined ? settleKind(model, inner) : { model, setting: inner }
   const scene = (own ?? layoutUpright)(settled.model, settled.setting)

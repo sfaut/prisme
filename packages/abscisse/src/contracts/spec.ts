@@ -14,6 +14,7 @@ export interface ChartSpec {
     | 'funnel'
     | 'gauge'
     | 'units'
+    | 'heatmap'
 
   /**
    * Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by
@@ -23,7 +24,7 @@ export interface ChartSpec {
   y: Measure[]
 
   /**
-   * One line, one color of bars... per value of this column. In units, the
+   * One line, one color of bars, one row of a heatmap... per value of this column. In units, the
    * parts of each drawing, one drawing per value of X.
    */
   series?: Dimension
