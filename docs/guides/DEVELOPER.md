@@ -700,6 +700,14 @@ node bench/i18n/run.mjs [KEYS]       # builds two entries in a temporary folder 
 node bench/i18n/inventory.cjs web    # texts of the templates and of the scripts, by area
 ```
 
+### Periods of the Pivoteur
+
+`bench/periods/` measures what each precision of the dates costs, the first time and then for a table alone, and what the periods without a row add (`docs/reference/PERFORMANCES.md`, section 33): the engine of Prisme itself, native, on one thread, for the question of a chart, `SUM` by period in the rows and by channel in the columns. From the root of the repository:
+
+```
+cargo run --release --manifest-path bench/periods/Cargo.toml --target-dir target/periods-bench   # 1,000,000 rows
+```
+
 ### Streaming of the rows to the Pivoteur
 
 `bench/streaming/` measures what it costs to keep a table of the Pivoteur up to date while the rows of a result arrive (section 5 of `docs/roadmaps/PIVOTER.md`). From the root of the repository; the command adds the WebAssembly target to the toolchain when it is missing:
@@ -1233,6 +1241,7 @@ docs/              documents: README.md, their index, and CHANGELOG.md
   ideas/           ideas and open questions
   upstream/        drafts of tickets for the dependencies and for Chromium
 design/            brief of the interface for Claude Design (README.md)
+  periods/         precisions of the dates of the Pivoteur, and periods without a row (cargo run)
   capture/         script that retakes the screenshots
   screenshots/     screenshots of the interface, referred to by the brief
 servers/           data of the development servers (compose.yaml)
