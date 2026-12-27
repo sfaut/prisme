@@ -16,7 +16,7 @@ import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { Cell } from '@/api/querySession/state'
 import { type PivotArea, PivotEngine } from '@/components/pivot/pivotEngine'
 
-import { type ChartResult, pivotProvider } from '../pivotProvider'
+import { type ChartResult, pivotProvider, ROWS } from '../pivotProvider'
 
 let module: WebAssembly.Module
 
@@ -72,6 +72,7 @@ async function resultOf(rows: Cell[][]): Promise<ChartResult> {
     names: FIELDS,
     types: FAMILIES.map((family) => ({ family, name: family })),
     rows: () => rows,
+    raw: () => rows,
     engine: {
       async compute(request, order, layout, _targets, area) {
         const shape = engine.compute(request, order, layout)
@@ -169,9 +170,7 @@ async function differences(
     extent: same(({ extent }) => extent && [extent.from, extent.to]),
     classes: same(({ classes }) => classes?.map(({ from, to }) => [from, to]).toSorted()),
     notes: same(({ notes }) => notes?.map(({ code, count }) => [code, count])),
-    // The texts keep the order of the grid.
-    order:
-      own.columns[0]!.type === 'text' || same(({ columns }) => [...new Set(columns[0]!.values)]),
+    order: same(({ columns }) => [...new Set(columns[0]!.values)]),
   }
   const wrong = Object.entries(checks).filter(([, right]) => !right)
   return wrong.map(([part]) => `${part}: ${JSON.stringify(groups)}`)
@@ -293,6 +292,30 @@ describe('pivotProvider', () => {
     )
     const known = years.filter((row) => row[4] !== null).length
     expect(table.columns).toEqual([{ name: 'count(amount)', type: 'number', values: [known] }])
+  })
+
+  it('keeps the texts in the order of the rows, and counts the rows', async () => {
+    const row = (country: string | null, size: string): Cell[] => [null, null, country, size, null]
+    const rows = [row('Spain', '2'), row(null, '1'), row('France', '1'), row('Spain', '1')]
+    const read = async (...fields: string[]) => {
+      const groups = fields.map((field) => ({ field }))
+      const measures = [{ field: ROWS, compute: 'count' }]
+      const { signal } = new AbortController()
+      const { columns } = await pivotProvider(await resultOf(rows)).read(
+        { groups, measures },
+        signal,
+      )
+      return columns.map(({ values }) => values)
+    }
+    expect(await read('country')).toEqual([
+      ['Spain', null, 'France'],
+      [2, 1, 1],
+    ])
+    expect(await read('size', 'country')).toEqual([
+      [1, 1, 1, 2],
+      ['Spain', null, 'France', 'Spain'],
+      [1, 1, 1, 1],
+    ])
   })
 
   it('draws the rows of the result as they are without a computation', async () => {
