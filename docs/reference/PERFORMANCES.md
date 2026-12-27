@@ -2871,3 +2871,29 @@ drawing.
 
 **Decision**: beyond 5,000 flows the chart is refused by a message. The page would freeze at
 each change of size, for a drawing where no flow can be told from another.
+
+## 37. Abscisse in Prisme: size, charts of a notebook
+
+**Size** on 2026-12-27, bundled and minified by esbuild, D3 included, then compressed by
+`gzip -9`, as in section 25. The libraries there were limited to four kinds, where Abscisse has
+its six, its settings and its tooltip.
+
+| File | Minified | gzip |
+|---|---|---|
+| Core and `dataProvider`, in one file | 178.0 KB | 66.6 KB |
+| `abscisse/vue`, of `npm run build`, without the core | 1.4 KB | 0.6 KB |
+| `abscisse/element`, likewise | 1.8 KB | 0.8 KB |
+| `abscisse/palette`, likewise, without the color of a text over another | 6.6 KB | 3.0 KB |
+| Chunk of the interface of Prisme, loaded with the first chart | 174.1 KB | 64.1 KB |
+
+**Charts of a notebook** on 2026-12-27, in Chrome: a SQL cell of 100,000 rows, and ten chart
+cells of its result, bars by month. The notebook is scrolled from one chart to the next.
+
+| | |
+|---|---|
+| Workers alive at the same time | 3 at most |
+| From the scroll to the chart drawn, two charts that were not yet in view | 212 and 247 ms |
+
+**Decision**: a chart starts its Worker when it comes on screen and stops it when it leaves
+(`utils/onScreen.ts`), its last drawing kept. Ten Workers would each hold a copy of the
+100,000 rows.

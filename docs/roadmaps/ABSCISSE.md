@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: step 15.
+> **Left**: the trials of the maintainer (steps 12 to 14).
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -179,7 +179,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 15. Finish
 
-- ⬜ Measures in `docs/reference/PERFORMANCES.md`, documents, README of Abscisse, contracts read again after the trials
+- ✅ Measures in `docs/reference/PERFORMANCES.md`, documents, README of Abscisse, contracts compared with the types of the code
 
 ## Conclusion
 
@@ -203,6 +203,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Preferences > Graphiques, palettes, the other sections at 90 rem (step 12) |
 | 2026-12-27 | Charts in the result tabs of the editor (step 13) |
 | 2026-12-27 | Charts in the SQL cells of a notebook, chart cell (step 14) |
+| 2026-12-27 | Measures, README of Abscisse, contracts compared with the code (step 15) |
 
 What changed on the way:
 
@@ -246,4 +247,6 @@ What changed on the way:
 - A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
 - A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 
-**Left**: step 15. The conclusion is completed as the steps are done.
+What was delivered: the library, `packages/abscisse/`, with its core, its wrappers for Vue and for plain HTML, its palettes, its examples and its README; `pivotProvider`, which computes the figures by the Pivoteur; the section **Graphiques** of the preferences; charts in the result tabs of the editor and in the SQL cells of a notebook, and the chart cell.
+
+**Left**: the trials of the maintainer (steps 12 to 14). The kinds to come, among them the radar and the funnel, are in section 6 of `docs/ideas/CHART-LIBRARY.md`, the publication in its section 9.
