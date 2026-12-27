@@ -60,9 +60,9 @@ const props = defineProps<{
    */
   exportGroups?: MenuGroup[]
   /**
-   * Can a chart take the place of the grid?
+   * Chart of the result, absent where none can take the place of the grid.
    */
-  charts?: boolean
+  chart?: ResultChart
 }>()
 
 const emit = defineEmits<{
@@ -89,8 +89,8 @@ const emit = defineEmits<{
  * What stands for the result.
  */
 const view = computed({
-  get: () => (props.tab.chart.shown ? 'chart' : 'table'),
-  set: (chosen) => emit('chart', { ...props.tab.chart, shown: chosen === 'chart' }),
+  get: () => (props.chart?.shown ? 'chart' : 'table'),
+  set: (chosen) => emit('chart', { ...props.chart!, shown: chosen === 'chart' }),
 })
 
 /**
@@ -146,7 +146,7 @@ const filterLabel = computed(() => {
 </script>
 
 <template>
-  <template v-if="charts && showsGrid(tab)">
+  <template v-if="chart && showsGrid(tab)">
     <ui-choice-switch
       v-model="view"
       :label="$t('result.view.label')"
@@ -156,15 +156,15 @@ const filterLabel = computed(() => {
       ]"
     />
     <ui-button
-      v-if="tab.chart.shown"
+      v-if="chart.shown"
       :icon="SlidersHorizontal"
       variant="ghost"
-      :tone="tab.chart.settings_open ? 'primary' : 'neutral'"
+      :tone="chart.settings_open ? 'primary' : 'neutral'"
       small
-      :aria-pressed="tab.chart.settings_open"
+      :aria-pressed="chart.settings_open"
       :aria-label="$t('chart.panel.title')"
       v-tooltip="$t('chart.panel.title')"
-      @click="emit('chart', { ...tab.chart, settings_open: !tab.chart.settings_open })"
+      @click="emit('chart', { ...chart, settings_open: !chart.settings_open })"
     />
   </template>
   <ui-button

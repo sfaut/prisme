@@ -176,7 +176,8 @@ The name of a setting is its path in the options of Abscisse (`line.width`), and
 |---|---|---|---|
 | `folded` | boolean | `false` | Is the cell reduced to its header? |
 | `view` | `code` / `both` / `result` | `both` | What the cell shows, once unfolded |
-| `sql_height`, `grid_height` | CSS pixels or `null` | `null`: automatic | Heights set by the lines under the SQL and the grid |
+| `sql_height`, `grid_height` | CSS pixels or `null` | `null`: automatic | Heights set by the lines under the SQL and the grid, or the chart |
+| `chart` | chart of a result | not shown | Chart of a chart cell, or in place of the grid of a SQL cell; the fields of `result_tabs.chart` below |
 | `grid` | as that of a result tab, or `null` | `null` | Display of the grid |
 
 **Reset.** The button **Réinitialiser l’affichage** of the activity bar (Ctrl-K then 0) brings the display of its editor back to the defaults (`editorDisplays.reset`): the panels, the navigator (the source of the editor open, at the top, the comments hidden), the layout of the grid of each result tab (its filter kept) and the widths of the sections of their Pivoteur. The position in the SQL text, the result tab shown, the configuration of the Pivoteur, the documents of the user and of the other editors stay. The objects of the display are reset in place, so that the components that hold them follow.
@@ -252,7 +253,7 @@ Rules:
 | `ChevronDown` / `ChevronRight` | Fold / unfold a cell | header of the cell (`NotebookCellFrame`) |
 | `ChevronsDownUp` / `ChevronsUpDown` | Fold / unfold every cell | header of the notebook (`NotebookPage`) |
 | `GripVertical` | Move a cell of a notebook | spine of the cell (`NotebookCellFrame`) |
-| `Pilcrow`, `CodeXml` | A Markdown, HTML cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
+| `Pilcrow`, `CodeXml`, `ChartColumn` | A Markdown, HTML, chart cell | list of the cells (`NotebookCellList`), folded text cell (`NotebookCellFrame`) |
 | `Code`, `Rows2`, `Table`; `Code`, `Columns2`, `Eye` | What a SQL cell shows; a text cell | header of the cell (`NotebookViewSwitch`) |
 | `Notebook` | A notebook; create one (`documentIcons.ts`) | documents' bar, library's list, menu of **Nouveau** (`TopBar`) |
 | `FolderPlus` | Create a folder in the folder shown | library's window (`LibraryDialog`) |
@@ -502,7 +503,7 @@ The operand of a filter on a measure is checked twice: by the interface, for the
 
 The spec `pivotProvider` asks the same questions to `dataProvider`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the classes of numbers, the series, the bounds, the rows without a date. The texts come in the order of the rows, which an `ORDER BY` decides, where the Pivoteur sorts them.
 
-`ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartProvider.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen, and gives a new provider each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
+`ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartProvider.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen (`utils/onScreen.ts`), and gives a new provider each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
 
 `ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved.
 
@@ -523,6 +524,8 @@ The notebook follows `docs/roadmaps/NOTEBOOK.md`, whose decisions the code cites
 **Results.** The table of a cell is in the schema `results` of the file of the notebook, under the name of the cell (`crates/connectors/src/duckdb/results.rs`, `crates/server/src/notebooks/files.rs`); its run, its columns and what it read are in the internal database (`notebooks/runs.rs`). `ResultFile::source` opens the sessions that read them, in the instance of the file: a name is looked up in `main`, where the user creates tables, then in `results`.
 
 **Links.** `notebooks/links.rs` finds in the SQL the cells that a cell reads (`crates/dialects/src/relations.rs`), refuses before a run a statement that would change the result of a cell, and a cell that reads itself, and tells the cells that write out of the notebook. `cellLinks.ts` reads the links again after each change saved, tells why a result is out of date, and gives the order of **Tout exécuter** (`runAll` in `notebookRuns.ts`).
+
+**Charts.** A SQL cell shows its result as a chart as a result tab does. A chart cell (`NotebookChartBody.vue`) draws the result of the SQL cell that its text names (`chartSource.ts`), whole, whatever the filter of its grid; its state is that of this cell, which its button runs. The rows of a folded cell stay in the page while a chart draws them. A renamed cell gives its new name to its charts, on the server and in the page. A chart computes its figures only while it is on screen (`utils/onScreen.ts`): each one holds a copy of the rows in a Worker.
 
 **Rows in the page.** `rowsText.ts` reads the rows that the server sends, in the messages of a session and in the answers that give back a saved result (`docs/reference/PERFORMANCES.md`, section 28). A folded cell frees its rows; unfolded, it reads them again from the file.
 

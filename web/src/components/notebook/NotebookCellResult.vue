@@ -114,10 +114,14 @@ const summary = computed(() => {
 
 /**
  * Height of the grid: the one set by hand, else that of its rows, up to the
- * number of the preferences, under the header and above the scrollbar.
+ * number of the preferences, under the header and above the scrollbar. A chart
+ * has that of its own.
  */
 const gridStyle = computed(() => {
   const height = display.value.grid_height
+  if (height === null && display.value.chart.shown) {
+    return undefined
+  }
   return height === null
     ? {
         maxBlockSize: `calc(${settings.notebook.resultRows + 1} * var(--grid-row-height) + var(--scrollbar-height))`,
@@ -194,6 +198,8 @@ defineExpose({
       :server="server"
       :indent-size="settings.settings?.indent_size ?? 2"
       :grid-style="gridStyle"
+      :chart="display.chart"
+      @chart="(chart) => cells.changeDisplay(cell, { chart })"
       @layout="keepLayout"
       @filtered="keepGrid"
     >

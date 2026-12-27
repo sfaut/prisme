@@ -15,6 +15,7 @@ distribute: 'Tamaño por defecto para los paneles'
 kind:
   markdown: 'Markdown'
   html: 'HTML'
+  chart: 'Gráfico'
 cell:
   word: 'celda_'
   name: 'Nombre de la celda'
@@ -55,6 +56,7 @@ source:
   choose: 'Elegir un origen'
   default: 'Por defecto'
 removal:
+  chart: 'Se eliminarán el gráfico y sus ajustes. El resultado que dibuja se conserva.'
   title: '¿Eliminar la celda «{name}»?'
   sql: 'Se eliminarán su SQL y su resultado.'
   text: 'Se eliminará su texto.'
@@ -74,6 +76,7 @@ links:
   reads: 'Lee'
   read_by: 'Leída por'
 outdated:
+  drawn: '{name} no está al día'
   read: '{name} se ha vuelto a ejecutar'
   text: 'su SQL ha cambiado'
   source: 'su origen ha cambiado'
@@ -85,3 +88,9 @@ run_all:
   title: '¿Ejecutar todo el cuaderno?'
   writes: '{names} escribe fuera del cuaderno, en una base de datos o un archivo. | {names} escriben fuera del cuaderno, en una base de datos o un archivo.'
   unread: 'No se pudieron leer los vínculos entre las celdas: el cuaderno no se ha ejecutado.'
+chart:
+  source: 'Celda por dibujar'
+  choose: 'Elegir una celda'
+  none: 'Elegir la celda SQL cuyo resultado se va a dibujar.'
+  missing: 'La celda «{name}» ya no existe: elegir otra.'
+  no_result: 'La celda «{name}» aún no tiene ningún resultado que dibujar.'

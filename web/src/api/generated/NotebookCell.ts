@@ -24,7 +24,7 @@ export type NotebookCell = {
    */
   text: string;
   /**
-   * Where it runs; `null` for a text cell.
+   * Where it runs; `null` for a cell that is not SQL.
    */
   source: CellSource | null;
   /**

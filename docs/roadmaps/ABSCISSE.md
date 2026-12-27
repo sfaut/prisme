@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 14 and 15.
+> **Left**: step 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -173,8 +173,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 14. Notebook
 
-- ⬜ The six kinds in a SQL cell
-- ⬜ Chart cell: source by its name, out of date, **Tout exécuter**, links between cells
+- ✅ The six kinds in a SQL cell
+- ✅ Chart cell: source by its name, out of date, **Tout exécuter**, links between cells
 - ⬜ Tried by the maintainer
 
 ## 15. Finish
@@ -202,6 +202,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Ranking (step 11) |
 | 2026-12-27 | Preferences > Graphiques, palettes, the other sections at 90 rem (step 12) |
 | 2026-12-27 | Charts in the result tabs of the editor (step 13) |
+| 2026-12-27 | Charts in the SQL cells of a notebook, chart cell (step 14) |
 
 What changed on the way:
 
@@ -241,5 +242,8 @@ What changed on the way:
 - Without a choice, the dates are grouped by the period that suits the time covered by the rows, from the minute to the year: a chart of ten years by day would show nothing.
 - Dates grouped all years together (months, days of the week) give one series per year, as long as no other choice is made: the year is never lost in silence.
 - A chart keeps the filter of the grid, and the engine of its figures stops when it leaves the screen.
+- A chart cell has no run: it shows the state of the cell it draws, and its button runs that cell. **Tout exécuter** runs the SQL cells, and the charts follow.
+- A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
+- A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 
-**Left**: steps 14 and 15. The conclusion is completed as the steps are done.
+**Left**: step 15. The conclusion is completed as the steps are done.

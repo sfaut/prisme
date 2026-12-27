@@ -1,13 +1,15 @@
 <!--
   Insertion line between the cells, before the first and after the last
   (`docs/roadmaps/NOTEBOOK.md`, decision 30): a round button at rest;
-  hovering or focusing it offers SQL, Markdown and HTML, and one click
-  inserts the cell there. A notebook without a cell shows the three choices
+  hovering or focusing it offers SQL, Markdown, HTML and a chart, and one click
+  inserts the cell there. A notebook without a cell shows the choices
   at once. The line also shows where a cell being moved would go. Between two
   folded cells, which touch, it takes no room: it shows on their border.
 -->
 <script setup lang="ts">
 import { Plus } from '@lucide/vue'
+import { computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 
 import type { CellKind } from '@/api/generated/CellKind'
 
@@ -33,14 +35,17 @@ const emit = defineEmits<{
   insert: [kind: CellKind]
 }>()
 
+const { t } = useI18n()
+
 /**
- * Kinds of cell offered: their names are those of the languages.
+ * Kinds of cell offered: the names are those of the languages.
  */
-const KINDS: { kind: CellKind; name: string }[] = [
+const kinds = computed<{ kind: CellKind; name: string }[]>(() => [
   { kind: 'sql', name: 'SQL' },
   { kind: 'markdown', name: 'Markdown' },
   { kind: 'html', name: 'HTML' },
-]
+  { kind: 'chart', name: t('notebook.kind.chart') },
+])
 </script>
 
 <template>
@@ -60,7 +65,7 @@ const KINDS: { kind: CellKind; name: string }[] = [
     </span>
     <div class="kinds relative flex gap-2" role="group" :aria-label="$t('notebook.insert')">
       <button
-        v-for="{ kind, name } in KINDS"
+        v-for="{ kind, name } in kinds"
         :key="kind"
         type="button"
         class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-line bg-surface px-3 text-base font-medium text-fg-strong hover:border-primary hover:text-primary"

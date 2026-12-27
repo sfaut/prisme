@@ -20,8 +20,9 @@ import PanelHeader from '@/components/panel/PanelHeader.vue'
 import { useCellDrag } from './cellDrag'
 import type { NotebookLinks } from './cellLinks'
 import { useSourceEngine } from './cellEngine'
-import { TEXT_ICONS } from './cellKind'
+import { KIND_ICONS } from './cellKind'
 import { STATE_TONES, stateLabel } from './cellState'
+import { drawnCell } from './chartSource'
 import NotebookLinkArcs from './NotebookLinkArcs.vue'
 import { type NotebookRuns, sourceOf } from './notebookRuns'
 
@@ -81,9 +82,16 @@ const { dropAt, ...drag } = useCellDrag(
  * Line under the name of a SQL cell: its state, or, for an up-to-date result,
  * its number of rows, or what its statement did.
  *
- * @param cell SQL cell.
+ * @param cell SQL cell, or chart, which has the state of the cell it draws.
  */
 function detail(cell: NotebookCell): string {
+  if (cell.kind === 'chart') {
+    const drawn = drawnCell(cell, props.cells)
+    return (
+      (drawn !== null && stateLabel(props.links.stateOf(cell), props.runs.of(drawn.id).run, t)) ||
+      t('notebook.kind.chart')
+    )
+  }
   const { run } = props.runs.of(cell.id)
   const state = stateLabel(props.links.stateOf(cell), run, t)
   if (state !== '' || run === null) {
@@ -142,7 +150,7 @@ function detail(cell: NotebookCell): string {
               :class="STATE_TONES[links.stateOf(cell)].dot"
             />
             <component
-              :is="TEXT_ICONS[cell.kind]"
+              :is="KIND_ICONS[cell.kind]"
               v-else
               class="size-4 text-fg-secondary"
               aria-hidden="true"
@@ -151,7 +159,7 @@ function detail(cell: NotebookCell): string {
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate font-mono font-medium text-fg-strong">{{ cell.name }}</span>
             <span
-              v-if="cell.kind === 'sql'"
+              v-if="cell.kind === 'sql' || cell.kind === 'chart'"
               class="truncate text-sm"
               :class="STATE_TONES[links.stateOf(cell)].text"
             >

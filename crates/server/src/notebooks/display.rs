@@ -13,6 +13,7 @@ use ts_rs::TS;
 
 use crate::editor_display::Panel;
 use crate::grid_display::GridDisplay;
+use crate::result_chart::ResultChart;
 
 /// Display of a notebook.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -56,9 +57,13 @@ pub(crate) struct CellDisplay {
     /// Height given to the SQL, in CSS pixels; `null`: that of its text,
     /// within its bounds.
     pub sql_height: Option<f64>,
-    /// Height given to the grid, in CSS pixels; `null`: the rows of the
-    /// preferences.
+    /// Height given to the grid, or to the chart, in CSS pixels; `null`: the
+    /// rows of the preferences, or that of a chart.
     pub grid_height: Option<f64>,
     /// Display of the grid; `null` as long as none is saved.
     pub grid: Option<GridDisplay>,
+    /// Chart: of a chart cell, or in place of the grid of a SQL cell when it
+    /// is shown.
+    #[serde(default)]
+    pub chart: ResultChart,
 }

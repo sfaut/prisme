@@ -26,6 +26,8 @@ import {
   saveCellDisplay,
   saveCellText,
 } from '@/api/notebooks'
+import { NO_CHART } from '@/api/querySession/state'
+import { isSameName } from '@/components/notebook/cellName'
 import { notify } from '@/components/ui/toasts'
 import { i18n } from '@/i18n'
 import { useSettingsStore } from '@/stores/settings'
@@ -41,6 +43,7 @@ const DEFAULT_DISPLAY: CellDisplay = {
   sql_height: null,
   grid_height: null,
   grid: null,
+  chart: NO_CHART,
 }
 
 /**
@@ -160,7 +163,8 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
   }
 
   /**
-   * Inserts an empty cell. A failure shows as an error toast.
+   * Inserts an empty cell; a chart draws the nearest SQL cell above it, else
+   * the first one. A failure shows as an error toast.
    *
    * @param notebookId Id of the notebook.
    * @param position Rank it takes, those after it moving down.
@@ -182,6 +186,13 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
       })
       cells.value[notebookId] = list.toSpliced(position, 0, cell)
       countSaved(notebookId)
+      if (kind === 'chart') {
+        // The reactive cell, which the page shows.
+        const chart = cells.value[notebookId][position]!
+        const isSql = (one: NotebookCell) => one.kind === 'sql'
+        const nearest = list.slice(0, position).findLast(isSql) ?? list.find(isSql)
+        setText(chart, nearest?.name ?? '')
+      }
       return cell
     } catch (failure) {
       report(failure)
@@ -236,7 +247,7 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
   }
 
   /**
-   * Renames a cell. A refused name shows as an error toast, and the cell
+   * Renames a cell, which the charts that draw it follow. A refused name shows as an error toast, and the cell
    * keeps the one it had.
    *
    * @param notebookId Id of the notebook.
@@ -245,7 +256,14 @@ export const useNotebookCellsStore = defineStore('notebookCells', () => {
    */
   async function rename(notebookId: number, cell: NotebookCell, name: string): Promise<void> {
     try {
+      const charts = (cells.value[notebookId] ?? []).filter(
+        (chart) => chart.kind === 'chart' && isSameName(chart.text, cell.name),
+      )
       cell.name = await renameCell(notebookId, cell.id, name)
+      // The server gave the charts of the cell its new name.
+      for (const chart of charts) {
+        chart.text = cell.name
+      }
       countSaved(notebookId)
     } catch (failure) {
       report(failure)

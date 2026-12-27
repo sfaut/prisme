@@ -8,7 +8,7 @@ import type { DataProvider } from 'abscisse'
 import { computed, onScopeDispose, type ShallowRef, shallowRef, toRaw, watch } from 'vue'
 
 import { failed, shownResult } from '@/api/querySession/selectors'
-import type { Cell, QueryResult, QueryTab } from '@/api/querySession/state'
+import type { Cell, QueryResult, QueryTab, UserFilter } from '@/api/querySession/state'
 import { DEFAULT_REFRESH_MS, PivotClient } from '@/components/pivot/pivotClient'
 import { rowTest } from '@/components/result/resultGrid'
 import { useSettingsStore } from '@/stores/settings'
@@ -22,6 +22,7 @@ import type { Field } from './fields'
  * @param tab Result tab.
  * @param active Is the chart on screen? The Worker stops when it is not.
  * @param fields Columns of the result, by the names the chart uses.
+ * @param filter Filter of the rows drawn, `null` to draw them all.
  * @returns The provider of the rows received so far, replaced each time the chart is to be drawn
  *     again; `null` before the first rows.
  */
@@ -29,6 +30,7 @@ export function useChartProvider(
   tab: () => QueryTab,
   active: () => boolean,
   fields: () => Field[],
+  filter: () => UserFilter | null,
 ): Readonly<ShallowRef<DataProvider | null>> {
   const settings = useSettingsStore()
   const provider = shallowRef<DataProvider | null>(null)
@@ -45,6 +47,14 @@ export function useChartProvider(
   let lastStart = -Infinity
   let asked = false
   let reading: DataProvider | null = null
+
+  /**
+   * Test that a row drawn passes, `null` to draw them all.
+   */
+  function kept(): ((row: Cell[]) => boolean) | null {
+    const asked = filter()
+    return asked === null ? null : rowTest(asked)
+  }
 
   /**
    * Stops the Worker. The last drawing stays: a chart that comes back shows it at once.
@@ -73,12 +83,12 @@ export function useChartProvider(
     asked = false
     lastStart = performance.now()
     const raw = toRaw(shown.rows)
-    const test = rowTest(tab().filter)
-    let kept: Cell[][] | null = null
+    const test = kept()
+    let rows: Cell[][] | null = null
     const base = pivotProvider({
       names: fields().map(({ name }) => name),
       types: shown.columnTypes,
-      rows: () => (test === null ? raw : (kept ??= raw.filter(test))),
+      rows: () => (test === null ? raw : (rows ??= raw.filter(test))),
       raw: () => raw,
       engine: own,
     })
@@ -131,7 +141,7 @@ export function useChartProvider(
     }
     client = PivotClient.start(shown)
     held = shown
-    client.setKept(rowTest(tab().filter))
+    client.setKept(kept())
     if (receiving.value) {
       if (shown.rowCount > 0) refresh()
     } else {
@@ -143,13 +153,10 @@ export function useChartProvider(
 
   watch(source, start, { immediate: true })
 
-  watch(
-    () => tab().filter,
-    (filter) => {
-      client?.setKept(rowTest(filter))
-      refresh()
-    },
-  )
+  watch(filter, () => {
+    client?.setKept(kept())
+    refresh()
+  })
 
   watch(
     () => result.value?.rowCount,

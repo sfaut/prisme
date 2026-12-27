@@ -9,6 +9,8 @@ import type { ServerMessage } from '@/api/generated/ServerMessage'
 import { FakeSocket, READY } from '@/api/__tests__/fakeSocket'
 import type { Cell } from '@/api/querySession/state'
 
+import { cellDisplay } from '@/stores/notebookCells'
+
 import { type NotebookRuns, useNotebookRuns } from '../notebookRuns'
 
 const api = vi.hoisted(() => ({
@@ -232,18 +234,38 @@ describe('useNotebookRuns', () => {
     const runs = runsOf([cell])
     api.listRuns.mockResolvedValue([keptRun(40, 1, { row_count: 1 })])
     api.readRunRows.mockResolvedValue([['1']])
-    cell.display = { folded: false, view: 'code', sql_height: null, grid_height: null, grid: null }
+    cell.display = { ...cellDisplay(cell), view: 'code' }
     await runs.readRuns()
     expect(api.readRunRows).not.toHaveBeenCalled()
     expect(runs.of(1).run?.row_count).toBe(1)
-    cell.display.view = 'both'
+    cell.display!.view = 'both'
     await flushPromises()
     expect(runs.shown(1)?.result?.rows).toEqual([['1']])
     expect(runs.memory.value).toBeGreaterThan(0)
-    cell.display.folded = true
+    cell.display!.folded = true
     await flushPromises()
     expect(runs.shown(1)).toBeNull()
     expect(FakeSocket.opened).toHaveLength(0)
+  })
+
+  it('reads the rows of a folded result that a chart draws', async () => {
+    const cell = reactive(sqlCell(1))
+    cell.display = { ...cellDisplay(cell), folded: true }
+    const chart = reactive<NotebookCell>({
+      ...sqlCell(2),
+      kind: 'chart',
+      text: cell.name.toUpperCase(),
+      source: null,
+    })
+    const runs = runsOf([cell, chart])
+    api.listRuns.mockResolvedValue([keptRun(40, 1, { row_count: 1 })])
+    api.readRunRows.mockResolvedValue([['1']])
+    await runs.readRuns()
+    await flushPromises()
+    expect(runs.shown(1)?.result?.rows).toEqual([['1']])
+    chart.display = { ...cellDisplay(chart), folded: true }
+    await flushPromises()
+    expect(runs.shown(1)).toBeNull()
   })
 
   it('fails the cells that wait when their source is out of reach', async () => {

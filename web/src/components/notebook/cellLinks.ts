@@ -15,14 +15,20 @@ import type { Namespace } from '@/api/generated/Namespace'
 import { listLinks } from '@/api/notebooks'
 import { useNotebookCellsStore } from '@/stores/notebookCells'
 
+import { drawnCell, ranCell } from './chartSource'
 import type { CellState } from './notebookRuns'
 
 /**
  * Why the result of a cell is out of date: a cell it read ran again, its
- * text, its connection, or its database or schema changed.
+ * text, its connection, or its database or schema changed; for a chart, the
+ * result it draws is out of date.
  */
 export type Outdated =
-  { kind: 'read'; name: string } | { kind: 'text' } | { kind: 'source' } | { kind: 'namespace' }
+  | { kind: 'read'; name: string }
+  | { kind: 'drawn'; name: string }
+  | { kind: 'text' }
+  | { kind: 'source' }
+  | { kind: 'namespace' }
 
 /**
  * State of a cell as the notebook shows it: that of its last run, or a result
@@ -76,6 +82,8 @@ export function outdatedReason(reason: Outdated, t: ComposerTranslation): string
   switch (reason.kind) {
     case 'read':
       return t('notebook.outdated.read', { name: reason.name })
+    case 'drawn':
+      return t('notebook.outdated.drawn', { name: reason.name })
     case 'text':
       return t('notebook.outdated.text')
     case 'source':
@@ -187,6 +195,12 @@ export function useCellLinks(
    * @param cell Cell.
    */
   function outdatedOf(cell: NotebookCell): Outdated | null {
+    if (cell.kind === 'chart') {
+      const drawn = drawnCell(cell, cells())
+      return drawn !== null && outdatedOf(drawn) !== null
+        ? { kind: 'drawn', name: drawn.name }
+        : null
+    }
     const { state, run } = resultOf(cell.id)
     return state === 'success' && run !== null
       ? outdated(cell, run, cells(), (id) => resultOf(id).run)
@@ -194,12 +208,17 @@ export function useCellLinks(
   }
 
   /**
-   * State of a cell as the notebook shows it.
+   * State of a cell as the notebook shows it; that of the cell drawn for a
+   * chart.
    *
    * @param cell Cell.
    */
   function stateOf(cell: NotebookCell): ShownState {
-    return outdatedOf(cell) === null ? resultOf(cell.id).state : 'outdated'
+    const ran = ranCell(cell, cells())
+    if (ran === null) {
+      return 'never'
+    }
+    return outdatedOf(cell) === null ? resultOf(ran.id).state : 'outdated'
   }
 
   return { read, reads, readers, outdatedOf, stateOf }
