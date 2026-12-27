@@ -2,6 +2,50 @@
 
 Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. From v1.0.0 on, the features and the labels are named as in the English interface; the earlier entries quote the French labels, with a translation.
 
+## v1.0.0 (2026-12-27)
+
+### 🚀 Launch
+
+We are proud to announce Prisme v1.0.0, the first complete version. Notebooks join the editors: SQL on several databases, texts and charts in one page, where a cell can query the results of the others, whatever their engines. Any result can now be drawn as a chart, among fifteen kinds. Prisme also has its logo.
+
+### ✨ New features
+
+- Notebooks: **New** › **Notebook** opens a page of SQL, Markdown, HTML and chart cells. Each SQL cell runs on its own connection, results are kept with the notebook, and cells can be named, folded, resized and moved. The user guide has a section "Notebooks".
+- Notebooks across databases: with **This notebook** as its source, a cell queries the results of the others by their names, in the SQL of DuckDB, and so joins MySQL with ClickHouse, for example. Prisme shows which cells read which, marks a result **Out of date** when what it read has changed, and **Run all** follows that order.
+- Notebook texts: Markdown takes the syntax of GitHub, with tables, alerts, task lists, footnotes and emojis. The scripts of an HTML cell never run.
+- Charts: **Chart** draws a result in place of its grid, in the editors and in the notebooks, and follows the rows as they arrive. Fifteen kinds: lines, bars, pie, donut, histogram, Sankey, ranking, radar, funnel, gauge, radial bars, units, waffle, heatmap and calendar.
+- Chart settings: data, colors, axes, fixed lines, texts and tooltip are set beside the chart and saved with it. The preferences hold the defaults, and palettes of your own.
+- Pivoter: dates are also grouped by half-year, decade, century, slices of a length of your choice, or part of a date (month, day of the week...). Numbers are grouped by classes. Periods and classes without a row can be shown.
+- Results: the status bar shows the memory a result takes in the page.
+- Logo: Prisme has its own, in the top bar and in the tab of the browser.
+
+### 🐞 Bug fixes
+
+- Updates: the window of a new version is wide enough for its notes and its buttons ([#65](https://github.com/sfaut/prisme/issues/65)).
+- DuckDB: a database in memory could not be opened in a read-only session, the default mode.
+- DuckDB: the navigator, the exports and the test of a connection failed beside an open session of the same file in another mode.
+- Connections: deleting one that an editor used left that editor without a connection, without a word. It is now refused, with the names of the documents that use it.
+- Editor: the detail of the selected completion is readable.
+- Languages: the Pivoter bears its translated name everywhere.
+
+### 🔒 Security
+
+- DuckDB: in a read-only session, `ATTACH ... (READ_WRITE)` opened a file for writing, and created it if it was missing. It is now refused.
+
+### ⚙️ Internal improvements
+
+- Loading: the page loads 1.7 MB at once instead of 2.6: one language and its fallback, and each window or panel with its first opening.
+- Preferences: the settings are grouped by purpose. The sizes count by 1,000 everywhere: the largest remote database is set in megabytes, and the longest `GROUP_CONCAT` of the Pivoter is 1,000,000 bytes.
+- Tabs: an icon tells an editor from a notebook.
+- Abscisse, the charting library written for Prisme, joins the repository, with `d3-scale` 4.0.2, `d3-shape` 3.2.0 and `d3-sankey` 0.12.3.
+- Added for the text cells: `@codemirror/lang-html` 6.4.12, `@codemirror/lang-markdown` 6.5.3, `markdown-it` 15.2.2, `markdown-it-anchor` 10.1.1, `markdown-it-emoji` 3.1.1, `@mdit/plugin-alert` 2.2.0, `@mdit/plugin-footnote` 1.3.0, `@mdit/plugin-tasklist` 1.3.1 and `dompurify` 3.5.2.
+- Updated: `reka-ui` 2.12.0 to 2.13.1, `vue-i18n` 11.5.3 to 11.7.0, `@codemirror/view` 6.44.4 to 6.44.5, `vite` 8.4.5 to 8.4.6, `vue-tsc` 3.4.4 to 3.4.5, `@vitest/eslint-plugin` 1.6.28 to 1.6.29.
+
+### 📝 Documentation
+
+- The user guide has sections on notebooks and charts, and a page on the Markdown of the notebooks.
+- The documents of `docs/` are sorted by use, with an index.
+
 ## v0.22.0 (2026-12-23)
 
 ### 🚀 Launch

@@ -18,14 +18,14 @@ dependencies = [
 
 [[package]]
 name = "prisme-pivot"
-version = "0.22.0"
+version = "1.0.0"
 dependencies = [
  "prisme-store",
 ]
 
 [[package]]
 name = "prisme-store"
-version = "0.22.0"
+version = "1.0.0"
 dependencies = [
  "hashbrown",
 ]
