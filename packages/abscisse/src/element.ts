@@ -2,7 +2,7 @@
  * The chart as an HTML element, `<abscisse-chart>`, for a plain page, htmx and the frameworks
  * without a wrapper. Importing this module defines the element.
  *
- * The input is given by properties (`spec`, `provider`, `options`, `format`, `describe`), or by
+ * The input is given by properties (`spec`, `data`, `options`, `format`, `describe`), or by
  * attributes in JSON (`spec`, `options`, and `data`, rows or columns) for a page written by a
  * server; an attribute changed takes the place of its property. The events are `abscisse-pick` and
  * `abscisse-state`, whose `detail` is that of the chart.
@@ -10,9 +10,7 @@
 
 import { createChart } from './chart/createChart'
 import type { Chart, ChartEvents, ChartInput } from './contracts/chart'
-import type { DataSource } from './contracts/data'
 import type { Size } from './contracts/options'
-import { dataSource } from './data/provider'
 
 /**
  * Name of the element.
@@ -22,12 +20,12 @@ const NAME = 'abscisse-chart'
 /**
  * Attributes in JSON.
  */
-const ATTRIBUTES = ['spec', 'options', 'data'] as const
+const ATTRIBUTES = ['spec', 'data', 'options'] as const
 
 /**
  * Properties of the input.
  */
-const PROPERTIES = ['spec', 'provider', 'options', 'format', 'describe'] as const
+const PROPERTIES = ['spec', 'data', 'options', 'format', 'describe'] as const
 
 /**
  * Where there is no page, on a server, the module is still imported: nothing is defined there.
@@ -62,12 +60,12 @@ export class AbscisseChartElement extends Base {
     this.#change({ spec })
   }
 
-  get provider(): DataSource | undefined {
-    return this.#input.provider
+  get data(): ChartInput['data'] | undefined {
+    return this.#input.data
   }
 
-  set provider(provider: DataSource | undefined) {
-    this.#change({ provider })
+  set data(data: ChartInput['data'] | undefined) {
+    this.#change({ data })
   }
 
   get options(): ChartInput['options'] {
@@ -108,9 +106,7 @@ export class AbscisseChartElement extends Base {
     _: string | null,
     text: string | null,
   ) {
-    const value = text === null ? undefined : parse(text)
-    if (name !== 'data') this.#change({ [name]: value })
-    else this.#change({ provider: value === undefined ? undefined : dataSource(value as never) })
+    this.#change({ [name]: text === null ? undefined : parse(text) })
   }
 
   connectedCallback() {

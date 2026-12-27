@@ -1,10 +1,11 @@
 /**
- * The provider that comes with the library: data already in the page, drawn as it is, or grouped
+ * The source that comes with the library: data already in the page, drawn as it is, or grouped
  * and computed when `compute` asks.
  */
 
 import type {
   ChartColumn,
+  ChartData,
   ChartTable,
   Columns,
   DataSource,
@@ -42,6 +43,29 @@ export function dataSource(data: Rows | Columns): DataSource {
       return computed ? compute(source, query) : pick(source, query)
     },
   }
+}
+
+/**
+ * Is it a source, and not columns, one of which may be named `read`?
+ *
+ * @param data What a chart is given.
+ */
+export function isSource(data: ChartData | undefined): data is DataSource {
+  return typeof (data as { read?: unknown } | undefined)?.read === 'function'
+}
+
+/**
+ * Source of what a chart is given.
+ *
+ * @param data Rows, columns or a source.
+ * @throws ChartError Without any.
+ */
+export function sourceOf(data: ChartData | undefined): DataSource {
+  if (data === undefined || data === null) {
+    const expected = 'rows, columns, or a source that reads them'
+    throw new ChartError('setting-missing', { path: 'data', expected })
+  }
+  return isSource(data) ? data : dataSource(data)
 }
 
 /**

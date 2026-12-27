@@ -6,9 +6,9 @@
 -->
 <script setup lang="ts">
 import {
+  type ChartData,
   type ChartSpec,
   type ChartState,
-  type DataSource,
   mergeOptions,
   type Picked,
   type Reference,
@@ -35,9 +35,9 @@ const props = defineProps<{
    */
   spec: ChartSpec
   /**
-   * Where the figures come from.
+   * The figures, or the source that reads them.
    */
-  provider: DataSource
+  data: ChartData
   /**
    * Settings changed: those of the preferences, then those of the chart over
    * them.
@@ -114,7 +114,7 @@ defineExpose({
   <abscisse-chart
     ref="chart"
     :spec
-    :provider
+    :data
     :options
     :format
     :describe="describeChart"

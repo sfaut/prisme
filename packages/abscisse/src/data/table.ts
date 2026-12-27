@@ -1,5 +1,5 @@
 /**
- * Check of the table a provider answers with, before anything is drawn from it: a server can
+ * Check of the table a source answers with, before anything is drawn from it: a server can
  * answer with anything.
  */
 
@@ -10,7 +10,7 @@ import { isRecord } from '../settings/rules'
 /**
  * Checks the shape of an answer: its columns, one per group and per measure, all of one length.
  *
- * @param table Answer of a provider.
+ * @param table Answer of a source.
  * @param query Question it answers.
  * @throws ChartError When it is not a table that answers the question.
  */

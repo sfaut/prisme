@@ -1,12 +1,13 @@
 /**
- * Life of a chart: its settings are checked, the question goes to the provider, the answer is
+ * Life of a chart: its settings are checked, the question goes to the source, the answer is
  * prepared, placed and drawn, then drawn again when something changes. The figures are read again
- * only when the question or the provider changes; an answer no longer awaited is given up.
+ * only when the question or the data change; an answer no longer awaited is given up.
  */
 
 import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/chart'
-import type { ChartTable, DataQuery, Value } from '../contracts/data'
+import type { ChartTable, DataQuery, DataSource, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
+import { sourceOf } from '../data/dataSource'
 import { checkQuestion, questionOf, withClasses } from '../data/question'
 import { checkTable } from '../data/table'
 import { shortOf } from '../dates/names'
@@ -58,7 +59,7 @@ const asIs: ValueFormat = (value, _field, place) => {
 }
 
 /**
- * The error of a chart: its own, or the reason a provider gives.
+ * The error of a chart: its own, or the reason a source gives.
  *
  * @param error What was thrown.
  */
@@ -71,11 +72,11 @@ function asChartError(error: unknown): ChartError {
 /**
  * Draws a chart in an element, whose other content is left in place.
  *
- * A wrong setting, a wrong data or a provider that fails show their message in place of the
+ * A wrong setting, wrong data or a source that fails show their message in place of the
  * chart, and are told by the event `state`.
  *
  * @param element Element that receives the chart, and gives it its size.
- * @param input What to draw, where the figures come from, and how to draw them.
+ * @param input What to draw, its figures, and how to draw them.
  */
 export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const emitter = createEmitter()
@@ -103,11 +104,12 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   made += 1
   const id = `abscisse-${made}`
   // The first pass comes after the current task: the application can listen before it.
-  const changed = new Set<string>(['spec', 'provider', 'options'])
+  const changed = new Set<string>(['spec', 'data', 'options'])
   let spec: ChartSpec | null = null
   let options: CompleteOptions | null = null
   // What is drawn once the settings have completed what is asked.
   let drawn: ChartSpec | null = null
+  let source: DataSource | null = null
   let query: DataQuery | null = null
   let table: ChartTable | null = null
   let model: Figures | null = null
@@ -194,7 +196,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * Takes the changes into account: settings, question, then the reading if it is needed.
    */
   function pass(): void {
-    const provider = changed.has('provider')
+    const other = changed.has('data')
     try {
       if (changed.has('spec')) spec = null
       if (changed.has('options')) options = null
@@ -204,33 +206,31 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       stage.resize(options.size)
       drawn = withClasses(spec, options)
       const next = questionOf(drawn)
-      if (typeof given.provider?.read !== 'function') {
-        const expected = 'a provider, dataProvider(rows) for example'
-        throw new ChartError('setting-missing', { path: 'provider', expected })
-      }
-      checkQuestion(next, given.provider.capabilities)
+      if (other || source === null) source = sourceOf(given.data)
+      checkQuestion(next, source.capabilities)
       const asked = JSON.stringify(next) === JSON.stringify(query)
       if (!asked) zoom = []
-      const same = !provider && asked
+      const same = !other && asked
       query = next
-      if (!same || (table === null && reading === null)) return read(next)
+      if (!same || (table === null && reading === null)) return read(next, source)
       if (table !== null) prepare(table, drawn)
     } catch (error) {
       stopReading()
       // What was wrong is read again whole once it is right.
       if (spec === null) changed.add('spec')
       if (options === null) changed.add('options')
-      if (provider) changed.add('provider')
+      if (other) changed.add('data')
       fail(error)
     }
   }
 
   /**
-   * Asks the provider for the figures.
+   * Asks for the figures.
    *
    * @param asked Question.
+   * @param from Source asked.
    */
-  function read(asked: DataQuery): void {
+  function read(asked: DataQuery, from: DataSource): void {
     stopReading()
     table = null
     const own = new AbortController()
@@ -240,9 +240,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       if (scene === null) stage.show(describe({ code: 'waiting', values: {} }), PAGE.muted)
       stage.wait(true, scene !== null)
     }, WAIT_DELAY)
-    const { provider } = given
     Promise.resolve()
-      .then(() => provider.read(asked, own.signal))
+      .then(() => from.read(asked, own.signal))
       .then(
         (answer) => {
           if (reading !== own) return

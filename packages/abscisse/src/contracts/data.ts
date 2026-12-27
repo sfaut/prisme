@@ -1,9 +1,19 @@
 /**
- * Where the figures come from: the question a chart asks, and the table a provider answers with.
+ * Where the figures come from: rows or columns in the page, or a source, which answers
+ * the question a chart asks with a table.
  */
 
 import type { DatePart, Dimension, Measure, Period } from './spec'
 
+/**
+ * What a chart is given: rows or columns, drawn as they are or computed as the `spec` asks, or a
+ * source.
+ */
+export type ChartData = Rows | Columns | DataSource
+
+/**
+ * Reads the figures of a chart where they are: a server, a database.
+ */
 export interface DataSource {
   /**
    * What it can compute.

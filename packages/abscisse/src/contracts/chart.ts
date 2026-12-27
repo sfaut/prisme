@@ -4,7 +4,7 @@
  */
 
 import type { ChartMessage } from '../messages'
-import type { DataSource, Value } from './data'
+import type { ChartData, Value } from './data'
 import type { ChartOptions, Size } from './options'
 import type { ChartSpec } from './spec'
 
@@ -18,9 +18,9 @@ export interface ChartInput {
   spec: ChartSpec
 
   /**
-   * Where the figures come from.
+   * The figures: rows, columns, or a source that reads them, a server for example.
    */
-  provider: DataSource
+  data: ChartData
 
   /**
    * How to draw it.
@@ -62,7 +62,8 @@ export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip'
  */
 export interface Chart {
   /**
-   * Draws again with what changes, and reads the figures only if needed. Without effect once the
+   * Draws again with what changes, and reads the figures only if needed: rows or columns changed
+   * in place are given again, `update({ data })`. Without effect once the
    * chart is destroyed. `update({})` draws again as it is, after a change of theme by the page: a
    * text over a color is light or dark after the background.
    */

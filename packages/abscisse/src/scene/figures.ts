@@ -16,7 +16,7 @@ import { type RankModel, rankingOf } from './ranks/standings'
 export type Figures = Model | PieModel | FlowModel | RankModel
 
 /**
- * Prepares the answer of a provider.
+ * Prepares the answer of a source.
  *
  * @param table Answer, checked.
  * @param spec What to draw.

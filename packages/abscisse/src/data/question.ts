@@ -1,6 +1,6 @@
 /**
- * First step of a chart: what it draws becomes a question to its provider, checked against what
- * the provider can do. A computation it does not announce is an error, never another figure.
+ * First step of a chart: what it draws becomes a question to its source, checked against what
+ * the source can do. A computation it does not announce is an error, never another figure.
  */
 
 import type { DataSource, DataQuery } from '../contracts/data'
@@ -42,11 +42,11 @@ export function withClasses(
 }
 
 /**
- * Checks a question against what a provider can do.
+ * Checks a question against what a source can do.
  *
  * @param query Question.
- * @param capabilities What the provider announces.
- * @throws ChartError On what the provider cannot do, or a computation left out.
+ * @param capabilities What the source announces.
+ * @throws ChartError On what the source cannot do, or a computation left out.
  */
 export function checkQuestion(query: DataQuery, capabilities: DataSource['capabilities']): void {
   const without = query.measures.find(({ compute }) => compute === undefined)
@@ -79,10 +79,10 @@ function groupingOf({ period, part, bins }: Dimension): string | null {
 }
 
 /**
- * Whether a provider can group so.
+ * Whether a source can group so.
  *
  * @param group Group.
- * @param capabilities What the provider announces.
+ * @param capabilities What the source announces.
  */
 function canGroup({ period, part }: Dimension, capabilities: DataSource['capabilities']): boolean {
   if (typeof period === 'string') return capabilities.periods.includes(period)

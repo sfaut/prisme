@@ -36,7 +36,7 @@ export interface RankModel {
 /**
  * Prepares a table whose groups are X if any, then the series.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError When a point has several values.
  */

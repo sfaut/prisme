@@ -1,15 +1,21 @@
 /**
  * The chart as a Vue component: its props are the input of the chart, its events those of the
- * chart. A change inside the JSON of `spec` or of `options` draws again.
+ * chart. A change inside `spec`, `options` or reactive `data` draws again, once for all the
+ * changes of a task: a row added, a value corrected.
+ *
+ * Watching every value of the data takes a time that grows with them, some tens of milliseconds
+ * for 10,000 rows. Data that are not reactive (`shallowRef`, `markRaw`) or a source made of them,
+ * `dataSource(rows)`, are not watched: they are drawn again when they are replaced.
  *
  * ```vue
- * <AbscisseChart :spec :provider :options class="h-80" @pick="filterOn" />
+ * <AbscisseChart :spec :data :options class="h-80" @pick="filterOn" />
  * ```
  */
 
 import {
   defineComponent,
   h,
+  isReactive,
   onBeforeUnmount,
   onMounted,
   type PropType,
@@ -22,12 +28,14 @@ import {
 import { createChart } from './chart/createChart'
 import type { Chart, ChartInput, ChartState, Picked } from './contracts/chart'
 import type { Size } from './contracts/options'
+import { isSource } from './data/dataSource'
 
 export const AbscisseChart = defineComponent({
   name: 'AbscisseChart',
   props: {
     spec: { type: Object as PropType<ChartInput['spec']>, required: true },
-    provider: { type: Object as PropType<ChartInput['provider']>, required: true },
+    // Vue checks no type: the chart refuses what it cannot read, and says what it expects.
+    data: { type: null as unknown as PropType<ChartInput['data']>, required: true },
     options: { type: Object as PropType<ChartInput['options']>, default: undefined },
     format: { type: Function as PropType<ChartInput['format']>, default: undefined },
     describe: { type: Function as PropType<ChartInput['describe']>, default: undefined },
@@ -41,10 +49,10 @@ export const AbscisseChart = defineComponent({
     const chart = shallowRef<Chart>()
 
     onMounted(() => {
-      const { spec, provider, options, format, describe } = props
+      const { spec, data, options, format, describe } = props
       chart.value = createChart(element.value as HTMLElement, {
         spec,
-        provider: toRaw(provider),
+        data: toRaw(data),
         options,
         format,
         describe,
@@ -64,10 +72,12 @@ export const AbscisseChart = defineComponent({
       (options) => chart.value?.update({ options }),
       { deep: true },
     )
-    watch(
-      () => props.provider,
-      (provider) => chart.value?.update({ provider: toRaw(provider) }),
-    )
+    const redraw = () => chart.value?.update({ data: toRaw(props.data) })
+    watch(() => props.data, redraw)
+    // Rows of values, or columns of values: two levels, and nothing under them.
+    watch(() => (isReactive(props.data) && !isSource(props.data) ? props.data : null), redraw, {
+      deep: 2,
+    })
     watch([() => props.format, () => props.describe], ([format, describe]) =>
       chart.value?.update({ format, describe }),
     )

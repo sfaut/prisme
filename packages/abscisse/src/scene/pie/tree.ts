@@ -71,7 +71,7 @@ export interface PieModel {
  * Prepares a table whose groups are the levels, from the center outwards. A missing figure and a
  * zero have no slice.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError When a slice has several values, or a negative one.
  */

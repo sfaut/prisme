@@ -2588,7 +2588,7 @@ draws a line, and draws bare circles, without tooltips.
 
 **Decision**: a library of our own over the modules of D3, for reasons told in `docs/ideas/CHARTS.md`.
 
-**Data in columns or in rows**, the form in which a provider answers the
+**Data in columns or in rows**, the form in which a source answers the
 library, on 2026-12-25: three columns (hour, country, amount), Node.js 26.7.0,
 median of 9 runs, reading by `JSON.parse`.
 
@@ -2601,7 +2601,7 @@ median of 9 runs, reading by `JSON.parse`.
 (KB of 1,024 bytes.) A chart rarely has more than a few thousand points: the
 speed does not decide.
 
-**Decision**: columns between the provider and the library, as they carry their
+**Decision**: columns between the source and the library, as they carry their
 type and allow two columns of the same name; rows or columns, as one prefers, for
 who gives the data (`docs/ideas/CHART-LIBRARY.md`, section 4).
 
@@ -2811,10 +2811,10 @@ The free slices and the periods without a row leave the other tables as fast: th
 of `bench/widths` take 368 and 375 ms ("high"), 128 and 133 ms ("low") in two runs,
 against 500 and 363 ms, 134 and 131 ms before them (commit `33e5c7bd`).
 
-**Measure of the providers of a chart**, on 2026-12-27, in Node.js, without a Worker: the
+**Measure of the sources of a chart**, on 2026-12-27, in Node.js, without a Worker: the
 first answer to a question, on 1,000,000 instants spread over 3 years.
 
-| Question | `pivotProvider`, engine in WebAssembly | `dataProvider`, in the page |
+| Question | `pivotSource`, engine in WebAssembly | `dataSource`, in the page |
 |---|---|---|
 | `SUM` by month | 905 ms, the reading of the dates and of the amounts included | 2,320 ms |
 | `SUM` by day and by country | 137 ms | 1,494 ms |
@@ -2822,7 +2822,7 @@ first answer to a question, on 1,000,000 instants spread over 3 years.
 
 **Decision**: the periods without a row are added by the engine, up to 100,000, and the
 charts of Prisme take their figures from it: they come faster, and in the Worker the page
-stays free. `dataProvider` serves the pages that use Abscisse without Prisme.
+stays free. `dataSource` serves the pages that use Abscisse without Prisme.
 
 ## 34. Pie of Abscisse, up to 125,000 slices
 
@@ -2847,7 +2847,7 @@ drawing, which is slow but rare, and tells nothing that a pie can show.
 **Measure** on 2026-12-27, in Node.js, without a Worker: the first answer to a question,
 `COUNT` on 1,000,000 decimals between 0 and 1,000, in this order.
 
-| Question | `pivotProvider`, engine in WebAssembly | `dataProvider`, in the page |
+| Question | `pivotSource`, engine in WebAssembly | `dataSource`, in the page |
 |---|---|---|
 | 20 classes | 474 ms, the reading of the numbers included | 997 ms |
 | 20 classes, by 4 series | 89 ms | 996 ms |
@@ -2880,7 +2880,7 @@ its six, its settings and its tooltip.
 
 | File | Minified | gzip |
 |---|---|---|
-| Core and `dataProvider`, in one file | 178.0 KB | 66.6 KB |
+| Core and `dataSource`, in one file | 178.0 KB | 66.6 KB |
 | `abscisse/vue`, of `npm run build`, without the core | 1.4 KB | 0.6 KB |
 | `abscisse/element`, likewise | 1.8 KB | 0.8 KB |
 | `abscisse/palette`, likewise, without the color of a text over another | 6.6 KB | 3.0 KB |
@@ -2971,3 +2971,27 @@ each is requested once, at the first opening.
 **Decision**: a new window or panel that is not on screen when the page opens follows the rule
 (`defineAsyncComponent`, with `onceTrue` when it stays in the page). The largest file is
 `codemirror` (468 KB), under the warning, whose limit stays as it is.
+
+## 40. Data of a chart watched by Vue
+
+**Question**, on 2026-12-27: `<AbscisseChart>` draws again when its data change in place, a value
+included (`docs/roadmaps/ABSCISSE-OPENING.md`, decision 8). What does Vue take to watch them?
+
+Data made by `reactive`, 4 columns, watched on two levels (`deep: 2`: the rows, then their values).
+Median of 7, Vue 3.5.48, Node 26.7. "Change": one value changed, until the chart is told.
+
+| Rows | Form | First watch | Change |
+|---|---|---|---|
+| 1,000 | rows | 7 ms | 9 ms |
+| 1,000 | columns | 0.3 ms | 0.2 ms |
+| 10,000 | rows | 75 ms | 61 ms |
+| 10,000 | columns | 0.9 ms | 0.9 ms |
+| 100,000 | rows | 879 ms | 774 ms |
+| 100,000 | columns | 14 ms | 15 ms |
+
+Each row is an object of its own, which Vue follows value by value; a column is one list.
+
+**Decision**: everything reactive is watched, as the size of most charts asks nothing better. Data
+that are not reactive (`shallowRef`) and sources (`dataSource(rows)`) are not walked through at all:
+the README gives them for more than some 10,000 rows, and says that columns cost less. Prisme gives
+its charts a source.

@@ -78,7 +78,7 @@ export interface Model {
 /**
  * Prepares a table whose groups are X, then the series if any.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError When a point has several values.
  */
@@ -134,7 +134,7 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
 /**
  * Prepares a table that may have no X: its figures then stand at one place without a name.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError When a point has several values.
  */

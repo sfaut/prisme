@@ -3,7 +3,7 @@
  * settings change (a point without a value, slices of dates cut at both ends, small slices).
  */
 
-import { type ChartSpec, type DataSource, dataSource } from 'abscisse'
+import type { ChartSpec, Rows } from 'abscisse'
 
 import { i18n } from '@/i18n'
 
@@ -28,7 +28,7 @@ const SERIES = 4
  */
 export interface ChartSample {
   spec: ChartSpec
-  provider: DataSource
+  data: Rows
 }
 
 /**
@@ -66,7 +66,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         })).filter((_, month) => rank !== 1 || month !== 5),
       )
       const x = { field: 'day', period: 'month', label: t('chart.sample.month') } as const
-      return { spec: { kind, x, y, series: country }, provider: dataSource(rows) }
+      return { spec: { kind, x, y, series: country }, data: rows }
     }
     case 'bar': {
       const rows = countries.flatMap((name, rank) =>
@@ -77,7 +77,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         })),
       )
       const x = { field: 'year', label: t('chart.sample.year') }
-      return { spec: { kind, x, y, series: country }, provider: dataSource(rows) }
+      return { spec: { kind, x, y, series: country }, data: rows }
     }
     case 'pie':
     case 'donut': {
@@ -87,7 +87,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         country: name,
         sales: colors === undefined ? Math.round(42_000 / 1.7 ** rank) : 1000,
       }))
-      return { spec: { kind: 'pie', x: country, y }, provider: dataSource(rows) }
+      return { spec: { kind: 'pie', x: country, y }, data: rows }
     }
     case 'histogram': {
       const rows = Array.from({ length: 600 }, (_, index) => ({
@@ -97,7 +97,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
       const x = { field: 'sales', label: t('chart.sample.sales') }
       return {
         spec: { kind, x, y: [{ field: 'rows', compute: 'sum', label: t('chart.sample.rows') }] },
-        provider: dataSource(rows),
+        data: rows,
       }
     }
     case 'sankey': {
@@ -113,7 +113,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
           series: { field: 'target', label: t('chart.sample.destination') },
           y,
         },
-        provider: dataSource(rows),
+        data: rows,
       }
     }
     case 'funnel': {
@@ -130,7 +130,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
           x: { field: 'step', label: t('chart.data.steps') },
           y: [{ field: 'people', label: t('chart.sample.visitors') }],
         },
-        provider: dataSource(rows),
+        data: rows,
       }
     }
     case 'radar': {
@@ -139,11 +139,11 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         axes.map((target, other) => ({ country: name, target, sales: amount(rank, other * 2) })),
       )
       const x = { field: 'target', label: t('chart.sample.destination') }
-      return { spec: { kind, x, y, series: country }, provider: dataSource(rows) }
+      return { spec: { kind, x, y, series: country }, data: rows }
     }
     case 'gauge': {
       const rows = [{ sales: 72 }]
-      return { spec: { kind, y }, provider: dataSource(rows) }
+      return { spec: { kind, y }, data: rows }
     }
     case 'radial':
     case 'unit':
@@ -152,7 +152,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         country: name,
         sales: Math.round(90 - (rank * 60) / countries.length),
       }))
-      return { spec: { kind: drawnAs(kind), x: country, y }, provider: dataSource(rows) }
+      return { spec: { kind: drawnAs(kind), x: country, y }, data: rows }
     }
     case 'heatmap': {
       const rows = countries.flatMap((name, rank) =>
@@ -163,7 +163,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         })),
       )
       const x = { field: 'day', period: 'month', label: t('chart.sample.month') } as const
-      return { spec: { kind, x, y, series: country }, provider: dataSource(rows) }
+      return { spec: { kind, x, y, series: country }, data: rows }
     }
     case 'calendar': {
       const rows = Array.from({ length: 181 }, (_, day) => ({
@@ -171,7 +171,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         sales: amount(day % 7, day / 9),
       }))
       const x = { field: 'day', period: 'day', label: t('chart.sample.day') } as const
-      return { spec: { kind: drawnAs(kind), x, y }, provider: dataSource(rows) }
+      return { spec: { kind: drawnAs(kind), x, y }, data: rows }
     }
     case 'ranking': {
       const shown =
@@ -184,7 +184,7 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         })),
       )
       const x = { field: 'year', label: t('chart.sample.year') }
-      return { spec: { kind, x, y, series: country }, provider: dataSource(rows) }
+      return { spec: { kind, x, y, series: country }, data: rows }
     }
   }
 }

@@ -51,7 +51,7 @@ export interface ChartSpec {
   direction?: 'vertical' | 'horizontal'
 
   /**
-   * Order of X: that of the provider (default), or the greatest value first. Numbers and dates
+   * Order of X: that of the data (default), or the greatest value first. Numbers and dates
    * stay in their own order, unless the greatest value is asked first. A pie of texts puts the
    * greatest slice first, unless 'data' is asked.
    */

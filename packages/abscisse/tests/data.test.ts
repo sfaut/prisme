@@ -11,7 +11,7 @@ const values = async (data: Rows | Columns, query: DataQuery) =>
 
 const sum = [{ field: 'amount', compute: 'sum' }]
 
-describe('dataProvider', () => {
+describe('dataSource', () => {
   it('adds the sales up by month and by country', async () => {
     const table = await ask(sales, {
       groups: [{ field: 'sold_at', period: 'month' }, { field: 'country' }],

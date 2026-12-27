@@ -3,7 +3,7 @@
  * written beside the chart.
  */
 
-import { type Chart, type ChartOptions, createChart, dataSource, type UnitOptions } from 'abscisse'
+import { type Chart, type ChartOptions, createChart, type UnitOptions } from 'abscisse'
 
 import { METABASE } from './palette'
 import { FORM, FORMS } from './units'
@@ -104,7 +104,7 @@ export function showPlayground(place: Element): Chart {
   const optionsNow = (): ChartOptions => ({ colors: METABASE, unit: unit as UnitOptions })
   const chart = createChart(holder, {
     spec: FORM.spec,
-    provider: dataSource(FORM.data),
+    data: FORM.data,
     options: optionsNow(),
   })
   const rows = CONTROLS.map((control) => {

@@ -39,7 +39,7 @@ export function missingIn({ spec, options }: Pick<Setting, 'spec' | 'options'>):
 }
 
 /**
- * Figure drawn at a place: the periods that the provider added hold no data, whatever figure the
+ * Figure drawn at a place: the periods that the source added hold no data, whatever figure the
  * table shows for them.
  *
  * @param series Series.

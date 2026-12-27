@@ -56,7 +56,7 @@ export interface FlowModel {
  * Prepares a table whose groups are the source, then the target. A missing figure and a zero have
  * no flow; a flow without a source or a target is left out and counted.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError On a loop, a negative figure, a flow given twice, or too many flows.
  */

@@ -18,8 +18,8 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 4. **Versions of its own**, from v0.1.0. In v0.x, a minor version may change the API, and its notes say how to follow. v1.0.0 comes once the API has held for others than Prisme.
 5. **The maintainer publishes the first version** by hand, with two factors. A version cannot be used again once published, and a package is only [freely withdrawn within 72 hours](https://docs.npmjs.com/policies/unpublish). The CI of the new repository publishes the next ones, by [trusted publishing](https://docs.npmjs.com/trusted-publishers): no secret is kept.
 6. **No tag and no GitHub release of Abscisse in this repository**: any release starts the CI of Prisme (`.github/workflows/ci.yaml`), which refuses a version other than its own.
-7. **One property, `data`**, in the three forms of the library, `createChart`, `<Abscisse>` and `<abscisse-chart>`: rows, columns, or a source that reads the figures, as that of the Pivoteur. The word "provider" leaves the library and Prisme.
-8. **`data` is live in Vue**: a row added or taken away, or a value changed, draws again, once for all the changes of a task. Before, a `push` into the array changed nothing on the screen (tried on 2026-12-27). Watching every value takes 4 ms for 1,000 rows of 4 columns, 46 ms for 10,000 and 580 ms for 100,000: beyond, a source made from the rows spares it.
+7. **One property, `data`**, in the three forms of the library, `createChart`, `<AbscisseChart>` and `<abscisse-chart>`: rows, columns, or a source that reads the figures, as that of the Pivoteur. The word "provider" leaves the library and Prisme.
+8. **`data` is live in Vue**: a row added or taken away, or a value changed, draws again, once for all the changes of a task. Before, a `push` into the array changed nothing on the screen (tried on 2026-12-27). Watching every value takes 9 ms for 1,000 rows of 4 columns, 61 ms for 10,000 and 774 ms for 100,000, fifty times less in columns (`docs/reference/PERFORMANCES.md`, section 40): data that are not reactive, or a source made from the rows, spare it.
 9. **Global consistency is the first rule of the names**, public and internal: one name per notion, one notion per name, one form per role (`docs/ideas/ABSCISSE-NAMES.md`).
 10. **Modern JavaScript only**: ES modules and ES2023, without CommonJS nor a global script. The README names the oldest browsers and version of Node.
 11. **A single file**, D3 and `<abscisse-chart>` included, an ES module too, which jsDelivr and unpkg serve by default: a page uses Abscisse without installing anything.
@@ -33,7 +33,7 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 
 - ✅ Lexicon and proposal of names, `docs/ideas/ABSCISSE-NAMES.md`, validated by the maintainer.
 - ⬜ Public names, then internal ones, in Abscisse and in Prisme together. The saved charts of Prisme keep their meaning, which a test checks.
-- ⬜ `data` in the three forms, under one suite of tests, and live in Vue; its measure in `docs/reference/PERFORMANCES.md`.
+- ✅ `data` in the three forms, under one suite of tests, and live in Vue; its measure in `docs/reference/PERFORMANCES.md`.
 - ⬜ JSON Schema and check of a chart without drawing.
 
 ### 2. Package

@@ -67,7 +67,7 @@ const fields = computed(() =>
   fieldsOf(result.value?.columns ?? [], result.value?.columnTypes ?? []),
 )
 
-const provider = useChartSource(
+const source = useChartSource(
   () => props.tab,
   () => onScreen.value,
   () => fields.value,
@@ -106,7 +106,7 @@ const extent = computed(() =>
  * Period proposed for the dates, read again with the rows of each drawing.
  */
 const period = computed(() => {
-  void provider.value
+  void source.value
   return extent.value?.period(dated.value?.family === 'datetime') ?? 'none'
 })
 
@@ -174,10 +174,10 @@ function follow(state: ChartState): void {
         {{ missing }}
       </p>
       <chart-view
-        v-else-if="provider"
+        v-else-if="source"
         :kind
         :spec
-        :provider
+        :data="source"
         :values
         :palettes
         :currency
