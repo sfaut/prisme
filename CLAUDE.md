@@ -90,6 +90,7 @@ In this context only, Claude Code commits the update of the dependencies, pushes
 
 Particularities of Prisme for it:
 
+- The changelog is wholly in English: a feature and a label bear the name the English interface gives them (`web/src/locales/en/`), without the French one ("Pivoter", "Notebook", **Run all**).
 - Before v0.2.0, the commits cite their ticket with `Réf. #N` instead of `Refs #N`.
 - A workaround of "Lengths in pixels" (`docs/guides/DEVELOPER.md`) is no longer needed when the API now accepts a CSS length or a relative unit: it then receives the theme variable directly, without `cssPixels`.
 

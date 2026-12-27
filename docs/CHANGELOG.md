@@ -1,6 +1,6 @@
 # Changelog
 
-Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. The interface is in French: its labels are quoted as they appear, with a translation.
+Changelogs of the published versions of Prisme, most recent first. Each entry is also the notes of its GitHub release. From v1.0.0 on, the features and the labels are named as in the English interface; the earlier entries quote the French labels, with a translation.
 
 ## v0.22.0 (2026-12-23)
 
