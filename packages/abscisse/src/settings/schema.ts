@@ -11,6 +11,7 @@ import {
   flag,
   isRecord,
   list,
+  named,
   number,
   orNull,
   refused,
@@ -119,6 +120,7 @@ const SCHEMA: Schema<ChartOptions> = {
   size,
   interactive: flag(true),
   colors: list([...PALETTE], (value, path) => color('#000000').read(value, path)),
+  colorsByName: named((value, path) => color('#000000').read(value, path)),
   line: {
     width: number(2, 0),
     curve: choice('straight', ['straight', 'smooth', 'step']),

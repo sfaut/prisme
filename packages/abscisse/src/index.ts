@@ -8,6 +8,7 @@ export type {
   ChartEvents,
   ChartInput,
   ChartState,
+  DrawnSeries,
   Picked,
   TextPlace,
   ValueFormat,

@@ -202,6 +202,23 @@ export function list<T>(fallback: T[], item: Rule<T>['read']): Rule<T[]> {
 }
 
 /**
+ * An object whose keys are free, each value under one rule. Default: none.
+ *
+ * @param item Reads a value.
+ */
+export function named<T>(item: Rule<T>['read']): Rule<Record<string, T>> {
+  return {
+    fallback: {},
+    read(value, path) {
+      if (!isRecord(value)) throw refused(path, value, 'an object')
+      return Object.fromEntries(
+        Object.entries(value).map(([name, one]) => [name, item(one, `${path}["${name}"]`)]),
+      )
+    },
+  }
+}
+
+/**
  * Refuses the keys that an object does not have, naming those it has.
  *
  * @param value Object given.

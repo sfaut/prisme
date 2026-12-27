@@ -3,6 +3,7 @@
  * text. The layout gives them without a browser.
  */
 
+import type { DrawnSeries } from '../contracts/chart'
 import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
 import type { Model } from './model'
@@ -61,6 +62,11 @@ export interface Scene {
    * What the drawing shows, in a sentence, for those who do not see it.
    */
   label?: string
+
+  /**
+   * What takes a color of its own, in the order of the drawing.
+   */
+  series: DrawnSeries[]
 
   /**
    * How to read the figures under the pointer, `null` when there are none.

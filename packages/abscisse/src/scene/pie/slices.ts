@@ -3,7 +3,9 @@
  * clockwise. A slice of the first level has a color of its own, its children shades of it.
  */
 
+import type { Value } from '../../contracts/data'
 import { GRAYS } from '../../settings/colors'
+import { nameOfValue, paint } from '../paint'
 import type { Setting } from '../setting'
 import { type Key, type Node, OTHERS, type PieModel, slicesOf } from './tree'
 
@@ -110,13 +112,12 @@ function childrenOf(node: Node, { options }: Setting): Node[] {
  * @param setting Settings.
  */
 export function colorsOf({ root }: PieModel, setting: Setting): (node: Node) => string {
-  const { colors } = setting.options
   const drawn = new Set(childrenOf(root, setting))
   const byIndex = (a: Node, b: Node) => a.index - b.index
   const kept = root.children.filter((node) => drawn.has(node)).toSorted(byIndex)
   const gathered = root.children.filter((node) => !drawn.has(node)).toSorted(byIndex)
   const ranks = new Map([...kept, ...gathered].map((node, rank) => [node, rank]))
-  return (node) => colors[(ranks.get(node) ?? 0) % colors.length] ?? 'currentColor'
+  return (node) => paint(setting.options, ranks.get(node) ?? 0, nameOfValue(node.key as Value))
 }
 
 /**

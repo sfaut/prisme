@@ -4,6 +4,7 @@
  */
 
 import type { Model } from './model'
+import { paint } from './paint'
 import type { Setting } from './setting'
 import { FONT_SIZE, type Shape, textAt } from './shapes'
 import { cut } from './texts'
@@ -168,8 +169,8 @@ export function colorOf(
   index: number,
   { options }: Pick<Setting, 'options'>,
 ): string {
-  const { colors } = options
-  return colors[(model.series[index]?.color ?? 0) % colors.length] ?? 'currentColor'
+  const { color = 0, name = '' } = model.series[index] ?? {}
+  return paint(options, color, name)
 }
 
 /**
