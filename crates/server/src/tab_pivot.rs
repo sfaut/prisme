@@ -5,13 +5,14 @@
 //! columns of a new result (`web/src/components/pivot/pivotConfig.ts`). The server
 //! stores it, and carries it over when a new run replaces the unpinned tabs of
 //! an editor (`carry_over`), with the display of the grid of the tab
-//! (`grid_display.rs`): it alone sees the tabs that leave and those that
+//! (`grid_display.rs`) and its chart (`result_chart.rs`): it alone sees the tabs that leave and those that
 //! replace them at the same time, whichever queries of the text are run.
 
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::grid_display::GridDisplay;
+use crate::result_chart::ResultChart;
 
 /// Aggregate of a measure of the Pivoteur.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -625,6 +626,8 @@ pub(crate) struct ReplacedTab {
     pub pivot: TabPivot,
     /// Display of the grid of the tab, `None` if none was saved.
     pub grid: Option<GridDisplay>,
+    /// Chart of the tab.
+    pub chart: ResultChart,
 }
 
 /// Does a replaced tab give its configuration to a query, by number and text?
@@ -678,6 +681,7 @@ mod tests {
             sql: sql.to_string(),
             pivot: pivot(field),
             grid: None,
+            chart: ResultChart::default(),
         }
     }
 

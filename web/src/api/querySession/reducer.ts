@@ -15,6 +15,7 @@ import {
   type Cell,
   NO_FILTER,
   NO_OUTCOME,
+  NO_CHART,
   NO_PIVOT,
   type QueryTab,
   type SessionMessage,
@@ -35,7 +36,7 @@ function newTab(
   state: SessionState,
   query: Pick<
     BatchQuery,
-    'query' | 'tab' | 'ordinal' | 'sql' | 'grid' | 'pivot' | 'refresh_refusal'
+    'query' | 'tab' | 'ordinal' | 'sql' | 'grid' | 'pivot' | 'chart' | 'refresh_refusal'
   > &
     Pick<QueryTab, 'start'>,
 ): QueryTab {
@@ -63,6 +64,7 @@ function newTab(
     refreshRefusal: query.refresh_refusal ?? null,
     ...savedGrid(query.grid),
     pivot: query.pivot ?? NO_PIVOT,
+    chart: query.chart ?? NO_CHART,
     awaitedRows: null,
   }
 }
@@ -458,7 +460,8 @@ export function removeTab(state: SessionState, id: number): QueryTab | undefined
  * @param now Instant of reception (`performance.now()`).
  * @param existing
  *     Tab already shown for this query, whose name, pinning, number, user
- *     filter, layout of the grid and configuration of the Pivoteur it keeps.
+ *     filter, layout of the grid, configuration of the Pivoteur and chart it
+ *     keeps.
  */
 export function resumedTab(
   query: ResumedQuery,
@@ -475,6 +478,7 @@ export function resumedTab(
       name: existing?.name ?? '',
       pinned: existing?.pinned ?? false,
       pivot: existing?.pivot ?? NO_PIVOT,
+      chart: existing?.chart ?? NO_CHART,
       grid: null,
       result: query.result,
       chunks: 0,

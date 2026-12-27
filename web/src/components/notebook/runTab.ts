@@ -9,7 +9,7 @@ import type { GridDisplay } from '@/api/generated/GridDisplay'
 import { RUN_PAGE_ROWS } from '@/api/notebooks'
 import { awaitingTab } from '@/api/querySession/saved'
 import { failed, showsGrid } from '@/api/querySession/selectors'
-import { NO_OUTCOME, NO_PIVOT, type QueryTab } from '@/api/querySession/state'
+import { NO_CHART, NO_OUTCOME, NO_PIVOT, type QueryTab } from '@/api/querySession/state'
 
 /**
  * Query that shows a cell, among those of its batch: the one that failed,
@@ -52,6 +52,7 @@ export function runTab(run: CellRun, grid: GridDisplay | null): QueryTab {
     name: '',
     pinned: false,
     pivot: NO_PIVOT,
+    chart: NO_CHART,
     grid,
     chunks: pageCount(run),
     refresh_refusal: null,

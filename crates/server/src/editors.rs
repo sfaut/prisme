@@ -26,6 +26,7 @@
 //! | `GET /api/results/{id}/chunks/{position}`| A chunk of the rows of a result tab, as saved.          |
 //! | `PUT /api/results/{id}/pivot`            | Saves the configuration of the Pivoteur of a tab (204). |
 //! | `PUT /api/results/{id}/grid`             | Saves the display of the grid of a tab (204).           |
+//! | `PUT /api/results/{id}/chart`            | Saves the chart of a tab (204).                         |
 //! | `DELETE /api/results/{id}`               | Deletes a result tab and its rows (204).                |
 
 use axum::extract::{DefaultBodyLimit, Path, State};
@@ -54,6 +55,7 @@ use crate::editor_display::EditorDisplay;
 use crate::error_detail::ErrorDetail;
 use crate::grid_display::GridDisplay;
 use crate::query_session::LimitReport;
+use crate::result_chart::ResultChart;
 use crate::settings::{EDITOR_MAX_MEGABYTES, MEGABYTE};
 use crate::tab_pivot::{ReplacedTab, TabPivot, carry_over};
 
@@ -107,6 +109,8 @@ pub(crate) struct ResultTab {
     pub pivot: TabPivot,
     /// Display of its grid, absent as long as none was saved.
     pub grid: Option<GridDisplay>,
+    /// Its chart.
+    pub chart: ResultChart,
     /// State of the result.
     pub result: SavedResult,
     /// Number of chunks of its saved rows, read one by one
@@ -297,7 +301,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Docume
         "SELECT id, query, sql, name, pinned, pivot, result,
              (SELECT COUNT(*) FROM result_chunks
               WHERE tab_id = result_tabs.id AND run = result_tabs.run),
-             grid, ordinal
+             grid, ordinal, chart
          FROM result_tabs
          WHERE editor_id = ?1 ORDER BY position, id",
     )?;
@@ -313,11 +317,12 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Docume
             row.get::<_, u32>(7)?,
             row.get::<_, String>(8)?,
             row.get::<_, u32>(9)?,
+            row.get::<_, String>(10)?,
         ))
     })?;
     let mut tabs = Vec::new();
     for row in rows {
-        let (id, query, sql, name, pinned, pivot, result, chunks, grid, ordinal) = row?;
+        let (id, query, sql, name, pinned, pivot, result, chunks, grid, ordinal, chart) = row?;
         let refresh_refusal = dialect.and_then(|dialect| refresh_refusal(&sql, dialect));
         tabs.push(ResultTab {
             id,
@@ -328,6 +333,7 @@ fn result_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ResultTab>, Docume
             pinned,
             pivot: serde_json::from_str(&pivot)?,
             grid: read_grid(&grid)?,
+            chart: serde_json::from_str(&chart)?,
             result: serde_json::from_str(&result)?,
             chunks,
             refresh_refusal,
@@ -662,6 +668,22 @@ pub(crate) fn update_result_pivot(
     Ok(updated == 1)
 }
 
+/// Saves the chart of the result tab `id`, if it belongs to an editor of the
+/// user. Returns `false` otherwise.
+pub(crate) fn update_result_chart(
+    db: &Connection,
+    user_id: i64,
+    id: i64,
+    chart: &ResultChart,
+) -> Result<bool, DocumentsError> {
+    let updated = db.execute(
+        "UPDATE result_tabs SET chart = ?3
+         WHERE id = ?1 AND editor_id IN (SELECT id FROM documents WHERE user_id = ?2)",
+        params![id, user_id, serde_json::to_string(chart)?],
+    )?;
+    Ok(updated == 1)
+}
+
 /// Deletes the result tab `id` and its rows, if it belongs to an editor of
 /// the user. Returns `false` otherwise.
 pub(crate) fn delete_result_tab(
@@ -698,7 +720,7 @@ pub(crate) fn reorder_result_tabs(
 /// Unpinned result tabs of an editor, which the next batch replaces.
 fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, DocumentsError> {
     let mut statement = db.prepare(
-        "SELECT query, sql, pivot, grid FROM result_tabs
+        "SELECT query, sql, pivot, grid, chart FROM result_tabs
          WHERE editor_id = ?1 AND pinned = 0 ORDER BY position, id",
     )?;
     let rows = statement.query_map(params![editor_id], |row| {
@@ -707,16 +729,18 @@ fn replaced_tabs(db: &Connection, editor_id: i64) -> Result<Vec<ReplacedTab>, Do
             row.get::<_, String>(1)?,
             row.get::<_, String>(2)?,
             row.get::<_, String>(3)?,
+            row.get::<_, String>(4)?,
         ))
     })?;
     let mut tabs = Vec::new();
     for row in rows {
-        let (query, sql, pivot, grid) = row?;
+        let (query, sql, pivot, grid, chart) = row?;
         tabs.push(ReplacedTab {
             query,
             sql,
             pivot: serde_json::from_str(&pivot)?,
             grid: read_grid(&grid)?,
+            chart: serde_json::from_str(&chart)?,
         });
     }
     Ok(tabs)
@@ -733,11 +757,14 @@ pub(crate) struct NewTab {
     pub pivot: TabPivot,
     /// Display of the grid, taken from the tab it replaces, if it saved one.
     pub grid: Option<GridDisplay>,
+    /// Chart, taken from the tab it replaces.
+    pub chart: ResultChart,
 }
 
 /// Start of a batch in editor `editor_id`: the unpinned tabs disappear, one
 /// tab per query is created after the pinned tabs, with the configuration of
-/// the Pivoteur and the display of the grid of the tab it replaces. The new
+/// the Pivoteur, the display of the grid and the chart of the tab it
+/// replaces. The new
 /// tabs are numbered from the largest number among the tabs open before the
 /// batch, pinned or not, plus 1: successive runs count up, and once every
 /// tab is closed the count starts again at 1. Returns the new tabs, in the
@@ -766,10 +793,11 @@ pub(crate) fn start_batch(
     for (((position, ordinal), (query, sql)), replaced) in
         (first..).zip(last + 1..).zip(queries).zip(carried)
     {
-        let (pivot, grid) = replaced.map_or_else(Default::default, |tab| (tab.pivot, tab.grid));
+        let (pivot, grid, chart) =
+            replaced.map_or_else(Default::default, |tab| (tab.pivot, tab.grid, tab.chart));
         db.execute(
-            "INSERT INTO result_tabs (editor_id, position, query, ordinal, sql, pivot, grid)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            "INSERT INTO result_tabs (editor_id, position, query, ordinal, sql, pivot, grid, chart)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             params![
                 editor_id,
                 position,
@@ -780,7 +808,8 @@ pub(crate) fn start_batch(
                 grid.as_ref()
                     .map(serde_json::to_string)
                     .transpose()?
-                    .unwrap_or_default()
+                    .unwrap_or_default(),
+                serde_json::to_string(&chart)?
             ],
         )?;
         tabs.push(NewTab {
@@ -788,6 +817,7 @@ pub(crate) fn start_batch(
             ordinal,
             pivot,
             grid,
+            chart,
         });
     }
     Ok(tabs)
@@ -935,6 +965,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/api/results/{id}/chunks/{position}", get(read_chunk))
         .route("/api/results/{id}/pivot", put(update_pivot))
         .route("/api/results/{id}/grid", put(update_grid))
+        .route("/api/results/{id}/chart", put(update_chart))
 }
 
 /// `POST /api/editors`: creates an empty editor.
@@ -1053,6 +1084,22 @@ async fn update_pivot(
 ) -> Result<StatusCode, ApiError> {
     let found = state
         .with_db(move |db, _| update_result_pivot(db, user.id, id, &pivot))
+        .await?;
+    no_content_or_not_found(found)
+}
+
+/// `PUT /api/results/{id}/chart`: saves the chart of a result tab.
+async fn update_chart(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<i64>,
+    Json(chart): Json<ResultChart>,
+) -> Result<StatusCode, ApiError> {
+    if !chart.is_valid() {
+        return Err(ApiError::BadRequest(ErrorDetail::InvalidCharts));
+    }
+    let found = state
+        .with_db(move |db, _| update_result_chart(db, user.id, id, &chart))
         .await?;
     no_content_or_not_found(found)
 }
@@ -1552,6 +1599,34 @@ mod tests {
                 .collect::<Vec<_>>(),
             [(second, pivot), (third, TabPivot::default())]
         );
+    }
+
+    #[test]
+    fn saves_the_chart_of_a_tab_and_carries_it_over_to_the_tab_that_replaces_it() {
+        let (db, user_id) = setup();
+        let editor = create(&db, user_id, &NewEditor::default()).unwrap();
+        let queries = [(0, "SELECT region FROM t".to_string())];
+        let first = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        assert_eq!(first.chart, ResultChart::default());
+
+        let chart = ResultChart {
+            shown: true,
+            colors: [("France".to_string(), "#217bf4".to_string())].into(),
+            ..ResultChart::default()
+        };
+        let other = store::ensure_user(&db, "other@example.com").unwrap();
+        assert!(!update_result_chart(&db, other, first.id, &chart).unwrap());
+        assert!(update_result_chart(&db, user_id, first.id, &chart).unwrap());
+        let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
+        assert_eq!(tabs[0].chart, chart);
+
+        let second = start_batch(&db, editor.id, &queries).unwrap().remove(0);
+        assert_eq!(second.chart, chart);
+        // A further result of a statement is another table.
+        let (further, _) = add_tab(&db, editor.id, 0, "CALL two()").unwrap();
+        let tabs = results_of(&db, user_id, editor.id).unwrap().unwrap();
+        let added = tabs.iter().find(|tab| tab.id == further).unwrap();
+        assert_eq!(added.chart, ResultChart::default());
     }
 
     /// Name of the editor `id`, read in the database.

@@ -225,6 +225,7 @@ Result tabs of the editors, saved as the run goes.
 | `grid` | `TEXT` |  | empty | Display of the grid, in JSON (`GridDisplay`); empty as long as none is saved. |
 | `ordinal` | `INTEGER` |  | `0` | Number shown in the label of the tab. |
 | `run` | `INTEGER` |  | `0` | Run whose chunks make the saved result; a refresh writes those of the next run. |
+| `chart` | `TEXT` |  | `'{}'` | Chart of the result, in JSON (`ResultChart`): shown or not, settings changed. |
 
 #### `result_chunks`
 

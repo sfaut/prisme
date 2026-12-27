@@ -2,7 +2,7 @@
  * Result tabs for the tests of the components that show them: a finished
  * query, with its columns and its rows, as the server saves it.
  */
-import { NO_OUTCOME, NO_PIVOT, type QueryTab } from '@/api/querySession/state'
+import { NO_OUTCOME, NO_CHART, NO_PIVOT, type QueryTab } from '@/api/querySession/state'
 import { savedTab } from '@/api/querySession/saved'
 
 /**
@@ -21,6 +21,7 @@ export function finishedTab(columns: string[], rows: string[][] = []): QueryTab 
       name: '',
       pinned: false,
       pivot: NO_PIVOT,
+      chart: NO_CHART,
       grid: null,
       result: {
         started: true,

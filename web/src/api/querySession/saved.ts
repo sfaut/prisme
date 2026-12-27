@@ -67,6 +67,7 @@ export function savedTab(saved: ResultTab, rows: Cell[][]): QueryTab {
     refreshRefusal: saved.refresh_refusal,
     ...savedGrid(saved.grid),
     pivot: saved.pivot,
+    chart: saved.chart,
     awaitedRows: null,
   }
 }

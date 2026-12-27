@@ -17,6 +17,7 @@ import type { SourceInfo } from '../generated/SourceInfo'
 import type { TransactionState } from '../generated/TransactionState'
 import type { StatementOutcome } from '../generated/StatementOutcome'
 import type { StatementVerb } from '../generated/StatementVerb'
+import type { ResultChart } from '@/api/generated/ResultChart'
 import type { TabPivot } from '../generated/TabPivot'
 import type { Message } from '@/api/messages'
 
@@ -202,6 +203,17 @@ export const NO_PIVOT: Readonly<TabPivot> = Object.freeze({
 })
 
 /**
+ * Chart of a result that nobody has changed: the grid is shown.
+ */
+export const NO_CHART: Readonly<ResultChart> = Object.freeze({
+  shown: false,
+  settings_open: true,
+  values: {},
+  colors: {},
+  references: [],
+})
+
+/**
  * Query of a batch, shown in its own tab.
  */
 export interface QueryTab {
@@ -323,6 +335,10 @@ export interface QueryTab {
    * whole on each change (`PivotPanel.vue`).
    */
   pivot: TabPivot
+  /**
+   * Chart of the tab, saved with it and replaced as a whole on each change.
+   */
+  chart: ResultChart
   /**
    * Rows of an ended query still to receive: after `resume`
    * (`resumed_rows`), or to read from the chunks of a saved tab

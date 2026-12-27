@@ -140,6 +140,18 @@ The positions in the SQL text are brought back within the text when it is shorte
 
 The widths, the order, the sort and the scroll apply only to a result with the same `columns`; the filter applies to any result, on all the columns if they changed. A new run gives each new tab the display of the tab it replaces, with the configuration of the Pivoteur (`carry_over`, see "Pivoteur"). The configuration of the Pivoteur, the widths of its sections (`fields_px`, `zones_px`) and of its table are saved in `result_tabs.pivot` (see "Pivoteur"), the preferences in `users` (`GET` / `PUT /api/settings`).
 
+**Chart of a result** (`result_tabs.chart`, `PUT /api/results/{id}/chart`, `ResultChart`, `crates/server/src/result_chart.rs`, read with the tabs of the editor):
+
+| Field | Type | Default | Role |
+|---|---|---|---|
+| `shown` | boolean | `false` | The chart takes the place of the grid |
+| `settings_open` | boolean | `true` | The settings are open beside the chart |
+| `values` | setting → value | `{}` | Settings changed in this chart, those of the data included (`x`, `y`, `compute`, `series`…); the others follow the columns of the result, then the preferences |
+| `colors` | series → color | `{}` | Color chosen for a series, by its name |
+| `references` | `{ axis, at, label, color }` | `[]` | Fixed lines, `color` empty for that of the theme |
+
+A column is saved by its name: a choice whose column has left the result gives its place to the proposal, and comes back with the column. A new run gives each new tab the chart of the tab it replaces, as its display.
+
 **Charts** (`users.charts`, part of the preferences; types `ChartPreferences`, `ChartPalette`, `crates/server/src/chart_settings.rs`):
 
 | Field | Type | Default | Role |

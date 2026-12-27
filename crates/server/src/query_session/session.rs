@@ -651,6 +651,7 @@ impl Session<'_> {
                 start: statement.start,
                 end: statement.end,
                 pivot: None,
+                chart: None,
                 grid: None,
                 refresh_refusal: refresh_refusal(&statement.sql, language.dialect),
             })

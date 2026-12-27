@@ -13,6 +13,7 @@ import type { GridDisplay } from './generated/GridDisplay'
 import type { Namespace } from './generated/Namespace'
 import type { ResultTab } from './generated/ResultTab'
 import type { ResultTabUpdate } from './generated/ResultTabUpdate'
+import type { ResultChart } from './generated/ResultChart'
 import type { TabPivot } from './generated/TabPivot'
 import { parseRows } from './rowsText'
 
@@ -138,6 +139,16 @@ export async function saveResultGrid(
  */
 export async function updateResultPivot(id: number, pivot: TabPivot): Promise<void> {
   await request('PUT', `/api/results/${id}/pivot`, pivot)
+}
+
+/**
+ * Saves the chart of a result tab.
+ *
+ * @param id Id of the tab.
+ * @param chart Whether it is shown, and what is changed in it.
+ */
+export async function updateResultChart(id: number, chart: ResultChart): Promise<void> {
+  await request('PUT', `/api/results/${id}/chart`, chart)
 }
 
 /**

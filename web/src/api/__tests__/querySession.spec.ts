@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
 
-import { NO_PIVOT, initialState, schemaChangeSettled } from '../querySession/state'
+import { NO_CHART, NO_PIVOT, initialState, schemaChangeSettled } from '../querySession/state'
 import { applyMessage, startRefresh, removeTab, startBatch } from '../querySession/reducer'
 import { awaitingTab, nextReading, savedTab } from '../querySession/saved'
 import {
@@ -631,6 +631,7 @@ describe('stop of a query', () => {
         name: '',
         pinned: false,
         pivot: NO_PIVOT,
+        chart: NO_CHART,
         grid: null,
         result: {
           started: true,
@@ -908,6 +909,11 @@ describe('durations', () => {
 })
 
 /**
+ * Chart shown in place of its grid.
+ */
+const CHART = { ...NO_CHART, shown: true }
+
+/**
  * Configuration of the Pivoteur of a tab.
  */
 const PIVOT: TabPivot = {
@@ -926,11 +932,12 @@ describe('a batch', () => {
     applyMessage(state, {
       type: 'batch',
       queries: [
-        { query: 0, tab: 5, ordinal: 1, sql: 'a', start: 0, end: 1, pivot: PIVOT },
+        { query: 0, tab: 5, ordinal: 1, sql: 'a', start: 0, end: 1, pivot: PIVOT, chart: CHART },
         { query: 1, tab: 6, ordinal: 2, sql: 'b', start: 2, end: 3 },
       ],
     })
     expect(state.tabs.map((tab) => tab.pivot)).toEqual([PIVOT, NO_PIVOT])
+    expect(state.tabs.map((tab) => tab.chart)).toEqual([CHART, NO_CHART])
   })
 })
 
@@ -945,6 +952,7 @@ describe('savedTab', () => {
         name: 'Gardé',
         pinned: true,
         pivot: PIVOT,
+        chart: NO_CHART,
         grid: null,
         result: {
           started: true,
@@ -997,6 +1005,7 @@ describe('resume', () => {
           name: 'Mon onglet',
           pinned: false,
           pivot: PIVOT,
+          chart: NO_CHART,
           grid: null,
           result: {
             started: false,
@@ -1415,6 +1424,7 @@ function saved(id: number, rows: number, chunks: number): ResultTab {
     name: '',
     pinned: false,
     pivot: NO_PIVOT,
+    chart: NO_CHART,
     grid: null,
     result: {
       started: true,
