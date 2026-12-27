@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | ✅ Finished | 2026-12-27 | 2026-12-27 | 2026-12-27 | 2026-12-27 | — |
+> | ✅ Finished | 2026-12-27 | 2026-12-27 | 2026-12-27 | 2026-12-27 | v1.0.0 (2026-12-27) |
 >
-> **Left**: nothing; the kinds are published with the next version of Prisme.
+> **Left**: nothing.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -70,7 +70,7 @@ Written on 2026-12-27; the dates come from the history of Git.
 | 2026-12-27 | Asked by the maintainer, roadmap created, work started |
 | 2026-12-27 | The three kinds drawn on the page of the examples (steps 1 to 4) |
 | 2026-12-27 | Drawings validated, kinds in Prisme, measures (steps 5 and 6): finished |
-| not yet | Released |
+| 2026-12-27 | Released in Prisme v1.0.0 |
 
 What changed on the way, after the first trial of the examples: the settings of the arrangements, and square cells in the heatmap, which filled the room at first.
 

@@ -47,7 +47,8 @@ version_bump:                       # how the version of the project is raised
 services: docker compose up --detach --wait   # development servers of compose.yaml
 checks:                             # all run before anything is pushed; only exit code 0 passes
   - cargo fmt
-  - cargo clippy --all-targets
+  - cargo clippy --all-targets -- --deny warnings   # as the CI: a warning alone would leave exit code 0
+  - cargo clippy --all-targets --no-default-features -- --deny warnings   # without DuckDB, checked by the CI too
   - cargo test -- --include-ignored
   - run: npm run format
     cwd: web
