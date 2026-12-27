@@ -16,6 +16,7 @@ export type {
 export type * from './contracts/data'
 export type * from './contracts/options'
 export type * from './contracts/spec'
+export { checkChart, type ChartProblem } from './chart/checkChart'
 export { createChart } from './chart/createChart'
 export { dataSource } from './data/dataSource'
 export { tableFromRows } from './data/rows'

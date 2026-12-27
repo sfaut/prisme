@@ -648,6 +648,12 @@ Formatting of `web/src`, `bench` and `design/capture`, and of `packages/abscisse
 
 The interface compiles the charting library (`packages/abscisse`) from its sources, under the alias `abscisse` (`web/vite.config.ts`): it has no entry in `web/package.json`, and its dependencies come from its own `node_modules`. The library also uses, for its development alone, `vue` (its component and the tests of it), `vite`, `vitest`, `jsdom`, `typescript`, `@types/node`, `eslint`, `eslint-config-prettier`, `jiti` and `prettier`, whose entries are above.
 
+### `ajv`
+
+[Site](https://ajv.js.org/)
+
+Validator of JSON Schema, for the tests alone: `packages/abscisse/tests/schema.test.ts` compares `schema.json` with the check of the settings, key by key, on the same values. The library itself checks without it.
+
 ### `d3-scale`, `@types/d3-scale`
 
 [Repository](https://github.com/d3/d3-scale)

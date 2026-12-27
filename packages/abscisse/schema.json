@@ -1,0 +1,1196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Abscisse chart",
+  "description": "A chart: what to draw (spec), its figures (data), how to draw it (options). What a kind asks for beyond its keys is told by checkChart.",
+  "type": "object",
+  "properties": {
+    "spec": {
+      "description": "What to draw.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "line",
+            "bar",
+            "pie",
+            "histogram",
+            "ranking",
+            "sankey",
+            "radar",
+            "funnel",
+            "gauge",
+            "unit",
+            "heatmap"
+          ]
+        },
+        "x": {
+          "description": "Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by units whose parts are the series.",
+          "$ref": "#/$defs/Dimension"
+        },
+        "y": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": { "type": "string", "minLength": 1 },
+              "compute": {
+                "description": "'sum', 'avg'... Without it, the column is drawn as it is.",
+                "type": "string"
+              },
+              "label": {
+                "description": "Name shown. Default: that of the column.",
+                "type": "string"
+              }
+            },
+            "required": ["field"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "series": {
+          "description": "One line, one color of bars, one row of a heatmap... per value of this column. In units, the parts of each drawing, one drawing per value of X.",
+          "$ref": "#/$defs/Dimension"
+        },
+        "seriesOrder": {
+          "description": "Names of the series, or of the first level of a pie, in the order wanted. Default: that of the data.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "levels": {
+          "description": "Pie only: the levels after `x`, from the center outwards.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Dimension" }
+        },
+        "stack": {
+          "description": "Adds the series up, in values or in % of the total.",
+          "enum": ["value", "share"]
+        },
+        "direction": {
+          "description": "Bars, upright or horizontal, and funnel, whose steps go down or to the right. Default: 'vertical'.",
+          "enum": ["vertical", "horizontal"]
+        },
+        "sort": {
+          "description": "Order of X: that of the data (default), or the greatest value first. Numbers and dates stay in their own order, unless the greatest value is asked first. A pie of texts puts the greatest slice first, unless 'data' is asked.",
+          "enum": ["value", "data"]
+        },
+        "best": {
+          "description": "Ranking only: value of the first rank. Default: 'highest'.",
+          "enum": ["highest", "lowest"]
+        }
+      },
+      "required": ["kind", "y"],
+      "additionalProperties": false
+    },
+    "data": {
+      "description": "The figures: a list of rows, or an object of columns of one length. A date is a text, written year first.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": { "type": ["number", "string", "null"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": ["number", "string", "null"] }
+          }
+        }
+      ]
+    },
+    "options": {
+      "description": "How to draw it. Every key can be left out.",
+      "type": "object",
+      "properties": {
+        "size": {
+          "description": "Follows its container (default), or keeps one size.",
+          "anyOf": [
+            { "enum": ["container"] },
+            {
+              "type": "object",
+              "properties": {
+                "width": { "type": "number", "minimum": 1 },
+                "height": { "type": "number", "minimum": 1 }
+              },
+              "required": ["width", "height"],
+              "additionalProperties": false
+            }
+          ],
+          "default": "container"
+        },
+        "interactive": {
+          "description": "`false`: no tooltip, no guide, no keyboard, no click. Default: true.",
+          "type": "boolean",
+          "default": true
+        },
+        "colors": {
+          "description": "Colors of the series, in the order they are given: hexadecimal, or a variable of the page.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$"
+          },
+          "default": [
+            "#217bf4",
+            "#059a46",
+            "#ca40a1",
+            "#888505",
+            "#955be3",
+            "#be6600",
+            "#009298",
+            "#de3a46",
+            "#85b6ff",
+            "#86c693",
+            "#e895ca",
+            "#b8b87f",
+            "#c0a3f5",
+            "#dfa77d",
+            "#85c0c3",
+            "#f79491",
+            "#004ba5",
+            "#016129",
+            "#8c016b",
+            "#555302",
+            "#6326a5",
+            "#783f01",
+            "#015b5f",
+            "#98001f"
+          ]
+        },
+        "colorsByName": {
+          "description": "Color of some series by their name, in place of the one of their rank; for a pie, that of the values of X, and for a Sankey, that of the nodes. A name the data do not have changes nothing.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$"
+          },
+          "default": {}
+        },
+        "line": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Thickness, in pixels. Default: 2.",
+              "type": "number",
+              "minimum": 0,
+              "default": 2
+            },
+            "curve": {
+              "description": "Default: 'straight'.",
+              "enum": ["straight", "smooth", "step"],
+              "default": "straight"
+            },
+            "points": {
+              "description": "Default: 'none'.",
+              "enum": ["none", "all"],
+              "default": "none"
+            },
+            "area": {
+              "description": "Area under each line. Default: 'auto', when the lines are stacked.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "boolean" }],
+              "default": "auto"
+            },
+            "areaOpacity": {
+              "description": "Of the areas, from 0 to 1. Default: 0.25.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.25
+            },
+            "missing": {
+              "description": "Drawing of the points without a value: the line is cut, goes through 0, goes on, or goes on in dashes. Default: 'cut'. In a stack, the line is only cut where no series has a value: a series without one adds nothing to the others.",
+              "enum": ["cut", "zero", "join", "dashed"],
+              "default": "cut"
+            }
+          },
+          "additionalProperties": false
+        },
+        "bar": {
+          "type": "object",
+          "properties": {
+            "maxWidth": {
+              "description": "Widest bar, in pixels. Default: 40.",
+              "type": "number",
+              "minimum": 1,
+              "default": 40
+            },
+            "cornerRadius": {
+              "description": "Corners, in pixels. Default: 1.",
+              "type": "number",
+              "minimum": 0,
+              "default": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "histogram": {
+          "type": "object",
+          "properties": {
+            "count": {
+              "description": "Number of bins, at most. Default: 20.",
+              "type": "integer",
+              "minimum": 1,
+              "default": 20
+            },
+            "empty": {
+              "description": "Bins without a row: at 0, or left out. Default: 'zero'.",
+              "enum": ["zero", "omit"],
+              "default": "zero"
+            }
+          },
+          "additionalProperties": false
+        },
+        "pie": {
+          "type": "object",
+          "properties": {
+            "hole": {
+              "description": "Share of the radius left empty; above 0, a donut. Default: 0.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.95,
+              "default": 0
+            },
+            "center": {
+              "description": "In the hole: the total, the name of the figure, or both. Default: 'total'. In a slice zoomed on, its name shows in place of that of the figure, and a click there goes back.",
+              "enum": ["none", "total", "title", "both"],
+              "default": "total"
+            },
+            "labels": {
+              "description": "Default: 'outside', joined to the slice by a line. With several levels, the outer ring alone has labels outside, the others their names inside. A label without room is in the tooltip.",
+              "enum": ["none", "outside", "inside"],
+              "default": "outside"
+            },
+            "labelContent": {
+              "description": "What a label says. Default: name and share.",
+              "type": "array",
+              "items": { "enum": ["value", "share", "name"] },
+              "default": ["name", "share"]
+            },
+            "others": {
+              "description": "Gathered as one slice: those under a share of their parent, and those beyond a number, 'all' for no such limit. Default: 0.02 and 8. One alone under them keeps its name; past the number of colors, the smallest are gathered whatever the limits.",
+              "type": "object",
+              "properties": {
+                "minShare": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.02 },
+                "maxSlices": {
+                  "anyOf": [{ "enum": ["all"] }, { "type": "integer", "minimum": 1 }],
+                  "default": 8
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxLevels": {
+              "description": "Rings shown, at most. Default: 'all'.",
+              "anyOf": [{ "enum": ["all"] }, { "type": "integer", "minimum": 1 }],
+              "default": "all"
+            }
+          },
+          "additionalProperties": false
+        },
+        "ranking": {
+          "type": "object",
+          "properties": {
+            "maxRanks": {
+              "description": "Ranks shown, at most. Default: 'all'.",
+              "anyOf": [{ "enum": ["all"] }, { "type": "integer", "minimum": 1 }],
+              "default": "all"
+            },
+            "bend": {
+              "description": "Share of the gap taken by the turn; 0 draws a straight line. Default: 0.5.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.5
+            },
+            "names": {
+              "description": "Names at both ends (default), or at the right end alone.",
+              "enum": ["both", "end"],
+              "default": "both"
+            },
+            "difference": {
+              "description": "Podium: writes the difference with the first. Default: false.",
+              "type": "boolean",
+              "default": false
+            },
+            "width": {
+              "description": "Thickness of the lines, in pixels. Default: 3.",
+              "type": "number",
+              "minimum": 0,
+              "default": 3
+            },
+            "faded": {
+              "description": "Makes the other series lighter while one is read. Default: true.",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "sankey": {
+          "type": "object",
+          "properties": {
+            "gap": {
+              "description": "Between the flows of a node, in pixels. Default: 0.",
+              "type": "number",
+              "minimum": 0,
+              "default": 0
+            },
+            "bend": {
+              "description": "Share of the gap between two nodes taken by the turn. Default: 0.7.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.7
+            },
+            "border": {
+              "description": "Edge in the color of the background, seen where flows cross. Default: 1.",
+              "type": "number",
+              "minimum": 0,
+              "default": 1
+            },
+            "opacity": {
+              "description": "Of the flows, from 0 to 1. Default: 0.45.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.45
+            },
+            "nodeGap": {
+              "description": "Between two nodes, in pixels. Default: 18.",
+              "type": "number",
+              "minimum": 0,
+              "default": 18
+            },
+            "nodeWidth": {
+              "description": "In pixels. Default: 12.",
+              "type": "number",
+              "minimum": 1,
+              "default": 12
+            }
+          },
+          "additionalProperties": false
+        },
+        "radar": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Thickness of the outlines, in pixels. Default: 2.",
+              "type": "number",
+              "minimum": 0,
+              "default": 2
+            },
+            "points": {
+              "description": "Default: 'none'.",
+              "enum": ["none", "all"],
+              "default": "none"
+            },
+            "area": {
+              "description": "Fills the outlines. Default: true.",
+              "type": "boolean",
+              "default": true
+            },
+            "areaOpacity": {
+              "description": "Of the areas, from 0 to 1. Default: 0.25.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.25
+            },
+            "missing": {
+              "description": "Drawing of the spokes without a value, as for a line. Default: 'cut'.",
+              "enum": ["cut", "zero", "join", "dashed"],
+              "default": "cut"
+            }
+          },
+          "additionalProperties": false
+        },
+        "funnel": {
+          "type": "object",
+          "properties": {
+            "cornerRadius": {
+              "description": "Corners of the bars, in pixels. Default: 1.",
+              "type": "number",
+              "minimum": 0,
+              "default": 1
+            },
+            "joined": {
+              "description": "Joins each step to the next one by a lighter shape. Default: true.",
+              "type": "boolean",
+              "default": true
+            },
+            "shares": {
+              "description": "Shares written: of the first step, on the right; of the step before, between both. Default: 'both'.",
+              "enum": ["none", "both", "first", "previous"],
+              "default": "both"
+            }
+          },
+          "additionalProperties": false
+        },
+        "gauge": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "description": "Bounds of the dial. Default: 0, and the round number that follows the greatest figure, zone and target. A figure beyond them is drawn at the bound, and told.",
+              "type": "number",
+              "default": 0
+            },
+            "max": { "anyOf": [{ "enum": ["auto"] }, { "type": "number" }], "default": "auto" },
+            "sweep": {
+              "description": "Part of the circle that the dial takes, in degrees, from 90 to 360. Default: 270.",
+              "type": "number",
+              "minimum": 90,
+              "maximum": 360,
+              "default": 270
+            },
+            "shape": {
+              "description": "How the figure is shown: by the length of the arc (default), or by a needle, for one figure alone.",
+              "enum": ["arc", "needle"],
+              "default": "arc"
+            },
+            "thickness": {
+              "description": "Thickness of the ring, or of all the rings, as a share of the radius. Default: 'auto', 0.26 with one ring and 0.7 with several.",
+              "anyOf": [
+                { "enum": ["auto"] },
+                { "type": "number", "minimum": 0.01, "maximum": 0.95 }
+              ],
+              "default": "auto"
+            },
+            "rounded": {
+              "description": "Rounded ends. Default: false.",
+              "type": "boolean",
+              "default": false
+            },
+            "ticks": {
+              "description": "Values written along the dial, with their ticks. Default: false.",
+              "type": "boolean",
+              "default": false
+            },
+            "zones": {
+              "description": "Zones of the dial: the arc takes the color of the one that holds its figure.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": { "type": "number" },
+                  "to": { "type": "number" },
+                  "color": {
+                    "type": "string",
+                    "pattern": "^(#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$"
+                  },
+                  "label": { "type": "string", "default": "" }
+                },
+                "required": ["from", "to", "color"],
+                "additionalProperties": false
+              },
+              "default": []
+            },
+            "targets": {
+              "description": "Values to reach, marked across the rings.",
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "at": { "type": "number" },
+                  "label": { "type": "string", "default": "" },
+                  "color": {
+                    "description": "Default: 'auto', that of the texts.",
+                    "type": "string",
+                    "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+                    "default": "auto"
+                  }
+                },
+                "required": ["at"],
+                "additionalProperties": false
+              },
+              "default": []
+            },
+            "value": {
+              "description": "Figure written in the middle. Default: true.",
+              "type": "boolean",
+              "default": true
+            }
+          },
+          "additionalProperties": false
+        },
+        "unit": {
+          "type": "object",
+          "properties": {
+            "shape": {
+              "description": "Of the marks. Default: 'circle'.",
+              "anyOf": [
+                {
+                  "enum": [
+                    "circle",
+                    "square",
+                    "triangle",
+                    "diamond",
+                    "hexagon",
+                    "star",
+                    "heart",
+                    "drop",
+                    "house",
+                    "person",
+                    "tree",
+                    "bolt"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": "string" },
+                    "viewBox": {
+                      "description": "Left, top, width and height, as the `viewBox` of an SVG.",
+                      "type": "array",
+                      "items": { "type": "number" },
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "default": [0, 0, 100, 100]
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "image": { "type": "string", "minLength": 1 },
+                    "tinted": {
+                      "description": "Fills the image with the color of its part, its transparent areas left aside. Without it, the image keeps its colors, which no longer tell the parts. Default: true.",
+                      "type": "boolean",
+                      "default": true
+                    }
+                  },
+                  "required": ["image"],
+                  "additionalProperties": false
+                }
+              ],
+              "default": "circle"
+            },
+            "layout": {
+              "description": "How the marks stand together: in rows, as seats around a circle or a half circle, in one group or in one column per part, or inside a shape. Default: 'grid'.",
+              "anyOf": [
+                {
+                  "enum": [
+                    "funnel",
+                    "circle",
+                    "triangle",
+                    "diamond",
+                    "hexagon",
+                    "star",
+                    "heart",
+                    "drop",
+                    "house",
+                    "person",
+                    "tree",
+                    "bolt",
+                    "grid",
+                    "half-circle",
+                    "groups",
+                    "columns"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "path": { "type": "string" },
+                    "viewBox": {
+                      "description": "Left, top, width and height, as the `viewBox` of an SVG.",
+                      "type": "array",
+                      "items": { "type": "number" },
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "default": [0, 0, 100, 100]
+                    }
+                  },
+                  "required": ["path"],
+                  "additionalProperties": false
+                }
+              ],
+              "default": "grid"
+            },
+            "by": {
+              "description": "What the marks count: the values (default), or the shares of a whole.",
+              "enum": ["value", "share"],
+              "default": "value"
+            },
+            "perMark": {
+              "description": "Value of one mark. Default: 'auto', the round number that keeps `maxMarks` marks at most; it is then written under the drawing.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "number", "exclusiveMinimum": 0 }],
+              "default": "auto"
+            },
+            "maxMarks": {
+              "description": "Most marks when they count values. Default: 400.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 400
+            },
+            "marks": {
+              "description": "Marks of a drawing of shares. Default: 100.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 100
+            },
+            "whole": {
+              "description": "The whole that the parts are taken from, the rest being drawn in gray. Default: 'auto', their sum.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "number", "exclusiveMinimum": 0 }],
+              "default": "auto"
+            },
+            "marksPerRow": {
+              "description": "Marks of a row, in a grid and in each column of 'columns'. Default: 'auto', as many as make the greatest marks; 10 in a grid of shares.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "integer", "minimum": 1 }],
+              "default": "auto"
+            },
+            "fill": {
+              "description": "Way the parts follow one another in a grid, in a shape and around a circle, where 'right' gives each one a sector, 'down' the outer rows first, 'up' the inner ones first. Default: 'auto', 'right' around a circle, 'down' elsewhere.",
+              "enum": ["auto", "down", "up", "right"],
+              "default": "auto"
+            },
+            "sweep": {
+              "description": "Seats of 'circle' and 'half-circle': the part of the circle that they take, in degrees, up to 360. Default: 'auto', 360 and 180.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "number", "minimum": 1, "maximum": 360 }],
+              "default": "auto"
+            },
+            "hole": {
+              "description": "Seats: radius of the hole in the middle, as a share of that of the whole. Default: 'auto', 0.18 around a circle and 0.36 in a half circle.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "number", "minimum": 0, "maximum": 0.9 }],
+              "default": "auto"
+            },
+            "rows": {
+              "description": "Seats: number of rows, which then decides of the hole. Default: 'auto', as the marks need.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "integer", "minimum": 1 }],
+              "default": "auto"
+            },
+            "rotation": {
+              "description": "Turns the seats or the shape of the drawing, clockwise, in degrees. Default: 0.",
+              "type": "number",
+              "minimum": -360,
+              "maximum": 360,
+              "default": 0
+            },
+            "neckWidth": {
+              "description": "Layout 'funnel': width and height of its neck, as shares of its own. Default: 0.28 and 0.4.",
+              "type": "number",
+              "minimum": 0.02,
+              "maximum": 1,
+              "default": 0.28
+            },
+            "neckHeight": { "type": "number", "minimum": 0, "maximum": 0.95, "default": 0.4 },
+            "partsPerRow": {
+              "description": "'groups' and 'columns': parts side by side. Default: 'auto', as many as make the greatest groups, and all the columns.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "integer", "minimum": 1 }],
+              "default": "auto"
+            },
+            "names": {
+              "description": "'groups' and 'columns': writes the name and the figure of each part under it. Default: true.",
+              "type": "boolean",
+              "default": true
+            },
+            "gap": {
+              "description": "Room between two marks, as a share of their distance. Default: 0.15.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 0.9,
+              "default": 0.15
+            }
+          },
+          "additionalProperties": false
+        },
+        "heatmap": {
+          "type": "object",
+          "properties": {
+            "layout": {
+              "description": "One row per series (default), or days as in a calendar: one column per week, one row per day of the week, one block per year.",
+              "enum": ["grid", "calendar"],
+              "default": "grid"
+            },
+            "shape": {
+              "description": "Default: 'square'.",
+              "enum": ["circle", "square", "diamond", "hexagon"],
+              "default": "square"
+            },
+            "diverging": {
+              "description": "Two colors, on both sides of `midpoint`, or one from light to full. Default: 'auto', two when the figures stand on both sides of it.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "boolean" }],
+              "default": "auto"
+            },
+            "midpoint": {
+              "description": "Figure where the two colors part. Default: 0.",
+              "type": "number",
+              "default": 0
+            },
+            "color": {
+              "description": "Color above the midpoint, or the only one. Default: 'auto', the first of the palette.",
+              "type": "string",
+              "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+              "default": "auto"
+            },
+            "colorBelow": {
+              "description": "Color below the midpoint. Default: 'auto', the one of the palette farthest from the other.",
+              "type": "string",
+              "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+              "default": "auto"
+            },
+            "shades": {
+              "description": "Number of shades on each side of the midpoint. Default: 'auto', as many as the figures ask for.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "integer", "minimum": 1, "maximum": 12 }],
+              "default": "auto"
+            },
+            "min": {
+              "description": "Bounds of the colors. Default: 'auto', those of the figures. A figure beyond them takes the color of the bound, and is told.",
+              "anyOf": [{ "enum": ["auto"] }, { "type": "number" }],
+              "default": "auto"
+            },
+            "max": { "anyOf": [{ "enum": ["auto"] }, { "type": "number" }], "default": "auto" },
+            "stretched": {
+              "description": "Stretches the cells over the room, instead of keeping them as wide as high. Default: false.",
+              "type": "boolean",
+              "default": false
+            },
+            "gap": {
+              "description": "Between two cells, in pixels. Default: 2.",
+              "type": "number",
+              "minimum": 0,
+              "default": 2
+            },
+            "cornerRadius": {
+              "description": "Corners of the squares, in pixels. Default: 2.",
+              "type": "number",
+              "minimum": 0,
+              "default": 2
+            }
+          },
+          "additionalProperties": false
+        },
+        "edges": {
+          "description": "First and last periods: drawn over the time the data cover (default), or as the others, with a warning in the chart.",
+          "enum": ["extent", "full"],
+          "default": "extent"
+        },
+        "crowdedAbove": {
+          "description": "Number of categories beyond which a chart says that it is hard to read; 'none', never. Dates do not count: they are read as a whole. Default: 50.",
+          "anyOf": [{ "enum": ["none"] }, { "type": "integer", "minimum": 1 }],
+          "default": 50
+        },
+        "title": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Nothing is written, and no room taken, without a text. Too long for a line, it goes on the next ones.",
+              "type": "string",
+              "default": ""
+            },
+            "align": {
+              "description": "Default: 'left'.",
+              "enum": ["right", "left", "center"],
+              "default": "left"
+            },
+            "fontSize": {
+              "description": "Height of the letters, in pixels. Default: 16 for the title, 13 for the subtitle.",
+              "type": "number",
+              "minimum": 1,
+              "default": 16
+            },
+            "bold": {
+              "description": "Default: true for the title, false for the subtitle.",
+              "type": "boolean",
+              "default": true
+            },
+            "color": {
+              "description": "Hexadecimal, or a variable of the page. Default: 'auto', that of the text for the title, that of the axes for the subtitle.",
+              "type": "string",
+              "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+              "default": "auto"
+            }
+          },
+          "additionalProperties": false
+        },
+        "subtitle": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "description": "Nothing is written, and no room taken, without a text. Too long for a line, it goes on the next ones.",
+              "type": "string",
+              "default": ""
+            },
+            "align": {
+              "description": "Default: 'left'.",
+              "enum": ["right", "left", "center"],
+              "default": "left"
+            },
+            "fontSize": {
+              "description": "Height of the letters, in pixels. Default: 16 for the title, 13 for the subtitle.",
+              "type": "number",
+              "minimum": 1,
+              "default": 13
+            },
+            "bold": {
+              "description": "Default: true for the title, false for the subtitle.",
+              "type": "boolean",
+              "default": false
+            },
+            "color": {
+              "description": "Hexadecimal, or a variable of the page. Default: 'auto', that of the text for the title, that of the axes for the subtitle.",
+              "type": "string",
+              "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+              "default": "auto"
+            }
+          },
+          "additionalProperties": false
+        },
+        "axes": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "default": "" },
+                "min": {
+                  "description": "Axis of numbers: lowest and highest values shown. Default: 'auto', read in the figures. What lies beyond is cut, and told in the chart.",
+                  "anyOf": [{ "enum": ["auto"] }, { "type": "number" }],
+                  "default": "auto"
+                },
+                "max": { "anyOf": [{ "enum": ["auto"] }, { "type": "number" }], "default": "auto" },
+                "fromZero": {
+                  "description": "Axis of the figures: starts at 0, whatever the figures. Default: false. Bars, areas and stacks do, unless `min` or `max` says otherwise.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "scale": {
+                  "description": "Axis of numbers. Default: 'linear'. A logarithmic axis has no place for 0 nor below: these values are left out, and told in the chart. Bars start at its lowest value, the power of ten under the smallest figure unless `min` says otherwise: their ends tell the figures, their lengths no longer compare them. A stack has no logarithmic axis.",
+                  "enum": ["linear", "log"],
+                  "default": "linear"
+                },
+                "grid": { "type": "boolean", "default": false },
+                "labels": {
+                  "type": "object",
+                  "properties": {
+                    "overflow": {
+                      "description": "What to do when the labels do not fit: one in two and so on, turned, on several lines, or cut. Default: 'auto', one in two for dates and numbers, cut for texts as long as something of them is left to read. Dates and numbers are only thinned or turned: cut, they would be others.",
+                      "enum": ["auto", "thin", "rotate", "wrap", "truncate"],
+                      "default": "auto"
+                    },
+                    "maxLength": {
+                      "description": "Longest label once turned, in pixels. Default: 90.",
+                      "type": "number",
+                      "minimum": 0,
+                      "default": 90
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "y": {
+              "type": "object",
+              "properties": {
+                "title": { "type": "string", "default": "" },
+                "min": {
+                  "description": "Axis of numbers: lowest and highest values shown. Default: 'auto', read in the figures. What lies beyond is cut, and told in the chart.",
+                  "anyOf": [{ "enum": ["auto"] }, { "type": "number" }],
+                  "default": "auto"
+                },
+                "max": { "anyOf": [{ "enum": ["auto"] }, { "type": "number" }], "default": "auto" },
+                "fromZero": {
+                  "description": "Axis of the figures: starts at 0, whatever the figures. Default: false. Bars, areas and stacks do, unless `min` or `max` says otherwise.",
+                  "type": "boolean",
+                  "default": false
+                },
+                "scale": {
+                  "description": "Axis of numbers. Default: 'linear'. A logarithmic axis has no place for 0 nor below: these values are left out, and told in the chart. Bars start at its lowest value, the power of ten under the smallest figure unless `min` says otherwise: their ends tell the figures, their lengths no longer compare them. A stack has no logarithmic axis.",
+                  "enum": ["linear", "log"],
+                  "default": "linear"
+                },
+                "grid": { "type": "boolean", "default": true },
+                "labels": {
+                  "type": "object",
+                  "properties": {
+                    "overflow": {
+                      "description": "What to do when the labels do not fit: one in two and so on, turned, on several lines, or cut. Default: 'auto', one in two for dates and numbers, cut for texts as long as something of them is left to read. Dates and numbers are only thinned or turned: cut, they would be others.",
+                      "enum": ["auto", "thin", "rotate", "wrap", "truncate"],
+                      "default": "auto"
+                    },
+                    "maxLength": {
+                      "description": "Longest label once turned, in pixels. Default: 90.",
+                      "type": "number",
+                      "minimum": 0,
+                      "default": 90
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "guides": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "description": "On X, default: 'auto', a line for lines, a band for bars. On Y, default: 'none'; a band is drawn as a line.",
+                  "enum": ["none", "auto", "dashed", "solid", "band"],
+                  "default": "auto"
+                },
+                "label": {
+                  "description": "Value shown on the axis. Default: false.",
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "additionalProperties": false
+            },
+            "y": {
+              "type": "object",
+              "properties": {
+                "line": {
+                  "description": "On X, default: 'auto', a line for lines, a band for bars. On Y, default: 'none'; a band is drawn as a line.",
+                  "enum": ["none", "auto", "dashed", "solid", "band"],
+                  "default": "none"
+                },
+                "label": {
+                  "description": "Value shown on the axis. Default: false.",
+                  "type": "boolean",
+                  "default": false
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "references": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "axis": { "enum": ["x", "y"] },
+              "at": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
+              "label": { "type": "string", "default": "" },
+              "color": {
+                "description": "Default: 'auto', that of the text.",
+                "type": "string",
+                "pattern": "^(auto|#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})|var\\(--[a-zA-Z0-9_-]+\\)|currentcolor|currentColor)$",
+                "default": "auto"
+              }
+            },
+            "required": ["axis", "at"],
+            "additionalProperties": false
+          },
+          "default": []
+        },
+        "valueLabels": {
+          "type": "object",
+          "properties": {
+            "show": {
+              "description": "Default: 'none'.",
+              "enum": ["none", "all", "last", "extremes"],
+              "default": "none"
+            },
+            "overlap": {
+              "description": "A label that would cover another is hidden (default), or kept.",
+              "enum": ["hide", "keep"],
+              "default": "hide"
+            }
+          },
+          "additionalProperties": false
+        },
+        "legend": {
+          "type": "object",
+          "properties": {
+            "place": {
+              "description": "Default: 'top'.",
+              "enum": ["none", "right", "top", "bottom"],
+              "default": "top"
+            },
+            "singleSeries": {
+              "description": "Shown for a single series too. Default: false.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "tooltip": {
+          "type": "object",
+          "properties": {
+            "trigger": {
+              "description": "What opens it: the pointer anywhere over the figures, which reads the nearest value of X (default), a mark alone, or nothing.",
+              "enum": ["none", "x", "mark"],
+              "default": "x"
+            },
+            "place": {
+              "description": "Where it stands: near the pointer, which it follows (default), beside the mark read, or over it.",
+              "enum": ["pointer", "beside", "over"],
+              "default": "pointer"
+            },
+            "values": {
+              "description": "Every series at that X (default), or the one pointed.",
+              "enum": ["all", "pointed"],
+              "default": "all"
+            },
+            "sort": {
+              "description": "Order of the series (default), or the greatest value first.",
+              "enum": ["value", "series"],
+              "default": "series"
+            },
+            "background": {
+              "description": "Dark (default), or that of the page.",
+              "enum": ["dark", "page"],
+              "default": "dark"
+            },
+            "opacity": {
+              "description": "Default: 0.85.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 0.85
+            },
+            "swatch": {
+              "description": "Color of the series. Default: true.",
+              "type": "boolean",
+              "default": true
+            },
+            "total": { "description": "Default: false.", "type": "boolean", "default": false },
+            "shares": {
+              "description": "Share of the total, in %. Default: false. A pie always tells it.",
+              "type": "boolean",
+              "default": false
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "required": ["spec"],
+  "additionalProperties": false,
+  "$defs": {
+    "Dimension": {
+      "type": "object",
+      "properties": {
+        "field": { "type": "string", "minLength": 1 },
+        "period": {
+          "description": "Dates only: one period, or an interval.",
+          "anyOf": [
+            {
+              "enum": [
+                "century",
+                "decade",
+                "year",
+                "half-year",
+                "quarter",
+                "month",
+                "week",
+                "day",
+                "hour",
+                "minute",
+                "second",
+                "millisecond",
+                "microsecond"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "every": { "type": "integer", "minimum": 1 },
+                "unit": {
+                  "enum": [
+                    "century",
+                    "decade",
+                    "year",
+                    "half-year",
+                    "quarter",
+                    "month",
+                    "week",
+                    "day",
+                    "hour",
+                    "minute",
+                    "second",
+                    "millisecond",
+                    "microsecond"
+                  ]
+                },
+                "origin": {
+                  "type": "string",
+                  "pattern": "^\\d{4}(-\\d\\d(-\\d\\d([T ]\\d\\d:\\d\\d.*)?)?)?$"
+                }
+              },
+              "required": ["every", "unit"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "part": {
+          "description": "Dates only, in place of `period`.",
+          "enum": [
+            "quarter",
+            "month",
+            "week",
+            "hour",
+            "minute",
+            "second",
+            "day-of-month",
+            "day-of-week"
+          ]
+        },
+        "extent": {
+          "description": "Dates only: bounds of the data. Default: read in them.",
+          "type": "object",
+          "properties": {
+            "from": {
+              "type": "string",
+              "pattern": "^\\d{4}(-\\d\\d(-\\d\\d([T ]\\d\\d:\\d\\d.*)?)?)?$"
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^\\d{4}(-\\d\\d(-\\d\\d([T ]\\d\\d:\\d\\d.*)?)?)?$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "bins": {
+          "description": "Numbers only: bins, for X alone. A histogram has them without being asked.",
+          "type": "object",
+          "properties": {
+            "width": {
+              "description": "Wins over the number of bins.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "count": {
+              "description": "At most, their width being round; exactly between two bounds given. Default: that of the options of the histogram, 20.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "min": {
+              "description": "Bounds of the bins: the rows beyond are left out, counted and told. Default: read in the data.",
+              "type": "number"
+            },
+            "max": { "type": "number" },
+            "empty": {
+              "description": "Bins without a row: shown with an empty room, or left out, the others then standing side by side. Default: that of the options of the histogram, 'zero'.",
+              "enum": ["zero", "omit"]
+            }
+          },
+          "additionalProperties": false
+        },
+        "type": {
+          "description": "Default: 'date' with a period, 'number' for numbers, else 'text'.",
+          "enum": ["number", "date", "text"]
+        },
+        "label": { "description": "Name shown. Default: that of the column.", "type": "string" }
+      },
+      "required": ["field"],
+      "additionalProperties": false
+    }
+  }
+}

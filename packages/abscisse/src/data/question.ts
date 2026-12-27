@@ -6,6 +6,7 @@
 import type { DataSource, DataQuery } from '../contracts/data'
 import type { ChartSpec, Dimension } from '../contracts/spec'
 import { ChartError } from '../messages'
+import { raise, type Refuse } from '../settings/rules'
 import type { CompleteOptions } from '../settings/schema'
 
 /**
@@ -42,27 +43,41 @@ export function withBins(
 }
 
 /**
- * Checks a question against what a source can do.
+ * Checks the question of a chart against what its source can do: what the source cannot do, or a
+ * computation left out.
  *
- * @param query Question.
+ * @param spec What to draw.
  * @param capabilities What the source announces.
- * @throws ChartError On what the source cannot do, or a computation left out.
+ * @param refuse Receives the errors. Default: throws the first one.
  */
-export function checkQuestion(query: DataQuery, capabilities: DataSource['capabilities']): void {
-  const without = query.measures.find(({ compute }) => compute === undefined)
+export function checkQuestion(
+  { x, y, levels = [], series }: ChartSpec,
+  capabilities: DataSource['capabilities'],
+  refuse: Refuse = raise,
+): void {
   const { computes } = capabilities
-  for (const { compute } of query.measures) {
-    if (compute === undefined) continue
-    if (without !== undefined) throw new ChartError('compute-some', { field: without.field })
-    if (!computes.includes(compute)) {
-      throw new ChartError('compute-unknown', { compute, known: computes.join(', ') })
-    }
+  const without = y.findIndex(({ compute }) => compute === undefined)
+  const plain = y[without]
+  if (plain !== undefined && y.some(({ compute }) => compute !== undefined)) {
+    refuse(new ChartError('compute-some', { field: plain.field }), `spec.y[${without}].compute`)
   }
-  for (const group of query.groups) {
-    const asked = groupingOf(group)
-    if (asked === null) continue
-    if (without !== undefined) throw new ChartError('group-without-compute', { group: asked })
-    if (!canGroup(group, capabilities)) throw new ChartError('group-unknown', { group: asked })
+  y.forEach(({ compute }, index) => {
+    if (compute === undefined || computes.includes(compute)) return
+    const error = new ChartError('compute-unknown', { compute, known: computes.join(', ') })
+    refuse(error, `spec.y[${index}].compute`)
+  })
+  const groups: [Dimension | undefined, string][] = [
+    [x, 'spec.x'],
+    ...levels.map((level, index): [Dimension, string] => [level, `spec.levels[${index}]`]),
+    [series, 'spec.series'],
+  ]
+  for (const [group, path] of groups) {
+    const asked = group === undefined ? null : groupingOf(group)
+    if (group === undefined || asked === null) continue
+    if (plain !== undefined) refuse(new ChartError('group-without-compute', { group: asked }), path)
+    else if (!canGroup(group, capabilities)) {
+      refuse(new ChartError('group-unknown', { group: asked }), path)
+    }
   }
 }
 

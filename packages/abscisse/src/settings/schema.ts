@@ -5,7 +5,7 @@
 
 import type { ChartOptions, Reference, Size } from '../contracts/options'
 import { DEFAULT_COLORS } from './colors'
-import { layoutRule, shapeRule, readZone, readTarget } from './marks'
+import { type FormRule, layoutRule, shapeRule, targetRule, zoneRule } from './marks'
 import {
   choice,
   above,
@@ -16,9 +16,11 @@ import {
   named,
   number,
   numberOr,
+  raise,
+  record,
   refused,
-  refuseUnknown,
-  type Rule,
+  type Refuse,
+  rule,
   type Schema,
   settle,
   type Settled,
@@ -31,42 +33,44 @@ import {
  */
 export type CompleteOptions = Settled<ChartOptions>
 
-const SIZE: Schema<Size> = { width: number(640, 1), height: number(300, 1) }
-
 /**
  * The size of the container, or one of its own, whose two sides are given.
  */
-const size: Rule<'container' | Size> = {
+const size: FormRule<'container' | Size> = {
   fallback: 'container',
-  read(value, path) {
+  expected: '"container", or { width: 640, height: 300 }',
+  forms: [
+    record<Size>('{ width: 640, height: 300 }', { width: number(640, 1), height: number(300, 1) }, [
+      'width',
+      'height',
+    ]),
+  ],
+  read(value, path, refuse = raise) {
     if (value === 'container') return value
-    if (!isRecord(value) || value.width === undefined || value.height === undefined) {
-      throw refused(path, value, '"container", or { width: 640, height: 300 }')
-    }
-    return settle(SIZE, value, path)
+    if (isRecord(value)) return this.forms[0]?.read(value, path, refuse) as Size
+    refuse(refused(path, value, this.expected), path)
+    return 'container'
   },
 }
 
 /**
- * Reads a fixed line.
- *
- * @param value Line given.
- * @param path Its name.
+ * Rule of a fixed line.
  */
-function readReference(value: unknown, path: string): Reference {
-  if (!isRecord(value)) throw refused(path, value, '{ axis: "y", at: 1200 }')
-  refuseUnknown(value, ['axis', 'at', 'label', 'color'], path)
-  const { at } = value
-  if (typeof at !== 'string' && !Number.isFinite(at)) {
-    throw refused(`${path}.at`, at, 'a number, or the text of a value of X')
-  }
-  return {
-    axis: choice('y', ['x', 'y']).read(value.axis, `${path}.axis`),
-    at: at as number | string,
-    label: value.label === undefined ? '' : text('').read(value.label, `${path}.label`),
-    color: value.color === undefined ? 'auto' : color('auto').read(value.color, `${path}.color`),
-  }
-}
+const reference = record<Required<Reference>>(
+  '{ axis: "y", at: 1200 }',
+  {
+    axis: choice('y', ['x', 'y']),
+    at: rule<number | string>(
+      0,
+      'a number, or the text of a value of X',
+      (at) => typeof at === 'string' || Number.isFinite(at),
+    ),
+    label: text(''),
+    color: color('auto'),
+  },
+  ['axis', 'at'],
+  true,
+)
 
 /**
  * Rules of an axis.
@@ -120,11 +124,14 @@ export const MAX_MARKS = 5000
  */
 const MISSING = choice('cut', ['cut', 'zero', 'join', 'dashed'])
 
-const SCHEMA: Schema<ChartOptions> = {
+/**
+ * Rules of every setting, level by level.
+ */
+export const SCHEMA: Schema<ChartOptions> = {
   size,
   interactive: flag(true),
-  colors: list([...DEFAULT_COLORS], (value, path) => color('#000000').read(value, path)),
-  colorsByName: named((value, path) => color('#000000').read(value, path)),
+  colors: list([...DEFAULT_COLORS], color('#000000')),
+  colorsByName: named(color('#000000')),
   line: {
     width: number(2, 0),
     curve: choice('straight', ['straight', 'smooth', 'step']),
@@ -139,9 +146,7 @@ const SCHEMA: Schema<ChartOptions> = {
     hole: number(0, 0, 0.95),
     center: choice('total', ['none', 'total', 'title', 'both']),
     labels: choice('outside', ['outside', 'inside', 'none']),
-    labelContent: list(['name', 'share'], (value, path) =>
-      choice('name', ['name', 'value', 'share']).read(value, path),
-    ),
+    labelContent: list(['name', 'share'], choice('name', ['name', 'value', 'share'])),
     others: { minShare: number(0.02, 0, 1), maxSlices: numberOr('all', whole(8, 1), 8) },
     maxLevels: numberOr('all', whole(1, 1)),
   },
@@ -181,8 +186,8 @@ const SCHEMA: Schema<ChartOptions> = {
     thickness: numberOr('auto', number(0.26, 0.01, 0.95)),
     rounded: flag(false),
     ticks: flag(false),
-    zones: list([], readZone),
-    targets: list([], readTarget),
+    zones: list([], zoneRule),
+    targets: list([], targetRule),
     value: flag(true),
   },
   unit: {
@@ -225,7 +230,7 @@ const SCHEMA: Schema<ChartOptions> = {
   subtitle: heading(13, false),
   axes: { x: axis(false), y: axis(true) },
   guides: { x: guide('auto'), y: guide('none') },
-  references: list([], readReference),
+  references: list([], reference),
   valueLabels: {
     show: choice('none', ['none', 'all', 'last', 'extremes']),
     overlap: choice('hide', ['hide', 'keep']),
@@ -248,10 +253,20 @@ const SCHEMA: Schema<ChartOptions> = {
  * Completes and checks the settings of a chart.
  *
  * @param options Settings given.
+ * @param refuse Receives the errors, which name the key at fault.
+ */
+export function readOptions(options: unknown, refuse: Refuse): CompleteOptions {
+  return settle<ChartOptions>(SCHEMA, options, 'options', refuse)
+}
+
+/**
+ * Completes and checks the settings of a chart.
+ *
+ * @param options Settings given.
  * @throws ChartError On an unknown key or a refused value, which it names.
  */
 export function completeOptions(options: ChartOptions | undefined): CompleteOptions {
-  return settle<ChartOptions>(SCHEMA, options, 'options')
+  return readOptions(options, raise)
 }
 
 /**

@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-27 | 2026-12-27 | — | 2026-12-27 | — |
 >
-> **Left**: the JSON Schema and the check without drawing, then steps 2 to 6.
+> **Left**: the trial of the charts in Prisme by the maintainer, then steps 2 to 6.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -34,7 +34,7 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 - ✅ Lexicon and proposal of names, `docs/ideas/ABSCISSE-NAMES.md`, validated by the maintainer.
 - ✅ Public names, then internal ones, in Abscisse and in Prisme together. The saved charts of Prisme keep their meaning, which a test checks.
 - ✅ `data` in the three forms, under one suite of tests, and live in Vue; its measure in `docs/reference/PERFORMANCES.md`.
-- ⬜ JSON Schema and check of a chart without drawing.
+- ✅ JSON Schema (`packages/abscisse/schema.json`), written from the types and from the rules that check the settings, and `checkChart`, which gives every error at once; a test compares both, key by key.
 
 ### 2. Package
 
@@ -83,4 +83,4 @@ Written on 2026-12-27; the dates come from the history of Git.
 | 2026-12-27 | Roadmap created, plan validated, work started |
 | not yet | Finished |
 
-**Left**: every step.
+**Left**: steps 2 to 6.

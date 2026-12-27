@@ -10,7 +10,8 @@
     "./src/element.ts"
   ],
   "files": [
-    "dist"
+    "dist",
+    "schema.json"
   ],
   "exports": {
     ".": {
@@ -28,7 +29,8 @@
     "./element": {
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
-    }
+    },
+    "./schema.json": "./schema.json"
   },
   "scripts": {
     "build": "vite build && tsc --project tsconfig.build.json",
@@ -56,6 +58,7 @@
     "@types/d3-scale": "^4.0.9",
     "@types/d3-shape": "^3.2.0",
     "@types/node": "^24.19.5",
+    "ajv": "^8.21.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "jiti": "^2.7.0",

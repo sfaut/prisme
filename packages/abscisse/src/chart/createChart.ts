@@ -4,16 +4,15 @@
  * only when the question or the data change; an answer no longer awaited is given up.
  */
 
-import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/chart'
+import type { Chart, ChartInput, ChartState } from '../contracts/chart'
 import type { ChartTable, DataQuery, DataSource, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { sourceOf } from '../data/dataSource'
 import { checkQuestion, questionOf, withBins } from '../data/question'
 import { checkTable } from '../data/table'
-import { shortOf } from '../dates/names'
 import { toElement, toText } from '../draw/svg'
 import { type Colors, PAGE, resolve, resolveColor } from '../draw/theme'
-import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
+import { type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
 import { type Figures, figuresOf, isEmpty } from '../scene/figures'
@@ -26,6 +25,7 @@ import type { Scene } from '../scene/shapes'
 import { type CompleteOptions, completeOptions } from '../settings/schema'
 import { number } from '../settings/rules'
 import { completeSpec } from '../settings/spec'
+import { asChartError, asIs } from './defaults'
 import { createEmitter } from './events'
 import { createReader } from './reader'
 import { createStage } from './stage'
@@ -39,35 +39,6 @@ const WAIT_DELAY = 300
  * Number of charts made so far, which gives each one a name of its own in the page.
  */
 let made = 0
-
-/**
- * Days of the week, from Monday.
- */
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-/**
- * Writes a value as it is, a date without what the row under it says, a share with its sign.
- *
- * @param value Value.
- * @param _field Its column.
- * @param place Where it is written.
- */
-const asIs: ValueFormat = (value, _field, place) => {
-  if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
-  if (place === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
-  return place === 'tick' ? shortOf(String(value)) : String(value)
-}
-
-/**
- * The error of a chart: its own, or the reason a source gives.
- *
- * @param error What was thrown.
- */
-function asChartError(error: unknown): ChartError {
-  if (error instanceof ChartError) return error
-  const reason = error instanceof Error ? error.message : String(error)
-  return new ChartError('read-failed', { reason })
-}
 
 /**
  * Draws a chart in an element, whose other content is left in place.
@@ -207,7 +178,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       drawn = withBins(spec, options)
       const next = questionOf(drawn)
       if (other || source === null) source = sourceOf(given.data)
-      checkQuestion(next, source.capabilities)
+      checkQuestion(drawn, source.capabilities)
       const asked = JSON.stringify(next) === JSON.stringify(query)
       if (!asked) zoom = []
       const same = !other && asked

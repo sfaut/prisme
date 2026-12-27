@@ -690,6 +690,7 @@ In `packages/abscisse/`, the charting library, which runs without Prisme:
 ```
 npm run examples                     # the example page, served from the sources
 npm test -- --run                    # Vitest tests
+npm test -- --run --update           # writes schema.json again, after a change of the settings
 npm run type-check                   # type checking (tsc)
 npm run lint                         # ESLint, which refuses an import of Prisme
 npm run format                       # formatting (Prettier)
@@ -1275,6 +1276,7 @@ packages/
     src/           contracts/, settings/, dates/, data/ (question, source), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
     tests/         tests, run without Prisme
     examples/      example page, without a framework
+    tools/         generator of schema.json, the JSON Schema of the settings
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)

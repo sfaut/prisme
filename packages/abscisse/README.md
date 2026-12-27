@@ -52,7 +52,7 @@ A chart is made of **what** to draw (`spec`), its figures (`data`) and, if neede
 | `unit`      | One mark per unit: waffle, assembly, pictograms       | `options.unit`      |
 | `heatmap`   | Two dimensions and a color, or days in a calendar     | `options.heatmap`   |
 
-Every setting has a default. They are described where they are declared: `src/contracts/spec.ts` and `src/contracts/options.ts`.
+Every setting has a default. They are described where they are declared, `src/contracts/spec.ts` and `src/contracts/options.ts`, and in `schema.json`.
 
 ## Data
 
@@ -71,6 +71,24 @@ It computes `sum`, `avg`, `count`, `min` and `max`. `data` can also be a source,
 Rows changed in place are drawn again when they are given again: `chart.update({ data: rows })`.
 
 What cannot be drawn shows a message in place of the chart, never a wrong chart: several values for one point without a computation, an unknown column, columns of different lengths.
+
+## Check without drawing
+
+`checkChart` takes what `createChart` takes, and gives every error at once, with the setting at fault. It needs no page: a form, a test, a server or a model that writes charts can use it. No error means that the chart can be drawn.
+
+```js
+import { checkChart } from 'abscisse'
+
+const problems = await checkChart({
+  spec: { kind: 'bar', x: { field: 'country' }, y: [{ field: 'total' }] },
+  data: rows,
+})
+// [{ path: 'spec.y[0].field', text: 'no column "total": the rows have month, country, amount', … }]
+```
+
+The settings come first: once they are right, the figures are read. Without `data`, the settings alone are checked.
+
+`abscisse/schema.json` is the [JSON Schema](https://json-schema.org/) of a chart, with the description, the values, the limits and the default of every setting. What depends on the kind, a Sankey that needs `series` for example, is told by `checkChart` alone.
 
 ## In Vue
 
@@ -116,6 +134,7 @@ npm test -- --run           # tests
 npm run type-check
 npm run lint
 npm run format
+npm test -- --run --update  # writes schema.json again, after a change of the settings
 npm run build               # dist/: the core, abscisse/vue, abscisse/element, abscisse/palette
 ```
 

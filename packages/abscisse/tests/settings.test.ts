@@ -39,11 +39,11 @@ describe('options', () => {
       { axes: { x: { labels: { overflow: 'hide' } } } },
       'options.axes.x.labels.overflow is "hide": give "auto", "thin", "rotate", "wrap", "truncate"',
     ],
-    [{ size: { width: 100 } }, 'options.size is an object: give "container", or'],
+    [{ size: { width: 100 } }, 'options.size.height is missing: give a number of 1 or more'],
     [{ colors: ['#123456', 'red'] }, 'options.colors[1] is "red": give a color'],
     [{ colorsByName: { France: 'red' } }, 'options.colorsByName["France"] is "red": give a color'],
     [{ colors: ['url(//evil)'] }, 'options.colors[0] is "url(//evil)": give a color'],
-    [{ references: [{ axis: 'y' }] }, 'options.references[0].at is undefined'],
+    [{ references: [{ axis: 'y' }] }, 'options.references[0].at is missing: give a number'],
   ])('names the faulty setting: %j', (options, message) => {
     expect(() => completeOptions(options as ChartOptions)).toThrow(message)
   })
@@ -105,8 +105,7 @@ describe('spec', () => {
 
 describe('question', () => {
   const { capabilities } = dataSource([])
-  const check = (change: Partial<ChartSpec>) =>
-    checkQuestion(questionOf({ ...SPEC, ...change }), capabilities)
+  const check = (change: Partial<ChartSpec>) => checkQuestion({ ...SPEC, ...change }, capabilities)
 
   it('asks for the groups, X first, then the measures', () => {
     const series = { field: 'country' }
@@ -130,8 +129,8 @@ describe('question', () => {
 
   it('refuses the bins that a source does not make', () => {
     const x = { field: 'size', bins: { count: 20 } }
-    const query = questionOf({ ...SPEC, x, y: [{ field: 'size', compute: 'count' }] })
-    expect(() => checkQuestion(query, { ...capabilities, bins: false })).toThrow(
+    const spec = { ...SPEC, x, y: [{ field: 'size', compute: 'count' }] }
+    expect(() => checkQuestion(spec, { ...capabilities, bins: false })).toThrow(
       'this source cannot group by bins',
     )
   })
