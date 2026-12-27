@@ -119,7 +119,7 @@ This document keeps track of the reasoning: what was kept, dropped or postponed,
 
 ### Product and v1
 
-1. **Result grid**: needs set (compact display, sorting, filtering, selection, copying). Proposal: own component, with its own virtual scrolling (see `docs/roadmaps/V1.md`, section 3.1). **[to confirm]** Volume test to do.
+1. **Result grid**: settled (2026-12-27), a component of its own, with its own virtual scrolling (see `docs/roadmaps/V1.md`, section 3.1). Measured up to 1 million rows per grid.
 2. **`ts-rs` or `specta`** to generate the TypeScript types: settled, `ts-rs`, simpler to read and sufficient.
 3. **MariaDB in `sqlparser-rs`**: settled (2026-10-25). `sqlparser-rs` has no MariaDB dialect and plans none: a syntax specific to one database is read by that database's dialect and by `GenericDialect`, and `MySqlDialect` serves MySQL and MariaDB. Prisme extends the MySQL dialect and tells the two apart itself (`docs/guides/DEVELOPER.md`, section "Workarounds"; question 31).
 4. **DDL**: settled (2026-12-27), it stays in the native dialect of each database, without translation.
