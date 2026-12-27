@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15.
+> **Left**: steps 3 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -55,7 +55,7 @@ Colors:
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. Their form is still to choose: beside the chart, or in the panel on the right.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
 22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
 
 Added after the first mock-ups:
@@ -103,9 +103,9 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Three drawings of the extended podium, equal ranks and fewer than three items included
 - ✅ Pie with one, two and three levels, and donut
 - ✅ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
-- ✅ Choices of the maintainer: palette « Vive » by default, podium in three steps, preferences in a window, chart shown first with its settings open
+- ✅ Choices of the maintainer: palette « Vive » by default, podium in three steps, settings beside the chart, preferences in a window, chart shown first with its settings open
 - ✅ Second version after these choices: shades further apart, known palettes, making of a palette, dates that keep the year, numbers and money, order of the series, several fixed lines, stacked areas, the ten other sections of the preferences at 90 rem
-- ⬜ Form of the settings chosen (beside the chart, or in the panel on the right), second version approved
+- ✅ Second version approved
 
 ## 3. Base
 
@@ -189,6 +189,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-25 | Libraries compared, Abscisse designed (`docs/ideas/CHARTS.md`, `docs/ideas/CHART-LIBRARY.md`) |
 | 2026-12-26 | Plan validated, roadmap created, work started |
 | 2026-12-26 | Mock-ups drawn |
-| 2026-12-27 | Choices of the maintainer, mock-ups drawn again, decisions 23 to 27 |
+| 2026-12-27 | Choices of the maintainer, mock-ups drawn again and approved, decisions 23 to 27 |
 
-**Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 3 to 15. The conclusion is completed as the steps are done.
