@@ -2733,3 +2733,27 @@ With the syntax of GitHub in the Markdown cells (2026-12-26), `notebook-text` an
 `notebook-view` take 431 KB together, still read with the first notebook.
 
 The page loads 364 KB less when no notebook is open. (KB of 1,000 bytes, minified.)
+
+## 30. Lines of Abscisse, up to 1 million points
+
+**Measure**, on 2026-12-27, in headless Chrome: 1 million rows in columns, already in
+the page, drawn by the core of Abscisse in a frame of 1,000 by 300 pixels. Median of
+three runs, the drawing from `createChart` to the state `drawn`, then again after a
+change of width.
+
+| X | Drawing, first version | Drawing | Drawn again | SVG |
+|---|---|---|---|---|
+| numbers | 0.9 s | 0.6 s | 0.1 s | 43 KB |
+| dates, to the second | 5.3 s | 2.1 s | 0.2 s | 46 KB |
+| dates, 8 stacked series | 2.2 s | 1.1 s | 0.2 s | 1.1 MB |
+
+**Problem**: the dates were read twice, once for the time they cover and once for their
+place, each time through several forms and a `Date`.
+
+**Fix**: a date written in digits is recognised at once, and its day checked by
+arithmetic; the time covered no longer groups the values first.
+
+**Decision**: beyond four points per pixel of width, the first, the last, the lowest and
+the highest points of each column of pixels are kept: the line covers the same pixels, no
+peak is lost, and the chart says that it is reduced. The computation stays in the page:
+Prisme groups large results in the Pivoteur, in its Worker, before they reach a chart.

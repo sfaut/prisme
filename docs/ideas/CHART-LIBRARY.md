@@ -530,7 +530,10 @@ export interface ChartSpec {
   /** Bars only. Default: 'vertical'. */
   direction?: 'vertical' | 'horizontal'
 
-  /** Order of X: that of the provider (default), or the greatest value first. */
+  /**
+   * Order of X: that of the provider (default), or the greatest value first.
+   * Numbers and dates stay in their own order, unless 'value' is asked.
+   */
   sort?: 'given' | 'value'
 
   /** Ranking only: value of the first rank. Default: 'highest'. */
@@ -739,16 +742,19 @@ export interface AxisOptions {
   /** Bounds. Default: null, read in the figures. */
   min?: number | null
   max?: number | null
+
+  /** Axis of the figures: starts at 0. Default: false; always under areas. */
+  zero?: boolean
   scale?: 'linear' | 'log'
   grid?: boolean
   labels?: AxisLabelOptions
 }
 
 export interface AxisLabelOptions {
-  /** What to do when the labels do not fit. */
-  overflow?: 'thin' | 'rotate' | 'wrap' | 'truncate'
+  /** When the labels do not fit. Default: 'auto', thinned for numbers and dates, else cut. */
+  overflow?: 'auto' | 'thin' | 'rotate' | 'wrap' | 'truncate'
 
-  /** Room they may take, in pixels. Default: 90. */
+  /** Longest label once turned, in pixels. Default: 90. */
   maxSize?: number
 }
 
@@ -886,7 +892,7 @@ export interface ChartInput {
   format?: (
     value: number | string,
     field: string,
-    place: 'axis' | 'label' | 'tooltip',
+    place: 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip',
   ) => string
 
   /** Text of a message, in the language of the reader. Default: English. */

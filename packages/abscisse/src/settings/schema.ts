@@ -74,10 +74,11 @@ const axis = (grid: boolean) => ({
   title: text(''),
   min: orNull(number(0)),
   max: orNull(number(0)),
+  zero: flag(false),
   scale: choice('linear', ['linear', 'log']),
   grid: flag(grid),
   labels: {
-    overflow: choice('thin', ['thin', 'rotate', 'wrap', 'truncate']),
+    overflow: choice('auto', ['auto', 'thin', 'rotate', 'wrap', 'truncate']),
     maxSize: number(90, 0),
   },
 })

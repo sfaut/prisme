@@ -17,7 +17,7 @@ import { PARTS } from '../dates/parts'
 import { PERIODS } from '../dates/slices'
 import { ChartError } from '../messages'
 import { aggregate, type Compute, COMPUTES, valueOfNothing } from './aggregates'
-import { groupBy, type Groups, LEFT_OUT } from './groups'
+import { extentOf, groupBy, type Groups, LEFT_OUT } from './groups'
 import { readSource, type Source } from './source'
 import { nameOfGroup, nameOfMeasure, readNumbers } from './values'
 
@@ -71,7 +71,7 @@ function pick(source: Source, query: DataQuery): ChartTable {
     return { name: nameOfMeasure(measure), type: 'number', values }
   })
   const [first] = query.groups
-  const extent = first?.type === 'date' ? groupBy(groups[0]?.values ?? [], first).extent : null
+  const extent = first?.type === 'date' ? extentOf(groups[0]?.values ?? [], first) : null
   return { columns: [...groups, ...measures], ...(extent === null ? {} : { extent }) }
 }
 

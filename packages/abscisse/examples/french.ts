@@ -1,0 +1,49 @@
+/**
+ * The texts of a chart in French, as an application gives them: `format` writes the values, and
+ * `describe` the messages.
+ */
+
+import type { ChartInput } from 'abscisse'
+
+const NUMBER = new Intl.NumberFormat('fr')
+
+/**
+ * Forms of the dates, by the place and by the length of their name.
+ */
+const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
+  'tick 7': { month: 'short' },
+  'tick 10': { day: 'numeric' },
+  'tier 7': { month: 'long', year: 'numeric' },
+  'tier 10': { day: 'numeric', month: 'long', year: 'numeric' },
+  'label 7': { month: 'long', year: 'numeric' },
+  'label 10': { day: 'numeric', month: 'long', year: 'numeric' },
+}
+
+export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
+  if (place === 'share') return `${NUMBER.format(value as number)} %`
+  if (typeof value === 'number') return NUMBER.format(value)
+  const form = FORMS[`${place} ${value.length}`]
+  if (form !== undefined && /^\d{4}-\d\d/.test(value)) {
+    const date = new Date(`${value.padEnd(10, '-01')}T00:00Z`)
+    return new Intl.DateTimeFormat('fr', { ...form, timeZone: 'UTC' }).format(date)
+  }
+  return place === 'tick' ? (value.split('T')[1]?.replace(/^\d\d$/, '$& h') ?? value) : value
+}
+
+/**
+ * Messages, by code. Those left out stay in English.
+ */
+const MESSAGES: Record<string, string> = {
+  'without-date': 'Lignes sans date laissées de côté : {count}',
+  'slices-partial': 'Incomplet : {names}',
+  'dates-together': 'Dates du {from} au {to}, toutes confondues',
+  'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
+  'out-of-bounds': 'Points au-delà des bornes des axes : {count}',
+  reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',
+}
+
+export const describe: NonNullable<ChartInput['describe']> = ({ code, values }) =>
+  MESSAGES[code]?.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = values[name] ?? ''
+    return typeof value === 'number' ? NUMBER.format(value) : value
+  })

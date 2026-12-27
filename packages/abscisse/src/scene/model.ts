@@ -3,10 +3,11 @@
  * the same places. Nothing is computed here: a point given twice is an error.
  */
 
-import type { ChartTable, Value } from '../contracts/data'
+import type { ChartColumn, ChartTable, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { readNumbers } from '../data/values'
 import { ChartError } from '../messages'
+import { placeValues, type Placing } from './places'
 
 /**
  * A series of a chart.
@@ -49,9 +50,19 @@ export interface Model {
   x: Value[]
 
   /**
+   * Where they stand along the axis.
+   */
+  placing: Placing
+
+  /**
    * Series, in the order of the drawing.
    */
   series: Series[]
+
+  /**
+   * First and last dates of the data, `null` when X does not group dates.
+   */
+  extent: ChartTable['extent'] | null
 
   /**
    * What the drawing must tell.
@@ -104,8 +115,14 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
       one.absent[place] = absent.has(row)
     })
   })
-  const model = { x: [...places.keys()], series, notes: table.notes ?? [] }
-  return arrange(model, spec)
+  const model: Model = {
+    x: [...places.keys()],
+    placing: { kind: 'texts' },
+    series,
+    extent: table.extent ?? null,
+    notes: table.notes ?? [],
+  }
+  return arrange(model, spec, table.columns[0]?.type ?? 'text')
 }
 
 /**
@@ -143,25 +160,74 @@ function countPoints(
 
 /**
  * Puts the series, then X, in the order asked. A series that the order does not name comes after
- * those it names; a name without a series is left out.
+ * those it names; a name without a series is left out. Numbers and dates come in their own order,
+ * unless the greatest value is asked first: they are then names among others.
  *
  * @param model Series and values of X in the order of the data.
  * @param spec What to draw.
+ * @param type Type of X.
  */
-function arrange(model: Model, { order = [], sort }: ChartSpec): Model {
+function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Model {
+  const { order = [], sort } = spec
   const rank = ({ name }: Series) => (order.includes(name) ? order.indexOf(name) : order.length)
   const series = model.series.toSorted((a, b) => rank(a) - rank(b))
-  if (sort !== 'value') return { ...model, series }
-  const totals = model.x.map((_, place) =>
-    series.reduce((total, { values }) => total + (values[place] ?? 0), 0),
-  )
-  const places = [...totals.keys()].toSorted(
-    (a, b) => (totals[b] as number) - (totals[a] as number),
-  )
-  const move = <T>(list: readonly T[]) => places.map((place) => list[place] as T)
+  const sorted = { ...model, series }
+  if (sort === 'value') {
+    const totals = model.x.map((_, place) =>
+      series.reduce((total, { values }) => total + (values[place] ?? 0), 0),
+    )
+    const places = [...totals.keys()]
+    return move(
+      sorted,
+      places.toSorted((a, b) => (totals[b] as number) - (totals[a] as number)),
+    )
+  }
+  if (type === 'text') return sorted
+  const known = [...model.x.keys()].filter((place) => model.x[place] !== null)
+  const placed = known.length === model.x.length ? sorted : leaveOut(sorted, known, type)
+  const placing = placeValues(placed.x, type, spec.x?.field ?? '')
+  if (placing.kind === 'texts') return placed
+  const { at } = placing
+  if (at.every((place, index) => index === 0 || place > (at[index - 1] as number))) {
+    return { ...placed, placing }
+  }
+  const places = [...at.keys()].toSorted((a, b) => (at[a] as number) - (at[b] as number))
+  return {
+    ...move(placed, places),
+    placing: { ...placing, at: places.map((place) => at[place] as number) },
+  }
+}
+
+/**
+ * Leaves out the value of X that is missing, which has no place among numbers or dates, and counts
+ * the figures left out with it.
+ *
+ * @param model Model.
+ * @param known Places of the others.
+ * @param type Type of X.
+ */
+function leaveOut(model: Model, known: readonly number[], type: 'number' | 'date'): Model {
+  const missing = model.x.indexOf(null)
+  const count = model.series.filter(({ values }) => values[missing] !== null).length
+  const note = { code: type === 'date' ? 'without-date' : 'without-number', count }
+  return { ...move(model, known), notes: [...model.notes, note] }
+}
+
+/**
+ * Takes the values of X, and the figures of each series, in another order.
+ *
+ * @param model Model.
+ * @param places Places to take, in order.
+ */
+function move(model: Model, places: readonly number[]): Model {
+  const take = <T>(list: readonly T[]) => places.map((place) => list[place] as T)
   return {
     ...model,
-    x: move(model.x),
-    series: series.map((one) => ({ ...one, values: move(one.values), absent: move(one.absent) })),
+    x: take(model.x),
+    series: model.series.map((one) => ({
+      ...one,
+      values: take(one.values),
+      absent: take(one.absent),
+    })),
   }
 }

@@ -5,6 +5,7 @@
   --abscisse-line: light-dark(#e4e4e7, #3f3f46);
   --abscisse-warning: light-dark(#a16207, #facc15);
   --abscisse-error: light-dark(#dc2626, #f87171);
+  --abscisse-surface: light-dark(#ffffff, #18181b);
   --code: light-dark(#f4f4f5, #27272a);
 }
 
@@ -22,7 +23,7 @@ body {
   max-width: 72rem;
   margin: 0 auto;
   padding: 2rem 1.25rem 4rem;
-  background: light-dark(#ffffff, #18181b);
+  background: var(--abscisse-surface);
   color: var(--abscisse-text);
   font:
     1rem/1.5 system-ui,

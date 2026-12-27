@@ -1,23 +1,12 @@
 /**
- * Room and drawing of the axes: the labels are measured, and the figures take the room left.
+ * Scales of numbers: their bounds, on round values unless they are given, and the values written
+ * along the axis. Both axes use them, that of the figures and that of X when it holds numbers.
  */
 
-import { scaleLinear, type ScaleLinear } from 'd3-scale'
+import { scaleLinear, scaleLog } from 'd3-scale'
 
 import type { SettledOptions } from '../settings/schema'
-import type { Measure } from './measure'
-import type { Model } from './model'
-import { FONT_SIZE, type Shape, textAt, type Theme } from './shapes'
-
-/**
- * Room between a label and what it names.
- */
-const GAP = 8
-
-/**
- * Least room between two labels of X.
- */
-const BETWEEN = 12
+import { refused } from '../settings/rules'
 
 /**
  * The room of the figures, in pixels.
@@ -30,116 +19,108 @@ export interface Frame {
 }
 
 /**
- * The scale of the figures, on round values.
- *
- * @param model Figures.
- * @param options Settings of the axis of the figures.
- * @param top Highest position.
- * @param bottom Lowest position.
+ * A scale of numbers.
  */
-export function scaleFigures(
-  model: Model,
-  options: SettledOptions['axes']['y'],
-  top: number,
-  bottom: number,
-): ScaleLinear<number, number> {
+export interface NumberScale {
+  /**
+   * Position of a value.
+   */
+  at(value: number): number
+
+  /**
+   * Round values to write, about as many as asked.
+   */
+  ticks(count: number): number[]
+}
+
+/**
+ * Settings of an axis.
+ */
+export type AxisSettings = SettledOptions['axes']['x']
+
+/**
+ * Lowest and highest of some values, `null` without any.
+ *
+ * @param values Values.
+ */
+export function boundsOf(values: Iterable<number | null>): readonly [number, number] | null {
   let lowest = Infinity
   let highest = -Infinity
-  for (const { values } of model.series) {
-    for (const value of values) {
-      if (value === null) continue
-      lowest = Math.min(lowest, value)
-      highest = Math.max(highest, value)
-    }
+  for (const value of values) {
+    if (value === null) continue
+    if (value < lowest) lowest = value
+    if (value > highest) highest = value
   }
-  // Without a figure, or with one alone, the axis still needs two bounds.
-  if (lowest > highest) [lowest, highest] = [0, 1]
-  if (lowest === highest) [lowest, highest] = [Math.min(lowest, 0), Math.max(highest, 0) || 1]
-  const scale = scaleLinear([lowest, highest], [bottom, top]).nice(ticksIn(bottom - top))
-  const [from = 0, to = 1] = scale.domain()
-  return scale.domain([options.min ?? from, options.max ?? to])
+  return lowest > highest ? null : [lowest, highest]
 }
 
 /**
- * Number of values shown on the axis of the figures.
+ * Scale of numbers over a range of positions.
  *
- * @param height Height of the axis.
+ * @param bounds Lowest and highest values of the data.
+ * @param settings Settings of the axis: bounds given, linear or logarithmic.
+ * @param range Positions of the lowest and of the highest values.
+ * @param round Number of values to round the bounds for, 0 to keep them as they are.
+ * @param path Name of the axis, for the errors.
+ * @throws ChartError When the bounds given leave no room.
  */
-export function ticksIn(height: number): number {
-  return Math.max(2, Math.min(6, Math.floor(height / 40)))
+export function scaleNumbers(
+  bounds: readonly [number, number] | null,
+  settings: Pick<AxisSettings, 'min' | 'max' | 'scale'>,
+  range: readonly [number, number],
+  round: number,
+  path: string,
+): NumberScale {
+  const { min, max, scale } = settings
+  const log = scale === 'log'
+  if (log && min !== null && min <= 0) throw refused(`${path}.min`, min, 'a number above 0')
+  if (log && max !== null && max <= 0) throw refused(`${path}.max`, max, 'a number above 0')
+  if (min !== null && max !== null && min >= max) {
+    throw refused(`${path}.max`, max, `a number above ${min}, the lowest`)
+  }
+  let [low, high] = bounds ?? (log ? [1, 10] : [0, 1])
+  if (low === high) [low, high] = spread(low, log)
+  const make = log ? scaleLog : scaleLinear
+  const rounded = make([low, high], [...range])
+  if (round > 0) rounded.nice(round)
+  const [from = low, to = high] = rounded.domain()
+  const first = min ?? (max !== null && from >= max ? spread(max, log)[0] : from)
+  const last = max ?? (to <= first ? spread(first, log)[1] : to)
+  const settled = rounded.domain([first, last])
+  return {
+    at: (value) => settled(value),
+    ticks: (count) => (log ? ticksOfLog(first, last, count) : settled.ticks(count)),
+  }
 }
 
 /**
- * Lines and values of the axis of the figures.
+ * Bounds around a value alone: 0 on one side when it can be.
  *
- * @param scale Scale of the figures.
- * @param frame Room of the figures.
- * @param grid Whether the lines are drawn.
- * @param write Writes a value.
- * @param theme Colors.
+ * @param value Value.
+ * @param log Whether the scale is logarithmic.
  */
-export function drawFigures(
-  scale: ScaleLinear<number, number>,
-  frame: Frame,
-  grid: boolean,
-  write: (value: number) => string,
-  theme: Theme,
-): Shape[] {
-  return scale.ticks(ticksIn(frame.bottom - frame.top)).flatMap((value): Shape[] => {
-    const y = scale(value)
-    const line: Shape = {
-      name: 'line',
-      attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.line },
-    }
-    const label = textAt(frame.left - GAP, y + FONT_SIZE / 3, write(value), theme.muted, 'end')
-    return [...(grid ? [line] : []), label]
-  })
+function spread(value: number, log: boolean): [number, number] {
+  if (log) return [value / 10, value * 10]
+  if (value === 0) return [0, 1]
+  return value > 0 ? [0, value] : [value, 0]
 }
 
 /**
- * Room of the widest value of the axis of the figures.
+ * Values written along a logarithmic axis: the powers of ten, with 2 and 5 between them when there
+ * is room. An axis shorter than a power of ten has the values of a linear one.
  *
- * @param scale Scale of the figures.
- * @param height Height of the axis.
- * @param write Writes a value.
- * @param measure Measures a text.
+ * @param low Lowest value.
+ * @param high Highest value.
+ * @param count Number of values wanted.
  */
-export function roomOfFigures(
-  scale: ScaleLinear<number, number>,
-  height: number,
-  write: (value: number) => string,
-  measure: Measure,
-): number {
-  const widths = scale.ticks(ticksIn(height)).map((value) => measure(write(value)))
-  return Math.ceil(Math.max(0, ...widths)) + GAP
-}
-
-/**
- * Labels of X under the figures: all of them, or one in two and so on when they do not fit, each
- * kept within the drawing.
- *
- * @param labels Labels, in the order of X.
- * @param positions Position of each one.
- * @param frame Room of the figures.
- * @param width Width of the drawing.
- * @param measure Measures a text.
- * @param theme Colors.
- */
-export function drawLabels(
-  labels: readonly string[],
-  positions: readonly number[],
-  frame: Frame,
-  width: number,
-  measure: Measure,
-  theme: Theme,
-): Shape[] {
-  const widest = labels.reduce((most, label) => Math.max(most, measure(label)), 0)
-  const slot = (frame.right - frame.left) / Math.max(1, labels.length - 1)
-  const every = Math.max(1, Math.ceil((widest + BETWEEN) / Math.max(slot, 0.001)))
-  return labels.flatMap((label, index) => {
-    if (index % every !== 0) return []
-    const half = measure(label) / 2
-    const x = Math.max(half, Math.min(width - half, positions[index] as number))
-    return [textAt(x, frame.bottom + GAP + FONT_SIZE, label, theme.muted, 'middle')]
-  })
+function ticksOfLog(low: number, high: number, count: number): number[] {
+  const [first, last] = [Math.floor(Math.log10(low)), Math.ceil(Math.log10(high))]
+  const powers = Array.from({ length: last - first + 1 }, (_, index) => first + index)
+  const every = Math.max(1, Math.ceil(powers.length / Math.max(1, count)))
+  const steps = every === 1 && powers.length * 3 <= count * 2 ? [1, 2, 5] : [1]
+  const ticks = powers
+    .filter((power) => power % every === 0)
+    .flatMap((power) => steps.map((step) => Number(`${step}e${power}`)))
+    .filter((tick) => tick >= low && tick <= high)
+  return ticks.length > 1 ? ticks : scaleLinear([low, high], [0, 1]).ticks(count)
 }

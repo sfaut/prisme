@@ -4,7 +4,7 @@ import type { ChartTable, Value } from '../src/contracts/data'
 import type { ChartSpec } from '../src/contracts/spec'
 import { toElement, toText } from '../src/draw/svg'
 import { PAGE } from '../src/draw/theme'
-import { settleOptions } from '../src/index'
+import { describeInEnglish, settleOptions } from '../src/index'
 import { layout, type Setting } from '../src/scene/layout'
 import { type Model, modelOf } from '../src/scene/model'
 
@@ -44,7 +44,7 @@ const SETTING: Setting = {
   theme: PAGE,
   measure: (text) => text.length * 6,
   format: String,
-  notes: [],
+  describe: describeInEnglish,
 }
 
 const place = (model: Model, size = SETTING.size, options = {}) =>
@@ -105,9 +105,9 @@ describe('layout', () => {
     const france = spots.filter(({ series }) => series === 0)
     const [first, second, third] = france
     // The room left by "100" and by half of "03", between the two ends of the axis.
-    expect(first).toMatchObject({ x: 26, y: 178 })
+    expect(first).toMatchObject({ x: 26, y: 173 })
     expect(second).toMatchObject({ y: 8 })
-    expect(third).toMatchObject({ x: 392, y: 178 - (178 - 8) * 0.4 })
+    expect(third).toMatchObject({ x: 392, y: 173 - (173 - 8) * 0.4 })
     expect(spots.filter(({ series }) => series === 1)).toHaveLength(2)
   })
 
