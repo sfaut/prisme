@@ -769,7 +769,8 @@ export interface AxisLabelOptions {
 
 /** Follows the pointer. */
 export interface GuideOptions {
-  line?: 'none' | 'solid' | 'dashed' | 'band'
+  /** On X, default: 'auto', a line for lines, a band for bars. On Y, default: 'none'. */
+  line?: 'auto' | 'none' | 'solid' | 'dashed' | 'band'
 
   /** Value shown on the axis. Default: false. */
   label?: boolean
@@ -796,6 +797,9 @@ export interface ValueLabelOptions {
 export interface LegendOptions {
   /** Default: 'top'. */
   place?: 'top' | 'right' | 'bottom' | 'none'
+
+  /** Shown for a single series too. Default: false. */
+  single?: boolean
 }
 
 export interface TooltipOptions {
@@ -958,7 +962,10 @@ Two settings, set apart: `size` follows the container, or keeps a width and a he
 - Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
 - Defaults **[decided]**: a vertical line on lines, a band on bars.
 - **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).
-- The tooltip never leaves the window and never lies under the pointer. The arrows of the keyboard move it from one X to the next.
+- The tooltip never leaves the window and never lies under the pointer. The arrows of the keyboard move it from one X to the next, or from one series to another; Home, End, Page Up and Page Down go further, Enter picks as a click does, Escape leaves.
+- For a screen reader, the drawing is a slider along X: its name says what is drawn, its value the figures of the X read.
+- The scale of the figures makes room for the fixed lines, unless its bounds are given: a line beyond them is told under the chart.
+- A legend takes 30% of the drawing at most, and counts the names left out; the tooltip tells 24 series at most, the one pointed included.
 
 ### Room of the labels
 

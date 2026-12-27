@@ -36,7 +36,7 @@ async function draw(
   const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
   return layout(modelOf(table, settled), {
     spec: settled,
-    options: settleOptions(options),
+    options: settleOptions({ legend: { place: 'none' }, ...options }),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,

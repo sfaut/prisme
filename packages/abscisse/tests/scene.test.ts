@@ -39,7 +39,7 @@ const TABLE = tableOf([
 
 const SETTING: Setting = {
   spec: SPEC,
-  options: settleOptions({}),
+  options: settleOptions({ legend: { place: 'none' } }),
   size: { width: 400, height: 200 },
   theme: PAGE,
   measure: (text) => text.length * 6,
@@ -48,7 +48,11 @@ const SETTING: Setting = {
 }
 
 const place = (model: Model, size = SETTING.size, options = {}) =>
-  layout(model, { ...SETTING, options: settleOptions(options), size })
+  layout(model, {
+    ...SETTING,
+    options: settleOptions({ legend: { place: 'none' }, ...options }),
+    size,
+  })
 
 describe('model', () => {
   it('gives each series one figure per value of X', () => {

@@ -13,13 +13,14 @@ const NAMESPACE = 'http://www.w3.org/2000/svg'
  * @param scene Drawing.
  * @param font Family of its texts.
  */
-function rootAttributes({ width, height }: Scene, font: string): Shape['attributes'] {
+function rootAttributes({ width, height, label = '' }: Scene, font: string): Shape['attributes'] {
   return {
     width,
     height,
     viewBox: `0 0 ${width} ${height}`,
     'font-family': font,
     'font-size': FONT_SIZE,
+    ...(label === '' ? {} : { role: 'img', 'aria-label': label }),
   }
 }
 
@@ -40,20 +41,36 @@ function written(value: number | string): string {
  * @param page Document that owns the elements.
  */
 export function toElement(scene: Scene, font: string, page: Document): SVGSVGElement {
-  const create = (name: string, attributes: Shape['attributes']) => {
-    const element = page.createElementNS(NAMESPACE, name)
-    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, written(value))
-    return element
-  }
-  const build = ({ name, attributes, text, children = [] }: Shape): Element => {
-    const element = create(name, attributes)
-    if (text !== undefined) element.textContent = text
-    element.append(...children.map(build))
-    return element
-  }
-  const root = create('svg', rootAttributes(scene, font)) as SVGSVGElement
-  root.append(...scene.shapes.map(build))
+  const root = create('svg', rootAttributes(scene, font), page) as SVGSVGElement
+  root.append(...scene.shapes.map((shape) => shapeToElement(shape, page)))
   return root
+}
+
+/**
+ * Writes a shape in a page.
+ *
+ * @param shape Shape.
+ * @param page Document that owns the element.
+ */
+export function shapeToElement(shape: Shape, page: Document): Element {
+  const { name, attributes, text, children = [] } = shape
+  const element = create(name, attributes, page)
+  if (text !== undefined) element.textContent = text
+  element.append(...children.map((child) => shapeToElement(child, page)))
+  return element
+}
+
+/**
+ * Creates an element of SVG.
+ *
+ * @param name Its name.
+ * @param attributes Its attributes.
+ * @param page Document that owns it.
+ */
+function create(name: string, attributes: Shape['attributes'], page: Document): Element {
+  const element = page.createElementNS(NAMESPACE, name)
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, written(value))
+  return element
 }
 
 /**

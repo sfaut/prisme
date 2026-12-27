@@ -5,6 +5,7 @@
 import { type Chart, createChart, dataProvider } from 'abscisse'
 import 'abscisse/element'
 
+import { AROUND } from './around'
 import { BARS } from './bars'
 import type { Example } from './example'
 import { describe, format } from './french'
@@ -58,7 +59,7 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
   charts.push(drawn)
 }
 
-for (const [id, examples] of Object.entries({ bars: BARS, lines: LINES })) {
+for (const [id, examples] of Object.entries({ around: AROUND, bars: BARS, lines: LINES })) {
   const place = document.querySelector(`#${id}`) as Element
   for (const example of examples) show(example, place)
 }

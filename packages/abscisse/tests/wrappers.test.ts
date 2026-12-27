@@ -128,6 +128,55 @@ describe.each([
     expect(host.querySelector('svg')?.textContent).toContain('01022026')
   })
 
+  it('reads with the keyboard, and says it to a screen reader', async () => {
+    await start()
+    const svg = host.querySelector('svg') as SVGSVGElement
+    const said = () => svg.getAttribute('aria-valuetext')
+    const press = (key: string) =>
+      svg.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    const tooltip = () => host.querySelector('.abscisse-tooltip')
+    expect(svg.getAttribute('role')).toBe('slider')
+    expect(svg.getAttribute('aria-label')).toBe(
+      'Lines of France, Belgique, from 2026-01 to 2026-02',
+    )
+    expect(said()).toBe('2026-01: France 160, Belgique 105')
+    expect(tooltip()).toBeNull()
+    press('ArrowRight')
+    expect(said()).toBe('2026-01: France 160, Belgique 105')
+    press('ArrowRight')
+    expect(said()).toBe('2026-02: France 145, Belgique 90')
+    expect(svg.getAttribute('aria-valuenow')).toBe('2')
+    expect(tooltip()?.textContent).toBe('2026-02France145Belgique90')
+    press('ArrowDown')
+    press('Enter')
+    expect(picked).toEqual([{ x: '2026-02', series: 'France' }])
+    press('Escape')
+    expect(tooltip()).toBeNull()
+  })
+
+  it('follows the pointer, and leaves with it', async () => {
+    await start()
+    const root = host.querySelector('.abscisse') as HTMLElement
+    const move = (type: string, clientX: number, clientY: number) =>
+      root.dispatchEvent(new MouseEvent(type, { clientX, clientY, bubbles: true }))
+    move('pointermove', 60, 60)
+    expect(host.querySelector('.abscisse-tooltip')?.textContent).toContain('2026-01')
+    expect(host.querySelectorAll('circle')).toHaveLength(2)
+    move('pointerleave', 0, 0)
+    expect(host.querySelector('.abscisse-tooltip')).toBeNull()
+    expect(host.querySelectorAll('circle')).toHaveLength(0)
+  })
+
+  it('is a plain picture when it is not interactive', async () => {
+    await start({ options: { ...INPUT.options, interactive: false } })
+    const svg = host.querySelector('svg')
+    expect([svg?.getAttribute('role'), svg?.hasAttribute('tabindex')]).toEqual(['img', false])
+    const root = host.querySelector('.abscisse') as HTMLElement
+    root.dispatchEvent(new MouseEvent('pointermove', { clientX: 60, clientY: 60, bubbles: true }))
+    expect(host.querySelector('.abscisse-tooltip')).toBeNull()
+    expect(mounted.toSvg({ width: 300, height: 200 })).toContain('role="img"')
+  })
+
   it('draws again with other settings, without reading again', async () => {
     const provider = dataProvider(sales)
     const read = vi.spyOn(provider, 'read')

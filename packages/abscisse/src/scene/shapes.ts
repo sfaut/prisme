@@ -3,6 +3,9 @@
  * text. The layout gives them without a browser.
  */
 
+import type { Frame } from './axes'
+import type { Model } from './model'
+
 /**
  * An element of SVG.
  */
@@ -49,6 +52,49 @@ export interface Scene {
   height: number
   shapes: Shape[]
   spots: Spot[]
+
+  /**
+   * What the drawing shows, in a sentence, for those who do not see it.
+   */
+  label?: string
+
+  /**
+   * How to read the figures under the pointer, `null` when there are none.
+   */
+  plot: Plot | null
+}
+
+/**
+ * Where the figures of a drawing stand, for what follows the pointer.
+ */
+export interface Plot {
+  /**
+   * Figures drawn.
+   */
+  model: Model
+  frame: Frame
+
+  /**
+   * Whether the figures go along the width, and the values of X along the height.
+   */
+  lying: boolean
+  stacked: boolean
+
+  /**
+   * Position of each value of X, and room of each one.
+   */
+  positions: readonly number[]
+  slot: number
+
+  /**
+   * Position of the figure of a series, `null` without one.
+   */
+  heightOf(series: number, place: number): number | null
+
+  /**
+   * Value at a position of the axis of the figures.
+   */
+  valueAt(position: number): number
 }
 
 /**
@@ -79,6 +125,12 @@ export interface Theme {
    * Notes that call for care.
    */
   warning: string
+
+  /**
+   * Background and text of the tooltip, and of the values written on the axes by the guides.
+   */
+  tooltip: string
+  tooltipText: string
   font: string
 }
 
@@ -104,4 +156,20 @@ export function textAt(
   anchor: 'start' | 'middle' | 'end' = 'start',
 ): Shape {
   return { name: 'text', attributes: { x, y, fill, 'text-anchor': anchor }, text: content }
+}
+
+/**
+ * Parts a text from what it covers, by a ring in the color of the background.
+ *
+ * @param shape Text.
+ * @param theme Colors.
+ */
+export function withHalo(shape: Shape, { surface }: Theme): Shape {
+  const ring = {
+    stroke: surface,
+    'stroke-width': 3,
+    'stroke-linejoin': 'round',
+    'paint-order': 'stroke',
+  }
+  return { ...shape, attributes: { ...shape.attributes, ...ring } }
 }

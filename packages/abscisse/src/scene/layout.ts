@@ -3,6 +3,7 @@
  * is needed: the widths of the texts are given.
  */
 
+import type { Value } from '../contracts/data'
 import type { Size } from '../contracts/options'
 import { ChartError } from '../messages'
 import { LINE, prepareAbscissa } from './abscissa'
@@ -10,10 +11,15 @@ import { placeBars, placeLines, roomAtEnds } from './along'
 import type { Frame } from './axes'
 import { drawBars } from './bars'
 import { drawLines } from './lines'
+import { drawLabels, roomForLabels } from './labels'
+import { prepareLegend } from './legend'
 import { layoutLying } from './lying'
 import { type Model, move } from './model'
 import { tell } from './notes'
 import { drawOrdinate, scaleOrdinate, ticksIn } from './ordinate'
+import { plotOf } from './plot'
+import { drawReferences, placeReferences } from './references'
+import { createRoom } from './room'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Scene, textAt } from './shapes'
 import { layersOf } from './stack'
@@ -30,12 +36,35 @@ export type { Setting } from './setting'
  *     with the figures.
  */
 export function layout(model: Model, setting: Setting): Scene {
-  const { kind } = setting.spec
-  if (kind === 'lines') return layoutUpright(model, setting)
-  if (kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
-  if (setting.options.axes.y.scale === 'log') throw new ChartError('log-and-bars')
-  const bars = settleBars(model, setting)
-  return layoutUpright(bars.model, bars.setting)
+  const { spec, options, size } = setting
+  const { kind } = spec
+  if (kind !== 'lines' && kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
+  if (kind === 'bars' && options.axes.y.scale === 'log') throw new ChartError('log-and-bars')
+  const legend = prepareLegend(model, setting)
+  const { top, right, bottom } = legend.inset
+  const inner: Setting = {
+    ...setting,
+    size: { width: size.width - right, height: size.height - bottom },
+    above: top,
+  }
+  const settled = kind === 'bars' ? settleBars(model, inner) : { model, setting: inner }
+  const scene = layoutUpright(settled.model, settled.setting)
+  const label = summaryOf(settled.model, setting)
+  return { ...scene, ...size, label, shapes: [...legend.shapes, ...scene.shapes] }
+}
+
+/**
+ * Says what a chart shows, in a sentence.
+ *
+ * @param model Figures.
+ * @param setting What is drawn, and texts.
+ */
+function summaryOf({ series, x }: Model, { spec, format, describe }: Setting): string {
+  const write = (value: Value | undefined) =>
+    value === null || value === undefined ? '—' : format(value, spec.x?.field ?? '', 'label')
+  const names = series.map(({ name }) => name).join(', ')
+  const values = { names, first: write(x[0]), last: write(x.at(-1)) }
+  return describe({ code: `summary-${spec.kind}`, values })
 }
 
 /**
@@ -67,7 +96,7 @@ function settleBars(model: Model, setting: Setting): { model: Model; setting: Se
  * @throws ChartError When the settings do not go with the figures.
  */
 function layoutUpright(model: Model, setting: Setting): Scene {
-  const { spec, options, size, theme, measure, format } = setting
+  const { spec, options, size, theme, measure, format, above = 0 } = setting
   const { width, height } = size
   const { x: axisX, y: axisY } = options.axes
   const stacked = spec.stack !== undefined
@@ -76,22 +105,29 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   const layers = layersOf(model, spec.stack, options.absent)
   const bars = spec.kind === 'bars'
   if (bars && spec.direction === 'horizontal') return layoutLying(model, layers, setting)
-  const top = axisY.title === '' ? FONT_SIZE / 2 + 2 : LINE + FONT_SIZE / 2 + 4
-  const range = (bottom: number) =>
-    scaleOrdinate(layers, setting, [bottom, top], ticksIn(height, false))
+  const top = above + (axisY.title === '' ? FONT_SIZE / 2 + 2 : LINE + FONT_SIZE / 2 + 4)
+  const labels = roomForLabels(model, setting, false)
+  const range = (bottom: number) => {
+    const sides = [
+      bottom - labels.low,
+      Math.min(top + labels.high, bottom - labels.low - 1),
+    ] as const
+    return scaleOrdinate(layers, setting, sides, ticksIn(height - above, false))
+  }
   const share = spec.stack === 'shares'
   const { field = '' } = spec.y[0] ?? {}
   const write = (value: number) => format(value, field, share ? 'share' : 'axis')
 
   // The values of the axis do not depend on its exact height: their width comes first.
-  const values = range(Math.max(top + 1, height - 3 * LINE)).ticks(ticksIn(height, share))
+  const values = range(Math.max(top + 1, height - 3 * LINE)).ticks(ticksIn(height - above, share))
   const widest = Math.ceil(Math.max(0, ...values.map((value) => measure(write(value)))))
   const ends = roomAtEnds(model, setting)
   const left = Math.min(Math.max(widest + GAP, ends.left), width / 2)
   const right = Math.max(left + 1, width - ends.right)
   const sides: [number, number] = [left, right]
   const along = bars ? placeBars(model, sides) : placeLines(model, options, sides)
-  const { partial, notes } = tell(model, layers, along, sides, setting)
+  const { placed, outside } = placeReferences(model, along, sides, setting)
+  const { partial, notes } = tell(model, layers, along, sides, setting, outside)
   const written = notes.flatMap(({ text, warning }) =>
     wrap(text, width, measure).map((line) => ({ line, warning })),
   )
@@ -115,21 +151,28 @@ function layoutUpright(model: Model, setting: Setting): Scene {
   const marks = bars
     ? drawBars({ ...common, along, limits: [top, bottom], lying: false })
     : drawLines({ ...common, positions: along.positions, frame, theme })
+  const room = createRoom()
+  const fixed = drawReferences(placed, scale.at, frame, false, room, setting)
+  const { spots } = marks
+  const figures = drawLabels({ model, layers, spots, frame, lying: false, room }, setting)
   const title = cut(axisY.title, width, measure)
   return {
     width,
     height,
     shapes: [
-      ...(title === '' ? [] : [textAt(0, FONT_SIZE, title, theme.text)]),
-      ...drawOrdinate(scale, scale.ticks(ticksIn(height, share)), frame, write, setting),
+      ...(title === '' ? [] : [textAt(0, above + FONT_SIZE, title, theme.text)]),
+      ...drawOrdinate(scale, scale.ticks(ticksIn(height - above, share)), frame, write, setting),
       ...abscissa.draw(frame),
       ...marks.shapes,
+      ...fixed,
+      ...figures,
       ...written.map(({ line, warning }, index) => {
         const y = height - 4 - (written.length - 1 - index) * LINE
         return textAt(0, y, line, warning ? theme.warning : theme.muted)
       }),
     ],
-    spots: marks.spots,
+    spots,
+    plot: plotOf({ model, layers, frame, along, scale, lying: false, stacked }),
   }
 }
 
@@ -143,5 +186,5 @@ function layoutUpright(model: Model, setting: Setting): Scene {
 export function messageScene(text: string, size: Size, color: string): Scene {
   const { width, height } = size
   const shapes = [textAt(width / 2, height / 2, text, color, 'middle')]
-  return { width, height, shapes, spots: [] }
+  return { width, height, shapes, spots: [], plot: null }
 }

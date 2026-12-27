@@ -4,6 +4,7 @@
 
 import { boundsOf, type Frame, type NumberScale, scaleNumbers } from './axes'
 import { hasArea } from './lines'
+import { valuesOf } from './references'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Shape, textAt } from './shapes'
 import type { Layer } from './stack'
@@ -21,7 +22,7 @@ export function ticksIn(height: number, share: boolean): number {
 
 /**
  * Scale of the figures. It starts at 0 under bars and filled areas, since their length tells the
- * figure.
+ * figure, and holds the fixed lines that its bounds let in.
  *
  * @param layers Figures placed.
  * @param setting Settings.
@@ -41,7 +42,10 @@ export function scaleOrdinate(
   const drawn = layers.flatMap(({ top }) => boundsOf(log ? positive(top) : top) ?? [])
   const filled = spec.kind === 'bars' || hasArea(options.area, spec.stack !== undefined)
   const zero = settings.zero || filled
-  const bounds = boundsOf(zero && !log ? [0, ...drawn] : drawn)
+  const fixed = valuesOf({ options })
+    .filter((value) => value >= (settings.min ?? -Infinity) && value <= (settings.max ?? Infinity))
+    .filter((value) => !log || value > 0)
+  const bounds = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
   return scaleNumbers(bounds, settings, positions, count, path)
 }
 
@@ -53,6 +57,7 @@ export function scaleOrdinate(
 function shares(scale: NumberScale): NumberScale {
   return {
     at: scale.at,
+    valueAt: scale.valueAt,
     ticks: (count) => {
       const [low, high] = [0, 100].map((share) => scale.ticks(count).includes(share))
       return low && high && count > 2 ? [0, 25, 50, 75, 100] : scale.ticks(count)

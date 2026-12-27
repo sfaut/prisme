@@ -20,6 +20,7 @@ import { HAIR } from './trace'
  * @param along Places along X.
  * @param range First and last positions.
  * @param setting Settings and texts.
+ * @param outside Names of the fixed lines that have no place.
  */
 export function tell(
   model: Model,
@@ -27,6 +28,7 @@ export function tell(
   along: Along,
   range: readonly [number, number],
   setting: Setting,
+  outside: readonly string[] = [],
 ): { partial: Ends; notes: { text: string; warning: boolean }[] } {
   const { spec, options, format, describe } = setting
   const { x, y } = options.axes
@@ -73,6 +75,9 @@ export function tell(
   const dense = bars ? losesBars(along, lanes) : isDense(positions.length, range[1] - range[0])
   if (dense) {
     notes.push({ code: 'reduced', values: { count: positions.length } })
+  }
+  if (outside.length > 0) {
+    notes.push({ code: 'reference-outside', values: { names: outside.join(', ') } })
   }
   const { legible } = options
   if (bars && model.placing.kind !== 'dates' && legible > 0 && model.x.length > legible) {

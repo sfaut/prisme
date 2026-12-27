@@ -230,7 +230,11 @@ export interface AxisLabelOptions {
  * Follows the pointer.
  */
 export interface GuideOptions {
-  line?: 'none' | 'solid' | 'dashed' | 'band'
+  /**
+   * On X, default: 'auto', a line for lines, a band for bars. On Y, default: 'none'; a band is
+   * drawn as a line.
+   */
+  line?: 'auto' | 'none' | 'solid' | 'dashed' | 'band'
 
   /**
    * Value shown on the axis. Default: false.
@@ -269,6 +273,11 @@ export interface LegendOptions {
    * Default: 'top'.
    */
   place?: 'top' | 'right' | 'bottom' | 'none'
+
+  /**
+   * Shown for a single series too. Default: false.
+   */
+  single?: boolean
 }
 
 export interface TooltipOptions {

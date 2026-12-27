@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 6 to 15.
+> **Left**: steps 7 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -130,8 +130,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 6. Around the marks
 
-- ⬜ Tooltip, guides, fixed lines, legend, labels that never overlap
-- ⬜ Keyboard, screen readers
+- ✅ Tooltip, guides, fixed lines, legend, labels that never overlap (`docs/reference/PERFORMANCES.md`, section 32)
+- ✅ Keyboard, screen readers
 
 ## 7. Pivoteur
 
@@ -193,6 +193,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Base of the library, `packages/abscisse/` (step 3) |
 | 2026-12-27 | Lines (step 4) |
 | 2026-12-27 | Bars (step 5) |
+| 2026-12-27 | Around the marks (step 6) |
 
 What changed on the way:
 
@@ -202,7 +203,10 @@ What changed on the way:
 - Bars start at 0 by default, but a bound given is applied even when it leaves 0 out, without a warning: the axes and the labels show the scale and the values. For the same reason, a bound given is always written on its axis, for lines too. A logarithmic axis is refused, as it has no 0.
 - Numbers on X stand side by side under bars, which show categories, and where their value says under lines. Dates stand where they fall under both.
 - A slice covered in part narrows the whole group of bars, which stay together, down to 3 pixels a bar: 5 days out of a quarter would not be seen.
+- The legend, the fixed lines and the labels of the values belong to the drawing, hence to its export; the tooltip and the guides belong to the page.
+- A fixed line stands at a date between two slices too: on 14 February, it crosses the month of February at its middle.
+- The drawing is a slider for a screen reader, which reads the figures of each X as the arrows move.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
 - `web/` does not depend on Abscisse yet: the dependency comes with its first use, at step 12.
 
-**Left**: steps 6 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 7 to 15. The conclusion is completed as the steps are done.

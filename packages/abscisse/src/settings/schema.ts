@@ -83,7 +83,15 @@ const axis = (grid: boolean) => ({
   },
 })
 
-const GUIDE = { line: choice('none', ['none', 'solid', 'dashed', 'band']), label: flag(false) }
+/**
+ * Rules of a guide.
+ *
+ * @param line What it draws by default.
+ */
+const guide = (line: 'auto' | 'none') => ({
+  line: choice(line, ['auto', 'none', 'solid', 'dashed', 'band']),
+  label: flag(false),
+})
 
 const SCHEMA: Schema<ChartOptions> = {
   size,
@@ -125,13 +133,13 @@ const SCHEMA: Schema<ChartOptions> = {
   absent: choice('cut', ['cut', 'zero', 'join', 'dashed']),
   edges: choice('extent', ['extent', 'full']),
   axes: { x: axis(false), y: axis(true) },
-  guides: { x: GUIDE, y: GUIDE },
+  guides: { x: guide('auto'), y: guide('none') },
   references: list([], readReference),
   valueLabels: {
     show: choice('none', ['none', 'all', 'last', 'extremes']),
     overlap: choice('hide', ['hide', 'keep']),
   },
-  legend: { place: choice('top', ['top', 'right', 'bottom', 'none']) },
+  legend: { place: choice('top', ['top', 'right', 'bottom', 'none']), single: flag(false) },
   tooltip: {
     trigger: choice('group', ['group', 'mark', 'none']),
     values: choice('all', ['all', 'pointed']),

@@ -84,7 +84,7 @@ export function placeLines(
     return {
       positions: [middle],
       slot,
-      scale: { at: () => middle, ticks: () => [at[0] as number] },
+      scale: { at: () => middle, valueAt: () => at[0] as number, ticks: () => [at[0] as number] },
     }
   }
   const drawn = settings.scale === 'log' ? positive(at) : at
@@ -111,6 +111,7 @@ export function placeBars({ x, placing }: Model, range: readonly [number, number
   const ratio = (range[1] - range[0]) / length
   const scale = {
     at: (place: number) => range[0] + (place - first + gap / 2) * ratio,
+    valueAt: (position: number) => first - gap / 2 + (position - range[0]) / ratio,
     ticks: () => at.slice(0, 1),
   }
   return { positions: at.map(scale.at), slot: gap * ratio, scale }

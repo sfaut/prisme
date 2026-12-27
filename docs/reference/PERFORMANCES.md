@@ -2772,3 +2772,20 @@ pixels, median of three runs.
 **Decision**: the bars of a series make one path, in place of one element per bar. When
 each bar has less than a pixel, the highest and the lowest of each column of pixels are
 kept, and the chart says that it is reduced.
+
+## 32. Tooltip of Abscisse, up to 1 million points
+
+**Measure**, on 2026-12-27, in headless Chrome, a frame of 1,000 by 320 pixels: 200
+moves of the pointer across the chart. The time goes from the event to the page laid out
+again, tooltip and guides included, without the painting.
+
+| Chart | Median | 95% of the moves under | Longest |
+|---|---|---|---|
+| line of 1,000,000 points | 0.4 ms | 0.7 ms | 7.4 ms |
+| 24 lines of 500 points | 1.0 ms | 1.5 ms | 2.6 ms |
+| 10,000 bars | 0.3 ms | 0.5 ms | 2.1 ms |
+| 4 lines of 24 points | 0.3 ms | 0.4 ms | 0.7 ms |
+
+**Decision**: the tooltip is computed at each move, without a delay nor an index of the
+points: a frame lasts 16 ms at 60 images per second. In a chart that is reduced, only the
+points drawn are read, which keep the peaks.
