@@ -30,6 +30,12 @@ export const FUNNEL: Example[] = [
     spec: SPEC,
   },
   {
+    title: 'To the right',
+    text: 'The same steps from left to right, by the direction.',
+    data: VISITORS,
+    spec: { ...SPEC, direction: 'horizontal' },
+  },
+  {
     title: 'Bars alone',
     text: 'The steps apart, with the share of the first one.',
     data: VISITORS,

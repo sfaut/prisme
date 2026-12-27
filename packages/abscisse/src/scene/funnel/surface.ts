@@ -5,7 +5,7 @@
 import { boxSurface } from '../boxes'
 import type { Setting } from '../setting'
 import type { Surface } from '../surface'
-import type { Step } from './layout'
+import type { Step } from './steps'
 
 /**
  * Makes a funnel readable.
@@ -43,5 +43,6 @@ export function funnelSurface(funnel: readonly Step[], setting: Setting): Surfac
       more: 0,
     }),
     setting,
+    spec.direction === 'horizontal' ? 'horizontal' : 'vertical',
   )
 }

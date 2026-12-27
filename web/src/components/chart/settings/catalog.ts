@@ -221,7 +221,7 @@ const ARRANGEMENT: SettingGroup = {
     {
       name: 'direction',
       label: () => t('chart.setting.direction'),
-      kinds: ['bars'],
+      kinds: ['bars', 'funnel'],
       own: true,
       option: null,
       control: {

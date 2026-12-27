@@ -524,7 +524,7 @@ export interface ChartSpec {
   /** Adds the series up, in values or in % of the total. */
   stack?: 'values' | 'shares'
 
-  /** Bars only. Default: 'vertical'. */
+  /** Bars, upright or lying, and funnel, whose steps go down or to the right. Default: 'vertical'. */
   direction?: 'vertical' | 'horizontal'
 
   /**
@@ -1129,6 +1129,7 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 `kind: 'funnel'` shows what is left of a quantity from one step to the next: a bar per value of X, as wide as its figure, around one middle. The steps follow the order of the rows, or that of their figures (`sort: 'value'`).
 
 - `options.funnel.shares`: the share of the first step, on the right, and that of the step before, between both (default); one of them; or none.
+- `direction`: the steps go down (`vertical`, default) or to the right (`horizontal`): the names are then over the bars, the figures and the shares of the first step under them.
 - `options.funnel.joined`: a lighter shape joins each step to the next one.
 - One figure, without series. A negative one is refused by a message; a step without a figure is left out and counted.
 - The widest bar is that of the greatest figure, which is not always the first one: a step may grow.

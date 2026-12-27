@@ -248,7 +248,7 @@ What changed on the way:
 - A chart cell has no run: it shows the state of the cell it draws, and its button runs that cell. **Tout exécuter** runs the SQL cells, and the charts follow.
 - A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
 - The radar, asked on the way, joined the six kinds after step 15. It reads its figures on the axis of the lines and of the bars, with their settings.
-- The funnel, asked on the way too, writes the share of the first step and that of the step before: they answer two questions.
+- The funnel, asked on the way too, takes the direction of the bars, and writes the share of the first step and that of the step before: they answer two questions.
 - The bars of a stack are parted by one line of a pixel of the screen, on whole pixels: between 1 and 3 pixels wide and blurred before, it looked irregular. Measured on the screen at 100, 125 and 150%.
 - A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 

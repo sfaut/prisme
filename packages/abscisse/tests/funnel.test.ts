@@ -23,8 +23,13 @@ const rowsOf = (values: (number | null)[]): Rows =>
 /**
  * Prepares and draws a funnel, texts at 6 pixels a character.
  */
-async function draw(rows: Rows, options: ChartOptions = {}, size = { width: 600, height: 300 }) {
-  const spec = settleSpec(SPEC)
+async function draw(
+  rows: Rows,
+  options: ChartOptions = {},
+  size = { width: 600, height: 300 },
+  direction: 'vertical' | 'horizontal' = 'vertical',
+) {
+  const spec = settleSpec({ ...SPEC, direction })
   const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
   const setting = {
     spec,
@@ -100,5 +105,32 @@ describe('funnel', () => {
     expect(told(1)).toEqual(['n 50', 'Share of s1 50%'])
     expect(told(2)).toEqual(['n 10', 'Share of s1 10%', 'Share of s2 20%'])
     expect(surface.move('ArrowDown', { place: 0, series: -1 })).toEqual({ place: 1, series: -1 })
+  })
+
+  it('goes to the right, with the same texts', async () => {
+    const [rows, size] = [rowsOf([100, 50, 10]), { width: 600, height: 300 }]
+    const down = await draw(rows)
+    const { bars, texts, surface, scene } = await draw(rows, {}, size, 'horizontal')
+    const heights = bars.map(({ attributes }) => Number(attributes.height))
+    expect(heights[1]).toBeCloseTo((heights[0] ?? 0) / 2)
+    expect(new Set(bars.map(({ attributes }) => attributes.width)).size).toBe(1)
+    expect(texts.toSorted()).toEqual(down.texts.toSorted())
+    expect(surface.orientation).toBe('horizontal')
+    const { left = 0 } = scene.funnel?.[1]?.box ?? {}
+    expect(surface.find(left + 5, 20)).toEqual({ place: 1, series: -1 })
+  })
+
+  it.each([
+    [600, 300, 80],
+    [120, 80, 5],
+    [900, 300, 2],
+  ])('stays in %i × %i to the right, with %i steps', async (width, height, count) => {
+    const rows = rowsOf(Array.from({ length: count }, (_, n) => 1000 * (count - n)))
+    const { scene } = await draw(rows, {}, { width, height }, 'horizontal')
+    for (const { mark } of scene.funnel ?? []) {
+      expect(mark.left).toBeGreaterThanOrEqual(-0.01)
+      expect(mark.right).toBeLessThanOrEqual(width + 0.01)
+      expect(mark.bottom).toBeLessThanOrEqual(height)
+    }
   })
 })

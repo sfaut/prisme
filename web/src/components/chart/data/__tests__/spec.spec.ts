@@ -37,8 +37,9 @@ describe('chartSpec', () => {
     expect(draw('donut')).toEqual({ kind: 'pie', x: COUNTRY, y: [AMOUNT] })
     expect(draw('ranks')).toEqual({ kind: 'ranks', y: [AMOUNT], series: COUNTRY, best: 'highest' })
     expect(draw('radar', { stack: 'shares' })).toEqual({ kind: 'radar', x: COUNTRY, y: [AMOUNT] })
-    expect(draw('funnel', { series: 'country', sort: 'value' })).toMatchObject({
+    expect(draw('funnel', { sort: 'value', direction: 'horizontal' })).toMatchObject({
       kind: 'funnel',
+      direction: 'horizontal',
       x: COUNTRY,
       sort: 'value',
     })
