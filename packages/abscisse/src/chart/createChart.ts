@@ -1,30 +1,31 @@
 /**
- * Life of a chart: its settings are checked, the question goes to the provider, the answer is
+ * Life of a chart: its settings are checked, the question goes to the source, the answer is
  * prepared, placed and drawn, then drawn again when something changes. The figures are read again
- * only when the question or the provider changes; an answer no longer awaited is given up.
+ * only when the question or the data change; an answer no longer awaited is given up.
  */
 
-import type { Chart, ChartInput, ChartState, ValueFormat } from '../contracts/chart'
-import type { ChartTable, DataQuery, Value } from '../contracts/data'
+import type { Chart, ChartInput, ChartState } from '../contracts/chart'
+import type { ChartTable, DataQuery, DataSource, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
-import { checkQuestion, questionOf, withClasses } from '../data/question'
+import { sourceOf } from '../data/dataSource'
+import { checkQuestion, questionOf, withBins } from '../data/question'
 import { checkTable } from '../data/table'
-import { shortOf } from '../dates/names'
 import { toElement, toText } from '../draw/svg'
 import { type Colors, PAGE, resolve, resolveColor } from '../draw/theme'
-import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
+import { type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
 import { type Figures, figuresOf, isEmpty } from '../scene/figures'
-import { pickedAt } from '../scene/flows/surface'
+import { pickedAt } from '../scene/sankey/surface'
 import { choose, type PieDrawing } from '../scene/pie/surface'
 import type { Key } from '../scene/pie/tree'
-import { inkOn } from '../scene/ink'
+import { textColorOn } from '../scene/ink'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
-import { type SettledOptions, settleOptions } from '../settings/schema'
+import { type CompleteOptions, completeOptions } from '../settings/schema'
 import { number } from '../settings/rules'
-import { settleSpec } from '../settings/spec'
+import { completeSpec } from '../settings/spec'
+import { asChartError, asIs } from './defaults'
 import { createEmitter } from './events'
 import { createReader } from './reader'
 import { createStage } from './stage'
@@ -40,42 +41,13 @@ const WAIT_DELAY = 300
 let made = 0
 
 /**
- * Days of the week, from Monday.
- */
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-/**
- * Writes a value as it is, a date without what the row under it says, a share with its sign.
- *
- * @param value Value.
- * @param _field Its column.
- * @param place Where it is written.
- */
-const asIs: ValueFormat = (value, _field, place) => {
-  if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
-  if (place === 'weekday') return WEEKDAYS[Number(value) - 1] ?? String(value)
-  return place === 'tick' ? shortOf(String(value)) : String(value)
-}
-
-/**
- * The error of a chart: its own, or the reason a provider gives.
- *
- * @param error What was thrown.
- */
-function asChartError(error: unknown): ChartError {
-  if (error instanceof ChartError) return error
-  const reason = error instanceof Error ? error.message : String(error)
-  return new ChartError('read-failed', { reason })
-}
-
-/**
  * Draws a chart in an element, whose other content is left in place.
  *
- * A wrong setting, a wrong data or a provider that fails show their message in place of the
+ * A wrong setting, wrong data or a source that fails show their message in place of the
  * chart, and are told by the event `state`.
  *
  * @param element Element that receives the chart, and gives it its size.
- * @param input What to draw, where the figures come from, and how to draw them.
+ * @param input What to draw, its figures, and how to draw them.
  */
 export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const emitter = createEmitter()
@@ -84,11 +56,11 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   })
   const reader = createReader(
     stage.root,
-    ({ plot, pie, flows, podium, funnel, own }, { place, series }) => {
+    ({ plot, pie, sankey, podium, funnel, own }, { place, series }) => {
       if (state.state !== 'drawn') return
       if (own !== undefined) return emitter.emit('pick', own.pick(place))
       if (pie !== undefined) return pickSlice(pie, place)
-      if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
+      if (sankey !== undefined) return emitter.emit('pick', pickedAt(sankey, place))
       const standing = podium?.[place]
       if (standing !== undefined) return emitter.emit('pick', { x: null, series: standing.name })
       const step = funnel?.[place]
@@ -103,11 +75,12 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   made += 1
   const id = `abscisse-${made}`
   // The first pass comes after the current task: the application can listen before it.
-  const changed = new Set<string>(['spec', 'provider', 'options'])
+  const changed = new Set<string>(['spec', 'data', 'options'])
   let spec: ChartSpec | null = null
-  let options: SettledOptions | null = null
+  let options: CompleteOptions | null = null
   // What is drawn once the settings have completed what is asked.
   let drawn: ChartSpec | null = null
+  let source: DataSource | null = null
   let query: DataQuery | null = null
   let table: ChartTable | null = null
   let model: Figures | null = null
@@ -194,43 +167,41 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * Takes the changes into account: settings, question, then the reading if it is needed.
    */
   function pass(): void {
-    const provider = changed.has('provider')
+    const other = changed.has('data')
     try {
       if (changed.has('spec')) spec = null
       if (changed.has('options')) options = null
       changed.clear()
-      spec ??= settleSpec(given.spec)
-      options ??= settleOptions(given.options)
+      spec ??= completeSpec(given.spec)
+      options ??= completeOptions(given.options)
       stage.resize(options.size)
-      drawn = withClasses(spec, options)
+      drawn = withBins(spec, options)
       const next = questionOf(drawn)
-      if (typeof given.provider?.read !== 'function') {
-        const expected = 'a provider, dataProvider(rows) for example'
-        throw new ChartError('setting-missing', { path: 'provider', expected })
-      }
-      checkQuestion(next, given.provider.capabilities)
+      if (other || source === null) source = sourceOf(given.data)
+      checkQuestion(drawn, source.capabilities)
       const asked = JSON.stringify(next) === JSON.stringify(query)
       if (!asked) zoom = []
-      const same = !provider && asked
+      const same = !other && asked
       query = next
-      if (!same || (table === null && reading === null)) return read(next)
+      if (!same || (table === null && reading === null)) return read(next, source)
       if (table !== null) prepare(table, drawn)
     } catch (error) {
       stopReading()
       // What was wrong is read again whole once it is right.
       if (spec === null) changed.add('spec')
       if (options === null) changed.add('options')
-      if (provider) changed.add('provider')
+      if (other) changed.add('data')
       fail(error)
     }
   }
 
   /**
-   * Asks the provider for the figures.
+   * Asks for the figures.
    *
    * @param asked Question.
+   * @param from Source asked.
    */
-  function read(asked: DataQuery): void {
+  function read(asked: DataQuery, from: DataSource): void {
     stopReading()
     table = null
     const own = new AbortController()
@@ -240,9 +211,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       if (scene === null) stage.show(describe({ code: 'waiting', values: {} }), PAGE.muted)
       stage.wait(true, scene !== null)
     }, WAIT_DELAY)
-    const { provider } = given
     Promise.resolve()
-      .then(() => provider.read(asked, own.signal))
+      .then(() => from.read(asked, own.signal))
       .then(
         (answer) => {
           if (reading !== own) return
@@ -269,7 +239,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * @param what What to draw.
    */
   function prepare(answer: ChartTable, what: ChartSpec): void {
-    model = figuresOf(answer, what)
+    model = figuresOf(answer, what, given.format ?? asIs)
     draw()
   }
 
@@ -285,7 +255,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     colors: Colors,
     font: string,
   ): Setting {
-    const settled = options as SettledOptions
+    const settled = options as CompleteOptions
     const { surface } = resolve(stage.root)
     const written = (color: string) => (colors === PAGE ? color : resolveColor(color, stage.root))
     const byName = Object.entries(settled.colorsByName).map(([name, color]) => [
@@ -306,7 +276,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       format: given.format ?? asIs,
       describe,
       id,
-      ink: (color, opacity) => inkOn(resolveColor(color, stage.root), opacity, surface),
+      ink: (color, opacity) => textColorOn(resolveColor(color, stage.root), opacity, surface),
       zoom,
     }
   }

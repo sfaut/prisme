@@ -3,8 +3,8 @@
  * and never catches the pointer.
  */
 
-import type { SettledOptions } from '../settings/schema'
-import type { Row, Told } from '../scene/reading'
+import type { CompleteOptions } from '../settings/schema'
+import type { Row, TooltipContent } from '../scene/reading'
 import type { Box } from '../scene/room'
 import { FONT_SIZE, type Theme } from '../scene/shapes'
 
@@ -21,7 +21,7 @@ export interface Tooltip {
   /**
    * Shows what is read, around a place of the window: that of the pointer, or of a mark.
    */
-  show(told: Told, around: Box, options: SettledOptions['tooltip'], theme: Theme): void
+  show(told: TooltipContent, around: Box, options: CompleteOptions['tooltip'], theme: Theme): void
   hide(): void
 }
 
@@ -55,12 +55,12 @@ export function createTooltip(root: HTMLElement): Tooltip {
   return {
     show(told, around, options, theme) {
       if (box.parentNode !== root) root.append(box)
-      const dark = options.tone === 'dark'
-      const back = dark ? theme.tooltip : theme.surface
+      const dark = options.background === 'dark'
+      const back = dark ? theme.tooltipSurface : theme.surface
       Object.assign(box.style, {
         background: `color-mix(in srgb, ${back} ${options.opacity * 100}%, transparent)`,
         color: dark ? theme.tooltipText : theme.text,
-        border: dark ? 'none' : `1px solid ${theme.line}`,
+        border: dark ? 'none' : `1px solid ${theme.axis}`,
         left: '0',
         top: '0',
       })
@@ -121,8 +121,8 @@ export function placeAround(
  * @param page Document that owns the elements.
  */
 function contentOf(
-  { title, rows, total, more }: Told,
-  { swatch, shares }: SettledOptions['tooltip'],
+  { title, rows, total, more }: TooltipContent,
+  { swatch, shares }: CompleteOptions['tooltip'],
   page: Document,
 ): HTMLElement[] {
   const make = (name: string, text = '', style: Partial<CSSStyleDeclaration> = {}) => {

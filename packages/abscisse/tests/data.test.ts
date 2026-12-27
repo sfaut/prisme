@@ -1,21 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Columns, DataQuery, Rows } from '../src/contracts/data'
-import { dataProvider, tableFromRows } from '../src/index'
+import { dataSource, tableFromRows } from '../src/index'
 import { freeze, sales } from './helpers'
 
 const { signal } = new AbortController()
-const ask = (data: Rows | Columns, query: DataQuery) =>
-  dataProvider(data).read(freeze(query), signal)
+const ask = (data: Rows | Columns, query: DataQuery) => dataSource(data).read(freeze(query), signal)
 const values = async (data: Rows | Columns, query: DataQuery) =>
   (await ask(data, query)).columns.map((column) => column.values)
 
 const sum = [{ field: 'amount', compute: 'sum' }]
 
-describe('dataProvider', () => {
+describe('dataSource', () => {
   it('adds the sales up by month and by country', async () => {
     const table = await ask(sales, {
-      groups: [{ field: 'sold_at', step: 'month' }, { field: 'country' }],
+      groups: [{ field: 'sold_at', period: 'month' }, { field: 'country' }],
       measures: sum,
     })
     expect(table).toEqual({
@@ -87,7 +86,7 @@ describe('dataProvider', () => {
       { sold_at: '2026-01-04', amount: 40 },
       { sold_at: '2026-03-09', amount: 55 },
     ]
-    const groups: DataQuery['groups'] = [{ field: 'sold_at', step: 'month' }]
+    const groups: DataQuery['groups'] = [{ field: 'sold_at', period: 'month' }]
     const table = await ask(rows, {
       groups,
       measures: [...sum, { field: 'amount', compute: 'avg' }],
@@ -97,7 +96,7 @@ describe('dataProvider', () => {
       [40, 0, 55],
       [40, null, 55],
     ])
-    expect(table.absent).toEqual([1])
+    expect(table.empty).toEqual([1])
   })
 
   it('adds the periods that one series alone lacks', async () => {
@@ -106,16 +105,16 @@ describe('dataProvider', () => {
       { at: '2026-02', who: 'b', amount: 2 },
     ]
     const table = await ask(rows, {
-      groups: [{ field: 'at', step: 'month' }, { field: 'who' }],
+      groups: [{ field: 'at', period: 'month' }, { field: 'who' }],
       measures: sum,
     })
     expect(table.columns[2]?.values).toEqual([1, 0, 0, 2])
-    expect(table.absent).toEqual([1, 2])
+    expect(table.empty).toEqual([1, 2])
   })
 
   it('covers the bounds given', async () => {
     const table = await ask([{ at: '2026-02-10', amount: 1 }], {
-      groups: [{ field: 'at', step: 'month', extent: { from: '2026-01-12', to: '2026-03-20' } }],
+      groups: [{ field: 'at', period: 'month', extent: { from: '2026-01-12', to: '2026-03-20' } }],
       measures: sum,
     })
     expect(table.columns[0]?.values).toEqual(['2026-01', '2026-02', '2026-03'])
@@ -132,7 +131,7 @@ describe('dataProvider', () => {
     expect(table.columns[0]).toMatchObject({ type: 'number' })
     expect(table.columns[0]?.values).toHaveLength(12)
     expect(table.columns[1]?.values[2]).toBe(3)
-    expect(table.absent).toHaveLength(11)
+    expect(table.empty).toHaveLength(11)
   })
 
   it('counts the rows without a date rather than drop them in silence', async () => {
@@ -142,12 +141,12 @@ describe('dataProvider', () => {
         { at: '2026-01-01', amount: 2 },
       ],
       {
-        groups: [{ field: 'at', step: 'year' }],
+        groups: [{ field: 'at', period: 'year' }],
         measures: sum,
       },
     )
     expect(table.columns[1]?.values).toEqual([2])
-    expect(table.notes).toEqual([{ code: 'without-date', count: 1 }])
+    expect(table.notes).toEqual([{ code: 'date-missing', count: 1 }])
   })
 
   it('tells that the periods are too many to be added', async () => {
@@ -157,7 +156,7 @@ describe('dataProvider', () => {
         { at: '2026-01-01', amount: 2 },
       ],
       {
-        groups: [{ field: 'at', step: 'second' }],
+        groups: [{ field: 'at', period: 'second' }],
         measures: sum,
       },
     )
@@ -196,7 +195,7 @@ describe('dataProvider', () => {
   })
 
   it('answers without a row for empty data', async () => {
-    const query: DataQuery = { groups: [{ field: 'at', step: 'month' }], measures: sum }
+    const query: DataQuery = { groups: [{ field: 'at', period: 'month' }], measures: sum }
     expect(await values([], query)).toEqual([[], []])
     expect(await values({ at: [], amount: [] }, query)).toEqual([[], []])
   })
@@ -209,7 +208,7 @@ describe('dataProvider', () => {
     }))
     const start = performance.now()
     const table = await ask(rows, {
-      groups: [{ field: 'at', step: 'month' }, { field: 'who' }],
+      groups: [{ field: 'at', period: 'month' }, { field: 'who' }],
       measures: sum,
     })
     expect(performance.now() - start).toBeLessThan(2000)
@@ -245,7 +244,7 @@ describe('errors of the data', () => {
   })
 
   it('names a date that does not exist', async () => {
-    const query: DataQuery = { groups: [{ field: 'at', step: 'month' }], measures: sum }
+    const query: DataQuery = { groups: [{ field: 'at', period: 'month' }], measures: sum }
     await expect(ask([{ at: '2026-02-30', amount: 1 }], query)).rejects.toThrow(
       '"at" holds "2026-02-30" in row 0, not a date',
     )
@@ -254,7 +253,7 @@ describe('errors of the data', () => {
 
 describe('tableFromRows', () => {
   const query: DataQuery = {
-    groups: [{ field: 'sold_at', step: 'month' }, { field: 'country' }],
+    groups: [{ field: 'sold_at', period: 'month' }, { field: 'country' }],
     measures: sum,
   }
 

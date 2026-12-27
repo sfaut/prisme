@@ -19,7 +19,7 @@ const BRIGHT = 0.3
  * @param opacity Opacity of the color, over the background.
  * @param surface Background, hexadecimal; another form counts as white.
  */
-export function inkOn(color: string, opacity = 1, surface = LIGHT): string | null {
+export function textColorOn(color: string, opacity = 1, surface = LIGHT): string | null {
   const parts = partsOf(color)
   if (parts === null) return null
   const back = partsOf(surface) ?? [1, 1, 1]

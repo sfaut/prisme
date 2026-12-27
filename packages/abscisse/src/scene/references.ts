@@ -3,11 +3,12 @@
  * its bounds are given; a line that has no place is told in words.
  */
 
+import { given } from '../settings/words'
 import type { Reference } from '../contracts/options'
 import type { Value } from '../contracts/data'
 import { finer, readName } from '../dates/names'
 import { dateOf } from '../dates/instant'
-import { PERIODS } from '../dates/slices'
+import { PERIODS } from '../dates/intervals'
 import { refused } from '../settings/rules'
 import type { Along } from './along'
 import type { Frame } from './axes'
@@ -36,7 +37,7 @@ export interface Fixed {
  * @param setting Settings.
  * @throws ChartError On a line whose value is not a number.
  */
-export function valuesOf({ options }: Pick<Setting, 'options'>): number[] {
+export function valuesOfReferences({ options }: Pick<Setting, 'options'>): number[] {
   return options.references.flatMap(({ axis, at }, index) => {
     if (axis !== 'y') return []
     if (typeof at === 'number') return [at]
@@ -59,9 +60,10 @@ export function placeReferences(
   setting: Setting,
 ): { placed: Fixed[]; outside: string[] } {
   const { spec, options } = setting
-  const { min, max, scale } = options.axes.y
-  const [low, high] = spec.stack === 'shares' ? [min ?? 0, max ?? 100] : [min, max]
-  valuesOf(setting)
+  const { scale } = options.axes.y
+  const [min, max] = [given(options.axes.y.min), given(options.axes.y.max)]
+  const [low, high] = spec.stack === 'share' ? [min ?? 0, max ?? 100] : [min, max]
+  valuesOfReferences(setting)
   const placed: Fixed[] = []
   const outside: string[] = []
   options.references.forEach((reference, index) => {
@@ -98,7 +100,7 @@ function positionOf(
   { positions, scale, slot }: Along,
   { spec }: Setting,
 ): number | null {
-  if (placing.kind === 'classes') return finite(scale.at(Number(at)))
+  if (placing.kind === 'bins') return finite(scale.at(Number(at)))
   const known = x.findIndex((value) => value === at || String(value) === String(at))
   if (known >= 0) return positions[known] ?? null
   const bars = hasBars(spec)
@@ -133,7 +135,7 @@ function finite(position: number): number | null {
  * @param placed Lines, with their place.
  * @param valueAt Position of a value on the axis of the figures.
  * @param frame Room of the figures.
- * @param lying Whether the figures go along the width.
+ * @param horizontal Whether the figures go along the width.
  * @param room Room of the texts.
  * @param setting Colors and texts.
  */
@@ -141,7 +143,7 @@ export function drawReferences(
   placed: readonly Fixed[],
   valueAt: (value: number) => number,
   frame: Frame,
-  lying: boolean,
+  horizontal: boolean,
   room: Room,
   { theme, measure }: Setting,
 ): Shape[] {
@@ -149,13 +151,13 @@ export function drawReferences(
   const lines: Shape[] = []
   const names: Shape[] = []
   for (const { reference, at } of placed) {
-    const { axis, label = '', color = '' } = reference
+    const { axis, label = '', color = 'auto' } = reference
     const position = axis === 'y' ? valueAt(at) : at
-    const upright = (axis === 'x') !== lying
+    const upright = (axis === 'x') !== horizontal
     const ends = upright
       ? { x1: position, x2: position, y1: top, y2: bottom }
       : { x1: left, x2: right, y1: position, y2: position }
-    const stroke = color === '' ? theme.text : color
+    const stroke = given(color) ?? theme.text
     const pen = { stroke, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }
     lines.push({ name: 'line', attributes: { ...ends, ...pen } })
     if (label === '') continue

@@ -3,12 +3,12 @@
  */
 
 import type { Value } from '../contracts/data'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 
 /**
  * Colors of a chart.
  */
-type Colors = Pick<SettledOptions, 'colors' | 'colorsByName'>
+type Colors = Pick<CompleteOptions, 'colors' | 'colorsByName'>
 
 /**
  * Name of a value of the data, as the settings and the legend write it.

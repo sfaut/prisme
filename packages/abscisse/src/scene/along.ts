@@ -3,13 +3,13 @@
  */
 
 import type { Value } from '../contracts/data'
-import type { SettledOptions } from '../settings/schema'
-import { READABLE } from './abscissa'
+import type { CompleteOptions } from '../settings/schema'
+import { READABLE } from './xAxis'
 import { boundsOf, type NumberScale, scaleNumbers } from './axes'
-import { BETWEEN } from './calendar'
-import { hasBars, writeX } from './kinds'
+import { MIN_GAP } from './dateAxis'
+import { hasBars, textOfX, writerOf } from './kinds'
 import type { Model } from './model'
-import { positive } from './ordinate'
+import { positive } from './yAxis'
 import { GAP, type Setting } from './setting'
 
 /**
@@ -27,7 +27,7 @@ export interface Along {
   slot: number
 
   /**
-   * Sides of each value of X, for classes: the last one may be narrower.
+   * Sides of each value of X, for bins: the last one may be narrower.
    */
   sides?: [number, number][]
 
@@ -50,22 +50,22 @@ export function roomAtEnds(
   { spec, options, size, format, measure }: Setting,
 ): { left: number; right: number } {
   const { x, placing } = model
-  const { overflow, maxSize } = options.axes.x.labels
+  const { overflow, maxLength } = options.axes.x.labels
   const place = placing.kind === 'dates' ? 'tick' : 'axis'
-  const width = (value: Value) => measure(format(value ?? '—', spec.x?.field ?? '', place))
-  if (placing.kind === 'classes') {
-    const { from, to } = { from: placing.classes[0]?.from, to: placing.classes.at(-1)?.to }
+  const width = (value: Value) => measure(writerOf(format, spec.x, place)(value ?? '—'))
+  if (placing.kind === 'bins') {
+    const { from, to } = { from: placing.bins[0]?.from, to: placing.bins.at(-1)?.to }
     return { left: width(from ?? null) / 2, right: width(to ?? null) / 2 + 2 }
   }
   const [first, last] = [0, x.length - 1].map((at) =>
-    measure(writeX(model, at, (value) => format(value, spec.x?.field ?? '', place))),
+    measure(textOfX(model, at, writerOf(format, spec.x, place))),
   ) as [number, number]
   const own = hasBars(spec) ? size.width / x.length / 2 : 0
   const slot = placing.kind === 'texts' ? size.width / x.length : Infinity
   const whole = overflow === 'thin' || slot < READABLE
   const most = Math.min(whole ? Infinity : slot, size.width / 4)
-  if (overflow === 'rotate' && first + BETWEEN > slot) {
-    return { left: Math.min(first, maxSize) * Math.SQRT1_2 + 2 - own, right: GAP }
+  if (overflow === 'rotate' && first + MIN_GAP > slot) {
+    return { left: Math.min(first, maxLength) * Math.SQRT1_2 + 2 - own, right: GAP }
   }
   return {
     left: Math.min(first, most) / 2 - own,
@@ -82,17 +82,17 @@ export function roomAtEnds(
  */
 export function placeLines(
   { x, placing }: Model,
-  options: SettledOptions,
+  options: CompleteOptions,
   range: readonly [number, number],
 ): Along {
   const at = 'at' in placing ? placing.at : x.map((_, place) => place)
   const numbers = placing.kind === 'numbers'
-  const free = { min: null, max: null, scale: 'linear' as const }
+  const free = { min: 'auto', max: 'auto', scale: 'linear' } as const
   const settings = numbers ? options.axes.x : free
   const slot = (range[1] - range[0]) / Math.max(1, at.length - 1)
   const middle = (range[0] + range[1]) / 2
   // A value alone stands in the middle, unless the bounds are given.
-  if (at.length === 1 && settings.min === null && settings.max === null) {
+  if (at.length === 1 && settings.min === 'auto' && settings.max === 'auto') {
     return {
       positions: [middle],
       slot,

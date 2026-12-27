@@ -117,9 +117,17 @@ export const degrees = () => t('chart.unit.degrees')
 export const share = (value: ChartValue) => Number(value) / 100
 
 /**
- * Value of a bound: a number, or none, read in the figures.
+ * What nothing is typed for, or no color chosen: Abscisse decides.
  */
-export const bound = (value: ChartValue) => (value === '' ? null : value)
+export const orAuto = (value: ChartValue) => (value === '' ? 'auto' : value)
+
+/**
+ * A number whose 0 stands for a word of Abscisse: no limit, or its own choice.
+ *
+ * @param word Word given in place of 0.
+ */
+export const zeroAs = (word: 'all' | 'auto' | 'none') => (value: ChartValue) =>
+  value === 0 ? word : value
 
 /**
  * Value of a number that 0 stands for when nothing is typed.

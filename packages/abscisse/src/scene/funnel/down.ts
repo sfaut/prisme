@@ -7,11 +7,11 @@ import { GAP } from '../setting'
 import { type Shape, FONT_SIZE, textAt } from '../shapes'
 import { cut } from '../texts'
 import {
-  BETWEEN,
+  STEP_GAP,
   type FunnelDrawing,
   type FunnelInput,
   JOINT,
-  LINE,
+  TEXT_HEIGHT,
   SHARE,
   type Step,
 } from './steps'
@@ -44,14 +44,14 @@ export function drawDown({ steps, room, setting, texts }: FunnelInput): FunnelDr
 
   const count = steps.length
   const slot = (room.bottom - room.top) / Math.max(1, count)
-  const gap = count < 2 ? 0 : Math.min(BETWEEN, slot * SHARE)
+  const gap = count < 2 ? 0 : Math.min(STEP_GAP, slot * SHARE)
   const height = Math.max(1, Math.min(HIGHEST, slot - gap))
   const pitch = height + gap
   const start = room.top + Math.max(0, room.bottom - room.top - pitch * count + gap) / 2
   const highest = Math.max(...steps.map(({ value }) => value))
   const lengthOf = (value: number) => (highest > 0 ? ((right - left) * value) / highest : 0)
   // Too many steps for their texts: one in two, in three... keeps its own.
-  const every = Math.max(1, Math.ceil(LINE / pitch))
+  const every = Math.max(1, Math.ceil(TEXT_HEIGHT / pitch))
 
   const placed = steps.map((step, index): Step => {
     const [top, half] = [start + index * pitch, lengthOf(step.value) / 2]
@@ -68,7 +68,7 @@ export function drawDown({ steps, room, setting, texts }: FunnelInput): FunnelDr
     const rate = texts[index + 1]?.rate ?? ''
     const base = (mark.top + mark.bottom) / 2 + FONT_SIZE / 3
     const length = mark.right - mark.left
-    const rx = Math.min(options.bar.radius, height / 2, length / 2)
+    const rx = Math.min(options.funnel.cornerRadius, height / 2, length / 2)
     const bar = { x: mark.left, y: mark.top, width: length, height, rx, fill: color }
     return [
       ...(next === undefined || !options.funnel.joined
@@ -91,7 +91,7 @@ export function drawDown({ steps, room, setting, texts }: FunnelInput): FunnelDr
             ...(part === '' ? [] : [textAt(room.right, base, part, theme.muted, 'end')]),
           ]
         : []),
-      ...(rate === '' || gap < LINE
+      ...(rate === '' || gap < TEXT_HEIGHT
         ? []
         : [textAt(middle, mark.bottom + gap / 2 + FONT_SIZE / 3, rate, theme.text, 'middle')]),
     ]

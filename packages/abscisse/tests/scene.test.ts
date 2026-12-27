@@ -1,15 +1,16 @@
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { ChartTable, Value } from '../src/contracts/data'
 import type { ChartSpec } from '../src/contracts/spec'
 import { toElement, toText } from '../src/draw/svg'
 import { PAGE } from '../src/draw/theme'
-import { describeInEnglish, settleOptions } from '../src/index'
+import { describeInEnglish, completeOptions } from '../src/index'
 import { layout, type Setting } from '../src/scene/layout'
 import { type Model, modelOf } from '../src/scene/model'
 
 const SPEC: ChartSpec = {
-  kind: 'lines',
+  kind: 'line',
   x: { field: 'month' },
   y: [{ field: 'amount' }],
   series: { field: 'country' },
@@ -18,14 +19,14 @@ const SPEC: ChartSpec = {
 /**
  * Table of months, countries and amounts.
  */
-function tableOf(rows: [Value, Value, number | null][], absent: number[] = []): ChartTable {
+function tableOf(rows: [Value, Value, number | null][], empty: number[] = []): ChartTable {
   return {
     columns: ['month', 'country', 'amount'].map((name, index) => ({
       name,
       type: index === 2 ? 'number' : 'text',
       values: rows.map((row) => row[index] ?? null),
     })),
-    absent,
+    empty,
   }
 }
 
@@ -39,7 +40,7 @@ const TABLE = tableOf([
 
 const SETTING: Setting = {
   spec: SPEC,
-  options: settleOptions({ legend: { place: 'none' } }),
+  options: completeOptions({ legend: { place: 'none' } }),
   size: { width: 400, height: 200 },
   theme: PAGE,
   measure: (text) => text.length * 6,
@@ -50,13 +51,13 @@ const SETTING: Setting = {
 const place = (model: Model, size = SETTING.size, options = {}) =>
   layout(model, {
     ...SETTING,
-    options: settleOptions({ legend: { place: 'none' }, ...options }),
+    options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,
   })
 
 describe('model', () => {
   it('gives each series one figure per value of X', () => {
-    const { x, series } = modelOf(TABLE, SPEC)
+    const { x, series } = modelOf(TABLE, SPEC, asIs)
     expect(x).toEqual(['01', '02', '03'])
     expect(series.map(({ name, color, values }) => [name, color, values])).toEqual([
       ['France', 0, [0, 100, 40]],
@@ -65,7 +66,7 @@ describe('model', () => {
   })
 
   it('keeps the color of a series that moves', () => {
-    const { series } = modelOf(TABLE, { ...SPEC, order: ['Belgique', 'Nowhere'] })
+    const { series } = modelOf(TABLE, { ...SPEC, seriesOrder: ['Belgique', 'Nowhere'] }, asIs)
     expect(series.map(({ name, color }) => [name, color])).toEqual([
       ['Belgique', 1],
       ['France', 0],
@@ -73,7 +74,7 @@ describe('model', () => {
   })
 
   it('puts the greatest X first when asked', () => {
-    const { x, series } = modelOf(TABLE, { ...SPEC, sort: 'value' })
+    const { x, series } = modelOf(TABLE, { ...SPEC, sort: 'value' }, asIs)
     expect(x).toEqual(['02', '03', '01'])
     expect(series[0]?.values).toEqual([100, 40, 0])
   })
@@ -85,11 +86,11 @@ describe('model', () => {
       columns: table.columns.map((one) => ({ ...one, values: one.values.slice(1, 3) })),
     }
     const spec: ChartSpec = {
-      kind: 'lines',
+      kind: 'line',
       x: { field: 'month' },
       y: [{ field: 'a' }, { field: 'b' }],
     }
-    expect(modelOf(once, spec).series.map(({ name }) => name)).toEqual(['amount', 'margin'])
+    expect(modelOf(once, spec, asIs).series.map(({ name }) => name)).toEqual(['amount', 'margin'])
   })
 
   it('refuses two values for one point', () => {
@@ -97,7 +98,7 @@ describe('model', () => {
       ['01', 'France', 1],
       ['01', 'France', 2],
     ])
-    expect(() => modelOf(twice, SPEC)).toThrow(
+    expect(() => modelOf(twice, SPEC, asIs)).toThrow(
       '2 values for "01, France": say what to compute, with compute: "sum" for example',
     )
   })
@@ -105,7 +106,7 @@ describe('model', () => {
 
 describe('layout', () => {
   it('places the points on the scale, exactly', () => {
-    const { spots } = place(modelOf(TABLE, SPEC))
+    const { spots } = place(modelOf(TABLE, SPEC, asIs))
     const france = spots.filter(({ series }) => series === 0)
     const [first, second, third] = france
     // The room left by "100" and by half of "03", between the two ends of the axis.
@@ -116,7 +117,7 @@ describe('layout', () => {
   })
 
   it('cuts the line where a figure is missing, and shows a point left alone', () => {
-    const { shapes } = place(modelOf(TABLE, SPEC))
+    const { shapes } = place(modelOf(TABLE, SPEC, asIs))
     expect(shapes.filter(({ name }) => name === 'circle')).toHaveLength(2)
   })
 
@@ -131,9 +132,10 @@ describe('layout', () => {
         [1],
       ),
       SPEC,
+      asIs,
     )
     expect(place(model).spots).toHaveLength(2)
-    expect(place(model, undefined, { absent: 'zero' }).spots).toHaveLength(3)
+    expect(place(model, undefined, { line: { missing: 'zero' } }).spots).toHaveLength(3)
   })
 
   it('leaves labels out when they do not fit, and keeps the others in the drawing', () => {
@@ -142,7 +144,7 @@ describe('layout', () => {
         ([x, name, value]) => [x, name, value],
       ),
     )
-    const { shapes, width } = place(modelOf(table, SPEC))
+    const { shapes, width } = place(modelOf(table, SPEC, asIs))
     const labels = shapes.filter(({ text }) => text?.startsWith('day'))
     expect(labels.length).toBeLessThan(6)
     const edges = labels.map(({ attributes, text = '' }) => {
@@ -161,7 +163,7 @@ describe('layout', () => {
     [20, 15],
     [4000, 3000],
   ])('gives finite positions at %i × %i', (width, height) => {
-    const { shapes } = place(modelOf(TABLE, SPEC), { width, height })
+    const { shapes } = place(modelOf(TABLE, SPEC, asIs), { width, height })
     expect(JSON.stringify(shapes)).not.toMatch(/null|NaN|Infinity/)
   })
 
@@ -169,7 +171,7 @@ describe('layout', () => {
     const rows = figures.map(
       (figure, index) => [String(index), 'a', figure] as [string, string, number],
     )
-    const { spots } = place(modelOf(tableOf(rows), SPEC))
+    const { spots } = place(modelOf(tableOf(rows), SPEC, asIs))
     for (const { y } of spots) {
       expect(y).toBeGreaterThanOrEqual(8)
       expect(y).toBeLessThanOrEqual(178)
@@ -185,7 +187,7 @@ describe('drawing', () => {
       [evil, 'a', 1],
       ['b', 'a', 2],
     ])
-    const scene = place(modelOf(table, SPEC), { width: 900, height: 200 })
+    const scene = place(modelOf(table, SPEC, asIs), { width: 900, height: 200 })
     const element = toElement(scene, 'inherit', document)
     const parsed = new DOMParser().parseFromString(toText(scene, 'inherit'), 'image/svg+xml')
     const root = parsed.documentElement

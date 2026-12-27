@@ -2,6 +2,7 @@
  * The funnel: the widths of its steps, their shares, what it refuses, and its reading.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Rows } from '../src/contracts/data'
@@ -9,11 +10,11 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { figuresOf } from '../src/scene/figures'
 import { layout } from '../src/scene/layout'
 import { type Surface, surfaceOf } from '../src/scene/surface'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SPEC: ChartSpec = { kind: 'funnel', x: { field: 'step' }, y: [{ field: 'n' }] }
 
@@ -29,11 +30,11 @@ async function draw(
   size = { width: 600, height: 300 },
   direction: 'vertical' | 'horizontal' = 'vertical',
 ) {
-  const spec = settleSpec({ ...SPEC, direction })
-  const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec({ ...SPEC, direction })
+  const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
   const setting = {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -41,7 +42,7 @@ async function draw(
       place === 'share' ? `${value}%` : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(figuresOf(table, spec), setting)
+  const scene = layout(figuresOf(table, spec, asIs), setting)
   const texts = scene.shapes.flatMap(({ text }) => (text === undefined ? [] : [text]))
   const bars = scene.shapes.filter(({ name }) => name === 'rect')
   const flows = scene.shapes.filter(({ name }) => name === 'path')
@@ -91,8 +92,10 @@ describe('funnel', () => {
   it('refuses a negative figure, several figures and series', async () => {
     await expect(draw(rowsOf([5, -1]))).rejects.toThrow('"s2" has a negative value')
     const y = [{ field: 'n' }, { field: 'm' }]
-    expect(() => settleSpec({ ...SPEC, y })).toThrow('a funnel follows one figure, 2 given')
-    expect(() => settleSpec({ ...SPEC, series: { field: 'a' } })).toThrow('a funnel has no series')
+    expect(() => completeSpec({ ...SPEC, y })).toThrow('a funnel follows one figure, 2 given')
+    expect(() => completeSpec({ ...SPEC, series: { field: 'a' } })).toThrow(
+      'a funnel has no series',
+    )
   })
 
   it('reads a step with its shares', async () => {
@@ -100,7 +103,7 @@ describe('funnel', () => {
     const { top = 0 } = scene.funnel?.[2]?.box ?? {}
     expect(surface.find(300, top + 5)).toEqual({ place: 2, series: -1 })
     const told = (place: number) =>
-      surface.tell({ place, series: -1 }).rows.map(({ name, value }) => `${name} ${value}`)
+      surface.content({ place, series: -1 }).rows.map(({ name, value }) => `${name} ${value}`)
     expect(told(0)).toEqual(['n 100'])
     expect(told(1)).toEqual(['n 50', 'Share of s1 50%'])
     expect(told(2)).toEqual(['n 10', 'Share of s1 10%', 'Share of s2 20%'])

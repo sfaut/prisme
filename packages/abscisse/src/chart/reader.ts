@@ -4,7 +4,7 @@
  */
 
 import { shapeToElement } from '../draw/svg'
-import { type Reading, sayReading } from '../scene/reading'
+import { type Reading, sentenceOf } from '../scene/reading'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
 import { type Anchor, type Surface, surfaceOf } from '../scene/surface'
@@ -92,8 +92,8 @@ export function createReader(
     const guides = surface.guides(next, from.x, from.y)
     under.replaceChildren(...guides.under.map((shape) => shapeToElement(shape, page)))
     over.replaceChildren(...guides.over.map((shape) => shapeToElement(shape, page)))
-    const told = surface.tell(next)
-    say(on, next.place, sayReading(told))
+    const told = surface.content(next)
+    say(on, next.place, sentenceOf(told))
     const { tooltip: options } = setting.options
     if (options.trigger === 'none') return
     const box = svg.getBoundingClientRect()
@@ -254,7 +254,7 @@ export function createReader(
       svg.setAttribute('aria-valuemax', String(Math.max(1, places.length)))
       const [place] = places
       if (place === undefined) return
-      say(drawn, place, sayReading(surface.tell({ place, series: -1 })))
+      say(drawn, place, sentenceOf(surface.content({ place, series: -1 })))
     },
     clear() {
       leave()

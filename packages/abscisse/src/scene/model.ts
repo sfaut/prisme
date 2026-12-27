@@ -3,7 +3,9 @@
  * the same places. Nothing is computed here: a point given twice is an error.
  */
 
-import type { ChartColumn, ChartTable, NumberClass, Value } from '../contracts/data'
+import type { ValueFormat } from '../contracts/chart'
+import { writerOf } from './kinds'
+import type { ChartColumn, ChartTable, Bin, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { readNumbers } from '../data/values'
 import { ChartError } from '../messages'
@@ -14,9 +16,14 @@ import { placeValues, type Placing } from './places'
  */
 export interface Series {
   /**
-   * Name shown.
+   * Name in the data, by which the settings call it.
    */
   name: string
+
+  /**
+   * Name shown.
+   */
+  label: string
 
   /**
    * Column of its figures.
@@ -37,7 +44,7 @@ export interface Series {
   /**
    * Whether each figure stands for a period without data.
    */
-  absent: boolean[]
+  empty: boolean[]
 }
 
 /**
@@ -55,9 +62,9 @@ export interface Model {
   placing: Placing
 
   /**
-   * Bounds of each value of X, when they are classes of numbers.
+   * Bounds of each value of X, when they are bins of numbers.
    */
-  classes?: NumberClass[] | undefined
+  bins?: Bin[] | undefined
 
   /**
    * Series, in the order of the drawing.
@@ -78,17 +85,18 @@ export interface Model {
 /**
  * Prepares a table whose groups are X, then the series if any.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
+ * @param format Writes a value.
  * @throws ChartError When a point has several values.
  */
-export function modelOf(table: ChartTable, spec: ChartSpec): Model {
+export function modelOf(table: ChartTable, spec: ChartSpec, format: ValueFormat): Model {
   const xs = table.columns[0]?.values ?? []
   const names = spec.series === undefined ? null : (table.columns[1]?.values ?? [])
   const measures = table.columns.slice(names === null ? 1 : 2)
   const places = numbersOf(xs)
   const groups = names === null ? new Map<Value, number>([[null, 0]]) : numbersOf(names)
-  const absent = new Set(table.absent)
+  const empty = new Set(table.empty)
   const counts = countPoints(xs, names, places, groups)
   const twice = counts.findIndex((count) => count > 1)
   if (twice >= 0) {
@@ -97,16 +105,21 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
     const point = [x, ...(names === null ? [] : [name])].map((one) => String(one)).join(', ')
     throw new ChartError('point-twice', { count: counts[twice] as number, point: `"${point}"` })
   }
+  const write = writerOf(format, spec.series, 'label')
   const series = [...groups.keys()].flatMap((name, group) =>
     measures.map((column, measure): Series => {
-      const own = names === null ? '' : name === null ? '—' : String(name)
-      const label = [own, ...(measures.length > 1 || own === '' ? [column.name] : [])]
+      const named = (write: (value: number | string) => string) => {
+        const own = names === null ? '' : name === null ? '—' : write(name)
+        const parts = [own, ...(measures.length > 1 || own === '' ? [column.name] : [])]
+        return parts.filter((part) => part !== '').join(', ')
+      }
       return {
-        name: label.filter((part) => part !== '').join(', '),
+        name: named(String),
+        label: named(write),
         field: spec.y[measure]?.field ?? column.name,
         color: group * measures.length + measure,
         values: Array.from({ length: places.size }, () => null),
-        absent: Array.from({ length: places.size }, () => false),
+        empty: Array.from({ length: places.size }, () => false),
       }
     }),
   )
@@ -117,13 +130,13 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
       const group = groups.get(names?.[row] ?? null) as number
       const one = series[group * measures.length + measure] as Series
       one.values[place] = figure
-      one.absent[place] = absent.has(row)
+      one.empty[place] = empty.has(row)
     })
   })
   const model: Model = {
     x: [...places.keys()],
     placing: { kind: 'texts' },
-    ...(table.classes === undefined ? {} : { classes: classesOf(table.classes, xs, places) }),
+    ...(table.bins === undefined ? {} : { bins: classesOf(table.bins, xs, places) }),
     series,
     extent: table.extent ?? null,
     notes: table.notes ?? [],
@@ -134,33 +147,35 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
 /**
  * Prepares a table that may have no X: its figures then stand at one place without a name.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
+ * @param format Writes a value.
  * @throws ChartError When a point has several values.
  */
-export function modelOfOne(table: ChartTable, spec: ChartSpec): Model {
-  if (spec.x !== undefined) return modelOf(table, spec)
+export function modelOfOne(table: ChartTable, spec: ChartSpec, format: ValueFormat): Model {
+  if (spec.x !== undefined) return modelOf(table, spec, format)
   const values = table.columns[0]?.values.map(() => null) ?? []
   return modelOf(
     { ...table, columns: [{ name: '', type: 'text', values }, ...table.columns] },
     spec,
+    format,
   )
 }
 
 /**
  * Bounds of each value of X, from those of the rows.
  *
- * @param classes Bounds of the class of each row.
+ * @param bins Bounds of the bin of each row.
  * @param xs Value of X of each row.
  * @param places Number of each value of X.
  */
 function classesOf(
-  classes: readonly NumberClass[],
+  bins: readonly Bin[],
   xs: readonly Value[],
   places: ReadonlyMap<Value, number>,
-): NumberClass[] {
-  const own: NumberClass[] = []
-  xs.forEach((x, row) => (own[places.get(x) as number] = classes[row] as NumberClass))
+): Bin[] {
+  const own: Bin[] = []
+  xs.forEach((x, row) => (own[places.get(x) as number] = bins[row] as Bin))
   return own
 }
 
@@ -207,8 +222,9 @@ function countPoints(
  * @param type Type of X.
  */
 function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Model {
-  const { order = [], sort } = spec
-  const rank = ({ name }: Series) => (order.includes(name) ? order.indexOf(name) : order.length)
+  const { seriesOrder = [], sort } = spec
+  const rank = ({ name }: Series) =>
+    seriesOrder.includes(name) ? seriesOrder.indexOf(name) : seriesOrder.length
   const series = model.series.toSorted((a, b) => rank(a) - rank(b))
   const sorted = { ...model, series }
   if (sort === 'value') {
@@ -248,7 +264,7 @@ function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Mode
 function leaveOut(model: Model, known: readonly number[], type: 'number' | 'date'): Model {
   const missing = model.x.indexOf(null)
   const count = model.series.filter(({ values }) => values[missing] !== null).length
-  const note = { code: type === 'date' ? 'without-date' : 'without-number', count }
+  const note = { code: type === 'date' ? 'date-missing' : 'number-missing', count }
   return { ...move(model, known), notes: [...model.notes, note] }
 }
 
@@ -263,11 +279,11 @@ export function move(model: Model, places: readonly number[]): Model {
   return {
     ...model,
     x: take(model.x),
-    ...(model.classes === undefined ? {} : { classes: take(model.classes) }),
+    ...(model.bins === undefined ? {} : { bins: take(model.bins) }),
     series: model.series.map((one) => ({
       ...one,
       values: take(one.values),
-      absent: take(one.absent),
+      empty: take(one.empty),
     })),
   }
 }

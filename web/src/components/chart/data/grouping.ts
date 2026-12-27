@@ -13,7 +13,7 @@ import type { Cell } from '@/api/querySession/state'
 export const PERIODS = [
   'decade',
   'year',
-  'half',
+  'half-year',
   'quarter',
   'month',
   'week',
@@ -30,8 +30,8 @@ export const PARTS = [
   'quarter',
   'month',
   'week',
-  'monthday',
-  'weekday',
+  'day-of-month',
+  'day-of-week',
   'hour',
 ] as const satisfies readonly DatePart[]
 

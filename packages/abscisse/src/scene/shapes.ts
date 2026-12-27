@@ -5,13 +5,13 @@
 
 import type { DrawnSeries, Picked } from '../contracts/chart'
 import type { Frame } from './axes'
-import type { FlowDrawing } from './flows/surface'
+import type { SankeyDrawing } from './sankey/surface'
 import type { Step } from './funnel/steps'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
 import type { Radar } from './radar/layout'
-import type { BumpLine } from './ranks/bump'
-import type { Placed } from './ranks/podium'
+import type { BumpLine } from './ranking/bump'
+import type { PlacedStanding } from './ranking/podium'
 import type { Surface } from './surface'
 
 /**
@@ -84,12 +84,12 @@ export interface Scene {
   /**
    * How to read a Sankey, and its flows in the order they are drawn.
    */
-  flows?: FlowDrawing & { order: readonly number[] }
+  sankey?: SankeyDrawing & { order: readonly number[] }
 
   /**
    * How to read a podium.
    */
-  podium?: readonly Placed[]
+  podium?: readonly PlacedStanding[]
 
   /**
    * Lines of the ranks along the periods, for the one pointed.
@@ -125,7 +125,7 @@ export interface Plot {
   /**
    * Whether the figures go along the width, and the values of X along the height.
    */
-  lying: boolean
+  horizontal: boolean
   stacked: boolean
 
   /**
@@ -172,7 +172,7 @@ export interface Theme {
   /**
    * Lines of the grid and of the axes.
    */
-  line: string
+  axis: string
 
   /**
    * Background of the chart, around the points.
@@ -187,7 +187,7 @@ export interface Theme {
   /**
    * Background and text of the tooltip, and of the values written on the axes by the guides.
    */
-  tooltip: string
+  tooltipSurface: string
   tooltipText: string
   font: string
 }

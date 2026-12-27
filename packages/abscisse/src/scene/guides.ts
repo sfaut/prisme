@@ -6,7 +6,7 @@
 import { colorOf } from './legend'
 import type { Reading } from './reading'
 import type { Setting } from './setting'
-import { hasBars, writeX } from './kinds'
+import { hasBars, textOfX, writerOf } from './kinds'
 import { FONT_SIZE, type Plot, type Shape, textAt } from './shapes'
 
 /**
@@ -31,7 +31,7 @@ export function drawGuides(
   pointer: number,
   setting: Setting,
 ): Guides {
-  const { frame, lying, model, slot } = plot
+  const { frame, horizontal, model, slot } = plot
   const { spec, options, theme, format } = setting
   const { x: guideX, y: guideY } = options.guides
   const at = plot.positions[place] ?? 0
@@ -42,24 +42,24 @@ export function drawGuides(
   const kind = guideX.line === 'auto' ? (bars ? 'band' : 'solid') : guideX.line
   if (kind === 'band')
     under.push(band(at, Math.max(1, plot.widthAt?.(place) ?? slot), plot, theme.text))
-  else if (kind !== 'none') over.push(line(at, lying, kind, plot, theme.muted))
+  else if (kind !== 'none') over.push(line(at, horizontal, kind, plot, theme.muted))
 
-  const [low, high] = lying ? [frame.left, frame.right] : [frame.top, frame.bottom]
+  const [low, high] = horizontal ? [frame.left, frame.right] : [frame.top, frame.bottom]
   const height = Math.max(low, Math.min(high, pointer))
   if (guideY.line !== 'none' && guideY.line !== 'auto')
-    over.push(line(height, !lying, guideY.line, plot, theme.muted))
+    over.push(line(height, !horizontal, guideY.line, plot, theme.muted))
   if (!bars) over.push(...points(plot, place, series, setting))
 
   if (guideX.label) {
-    const text = writeX(model, place, (value) => format(value, spec.x?.field ?? '', 'label'))
+    const text = textOfX(model, place, writerOf(format, spec.x, 'label'))
     over.push(
-      ...(lying ? leftBadge(text, at, plot, setting) : bottomBadge(text, at, plot, setting)),
+      ...(horizontal ? leftBadge(text, at, plot, setting) : bottomBadge(text, at, plot, setting)),
     )
   }
   if (guideY.label) {
-    const place = spec.stack === 'shares' ? 'share' : 'axis'
+    const place = spec.stack === 'share' ? 'share' : 'axis'
     const text = format(rounded(plot, height), spec.y[0]?.field ?? '', place)
-    const draw = lying ? bottomBadge : leftBadge
+    const draw = horizontal ? bottomBadge : leftBadge
     over.push(...draw(text, height, plot, setting))
   }
   return { under, over }
@@ -86,12 +86,12 @@ function rounded({ valueAt }: Plot, position: number): number {
  * @param plot Drawing.
  * @param color Its color.
  */
-function band(at: number, width: number, { frame, lying }: Plot, color: string): Shape {
+function band(at: number, width: number, { frame, horizontal }: Plot, color: string): Shape {
   const { left, right, top, bottom } = frame
-  const [start, end] = lying ? [top, bottom] : [left, right]
+  const [start, end] = horizontal ? [top, bottom] : [left, right]
   const from = Math.max(start, at - width / 2)
   const size = Math.max(0, Math.min(end, at + width / 2) - from)
-  const place = lying
+  const place = horizontal
     ? { x: left, y: from, width: right - left, height: size }
     : { x: from, y: top, width: size, height: bottom - top }
   return { name: 'rect', attributes: { ...place, fill: color, 'fill-opacity': 0.08 } }
@@ -188,7 +188,7 @@ function leftBadge(text: string, at: number, { frame }: Plot, setting: Setting):
  */
 function badge(text: string, x: number, y: number, width: number, { theme }: Setting): Shape[] {
   return [
-    { name: 'rect', attributes: { x, y, width, height: BADGE, rx: 3, fill: theme.tooltip } },
+    { name: 'rect', attributes: { x, y, width, height: BADGE, rx: 3, fill: theme.tooltipSurface } },
     textAt(x + SIDE, y + BADGE / 2 + FONT_SIZE / 3, text, theme.tooltipText),
   ]
 }

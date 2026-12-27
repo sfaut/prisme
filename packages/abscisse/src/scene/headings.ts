@@ -3,7 +3,8 @@
  * of the drawing, and follow it into an export.
  */
 
-import type { SettledOptions } from '../settings/schema'
+import { given } from '../settings/words'
+import type { CompleteOptions } from '../settings/schema'
 import type { Setting } from './setting'
 import { FONT_SIZE, type Shape, textAt } from './shapes'
 import { cut, wrap } from './texts'
@@ -44,12 +45,12 @@ export function prepareHeadings(setting: Setting): { height: number; shapes: Sha
     [options.subtitle, theme.muted],
   ] as const) {
     if (heading.text === '') continue
-    const step = heading.size * LINE_HEIGHT
+    const step = heading.fontSize * LINE_HEIGHT
     const room = Math.floor((size.height * HIGHEST - y) / step)
     // The first line of the title stays, however small the drawing.
     const lines = linesOf(heading, shapes.length === 0 ? Math.max(1, room) : room, setting)
     for (const line of lines) {
-      shapes.push(write(line, y + heading.size * ASCENT, heading, color, size.width))
+      shapes.push(write(line, y + heading.fontSize * ASCENT, heading, color, size.width))
       y += step
     }
   }
@@ -64,11 +65,11 @@ export function prepareHeadings(setting: Setting): { height: number; shapes: Sha
  * @param setting Size and texts.
  */
 function linesOf(
-  { text, size, bold }: SettledOptions['title'],
+  { text, fontSize, bold }: CompleteOptions['title'],
   most: number,
   { size: { width }, measure }: Setting,
 ): string[] {
-  const scaled = (value: string) => (measure(value) * size * (bold ? BOLD : 1)) / FONT_SIZE
+  const scaled = (value: string) => (measure(value) * fontSize * (bold ? BOLD : 1)) / FONT_SIZE
   const lines = wrap(text, width, scaled)
   if (lines.length <= most) return lines
   if (most < 1) return []
@@ -88,14 +89,14 @@ function linesOf(
 function write(
   line: string,
   y: number,
-  { align, size, bold, color: own }: SettledOptions['title'],
+  { align, fontSize, bold, color: own }: CompleteOptions['title'],
   color: string,
   width: number,
 ): Shape {
   const [x, anchor] = (
     { left: [0, 'start'], center: [width / 2, 'middle'], right: [width, 'end'] } as const
   )[align]
-  const shape = textAt(x, y, line, own === '' ? color : own, anchor)
-  const font = { 'font-size': size, ...(bold ? { 'font-weight': 600 } : {}) }
+  const shape = textAt(x, y, line, given(own) ?? color, anchor)
+  const font = { 'font-size': fontSize, ...(bold ? { 'font-weight': 600 } : {}) }
   return { ...shape, attributes: { ...shape.attributes, ...font } }
 }

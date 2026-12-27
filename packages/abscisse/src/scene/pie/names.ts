@@ -2,6 +2,7 @@
  * Texts of the slices: their names, and what their labels say.
  */
 
+import { writerOf } from '../kinds'
 import type { Setting } from '../setting'
 import { cut } from '../texts'
 import { type Node, OTHERS } from './tree'
@@ -12,12 +13,12 @@ import { type Node, OTHERS } from './tree'
  * @param node Slice.
  * @param setting Texts.
  */
-export function nameOf(
-  { key, field, children }: Node,
+export function sliceNameOf(
+  { key, dimension, children }: Node,
   { format, describe }: Pick<Setting, 'format' | 'describe'>,
 ): string {
   if (key === OTHERS) return describe({ code: 'others', values: { count: children.length } })
-  return key === null ? '—' : format(key, field, 'label')
+  return key === null ? '—' : writerOf(format, dimension, 'label')(key)
 }
 
 /**
@@ -43,11 +44,11 @@ export function shareOf(part: number, whole: number, { spec, format }: Setting):
 export function labelOf(node: Node, whole: number, room: number, setting: Setting): string {
   const { spec, options, format, measure } = setting
   const write = {
-    name: () => nameOf(node, setting),
+    name: () => sliceNameOf(node, setting),
     value: () => format(node.value, spec.y[0]?.field ?? '', 'label'),
     share: () => shareOf(node.value, whole, setting),
   }
-  const parts = [...new Set(options.pie.content)].map((part) => write[part]())
+  const parts = [...new Set(options.pie.labelContent)].map((part) => write[part]())
   while (parts.length > 1 && measure(parts.join(' ')) > room) parts.pop()
   return cut(parts.join(' '), room, measure)
 }

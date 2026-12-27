@@ -156,10 +156,10 @@ A column is saved by its name: a choice whose column has left the result gives i
 
 | Field | Type | Default | Role |
 |---|---|---|---|
-| `values` | setting → value | `{}` | Settings of the charts that differ from the default. The server checks their shape and their number; the names, the bounds and the defaults belong to one table of the page, `web/src/components/chart/settings/catalog.ts`, so that a setting is added there alone. A saved value that its setting no longer accepts gives the default. A text has 100,000 characters at most: that of `units.mark.image` holds a whole file, as a `data:` address |
+| `values` | setting → value | `{}` | Settings of the charts that differ from the default. The server checks their shape and their number; the names, the bounds and the defaults belong to one table of the page, `web/src/components/chart/settings/catalog.ts`, so that a setting is added there alone. A saved value that its setting no longer accepts gives the default. A text has 100,000 characters at most: that of `unit.shape.image` holds a whole file, as a `data:` address |
 | `palettes` | `{ id, name, colors }` | `[]` | Palettes of the user: up to 12 colors, each with its light and its dark shade |
 
-The name of a setting is its path in the options of Abscisse (`line.width`), and a test compares every default with that of the library. A chart that uses a palette deleted since takes the default one.
+The name of a setting is its path in the options of Abscisse (`line.width`), and a test compares every default with that of the library. A name that changes in Abscisse changes here too, with a migration of the saved charts (`0085_chart_setting_names.sql`). A chart that uses a palette deleted since takes the default one.
 
 **Notebook** (`notebooks.display`, `PUT /api/notebooks/{id}/display`, `notebooks` store, received with the documents; type `NotebookDisplay`, `crates/server/src/notebooks/display.rs`):
 
@@ -508,15 +508,15 @@ The operand of a filter on a measure is checked twice: by the interface, for the
 
 ### Figures of the charts
 
-`pivotProvider` (`web/src/components/chart/pivotProvider.ts`) gives a chart of Abscisse the figures of the engine, so that a chart and a pivot table of one result show the same numbers. X is the level of the rows, with its periods without a row; the levels under it and the series are those of the columns. One table answers a question, with three measures of its own: `COUNT(*)`, which tells the rows without a date, left out, and `MIN` and `MAX` of the date, which give the first and last dates of the data. The classes of a histogram are those of the Pivoteur; the numbers out of their bounds, groups of their own in the table, are counted under the chart. `periodNames.ts` writes the periods in the neutral names of Abscisse (`2026-Q1`), where the engine writes `2026-T1`. A question without a computation draws the rows kept by the filter of the grid, read by `dataProvider` of Abscisse.
+`pivotSource` (`web/src/components/chart/pivotSource.ts`) gives a chart of Abscisse the figures of the engine, so that a chart and a pivot table of one result show the same numbers. X is the level of the rows, with its periods without a row; the levels under it and the series are those of the columns. One table answers a question, with three measures of its own: `COUNT(*)`, which tells the rows without a date, left out, and `MIN` and `MAX` of the date, which give the first and last dates of the data. The bins of a histogram are the classes of the Pivoteur; the numbers out of their bounds, groups of their own in the table, are counted under the chart. `periodNames.ts` writes the periods in the neutral names of Abscisse (`2026-Q1`), where the engine writes `2026-T1`. A question without a computation draws the rows kept by the filter of the grid, read by `dataSource` of Abscisse.
 
-The spec `pivotProvider` asks the same questions to `dataProvider`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the classes of numbers, the series, the bounds, the rows without a date. The texts come in the order of the rows, which an `ORDER BY` decides, where the Pivoteur sorts them.
+The spec `pivotSource` asks the same questions to `dataSource`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the classes of numbers, the series, the bounds, the rows without a date. The texts come in the order of the rows, which an `ORDER BY` decides, where the Pivoteur sorts them.
 
-`ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartProvider.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen (`utils/onScreen.ts`), and gives a new provider each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
+`ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartSource.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen (`utils/onScreen.ts`), and gives a new source each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
 
-`ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved. `settings/setting.ts` says what a setting is; the settings of the gauges, of the units and of the heatmaps have their own files (`gauges.ts`, `units.ts`, `heat.ts`).
+`ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved. `settings/setting.ts` says what a setting is; the settings of the gauges, of the units and of the heatmaps have their own files (`gauge.ts`, `unit.ts`, `heatmap.ts`).
 
-A kind of the interface is not always one of Abscisse: a donut is a pie, radial bars a gauge, a waffle units, a calendar a heatmap. `drawnAs` (`settings/kinds.ts`) gives the kind drawn, and `MADE_BY` (`settings/values.ts`) the options that make it.
+A kind of the interface is not always one of Abscisse: a donut is a `pie`, radial bars a `gauge`, a waffle a `unit`, a calendar a `heatmap`. `drawnAs` (`settings/kinds.ts`) gives the kind drawn, and `MADE_BY` (`settings/values.ts`) the options that make it.
 
 ## Notebook
 
@@ -690,10 +690,11 @@ In `packages/abscisse/`, the charting library, which runs without Prisme:
 ```
 npm run examples                     # the example page, served from the sources
 npm test -- --run                    # Vitest tests
+npm test -- --run --update           # writes schema.json again, after a change of the settings
 npm run type-check                   # type checking (tsc)
 npm run lint                         # ESLint, which refuses an import of Prisme
 npm run format                       # formatting (Prettier)
-npm run build                        # the three entries (core, Vue, HTML element) and their types, in dist/
+npm run build                        # the four entries, their types and the single file, in dist/
 ```
 
 The interface imports it as `abscisse`, an alias to its sources (`web/vite.config.ts`, `web/tsconfig.app.json`): a change of the library shows at once, without a build. Its dependencies come from its own `node_modules`, which `npm install` fills in its folder.
@@ -1272,9 +1273,10 @@ web/               Vue interface
   src/utils/       utilities of no area: shared clock, delayed flag, downloads, formats of the volumes, durations and instants, theme lengths, color mode, stored preferences
 packages/
   abscisse/        charting library, which knows nothing of Prisme; the interface compiles it from its sources
-    src/           contracts/, settings/, dates/, data/ (question, provider), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
+    src/           contracts/, settings/, dates/, data/ (question, source), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts, element.ts and palette.ts are its entries, single.ts that of the single file
     tests/         tests, run without Prisme
     examples/      example page, without a framework
+    tools/         generator of schema.json, the JSON Schema of the settings; last step of the build
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)

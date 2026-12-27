@@ -4,7 +4,7 @@
  */
 
 import { boundsOf, type Frame } from './axes'
-import { inkOn } from './ink'
+import { textColorOn } from './ink'
 import { colorOf } from './legend'
 import type { Model } from './model'
 import { boxOf } from './references'
@@ -27,7 +27,7 @@ export interface LabelsInput {
   layers: readonly Layer[]
   spots: readonly Spot[]
   frame: Frame
-  lying: boolean
+  horizontal: boolean
   room: Room
 }
 
@@ -46,12 +46,12 @@ function isInside({ spec }: Setting): boolean {
  *
  * @param model Figures.
  * @param setting Settings and texts.
- * @param lying Whether the figures go along the width.
+ * @param horizontal Whether the figures go along the width.
  */
 export function roomForLabels(
   model: Model,
   setting: Setting,
-  lying: boolean,
+  horizontal: boolean,
 ): { low: number; high: number } {
   const { show } = setting.options.valueLabels
   if (show === 'none' || isInside(setting)) return { low: 0, high: 0 }
@@ -59,7 +59,7 @@ export function roomForLabels(
   const negative = own.some(({ bounds }) => bounds !== null && bounds[0] < 0)
   const log = setting.options.axes.y.scale === 'log'
   const low = hasBars(setting.spec) ? negative && !log : show === 'extremes'
-  if (!lying) return { low: low ? HEIGHT : 0, high: HEIGHT }
+  if (!horizontal) return { low: low ? HEIGHT : 0, high: HEIGHT }
   const widths = own.flatMap(({ bounds, field }) =>
     (bounds ?? []).map((value) => setting.measure(setting.format(value, field, 'label'))),
   )
@@ -93,7 +93,7 @@ export function drawLabels(input: LabelsInput, setting: Setting): Shape[] {
       const part = Math.abs((layer?.top[place] ?? 0) - (layer?.base[place] ?? 0))
       const { field = '' } = model.series[series] ?? {}
       const text =
-        spec.stack === 'shares'
+        spec.stack === 'share'
           ? format(part, field, 'share')
           : format(valueOf(spot), field, 'label')
       const width = measure(text)
@@ -144,7 +144,7 @@ function writeInside(
   { box }: Spot,
   color: string,
   { room }: LabelsInput,
-  { options, theme, ink = inkOn }: Setting,
+  { options, theme, ink = textColorOn }: Setting,
 ): Shape[] {
   if (box === undefined) return []
   const fits = box.right - box.left >= width + 2 && box.bottom - box.top >= FONT_SIZE + 3
@@ -174,11 +174,11 @@ function placesOf(
   width: number,
   negative: boolean,
   under: boolean,
-  { frame, lying }: LabelsInput,
+  { frame, horizontal }: LabelsInput,
   { size }: Setting,
 ): { x: number; y: number }[] {
   const within = (left: number) => Math.max(frame.left, Math.min(size.width - width, left))
-  if (lying && box !== undefined) {
+  if (horizontal && box !== undefined) {
     const left = negative ? box.left - 6 - width : box.right + 6
     return [{ x: Math.max(0, Math.min(size.width - width, left)), y: y + FONT_SIZE / 3 }]
   }

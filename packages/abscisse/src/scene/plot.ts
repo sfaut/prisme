@@ -31,14 +31,14 @@ export function plotOf(input: {
   frame: Frame
   along: Along
   scale: NumberScale
-  lying: boolean
+  horizontal: boolean
   stacked: boolean
 }): Plot {
-  const { model, layers, frame, along, scale, lying, stacked } = input
+  const { model, layers, frame, along, scale, horizontal, stacked } = input
   return {
     model,
     frame,
-    lying,
+    horizontal,
     stacked,
     positions: along.positions,
     slot: along.slot,

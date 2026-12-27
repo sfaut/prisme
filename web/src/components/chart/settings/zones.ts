@@ -41,10 +41,10 @@ export function writeZone({ to, color, label }: Zone): string {
  * @param texts Zones saved.
  * @param start Start of the dial.
  */
-export function bandsOf(
+export function zonesOf(
   texts: readonly string[],
   start: number,
-): NonNullable<GaugeOptions['bands']> {
+): NonNullable<GaugeOptions['zones']> {
   const zones = texts
     .map(readZone)
     .filter((zone) => zone !== null && zone.to !== '' && Number.isFinite(Number(zone.to)))

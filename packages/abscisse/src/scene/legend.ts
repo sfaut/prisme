@@ -42,6 +42,7 @@ export interface Inset {
  */
 export interface Entry {
   name: string
+  label: string
   color: string
 
   /**
@@ -67,7 +68,11 @@ interface Item {
  * @param setting Settings.
  */
 export function entriesOf(model: Model, setting: Setting): Entry[] {
-  return model.series.map(({ name }, index) => ({ name, color: colorOf(model, index, setting) }))
+  return model.series.map(({ name, label }, index) => ({
+    name,
+    label,
+    color: colorOf(model, index, setting),
+  }))
 }
 
 /**
@@ -81,9 +86,9 @@ export function prepareLegend(
   setting: Setting,
 ): { inset: Inset; shapes: Shape[] } {
   const { options, size, above = 0 } = setting
-  const { place, single } = options.legend
+  const { place, singleSeries } = options.legend
   const none = { inset: { top: 0, right: 0, bottom: 0 }, shapes: [] }
-  if (place === 'none' || entries.length < (single ? 1 : 2) || size.height - above < LEAST)
+  if (place === 'none' || entries.length < (singleSeries ? 1 : 2) || size.height - above < LEAST)
     return none
   if (place === 'right') return besideFigures(entries, setting)
   const { items, rows } = inRows(entries, setting)
@@ -108,7 +113,7 @@ function inRows(entries: readonly Entry[], setting: Setting): { items: Item[]; r
   const items: Item[] = []
   let [x, row] = [0, 0]
   for (const [index, entry] of entries.entries()) {
-    const text = cut(entry.name, size.width - SQUARE - NEAR, measure)
+    const text = cut(entry.label, size.width - SQUARE - NEAR, measure)
     const width = SQUARE + NEAR + measure(text)
     if (x > 0 && x + width > size.width) [x, row] = [0, row + 1]
     // The last row keeps room to count the names that do not fit.
@@ -142,7 +147,7 @@ function besideFigures(
   const most = Math.max(1, Math.floor(height / ROW))
   const kept = count > most ? most - 1 : count
   const room = size.width * WIDEST - SQUARE - NEAR
-  const texts = entries.slice(0, kept).map(({ name }) => cut(name, room, measure))
+  const texts = entries.slice(0, kept).map(({ label }) => cut(label, room, measure))
   const width = SQUARE + NEAR + Math.ceil(Math.max(0, ...texts.map(measure)))
   const x = size.width - width
   const lines = kept + (kept < count ? 1 : 0)

@@ -7,19 +7,19 @@ import type { ChartSpec } from 'abscisse'
 import { type Example, SALES } from './example'
 
 const BY_MONTH: ChartSpec = {
-  kind: 'lines',
-  x: { field: 'sold_at', step: 'month' },
+  kind: 'line',
+  x: { field: 'sold_at', period: 'month' },
   y: [{ field: 'amount', compute: 'sum' }],
   series: { field: 'country' },
 }
 const BY_QUARTER: ChartSpec = {
   ...BY_MONTH,
-  kind: 'bars',
-  x: { field: 'sold_at', step: 'quarter' },
+  kind: 'bar',
+  x: { field: 'sold_at', period: 'quarter' },
 }
 const ALL: ChartSpec = {
-  kind: 'lines',
-  x: { field: 'sold_at', step: 'month' },
+  kind: 'line',
+  x: { field: 'sold_at', period: 'month' },
   y: [{ field: 'amount', compute: 'sum' }],
 }
 
@@ -55,10 +55,10 @@ export const AROUND: Example[] = [
     title: 'Title and subtitle, each with its settings',
     text: 'Side, size, weight and color. They follow the chart into an export.',
     data: SALES,
-    spec: { ...BY_QUARTER, stack: 'values' },
+    spec: { ...BY_QUARTER, stack: 'value' },
     options: {
-      title: { text: 'Sales by country', align: 'center', size: 20, bold: false },
-      subtitle: { text: 'Amounts by quarter', align: 'center', size: 12, color: '#427fd3' },
+      title: { text: 'Sales by country', align: 'center', fontSize: 20, bold: false },
+      subtitle: { text: 'Amounts by quarter', align: 'center', fontSize: 12, color: '#427fd3' },
       legend: { place: 'bottom' },
     },
   },
@@ -73,8 +73,8 @@ export const AROUND: Example[] = [
     title: 'Tooltip: the greatest value first, in the colors of the page',
     text: 'The band under the pointer is the guide of the bars.',
     data: SALES,
-    spec: { ...BY_QUARTER, stack: 'values' },
-    options: { tooltip: { order: 'value', tone: 'surface', opacity: 1 } },
+    spec: { ...BY_QUARTER, stack: 'value' },
+    options: { tooltip: { sort: 'value', background: 'page', opacity: 1 } },
   },
   {
     title: 'Tooltip: the mark alone',
@@ -110,7 +110,7 @@ export const AROUND: Example[] = [
     text: 'The one at 90,000 lies beyond the bound given: the chart tells it.',
     data: SALES,
     spec: {
-      kind: 'bars',
+      kind: 'bar',
       x: { field: 'country' },
       y: [{ field: 'amount', compute: 'sum' }],
       direction: 'horizontal',
@@ -136,7 +136,7 @@ export const AROUND: Example[] = [
     title: 'Values inside a stack',
     text: 'Light or dark after the color of the bar, and left out when the bar cannot hold them.',
     data: SALES,
-    spec: { ...BY_QUARTER, stack: 'shares' },
+    spec: { ...BY_QUARTER, stack: 'share' },
     options: { valueLabels: { show: 'all' }, legend: { place: 'bottom' } },
   },
   {
@@ -158,7 +158,7 @@ export const AROUND: Example[] = [
     text: 'The legend takes less than a third of the height, and counts the names left out. The tooltip tells 24 of them, the one pointed included.',
     data: TOWNS,
     spec: {
-      kind: 'lines',
+      kind: 'line',
       x: { field: 'month', type: 'date' },
       y: [{ field: 'amount' }],
       series: { field: 'town' },

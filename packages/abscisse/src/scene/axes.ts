@@ -3,9 +3,10 @@
  * along the axis. Both axes use them, that of the figures and that of X when it holds numbers.
  */
 
+import { given } from '../settings/words'
 import { scaleLinear, scaleLog } from 'd3-scale'
 
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import { refused } from '../settings/rules'
 
 /**
@@ -41,7 +42,7 @@ export interface NumberScale {
 /**
  * Settings of an axis.
  */
-export type AxisSettings = SettledOptions['axes']['x']
+export type AxisSettings = CompleteOptions['axes']['x']
 
 /**
  * Lowest and highest of some values, `null` without any.
@@ -76,7 +77,8 @@ export function scaleNumbers(
   round: number,
   path: string,
 ): NumberScale {
-  const { min, max, scale } = settings
+  const { scale } = settings
+  const [min, max] = [given(settings.min), given(settings.max)]
   const log = scale === 'log'
   if (log && min !== null && min <= 0) throw refused(`${path}.min`, min, 'a number above 0')
   if (log && max !== null && max <= 0) throw refused(`${path}.max`, max, 'a number above 0')
@@ -108,20 +110,20 @@ export function scaleNumbers(
  * The values closer to a bound than to one another make room for it.
  *
  * @param ticks Values, in order.
- * @param given Lowest and highest values given, `null` for those read in the data.
+ * @param bounds Lowest and highest values given, `null` for those read in the data.
  * @param at Position of a value.
  */
 export function withBounds(
   ticks: readonly number[],
-  given: readonly [number | null, number | null],
+  bounds: readonly [number | null, number | null],
   at: (value: number) => number,
 ): number[] {
   const away = (a: number, b: number) => Math.abs(at(a) - at(b))
   const steps = ticks.slice(1).map((tick, index) => away(tick, ticks[index] as number))
   const step = Math.min(...steps) - 0.01
-  const bounds = given.filter((bound) => bound !== null)
-  const free = ticks.filter((tick) => bounds.every((bound) => away(tick, bound) >= step))
-  return [...free, ...bounds].toSorted((a, b) => a - b)
+  const known = bounds.filter((bound) => bound !== null)
+  const free = ticks.filter((tick) => known.every((bound) => away(tick, bound) >= step))
+  return [...free, ...known].toSorted((a, b) => a - b)
 }
 
 /**

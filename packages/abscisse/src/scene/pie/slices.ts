@@ -28,7 +28,7 @@ const LIGHTEST = 0.34
 /**
  * Color of a slice: a shade lets the background through, in light as in dark.
  */
-export interface Fill {
+export interface SliceFill {
   color: string
   opacity: number
 }
@@ -36,7 +36,7 @@ export interface Fill {
 /**
  * A slice placed, its angles in radians from the top, clockwise.
  */
-export interface Slice extends Fill {
+export interface Slice extends SliceFill {
   node: Node
 
   /**
@@ -111,7 +111,7 @@ function childrenOf(node: Node, { options }: Setting): Node[] {
  * @param model Figures.
  * @param setting Settings.
  */
-export function colorsOf({ root }: PieModel, setting: Setting): (node: Node) => string {
+export function colorsOfSlices({ root }: PieModel, setting: Setting): (node: Node) => string {
   const drawn = new Set(childrenOf(root, setting))
   const byIndex = (a: Node, b: Node) => a.index - b.index
   const kept = root.children.filter((node) => drawn.has(node)).toSorted(byIndex)
@@ -124,12 +124,12 @@ export function colorsOf({ root }: PieModel, setting: Setting): (node: Node) => 
  * Number of rings to draw: the levels under a slice, as many as the settings show.
  *
  * @param node Slice in the center.
- * @param depth Rings shown, 0 for all.
+ * @param most Rings shown, at most.
  */
-export function ringsOf(node: Node, depth: number): number {
+export function depthOf(node: Node, most: number): number {
   let count = 0
   let level = [node]
-  while (level.length > 0 && (depth === 0 || count < depth)) {
+  while (level.length > 0 && count < most) {
     level = level.flatMap(({ children }) => children)
     if (level.length > 0) count += 1
   }
@@ -199,7 +199,7 @@ function fillOf(
   rank: number,
   count: number,
   colorOf: (node: Node) => string,
-): Fill {
+): SliceFill {
   // The slices gathered are no level of the data: what they hold keeps its own color.
   const levels = path.filter(({ key }) => key !== OTHERS)
   const [first] = levels

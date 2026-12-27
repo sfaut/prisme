@@ -5,15 +5,15 @@
 
 import { ChartError } from '../../messages'
 import type { Model } from '../model'
-import { type Note, writeNotes } from '../notes'
+import { type Note, drawNotes } from '../notes'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Scene, type Shape, textAt } from '../shapes'
-import { tellDates } from '../whole'
+import { notesOfDates } from '../whole'
 import { placeCalendar } from './calendar'
 import { type Cell, drawCells } from './cells'
 import { placeGrid } from './grid'
 import { drawStrip } from './strip'
-import { heatSurface } from './surface'
+import { heatmapSurface } from './surface'
 import { tonesOf } from './tones'
 
 /**
@@ -25,27 +25,27 @@ import { tonesOf } from './tones'
  */
 export function layoutHeatmap(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const { spec, options, size, theme, describe, above = 0 } = setting
-  const { heat } = options
-  const calendar = heat.layout === 'calendar'
-  if (calendar && spec.series !== undefined) throw new ChartError('calendar-series')
+  const { heatmap } = options
+  const calendar = heatmap.layout === 'calendar'
+  if (calendar && spec.series !== undefined) throw new ChartError('heatmap-calendar-series')
   const values: number[] = []
   let missing = false
-  for (const { values: own, absent } of model.series) {
+  for (const { values: own, empty } of model.series) {
     own.forEach((value, place) => {
-      if (value === null || absent[place] === true) missing = true
+      if (value === null || empty[place] === true) missing = true
       else values.push(value)
     })
   }
   const tones = tonesOf(values, setting)
   const beyond = values.filter((value) => value < tones.low || value > tones.high).length
-  const dates = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
+  const dates = notesOfDates([model.x[0], model.x.at(-1)], model.extent, setting)
   const warn = (code: string, count: number): Note[] =>
     count > 0 ? [{ text: describe({ code, values: { count } }), warning: true }] : []
-  const notes = writeNotes(
+  const notes = drawNotes(
     [
       ...dates.together,
       ...model.notes.flatMap(({ code, count }) => warn(code, count)),
-      ...warn('color-bounds', beyond),
+      ...warn('heatmap-beyond-bounds', beyond),
       ...dates.partial,
     ],
     setting,
@@ -59,25 +59,25 @@ export function layoutHeatmap(model: Model, setting: Setting): Omit<Scene, 'seri
     bottom: Math.max(above + strip.inset.top + 1, bottom - strip.inset.bottom),
   }
   const { cells, texts } = (calendar ? placeCalendar : placeGrid)(model, room, setting)
-  const shape = calendar && heat.shape === 'hexagon' ? 'square' : heat.shape
+  const shape = calendar && heatmap.shape === 'hexagon' ? 'square' : heatmap.shape
   const [full, empty] = [
     cells.filter(({ value }) => value !== null),
     cells.filter(({ value }) => value === null),
   ]
-  const nothing = { color: theme.line, opacity: 0.6 }
+  const nothing = { color: theme.axis, opacity: 0.6 }
   return {
     ...size,
     shapes: [
       ...strip.shapes,
-      ...drawCells(empty, () => nothing, shape, heat.radius),
-      ...drawCells(full, ({ value }) => tones.toneOf(value as number), shape, heat.radius),
+      ...drawCells(empty, () => nothing, shape, heatmap.cornerRadius),
+      ...drawCells(full, ({ value }) => tones.toneOf(value as number), shape, heatmap.cornerRadius),
       ...writeValues(full, tones.toneOf, setting),
       ...texts,
       ...notes.shapes,
     ],
     spots: [],
     plot: null,
-    own: heatSurface({ cells, model, tones, strip, shape }, setting),
+    own: heatmapSurface({ cells, model, tones, strip, shape }, setting),
   }
 }
 

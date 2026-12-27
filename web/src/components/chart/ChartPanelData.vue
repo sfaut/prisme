@@ -27,7 +27,7 @@ import {
 } from './data/choices'
 import { type Field, isDated, NONE, YEARS } from './data/fields'
 import { type Grouping, groupingsFor, isPart } from './data/grouping'
-import { ROWS } from './pivotProvider'
+import { ROWS } from './pivotSource'
 import type { ChartKind } from './settings/kinds'
 import type { ChartValues } from './settings/values'
 
@@ -98,15 +98,15 @@ const xLabel = computed(() => {
     case 'pie':
     case 'donut':
       return t('chart.data.slices')
-    case 'flows':
+    case 'sankey':
       return t('chart.data.source')
-    case 'ranks':
+    case 'ranking':
       return t('chart.data.ranked')
     case 'funnel':
       return t('chart.data.steps')
     case 'radial':
       return t('chart.data.rings')
-    case 'units':
+    case 'unit':
     case 'waffle':
       return props.choices.series === NONE ? t('chart.data.parts') : t('chart.data.drawings')
     case 'heatmap':
@@ -116,7 +116,7 @@ const xLabel = computed(() => {
     case 'radar':
       return t('chart.data.spokes')
     case 'histogram':
-      return t('chart.data.classes')
+      return t('chart.data.bins')
     default:
       return t('chart.data.x')
   }
@@ -137,7 +137,7 @@ const none = computed(() => ({ value: NONE, label: t('chart.data.none') }))
  * Name of the figures: an axis, or a value where the kind has none.
  */
 const yLabel = computed(() =>
-  ['lines', 'bars', 'histogram'].includes(props.kind) ? t('chart.data.y') : t('chart.data.figure'),
+  ['line', 'bar', 'histogram'].includes(props.kind) ? t('chart.data.y') : t('chart.data.figure'),
 )
 
 /**
@@ -148,7 +148,7 @@ const onlyRows = computed(() => props.choices.y.every((name) => name === ROWS))
 const alongItems = computed(() => [none.value, ...itemsOf(free.value)])
 
 const seriesItems = computed(() => [
-  ...(props.kind === 'flows' ? [] : [none.value]),
+  ...(props.kind === 'sankey' ? [] : [none.value]),
   ...(hasYears(props.kind) && isPart(props.choices.grouping)
     ? [{ value: YEARS, label: t('chart.data.years') }]
     : []),
@@ -161,11 +161,11 @@ const seriesItems = computed(() => [
  */
 const seriesLabel = computed(() => {
   switch (props.kind) {
-    case 'flows':
+    case 'sankey':
       return t('chart.data.target')
     case 'heatmap':
       return t('chart.data.lines')
-    case 'units':
+    case 'unit':
     case 'waffle':
       return t('chart.data.parts_of_each')
     default:
@@ -189,7 +189,7 @@ const computeItems = computed(() => {
  * Column of dates that the chart groups, `undefined` for none.
  */
 const dated = computed(() => {
-  const name = props.kind === 'ranks' ? props.choices.along : props.choices.x
+  const name = props.kind === 'ranking' ? props.choices.along : props.choices.x
   return props.choices.compute === NONE || !groupsDates(props.kind)
     ? undefined
     : props.fields.find((field) => field.name === name && isDated(field))
@@ -198,7 +198,7 @@ const dated = computed(() => {
 const GROUPINGS: Record<Grouping, () => string> = {
   decade: () => t('chart.period.decade'),
   year: () => t('chart.period.year'),
-  half: () => t('chart.period.half'),
+  'half-year': () => t('chart.period.half_year'),
   quarter: () => t('chart.period.quarter'),
   month: () => t('chart.period.month'),
   week: () => t('chart.period.week'),
@@ -209,8 +209,8 @@ const GROUPINGS: Record<Grouping, () => string> = {
   'part:quarter': () => t('chart.part.quarter'),
   'part:month': () => t('chart.part.month'),
   'part:week': () => t('chart.part.week'),
-  'part:monthday': () => t('chart.part.monthday'),
-  'part:weekday': () => t('chart.part.weekday'),
+  'part:day-of-month': () => t('chart.part.day_of_month'),
+  'part:day-of-week': () => t('chart.part.day_of_week'),
   'part:hour': () => t('chart.part.hour'),
   none: () => t('chart.data.as_is'),
 }
@@ -251,7 +251,7 @@ const sliced = computed(() => {
     />
   </chart-panel-row>
   <chart-panel-row
-    v-if="kind === 'ranks'"
+    v-if="kind === 'ranking'"
     :label="$t('chart.data.along')"
     :for="`${id}-along`"
     :changed="'along' in model"

@@ -1,12 +1,13 @@
 /**
- * First step of a chart: what it draws becomes a question to its provider, checked against what
- * the provider can do. A computation it does not announce is an error, never another figure.
+ * First step of a chart: what it draws becomes a question to its source, checked against what
+ * the source can do. A computation it does not announce is an error, never another figure.
  */
 
-import type { DataProvider, DataQuery } from '../contracts/data'
+import type { DataSource, DataQuery } from '../contracts/data'
 import type { ChartSpec, Dimension } from '../contracts/spec'
 import { ChartError } from '../messages'
-import type { SettledOptions } from '../settings/schema'
+import { raise, type Refuse } from '../settings/rules'
+import type { CompleteOptions } from '../settings/schema'
 
 /**
  * The question of a chart: the groups, X then the levels then the series, and the measures.
@@ -22,47 +23,61 @@ export function questionOf(spec: ChartSpec): DataQuery {
 }
 
 /**
- * Completes what a histogram leaves out: the classes of its numbers, those of the settings. It has
- * none without a computation, its figures being those of classes already made.
+ * Completes what a histogram leaves out: the bins of its numbers, those of the settings. It has
+ * none without a computation, its figures being those of bins already made.
  *
  * @param spec What to draw.
  * @param options Settings.
  */
-export function withClasses(
+export function withBins(
   spec: ChartSpec,
-  { histogram }: Pick<SettledOptions, 'histogram'>,
+  { histogram }: Pick<CompleteOptions, 'histogram'>,
 ): ChartSpec {
   const { kind, x, y } = spec
   const made = y.every(({ compute }) => compute === undefined)
   if (kind !== 'histogram' || made || x === undefined) return spec
-  if (x.step !== undefined || x.part !== undefined) return spec
-  const { classes: count, empty } = histogram
+  if (x.period !== undefined || x.part !== undefined) return spec
+  const { count: count, empty } = histogram
   const size = x.bins?.width === undefined ? { count } : {}
   return { ...spec, x: { ...x, bins: { ...size, empty, ...x.bins } } }
 }
 
 /**
- * Checks a question against what a provider can do.
+ * Checks the question of a chart against what its source can do: what the source cannot do, or a
+ * computation left out.
  *
- * @param query Question.
- * @param capabilities What the provider announces.
- * @throws ChartError On what the provider cannot do, or a computation left out.
+ * @param spec What to draw.
+ * @param capabilities What the source announces.
+ * @param refuse Receives the errors. Default: throws the first one.
  */
-export function checkQuestion(query: DataQuery, capabilities: DataProvider['capabilities']): void {
-  const without = query.measures.find(({ compute }) => compute === undefined)
+export function checkQuestion(
+  { x, y, levels = [], series }: ChartSpec,
+  capabilities: DataSource['capabilities'],
+  refuse: Refuse = raise,
+): void {
   const { computes } = capabilities
-  for (const { compute } of query.measures) {
-    if (compute === undefined) continue
-    if (without !== undefined) throw new ChartError('compute-some', { field: without.field })
-    if (!computes.includes(compute)) {
-      throw new ChartError('compute-unknown', { compute, known: computes.join(', ') })
-    }
+  const without = y.findIndex(({ compute }) => compute === undefined)
+  const plain = y[without]
+  if (plain !== undefined && y.some(({ compute }) => compute !== undefined)) {
+    refuse(new ChartError('compute-some', { field: plain.field }), `spec.y[${without}].compute`)
   }
-  for (const group of query.groups) {
-    const asked = groupingOf(group)
-    if (asked === null) continue
-    if (without !== undefined) throw new ChartError('group-without-compute', { group: asked })
-    if (!canGroup(group, capabilities)) throw new ChartError('group-unknown', { group: asked })
+  y.forEach(({ compute }, index) => {
+    if (compute === undefined || computes.includes(compute)) return
+    const error = new ChartError('compute-unknown', { compute, known: computes.join(', ') })
+    refuse(error, `spec.y[${index}].compute`)
+  })
+  const groups: [Dimension | undefined, string][] = [
+    [x, 'spec.x'],
+    ...levels.map((level, index): [Dimension, string] => [level, `spec.levels[${index}]`]),
+    [series, 'spec.series'],
+  ]
+  for (const [group, path] of groups) {
+    const asked = group === undefined ? null : groupingOf(group)
+    if (group === undefined || asked === null) continue
+    if (plain !== undefined) refuse(new ChartError('group-without-compute', { group: asked }), path)
+    else if (!canGroup(group, capabilities)) {
+      refuse(new ChartError('group-unknown', { group: asked }), path)
+    }
   }
 }
 
@@ -71,22 +86,22 @@ export function checkQuestion(query: DataQuery, capabilities: DataProvider['capa
  *
  * @param group Group.
  */
-function groupingOf({ step, part, bins }: Dimension): string | null {
-  if (typeof step === 'string') return `step "${step}"`
-  if (step !== undefined) return `step of ${step.every} ${step.unit}`
+function groupingOf({ period, part, bins }: Dimension): string | null {
+  if (typeof period === 'string') return `period "${period}"`
+  if (period !== undefined) return `period of ${period.every} ${period.unit}`
   if (part !== undefined) return `part "${part}"`
   return bins === undefined ? null : 'bins'
 }
 
 /**
- * Whether a provider can group so.
+ * Whether a source can group so.
  *
  * @param group Group.
- * @param capabilities What the provider announces.
+ * @param capabilities What the source announces.
  */
-function canGroup({ step, part }: Dimension, capabilities: DataProvider['capabilities']): boolean {
-  if (typeof step === 'string') return capabilities.steps.includes(step)
-  if (step !== undefined) return capabilities.slices === true
+function canGroup({ period, part }: Dimension, capabilities: DataSource['capabilities']): boolean {
+  if (typeof period === 'string') return capabilities.periods.includes(period)
+  if (period !== undefined) return capabilities.intervals === true
   if (part !== undefined) return capabilities.parts?.includes(part) === true
   return capabilities.bins === true
 }

@@ -4,8 +4,8 @@
 
 import { parentOf } from '../../dates/names'
 import { gridOf } from '../grid'
-import { writeX } from '../kinds'
-import type { SettledOptions } from '../../settings/schema'
+import { textOfX, writerOf } from '../kinds'
+import type { CompleteOptions } from '../../settings/schema'
 import type { Model } from '../model'
 import type { Box } from '../room'
 import { GAP, type Setting } from '../setting'
@@ -31,7 +31,7 @@ const REGULAR = Math.sqrt(3) / 2
 /**
  * Cells placed, and what is written around them.
  */
-export interface Placed {
+export interface PlacedCells {
   cells: Cell[]
   texts: Shape[]
 }
@@ -43,18 +43,18 @@ export interface Placed {
  * @param room Room.
  * @param setting Settings and texts.
  */
-export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
+export function placeGrid(model: Model, room: Box, setting: Setting): PlacedCells {
   const { options, theme, measure, format, spec, pixel } = setting
-  const { gap: asked, shape } = options.heat
+  const { gap: asked, shape } = options.heatmap
   const [columns, rows] = [model.x.length, model.series.length]
   const { field = '' } = spec.x ?? {}
-  const names = model.series.map(({ name }) =>
-    cut(name, (room.right - room.left) * WIDEST, measure),
+  const names = model.series.map(({ label }) =>
+    cut(label, (room.right - room.left) * WIDEST, measure),
   )
   const beside = Math.ceil(Math.max(0, ...names.map(measure))) + GAP
   const dated = model.placing.kind === 'dates'
   const texts = model.x.map((_, place) =>
-    writeX(model, place, (value) => format(value, field, dated ? 'tick' : 'label')),
+    textOfX(model, place, writerOf(format, spec.x, dated ? 'tick' : 'label')),
   )
   const above = model.x.map((value) => (dated && typeof value === 'string' ? parentOf(value) : ''))
   const tiered = above.some((name) => name !== '')
@@ -65,7 +65,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
     Math.max(1, room.right - room.left - beside) / (columns + (hexagon && rows > 1 ? 0.5 : 0))
   // A honeycomb goes beyond its first and last rows.
   const roomY = Math.max(1, room.bottom - foot - room.top) / (rows + (hexagon ? 1 / 3 : 0))
-  const [wide, high] = fit(roomX, roomY, options.heat)
+  const [wide, high] = fit(roomX, roomY, options.heatmap)
   const [stepX, stepY] = [wide, high].map((size) => (size >= 3 ? grid.down(size) : size)) as [
     number,
     number,
@@ -76,7 +76,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
   // The names and their rows stand together in the middle.
   const free = (roomX - stepX) * (columns + (hexagon && rows > 1 ? 0.5 : 0))
   const start = grid.near(room.left + beside + free / 2)
-  const cells = model.series.flatMap(({ values, absent }, row) =>
+  const cells = model.series.flatMap(({ values, empty }, row) =>
     values.map((value, place): Cell => {
       const shift = hexagon && row % 2 === 1 ? stepX / 2 : 0
       return {
@@ -88,7 +88,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
         top: top + row * stepY + gap / 2,
         width: stepX - gap,
         height: stepY - gap,
-        value: absent[place] === true ? null : value,
+        value: empty[place] === true ? null : value,
       }
     }),
   )
@@ -140,9 +140,9 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
 function fit(
   wide: number,
   high: number,
-  { shape, stretch }: SettledOptions['heat'],
+  { shape, stretched }: CompleteOptions['heatmap'],
 ): [number, number] {
-  if (stretch) return [wide, high]
+  if (stretched) return [wide, high]
   const ratio = shape === 'hexagon' ? REGULAR : 1
   const side = Math.min(wide, high / ratio)
   return [side, side * ratio]

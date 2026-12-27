@@ -3,9 +3,10 @@
  * large as its rows together. The smallest ones are gathered at each drawing, as the settings ask.
  */
 
+import { limitOf } from '../../settings/words'
 import type { ChartTable, Value } from '../../contracts/data'
 import type { PieOptions } from '../../contracts/options'
-import type { ChartSpec } from '../../contracts/spec'
+import type { ChartSpec, Dimension } from '../../contracts/spec'
 import { readNumbers } from '../../data/values'
 import { ChartError } from '../../messages'
 import { nameOfValue } from '../paint'
@@ -29,7 +30,7 @@ export interface Node {
   /**
    * Column of its value, for the text of it.
    */
-  field: string
+  dimension: Dimension | undefined
   value: number
   children: Node[]
 
@@ -70,16 +71,16 @@ export interface PieModel {
  * Prepares a table whose groups are the levels, from the center outwards. A missing figure and a
  * zero have no slice.
  *
- * @param table Answer of the provider, checked.
+ * @param table Answer of the source, checked.
  * @param spec What to draw.
  * @throws ChartError When a slice has several values, or a negative one.
  */
 export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
-  const levels = [spec.x, ...(spec.levels ?? [])].map((level) => level?.field ?? '')
+  const levels = [spec.x, ...(spec.levels ?? [])]
   const groups = table.columns.slice(0, levels.length)
   const [column] = table.columns.slice(-1)
   const figures = readNumbers(column?.values ?? [], column?.name ?? '')
-  const root: Node = { key: null, field: '', value: 0, children: [], index: 0 }
+  const root: Node = { key: null, dimension: undefined, value: 0, children: [], index: 0 }
   const known = new Map<Node, Map<Value, Node>>()
   const counts = new Map<Node, number>()
 
@@ -93,7 +94,7 @@ export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
       known.set(node, own)
       let child = own.get(key)
       if (child === undefined) {
-        child = { key, field: levels[level] ?? '', value: 0, children: [], index: own.size }
+        child = { key, dimension: levels[level], value: 0, children: [], index: own.size }
         own.set(key, child)
         node.children.push(child)
       }
@@ -109,13 +110,13 @@ export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
   })
 
   const { values = [], type } = table.columns[0] ?? {}
-  const sort = spec.sort ?? (type === 'text' ? 'value' : 'given')
+  const sort = spec.sort ?? (type === 'text' ? 'value' : 'data')
   settle(root, sort === 'value')
-  const { order = [] } = spec
+  const { seriesOrder = [] } = spec
   const rank = ({ key }: Node) =>
-    order.includes(nameOfValue(key as Value))
-      ? order.indexOf(nameOfValue(key as Value))
-      : order.length
+    seriesOrder.includes(nameOfValue(key as Value))
+      ? seriesOrder.indexOf(nameOfValue(key as Value))
+      : seriesOrder.length
   root.children.sort((a, b) => rank(a) - rank(b))
   const [{ field = '', compute } = {}] = spec.y
   return {
@@ -148,25 +149,25 @@ function settle(node: Node, greatest: boolean): void {
  * alone under the thresholds keeps its name.
  *
  * @param node Parent.
- * @param others Thresholds: a share of the parent, a number of slices, 0 for none.
+ * @param others Thresholds: a share of the parent, a number of slices.
  * @param most Most slices with a color of their own.
  */
 export function slicesOf(
-  { children, value, field }: Node,
-  { share = 0, count = 0 }: NonNullable<PieOptions['others']>,
+  { children, value, dimension }: Node,
+  { minShare = 0, maxSlices = 'all' }: NonNullable<PieOptions['others']>,
   most: number,
 ): Node[] {
-  const beyond = Math.min(count > 0 ? count : Infinity, most)
+  const beyond = Math.min(limitOf(maxSlices), most)
   const greatest = children.toSorted((a, b) => b.value - a.value || a.index - b.index)
   // When every slice is under the share, it tells nothing apart: the number alone counts.
-  const least = (greatest[0]?.value ?? 0) >= share * value ? share * value : 0
+  const least = (greatest[0]?.value ?? 0) >= minShare * value ? minShare * value : 0
   const small = new Set(greatest.filter((one, rank) => rank >= beyond || one.value < least))
   if (small.size < 2) return children
   const gathered = children.filter((one) => small.has(one))
   const sum = gathered.reduce((total, one) => total + one.value, 0)
   const rest: Node = {
     key: OTHERS,
-    field: gathered[0]?.field ?? field,
+    dimension: gathered[0]?.dimension ?? dimension,
     value: Number(sum.toPrecision(15)),
     children: gathered,
     index: children.length,

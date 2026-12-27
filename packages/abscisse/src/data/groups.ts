@@ -3,18 +3,18 @@
  * comes in the order of the data, a number or a date from the lowest to the highest.
  */
 
-import type { NumberClass, Value } from '../contracts/data'
+import type { Bin, Value } from '../contracts/data'
 import type { Bins, Dimension } from '../contracts/spec'
 import { readInstant } from '../dates/instant'
-import { partOf, valuesOf } from '../dates/parts'
-import { slicingOf } from '../dates/slices'
+import { partOf, valuesOfPart } from '../dates/parts'
+import { intervalsOf } from '../dates/intervals'
 import { ChartError, nameOf } from '../messages'
-import { classingOf } from './classes'
+import { binningOf } from './bins'
 import { readNumbers } from './values'
 
 /**
  * Number of the group of a row left out: its date is missing, its number is, or its number is out
- * of the bounds of the classes.
+ * of the bounds of the bins.
  */
 export const LEFT_OUT = -1
 export const WITHOUT_NUMBER = -2
@@ -46,12 +46,12 @@ export interface Groups {
   type: 'number' | 'date' | 'text'
 
   /**
-   * Bounds of each group, when they are classes.
+   * Bounds of each group, when they are bins.
    */
-  classes?: NumberClass[]
+  bins?: Bin[]
 
   /**
-   * Whether every period of the time covered, or every class, is there, those without data included.
+   * Whether every period of the time covered, or every bin, is there, those without data included.
    */
   filled: boolean
 
@@ -67,7 +67,7 @@ export interface Groups {
 }
 
 /**
- * Groups the rows by the values of a column, by period or by part of its dates, by class of its
+ * Groups the rows by the values of a column, by period or by part of its dates, by bin of its
  * numbers.
  *
  * @param values Values of the column.
@@ -75,8 +75,8 @@ export interface Groups {
  * @throws ChartError On a value that is not a date, where a date is asked.
  */
 export function groupBy(values: readonly Value[], group: Dimension): Groups {
-  if (group.bins !== undefined) return groupClasses(values, group.field, group.bins)
-  if (group.step !== undefined || group.part !== undefined) return groupDates(values, group)
+  if (group.bins !== undefined) return groupBins(values, group.field, group.bins)
+  if (group.period !== undefined || group.part !== undefined) return groupDates(values, group)
   const plain = groupValues(values, group)
   return group.type === 'date' ? { ...plain, extent: extentOf(values, group) } : plain
 }
@@ -178,14 +178,14 @@ function instantOf(value: number | string, field: string, row: number) {
 }
 
 /**
- * Groups dates by period, by free slice or by part. A text read once is not read again: a result
+ * Groups dates by period, by interval or by part. A text read once is not read again: a result
  * holds few distinct dates beside its rows.
  *
  * @param values Values of the column.
  * @param group How to group them.
  */
 function groupDates(values: readonly Value[], group: Dimension): Groups {
-  const slicing = group.step === undefined ? null : slicingOf(group.step)
+  const intervals = group.period === undefined ? null : intervalsOf(group.period)
   const { part = 'month' } = group
   const read = new Map<Value, number>()
   const indexes = values.map((value, row) => {
@@ -193,22 +193,22 @@ function groupDates(values: readonly Value[], group: Dimension): Groups {
     const known = read.get(value)
     if (known !== undefined) return known
     const instant = instantOf(value, group.field, row)
-    const index = slicing === null ? partOf(instant, part) : slicing.indexOf(instant)
+    const index = intervals === null ? partOf(instant, part) : intervals.indexOf(instant)
     read.set(value, index)
     return index
   })
   const found = [...new Set(read.values())].toSorted((a, b) => a - b)
   const extent = extentOf([...read.keys()], group)
   const every =
-    slicing === null
-      ? valuesOf(part)
-      : periodsBetween(found, extent, (text) => slicing.indexOf(instantOf(text, group.field, 0)))
+    intervals === null
+      ? valuesOfPart(part)
+      : periodsBetween(found, extent, (text) => intervals.indexOf(instantOf(text, group.field, 0)))
   const all = found.length === 0 ? [] : every === null ? found : mergeSorted(found, every)
   const rank = new Map(all.map((index, position) => [index, position]))
   return {
     codes: indexes.map((index) => (index === null ? LEFT_OUT : (rank.get(index) as number))),
-    names: slicing === null ? all : all.map((index) => slicing.nameOf(index)),
-    type: slicing === null ? 'number' : 'date',
+    names: intervals === null ? all : all.map((index) => intervals.nameOf(index)),
+    type: intervals === null ? 'number' : 'date',
     filled: every !== null,
     extent,
     overflow: every === null,
@@ -216,38 +216,38 @@ function groupDates(values: readonly Value[], group: Dimension): Groups {
 }
 
 /**
- * Groups numbers by class.
+ * Groups numbers by bin.
  *
  * @param values Values of the column.
  * @param field Its name.
- * @param bins Classes asked.
+ * @param bins Bins asked.
  * @throws ChartError On a value that is not a number.
  */
-function groupClasses(values: readonly Value[], field: string, bins: Bins): Groups {
+function groupBins(values: readonly Value[], field: string, bins: Bins): Groups {
   const numbers = readNumbers(values, field)
   const { min = -Infinity, max = Infinity } = bins
-  const classing = classingOf(
+  const binning = binningOf(
     numbers.filter((number) => number !== null),
     bins,
   )
   const indexes = numbers.map((number) => {
     if (number === null) return WITHOUT_NUMBER
-    return number < min || number > max ? BEYOND : { index: classing.indexOf(number) }
+    return number < min || number > max ? BEYOND : { index: binning.indexOf(number) }
   })
   const own = indexes.flatMap((one) => (typeof one === 'number' ? [] : [one.index]))
   const found = [...new Set(own)].toSorted((a, b) => a - b)
-  const first = classing.first ?? (found[0] as number)
-  const last = classing.last ?? (found.at(-1) as number)
+  const first = binning.first ?? (found[0] as number)
+  const last = binning.last ?? (found.at(-1) as number)
   const filled = bins.empty !== 'omit' && found.length > 0
   const overflow = filled && last - first >= MOST_PERIODS
   const all =
     filled && !overflow ? Array.from({ length: last - first + 1 }, (_, at) => first + at) : found
   const rank = new Map(all.map((index, position) => [index, position]))
-  const classes = all.map((index) => classing.classOf(index))
+  const made = all.map((index) => binning.binOf(index))
   return {
     codes: indexes.map((one) => (typeof one === 'number' ? one : (rank.get(one.index) as number))),
-    names: classes.map(({ from }) => from),
-    classes,
+    names: made.map(({ from }) => from),
+    bins: made,
     type: 'number',
     filled: filled && !overflow,
     extent: null,

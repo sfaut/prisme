@@ -26,7 +26,7 @@ import { fieldsOf, isDated, isNumber } from './data/fields'
 import { DateExtent } from './data/grouping'
 import { drawnReferences } from './data/references'
 import { chartSpec } from './data/spec'
-import { useChartProvider } from './data/useChartProvider'
+import { useChartSource } from './data/useChartSource'
 import type { ChartKind } from './settings/kinds'
 import { type ChartValues, valueNamed } from './settings/values'
 
@@ -67,7 +67,7 @@ const fields = computed(() =>
   fieldsOf(result.value?.columns ?? [], result.value?.columnTypes ?? []),
 )
 
-const provider = useChartProvider(
+const source = useChartSource(
   () => props.tab,
   () => onScreen.value,
   () => fields.value,
@@ -89,7 +89,7 @@ const choices = computed(() => dataChoices(kind.value, fields.value, props.chart
  */
 const dated = computed(() => {
   const { x, along } = choices.value
-  const name = kind.value === 'ranks' ? along : x
+  const name = kind.value === 'ranking' ? along : x
   return fields.value.find((field) => field.name === name && isDated(field))
 })
 
@@ -106,7 +106,7 @@ const extent = computed(() =>
  * Period proposed for the dates, read again with the rows of each drawing.
  */
 const period = computed(() => {
-  void provider.value
+  void source.value
   return extent.value?.period(dated.value?.family === 'datetime') ?? 'none'
 })
 
@@ -174,10 +174,10 @@ function follow(state: ChartState): void {
         {{ missing }}
       </p>
       <chart-view
-        v-else-if="provider"
+        v-else-if="source"
         :kind
         :spec
-        :provider
+        :data="source"
         :values
         :palettes
         :currency
@@ -187,7 +187,7 @@ function follow(state: ChartState): void {
         @state="follow"
       />
       <p v-else role="status" class="m-auto text-center text-fg-secondary">
-        {{ $t('chart.message.reading') }}
+        {{ $t('chart.message.waiting') }}
       </p>
     </div>
     <chart-panel

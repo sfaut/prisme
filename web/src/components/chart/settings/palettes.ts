@@ -3,7 +3,7 @@
  * state.
  */
 
-import { KNOWN_PALETTES, OWN_PALETTES, type Shades } from 'abscisse/palette'
+import { KNOWN_PALETTES, ABSCISSE_PALETTES, type Shades } from 'abscisse/palette'
 
 import type { ChartPalette } from '@/api/generated/ChartPalette'
 import { i18n } from '@/i18n'
@@ -49,7 +49,7 @@ export function paletteGroups(own: readonly ChartPalette[]): PaletteGroup[] {
     {
       id: 'prisme',
       label: t('chart.palette.prisme'),
-      palettes: OWN_PALETTES.map((palette) => ({
+      palettes: ABSCISSE_PALETTES.map((palette) => ({
         ...palette,
         name: NAMES[palette.id]?.() ?? palette.id,
       })),
@@ -66,6 +66,6 @@ export function paletteGroups(own: readonly ChartPalette[]): PaletteGroup[] {
  * @param own Palettes of the user.
  */
 export function shadesOfPalette(id: string, own: readonly ChartPalette[]): readonly Shades[] {
-  const every = [...own, ...OWN_PALETTES, ...KNOWN_PALETTES]
-  return (every.find((palette) => palette.id === id) ?? OWN_PALETTES[0]!).colors
+  const every = [...own, ...ABSCISSE_PALETTES, ...KNOWN_PALETTES]
+  return (every.find((palette) => palette.id === id) ?? ABSCISSE_PALETTES[0]!).colors
 }

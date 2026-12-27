@@ -57,7 +57,7 @@ const DRAFT_ID = 'draft'
 /**
  * Kind shown by the preview.
  */
-const kind = ref<ChartKind>('lines')
+const kind = ref<ChartKind>('line')
 
 /**
  * Categories with their settings, those without any left out.
@@ -87,7 +87,7 @@ const preview = computed(() => {
   }
   return {
     ...sample,
-    values: { ...model.value.values, palette: DRAFT_ID, 'pie.others.count': 0 },
+    values: { ...model.value.values, palette: DRAFT_ID, 'pie.others.maxSlices': 0 },
     palettes: [{ id: DRAFT_ID, name: '', colors: draft.value.colors }],
   }
 })

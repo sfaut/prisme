@@ -99,14 +99,14 @@ export const PIE: Example[] = [
     text: 'The products wait for a click on a shelf.',
     data: SALES,
     spec: THREE,
-    options: { pie: { hole: 0.3, depth: 2, content: ['name', 'value'] } },
+    options: { pie: { hole: 0.3, maxLevels: 2, labelContent: ['name', 'value'] } },
   },
   {
     title: 'Labels inside',
     text: 'Flat, along the ring or along the radius, where the slice can hold them. The legend is back.',
     data: SALES,
     spec: { ...TWO, x: { field: 'shelf' }, levels: [{ field: 'product' }] },
-    options: { pie: { labels: 'inside', content: ['name'] }, legend: { place: 'right' } },
+    options: { pie: { labels: 'inside', labelContent: ['name'] }, legend: { place: 'right' } },
   },
   {
     title: 'Many small slices',
@@ -116,7 +116,7 @@ export const PIE: Example[] = [
       amount: Math.round(4000 / (index + 3)),
     })),
     spec: { kind: 'pie', x: { field: 'town' }, y: [{ field: 'amount' }] },
-    options: { pie: { others: { share: 0, count: 0 } } },
+    options: { pie: { others: { minShare: 0, maxSlices: 'all' } } },
   },
   {
     title: 'A negative value',

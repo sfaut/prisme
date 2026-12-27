@@ -134,11 +134,11 @@
   /* Charts (`packages/abscisse/`): the library reads its colors here. */
   --abscisse-text: var(--color-fg);
   --abscisse-muted: var(--color-fg-secondary);
-  --abscisse-line: var(--color-line);
+  --abscisse-axis: var(--color-line);
   --abscisse-surface: var(--color-surface);
   --abscisse-warning: var(--color-warning);
   --abscisse-error: var(--color-error);
-  --abscisse-tooltip: var(--tooltip-bg);
+  --abscisse-tooltip-surface: var(--tooltip-bg);
   --abscisse-tooltip-text: var(--tooltip-fg);
 
   /* Badge of a source's flavor, in the navigator: text in the engine's

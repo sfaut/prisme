@@ -2,11 +2,13 @@
  * What a drawing leaves out, cuts, reduces or shows in part, told in words under it.
  */
 
+import { missingIn } from './stack'
+import { given, limitOf } from '../settings/words'
 import { type Ends, partialEnds, WHOLE } from '../dates/coverage'
 import type { ChartMessage } from '../messages'
-import { LINE } from './abscissa'
+import { LINE_HEIGHT } from './xAxis'
 import type { Along } from './along'
-import { losesBars } from './bars'
+import { losesBars } from './bar/bars'
 import type { Model } from './model'
 import { isDense } from './reduce'
 import type { Setting } from './setting'
@@ -40,7 +42,7 @@ export interface Note {
  * @param setting Size, texts and colors.
  * @returns The height that the lines take, and their shapes.
  */
-export function writeNotes(
+export function drawNotes(
   notes: readonly Note[],
   { size, measure, theme }: Setting,
 ): { height: number; shapes: Shape[] } {
@@ -48,10 +50,10 @@ export function writeNotes(
     wrap(text, size.width, measure).map((line) => ({ line, warning })),
   )
   const shapes = lines.map(({ line, warning }, index) => {
-    const y = size.height - UNDER - (lines.length - 1 - index) * LINE
+    const y = size.height - UNDER - (lines.length - 1 - index) * LINE_HEIGHT
     return textAt(0, y, line, warning ? theme.warning : theme.muted)
   })
-  return { height: lines.length * LINE, shapes }
+  return { height: lines.length * LINE_HEIGHT, shapes }
 }
 
 /**
@@ -64,7 +66,7 @@ export function writeNotes(
  * @param setting Settings and texts.
  * @param outside Names of the fixed lines that have no place.
  */
-export function tell(
+export function notesOf(
   model: Model,
   layers: readonly Layer[],
   along: Along,
@@ -74,22 +76,22 @@ export function tell(
 ): { partial: Ends; notes: Note[] } {
   const { spec, options, format, describe } = setting
   const { x, y } = options.axes
-  const { field = '', step, part } = spec.x ?? {}
+  const { field = '', period, part } = spec.x ?? {}
   const notes = model.notes.map(({ code, count }): ChartMessage => ({ code, values: { count } }))
   const label = (value: string) => format(value, field, 'label')
 
   let partial = WHOLE
   const [first, last] = [model.x[0], model.x.at(-1)]
-  const dated = step !== undefined && model.placing.kind === 'dates' && model.extent
+  const dated = period !== undefined && model.placing.kind === 'dates' && model.extent
   if (dated && typeof first === 'string' && typeof last === 'string') {
-    partial = partialEnds([first, last], step, dated)
+    partial = partialEnds([first, last], period, dated)
     const names = [partial.first < 1 ? first : '', partial.last < 1 && last !== first ? last : '']
     const shown = names.filter((name) => name !== '')
-    // A slice alone has no line to dash: it is told in words. A bar is narrower.
-    const alone = model.x.length === 1 && spec.kind === 'lines'
+    // An interval alone has no line to dash: it is told in words. A bar is narrower.
+    const alone = model.x.length === 1 && spec.kind === 'line'
     if (shown.length > 0 && (options.edges === 'full' || alone)) {
       const texts = shown.map(label).join(', ')
-      notes.push({ code: 'slices-partial', values: { names: texts } })
+      notes.push({ code: 'periods-partial', values: { names: texts } })
     }
     if (options.edges === 'full') partial = WHOLE
   }
@@ -97,33 +99,34 @@ export function tell(
   const { positions } = along
   const bars = hasBars(spec)
   const { kind } = model.placing
-  const logX = x.scale === 'log' && (kind === 'classes' || (!bars && kind === 'numbers'))
+  const logX = x.scale === 'log' && (kind === 'bins' || (!bars && kind === 'numbers'))
   let below = 0
   let beyond = 0
-  const bounded = [x.min, x.max, y.min, y.max].some((bound) => bound !== null)
+  const bounded = [x.min, x.max, y.min, y.max].some((bound) => bound !== 'auto')
+  const missing = missingIn({ spec, options })
   if (bounded || logX || y.scale === 'log') {
     model.series.forEach((series, index) => {
       positions.forEach((position, place) => {
-        if (figureAt(series, place, options.absent) === null) return
+        if (figureAt(series, place, missing) === null) return
         const top = layers[index]?.top[place] as number
         if (!Number.isFinite(position) || (y.scale === 'log' && top <= 0)) below += 1
         else if (position < range[0] - HAIR || position > range[1] + HAIR) beyond += 1
-        else if (top < (y.min ?? -Infinity) || top > (y.max ?? Infinity)) beyond += 1
+        else if (top < (given(y.min) ?? -Infinity) || top > (given(y.max) ?? Infinity)) beyond += 1
       })
     })
   }
   if (below > 0) notes.push({ code: 'log-left-out', values: { count: below } })
-  if (beyond > 0) notes.push({ code: 'out-of-bounds', values: { count: beyond } })
+  if (beyond > 0) notes.push({ code: 'axes-beyond-bounds', values: { count: beyond } })
   const lanes = spec.stack === undefined ? model.series.length : 1
   const dense = bars ? losesBars(along, lanes) : isDense(positions.length, range[1] - range[0])
   if (dense) {
     notes.push({ code: 'reduced', values: { count: positions.length } })
   }
   if (outside.length > 0) {
-    notes.push({ code: 'reference-outside', values: { names: outside.join(', ') } })
+    notes.push({ code: 'reference-beyond-bounds', values: { names: outside.join(', ') } })
   }
-  const { legible } = options
-  if (bars && kind !== 'dates' && kind !== 'classes' && legible > 0 && model.x.length > legible) {
+  const { crowdedAbove } = options
+  if (bars && kind !== 'dates' && kind !== 'bins' && model.x.length > limitOf(crowdedAbove)) {
     notes.push({ code: 'crowded', values: { count: model.x.length } })
   }
   const told = notes.map((message) => ({ text: describe(message), warning: true }))

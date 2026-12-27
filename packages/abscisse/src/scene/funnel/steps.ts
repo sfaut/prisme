@@ -2,17 +2,18 @@
  * The steps of a funnel: their figures, their shares, and what their drawings have in common.
  */
 
+import { limitOf } from '../../settings/words'
 import type { Value } from '../../contracts/data'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { Boxed } from '../boxes'
-import { writeX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { colorOf } from '../legend'
 import type { Model } from '../model'
 import type { Note } from '../notes'
 import type { Box } from '../room'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Shape } from '../shapes'
-import { tellDates } from '../whole'
+import { notesOfDates } from '../whole'
 
 /**
  * A step of a funnel, and its line or its column, where the pointer finds it.
@@ -72,12 +73,12 @@ export interface FunnelDrawing {
 /**
  * Height that a line of text needs.
  */
-export const LINE = FONT_SIZE + 2
+export const TEXT_HEIGHT = FONT_SIZE + 2
 
 /**
  * Room between two bars: at most without a text in it, and as a share of the room of a step.
  */
-export const BETWEEN = 24
+export const STEP_GAP = 24
 export const SHARE = 0.4
 
 /**
@@ -94,13 +95,12 @@ export const JOINT = { 'fill-opacity': 0.25 }
  */
 export function stepsOf(model: Model, setting: Setting): Figure[] {
   const { spec, format } = setting
-  const { field = '' } = spec.x ?? {}
   const color = colorOf(model, 0, setting)
   const steps: Figure[] = []
   model.x.forEach((x, place) => {
     const value = model.series[0]?.values[place] ?? null
     if (value === null) return
-    const name = writeX(model, place, (one) => format(one, field, 'label'))
+    const name = textOfX(model, place, writerOf(format, spec.x, 'label'))
     if (value < 0) throw new ChartError('funnel-negative', { name })
     const [first, previous] = [steps[0], steps.at(-1)]
     steps.push({
@@ -168,17 +168,15 @@ function writeShare(share: number | null, field: string, { format }: Setting): s
  * @param count Steps drawn.
  * @param setting Settings and texts.
  */
-export function tell(model: Model, count: number, setting: Setting): Note[] {
+export function notesOfFunnel(model: Model, count: number, setting: Setting): Note[] {
   const { options, describe } = setting
   const without = model.x.length - count
   const messages: ChartMessage[] = [
     ...model.notes.map(({ code, count: rows }) => ({ code, values: { count: rows } })),
-    ...(without > 0 ? [{ code: 'without-value', values: { count: without } }] : []),
-    ...(options.legible > 0 && count > options.legible
-      ? [{ code: 'crowded', values: { count } }]
-      : []),
+    ...(without > 0 ? [{ code: 'value-missing', values: { count: without } }] : []),
+    ...(count > limitOf(options.crowdedAbove) ? [{ code: 'crowded', values: { count } }] : []),
   ]
-  const { together, partial } = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
+  const { together, partial } = notesOfDates([model.x[0], model.x.at(-1)], model.extent, setting)
   return [
     ...together,
     ...messages.map((message) => ({ text: describe(message), warning: true })),

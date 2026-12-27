@@ -3,253 +3,228 @@
  * The result is a copy, which the application can no longer change behind the chart.
  */
 
-import type { Bins, ChartSpec, Dimension, Measure, Slice } from '../contracts/spec'
-import { PARTS } from '../dates/parts'
+import type { Bins, ChartSpec, Dimension, Interval, Measure } from '../contracts/spec'
 import { readInstant } from '../dates/instant'
-import { PERIODS } from '../dates/slices'
-import { ChartError } from '../messages'
+import { PERIODS } from '../dates/intervals'
+import { PARTS } from '../dates/parts'
+import { ChartError, type MessageCode } from '../messages'
+import type { FormRule } from './marks'
 import {
+  above,
   choice,
   isRecord,
   list,
+  missing,
   number,
+  raise,
+  record,
+  type RecordRule,
+  type Refuse,
   refused,
-  refuseUnknown,
-  type Rule,
+  rule,
   text,
   whole,
 } from './rules'
 
+type Kind = ChartSpec['kind']
+
 /**
  * Kinds of charts.
  */
-const KINDS = [
-  'lines',
-  'bars',
+const KINDS: readonly Kind[] = [
+  'line',
+  'bar',
   'pie',
   'histogram',
-  'ranks',
-  'flows',
+  'ranking',
+  'sankey',
   'radar',
   'funnel',
   'gauge',
-  'units',
+  'unit',
   'heatmap',
-] as const
+]
 
 /**
- * Reads a key that may be left out.
- *
- * @param rule Rule of its value.
- * @param from Object that holds it.
- * @param key Name of the key.
- * @param path Name of the object.
+ * Kinds that draw one figure, and the error of those given several.
  */
-function optional<T, Key extends string>(
-  rule: Pick<Rule<T>, 'read'>,
-  from: Record<string, unknown>,
-  key: Key,
-  path: string,
-): { [Name in Key]?: T } {
-  const value = from[key]
-  if (value === undefined) return {}
-  return { [key]: rule.read(value, `${path}.${key}`) } as { [Name in Key]?: T }
+const ONE_FIGURE: Partial<Record<Kind, MessageCode>> = {
+  pie: 'pie-one-figure',
+  sankey: 'sankey-one-figure',
+  ranking: 'ranking-one-figure',
+  funnel: 'funnel-one-figure',
+  unit: 'unit-one-figure',
+  heatmap: 'heatmap-one-figure',
 }
 
 /**
- * Checks that a value is an object, with known keys alone.
- *
- * @param value Value given.
- * @param known Its keys.
- * @param path Its name.
- * @param example What to write.
+ * Kinds without series, and the error of those given one.
  */
-function record(
-  value: unknown,
-  known: readonly string[],
-  path: string,
-  example: string,
-): Record<string, unknown> {
-  if (value === undefined) throw new ChartError('setting-missing', { path, expected: example })
-  if (!isRecord(value)) throw refused(path, value, example)
-  refuseUnknown(value, known, path)
-  return value
+const NO_SERIES: Partial<Record<Kind, MessageCode>> = {
+  gauge: 'gauge-series',
+  funnel: 'funnel-series',
+  pie: 'pie-series',
 }
 
 /**
- * Name of a column.
+ * Rule of the name of a column.
  */
-const field = {
-  read(value: unknown, path: string): string {
-    if (value === undefined) {
-      throw new ChartError('setting-missing', { path, expected: 'the name of a column' })
+const field = rule<string>(
+  '',
+  'the name of a column',
+  (value) => typeof value === 'string' && value !== '',
+  { minLength: 1 },
+)
+
+/**
+ * Rule of the text of a date.
+ */
+const date = rule<string>(
+  '',
+  'a date, "2026-01-31" for example',
+  (value) => typeof value === 'string' && readInstant(value) !== null,
+  { pattern: String.raw`^\d{4}(-\d\d(-\d\d([T ]\d\d:\d\d.*)?)?)?$` },
+)
+
+const interval = record<Interval>(
+  '{ every: 10, unit: "minute" }',
+  { every: whole(1, 1), unit: choice('month', PERIODS), origin: date },
+  ['every', 'unit'],
+)
+
+const named = choice('month', PERIODS)
+
+/**
+ * Rule of a period, or of an interval of several.
+ */
+const period: FormRule<NonNullable<Dimension['period']>> = {
+  fallback: 'month',
+  expected: `${named.expected}, or ${interval.expected}`,
+  forms: [interval],
+  read(value, path, refuse = raise) {
+    if (isRecord(value)) return interval.read(value, path, refuse)
+    return named.read(value, path, () => refuse(refused(path, value, this.expected), path))
+  },
+}
+
+const keys: RecordRule<Dimension>['keys'] = {
+  field,
+  period,
+  part: choice('month', PARTS),
+  extent: record('{ from: "2026-01-12", to: "2026-12-20" }', { from: date, to: date }),
+  bins: record<Bins>('{ count: 20 }', {
+    width: above(1),
+    count: whole(20, 1),
+    min: number(0),
+    max: number(0),
+    empty: choice('zero', ['zero', 'omit']),
+  }),
+  type: choice('text', ['number', 'date', 'text']),
+  label: text(''),
+}
+
+const plain = record<Dimension>('{ field: "month" }', keys, ['field'])
+
+/**
+ * Rule of a column that groups, whose dates are cut in one way.
+ */
+const dimension: RecordRule<Dimension> = {
+  ...plain,
+  read(value, path, refuse = raise) {
+    if (isRecord(value) && value.period !== undefined && value.part !== undefined) {
+      refuse(new ChartError('period-and-part', { path }), path)
     }
-    if (typeof value !== 'string' || value === '')
-      throw refused(path, value, 'the name of a column')
-    return value
+    return plain.read(value, path, refuse)
+  },
+}
+
+const measure = record<Measure>(
+  '{ field: "amount" }',
+  { field, compute: text(''), label: text('') },
+  ['field'],
+)
+
+const several = list([], measure, 'one measure at least, [{ field: "amount" }]')
+
+/**
+ * Rule of the measures, one at least.
+ */
+const measures: typeof several = {
+  ...several,
+  limits: { minItems: 1 },
+  read(value, path, refuse = raise) {
+    const none = Array.isArray(value) && value.length === 0
+    if (none) refuse(refused(path, value, several.expected), path)
+    return several.read(value, path, refuse)
   },
 }
 
 /**
- * Text of a date.
+ * Rules of what a chart draws.
  */
-const date = {
-  read(value: unknown, path: string): string {
-    if (typeof value !== 'string' || readInstant(value) === null) {
-      throw refused(path, value, 'a date, "2026-01-31" for example')
-    }
-    return value
+export const SPEC = record<ChartSpec>(
+  '{ kind: "line", x: { field: "month" }, y: [{ field: "amount" }] }',
+  {
+    kind: choice('line', KINDS),
+    x: dimension,
+    y: measures,
+    series: dimension,
+    seriesOrder: list([], text('')),
+    levels: list([], dimension),
+    stack: choice('value', ['value', 'share']),
+    direction: choice('vertical', ['vertical', 'horizontal']),
+    sort: choice('data', ['data', 'value']),
+    best: choice('highest', ['highest', 'lowest']),
   },
-}
-
-/**
- * A period, or a free slice.
- */
-const step = {
-  read(value: unknown, path: string): NonNullable<Dimension['step']> {
-    if (typeof value === 'string') return choice('month', PERIODS).read(value, path)
-    const given = record(value, ['every', 'unit', 'origin'], path, '{ every: 10, unit: "minute" }')
-    const slice: Slice = {
-      every: whole(1, 1).read(given.every, `${path}.every`),
-      unit: choice('month', PERIODS).read(given.unit, `${path}.unit`),
-      ...optional(date, given, 'origin', path),
-    }
-    return slice
-  },
-}
-
-const bins = {
-  read(value: unknown, path: string): Bins {
-    const given = record(value, ['width', 'count', 'min', 'max', 'empty'], path, '{ count: 20 }')
-    const positive = {
-      read(size: unknown, name: string): number {
-        if (typeof size !== 'number' || !(size > 0) || size === Infinity) {
-          throw refused(name, size, 'a number above 0')
-        }
-        return size
-      },
-    }
-    return {
-      ...optional(positive, given, 'width', path),
-      ...optional(whole(20, 1), given, 'count', path),
-      ...optional(number(0), given, 'min', path),
-      ...optional(number(0), given, 'max', path),
-      ...optional(choice('zero', ['zero', 'omit']), given, 'empty', path),
-    }
-  },
-}
-
-const extent = {
-  read(value: unknown, path: string): NonNullable<Dimension['extent']> {
-    const given = record(value, ['from', 'to'], path, '{ from: "2026-01-12", to: "2026-12-20" }')
-    return { ...optional(date, given, 'from', path), ...optional(date, given, 'to', path) }
-  },
-}
-
-const DIMENSION_KEYS = ['field', 'step', 'part', 'extent', 'bins', 'type', 'label']
-
-const dimension = {
-  read(value: unknown, path: string): Dimension {
-    const given = record(value, DIMENSION_KEYS, path, '{ field: "month" }')
-    if (given.step !== undefined && given.part !== undefined) {
-      throw new ChartError('step-and-part', { path })
-    }
-    return {
-      field: field.read(given.field, `${path}.field`),
-      ...optional(step, given, 'step', path),
-      ...optional(choice('month', PARTS), given, 'part', path),
-      ...optional(extent, given, 'extent', path),
-      ...optional(bins, given, 'bins', path),
-      ...optional(choice('text', ['number', 'date', 'text']), given, 'type', path),
-      ...optional(text(''), given, 'label', path),
-    }
-  },
-}
-
-/**
- * Reads a measure.
- *
- * @param value Measure given.
- * @param path Its name.
- */
-function readMeasure(value: unknown, path: string): Measure {
-  const given = record(value, ['field', 'compute', 'label'], path, '{ field: "amount" }')
-  return {
-    field: field.read(given.field, `${path}.field`),
-    ...optional(text(''), given, 'compute', path),
-    ...optional(text(''), given, 'label', path),
-  }
-}
+  ['kind', 'y'],
+)
 
 /**
  * Checks what a chart draws, and copies it.
  *
  * @param spec What to draw.
- * @throws ChartError On an unknown key, a refused value, or a missing one, which it names.
+ * @param refuse Receives the errors, which name the key at fault. Default: throws the first one.
  */
-export function settleSpec(spec: unknown): ChartSpec {
+export function completeSpec(spec: unknown, refuse: Refuse = raise): ChartSpec {
   const path = 'spec'
-  const example = '{ kind: "lines", x: { field: "month" }, y: [{ field: "amount" }] }'
-  const known = [
-    'kind',
-    'x',
-    'y',
-    'series',
-    'order',
-    'levels',
-    'stack',
-    'direction',
-    'sort',
-    'best',
-  ]
-  const given = record(spec, known, path, example)
-  const kind = choice('lines', KINDS).read(given.kind, 'spec.kind')
-  const y = list<Measure>([], readMeasure).read(given.y, 'spec.y')
-  if (y.length === 0) throw refused('spec.y', y, 'one measure at least, [{ field: "amount" }]')
-  const settled: ChartSpec = {
-    kind,
-    y,
-    ...optional(dimension, given, 'x', path),
-    ...optional(dimension, given, 'series', path),
-    ...optional(list<string>([], text('').read), given, 'order', path),
-    ...optional(list<Dimension>([], dimension.read), given, 'levels', path),
-    ...optional(choice('values', ['values', 'shares']), given, 'stack', path),
-    ...optional(choice('vertical', ['vertical', 'horizontal']), given, 'direction', path),
-    ...optional(choice('given', ['given', 'value']), given, 'sort', path),
-    ...optional(choice('highest', ['highest', 'lowest']), given, 'best', path),
-  }
-  const alone =
-    kind === 'ranks' || kind === 'gauge' || (kind === 'units' && settled.series !== undefined)
-  if (!alone && settled.x === undefined) {
-    throw new ChartError('setting-missing', { path: 'spec.x', expected: '{ field: "month" }' })
-  }
-  if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
-  if (kind === 'flows' && y.length > 1)
-    throw new ChartError('flows-one-figure', { count: y.length })
-  if (kind === 'ranks' && y.length > 1)
-    throw new ChartError('ranks-one-figure', { count: y.length })
-  if (kind === 'funnel' && y.length > 1)
-    throw new ChartError('funnel-one-figure', { count: y.length })
-  if ((kind === 'units' || kind === 'heatmap') && y.length > 1)
-    throw new ChartError('one-figure', { count: y.length })
-  if (kind === 'gauge' && settled.x !== undefined && y.length > 1)
-    throw new ChartError('gauge-rings', { count: y.length })
-  if (kind === 'gauge' && settled.series !== undefined) throw new ChartError('gauge-series')
-  if (kind === 'funnel' && settled.series !== undefined) throw new ChartError('funnel-series')
-  if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
-  const others = [settled.series, ...(settled.levels ?? [])]
-  const along = kind === 'lines' || kind === 'bars' || kind === 'histogram'
-  if (others.some((group) => group?.bins !== undefined) || (settled.x?.bins && !along)) {
-    throw new ChartError('bins-elsewhere')
-  }
-  if ((kind === 'flows' || kind === 'ranks') && settled.series === undefined) {
-    throw new ChartError('setting-missing', {
-      path: 'spec.series',
-      expected: '{ field: "country" }',
-    })
-  }
-  // Classes touch: several series can only stand on one another.
-  const several = settled.series !== undefined || y.length > 1
-  if (kind === 'histogram' && several) settled.stack ??= 'values'
+  if (spec === undefined) refuse(missing(path, SPEC.expected), path)
+  const settled = SPEC.read(spec ?? {}, path, spec === undefined ? () => {} : refuse)
+  // What a kind asks for depends on it: without a known one, there is nothing more to say.
+  if (!isRecord(spec) || !KINDS.includes(spec.kind as Kind)) return settled
+  checkKind(settled, refuse)
+  // Bins touch: several series can only stand on one another.
+  const stacked = settled.series !== undefined || settled.y.length > 1
+  if (settled.kind === 'histogram' && stacked) settled.stack ??= 'value'
   return settled
+}
+
+/**
+ * Checks what a kind needs, and what it has no use for.
+ *
+ * @param spec What to draw, its keys checked one by one.
+ * @param refuse Receives the errors.
+ */
+function checkKind({ kind, x, y, series, levels = [] }: ChartSpec, refuse: Refuse): void {
+  const without =
+    kind === 'ranking' || kind === 'gauge' || (kind === 'unit' && series !== undefined)
+  if (!without && x === undefined) refuse(missing('spec.x', plain.expected), 'spec.x')
+  const one = ONE_FIGURE[kind]
+  if (one !== undefined && y.length > 1) refuse(new ChartError(one, { count: y.length }), 'spec.y')
+  if (kind === 'gauge' && x !== undefined && y.length > 1) {
+    refuse(new ChartError('gauge-rings', { count: y.length }), 'spec.y')
+  }
+  const none = NO_SERIES[kind]
+  if (none !== undefined && series !== undefined) refuse(new ChartError(none), 'spec.series')
+  if ((kind === 'sankey' || kind === 'ranking') && series === undefined) {
+    refuse(missing('spec.series', '{ field: "country" }'), 'spec.series')
+  }
+  const along = kind === 'line' || kind === 'bar' || kind === 'histogram'
+  const elsewhere = [
+    ...(along ? [] : [[x, 'spec.x'] as const]),
+    [series, 'spec.series'] as const,
+    ...levels.map((level, index) => [level, `spec.levels[${index}]`] as const),
+  ]
+  for (const [group, path] of elsewhere) {
+    if (group?.bins !== undefined) refuse(new ChartError('bins-elsewhere'), `${path}.bins`)
+  }
 }

@@ -13,19 +13,20 @@ import type { Component } from 'vue'
 
 import { i18n } from '@/i18n'
 
-import { GAUGE } from './gauges'
-import { HEAT } from './heat'
+import { GAUGE } from './gauge'
+import { HEATMAP } from './heatmap'
 import { type ChartKind, KINDS } from './kinds'
 import {
-  bound,
   type Choice,
+  orAuto,
   percent,
   pixels,
   type Setting,
   type SettingGroup,
   share,
+  zeroAs,
 } from './setting'
-import { UNIT } from './units'
+import { UNIT } from './unit'
 
 export type { Setting } from './setting'
 
@@ -44,14 +45,14 @@ export interface SettingCategory {
 /**
  * Kinds drawn on two axes, those with several series, and the round ones.
  */
-const ON_AXES: readonly ChartKind[] = ['lines', 'bars', 'histogram']
-const WITH_SERIES: readonly ChartKind[] = ['lines', 'bars']
+const ON_AXES: readonly ChartKind[] = ['line', 'bar', 'histogram']
+const WITH_SERIES: readonly ChartKind[] = ['line', 'bar']
 const ROUND: readonly ChartKind[] = ['pie', 'donut']
 
 /**
  * Kinds whose legend tells the rings, the parts, or the colors of the cells.
  */
-const NAMED: readonly ChartKind[] = ['gauge', 'radial', 'units', 'waffle', 'heatmap', 'calendar']
+const NAMED: readonly ChartKind[] = ['gauge', 'radial', 'unit', 'waffle', 'heatmap', 'calendar']
 
 /**
  * Size of a chart that does not follow its container, in pixels.
@@ -81,6 +82,24 @@ const SCALES: readonly Choice[] = [
 ]
 
 /**
+ * Points marked on a line or on an outline.
+ */
+const POINTS: readonly Choice[] = [
+  ['none', () => t('chart.choice.none')],
+  ['all', () => t('chart.choice.all_points')],
+]
+
+/**
+ * What a line or an outline does where a value is missing.
+ */
+const MISSING: readonly Choice[] = [
+  ['cut', () => t('chart.choice.cut_line')],
+  ['zero', () => t('chart.choice.at_zero')],
+  ['join', () => t('chart.choice.joined')],
+  ['dashed', () => t('chart.choice.dashed')],
+]
+
+/**
  * Order of what a chart draws, beside its columns, which the panel offers by itself.
  */
 const DATA: SettingGroup = {
@@ -89,7 +108,7 @@ const DATA: SettingGroup = {
     {
       name: 'sort',
       label: () => t('chart.setting.sort'),
-      kinds: ['bars', 'funnel', ...ROUND, 'radial', 'units', 'waffle'],
+      kinds: ['bar', 'funnel', ...ROUND, 'radial', 'unit', 'waffle'],
       own: true,
       option: null,
       control: {
@@ -97,7 +116,7 @@ const DATA: SettingGroup = {
         fallback: 'auto',
         choices: [
           ['auto', () => t('chart.choice.auto')],
-          ['given', () => t('chart.choice.as_rows')],
+          ['data', () => t('chart.choice.as_rows')],
           ['value', () => t('chart.choice.greatest_first')],
         ],
       },
@@ -105,7 +124,7 @@ const DATA: SettingGroup = {
     {
       name: 'best',
       label: () => t('chart.setting.best'),
-      kinds: ['ranks'],
+      kinds: ['ranking'],
       own: true,
       option: null,
       control: {
@@ -137,15 +156,15 @@ const ARRANGEMENT: SettingGroup = {
         fallback: 'none',
         choices: [
           ['none', () => t('chart.choice.none')],
-          ['values', () => t('chart.choice.in_values')],
-          ['shares', () => t('chart.choice.in_shares')],
+          ['value', () => t('chart.choice.in_values')],
+          ['share', () => t('chart.choice.in_shares')],
         ],
       },
     },
     {
       name: 'direction',
       label: () => t('chart.setting.direction'),
-      kinds: ['bars', 'funnel'],
+      kinds: ['bar', 'funnel'],
       own: true,
       option: null,
       control: {
@@ -163,15 +182,15 @@ const ARRANGEMENT: SettingGroup = {
 /**
  * Settings of the lines.
  */
-const LINES: SettingGroup = {
-  id: 'lines',
-  label: () => t('chart.group.lines'),
+const LINE: SettingGroup = {
+  id: 'line',
+  label: () => t('chart.group.line'),
   settings: [
     {
       name: 'line.curve',
       label: () => t('chart.setting.line_curve'),
       help: () => t('chart.help.line_curve'),
-      kinds: ['lines'],
+      kinds: ['line'],
       control: {
         type: 'choice',
         fallback: 'straight',
@@ -185,28 +204,25 @@ const LINES: SettingGroup = {
     {
       name: 'line.width',
       label: () => t('chart.setting.line_width'),
-      kinds: ['lines', 'radar'],
+      kinds: ['line'],
       control: { type: 'number', fallback: 2, min: 1, max: 6, unit: pixels },
     },
     {
       name: 'line.points',
       label: () => t('chart.setting.line_points'),
       help: () => t('chart.help.line_points'),
-      kinds: ['lines', 'radar'],
+      kinds: ['line'],
       control: {
         type: 'choice',
         fallback: 'none',
-        choices: [
-          ['none', () => t('chart.choice.none')],
-          ['all', () => t('chart.choice.all_points')],
-        ],
+        choices: POINTS,
       },
     },
     {
-      name: 'area',
-      label: () => t('chart.setting.area'),
-      help: () => t('chart.help.area'),
-      kinds: ['lines'],
+      name: 'line.area',
+      label: () => t('chart.setting.line_area'),
+      help: () => t('chart.help.line_area'),
+      kinds: ['line'],
       option: (value) => AREAS[String(value)],
       control: {
         type: 'choice',
@@ -219,34 +235,29 @@ const LINES: SettingGroup = {
       },
     },
     {
-      name: 'areaOpacity',
+      name: 'line.areaOpacity',
       label: () => t('chart.setting.area_opacity'),
       help: () => t('chart.help.area_opacity'),
-      kinds: ['lines', 'radar'],
+      kinds: ['line'],
       option: share,
       control: { type: 'number', fallback: 25, min: 0, max: 100, unit: percent },
     },
     {
-      name: 'absent',
-      label: () => t('chart.setting.absent'),
-      help: () => t('chart.help.absent'),
-      kinds: ['lines', 'radar'],
+      name: 'line.missing',
+      label: () => t('chart.setting.missing'),
+      help: () => t('chart.help.missing'),
+      kinds: ['line'],
       control: {
         type: 'choice',
         fallback: 'cut',
-        choices: [
-          ['cut', () => t('chart.choice.cut_line')],
-          ['zero', () => t('chart.choice.at_zero')],
-          ['join', () => t('chart.choice.joined')],
-          ['dashed', () => t('chart.choice.dashed')],
-        ],
+        choices: MISSING,
       },
     },
     {
       name: 'edges',
       label: () => t('chart.setting.edges'),
       help: () => t('chart.help.edges'),
-      kinds: ['lines'],
+      kinds: ['line'],
       option: (value) => (value === true ? 'extent' : 'full'),
       control: { type: 'switch', fallback: true },
     },
@@ -256,22 +267,22 @@ const LINES: SettingGroup = {
 /**
  * Settings of the bars.
  */
-const BARS: SettingGroup = {
-  id: 'bars',
-  label: () => t('chart.group.bars'),
+const BAR: SettingGroup = {
+  id: 'bar',
+  label: () => t('chart.group.bar'),
   settings: [
     {
-      name: 'bar.radius',
-      label: () => t('chart.setting.bar_radius'),
-      help: () => t('chart.help.bar_radius'),
-      kinds: ['bars', 'histogram', 'funnel'],
+      name: 'bar.cornerRadius',
+      label: () => t('chart.setting.corner_radius'),
+      help: () => t('chart.help.corner_radius'),
+      kinds: ['bar', 'histogram'],
       control: { type: 'number', fallback: 1, min: 0, max: 8, unit: pixels },
     },
     {
       name: 'bar.maxWidth',
       label: () => t('chart.setting.bar_width'),
       help: () => t('chart.help.bar_width'),
-      kinds: ['bars'],
+      kinds: ['bar'],
       control: { type: 'number', fallback: 40, min: 8, max: 80, unit: pixels },
     },
   ],
@@ -280,7 +291,7 @@ const BARS: SettingGroup = {
 /**
  * Settings of the pies and of the donuts.
  */
-const PIES: SettingGroup = {
+const PIE: SettingGroup = {
   id: 'pie',
   label: () => t('chart.group.pie'),
   settings: [
@@ -324,9 +335,9 @@ const PIES: SettingGroup = {
       },
     },
     {
-      name: 'pie.content',
-      label: () => t('chart.setting.pie_content'),
-      help: () => t('chart.help.pie_content'),
+      name: 'pie.labelContent',
+      label: () => t('chart.setting.pie_label_content'),
+      help: () => t('chart.help.pie_label_content'),
       kinds: ROUND,
       control: {
         type: 'several',
@@ -339,18 +350,19 @@ const PIES: SettingGroup = {
       },
     },
     {
-      name: 'pie.others.share',
-      label: () => t('chart.setting.pie_others_share'),
-      help: () => t('chart.help.pie_others_share'),
+      name: 'pie.others.minShare',
+      label: () => t('chart.setting.pie_min_share'),
+      help: () => t('chart.help.pie_min_share'),
       kinds: ROUND,
       option: share,
       control: { type: 'number', fallback: 2, min: 0, max: 20, unit: percent },
     },
     {
-      name: 'pie.others.count',
-      label: () => t('chart.setting.pie_others_count'),
-      help: () => t('chart.help.pie_others_count'),
+      name: 'pie.others.maxSlices',
+      label: () => t('chart.setting.pie_max_slices'),
+      help: () => t('chart.help.pie_max_slices'),
       kinds: ROUND,
+      option: zeroAs('all'),
       control: {
         type: 'number',
         fallback: 8,
@@ -394,17 +406,17 @@ const HISTOGRAM: SettingGroup = {
       control: { type: 'bound', fallback: '' },
     },
     {
-      name: 'histogram.classes',
-      label: () => t('chart.setting.classes'),
-      help: () => t('chart.help.classes'),
+      name: 'histogram.count',
+      label: () => t('chart.setting.histogram_count'),
+      help: () => t('chart.help.histogram_count'),
       kinds: ['histogram'],
       when: ({ value }) => value('bins.width') === '',
       control: { type: 'number', fallback: 20, min: 2, max: 100 },
     },
     {
       name: 'histogram.empty',
-      label: () => t('chart.setting.classes_empty'),
-      help: () => t('chart.help.classes_empty'),
+      label: () => t('chart.setting.histogram_empty'),
+      help: () => t('chart.help.histogram_empty'),
       kinds: ['histogram'],
       control: {
         type: 'choice',
@@ -421,48 +433,48 @@ const HISTOGRAM: SettingGroup = {
 /**
  * Settings of the Sankey.
  */
-const FLOWS: SettingGroup = {
-  id: 'flows',
-  label: () => t('chart.group.flows'),
+const SANKEY: SettingGroup = {
+  id: 'sankey',
+  label: () => t('chart.group.sankey'),
   settings: [
     {
-      name: 'flows.gap',
-      label: () => t('chart.setting.flows_gap'),
-      help: () => t('chart.help.flows_gap'),
-      kinds: ['flows'],
+      name: 'sankey.gap',
+      label: () => t('chart.setting.sankey_gap'),
+      help: () => t('chart.help.sankey_gap'),
+      kinds: ['sankey'],
       control: { type: 'number', fallback: 0, min: 0, max: 12, unit: pixels },
     },
     {
-      name: 'flows.bend',
-      label: () => t('chart.setting.flows_bend'),
-      help: () => t('chart.help.flows_bend'),
-      kinds: ['flows'],
+      name: 'sankey.bend',
+      label: () => t('chart.setting.sankey_bend'),
+      help: () => t('chart.help.sankey_bend'),
+      kinds: ['sankey'],
       option: share,
       control: { type: 'number', fallback: 70, min: 0, max: 100, unit: percent },
     },
     {
-      name: 'flows.outline',
-      label: () => t('chart.setting.flows_outline'),
-      help: () => t('chart.help.flows_outline'),
-      kinds: ['flows'],
+      name: 'sankey.border',
+      label: () => t('chart.setting.sankey_border'),
+      help: () => t('chart.help.sankey_border'),
+      kinds: ['sankey'],
       control: { type: 'number', fallback: 1, min: 0, max: 4, unit: pixels },
     },
     {
-      name: 'flows.nodeGap',
-      label: () => t('chart.setting.flows_node_gap'),
-      kinds: ['flows'],
+      name: 'sankey.nodeGap',
+      label: () => t('chart.setting.sankey_node_gap'),
+      kinds: ['sankey'],
       control: { type: 'number', fallback: 18, min: 4, max: 40, unit: pixels },
     },
     {
-      name: 'flows.nodeWidth',
-      label: () => t('chart.setting.flows_node_width'),
-      kinds: ['flows'],
+      name: 'sankey.nodeWidth',
+      label: () => t('chart.setting.sankey_node_width'),
+      kinds: ['sankey'],
       control: { type: 'number', fallback: 12, min: 4, max: 40, unit: pixels },
     },
     {
-      name: 'flows.opacity',
-      label: () => t('chart.setting.flows_opacity'),
-      kinds: ['flows'],
+      name: 'sankey.opacity',
+      label: () => t('chart.setting.sankey_opacity'),
+      kinds: ['sankey'],
       option: share,
       control: { type: 'number', fallback: 45, min: 10, max: 100, unit: percent },
     },
@@ -472,36 +484,37 @@ const FLOWS: SettingGroup = {
 /**
  * Settings of the rankings.
  */
-const RANKS: SettingGroup = {
-  id: 'ranks',
-  label: () => t('chart.group.ranks'),
+const RANKING: SettingGroup = {
+  id: 'ranking',
+  label: () => t('chart.group.ranking'),
   settings: [
     {
-      name: 'ranks.top',
-      label: () => t('chart.setting.ranks_top'),
-      help: () => t('chart.help.ranks_top'),
-      kinds: ['ranks'],
+      name: 'ranking.maxRanks',
+      label: () => t('chart.setting.ranking_max_ranks'),
+      help: () => t('chart.help.ranking_max_ranks'),
+      kinds: ['ranking'],
+      option: zeroAs('all'),
       control: { type: 'number', fallback: 0, min: 0, max: 50 },
     },
     {
-      name: 'ranks.width',
+      name: 'ranking.width',
       label: () => t('chart.setting.line_width'),
-      kinds: ['ranks'],
+      kinds: ['ranking'],
       control: { type: 'number', fallback: 3, min: 1, max: 12, unit: pixels },
     },
     {
-      name: 'ranks.bend',
-      label: () => t('chart.setting.ranks_bend'),
-      help: () => t('chart.help.ranks_bend'),
-      kinds: ['ranks'],
+      name: 'ranking.bend',
+      label: () => t('chart.setting.ranking_bend'),
+      help: () => t('chart.help.ranking_bend'),
+      kinds: ['ranking'],
       option: share,
       control: { type: 'number', fallback: 50, min: 0, max: 100, unit: percent },
     },
     {
-      name: 'ranks.names',
-      label: () => t('chart.setting.ranks_names'),
-      help: () => t('chart.help.ranks_names'),
-      kinds: ['ranks'],
+      name: 'ranking.names',
+      label: () => t('chart.setting.ranking_names'),
+      help: () => t('chart.help.ranking_names'),
+      kinds: ['ranking'],
       control: {
         type: 'choice',
         fallback: 'both',
@@ -512,18 +525,56 @@ const RANKS: SettingGroup = {
       },
     },
     {
-      name: 'ranks.fade',
-      label: () => t('chart.setting.ranks_fade'),
-      help: () => t('chart.help.ranks_fade'),
-      kinds: ['ranks'],
+      name: 'ranking.faded',
+      label: () => t('chart.setting.ranking_faded'),
+      help: () => t('chart.help.ranking_faded'),
+      kinds: ['ranking'],
       control: { type: 'switch', fallback: true },
     },
     {
-      name: 'ranks.gap',
-      label: () => t('chart.setting.ranks_gap'),
-      help: () => t('chart.help.ranks_gap'),
-      kinds: ['ranks'],
+      name: 'ranking.difference',
+      label: () => t('chart.setting.ranking_difference'),
+      help: () => t('chart.help.ranking_difference'),
+      kinds: ['ranking'],
       control: { type: 'switch', fallback: false },
+    },
+  ],
+}
+
+/**
+ * Settings of the radar.
+ */
+const RADAR: SettingGroup = {
+  id: 'radar',
+  label: () => t('chart.group.radar'),
+  settings: [
+    {
+      name: 'radar.width',
+      label: () => t('chart.setting.line_width'),
+      kinds: ['radar'],
+      control: { type: 'number', fallback: 2, min: 1, max: 6, unit: pixels },
+    },
+    {
+      name: 'radar.points',
+      label: () => t('chart.setting.line_points'),
+      help: () => t('chart.help.line_points'),
+      kinds: ['radar'],
+      control: { type: 'choice', fallback: 'none', choices: POINTS },
+    },
+    {
+      name: 'radar.areaOpacity',
+      label: () => t('chart.setting.area_opacity'),
+      help: () => t('chart.help.area_opacity'),
+      kinds: ['radar'],
+      option: share,
+      control: { type: 'number', fallback: 25, min: 0, max: 100, unit: percent },
+    },
+    {
+      name: 'radar.missing',
+      label: () => t('chart.setting.missing'),
+      help: () => t('chart.help.missing'),
+      kinds: ['radar'],
+      control: { type: 'choice', fallback: 'cut', choices: MISSING },
     },
   ],
 }
@@ -535,6 +586,13 @@ const FUNNEL: SettingGroup = {
   id: 'funnel',
   label: () => t('chart.group.funnel'),
   settings: [
+    {
+      name: 'funnel.cornerRadius',
+      label: () => t('chart.setting.corner_radius'),
+      help: () => t('chart.help.corner_radius'),
+      kinds: ['funnel'],
+      control: { type: 'number', fallback: 1, min: 0, max: 8, unit: pixels },
+    },
     {
       name: 'funnel.shares',
       label: () => t('chart.setting.funnel_shares'),
@@ -661,7 +719,7 @@ const AXES: SettingGroup = {
       label: () => t('chart.setting.y_min'),
       kinds: [...ON_AXES, 'radar'],
       own: true,
-      option: bound,
+      option: orAuto,
       control: { type: 'bound', fallback: '' },
     },
     {
@@ -669,7 +727,7 @@ const AXES: SettingGroup = {
       label: () => t('chart.setting.y_max'),
       kinds: [...ON_AXES, 'radar'],
       own: true,
-      option: bound,
+      option: orAuto,
       control: { type: 'bound', fallback: '' },
     },
     {
@@ -685,7 +743,7 @@ const AXES: SettingGroup = {
       kinds: WITH_SERIES,
       own: true,
       when: ({ numericX }) => numericX,
-      option: bound,
+      option: orAuto,
       control: { type: 'bound', fallback: '' },
     },
     {
@@ -694,13 +752,13 @@ const AXES: SettingGroup = {
       kinds: WITH_SERIES,
       own: true,
       when: ({ numericX }) => numericX,
-      option: bound,
+      option: orAuto,
       control: { type: 'bound', fallback: '' },
     },
     {
       name: 'axes.x.scale',
       label: () => t('chart.setting.x_scale'),
-      kinds: ['lines'],
+      kinds: ['line'],
       own: true,
       when: ({ numericX }) => numericX,
       control: { type: 'choice', fallback: 'linear', choices: SCALES },
@@ -730,17 +788,17 @@ const AXES: SettingGroup = {
       },
     },
     {
-      name: 'axes.x.labels.maxSize',
-      label: () => t('chart.setting.max_size'),
-      help: () => t('chart.help.max_size'),
+      name: 'axes.x.labels.maxLength',
+      label: () => t('chart.setting.max_length'),
+      help: () => t('chart.help.max_length'),
       kinds: ON_AXES,
       control: { type: 'number', fallback: 90, min: 30, max: 300, unit: pixels },
     },
     {
-      name: 'axes.y.zero',
-      label: () => t('chart.setting.zero'),
-      help: () => t('chart.help.zero'),
-      kinds: ['lines'],
+      name: 'axes.y.fromZero',
+      label: () => t('chart.setting.from_zero'),
+      help: () => t('chart.help.from_zero'),
+      kinds: ['line'],
       control: { type: 'switch', fallback: false },
     },
   ],
@@ -836,9 +894,9 @@ const TEXTS: SettingGroup = {
       },
     },
     {
-      name: 'legend.single',
-      label: () => t('chart.setting.legend_single'),
-      help: () => t('chart.help.legend_single'),
+      name: 'legend.singleSeries',
+      label: () => t('chart.setting.legend_single_series'),
+      help: () => t('chart.help.legend_single_series'),
       kinds: [...WITH_SERIES, 'radar'],
       control: { type: 'switch', fallback: false },
     },
@@ -878,8 +936,8 @@ const TEXTS: SettingGroup = {
       control: { type: 'choice', fallback: 'left', choices: SIDES },
     },
     {
-      name: 'title.size',
-      label: () => t('chart.setting.title_size'),
+      name: 'title.fontSize',
+      label: () => t('chart.setting.title_font_size'),
       control: { type: 'number', fallback: 16, min: 8, max: 48, unit: pixels },
     },
     {
@@ -890,6 +948,7 @@ const TEXTS: SettingGroup = {
     {
       name: 'title.color',
       label: () => t('chart.setting.title_color'),
+      option: orAuto,
       control: { type: 'color', fallback: '' },
     },
     {
@@ -898,8 +957,8 @@ const TEXTS: SettingGroup = {
       control: { type: 'choice', fallback: 'left', choices: SIDES },
     },
     {
-      name: 'subtitle.size',
-      label: () => t('chart.setting.subtitle_size'),
+      name: 'subtitle.fontSize',
+      label: () => t('chart.setting.subtitle_font_size'),
       control: { type: 'number', fallback: 13, min: 8, max: 48, unit: pixels },
     },
     {
@@ -910,6 +969,7 @@ const TEXTS: SettingGroup = {
     {
       name: 'subtitle.color',
       label: () => t('chart.setting.subtitle_color'),
+      option: orAuto,
       control: { type: 'color', fallback: '' },
     },
   ],
@@ -927,9 +987,9 @@ const TOOLTIP: SettingGroup = {
       help: () => t('chart.help.tooltip_trigger'),
       control: {
         type: 'choice',
-        fallback: 'group',
+        fallback: 'x',
         choices: [
-          ['group', () => t('chart.choice.everywhere')],
+          ['x', () => t('chart.choice.everywhere')],
           ['mark', () => t('chart.choice.mark')],
           ['none', () => t('chart.choice.never')],
         ],
@@ -953,7 +1013,7 @@ const TOOLTIP: SettingGroup = {
     {
       name: 'tooltip.values',
       label: () => t('chart.setting.tooltip_values'),
-      kinds: [...WITH_SERIES, 'radar', 'ranks'],
+      kinds: [...WITH_SERIES, 'radar', 'ranking'],
       control: {
         type: 'choice',
         fallback: 'all',
@@ -964,8 +1024,8 @@ const TOOLTIP: SettingGroup = {
       },
     },
     {
-      name: 'tooltip.order',
-      label: () => t('chart.setting.tooltip_order'),
+      name: 'tooltip.sort',
+      label: () => t('chart.setting.tooltip_sort'),
       kinds: [...WITH_SERIES, 'radar'],
       control: {
         type: 'choice',
@@ -994,14 +1054,14 @@ const TOOLTIP: SettingGroup = {
       control: { type: 'switch', fallback: false },
     },
     {
-      name: 'tooltip.tone',
-      label: () => t('chart.setting.tooltip_tone'),
+      name: 'tooltip.background',
+      label: () => t('chart.setting.tooltip_background'),
       control: {
         type: 'choice',
         fallback: 'dark',
         choices: [
           ['dark', () => t('chart.choice.dark')],
-          ['surface', () => t('chart.choice.as_page')],
+          ['page', () => t('chart.choice.as_page')],
         ],
       },
     },
@@ -1035,7 +1095,7 @@ const LOOK: SettingGroup = {
       option: null,
       control: {
         type: 'choice',
-        fallback: 'bars',
+        fallback: 'bar',
         choices: KINDS.map(({ value, label }): Choice => [value, label]),
       },
     },
@@ -1048,11 +1108,12 @@ const LOOK: SettingGroup = {
       control: { type: 'number', fallback: 320, min: 160, max: 800, unit: pixels },
     },
     {
-      name: 'legible',
-      label: () => t('chart.setting.legible'),
-      help: () => t('chart.help.legible'),
+      name: 'crowdedAbove',
+      label: () => t('chart.setting.crowded_above'),
+      help: () => t('chart.help.crowded_above'),
       preferences: true,
       kinds: ON_AXES,
+      option: zeroAs('none'),
       control: {
         type: 'number',
         fallback: 50,
@@ -1089,7 +1150,20 @@ export const CATEGORIES: readonly SettingCategory[] = [
     id: 'shape',
     icon: Shapes,
     label: () => t('chart.category.shape'),
-    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS, FUNNEL, GAUGE, UNIT, HEAT],
+    groups: [
+      ARRANGEMENT,
+      LINE,
+      BAR,
+      PIE,
+      HISTOGRAM,
+      SANKEY,
+      RANKING,
+      RADAR,
+      FUNNEL,
+      GAUGE,
+      UNIT,
+      HEATMAP,
+    ],
   },
   { id: 'numbers', icon: Hash, label: () => t('chart.category.numbers'), groups: [NUMBERS] },
   { id: 'axes', icon: Move3d, label: () => t('chart.category.axes'), groups: [AXES] },

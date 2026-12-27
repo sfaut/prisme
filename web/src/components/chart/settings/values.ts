@@ -122,8 +122,8 @@ function put(options: Record<string, unknown>, path: string, value: unknown): vo
  * Options that make a kind of the interface from one of Abscisse.
  */
 const MADE_BY: Partial<Record<ChartKind, Record<string, unknown>>> = {
-  waffle: { 'units.count': 'share' },
-  calendar: { 'heat.layout': 'calendar' },
+  waffle: { 'unit.by': 'share' },
+  calendar: { 'heatmap.layout': 'calendar' },
 }
 
 /**

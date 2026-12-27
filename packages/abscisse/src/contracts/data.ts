@@ -1,21 +1,31 @@
 /**
- * Where the figures come from: the question a chart asks, and the table a provider answers with.
+ * Where the figures come from: rows or columns in the page, or a source, which answers
+ * the question a chart asks with a table.
  */
 
 import type { DatePart, Dimension, Measure, Period } from './spec'
 
-export interface DataProvider {
+/**
+ * What a chart is given: rows or columns, drawn as they are or computed as the `spec` asks, or a
+ * source.
+ */
+export type ChartData = Rows | Columns | DataSource
+
+/**
+ * Reads the figures of a chart where they are: a server, a database.
+ */
+export interface DataSource {
   /**
    * What it can compute.
    */
   capabilities: {
     computes: string[]
-    steps: Period[]
+    periods: Period[]
 
     /**
-     * Free slices, parts of dates, classes of numbers. Default: none.
+     * Intervals, parts of dates, bins of numbers. Default: none.
      */
-    slices?: boolean
+    intervals?: boolean
     parts?: DatePart[]
     bins?: boolean
   }
@@ -37,7 +47,7 @@ export interface ChartTable {
   /**
    * Indexes of the rows added for a period without data.
    */
-  absent?: number[]
+  empty?: number[]
 
   /**
    * First and last dates of the data, when X groups dates.
@@ -45,10 +55,10 @@ export interface ChartTable {
   extent?: { from: string; to: string }
 
   /**
-   * Bounds of the class of each row, when X groups numbers by classes. The values of X are then
+   * Bounds of the bin of each row, when X groups numbers by bins. The values of X are then
    * the lower ones.
    */
-  classes?: NumberClass[]
+  bins?: Bin[]
 
   /**
    * What the drawing must tell: rows left out, result cut.
@@ -57,9 +67,9 @@ export interface ChartTable {
 }
 
 /**
- * A class of numbers, from its lower bound to its upper one, which belongs to the next class.
+ * A bin of numbers, from its lower bound to its upper one, which belongs to the next bin.
  */
-export interface NumberClass {
+export interface Bin {
   from: number
   to: number
 }

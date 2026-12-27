@@ -3,29 +3,31 @@
  * own.
  */
 
+import type { ValueFormat } from '../contracts/chart'
 import type { ChartTable } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
-import { type FlowModel, graphOf } from './flows/graph'
+import { type SankeyModel, graphOf } from './sankey/graph'
 import { type Model, modelOfOne } from './model'
 import { type PieModel, treeOf } from './pie/tree'
-import { type RankModel, rankingOf } from './ranks/standings'
+import { type RankingModel, rankingOf } from './ranking/standings'
 
 /**
  * Figures of a chart: along an axis, as slices, as flows, or as ranks.
  */
-export type Figures = Model | PieModel | FlowModel | RankModel
+export type Figures = Model | PieModel | SankeyModel | RankingModel
 
 /**
- * Prepares the answer of a provider.
+ * Prepares the answer of a source.
  *
  * @param table Answer, checked.
  * @param spec What to draw.
+ * @param format Writes a value: the names of the series are shown by it.
  * @throws ChartError When the figures cannot be drawn so.
  */
-export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
+export function figuresOf(table: ChartTable, spec: ChartSpec, format: ValueFormat): Figures {
   if (spec.kind === 'pie') return treeOf(table, spec)
-  if (spec.kind === 'flows') return graphOf(table, spec)
-  return spec.kind === 'ranks' ? rankingOf(table, spec) : modelOfOne(table, spec)
+  if (spec.kind === 'sankey') return graphOf(table, spec)
+  return spec.kind === 'ranking' ? rankingOf(table, spec, format) : modelOfOne(table, spec, format)
 }
 
 /**

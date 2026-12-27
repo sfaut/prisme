@@ -9,7 +9,7 @@
   allowed.
 -->
 <script setup lang="ts">
-import { BACKGROUNDS, contrast, LEAST_CONTRAST, type Shades } from 'abscisse/palette'
+import { BACKGROUNDS, contrast, MIN_CONTRAST, type Shades } from 'abscisse/palette'
 import {
   Check,
   ChevronDown,
@@ -112,8 +112,8 @@ const warnings = computed(() => {
     return []
   }
   return [
-    contrast(model.value, BACKGROUNDS.light) < LEAST_CONTRAST ? t('ui.color.weak_light') : '',
-    contrast(model.value, BACKGROUNDS.dark) < LEAST_CONTRAST ? t('ui.color.weak_dark') : '',
+    contrast(model.value, BACKGROUNDS.light) < MIN_CONTRAST ? t('ui.color.weak_light') : '',
+    contrast(model.value, BACKGROUNDS.dark) < MIN_CONTRAST ? t('ui.color.weak_dark') : '',
   ].filter((warning) => warning !== '')
 })
 

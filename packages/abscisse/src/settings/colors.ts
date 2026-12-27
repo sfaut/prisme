@@ -3,7 +3,7 @@
  * tones, then their darker ones, each at a distance of 17 or more (OKLab × 100) from its color
  * (`docs/roadmaps/ABSCISSE.md`, decision 17).
  */
-export const PALETTE: readonly string[] = [
+export const DEFAULT_COLORS: readonly string[] = [
   '#217bf4',
   '#059a46',
   '#ca40a1',

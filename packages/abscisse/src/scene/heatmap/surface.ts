@@ -3,8 +3,8 @@
  * cell to the next, in the four directions.
  */
 
-import type { HeatOptions } from '../../contracts/options'
-import { writeX } from '../kinds'
+import type { HeatmapOptions } from '../../contracts/options'
+import { textOfX, writerOf } from '../kinds'
 import type { Model } from '../model'
 import type { Setting } from '../setting'
 import type { Scene } from '../shapes'
@@ -20,7 +20,7 @@ interface Drawn {
   model: Model
   tones: Tones
   strip: Strip
-  shape: NonNullable<HeatOptions['shape']>
+  shape: NonNullable<HeatmapOptions['shape']>
 }
 
 /**
@@ -29,7 +29,7 @@ interface Drawn {
  * @param drawn What is drawn.
  * @param setting Settings and texts.
  */
-export function heatSurface(
+export function heatmapSurface(
   { cells, model, tones, strip, shape }: Drawn,
   setting: Setting,
 ): NonNullable<Scene['own']> {
@@ -37,7 +37,7 @@ export function heatSurface(
   const { field = '', label = field } = spec.y[0] ?? {}
   const places = [...cells.keys()]
   const known = new Map(cells.map(({ column, row }, place) => [`${column} ${row}`, place]))
-  const half = options.heat.gap / 2 + 0.5
+  const half = options.heatmap.gap / 2 + 0.5
   const find = (x: number, y: number) => {
     const place = cells.findIndex(
       ({ left, top, width, height }) =>
@@ -78,18 +78,16 @@ export function heatSurface(
         const next = known.get(`${cell.column + step[0]} ${cell.row + step[1]}`)
         return { place: next ?? reading.place, series: -1 }
       },
-      tell({ place }) {
+      content({ place }) {
         const cell = cells[place]
         if (cell === undefined) return { title: '', rows: [], total: null, more: 0 }
         const { value, series } = cell
-        const title = writeX(model, cell.place, (one) =>
-          format(one, spec.x?.field ?? '', 'tooltip'),
-        )
+        const title = textOfX(model, cell.place, writerOf(format, spec.x, 'tooltip'))
         const row = {
-          name: spec.series === undefined ? label : nameOf(series),
+          name: spec.series === undefined ? label : (model.series[series]?.label ?? ''),
           value:
             value === null
-              ? describe({ code: 'without-data', values: {} })
+              ? describe({ code: 'heatmap-no-data', values: {} })
               : format(value, field, 'tooltip'),
           color: value === null ? '' : tones.toneOf(value).color,
           share: '',
@@ -100,7 +98,7 @@ export function heatSurface(
       guides({ place }) {
         const cell = cells[place]
         if (cell === undefined) return { under: [], over: [] }
-        const d = traceCell(cell, shape, options.heat.radius)
+        const d = traceCell(cell, shape, options.heatmap.cornerRadius)
         const veil = { d, fill: theme.text, 'fill-opacity': 0.18 }
         const marks = cell.value === null ? [] : strip.mark(cell.value)
         return { under: [], over: [{ name: 'path', attributes: veil }, ...marks] }

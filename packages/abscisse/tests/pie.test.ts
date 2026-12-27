@@ -10,8 +10,8 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
-import { inkOn } from '../src/scene/ink'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
+import { textColorOn } from '../src/scene/ink'
 import { layout, type Setting } from '../src/scene/layout'
 import { spread } from '../src/scene/pie/outside'
 import { choose, type PieDrawing } from '../src/scene/pie/surface'
@@ -19,7 +19,7 @@ import { type Key, OTHERS, treeOf } from '../src/scene/pie/tree'
 import type { Scene } from '../src/scene/shapes'
 import { type Surface, surfaceOf } from '../src/scene/surface'
 import { GRAYS } from '../src/settings/colors'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const PIE: ChartSpec = { kind: 'pie', x: { field: 'x' }, y: [{ field: 'n' }] }
 const LEVELS: ChartSpec = { ...PIE, levels: [{ field: 'y' }, { field: 'z' }] }
@@ -41,11 +41,11 @@ async function draw(
     zoom?: Key[]
   } = {},
 ): Promise<{ scene: Scene; pie: PieDrawing; surface: Surface }> {
-  const settled = settleSpec(spec)
-  const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
+  const settled = completeSpec(spec)
+  const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
   const setting: Setting = {
     spec: settled,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,
@@ -93,7 +93,7 @@ const long = (count: number, size = 1) => ({
 describe('slices', () => {
   it.each([
     ['texts, the greatest first', undefined, ['b 40', 'd 30', 'c 20', 'a 10']],
-    ['the order of the data', 'given', ['a 10', 'b 40', 'c 20', 'd 30']],
+    ['the order of the data', 'data', ['a 10', 'b 40', 'c 20', 'd 30']],
   ] as const)('%s', async (_, sort, expected) => {
     const { pie } = await draw(FOUR, { spec: { ...PIE, ...(sort ? { sort } : {}) } })
     expect(shares(pie)).toEqual(expected)
@@ -102,7 +102,7 @@ describe('slices', () => {
   it('keeps numbers in their order, and follows the order asked', async () => {
     const numbers = await draw({ x: [1, 2, 3], n: [10, 80, 10] })
     expect(shares(numbers.pie)).toEqual(['1 10', '2 80', '3 10'])
-    const asked = await draw(FOUR, { spec: { ...PIE, order: ['c', 'a'] } })
+    const asked = await draw(FOUR, { spec: { ...PIE, seriesOrder: ['c', 'a'] } })
     expect(shares(asked.pie)).toEqual(['c 20', 'a 10', 'b 40', 'd 30'])
   })
 
@@ -138,7 +138,7 @@ describe('slices', () => {
   })
 
   it('shows as many rings as asked', async () => {
-    const { pie } = await draw(NESTED, { spec: LEVELS, options: { pie: { depth: 1 } } })
+    const { pie } = await draw(NESTED, { spec: LEVELS, options: { pie: { maxLevels: 1 } } })
     expect(shares(pie)).toEqual(['F 60', 'B 40'])
     expect(pie.slices.every(({ opens }) => opens)).toBe(true)
   })
@@ -173,22 +173,22 @@ describe('slices gathered', () => {
   })
 
   it('gathers those beyond a number', async () => {
-    const options = { pie: { others: { share: 0, count: 2 } } }
+    const options = { pie: { others: { minShare: 0, maxSlices: 2 } } }
     const { pie } = await draw(FOUR, { options })
     expect(shares(pie)).toEqual(['b 40', 'd 30', 'Others 30'])
   })
 
   it.each([
     ['alone under the share', long(1), {}, ['large 99', 's0 1']],
-    ['alone beyond the number', FOUR, { count: 3 }, ['b 40', 'd 30', 'c 20', 'a 10']],
-    ['both thresholds off', long(3), { share: 0, count: 0 }, 4],
+    ['alone beyond the number', FOUR, { maxSlices: 3 }, ['b 40', 'd 30', 'c 20', 'a 10']],
+    ['both thresholds off', long(3), { minShare: 0, maxSlices: 'all' as const }, 4],
     [
       'all under the share: the number alone counts',
       { x: long(99).x, n: long(99).x.map(() => 1) },
       {},
       9,
     ],
-    ['never more names than colors', long(99, 90), { share: 0, count: 0 }, 25],
+    ['never more names than colors', long(99, 90), { minShare: 0, maxSlices: 'all' as const }, 25],
   ])('%s', async (_, data, others, expected) => {
     const { pie } = await draw(data, { options: { pie: { others } } })
     expect(typeof expected === 'number' ? pie.slices.length : shares(pie)).toEqual(expected)
@@ -249,7 +249,7 @@ describe('zoom', () => {
 describe('labels', () => {
   const crowd = { x: Array.from({ length: 24 }, (_, index) => `Town ${index}`), n: [] as number[] }
   crowd.n = crowd.x.map((_, index) => 1000 / (index + 1) ** 2)
-  const all = { pie: { others: { share: 0, count: 0 } } }
+  const all = { pie: { others: { minShare: 0, maxSlices: 'all' as const } } }
 
   it.each([
     [600, 300],
@@ -309,13 +309,13 @@ describe('labels', () => {
       return scene.shapes.filter(({ name }) => name === 'rect').length
     }
     expect(await count({})).toBe(0)
-    expect(await count({ content: ['share'] })).toBe(4)
+    expect(await count({ labelContent: ['share'] })).toBe(4)
     expect(await count({ labels: 'none' })).toBe(4)
     expect(await count({}, { width: 90, height: 300 })).toBe(4)
   })
 
   it('writes inside what a slice can hold', async () => {
-    const options: ChartOptions = { pie: { labels: 'inside', content: ['name', 'value'] } }
+    const options: ChartOptions = { pie: { labels: 'inside', labelContent: ['name', 'value'] } }
     const data = { x: ['large', 'medium', 'small slice'], n: [70, 27, 3] }
     const { scene } = await draw(data, { options })
     const inside = scene.shapes.filter(({ attributes }) => attributes['pointer-events'] === 'none')
@@ -375,7 +375,7 @@ describe('notes', () => {
   it.each([
     [
       'the slices cut short',
-      { x: { field: 'x', step: 'month' }, y: sum },
+      { x: { field: 'x', period: 'month' }, y: sum },
       'Incomplete: 2026-01, 2026-02',
     ],
     ['the dates added up', { x: { field: 'x', part: 'month' }, y: sum }, 'Dates from 2026-01-05'],
@@ -389,7 +389,7 @@ describe('notes', () => {
     const levels = ['y', 'z', 'n'].map((field) => ({ field }))
     const four = await draw(NESTED, { spec: { ...PIE, levels } })
     expect(texts(four.scene)).toContain('Hard to read: 4 levels')
-    const three = await draw(NESTED, { spec: LEVELS, options: { legible: 7 } })
+    const three = await draw(NESTED, { spec: LEVELS, options: { crowdedAbove: 7 } })
     expect(texts(three.scene)).toContain('Hard to read: 8 categories')
     const usual = await draw(NESTED, { spec: LEVELS })
     expect(texts(usual.scene).join()).not.toContain('Hard')
@@ -444,7 +444,7 @@ describe('reading', () => {
       zoom: ['F'],
       options: { tooltip: { total: true } },
     })
-    const { title, rows, total } = surface.tell({ place: 2, series: -1 })
+    const { title, rows, total } = surface.content({ place: 2, series: -1 })
     expect(title).toBe('F › l › p')
     expect(rows.map(({ name, value }) => `${name}: ${value}`)).toEqual([
       'n: 20',
@@ -453,7 +453,7 @@ describe('reading', () => {
       'Share of the total: 20%',
     ])
     expect(total?.value).toBe('100')
-    expect(surface.tell({ place: -1, series: -1 }).title).toBe('F')
+    expect(surface.content({ place: -1, series: -1 }).title).toBe('F')
   })
 })
 
@@ -464,6 +464,6 @@ describe('ink over a shade', () => {
     ['#217bf4', 0.4, '#18181b', '#ffffff'],
     ['#f3d457', 0.9, '#18181b', '#18181b'],
   ])('%s at %d over %s', (color, opacity, surface, expected) => {
-    expect(inkOn(color, opacity, surface)).toBe(expected)
+    expect(textColorOn(color, opacity, surface)).toBe(expected)
   })
 })

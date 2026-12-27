@@ -2,7 +2,7 @@
  * The chart as an HTML element, `<abscisse-chart>`, for a plain page, htmx and the frameworks
  * without a wrapper. Importing this module defines the element.
  *
- * The input is given by properties (`spec`, `provider`, `options`, `format`, `describe`), or by
+ * The input is given by properties (`spec`, `data`, `options`, `format`, `describe`), or by
  * attributes in JSON (`spec`, `options`, and `data`, rows or columns) for a page written by a
  * server; an attribute changed takes the place of its property. The events are `abscisse-pick` and
  * `abscisse-state`, whose `detail` is that of the chart.
@@ -10,9 +10,7 @@
 
 import { createChart } from './chart/createChart'
 import type { Chart, ChartEvents, ChartInput } from './contracts/chart'
-import type { DataProvider } from './contracts/data'
 import type { Size } from './contracts/options'
-import { dataProvider } from './data/provider'
 
 /**
  * Name of the element.
@@ -22,12 +20,12 @@ const NAME = 'abscisse-chart'
 /**
  * Attributes in JSON.
  */
-const ATTRIBUTES = ['spec', 'options', 'data'] as const
+const ATTRIBUTES = ['spec', 'data', 'options'] as const
 
 /**
  * Properties of the input.
  */
-const PROPERTIES = ['spec', 'provider', 'options', 'format', 'describe'] as const
+const PROPERTIES = ['spec', 'data', 'options', 'format', 'describe'] as const
 
 /**
  * Where there is no page, on a server, the module is still imported: nothing is defined there.
@@ -48,7 +46,7 @@ function parse(text: string): unknown {
   }
 }
 
-export class AbscisseChart extends Base {
+export class AbscisseChartElement extends Base {
   static readonly observedAttributes = ATTRIBUTES
 
   readonly #input: Partial<ChartInput> = {}
@@ -62,12 +60,12 @@ export class AbscisseChart extends Base {
     this.#change({ spec })
   }
 
-  get provider(): DataProvider | undefined {
-    return this.#input.provider
+  get data(): ChartInput['data'] | undefined {
+    return this.#input.data
   }
 
-  set provider(provider: DataProvider | undefined) {
-    this.#change({ provider })
+  set data(data: ChartInput['data'] | undefined) {
+    this.#change({ data })
   }
 
   get options(): ChartInput['options'] {
@@ -108,9 +106,7 @@ export class AbscisseChart extends Base {
     _: string | null,
     text: string | null,
   ) {
-    const value = text === null ? undefined : parse(text)
-    if (name !== 'data') this.#change({ [name]: value })
-    else this.#change({ provider: value === undefined ? undefined : dataProvider(value as never) })
+    this.#change({ [name]: text === null ? undefined : parse(text) })
   }
 
   connectedCallback() {
@@ -125,8 +121,8 @@ export class AbscisseChart extends Base {
     if (getComputedStyle(this).display === 'inline') this.style.display = 'block'
     // What is missing shows as an error of the chart, which names it.
     this.#chart = createChart(this, this.#input as ChartInput)
-    this.#chart.on('pick', (detail) => this.#tell('pick', detail))
-    this.#chart.on('state', (detail) => this.#tell('state', detail))
+    this.#chart.on('pick', (detail) => this.#emit('pick', detail))
+    this.#chart.on('state', (detail) => this.#emit('state', detail))
   }
 
   disconnectedCallback() {
@@ -150,17 +146,17 @@ export class AbscisseChart extends Base {
    * @param name Event.
    * @param detail What it tells.
    */
-  #tell<Name extends keyof ChartEvents>(name: Name, detail: ChartEvents[Name]) {
+  #emit<Name extends keyof ChartEvents>(name: Name, detail: ChartEvents[Name]) {
     this.dispatchEvent(new CustomEvent(`abscisse-${name}`, { detail, bubbles: true }))
   }
 }
 
 if (typeof customElements !== 'undefined' && customElements.get(NAME) === undefined) {
-  customElements.define(NAME, AbscisseChart)
+  customElements.define(NAME, AbscisseChartElement)
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [NAME]: AbscisseChart
+    [NAME]: AbscisseChartElement
   }
 }

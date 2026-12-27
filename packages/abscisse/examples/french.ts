@@ -27,9 +27,9 @@ const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
   'label 10': { day: 'numeric', month: 'long', year: 'numeric' },
 }
 
-export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
+export const format: NonNullable<ChartInput['format']> = (value, _field, place, part) => {
   if (place === 'share') return `${SHARE.format(value as number)} %`
-  if (place === 'weekday') return WEEKDAYS[Number(value) - 1] ?? String(value)
+  if (part === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
   if (typeof value === 'number') return NUMBER.format(value)
   const quarter = /^(\d{4})-Q(\d)$/.exec(value)
   if (quarter !== null) return `T${quarter[2]}${place === 'tick' ? '' : ` ${quarter[1]}`}`
@@ -45,44 +45,44 @@ export const format: NonNullable<ChartInput['format']> = (value, _field, place) 
  * Messages, by code. Those left out stay in English.
  */
 const MESSAGES: Record<string, string> = {
-  'without-date': 'Lignes sans date laissées de côté : {count}',
-  'slices-partial': 'Incomplet : {names}',
+  'date-missing': 'Lignes sans date laissées de côté : {count}',
+  'periods-partial': 'Incomplet : {names}',
   'dates-together': 'Dates du {from} au {to}, toutes confondues',
   'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
-  'reference-outside': 'Ligne fixe au-delà des axes : {names}',
+  'reference-beyond-bounds': 'Ligne fixe au-delà des axes : {names}',
   total: 'Total',
   others: 'Autres ({count})',
   'share-of': 'Part de {name}',
   'share-of-total': 'Part du total',
-  'summary-pie': 'Camembert de {measure} : {names}',
+  'pie-summary': 'Camembert de {measure} : {names}',
   'pie-negative':
     '« {name} » a une valeur négative, qu’aucune part ne peut montrer : choisir des barres',
-  'many-levels': 'Difficile à lire : {count} niveaux',
-  'without-number': 'Lignes sans nombre laissées de côté : {count}',
-  'beyond-classes': 'Lignes laissées de côté, au-delà des bornes des classes : {count}',
-  'summary-histogram': 'Histogramme de {names}, de {first} à {last}',
+  'pie-many-levels': 'Difficile à lire : {count} niveaux',
+  'number-missing': 'Lignes sans nombre laissées de côté : {count}',
+  'bins-beyond-bounds': 'Lignes laissées de côté, au-delà des bornes des classes : {count}',
+  'histogram-summary': 'Histogramme de {names}, de {first} à {last}',
   received: 'Reçu',
   sent: 'Envoyé',
-  'ranks-more': 'et {count} de plus',
-  'gap-with-first': 'Écart avec le premier',
-  'summary-podium': 'Classement de {measure} : {names}',
-  'summary-ranks': 'Rangs de {measure}, de {first} à {last}, à la fin : {names}',
-  'flow-loop': 'Les flux tournent en boucle, sans début : {names}',
-  'summary-flows': 'Flux de {measure} : {names}',
-  'summary-lines': 'Lignes de {names}, de {first} à {last}',
-  'summary-bars': 'Barres de {names}, de {first} à {last}',
-  'summary-gauge': 'Jauge de {names}, de {first} à {last}',
-  'summary-units': 'Unités de {names}, de {first} à {last}',
-  'summary-heatmap': 'Carte de chaleur de {names}, de {first} à {last}',
-  'one-mark': '1 marque = {value}',
-  'without-data': 'Sans donnée',
-  'without-value': 'Laissées de côté, faute de valeur : {count}',
-  'dial-bounds': 'Valeurs au-delà des bornes du cadran : {count}',
-  'color-bounds': 'Valeurs au-delà des bornes des couleurs : {count}',
+  'ranking-more': 'et {count} de plus',
+  'ranking-difference': 'Écart avec le premier',
+  'ranking-podium-summary': 'Classement de {measure} : {names}',
+  'ranking-summary': 'Rangs de {measure}, de {first} à {last}, à la fin : {names}',
+  'sankey-loop': 'Les flux tournent en boucle, sans début : {names}',
+  'sankey-summary': 'Flux de {measure} : {names}',
+  'line-summary': 'Lignes de {names}, de {first} à {last}',
+  'bar-summary': 'Barres de {names}, de {first} à {last}',
+  'gauge-summary': 'Jauge de {names}, de {first} à {last}',
+  'unit-summary': 'Unités de {names}, de {first} à {last}',
+  'heatmap-summary': 'Carte de chaleur de {names}, de {first} à {last}',
+  'unit-one-mark': '1 marque = {value}',
+  'heatmap-no-data': 'Sans donnée',
+  'value-missing': 'Laissées de côté, faute de valeur : {count}',
+  'gauge-beyond-bounds': 'Valeurs au-delà des bornes du cadran : {count}',
+  'heatmap-beyond-bounds': 'Valeurs au-delà des bornes des couleurs : {count}',
   rest: 'Reste',
   target: 'Objectif',
   crowded: 'Difficile à lire : {count} catégories',
-  'out-of-bounds': 'Valeurs au-delà des bornes des axes : {count}',
+  'axes-beyond-bounds': 'Valeurs au-delà des bornes des axes : {count}',
   reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',
 }
 

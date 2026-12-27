@@ -3,7 +3,7 @@
  * palettes at random from a seed.
  */
 
-import { blindDistance, colorOf, contrast, distance, lchOf } from './color'
+import { colorBlindDistance, fromLch, contrast, distance, toLch } from './color'
 
 /**
  * A color, then its lighter shade and its darker one.
@@ -19,8 +19,8 @@ export const BACKGROUNDS = { light: '#ffffff', dark: '#18181b' } as const
  * Least contrast of a mark with its background (WCAG 2, 1.4.11), and least distance under which a
  * color-blind reader mixes two colors.
  */
-export const LEAST_CONTRAST = 3
-export const LEAST_DISTANCE = 6
+export const MIN_CONTRAST = 3
+export const MIN_DISTANCE = 6
 
 /**
  * What a palette is worth.
@@ -55,12 +55,12 @@ export interface PaletteMeasure {
  * @param color Color, `#rrggbb`.
  */
 export function shadesOf(color: string): Shades {
-  const { lightness, chroma, hue } = lchOf(color)
+  const { lightness, chroma, hue } = toLch(color)
   const high = lightness > 0.74 ? Math.min(0.93, lightness + 0.1) : Math.min(0.86, lightness + 0.17)
   return [
     color,
-    colorOf({ lightness: high, chroma: chroma * 0.6, hue }),
-    colorOf({ lightness: Math.max(0.28, lightness - 0.17), chroma: chroma * 0.95, hue }),
+    fromLch({ lightness: high, chroma: chroma * 0.6, hue }),
+    fromLch({ lightness: Math.max(0.28, lightness - 0.17), chroma: chroma * 0.95, hue }),
   ]
 }
 
@@ -84,7 +84,7 @@ export function measurePalette(colors: readonly string[]): PaletteMeasure {
     colors.slice(index + 1).map((b): [string, string] => [a, b]),
   )
   const under = (background: string) =>
-    colors.filter((color) => contrast(color, background) < LEAST_CONTRAST)
+    colors.filter((color) => contrast(color, background) < MIN_CONTRAST)
   const least = (background: string) =>
     Math.min(21, ...colors.map((color) => contrast(color, background)))
   return {
@@ -94,8 +94,8 @@ export function measurePalette(colors: readonly string[]): PaletteMeasure {
     weakDark: under(BACKGROUNDS.dark),
     closest: pairs.length === 0 ? null : Math.min(...pairs.map(([a, b]) => distance(a, b))),
     mixed: pairs
-      .filter(([a, b]) => blindDistance(a, b) < LEAST_DISTANCE)
-      .toSorted((one, other) => blindDistance(...one) - blindDistance(...other)),
+      .filter(([a, b]) => colorBlindDistance(a, b) < MIN_DISTANCE)
+      .toSorted((one, other) => colorBlindDistance(...one) - colorBlindDistance(...other)),
   }
 }
 
@@ -107,7 +107,7 @@ export function measurePalette(colors: readonly string[]): PaletteMeasure {
 export function suggestColor(colors: readonly string[]): string {
   const hues = Array.from({ length: 30 }, (_, index) => index * 12)
   return farthest(
-    hues.flatMap((hue) => [0.6, 0.7].map((lightness) => colorOf({ lightness, chroma: 0.16, hue }))),
+    hues.flatMap((hue) => [0.6, 0.7].map((lightness) => fromLch({ lightness, chroma: 0.16, hue }))),
     colors,
   )
 }
@@ -122,7 +122,7 @@ export function suggestColor(colors: readonly string[]): string {
 export function randomPalette(seed: number | string, count = 8): Shades[] {
   const next = randomFrom(String(seed))
   const draw = () =>
-    colorOf({ lightness: 0.56 + 0.13 * next(), chroma: 0.1 + 0.09 * next(), hue: 360 * next() })
+    fromLch({ lightness: 0.56 + 0.13 * next(), chroma: 0.1 + 0.09 * next(), hue: 360 * next() })
   const colors: string[] = []
   while (colors.length < count) {
     const drawn = Array.from({ length: 48 }, draw)
@@ -142,7 +142,9 @@ function farthest(candidates: readonly string[], colors: readonly string[]): str
   let most = -1
   for (const candidate of candidates) {
     const away = Math.min(
-      ...colors.map((color) => distance(candidate, color) + blindDistance(candidate, color) / 2),
+      ...colors.map(
+        (color) => distance(candidate, color) + colorBlindDistance(candidate, color) / 2,
+      ),
     )
     if (away > most) [best, most] = [candidate, away]
   }

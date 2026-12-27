@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 
-import type { ChartOptions } from '../src/contracts/options'
+import type { ChartOptions, Size } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { polar, traceArc } from '../src/scene/arc'
 import { roundUp } from '../src/scene/gauge/dial'
@@ -16,7 +16,8 @@ const SHELVES = [
   { shelf: 'a', load: 80 },
   { shelf: 'b', load: 20 },
 ]
-const one = (load: number | null, options: ChartOptions = {}) => draw(ONE, [{ load }], options)
+const one = (load: number | null, options?: ChartOptions, size?: Size) =>
+  draw(ONE, [{ load }], options, size)
 
 describe('gauge', () => {
   it('turns from the top, clockwise', () => {
@@ -47,17 +48,30 @@ describe('gauge', () => {
   })
 
   it('takes the color of the zone that starts at the figure', async () => {
-    const bands = [
+    const zones = [
       { from: 0, to: 50, color: '#00aa00', label: 'low' },
       { from: 50, to: 100, color: '#aa0000', label: 'high' },
     ]
-    const { paths, surface } = await one(50, { gauge: { bands } })
+    const { paths, surface } = await one(50, { gauge: { zones } })
     // The dial ends with its zones: 50 is at the middle.
     expect(paths.at(-1)?.attributes.stroke).toBe('#aa0000')
-    expect(surface.tell({ place: 0, series: -1 }).rows[0]).toMatchObject({
+    expect(surface.content({ place: 0, series: -1 }).rows[0]).toMatchObject({
       name: 'high',
       value: '50',
     })
+  })
+
+  it('keeps room for the figure of a needle and for its name, whatever the size', async () => {
+    const options = { gauge: { shape: 'needle', sweep: 180, max: 100 } } as const
+    for (const size of [
+      { width: 240, height: 150 },
+      { width: 480, height: 270 },
+      { width: 900, height: 600 },
+    ]) {
+      const { shapes } = await one(50, options, size)
+      const lowest = Math.max(...shapes.map(({ attributes: { y } }) => Number(y ?? 0)))
+      expect(lowest).toBeLessThanOrEqual(size.height - 2)
+    }
   })
 
   it('points a needle at one figure alone', async () => {

@@ -111,7 +111,7 @@ function toRgb({ lightness, chroma, hue }: Lch): Rgb {
  *
  * @param color Color, `#rrggbb`.
  */
-export function lchOf(color: string): Lch {
+export function toLch(color: string): Lch {
   const [lightness, a, b] = toLab(read(color))
   const hue = ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360
   return { lightness, chroma: Math.hypot(a, b), hue }
@@ -123,7 +123,7 @@ export function lchOf(color: string): Lch {
  *
  * @param color Color.
  */
-export function colorOf({ lightness, chroma, hue }: Lch): string {
+export function fromLch({ lightness, chroma, hue }: Lch): string {
   let own = chroma
   const isShown = () =>
     toRgb({ lightness, chroma: own, hue }).every((part) => part > -0.0005 && part < 1.0005)
@@ -147,7 +147,7 @@ export function distance(a: string, b: string): number {
  * @param a Color.
  * @param b Color.
  */
-export function blindDistance(a: string, b: string): number {
+export function colorBlindDistance(a: string, b: string): number {
   const [one, other] = [read(a), read(b)]
   const distances = BLIND.map((matrix) => {
     const see = (color: Rgb): Lab => {

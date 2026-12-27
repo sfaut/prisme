@@ -99,7 +99,7 @@ const DATA_NAMES = ['x', 'along', 'grouping', 'every', 'y', 'compute', 'series',
 /**
  * Has the kind a figure along an axis, which a fixed line can mark?
  */
-const marked = computed(() => ['lines', 'bars', 'histogram'].includes(props.kind))
+const marked = computed(() => ['line', 'bar', 'histogram'].includes(props.kind))
 
 /**
  * Categories with the settings of use for this chart.
@@ -120,7 +120,7 @@ const categories = computed(() => {
           (when === undefined || when(context)),
       )
     const extra = {
-      look: Object.keys(model.value.colors).length > 0 || 'order' in model.value.values,
+      look: Object.keys(model.value.colors).length > 0 || 'seriesOrder' in model.value.values,
       data: DATA_NAMES.some((one) => one in model.value.values),
       marks: model.value.references.length > 0,
     }[name]
@@ -212,7 +212,7 @@ const LONGEST_ORDER = 200
 function reorder(names: string[]): void {
   model.value = {
     ...model.value,
-    values: { ...model.value.values, order: names.slice(0, LONGEST_ORDER) },
+    values: { ...model.value.values, seriesOrder: names.slice(0, LONGEST_ORDER) },
   }
 }
 
@@ -221,7 +221,7 @@ function reorder(names: string[]): void {
  */
 function resetSeries(): void {
   const values = { ...model.value.values }
-  delete values.order
+  delete values.seriesOrder
   model.value = { ...model.value, values, colors: {} }
 }
 
@@ -232,7 +232,7 @@ function resetSeries(): void {
  * @param kind Kind.
  */
 const isMovable = (kind: ChartKind) =>
-  !['flows', 'ranks', 'gauge', 'radial', 'units', 'waffle'].includes(kind)
+  !['sankey', 'ranking', 'gauge', 'radial', 'unit', 'waffle'].includes(kind)
 
 /**
  * Is the control of a setting too wide for the right of its name?
@@ -347,7 +347,7 @@ const LONGEST = 13
             <chart-panel-row
               v-if="setting.name === 'palette' && series.length > 0"
               :label="$t('chart.panel.series')"
-              :changed="Object.keys(model.colors).length > 0 || 'order' in model.values"
+              :changed="Object.keys(model.colors).length > 0 || 'seriesOrder' in model.values"
               stacked
               @undo="resetSeries"
             >

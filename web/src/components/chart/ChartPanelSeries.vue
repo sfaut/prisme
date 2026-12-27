@@ -129,7 +129,7 @@ function paint(name: string, color: string): void {
 <template>
   <ul class="flex w-full flex-col gap-1">
     <li
-      v-for="({ name, color }, rank) in listed"
+      v-for="({ name, label, color }, rank) in listed"
       :key="name"
       class="flex items-center gap-1 rounded-control"
       :class="{ 'opacity-50': dragged === rank }"
@@ -144,16 +144,16 @@ function paint(name: string, color: string): void {
         ref="grips"
         type="button"
         class="grid size-8 shrink-0 cursor-grab place-items-center rounded-control text-fg-faint hover:text-fg-strong"
-        :aria-label="$t('chart.panel.move', { name })"
+        :aria-label="$t('chart.panel.move', { name: label })"
         @keydown.up.prevent="shift(rank, -1)"
         @keydown.down.prevent="shift(rank, 1)"
       >
         <GripVertical class="size-4" aria-hidden="true" />
       </button>
-      <span class="min-w-0 flex-1 wrap-anywhere text-fg">{{ name }}</span>
+      <span class="min-w-0 flex-1 wrap-anywhere text-fg">{{ label }}</span>
       <ui-color-picker
         :model-value="colors[name] ?? ''"
-        :label="$t('chart.panel.color', { name })"
+        :label="$t('chart.panel.color', { name: label })"
         :automatic="color"
         :palette
         class="w-32 shrink-0"
@@ -161,7 +161,7 @@ function paint(name: string, color: string): void {
       />
     </li>
     <li v-if="series.length > MOST_LISTED" class="text-fg-secondary">
-      {{ $t('chart.message.ranks_more', { count: series.length - MOST_LISTED }) }}
+      {{ $t('chart.message.ranking_more', { count: series.length - MOST_LISTED }) }}
     </li>
   </ul>
 </template>

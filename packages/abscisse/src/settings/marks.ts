@@ -1,35 +1,39 @@
 /**
- * Rules of the marks of the kind `units`, of their arrangement, and of what a gauge shows on its
+ * Rules of the marks of the kind `unit`, of their arrangement, and of what a gauge shows on its
  * dial.
  */
 
 import type {
-  GaugeBand,
+  GaugeZone,
   GaugeTarget,
-  OutlineName,
-  OwnImage,
-  OwnOutline,
+  ShapeName,
+  CustomImage,
+  CustomShape,
   UnitOptions,
 } from '../contracts/options'
 import {
+  choice,
   color,
   flag,
   isRecord,
   number,
+  raise,
+  record,
+  type RecordRule,
   refused,
-  refuseUnknown,
+  rule,
   type Rule,
   type Settled,
   text,
 } from './rules'
 
-type Mark = Settled<NonNullable<UnitOptions['mark']>>
+type Shape = Settled<NonNullable<UnitOptions['shape']>>
 type Layout = Settled<NonNullable<UnitOptions['layout']>>
 
 /**
- * Names of the outlines known.
+ * Names of the shapes known.
  */
-export const OUTLINE_NAMES: readonly OutlineName[] = [
+export const SHAPE_NAMES: readonly ShapeName[] = [
   'triangle',
   'diamond',
   'hexagon',
@@ -49,119 +53,131 @@ export const OUTLINE_NAMES: readonly OutlineName[] = [
 const ADDRESS = /^(?:https?:|data:image\/|(?![a-z][a-z\d+.-]*:))/i
 
 /**
- * Reads an outline of one's own.
- *
- * @param value Outline given.
- * @param path Its name.
+ * Rule of the box of a shape: left, top, width and height.
  */
-function readOutline(value: Record<string, unknown>, path: string): Required<OwnOutline> {
-  refuseUnknown(value, ['path', 'box'], path)
-  const own = { path: text('').read(value.path, `${path}.path`) }
-  if (value.box === undefined) return { ...own, box: [0, 0, 100, 100] }
-  const { box } = value
-  const whole = Array.isArray(box) && box.length === 4 && box.every(Number.isFinite)
-  if (!whole || !(box[2] > 0) || !(box[3] > 0)) {
-    throw refused(`${path}.box`, box, 'four numbers, [0, 0, 24, 24] for example')
-  }
-  return { ...own, box: [...box] as number[] }
-}
+const viewBox = rule<number[]>(
+  [0, 0, 100, 100],
+  'four numbers, [0, 0, 24, 24] for example',
+  (box) =>
+    Array.isArray(box) &&
+    box.length === 4 &&
+    box.every(Number.isFinite) &&
+    box[2] > 0 &&
+    box[3] > 0,
+  { minItems: 4, maxItems: 4 },
+)
 
 /**
- * Reads an image.
- *
- * @param value Image given.
- * @param path Its name.
+ * Rule of a shape of one's own.
  */
-function readImage(value: Record<string, unknown>, path: string): Required<OwnImage> {
-  refuseUnknown(value, ['image', 'tint'], path)
-  const { image, tint } = value
-  if (typeof image !== 'string' || image === '' || !ADDRESS.test(image.trim())) {
-    throw refused(`${path}.image`, image, 'the address of an image')
-  }
-  return { image, tint: tint === undefined ? true : flag(true).read(tint, `${path}.tint`) }
-}
+const customShape = record<Required<CustomShape>>(
+  '{ path: "M0 0H24V24H0Z", viewBox: [0, 0, 24, 24] }',
+  { path: text(''), viewBox },
+  ['path'],
+  true,
+)
 
 /**
- * Rule of a name among a few, or of an outline of one's own.
- *
- * @param fallback Default.
- * @param names Names accepted.
+ * Rule of an image.
  */
-const named = <T extends string>(fallback: T, names: readonly T[]) => ({
-  fallback,
-  /**
-   * Whether a value is one of the names.
-   */
-  knows: (value: unknown): value is T => names.includes(value as T),
-  known: names.map((name) => `"${name}"`).join(', '),
-})
-
-const MARKS = named('circle', ['circle', 'square', ...OUTLINE_NAMES])
-const LAYOUTS = named('grid', [
-  'grid',
-  'circle',
-  'half',
-  'groups',
-  'columns',
-  'funnel',
-  ...OUTLINE_NAMES,
-])
-
-/**
- * Rule of the mark.
- */
-export const markRule: Rule<Mark> = {
-  fallback: MARKS.fallback,
-  read(value, path) {
-    if (MARKS.knows(value)) return value
-    if (isRecord(value) && 'image' in value) return readImage(value, path)
-    if (isRecord(value)) return readOutline(value, path)
-    throw refused(path, value, `${MARKS.known}, { path } or { image }`)
+const customImage = record<Required<CustomImage>>(
+  '{ image: "leaf.svg" }',
+  {
+    image: rule(
+      '',
+      'the address of an image',
+      (value) => typeof value === 'string' && value !== '' && ADDRESS.test(value.trim()),
+      { minLength: 1 },
+    ),
+    tinted: flag(true),
   },
+  ['image'],
+  true,
+)
+
+/**
+ * Rule of an object, whatever its keys.
+ */
+export type Form = Rule<object> & {
+  readonly keys: Readonly<Record<string, Rule<unknown>>>
+  readonly required: readonly string[]
 }
+
+/**
+ * Rule of a name among a few, or of an object of one's own.
+ */
+export interface FormRule<T> extends Rule<T> {
+  readonly forms: readonly Form[]
+}
+
+/**
+ * A name among a few, or an object of one's own, known by its first key.
+ *
+ * @param names Rule of the names.
+ * @param forms Rules of the objects, the last one for those that have the key of none.
+ */
+function nameOr<T>(names: Rule<string>, forms: readonly Form[]): FormRule<T> {
+  const firsts = forms.map(({ required }) => String(required[0]))
+  const expected = `${names.expected}, ${firsts.map((key) => `{ ${key} }`).join(' or ')}`
+  return {
+    fallback: names.fallback as T,
+    expected,
+    forms,
+    read(value, path, refuse = raise) {
+      if (isRecord(value)) {
+        const form = forms.find((_, index) => (firsts[index] as string) in value) ?? forms.at(-1)
+        return form?.read(value, path, refuse) as T
+      }
+      const name = names.read(value, path, () => refuse(refused(path, value, expected), path))
+      return name as T
+    },
+  }
+}
+
+/**
+ * Rule of the shape of the marks.
+ */
+export const shapeRule = nameOr<Shape>(choice('circle', ['circle', 'square', ...SHAPE_NAMES]), [
+  customImage,
+  customShape,
+])
 
 /**
  * Rule of the arrangement.
  */
-export const layoutRule: Rule<Layout> = {
-  fallback: LAYOUTS.fallback,
-  read(value, path) {
-    if (LAYOUTS.knows(value)) return value
-    if (isRecord(value)) return readOutline(value, path)
-    throw refused(path, value, `${LAYOUTS.known} or { path }`)
+export const layoutRule = nameOr<Layout>(
+  choice('grid', ['grid', 'circle', 'half-circle', 'groups', 'columns', 'funnel', ...SHAPE_NAMES]),
+  [customShape],
+)
+
+const zone = record<Required<GaugeZone>>(
+  '{ from: 0, to: 50, color: "#16a34a" }',
+  { from: number(0), to: number(0), color: color('#000000'), label: text('') },
+  ['from', 'to', 'color'],
+  true,
+)
+
+/**
+ * Rule of a zone of a dial, which ends after its start.
+ */
+export const zoneRule: RecordRule<Required<GaugeZone>> = {
+  ...zone,
+  read(value, path, refuse = raise) {
+    const read = zone.read(value, path, refuse)
+    const { from, to } = isRecord(value) ? value : {}
+    if (Number.isFinite(from) && Number.isFinite(to) && (to as number) < (from as number)) {
+      refuse(refused(`${path}.to`, to, `a number of ${from as number} or more`), `${path}.to`)
+    }
+    return read
   },
 }
 
 /**
- * Reads a zone of a dial.
- *
- * @param value Zone given.
- * @param path Its name.
+ * Rule of a value to reach.
  */
-export function readBand(value: unknown, path: string): Required<GaugeBand> {
-  if (!isRecord(value)) throw refused(path, value, '{ from: 0, to: 50, color: "#16a34a" }')
-  refuseUnknown(value, ['from', 'to', 'color', 'label'], path)
-  const from = number(0).read(value.from, `${path}.from`)
-  return {
-    from,
-    to: number(0, from).read(value.to, `${path}.to`),
-    color: color('#000000').read(value.color, `${path}.color`),
-    label: value.label === undefined ? '' : text('').read(value.label, `${path}.label`),
-  }
-}
-
-/**
- * Reads a value to reach.
- *
- * @param value Target given.
- * @param path Its name.
- */
-export function readTarget(value: unknown, path: string): Required<GaugeTarget> {
-  if (!isRecord(value)) throw refused(path, value, '{ at: 80 }')
-  refuseUnknown(value, ['at', 'label', 'color'], path)
-  return {
-    at: number(0).read(value.at, `${path}.at`),
-    label: value.label === undefined ? '' : text('').read(value.label, `${path}.label`),
-    color: value.color === undefined ? '' : color('').read(value.color, `${path}.color`),
-  }
-}
+export const targetRule = record<Required<GaugeTarget>>(
+  '{ at: 80 }',
+  { at: number(0), label: text(''), color: color('auto') },
+  ['at'],
+  true,
+)

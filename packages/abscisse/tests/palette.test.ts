@@ -4,27 +4,27 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { PALETTE } from '../src/index'
+import { DEFAULT_COLORS } from '../src/index'
 import {
-  colorOf,
+  fromLch,
   colorsOf,
   contrast,
   distance,
   KNOWN_PALETTES,
-  lchOf,
+  toLch,
   measurePalette,
-  OWN_PALETTES,
+  ABSCISSE_PALETTES,
   randomPalette,
   shadesOf,
   suggestColor,
 } from '../src/palette'
 
-const ALL = [...OWN_PALETTES, ...KNOWN_PALETTES]
+const ALL = [...ABSCISSE_PALETTES, ...KNOWN_PALETTES]
 
 describe('colors', () => {
   it('go to lightness, chroma and hue, and back', () => {
     for (const color of ['#217bf4', '#000000', '#ffffff', '#de3a46', '#7f7f7f']) {
-      expect(colorOf(lchOf(color))).toBe(color)
+      expect(fromLch(toLch(color))).toBe(color)
     }
   })
 
@@ -34,13 +34,13 @@ describe('colors', () => {
   })
 
   it('stay within what a screen shows', () => {
-    expect(colorOf({ lightness: 0.7, chroma: 0.5, hue: 150 })).toMatch(/^#[\da-f]{6}$/)
+    expect(fromLch({ lightness: 0.7, chroma: 0.5, hue: 150 })).toMatch(/^#[\da-f]{6}$/)
   })
 })
 
 describe('palettes', () => {
   it('start with that of the charts by default', () => {
-    expect(colorsOf(OWN_PALETTES[0]?.colors ?? [])).toEqual(PALETTE)
+    expect(colorsOf(ABSCISSE_PALETTES[0]?.colors ?? [])).toEqual(DEFAULT_COLORS)
   })
 
   it('have each its own name, and valid colors', () => {
@@ -51,7 +51,7 @@ describe('palettes', () => {
   })
 
   it('give shades far from their color', () => {
-    for (const [color, light, dark] of OWN_PALETTES.flatMap(({ colors }) => colors)) {
+    for (const [color, light, dark] of ABSCISSE_PALETTES.flatMap(({ colors }) => colors)) {
       expect(distance(color, light)).toBeGreaterThan(16)
       expect(distance(color, dark)).toBeGreaterThan(16)
     }

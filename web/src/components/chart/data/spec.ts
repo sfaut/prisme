@@ -4,7 +4,7 @@
 
 import type { ChartSpec, DatePart, Dimension, Period } from 'abscisse'
 
-import { ROWS } from '../pivotProvider'
+import { ROWS } from '../pivotSource'
 import { type ChartKind, drawnAs } from '../settings/kinds'
 import { type ChartValues, valueNamed } from '../settings/values'
 import type { DataChoices } from './choices'
@@ -43,8 +43,8 @@ export function chartSpec(
   if (x === null) {
     return null
   }
-  const order = values.order
-  const ordered = Array.isArray(order) && order.length > 0 ? { order } : {}
+  const order = values.seriesOrder
+  const ordered = Array.isArray(order) && order.length > 0 ? { seriesOrder: order } : {}
   switch (kind) {
     case 'pie':
     case 'donut': {
@@ -54,10 +54,10 @@ export function chartSpec(
         x: group(x),
         y,
         ...(levels.length > 0 ? { levels: levels.map(plain) } : {}),
-        ...(sort === 'auto' ? {} : { sort: sort as 'given' | 'value' }),
+        ...(sort === 'auto' ? {} : { sort: sort as 'data' | 'value' }),
         // An order made by hand prevails over the sizes.
         ...ordered,
-        ...('order' in ordered ? { sort: 'given' } : {}),
+        ...('seriesOrder' in ordered ? { sort: 'data' } : {}),
       }
     }
     case 'funnel':
@@ -68,9 +68,9 @@ export function chartSpec(
         direction: text('direction') as 'vertical' | 'horizontal',
         ...(text('sort') === 'value' ? { sort: 'value' } : {}),
       }
-    case 'flows':
+    case 'sankey':
       return series === NONE ? null : { kind, x: plain(x), y, series: plain(series) }
-    case 'ranks':
+    case 'ranking':
       return {
         kind,
         ...(along === NONE ? {} : { x: group(along) }),
@@ -79,7 +79,7 @@ export function chartSpec(
         best: text('best') as 'highest' | 'lowest',
       }
     case 'radial':
-    case 'units':
+    case 'unit':
     case 'waffle':
       return {
         kind: drawnAs(kind),
@@ -92,7 +92,7 @@ export function chartSpec(
     case 'calendar': {
       const own = { field: x, label: x }
       const days: Dimension =
-        choices.compute === NONE ? { ...own, type: 'date' } : { ...own, step: 'day' }
+        choices.compute === NONE ? { ...own, type: 'date' } : { ...own, period: 'day' }
       return { kind: drawnAs(kind), x: days, y }
     }
     default: {
@@ -107,12 +107,12 @@ export function chartSpec(
         y,
         ...(series === NONE
           ? {}
-          : { series: series === YEARS ? { field: x, step: 'year' } : plain(series) }),
-        ...((kind === 'lines' || kind === 'bars') && stack !== 'none'
-          ? { stack: stack as 'values' | 'shares' }
+          : { series: series === YEARS ? { field: x, period: 'year' } : plain(series) }),
+        ...((kind === 'line' || kind === 'bar') && stack !== 'none'
+          ? { stack: stack as 'value' | 'share' }
           : {}),
-        ...(kind === 'bars' ? { direction: text('direction') as 'vertical' | 'horizontal' } : {}),
-        ...(kind === 'bars' && sort === 'value' ? { sort } : {}),
+        ...(kind === 'bar' ? { direction: text('direction') as 'vertical' | 'horizontal' } : {}),
+        ...(kind === 'bar' && sort === 'value' ? { sort } : {}),
         ...ordered,
       }
     }
@@ -161,11 +161,11 @@ function dimensionOf(
     return { ...own, part: settled.slice('part:'.length) as DatePart }
   }
   const unit = settled as Period
-  return { ...own, step: grouping === 'auto' || every === 1 ? unit : { every, unit } }
+  return { ...own, period: grouping === 'auto' || every === 1 ? unit : { every, unit } }
 }
 
 /**
- * Classes of a histogram: what is chosen in the chart, the rest following the settings.
+ * Bins of a histogram: what is chosen in the chart, the rest following the settings.
  *
  * @param values Values of the settings.
  */

@@ -3,7 +3,7 @@
  * list, and a veil covers what is read.
  */
 
-import type { Told } from './reading'
+import type { TooltipContent } from './reading'
 import type { Box } from './room'
 import type { Setting } from './setting'
 import type { Surface } from './surface'
@@ -47,14 +47,14 @@ export function listMoves(order: readonly number[]): Surface['move'] {
  *
  * @param list What is drawn.
  * @param order Its places, in the order of the keyboard.
- * @param tell What the tooltip says of one of them.
+ * @param contentOf What the tooltip says of one of them.
  * @param setting Colors.
  * @param orientation Way the list goes.
  */
 export function boxSurface<T extends Boxed>(
   list: readonly T[],
   order: readonly number[],
-  tell: (one: T) => Told,
+  contentOf: (one: T) => TooltipContent,
   { theme }: Setting,
   orientation: Surface['orientation'] = 'vertical',
 ): Surface {
@@ -76,9 +76,9 @@ export function boxSurface<T extends Boxed>(
       return mark === undefined ? middle : { ...middle, box: mark }
     },
     move: listMoves(order),
-    tell({ place }) {
+    content({ place }) {
       const one = list[place]
-      return one === undefined ? { title: '', rows: [], total: null, more: 0 } : tell(one)
+      return one === undefined ? { title: '', rows: [], total: null, more: 0 } : contentOf(one)
     },
     guides({ place }) {
       const box = list[place]?.box

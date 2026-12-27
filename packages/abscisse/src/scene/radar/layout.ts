@@ -4,19 +4,21 @@
  * bounds, the same scale.
  */
 
+import type { Point } from '../arc'
+import { given, limitOf } from '../../settings/words'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { NumberScale } from '../axes'
-import { writeX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { colorOf } from '../legend'
 import type { Model } from '../model'
-import { type Note, writeNotes } from '../notes'
-import { scaleOrdinate, ticksIn } from '../ordinate'
+import { type Note, drawNotes } from '../notes'
+import { scaleYAxis, ticksIn } from '../yAxis'
 import { createRoom } from '../room'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Scene, type Shape, textAt, withHalo } from '../shapes'
 import { type Layer, layersOf } from '../stack'
 import { cut } from '../texts'
-import { tellDates } from '../whole'
+import { notesOfDates } from '../whole'
 import { drawOutline } from './outline'
 
 /**
@@ -38,14 +40,6 @@ const OVER = 6
  * Largest share of the width that a name takes.
  */
 const WIDEST = 0.28
-
-/**
- * A position in the drawing.
- */
-export interface Point {
-  x: number
-  y: number
-}
 
 /**
  * Where a radar stands, for what follows the pointer.
@@ -75,12 +69,12 @@ export function layoutRadar(model: Model, setting: Setting): Omit<Scene, 'series
     const angle = (2 * Math.PI * place) / count - Math.PI / 2
     return { x: Math.cos(angle), y: Math.sin(angle) }
   })
-  const layers = layersOf(model, undefined, options.absent)
+  const layers = layersOf(model, undefined, options.radar.missing)
   // The fixed lines have no place here, and must not stretch the axis.
   const own = { ...setting, options: { ...options, references: [] } }
   const scaleTo = (radius: number) =>
-    scaleOrdinate(layers, own, [0, radius], ticksIn(radius * 1.5, false))
-  const notes = writeNotes(tell(model, layers, setting), setting)
+    scaleYAxis(layers, own, [0, radius], ticksIn(radius * 1.5, false))
+  const notes = drawNotes(notesOfRadar(model, layers, setting), setting)
   const room = { top: above, bottom: Math.max(above + 1, size.height - notes.height) }
   const names = namesOf(model, setting)
   const { center, radius } = placeCenter(spokes, names, room, setting)
@@ -123,7 +117,7 @@ export function layoutRadar(model: Model, setting: Setting): Omit<Scene, 'series
         top: center.y - radius,
         bottom: center.y + radius,
       },
-      lying: false,
+      horizontal: false,
       stacked: false,
       positions: spokes.map(({ x }) => center.x + x * radius),
       slot: 0,
@@ -161,13 +155,8 @@ function pointAt(
  * @param setting Size and texts.
  */
 function namesOf(model: Model, { spec, size, format, measure }: Setting): string[] {
-  const { field = '' } = spec.x ?? {}
   return model.x.map((_, place) =>
-    cut(
-      writeX(model, place, (value) => format(value, field, 'label')),
-      size.width * WIDEST,
-      measure,
-    ),
+    cut(textOfX(model, place, writerOf(format, spec.x, 'label')), size.width * WIDEST, measure),
   )
 }
 
@@ -214,7 +203,7 @@ function drawWeb(
 ): Shape[] {
   const at = (far: number) =>
     spokes.map(({ x, y }) => `${center.x + x * far},${center.y + y * far}`)
-  const line = { fill: 'none', stroke: theme.line }
+  const line = { fill: 'none', stroke: theme.axis }
   const shown = options.axes.y.grid ? rings.filter((ring) => ring > 1 && ring < radius - 1) : []
   return [
     ...[...shown, radius].map((ring): Shape => ({
@@ -272,25 +261,24 @@ function drawNames(
  * @param layers Figures placed.
  * @param setting Settings and texts.
  */
-function tell(model: Model, layers: readonly Layer[], setting: Setting): Note[] {
+function notesOfRadar(model: Model, layers: readonly Layer[], setting: Setting): Note[] {
   const { options, describe } = setting
   const { min, max, scale } = options.axes.y
+  const [low, high] = [given(min) ?? -Infinity, given(max) ?? Infinity]
   const figures = layers.flatMap(({ top }) => top.filter((figure) => figure !== null))
   const below = scale === 'log' ? figures.filter((figure) => figure <= 0).length : 0
   const beyond = figures.filter(
-    (figure) =>
-      (scale !== 'log' || figure > 0) &&
-      (figure < (min ?? -Infinity) || figure > (max ?? Infinity)),
+    (figure) => (scale !== 'log' || figure > 0) && (figure < low || figure > high),
   ).length
   const messages: ChartMessage[] = [
     ...model.notes.map(({ code, count }) => ({ code, values: { count } })),
     ...(below > 0 ? [{ code: 'log-left-out', values: { count: below } }] : []),
-    ...(beyond > 0 ? [{ code: 'out-of-bounds', values: { count: beyond } }] : []),
-    ...(options.legible > 0 && model.x.length > options.legible
+    ...(beyond > 0 ? [{ code: 'axes-beyond-bounds', values: { count: beyond } }] : []),
+    ...(model.x.length > limitOf(options.crowdedAbove)
       ? [{ code: 'crowded', values: { count: model.x.length } }]
       : []),
   ]
-  const { together, partial } = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
+  const { together, partial } = notesOfDates([model.x[0], model.x.at(-1)], model.extent, setting)
   return [
     ...together,
     ...messages.map((message) => ({ text: describe(message), warning: true })),

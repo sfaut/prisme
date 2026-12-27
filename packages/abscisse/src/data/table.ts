@@ -1,5 +1,5 @@
 /**
- * Check of the table a provider answers with, before anything is drawn from it: a server can
+ * Check of the table a source answers with, before anything is drawn from it: a server can
  * answer with anything.
  */
 
@@ -10,7 +10,7 @@ import { isRecord } from '../settings/rules'
 /**
  * Checks the shape of an answer: its columns, one per group and per measure, all of one length.
  *
- * @param table Answer of a provider.
+ * @param table Answer of a source.
  * @param query Question it answers.
  * @throws ChartError When it is not a table that answers the question.
  */
@@ -33,13 +33,13 @@ export function checkTable(table: unknown, query: DataQuery): ChartTable {
     const written = lengths.map(({ name, length }) => `${name} ${length}`).join(', ')
     throw new ChartError('data-lengths', { lengths: written })
   }
-  const { classes } = table
-  if (classes !== undefined) {
+  const { bins } = table
+  if (bins !== undefined) {
     const bounds = (one: unknown) =>
       isRecord(one) && Number.isFinite(one.from) && Number.isFinite(one.to)
-    const right = Array.isArray(classes) && classes.length === lengths[0]?.length
-    if (!right || !classes.every(bounds)) {
-      throw new ChartError('table-classes', { given: nameOf(classes) })
+    const right = Array.isArray(bins) && bins.length === lengths[0]?.length
+    if (!right || !bins.every(bounds)) {
+      throw new ChartError('table-bins', { given: nameOf(bins) })
     }
   }
   return table as unknown as ChartTable

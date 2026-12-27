@@ -4,16 +4,16 @@
 
 export interface ChartSpec {
   kind:
-    | 'lines'
-    | 'bars'
+    | 'line'
+    | 'bar'
     | 'pie'
     | 'histogram'
-    | 'ranks'
-    | 'flows'
+    | 'ranking'
+    | 'sankey'
     | 'radar'
     | 'funnel'
     | 'gauge'
-    | 'units'
+    | 'unit'
     | 'heatmap'
 
   /**
@@ -33,7 +33,7 @@ export interface ChartSpec {
    * Names of the series, or of the first level of a pie, in the order wanted. Default: that of the
    * data.
    */
-  order?: string[]
+  seriesOrder?: string[]
 
   /**
    * Pie only: the levels after `x`, from the center outwards.
@@ -43,19 +43,19 @@ export interface ChartSpec {
   /**
    * Adds the series up, in values or in % of the total.
    */
-  stack?: 'values' | 'shares'
+  stack?: 'value' | 'share'
 
   /**
-   * Bars, upright or lying, and funnel, whose steps go down or to the right. Default: 'vertical'.
+   * Bars, upright or horizontal, and funnel, whose steps go down or to the right. Default: 'vertical'.
    */
   direction?: 'vertical' | 'horizontal'
 
   /**
-   * Order of X: that of the provider (default), or the greatest value first. Numbers and dates
+   * Order of X: that of the data (default), or the greatest value first. Numbers and dates
    * stay in their own order, unless the greatest value is asked first. A pie of texts puts the
-   * greatest slice first, unless 'given' is asked.
+   * greatest slice first, unless 'data' is asked.
    */
-  sort?: 'given' | 'value'
+  sort?: 'data' | 'value'
 
   /**
    * Ranking only: value of the first rank. Default: 'highest'.
@@ -67,7 +67,7 @@ export type Period =
   | 'century'
   | 'decade'
   | 'year'
-  | 'half'
+  | 'half-year'
   | 'quarter'
   | 'month'
   | 'week'
@@ -79,9 +79,9 @@ export type Period =
   | 'microsecond'
 
 /**
- * Slices of one length, counted without a break from `origin`.
+ * Intervals of one length, counted without a break from `origin`.
  */
-export interface Slice {
+export interface Interval {
   every: number
   unit: Period
   origin?: string
@@ -91,14 +91,14 @@ export interface Slice {
  * Part of a date, all years together.
  */
 export type DatePart =
-  'quarter' | 'month' | 'week' | 'monthday' | 'weekday' | 'hour' | 'minute' | 'second'
+  'quarter' | 'month' | 'week' | 'day-of-month' | 'day-of-week' | 'hour' | 'minute' | 'second'
 
 /**
- * Classes of numbers, by their width or by their number.
+ * Bins of numbers, by their width or by their number.
  */
 export interface Bins {
   /**
-   * Wins over the number of classes.
+   * Wins over the number of bins.
    */
   width?: number
 
@@ -109,14 +109,14 @@ export interface Bins {
   count?: number
 
   /**
-   * Bounds of the classes: the rows beyond are left out, counted and told. Default: read in the
+   * Bounds of the bins: the rows beyond are left out, counted and told. Default: read in the
    * data.
    */
   min?: number
   max?: number
 
   /**
-   * Classes without a row: shown with an empty room, or left out, the others then standing side by
+   * Bins without a row: shown with an empty room, or left out, the others then standing side by
    * side. Default: that of the options of the histogram, 'zero'.
    */
   empty?: 'zero' | 'omit'
@@ -129,12 +129,12 @@ export interface Dimension {
   field: string
 
   /**
-   * Dates only: one period, or a free slice.
+   * Dates only: a slice of time, each month of each year for 'month'; a unit, or an interval.
    */
-  step?: Period | Slice
+  period?: Period | Interval
 
   /**
-   * Dates only, in place of `step`.
+   * Dates only, in place of `period`: a part that comes back, every January together for 'month'.
    */
   part?: DatePart
 
@@ -144,12 +144,12 @@ export interface Dimension {
   extent?: { from?: string; to?: string }
 
   /**
-   * Numbers only: classes, for X alone. A histogram has them without being asked.
+   * Numbers only: bins, for X alone. A histogram has them without being asked.
    */
   bins?: Bins
 
   /**
-   * Default: 'date' with a step, 'number' for numbers, else 'text'.
+   * Default: 'date' with a period, 'number' for numbers, else 'text'.
    */
   type?: 'number' | 'date' | 'text'
 
@@ -166,7 +166,8 @@ export interface Measure {
   field: string
 
   /**
-   * 'sum', 'avg'... Without it, the column is drawn as it is.
+   * 'sum', 'avg', 'count', 'min' or 'max' on rows and columns; a source may know others. Without
+   * it, the column is drawn as it is.
    */
   compute?: string
 

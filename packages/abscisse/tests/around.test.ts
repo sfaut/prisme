@@ -3,6 +3,7 @@
  * the data, and what has no place is told.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import { placeAround } from '../src/chart/tooltip'
@@ -12,14 +13,14 @@ import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { shortOf } from '../src/dates/names'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { drawGuides } from '../src/scene/guides'
-import { inkOn } from '../src/scene/ink'
+import { textColorOn } from '../src/scene/ink'
 import { layout, type Setting } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
-import { placesToRead, readAt, sayReading, tellReading } from '../src/scene/reading'
+import { placesToRead, readAt, sentenceOf, tooltipAt } from '../src/scene/reading'
 import type { Plot, Scene, Shape } from '../src/scene/shapes'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 /**
  * Draws data, texts at 6 pixels a character.
@@ -30,11 +31,11 @@ async function draw(
   options: ChartOptions = {},
   size = { width: 600, height: 300 },
 ): Promise<{ scene: Scene; plot: Plot; setting: Setting }> {
-  const settled = settleSpec(spec)
-  const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
+  const settled = completeSpec(spec)
+  const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
   const setting: Setting = {
     spec: settled,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,
@@ -46,7 +47,7 @@ async function draw(
           : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(modelOf(table, settled), setting)
+  const scene = layout(modelOf(table, settled, asIs), setting)
   return { scene, plot: scene.plot as Plot, setting }
 }
 
@@ -98,12 +99,12 @@ const DATA = {
   n: [10, 30, 60, 20, 20, 60, 40, 10, 50, 25, 25, 50, 0, 50, 50, 70, 20, 10],
 }
 const SPEC: ChartSpec = {
-  kind: 'lines',
+  kind: 'line',
   x: { field: 'x' },
   y: [{ field: 'n' }],
   series: { field: 's' },
 }
-const BARS: ChartSpec = { ...SPEC, kind: 'bars' }
+const BARS: ChartSpec = { ...SPEC, kind: 'bar' }
 
 describe('title and subtitle', () => {
   const title = { text: 'Sales' }
@@ -123,13 +124,13 @@ describe('title and subtitle', () => {
 
   it('take no room without a text', async () => {
     const without = await draw(DATA, SPEC)
-    const empty = await draw(DATA, SPEC, { title: { text: '', size: 40 } })
+    const empty = await draw(DATA, SPEC, { title: { text: '', fontSize: 40 } })
     expect(empty.plot.frame).toEqual(without.plot.frame)
   })
 
   it('have each their side, size, weight and color', async () => {
     const { scene } = await draw(DATA, SPEC, {
-      title: { ...title, align: 'right', size: 20, bold: false, color: '#ff0000' },
+      title: { ...title, align: 'right', fontSize: 20, bold: false, color: '#ff0000' },
       subtitle: { ...subtitle, align: 'center', bold: true },
     })
     const [first, second] = headings(scene).map(({ attributes }) => attributes)
@@ -180,9 +181,9 @@ describe('legend', () => {
 
   it('is left out for a single series, unless asked, and when it is not wanted', async () => {
     const one = { x: ['a', 'b'], n: [1, 2] }
-    const spec: ChartSpec = { kind: 'lines', x: { field: 'x' }, y: [{ field: 'n' }] }
+    const spec: ChartSpec = { kind: 'line', x: { field: 'x' }, y: [{ field: 'n' }] }
     expect(texts((await draw(one, spec)).scene)).not.toContain('n')
-    expect(texts((await draw(one, spec, { legend: { single: true } })).scene)).toContain('n')
+    expect(texts((await draw(one, spec, { legend: { singleSeries: true } })).scene)).toContain('n')
     expect(texts((await draw(DATA, SPEC, { legend: { place: 'none' } })).scene)).not.toContain(
       'France',
     )
@@ -205,7 +206,7 @@ describe('legend', () => {
 
 describe('fixed lines', () => {
   const dates = { x: ['2026-01', '2026-02', '2026-03'], n: [10, 20, 30] }
-  const line: ChartSpec = { kind: 'lines', x: { field: 'x', type: 'date' }, y: [{ field: 'n' }] }
+  const line: ChartSpec = { kind: 'line', x: { field: 'x', type: 'date' }, y: [{ field: 'n' }] }
   const upright = ({ shapes }: Scene) =>
     shapes
       .filter(({ attributes }) => attributes['stroke-dasharray'] === '6 4')
@@ -223,7 +224,7 @@ describe('fixed lines', () => {
   })
 
   it('stand at their date, between two months too', async () => {
-    const at = async (date: string, kind: 'lines' | 'bars') => {
+    const at = async (date: string, kind: 'line' | 'bar') => {
       const { scene, plot } = await draw(
         dates,
         { ...line, kind },
@@ -232,15 +233,15 @@ describe('fixed lines', () => {
       const [january = 0, february = 0] = plot.positions
       return (Number(upright(scene)[0]?.x1) - january) / (february - january)
     }
-    expect(await at('2026-02', 'lines')).toBeCloseTo(1)
-    expect(await at('2026-01-16', 'lines')).toBeCloseTo(0.5, 1)
+    expect(await at('2026-02', 'line')).toBeCloseTo(1)
+    expect(await at('2026-01-16', 'line')).toBeCloseTo(0.5, 1)
     // The bar of January goes from its first day to its last one.
-    expect(await at('2026-01', 'bars')).toBeCloseTo(0)
-    expect(await at('2026-01-01', 'bars')).toBeCloseTo(-0.5)
-    expect(await at('2026-01-16', 'bars')).toBeCloseTo(0, 1)
+    expect(await at('2026-01', 'bar')).toBeCloseTo(0)
+    expect(await at('2026-01-01', 'bar')).toBeCloseTo(-0.5)
+    expect(await at('2026-01-16', 'bar')).toBeCloseTo(0, 1)
   })
 
-  it('go along the other way on lying bars', async () => {
+  it('go along the other way on horizontal bars', async () => {
     const references = [
       { axis: 'y' as const, at: 40, label: 'Target' },
       { axis: 'x' as const, at: 'Mar' },
@@ -285,9 +286,9 @@ describe('values of the marks', () => {
   it.each<[string, ChartSpec]>([
     ['lines', SPEC],
     ['bars', BARS],
-    ['stacked bars', { ...BARS, stack: 'values' }],
-    ['lying bars', { ...BARS, direction: 'horizontal' }],
-    ['lying stacked bars', { ...BARS, direction: 'horizontal', stack: 'shares' }],
+    ['stacked bars', { ...BARS, stack: 'value' }],
+    ['horizontal bars', { ...BARS, direction: 'horizontal' }],
+    ['horizontal stacked bars', { ...BARS, direction: 'horizontal', stack: 'share' }],
   ])('never cover one another nor leave the drawing: %s', async (_, spec) => {
     for (const width of [600, 260]) {
       const { scene } = await draw(
@@ -320,7 +321,7 @@ describe('values of the marks', () => {
 
   it('are the last, or the lowest under its point and the highest over it', async () => {
     const one = { x: ['a', 'b', 'c', 'd'], n: [5, 91, 3, 47] }
-    const spec: ChartSpec = { kind: 'lines', x: { field: 'x' }, y: [{ field: 'n' }] }
+    const spec: ChartSpec = { kind: 'line', x: { field: 'x' }, y: [{ field: 'n' }] }
     const written = async (show: 'last' | 'extremes') => {
       const { scene } = await draw(one, spec, { valueLabels: { show } })
       return scene.shapes
@@ -341,7 +342,7 @@ describe('values of the marks', () => {
     ['#b8b87f', '#18181b'],
     ['var(--accent)', null],
   ])('are read over %s', (color, ink) => {
-    expect(inkOn(color)).toBe(ink)
+    expect(textColorOn(color)).toBe(ink)
   })
 })
 
@@ -350,21 +351,19 @@ describe('reading', () => {
     const { scene, plot } = await draw(DATA, SPEC)
     const x = plot.positions[3] as number
     const y = plot.heightOf(2, 3) as number
-    expect(readAt(scene, x + 9, y + 2, 'group')).toEqual({ place: 3, series: 2 })
-    expect(readAt(scene, x, plot.frame.bottom + 60, 'group')).toBeNull()
+    expect(readAt(scene, x + 9, y + 2, 'x')).toEqual({ place: 3, series: 2 })
+    expect(readAt(scene, x, plot.frame.bottom + 60, 'x')).toBeNull()
     expect(readAt(scene, x + 40, plot.frame.top, 'mark')).toBeNull()
     expect(readAt(scene, x + 3, y, 'mark')).toEqual({ place: 3, series: 2 })
   })
 
   it('finds the area or the bar under the pointer', async () => {
-    const stacked = await draw(DATA, { ...SPEC, stack: 'values' })
+    const stacked = await draw(DATA, { ...SPEC, stack: 'value' })
     const under = (stacked.plot.heightOf(1, 2) as number) + 2
-    expect(readAt(stacked.scene, stacked.plot.positions[2] as number, under, 'group')?.series).toBe(
-      1,
-    )
-    const lying = await draw(DATA, { ...BARS, direction: 'horizontal' })
-    const box = lying.scene.spots.find(({ place, series }) => place === 4 && series === 1)?.box
-    expect(readAt(lying.scene, (box?.left ?? 0) + 5, (box?.top ?? 0) + 1, 'group')).toEqual({
+    expect(readAt(stacked.scene, stacked.plot.positions[2] as number, under, 'x')?.series).toBe(1)
+    const horizontal = await draw(DATA, { ...BARS, direction: 'horizontal' })
+    const box = horizontal.scene.spots.find(({ place, series }) => place === 4 && series === 1)?.box
+    expect(readAt(horizontal.scene, (box?.left ?? 0) + 5, (box?.top ?? 0) + 1, 'x')).toEqual({
       place: 4,
       series: 1,
     })
@@ -372,7 +371,7 @@ describe('reading', () => {
 
   it('tells the figures of the data, their total and their shares', async () => {
     const { plot, setting } = await draw(DATA, SPEC, { tooltip: { total: true, shares: true } })
-    const told = tellReading(plot, { place: 0, series: 1 }, setting)
+    const told = tooltipAt(plot, { place: 0, series: 1 }, setting)
     expect(told.title).toBe('Jan')
     expect(
       told.rows.map(({ name, value, share, pointed }) => [name, value, share, pointed]),
@@ -382,34 +381,34 @@ describe('reading', () => {
       ['Italy', '60', '60%', false],
     ])
     expect(told.total).toEqual({ name: 'Total', value: '100', share: '100%' })
-    expect(sayReading(told)).toBe('Jan: France 10, Spain 30, Italy 60')
+    expect(sentenceOf(told)).toBe('Jan: France 10, Spain 30, Italy 60')
   })
 
   it('puts the greatest first, or tells the one pointed alone', async () => {
     const names = async (tooltip: ChartOptions['tooltip'], spec = SPEC) => {
       const { plot, setting } = await draw(DATA, spec, { tooltip: tooltip ?? {} })
-      return tellReading(plot, { place: 0, series: 0 }, setting).rows.map(({ name }) => name)
+      return tooltipAt(plot, { place: 0, series: 0 }, setting).rows.map(({ name }) => name)
     }
-    expect(await names({ order: 'value' })).toEqual(['Italy', 'Spain', 'France'])
+    expect(await names({ sort: 'value' })).toEqual(['Italy', 'Spain', 'France'])
     expect(await names({ values: 'pointed' })).toEqual(['France'])
-    expect(await names({}, { ...BARS, stack: 'values' })).toEqual(['Italy', 'Spain', 'France'])
+    expect(await names({}, { ...BARS, stack: 'value' })).toEqual(['Italy', 'Spain', 'France'])
   })
 
   it('has no share of a total with negative figures, nor a figure where there is none', async () => {
     const data = { x: ['a', 'a', 'b'], s: ['p', 'q', 'p'], n: [10, -5, 3] }
     const { plot, setting } = await draw(data, SPEC, { tooltip: { shares: true } })
     expect(
-      tellReading(plot, { place: 0, series: -1 }, setting).rows.map(({ share }) => share),
+      tooltipAt(plot, { place: 0, series: -1 }, setting).rows.map(({ share }) => share),
     ).toEqual(['', ''])
     expect(
-      tellReading(plot, { place: 1, series: -1 }, setting).rows.map(({ value }) => value),
+      tooltipAt(plot, { place: 1, series: -1 }, setting).rows.map(({ value }) => value),
     ).toEqual(['3', '–'])
   })
 
   it('counts the series beyond 24, the one pointed always told', async () => {
     const s = Array.from({ length: 40 }, (_, index) => `s${index}`)
     const { plot, setting } = await draw({ x: s.map(() => 'a'), s, n: s.map(() => 1) }, SPEC)
-    const told = tellReading(plot, { place: 0, series: 39 }, setting)
+    const told = tooltipAt(plot, { place: 0, series: 39 }, setting)
     expect([told.rows.length, told.more, told.rows.at(-1)?.name]).toEqual([24, 16, 's39'])
   })
 
@@ -418,11 +417,11 @@ describe('reading', () => {
     const n = x.map((index) => (index === 123_457 ? 1000 : index % 50))
     const { scene, plot } = await draw(
       { x, n },
-      { kind: 'lines', x: { field: 'x' }, y: [{ field: 'n' }] },
+      { kind: 'line', x: { field: 'x' }, y: [{ field: 'n' }] },
     )
-    expect(
-      readAt(scene, plot.positions[123_457] as number, plot.frame.top + 1, 'group')?.place,
-    ).toBe(123_457)
+    expect(readAt(scene, plot.positions[123_457] as number, plot.frame.top + 1, 'x')?.place).toBe(
+      123_457,
+    )
     expect(placesToRead(scene).length).toBeLessThan(3000)
   })
 })

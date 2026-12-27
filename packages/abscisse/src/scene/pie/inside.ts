@@ -3,7 +3,7 @@
  * the edge of its slice is left to the tooltip.
  */
 
-import { inkOn } from '../ink'
+import { textColorOn } from '../ink'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Shape, textAt, withHalo } from '../shapes'
 import { type Slice, TURN } from './slices'
@@ -38,7 +38,7 @@ export function drawInside(
   { color, opacity }: Slice,
   sector: Sector,
   texts: readonly string[],
-  { measure, theme, ink = inkOn }: Setting,
+  { measure, theme, ink = textColorOn }: Setting,
 ): Shape | null {
   const middle = (sector.start + sector.end) / 2
   // From a point, a slice is wider toward its edge.

@@ -6,8 +6,8 @@ import type { ValueFormat } from '../contracts/chart'
 import type { Size } from '../contracts/options'
 import type { ChartSpec } from '../contracts/spec'
 import type { ChartMessage } from '../messages'
-import type { SettledOptions } from '../settings/schema'
-import type { Measure } from './measure'
+import type { CompleteOptions } from '../settings/schema'
+import type { TextMeasure } from './measure'
 import type { Key } from './pie/tree'
 import type { Theme } from './shapes'
 
@@ -21,10 +21,10 @@ export const GAP = 8
  */
 export interface Setting {
   spec: ChartSpec
-  options: SettledOptions
+  options: CompleteOptions
   size: Size
   theme: Theme
-  measure: Measure
+  measure: TextMeasure
   format: ValueFormat
 
   /**

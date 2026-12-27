@@ -1,5 +1,5 @@
 /**
- * The computations of `dataProvider`, as SQL does them: a value missing counts for nothing, and a
+ * The computations of `dataSource`, as SQL does them: a value missing counts for nothing, and a
  * group without a value has no sum, no average, no lowest nor highest, but a count of 0.
  */
 
