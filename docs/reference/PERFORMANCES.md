@@ -2897,3 +2897,31 @@ cells of its result, bars by month. The notebook is scrolled from one chart to t
 **Decision**: a chart starts its Worker when it comes on screen and stops it when it leaves
 (`utils/onScreen.ts`), its last drawing kept. Ten Workers would each hold a copy of the
 100,000 rows.
+
+## 38. Units and heatmap of Abscisse, up to 10,000 cells
+
+**Measure**, on 2026-12-27, in headless Chrome: a frame of 1,000 by 400 pixels, median of five
+drawings, from `createChart` to the page laid out again. Then 200 moves of the pointer across each
+chart, the page laid out again too, without the painting.
+
+| Chart | Drawing | Move, median | 95% of the moves under | SVG |
+|---|---|---|---|---|
+| 400 discs in a half circle | 4 ms | 0.8 ms | 1.3 ms | 27 KB |
+| 5,000 discs in a grid | 20 ms | 1.9 ms | 2.3 ms | 260 KB |
+| 5,000 discs in a half circle | 41 ms | 2.3 ms | 4.6 ms | 310 KB |
+| 5,000 discs in groups | 38 ms | 0.6 ms | 4.7 ms | 300 KB |
+| 5,000 discs in a heart | 91 ms | 0.4 ms | 5.6 ms | 309 KB |
+| 5,000 people in columns | 124 ms | 9.9 ms | 34.7 ms | 1,141 KB |
+| 5,000 images | 201 ms | 1.0 ms | 1.6 ms | 1,241 KB |
+| heatmap of 168 cells | 7 ms | 0.8 ms | 1.4 ms | 23 KB |
+| heatmap of 10,000 squares | 72 ms | 1.1 ms | 1.7 ms | 1,461 KB |
+| heatmap of 10,000 hexagons | 53 ms | 1.0 ms | 1.5 ms | 701 KB |
+| calendar of 10 years | 88 ms | 0.2 ms | 0.3 ms | 538 KB |
+
+**Decision**: units go up to 5,000 marks (`MOST_MARKS`), and are refused beyond by a message; 400
+at most are drawn unless asked, each one then standing for more. The heatmap has no limit of its
+own. At 5,000 outlines, one move in twenty misses an image or two of the screen, which is accepted
+at the very end of the range.
+
+**Chunk of the interface of Prisme**, loaded with the first chart, with the three kinds: 225.7 KB
+minified and 83.6 KB with `gzip -9`, against 174.1 KB and 64.1 KB before (section 37).
