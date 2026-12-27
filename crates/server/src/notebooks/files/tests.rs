@@ -81,10 +81,12 @@ fn creates_renames_and_deletes_the_file_of_a_notebook() {
     assert!(files.open(42, None, &[]).unwrap().is_none());
     assert!(!folder.0.exists());
 
-    let file = files.open(42, Some("Ventes 2026"), &[]).unwrap().unwrap();
-    fill(&file, "clients", 1);
-    files.rename(42, "Achats").unwrap();
-    drop(file);
+    // The file closes at the end of each block: without DuckDB, its type has nothing to drop.
+    {
+        let file = files.open(42, Some("Ventes 2026"), &[]).unwrap().unwrap();
+        fill(&file, "clients", 1);
+        files.rename(42, "Achats").unwrap();
+    }
     assert!(
         folder
             .names()
@@ -94,10 +96,11 @@ fn creates_renames_and_deletes_the_file_of_a_notebook() {
     files.release(42);
     files.rename(42, "Achats").unwrap();
     assert_eq!(folder.names(), ["Achats (§42).duckdb"]);
-    let runs = [run(1, "clients", RunOutcome::Success)];
-    let file = files.open(42, Some("Ignored"), &runs).unwrap().unwrap();
-    assert_eq!(file.tables().unwrap(), [(1, ResultTable::whole("clients"))]);
-    drop(file);
+    {
+        let runs = [run(1, "clients", RunOutcome::Success)];
+        let file = files.open(42, Some("Ignored"), &runs).unwrap().unwrap();
+        assert_eq!(file.tables().unwrap(), [(1, ResultTable::whole("clients"))]);
+    }
 
     files.delete(42).unwrap();
     assert!(folder.names().is_empty());
