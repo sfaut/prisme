@@ -22,6 +22,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 use axum::extract::ws::WebSocket;
 
 use prisme_connectors::api::{OpenOptions, Target};
+use prisme_connectors::drivers;
 
 use crate::query_session::Shared;
 use crate::session_relay::SessionHandle;
@@ -128,13 +129,24 @@ impl Sessions {
     /// `editor_id` on connection `connection_id`: on the databases of the
     /// session of that editor, sharing its databases in memory, when it is
     /// open on that connection; as they are otherwise.
+    ///
+    /// With an engine whose connections share a mode
+    /// (`Capabilities::shared_mode`), it opens in that of the sessions open
+    /// on the connection, or without one in that of the next session,
+    /// `read_only_sessions`, the setting of the user.
     pub(crate) fn for_editor(
         &self,
         editor_id: Option<i64>,
         connection_id: i64,
         target: Target,
         options: OpenOptions,
+        read_only_sessions: bool,
     ) -> (Target, OpenOptions) {
+        let read_only = if drivers::of(target.engine).capabilities().shared_mode {
+            self.read_only(connection_id).unwrap_or(read_only_sessions)
+        } else {
+            options.read_only
+        };
         let shared = editor_id.and_then(|editor_id| {
             self.lock()
                 .get(&Place::Editor(editor_id))
@@ -143,12 +155,22 @@ impl Sessions {
         });
         let options = OpenOptions {
             source_key: Some(source_key(connection_id)),
+            read_only,
             ..options
         };
         match shared {
             Some(shared) => (shared.target(&target), shared.options(options)),
             None => (target, options),
         }
+    }
+
+    /// Are the sessions open on connection `connection_id` read-only? `None`
+    /// without any.
+    fn read_only(&self, connection_id: i64) -> Option<bool> {
+        self.lock()
+            .values()
+            .find(|entry| entry.connection_id == Some(connection_id))
+            .map(|entry| entry.shared.read_only())
     }
 
     /// Stops the sessions of the document `id`, if it has some.

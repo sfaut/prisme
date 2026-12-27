@@ -510,19 +510,24 @@ async fn start_export(
         .await?
         .ok_or(ApiError::NotFound)?;
     // A connection of its own, read-only whatever the settings of the
-    // sessions, in their time zone, on the namespace of the query when the
+    // sessions unless their engine shares its mode between them (only a read
+    // is exported, `query_refusal`), in their time zone, on the namespace of the query when the
     // engine changes namespaces, and on the databases of the session of its
     // editor, those in memory and those it attached.
     let switches = drivers::of(target.engine).capabilities().switch_namespace;
+    let read_only_sessions = opening.read_only;
     let options = OpenOptions {
         read_only: true,
         namespace: request.namespace.clone().filter(|_| switches),
         ..opening
     };
-    let (target, options) =
-        state
-            .sessions
-            .for_editor(request.editor_id, connection_id, target, options);
+    let (target, options) = state.sessions.for_editor(
+        request.editor_id,
+        connection_id,
+        target,
+        options,
+        read_only_sessions,
+    );
 
     let editor_id = request.editor_id;
     let span = console::sql_span(user_id, &connection_name, editor_id, Action::Export);

@@ -48,6 +48,7 @@ pub fn capabilities() -> Capabilities {
         transactions: true,
         cancellation: true,
         parallel_sessions: true,
+        shared_mode: false,
         switch_namespace: false,
         reopened_levels: 0,
         attachments: true,

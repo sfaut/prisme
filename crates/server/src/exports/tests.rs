@@ -23,7 +23,8 @@ use crate::editors::{self, NewEditor};
 use crate::master_key::MasterKey;
 use crate::store;
 use crate::test_support::{
-    allow_writes, attachable_database, files_connection, memory_connection, run_on_session, serve,
+    allow_writes, attachable_database, duckdb_connection, files_connection, memory_connection,
+    run_on_session, serve,
 };
 use prisme_connectors::api::Engine;
 use prisme_connectors::flavor::Flavor;
@@ -517,6 +518,44 @@ async fn exports_from_the_databases_of_the_session_of_its_editor() {
             .await;
         assert_eq!(ended["state"], "ready", "{sql}: {ended}");
         assert_eq!(ended["rows"], rows, "{sql}");
+    }
+}
+
+/// An export reads the databases of a session that writes: those in memory,
+/// and a file, which one instance of DuckDB holds.
+#[tokio::test(flavor = "multi_thread")]
+async fn exports_from_the_databases_of_a_duckdb_session_that_writes() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("shop.duckdb");
+    for location in [":memory:", &*file.to_string_lossy()] {
+        let connection = duckdb_connection(location);
+        // Kept: the connection is saved below.
+        let _created = crate::new_files::create(&connection).await.unwrap();
+        let mut editor_id = 0;
+        let test = TestApp::with_connection(&connection, |db, user_id| {
+            allow_writes(db, user_id, &[WriteKind::CreateTable]);
+            let editor = NewEditor {
+                connection_id: Some(1),
+                ..NewEditor::default()
+            };
+            editor_id = editors::create(db, user_id, &editor).unwrap().id;
+        });
+        let address = serve(test.app.clone()).await;
+        let url = format!("ws://{address}/api/editors/{editor_id}/session");
+        let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+        run_on_session(&mut socket, "CREATE TABLE exported AS SELECT 1 AS a").await;
+
+        let mut request = export_request("SELECT a FROM exported", &[]);
+        request["editor_id"] = json!(editor_id);
+        let (status, started) = test.send("POST", "/api/exports", Some(request)).await;
+        assert_eq!(status, StatusCode::ACCEPTED, "{location}: {started}");
+        let ended = test
+            .wait_for(started["id"].as_i64().unwrap(), |export| {
+                export["state"] != "running"
+            })
+            .await;
+        assert_eq!(ended["state"], "ready", "{location}: {ended}");
+        assert_eq!(ended["rows"], 1, "{location}");
     }
 }
 

@@ -97,6 +97,7 @@ pub(super) fn capabilities() -> Capabilities {
         transactions: true,
         cancellation: true,
         parallel_sessions: true,
+        shared_mode: false,
         switch_namespace: true,
         reopened_levels: 0,
         attachments: false,

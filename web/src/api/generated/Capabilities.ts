@@ -24,6 +24,14 @@ export type Capabilities = {
    */
   parallel_sessions: boolean;
   /**
+   * The connections on one source share an instance of the engine, and so
+   * its mode, read-only or not (DuckDB): a connection that reads beside a
+   * session opens in the mode of the sessions, as an instance of the
+   * other mode would not see their databases in memory, nor open the file
+   * they hold.
+   */
+  shared_mode: boolean;
+  /**
    * The current namespace of a session can change (`USE`,
    * `Session::switch_namespace`), and a session can open on another
    * namespace than that of its settings (`OpenOptions::namespace`).
