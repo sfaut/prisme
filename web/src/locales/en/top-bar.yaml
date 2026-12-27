@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Notebooks'
       description: 'The size of the cells and of the page, as long as it is not set by hand.'
+    charts:
+      label: 'Charts'
+      description: 'What each setting is worth as long as a chart does not change it.'
     pivot:
       label: 'Pivoteur'
       description: 'The computation of the pivot tables.'

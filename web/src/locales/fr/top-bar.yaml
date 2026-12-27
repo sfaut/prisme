@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Carnets'
       description: 'La taille des cellules et de la page, tant qu’elle n’est pas réglée à la main.'
+    charts:
+      label: 'Graphiques'
+      description: 'Ce que vaut chaque réglage tant qu’un graphique ne le change pas.'
     pivot:
       label: 'Pivoteur'
       description: 'Le calcul des tableaux croisés.'

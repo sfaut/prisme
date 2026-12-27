@@ -1,0 +1,38 @@
+/**
+ * Kinds of chart that the interface offers. A donut is a pie with a hole: one kind of Abscisse, two
+ * for the reader, who looks for each by its name.
+ */
+
+import type { ChartSpec } from 'abscisse'
+import {
+  ChartColumn,
+  ChartColumnBig,
+  ChartLine,
+  ChartPie,
+  Donut,
+  Spline,
+  Trophy,
+} from '@lucide/vue'
+import type { Component } from 'vue'
+
+import { i18n } from '@/i18n'
+
+const t = i18n.global.t
+
+/**
+ * Kind of chart, as the reader chooses it.
+ */
+export type ChartKind = ChartSpec['kind'] | 'donut'
+
+/**
+ * Every kind, in the order of the choice, with its icon and its name.
+ */
+export const KINDS: readonly { value: ChartKind; icon: Component; label: () => string }[] = [
+  { value: 'lines', icon: ChartLine, label: () => t('chart.kind.lines') },
+  { value: 'bars', icon: ChartColumn, label: () => t('chart.kind.bars') },
+  { value: 'pie', icon: ChartPie, label: () => t('chart.kind.pie') },
+  { value: 'donut', icon: Donut, label: () => t('chart.kind.donut') },
+  { value: 'histogram', icon: ChartColumnBig, label: () => t('chart.kind.histogram') },
+  { value: 'flows', icon: Spline, label: () => t('chart.kind.flows') },
+  { value: 'ranks', icon: Trophy, label: () => t('chart.kind.ranks') },
+]

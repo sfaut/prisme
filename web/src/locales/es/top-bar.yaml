@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Cuadernos'
       description: 'El tamaño de las celdas y de la página, mientras no se ajuste a mano.'
+    charts:
+      label: 'Gráficos'
+      description: 'Lo que vale cada ajuste mientras un gráfico no lo cambie.'
     pivot:
       label: 'Pivoteur'
       description: 'El cálculo de las tablas dinámicas.'

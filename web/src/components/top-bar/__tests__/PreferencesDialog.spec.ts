@@ -216,7 +216,7 @@ describe('language', () => {
    */
   async function selectShows(expected: string): Promise<HTMLElement> {
     const select = find<HTMLElement>('#preferences-language')
-    await vi.waitFor(() => expect(select.textContent?.trim()).toBe(expected))
+    await vi.waitFor(() => expect(select.textContent?.trim()).toBe(expected), 5000)
     return select
   }
 

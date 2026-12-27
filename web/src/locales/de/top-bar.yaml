@@ -21,6 +21,9 @@ preferences:
     notebook:
       label: 'Notizbücher'
       description: 'Die Größe der Zellen und der Seite, solange sie nicht von Hand eingestellt ist.'
+    charts:
+      label: 'Diagramme'
+      description: 'Was jede Einstellung gilt, solange ein Diagramm sie nicht ändert.'
     pivot:
       label: 'Pivoteur'
       description: 'Die Berechnung der Pivot-Tabellen.'
