@@ -2,7 +2,35 @@
 
 Charts drawn in SVG from plain JSON, without a framework: lines, bars, pie and donut, histogram, ranking, radar, funnel, Sankey, gauge and radial bars, units and waffle, heatmap. The charts follow the size of their container, the light and dark modes of the page, and the format of numbers and dates that the page gives.
 
-Abscisse is written for [Prisme](../../README.md) and knows nothing of it. It is not on npm yet: it is used from this repository, or from the files of `npm run build`, which need its dependencies `d3-scale`, `d3-shape` and `d3-sankey`.
+## Install
+
+Nothing to install, from a CDN: one file, D3 included, which also defines the element `<abscisse-chart>`.
+
+```html
+<!doctype html>
+<meta charset="utf-8" />
+<div id="sales" style="height: 20rem"></div>
+
+<script type="module">
+  import { createChart } from 'https://cdn.jsdelivr.net/npm/abscisse@0.1.0'
+
+  createChart(document.getElementById('sales'), {
+    spec: { kind: 'bar', x: { field: 'country' }, y: [{ field: 'amount' }] },
+    data: [
+      { country: 'France', amount: 4155 },
+      { country: 'Belgium', amount: 2914 },
+    ],
+  })
+</script>
+```
+
+`https://unpkg.com/abscisse@0.1.0` gives the same file. For an application with a build:
+
+```
+npm install abscisse
+```
+
+Abscisse is made of ES modules alone. It runs in Chrome and Edge 111, Firefox 115, Safari 16.4 and later, and, to compute or to check without drawing, in Node 20 and later.
 
 ## First chart
 
@@ -52,7 +80,7 @@ A chart is made of **what** to draw (`spec`), its figures (`data`) and, if neede
 | `unit`      | One mark per unit: waffle, assembly, pictograms       | `options.unit`      |
 | `heatmap`   | Two dimensions and a color, or days in a calendar     | `options.heatmap`   |
 
-Every setting has a default. They are described where they are declared, `src/contracts/spec.ts` and `src/contracts/options.ts`, and in `schema.json`.
+Every setting has a default. They are described in the types, which an editor shows, and in `schema.json`. [`GUIDE.md`](https://github.com/sfaut/prisme/blob/master/packages/abscisse/GUIDE.md) helps to choose a kind and shows the frequent settings; it is written for a language model as well.
 
 ## Data
 
@@ -66,7 +94,7 @@ const spec = {
 }
 ```
 
-It computes `sum`, `avg`, `count`, `min` and `max`. `data` can also be a source, which reads the figures elsewhere, on a server for example: an object with a `read` method, as `DataSource` of `src/contracts/data.ts` says. `dataSource(rows)` makes one from rows or columns.
+It computes `sum`, `avg`, `count`, `min` and `max`. `data` can also be a source, which reads the figures elsewhere, on a server for example: an object with a `read` method, whose type is `DataSource`. `dataSource(rows)` makes one from rows or columns.
 
 Rows changed in place are drawn again when they are given again: `chart.update({ data: rows })`.
 
@@ -128,6 +156,8 @@ A row added to reactive data, taken away from them or changed draws the chart ag
 
 ## Development
 
+With Node 22.18 or later:
+
 ```
 npm run examples            # page of examples
 npm test -- --run           # tests
@@ -135,11 +165,11 @@ npm run type-check
 npm run lint
 npm run format
 npm test -- --run --update  # writes schema.json again, after a change of the settings
-npm run build               # dist/: the core, abscisse/vue, abscisse/element, abscisse/palette
+npm run build               # dist/: the four entries and the single file
 ```
 
-The work, its decisions and its steps are in [`docs/roadmaps/ABSCISSE.md`](../../docs/roadmaps/ABSCISSE.md).
+Abscisse comes from [Prisme](https://github.com/sfaut/prisme), a SQL client, and knows nothing of it. Its changes are in the [changelog](https://github.com/sfaut/prisme/blob/master/packages/abscisse/CHANGELOG.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/sfaut/prisme/blob/master/packages/abscisse/LICENSE). The single file holds modules of D3, whose licenses are in `dist/abscisse.licenses.md`.

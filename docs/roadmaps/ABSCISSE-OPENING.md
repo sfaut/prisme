@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-27 | 2026-12-27 | — | 2026-12-27 | — |
 >
-> **Left**: the trial of the charts in Prisme by the maintainer, then steps 2 to 6.
+> **Left**: the trial of the charts in Prisme by the maintainer, then steps 3 to 6.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -38,10 +38,10 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 
 ### 2. Package
 
-- ⬜ Single file (decision 11), with its size in `docs/reference/PERFORMANCES.md`.
-- ⬜ `package.json`: publication allowed, repository, page, keywords. README on its own, without a link that only works in this repository. Changelog. Guide for an AI.
-- ⬜ Trial of the packed file, outside this repository: modules, Vue, element, types, single file, import on a server.
-- ⬜ Trial by an AI, with the guide and the schema alone: about twenty charts asked in plain words. Its errors correct the names, the messages or the guide.
+- ✅ Single file (decision 11), `dist/abscisse.js`: 229 kB, 85 kB once compressed (`docs/reference/PERFORMANCES.md`, section 41). The licenses of D3 go with it.
+- ✅ `package.json`: publication allowed, repository, page, keywords. README on its own, without a link that only works in this repository. Changelog. Guide for an AI, `GUIDE.md`, whose examples are run by the tests.
+- ✅ Trial of the packed file, outside this repository, on 2026-12-27: modules, Vue, element, types (as Node and as a bundler resolve them), single file in Chrome, import in Node 20, 22 and 26. The declarations lacked the extensions that Node asks for: the build adds them.
+- ✅ Trial by an AI, with the guide and the schema alone, on 2026-12-27: 22 charts asked in plain words, in French and in English, all accepted by `checkChart` at the first try. Its hesitations completed the guide and the descriptions of the settings. One drawing was wrong, by the library: the name under a large needle gauge was cut.
 
 ### 3. v0.1.0 on npm
 
@@ -81,6 +81,7 @@ Written on 2026-12-27; the dates come from the history of Git.
 | Date | Event |
 |---|---|
 | 2026-12-27 | Roadmap created, plan validated, work started |
+| 2026-12-27 | Steps 1 and 2 done: names and API, package |
 | not yet | Finished |
 
-**Left**: steps 2 to 6.
+**Left**: steps 3 to 6.

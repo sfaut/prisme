@@ -129,12 +129,12 @@ export interface Dimension {
   field: string
 
   /**
-   * Dates only: one period, or an interval.
+   * Dates only: a slice of time, each month of each year for 'month'; a unit, or an interval.
    */
   period?: Period | Interval
 
   /**
-   * Dates only, in place of `period`.
+   * Dates only, in place of `period`: a part that comes back, every January together for 'month'.
    */
   part?: DatePart
 
@@ -166,7 +166,8 @@ export interface Measure {
   field: string
 
   /**
-   * 'sum', 'avg'... Without it, the column is drawn as it is.
+   * 'sum', 'avg', 'count', 'min' or 'max' on rows and columns; a source may know others. Without
+   * it, the column is drawn as it is.
    */
   compute?: string
 

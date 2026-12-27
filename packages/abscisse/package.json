@@ -1,10 +1,40 @@
 {
   "name": "abscisse",
   "version": "0.1.0",
-  "private": true,
-  "description": "Charts drawn in SVG from plain JSON, without a framework",
+  "description": "Charts drawn in SVG from plain JSON: 11 kinds, for a plain page, Vue or an HTML element",
+  "keywords": [
+    "chart",
+    "charts",
+    "data-visualization",
+    "svg",
+    "typescript",
+    "json-schema",
+    "vue",
+    "web-components",
+    "custom-element",
+    "line-chart",
+    "bar-chart",
+    "pie-chart",
+    "histogram",
+    "sankey",
+    "heatmap",
+    "gauge",
+    "radar",
+    "funnel",
+    "waffle"
+  ],
+  "author": "Sébastien Faut",
+  "homepage": "https://github.com/sfaut/prisme/tree/master/packages/abscisse#readme",
+  "bugs": "https://github.com/sfaut/prisme/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sfaut/prisme.git",
+    "directory": "packages/abscisse"
+  },
   "license": "MIT",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "jsdelivr": "./dist/abscisse.js",
   "unpkg": "./dist/abscisse.js",
   "sideEffects": [
@@ -15,7 +45,9 @@
   ],
   "files": [
     "dist",
-    "schema.json"
+    "schema.json",
+    "GUIDE.md",
+    "CHANGELOG.md"
   ],
   "exports": {
     ".": {
@@ -42,7 +74,8 @@
     "test": "vitest",
     "type-check": "tsc --noEmit",
     "lint": "eslint . --fix",
-    "format": "prettier --write --experimental-cli ."
+    "format": "prettier --write --experimental-cli .",
+    "prepack": "npm run build"
   },
   "dependencies": {
     "d3-sankey": "^0.12.3",
@@ -75,6 +108,6 @@
     "vue": "^3.5.48"
   },
   "engines": {
-    "node": "^22.18.0 || >=24.12.0"
+    "node": ">=20"
   }
 }

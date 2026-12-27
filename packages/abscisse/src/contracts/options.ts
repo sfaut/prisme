@@ -318,7 +318,8 @@ export interface GaugeOptions {
   ticks?: boolean
 
   /**
-   * Zones of the dial: the arc takes the color of the one that holds its figure.
+   * Zones of the dial. They color it under a needle; with an arc, they go along its edge, and the
+   * arc takes the color of the one that holds its figure.
    */
   zones?: GaugeZone[]
 
@@ -725,7 +726,7 @@ export interface TooltipOptions {
   swatch?: boolean
 
   /**
-   * Default: false.
+   * Total of the series at that X. Default: false.
    */
   total?: boolean
 

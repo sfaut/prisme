@@ -34,7 +34,7 @@
             "properties": {
               "field": { "type": "string", "minLength": 1 },
               "compute": {
-                "description": "'sum', 'avg'... Without it, the column is drawn as it is.",
+                "description": "'sum', 'avg', 'count', 'min' or 'max' on rows and columns; a source may know others. Without it, the column is drawn as it is.",
                 "type": "string"
               },
               "label": {
@@ -467,7 +467,7 @@
               "default": false
             },
             "zones": {
-              "description": "Zones of the dial: the arc takes the color of the one that holds its figure.",
+              "description": "Zones of the dial. They color it under a needle; with an arc, they go along its edge, and the arc takes the color of the one that holds its figure.",
               "type": "array",
               "items": {
                 "type": "object",
@@ -1058,7 +1058,11 @@
               "type": "boolean",
               "default": true
             },
-            "total": { "description": "Default: false.", "type": "boolean", "default": false },
+            "total": {
+              "description": "Total of the series at that X. Default: false.",
+              "type": "boolean",
+              "default": false
+            },
             "shares": {
               "description": "Share of the total, in %. Default: false. A pie always tells it.",
               "type": "boolean",
@@ -1079,7 +1083,7 @@
       "properties": {
         "field": { "type": "string", "minLength": 1 },
         "period": {
-          "description": "Dates only: one period, or an interval.",
+          "description": "Dates only: a slice of time, each month of each year for 'month'; a unit, or an interval.",
           "anyOf": [
             {
               "enum": [
@@ -1130,7 +1134,7 @@
           ]
         },
         "part": {
-          "description": "Dates only, in place of `period`.",
+          "description": "Dates only, in place of `period`: a part that comes back, every January together for 'month'.",
           "enum": [
             "quarter",
             "month",
