@@ -29,6 +29,13 @@ dependencies:                       # one entry per ecosystem and folder
     audit: npm audit
     manifests: [package.json]
     pinned: []
+  - ecosystem: npm
+    cwd: packages/abscisse
+    outdated: npm outdated
+    update: npm install
+    audit: npm audit
+    manifests: [package.json]
+    pinned: []
 version_bump:                       # how the version of the project is raised
   - file: Cargo.toml                # file edited by hand, then its lock updated
     key: workspace.package.version
@@ -52,6 +59,16 @@ checks:                             # all run before anything is pushed; only ex
     cwd: web
   - run: npm run build
     cwd: web
+  - run: npm run format
+    cwd: packages/abscisse
+  - run: npm run lint
+    cwd: packages/abscisse
+  - run: npm run type-check
+    cwd: packages/abscisse
+  - run: npm test -- --run
+    cwd: packages/abscisse
+  - run: npm run build
+    cwd: packages/abscisse
 docs:                               # "file#section", empty to skip
   held_back: "docs/guides/DEVELOPER.md#Held-back dependencies"
   advisories: "docs/guides/DEVELOPER.md#Known advisories"

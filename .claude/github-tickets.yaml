@@ -23,3 +23,11 @@ checks:                             # run before each commit; only exit code 0 p
     cwd: web
   - run: npm run test:unit -- --run
     cwd: web
+  - run: npm run format
+    cwd: packages/abscisse
+  - run: npm run lint
+    cwd: packages/abscisse
+  - run: npm run type-check
+    cwd: packages/abscisse
+  - run: npm test -- --run
+    cwd: packages/abscisse

@@ -1,7 +1,7 @@
 # Continuous integration and delivery of Prisme.
 #
-# On each push to master and each pull request: checks of the interface,
-# checks and tests of the backend (including the tests on real servers, in
+# On each push to master and each pull request: checks of the interface and
+# of Abscisse, checks and tests of the backend (including the tests on real servers, in
 # Docker), without building the executables, for feedback in a few minutes
 # once the cache holds the build of DuckDB. A change that only touches the
 # documentation starts nothing.
@@ -97,6 +97,33 @@ jobs:
         run: npx vitest --run
       - name: Build of the interface
         run: npm run build-only
+
+  # Abscisse, the charting library: it is checked alone, without the interface,
+  # as it knows nothing of Prisme.
+  abscisse:
+    name: Abscisse
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: packages/abscisse
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: packages/abscisse/package-lock.json
+      - run: npm ci
+      - name: Formatting (Prettier)
+        run: npx prettier --check --experimental-cli .
+      - name: Lint (ESLint)
+        run: npx eslint .
+      - name: Types (tsc)
+        run: npm run type-check
+      - name: Tests (Vitest)
+        run: npx vitest --run
+      - name: Build of the library
+        run: npm run build
 
   # Rust backend: formatting, static analysis, all the tests. The Ubuntu
   # runners provide Docker: the development servers of compose.yaml start
@@ -267,12 +294,12 @@ jobs:
 
   # Published release: the executables are added to it, renamed with the
   # version and the platform, with the file of their digests (SHA256SUMS),
-  # once the interface and the backend are checked too, then the pre-release
+  # once the interface, Abscisse and the backend are checked too, then the pre-release
   # becomes a release. The release notes stay untouched.
   release:
     name: Release
     if: github.event_name == 'release'
-    needs: [build, macos-universal, web, rust]
+    needs: [build, macos-universal, web, abscisse, rust]
     runs-on: ubuntu-latest
     permissions:
       contents: write
