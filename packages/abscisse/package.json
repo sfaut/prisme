@@ -33,7 +33,7 @@
     "./schema.json": "./schema.json"
   },
   "scripts": {
-    "build": "vite build && tsc --project tsconfig.build.json",
+    "build": "vite build && tsc --project tsconfig.build.json && node tools/declarations.ts",
     "examples": "vite --config vite.examples.config.ts",
     "test": "vitest",
     "type-check": "tsc --noEmit",

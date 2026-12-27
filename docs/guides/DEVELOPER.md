@@ -1276,7 +1276,7 @@ packages/
     src/           contracts/, settings/, dates/, data/ (question, source), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
     tests/         tests, run without Prisme
     examples/      example page, without a framework
-    tools/         generator of schema.json, the JSON Schema of the settings
+    tools/         generator of schema.json, the JSON Schema of the settings; last step of the build
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
