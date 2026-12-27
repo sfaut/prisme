@@ -194,6 +194,8 @@ The texts come in the five languages with each step.
 
 ## Later
 
+After the v1 of Prisme (decided on 2026-12-27).
+
 - Parameters `$name`, locked cell, reset, PDF, Pivoteur in a cell (`docs/ideas/NOTEBOOK.md`).
 - Results of the editors in DuckDB; rows read on demand from the server.
 - Deleting a connection in use: another connection chosen in its place. Deleting a folder: its content moved elsewhere.
