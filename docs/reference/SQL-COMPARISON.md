@@ -548,6 +548,28 @@ A form refused by both versions of an engine left its corpus; each one left is r
 | `SET PASSWORD` | **ALTER** of the roles |
 | `BINLOG 'event'`, which replays any write; `PREPARE` / `EXECUTE IMMEDIATE` of a text computed; `LOAD DATA LOCAL` (section 3.22) | refused |
 
+### 3.24 Slices of dates of one length
+
+`time_bucket` of DuckDB cuts the time in slices of one length, the rule that the charts follow (`docs/roadmaps/ABSCISSE.md`, decision 10). Measured on 2026-12-27, DuckDB 2.0.1 (`@duckdb/node-api` 2.0.1-r.1).
+
+| Case | Expression | DuckDB |
+|---|---|---|
+| `bucket.minutes` | `time_bucket(INTERVAL '10 minutes', TIMESTAMP '2026-01-04 10:27:31')` | `2026-01-04 10:20:00` |
+| `bucket.seven_minutes` | `time_bucket(INTERVAL '7 minutes', TIMESTAMP '2026-01-04 10:27:31')` | `2026-01-04 10:21:00` |
+| `bucket.days` | `time_bucket(INTERVAL '5 days', DATE '2026-01-04')` | `2026-01-01` |
+| `bucket.days_before_origin` | `time_bucket(INTERVAL '5 days', DATE '1999-04-15')` | `1999-04-13` |
+| `bucket.weeks` | `time_bucket(INTERVAL '2 weeks', DATE '2026-01-04')` | `2025-12-29` |
+| `bucket.months` | `time_bucket(INTERVAL '5 months', DATE '2026-04-15')` | `2026-04-01` |
+| `bucket.months_before_origin` | `time_bucket(INTERVAL '5 months', DATE '1999-04-15')` | `1999-03-01` |
+| `bucket.years` | `time_bucket(INTERVAL '5 years', DATE '2026-04-15')` | `2025-01-01` |
+| `bucket.days_origin` | `time_bucket(INTERVAL '3 days', DATE '2026-01-04', DATE '2026-01-02')` | `2026-01-02` |
+| `bucket.months_origin` | `time_bucket(INTERVAL '3 months', DATE '2026-04-05', DATE '2026-01-10')` | `2026-04-01` |
+
+- Days, weeks and shorter units are counted from 2000-01-03, a Monday, months and longer units from 2000-01-01, before the origin as after it.
+- An origin given replaces it. For months, only its month counts: from 2026-01-10, slices of 3 months still start on the first of the month.
+- An interval that mixes months and days is refused ("Month intervals cannot have day or time component"), as is one of 0 ("Period must be greater than 0").
+- `date_trunc('century', …)` starts a century at a year in 00 (2000-01-01 for 2000-06-01 and for 2001-06-01), and a decade at a year in 0.
+
 ## 4. Differences between versions of one engine
 
 | Engine | Subject | Versions |
