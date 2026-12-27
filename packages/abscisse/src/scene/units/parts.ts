@@ -3,9 +3,10 @@
  * the number of marks of each one.
  */
 
+import { given } from '../../settings/words'
 import type { Value } from '../../contracts/data'
 import { ChartError } from '../../messages'
-import { MOST_MARKS } from '../../settings/schema'
+import { MAX_MARKS } from '../../settings/schema'
 import { writeX } from '../kinds'
 import { colorOf, type Entry } from '../legend'
 import type { Model } from '../model'
@@ -81,7 +82,7 @@ export function entriesOfUnits(model: Model, setting: Setting): Entry[] {
  */
 export function unitsOf(model: Model, setting: Setting): Units {
   const { spec, options, format, describe, theme } = setting
-  const { units } = options
+  const { unit } = options
   const entries = entriesOfUnits(model, setting)
   const alone = spec.series === undefined
   const { field = '' } = spec.x ?? {}
@@ -94,7 +95,7 @@ export function unitsOf(model: Model, setting: Setting): Units {
         if (own?.absent[at] !== true) without += alone ? 1 : 0
         return []
       }
-      if (value < 0) throw new ChartError('units-negative', { name })
+      if (value < 0) throw new ChartError('unit-negative', { name })
       const x = model.x[at] ?? null
       const picked = alone ? { x } : { x, series: name }
       return [{ name, color, value, marks: 0, picked, rest: false }]
@@ -107,27 +108,27 @@ export function unitsOf(model: Model, setting: Setting): Units {
         : writeX(model, place, (value) => format(value, field, 'label'))
     return { title, sum, parts }
   })
-  const whole = units.whole
+  const whole = given(unit.whole)
   for (const tile of tiles) {
-    if (whole > 0 && tile.sum > whole * (1 + 1e-9)) {
-      throw new ChartError('units-whole', { sum: tile.sum, whole })
+    if (whole !== null && tile.sum > whole * (1 + 1e-9)) {
+      throw new ChartError('unit-whole', { sum: tile.sum, whole })
     }
-    if (whole === 0 || tile.sum >= whole) continue
-    const name = describe({ code: 'rest', values: {} })
+    if (whole === null || tile.sum >= whole) continue
+    const name = describe({ code: 'unit-rest', values: {} })
     const value = Number((whole - tile.sum).toPrecision(15))
     const picked = { x: null }
-    tile.parts.push({ name, color: theme.line, value, marks: 0, picked, rest: true })
+    tile.parts.push({ name, color: theme.axis, value, marks: 0, picked, rest: true })
     tile.sum = whole
   }
-  if (units.count === 'share') {
+  if (unit.by === 'share') {
     for (const tile of tiles) {
-      share(tile, tile.sum > 0 ? units.total : 0)
+      share(tile, tile.sum > 0 ? unit.marks : 0)
     }
     checkMany(tiles)
     return { tiles, each: null, without }
   }
   const greatest = tiles.reduce((all, { sum }) => all + sum, 0)
-  const each = units.each || valueOfMark(tiles, greatest, units.most)
+  const each = given(unit.perMark) ?? valueOfMark(tiles, greatest, unit.maxMarks)
   for (const tile of tiles) share(tile, Math.round(tile.sum / each))
   checkMany(tiles)
   return { tiles, each, without }
@@ -141,7 +142,7 @@ export function unitsOf(model: Model, setting: Setting): Units {
  */
 function checkMany(tiles: readonly Tile[]): void {
   const count = tiles.flatMap(({ parts }) => parts).reduce((all, { marks }) => all + marks, 0)
-  if (count > MOST_MARKS) throw new ChartError('units-many', { count, most: MOST_MARKS })
+  if (count > MAX_MARKS) throw new ChartError('unit-too-many', { count, most: MAX_MARKS })
 }
 
 /**

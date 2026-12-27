@@ -6,8 +6,8 @@ import { i18n } from '@/i18n'
 import { chartFormat } from '../numbers'
 
 const SPEC: ChartSpec = {
-  kind: 'bars',
-  x: { field: 'day', step: 'month' },
+  kind: 'bar',
+  x: { field: 'day', period: 'month' },
   y: [{ field: 'sales', compute: 'sum' }],
 }
 
@@ -80,7 +80,7 @@ describe('chartFormat', () => {
 
   it('names the days beside a calendar', () => {
     const spec = { kind: 'heatmap' as const, x: { field: 'day', step: 'day' as const }, y: [] }
-    expect(chartFormat(spec, {})(1, 'day', 'weekday')).toBe('lun.')
+    expect(chartFormat(spec, {})(1, 'day', 'day-of-week')).toBe('lun.')
   })
 
   it('names the parts of a date in the language shown', () => {

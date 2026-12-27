@@ -25,9 +25,9 @@ import { tonesOf } from './tones'
  */
 export function layoutHeatmap(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const { spec, options, size, theme, describe, above = 0 } = setting
-  const { heat } = options
-  const calendar = heat.layout === 'calendar'
-  if (calendar && spec.series !== undefined) throw new ChartError('calendar-series')
+  const { heatmap } = options
+  const calendar = heatmap.layout === 'calendar'
+  if (calendar && spec.series !== undefined) throw new ChartError('heatmap-calendar-series')
   const values: number[] = []
   let missing = false
   for (const { values: own, absent } of model.series) {
@@ -45,7 +45,7 @@ export function layoutHeatmap(model: Model, setting: Setting): Omit<Scene, 'seri
     [
       ...dates.together,
       ...model.notes.flatMap(({ code, count }) => warn(code, count)),
-      ...warn('color-bounds', beyond),
+      ...warn('heatmap-beyond-bounds', beyond),
       ...dates.partial,
     ],
     setting,
@@ -59,18 +59,18 @@ export function layoutHeatmap(model: Model, setting: Setting): Omit<Scene, 'seri
     bottom: Math.max(above + strip.inset.top + 1, bottom - strip.inset.bottom),
   }
   const { cells, texts } = (calendar ? placeCalendar : placeGrid)(model, room, setting)
-  const shape = calendar && heat.shape === 'hexagon' ? 'square' : heat.shape
+  const shape = calendar && heatmap.shape === 'hexagon' ? 'square' : heatmap.shape
   const [full, empty] = [
     cells.filter(({ value }) => value !== null),
     cells.filter(({ value }) => value === null),
   ]
-  const nothing = { color: theme.line, opacity: 0.6 }
+  const nothing = { color: theme.axis, opacity: 0.6 }
   return {
     ...size,
     shapes: [
       ...strip.shapes,
-      ...drawCells(empty, () => nothing, shape, heat.radius),
-      ...drawCells(full, ({ value }) => tones.toneOf(value as number), shape, heat.radius),
+      ...drawCells(empty, () => nothing, shape, heatmap.cornerRadius),
+      ...drawCells(full, ({ value }) => tones.toneOf(value as number), shape, heatmap.cornerRadius),
       ...writeValues(full, tones.toneOf, setting),
       ...texts,
       ...notes.shapes,

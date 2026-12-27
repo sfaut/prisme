@@ -135,7 +135,7 @@ mod tests {
     fn reads_each_kind_of_value() {
         let read = preferences(json!({
             "values": { "axes.y.grid": false, "line.width": 3, "palette": "metabase",
-                        "pie.content": ["name"] }
+                        "pie.labelContent": ["name"] }
         }));
         assert_eq!(read.values["axes.y.grid"], ChartValue::Flag(false));
         assert_eq!(read.values["line.width"], ChartValue::Number(3.0));
@@ -162,7 +162,7 @@ mod tests {
     fn refuses_values_too_long() {
         let of_length = |length| "a".repeat(length);
         let image = json!(of_length(MAX_TEXT_LENGTH));
-        assert!(preferences(json!({ "values": { "units.mark.image": image } })).is_valid());
+        assert!(preferences(json!({ "values": { "unit.shape.image": image } })).is_valid());
         for value in [
             json!(of_length(MAX_TEXT_LENGTH + 1)),
             json!([of_length(MAX_LENGTH + 1)]),

@@ -6,7 +6,7 @@
 
 import { area, type CurveFactory, curveLinear, curveMonotoneX, curveStep, line } from 'd3-shape'
 
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import type { Frame } from './axes'
 
 /**
@@ -23,7 +23,7 @@ export interface Mark {
   base: number
 }
 
-const CURVES: Record<SettledOptions['line']['curve'], CurveFactory> = {
+const CURVES: Record<CompleteOptions['line']['curve'], CurveFactory> = {
   straight: curveLinear,
   smooth: curveMonotoneX,
   step: curveStep,

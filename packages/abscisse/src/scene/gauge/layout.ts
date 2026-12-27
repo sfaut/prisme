@@ -3,8 +3,9 @@
  * the same bounds.
  */
 
+import { given } from '../../settings/words'
 import { ChartError } from '../../messages'
-import type { SettledOptions } from '../../settings/schema'
+import type { CompleteOptions } from '../../settings/schema'
 import { extentOfArc, type Point, polar, traceArc } from '../arc'
 import type { Entry } from '../legend'
 import type { Model } from '../model'
@@ -121,8 +122,8 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
     [
       ...dates.together,
       ...model.notes.flatMap(({ code, count }) => warn(code, count)),
-      ...warn('without-value', without),
-      ...warn('dial-bounds', beyond),
+      ...warn('value-missing', without),
+      ...warn('gauge-beyond-bounds', beyond),
       ...dates.partial,
     ],
     setting,
@@ -158,9 +159,9 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
     top: above + around.y,
     bottom: size.height - notes.height - around.y - under,
   }
-  const share = gauge.width || (alone ? ONE : SEVERAL)
+  const share = given(gauge.thickness) ?? (alone ? ONE : SEVERAL)
   const extent = extentOfArc(from, from + sweep)
-  if (gauge.round) {
+  if (gauge.rounded) {
     // The rounded ends go beyond the dial.
     for (const angle of [from, from + sweep]) {
       const end = polar({ x: 0, y: 0 }, 1 - share / 2, angle)
@@ -179,14 +180,14 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
     x: room.left + (width - radius * (extent.right + extent.left)) / 2,
     y: room.top + (height - radius * (extent.bottom + extent.top)) / 2,
   }
-  const zoned = gauge.bands.length > 0 && gauge.shape === 'arc'
+  const zoned = gauge.zones.length > 0 && gauge.shape === 'arc'
   const outside = zoned ? radius - ZONE - PARTED : radius
   const thick = outside * share
   const pitch = thick / Math.max(1, all.length)
   const space = alone ? 0 : pitch * APART
   const rings = all.map((ring, index) => {
     const outer = outside - index * pitch
-    return { ...ring, color: colorIn(gauge.bands, ring), inner: outer - pitch + space, outer }
+    return { ...ring, color: colorIn(gauge.zones, ring), inner: outer - pitch + space, outer }
   })
   const dial: Dial = { center, from, sweep, bounds, rings }
   const angleOf = (value: number) =>
@@ -216,22 +217,22 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
   // The ends of a rounded arc go beyond it: its figure stays at the middle of the round.
   const shapes: Shape[] = []
   const zones = (inner: number, outer: number) =>
-    gauge.bands.flatMap((zone) =>
+    gauge.zones.flatMap((zone) =>
       band(inner, outer, angleOf(zone.from), angleOf(zone.to), zone.color),
     )
   if (needle) {
     const [ring] = rings
     const { inner = 0, outer = radius } = ring ?? {}
-    shapes.push(...band(inner, outer, from, from + sweep, theme.line), ...zones(inner, outer))
+    shapes.push(...band(inner, outer, from, from + sweep, theme.axis), ...zones(inner, outer))
   } else {
     if (zoned) shapes.push(...zones(radius - ZONE, radius))
     for (const { inner, outer, value, color } of rings) {
-      shapes.push(...band(inner, outer, from, from + sweep, theme.line, gauge.round))
+      shapes.push(...band(inner, outer, from, from + sweep, theme.axis, gauge.rounded))
       if (value !== null) {
         const zero = angleOf(Math.max(min, Math.min(max, 0)))
         const end = angleOf(value)
         const [start, stop] = zero < end ? [zero, end] : [end, zero]
-        shapes.push(...band(inner, outer, start, stop, color, gauge.round))
+        shapes.push(...band(inner, outer, start, stop, color, gauge.rounded))
       }
     }
   }
@@ -244,11 +245,11 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
       aroundAt(dial, radius + NEAR + 2, angle, write(tick), theme.muted),
     )
   }
-  for (const { at, label = '', color } of gauge.targets) {
+  for (const { at, label = '', color = 'auto' } of gauge.targets) {
     if (at < min || at > max) continue
     const angle = angleOf(at)
     const [a, b] = [polar(center, innermost - 3, angle), polar(center, radius + 3, angle)]
-    const stroke = color || theme.text
+    const stroke = given(color) ?? theme.text
     const mark = { x1: a.x, y1: a.y, x2: b.x, y2: b.y, 'stroke-width': 2.5, stroke }
     shapes.push({ name: 'line', attributes: { ...mark, stroke: theme.surface, 'stroke-width': 5 } })
     shapes.push({ name: 'line', attributes: mark })
@@ -260,7 +261,7 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
   if (inside) shapes.push(...writeNames(dial, setting))
   if (ends) {
     const middle = (innermost + outside) / 2
-    const cap = gauge.round ? (outside - innermost) / 2 / all.length : 0
+    const cap = gauge.rounded ? (outside - innermost) / 2 / all.length : 0
     const away = cap + FONT_SIZE / 2 + 6
     for (const [angle, value, side] of [
       [from, min, -1],
@@ -295,13 +296,13 @@ export function layoutGauge(model: Model, setting: Setting): Omit<Scene, 'series
 /**
  * Color of a ring: that of the zone that holds its figure, if any.
  *
- * @param bands Zones.
+ * @param zones Zones.
  * @param ring Ring.
  */
-function colorIn(bands: SettledOptions['gauge']['bands'], { value, color }: Ring): string {
+function colorIn(zones: CompleteOptions['gauge']['zones'], { value, color }: Ring): string {
   if (value === null) return color
   // A figure on a bound belongs to the zone that starts there.
-  const own = bands.findLast(({ from, to }) => value >= from && value <= to)
+  const own = zones.findLast(({ from, to }) => value >= from && value <= to)
   return own?.color ?? color
 }
 

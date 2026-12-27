@@ -7,9 +7,9 @@ import type {
   ChartColumn,
   ChartTable,
   Columns,
-  DataProvider,
+  DataSource,
   DataQuery,
-  NumberClass,
+  Bin,
   Rows,
   Value,
 } from '../contracts/data'
@@ -27,12 +27,12 @@ import { nameOfGroup, nameOfMeasure, readNumbers } from './values'
  *
  * @param data Rows, one object each, or columns, one list of values each.
  */
-export function dataProvider(data: Rows | Columns): DataProvider {
+export function dataSource(data: Rows | Columns): DataSource {
   return {
     capabilities: {
       computes: [...COMPUTES],
-      steps: [...PERIODS],
-      slices: true,
+      periods: [...PERIODS],
+      intervals: true,
       parts: [...PARTS],
       bins: true,
     },
@@ -167,9 +167,9 @@ function complete(
  * Rows left out, and what tells each reason.
  */
 const LEFT = [
-  [LEFT_OUT, 'without-date'],
-  [WITHOUT_NUMBER, 'without-number'],
-  [BEYOND, 'beyond-classes'],
+  [LEFT_OUT, 'date-missing'],
+  [WITHOUT_NUMBER, 'number-missing'],
+  [BEYOND, 'bins-beyond-bounds'],
 ] as const
 
 /**
@@ -217,11 +217,11 @@ function compute(source: Source, query: DataQuery): ChartTable {
   const extent = columns[0]?.extent ?? null
   return {
     columns: [...groups, ...measures],
-    ...(absent.length > 0 ? { absent } : {}),
+    ...(absent.length > 0 ? { empty: absent } : {}),
     ...(extent === null ? {} : { extent }),
     ...(classes === undefined
       ? {}
-      : { classes: shown.map(({ groups: [own] }) => classes[own as number] as NumberClass) }),
+      : { bins: shown.map(({ groups: [own] }) => classes[own as number] as Bin) }),
     ...(notes.length > 0 ? { notes } : {}),
   }
 }

@@ -5,7 +5,7 @@
  */
 
 import type { Ends } from '../dates/coverage'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import type { Along } from './along'
 import type { NumberScale } from './axes'
 import type { Model } from './model'
@@ -53,7 +53,7 @@ export interface BarsInput {
    * Whether the bars lie, their length along the width of the drawing.
    */
   lying: boolean
-  options: SettledOptions
+  options: CompleteOptions
 
   /**
    * Size of a pixel of the screen. Default: 1.
@@ -125,7 +125,7 @@ export function drawBars(input: BarsInput): { shapes: Shape[]; spots: Spot[] } {
   for (const bar of bars) {
     const key = bar.rank * model.series.length + bar.series
     const trace = traces.get(key) ?? []
-    trace.push(traceBar(bar, options.bar.radius, lying))
+    trace.push(traceBar(bar, options.bar.cornerRadius, lying))
     traces.set(key, trace)
   }
   const shapes = [...traces.entries()]

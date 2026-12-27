@@ -3,25 +3,31 @@ import { describe, expect, it } from 'vitest'
 import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { checkQuestion, questionOf } from '../src/data/question'
-import { dataProvider, mergeOptions, PALETTE, settleOptions } from '../src/index'
-import { settleSpec } from '../src/settings/spec'
+import { dataSource, mergeOptions, DEFAULT_COLORS, completeOptions } from '../src/index'
+import { completeSpec } from '../src/settings/spec'
 import { freeze } from './helpers'
 
 describe('options', () => {
   it('completes what is left out', () => {
-    const settled = settleOptions({ line: { width: 3 } })
-    expect(settled.line).toEqual({ width: 3, curve: 'straight', points: 'none' })
+    const settled = completeOptions({ line: { width: 3 } })
+    expect(settled.line).toEqual({
+      width: 3,
+      curve: 'straight',
+      points: 'none',
+      area: 'auto',
+      areaOpacity: 0.25,
+      missing: 'cut',
+    })
     expect(settled.tooltip.opacity).toBe(0.85)
-    expect(settled.areaOpacity).toBe(0.25)
-    expect(settled.colors).toEqual(PALETTE)
-    expect(settled.axes.y).toMatchObject({ grid: true, min: null, max: null })
+    expect(settled.colors).toEqual(DEFAULT_COLORS)
+    expect(settled.axes.y).toMatchObject({ grid: true, min: 'auto', max: 'auto' })
   })
 
   it('accepts its own result, and gives new objects', () => {
-    const settled = settleOptions(undefined)
-    expect(settleOptions(freeze(structuredClone(settled)))).toEqual(settled)
-    settled.pie.content.push('value')
-    expect(settleOptions(undefined).pie.content).toEqual(['name', 'share'])
+    const settled = completeOptions(undefined)
+    expect(completeOptions(freeze(structuredClone(settled)))).toEqual(settled)
+    settled.pie.labelContent.push('value')
+    expect(completeOptions(undefined).pie.labelContent).toEqual(['name', 'share'])
   })
 
   it.each<[unknown, string]>([
@@ -39,7 +45,7 @@ describe('options', () => {
     [{ colors: ['url(//evil)'] }, 'options.colors[0] is "url(//evil)": give a color'],
     [{ references: [{ axis: 'y' }] }, 'options.references[0].at is undefined'],
   ])('names the faulty setting: %j', (options, message) => {
-    expect(() => settleOptions(options as ChartOptions)).toThrow(message)
+    expect(() => completeOptions(options as ChartOptions)).toThrow(message)
   })
 
   it('puts the settings of a chart over those of the application', () => {
@@ -58,44 +64,47 @@ describe('options', () => {
   })
 })
 
-const SPEC: ChartSpec = { kind: 'lines', x: { field: 'month' }, y: [{ field: 'amount' }] }
+const SPEC: ChartSpec = { kind: 'line', x: { field: 'month' }, y: [{ field: 'amount' }] }
 
 describe('spec', () => {
   it('copies what is right', () => {
     const spec = freeze<ChartSpec>({
       ...SPEC,
-      x: { field: 'at', step: { every: 10, unit: 'minute', origin: '2026-01-01' } },
+      x: { field: 'at', period: { every: 10, unit: 'minute', origin: '2026-01-01' } },
       series: { field: 'country', label: 'Country' },
-      order: ['b', 'a'],
-      stack: 'shares',
+      seriesOrder: ['b', 'a'],
+      stack: 'share',
     })
-    expect(settleSpec(spec)).toEqual(spec)
-    expect(settleSpec(spec)).not.toBe(spec)
+    expect(completeSpec(spec)).toEqual(spec)
+    expect(completeSpec(spec)).not.toBe(spec)
   })
 
   it.each<[unknown, string]>([
-    [undefined, 'spec is missing: give { kind: "lines"'],
-    ['{', 'spec is "{": give { kind: "lines"'],
-    [{ ...SPEC, kind: 'line' }, 'spec.kind is "line": give "lines", "bars"'],
+    [undefined, 'spec is missing: give { kind: "line"'],
+    ['{', 'spec is "{": give { kind: "line"'],
+    [{ ...SPEC, kind: 'lines' }, 'spec.kind is "lines": give "line", "bar"'],
     [{ ...SPEC, x: undefined }, 'spec.x is missing'],
     [{ ...SPEC, y: [] }, 'spec.y is a list: give one measure at least'],
     [{ ...SPEC, y: [{}] }, 'spec.y[0].field is missing: give the name of a column'],
     [{ ...SPEC, serie: 'x' }, 'spec.serie is unknown: use kind, x, y, series'],
-    [{ ...SPEC, x: { field: 'at', step: 'months' } }, 'spec.x.step is "months": give "century"'],
     [
-      { ...SPEC, x: { field: 'at', step: { every: 0, unit: 'day' } } },
-      'spec.x.step.every is 0: give a whole number of 1 or more',
+      { ...SPEC, x: { field: 'at', period: 'months' } },
+      'spec.x.period is "months": give "century"',
     ],
-    [{ ...SPEC, x: { field: 'at', step: 'day', part: 'month' } }, 'has both "step" and "part"'],
+    [
+      { ...SPEC, x: { field: 'at', period: { every: 0, unit: 'day' } } },
+      'spec.x.period.every is 0: give a whole number of 1 or more',
+    ],
+    [{ ...SPEC, x: { field: 'at', period: 'day', part: 'month' } }, 'has both "period" and "part"'],
     [{ ...SPEC, x: { field: 'at', extent: { from: 'soon' } } }, 'spec.x.extent.from is "soon"'],
-    [{ ...SPEC, kind: 'flows' }, 'spec.series is missing'],
+    [{ ...SPEC, kind: 'sankey' }, 'spec.series is missing'],
   ])('names what is wrong: %j', (spec, message) => {
-    expect(() => settleSpec(spec)).toThrow(message)
+    expect(() => completeSpec(spec)).toThrow(message)
   })
 })
 
 describe('question', () => {
-  const { capabilities } = dataProvider([])
+  const { capabilities } = dataSource([])
   const check = (change: Partial<ChartSpec>) =>
     checkQuestion(questionOf({ ...SPEC, ...change }), capabilities)
 
@@ -106,8 +115,8 @@ describe('question', () => {
 
   it.each<[Partial<ChartSpec>, string]>([
     [
-      { x: { field: 'at', step: 'month' } },
-      'step "month" given without a computation: say what to compute, with compute: "sum" for example',
+      { x: { field: 'at', period: 'month' } },
+      'period "month" given without a computation: say what to compute, with compute: "sum" for example',
     ],
     [
       { y: [{ field: 'amount', compute: 'sum' }, { field: 'margin' }] },
@@ -115,15 +124,15 @@ describe('question', () => {
     ],
     [
       { y: [{ field: 'amount', compute: 'median' }] },
-      '"median" is unknown: this provider computes sum, avg, count, min, max',
+      '"median" is unknown: this source computes sum, avg, count, min, max',
     ],
   ])('refuses %j', (change, message) => expect(() => check(change)).toThrow(message))
 
-  it('refuses the classes that a provider does not make', () => {
+  it('refuses the bins that a source does not make', () => {
     const x = { field: 'size', bins: { count: 20 } }
     const query = questionOf({ ...SPEC, x, y: [{ field: 'size', compute: 'count' }] })
     expect(() => checkQuestion(query, { ...capabilities, bins: false })).toThrow(
-      'this provider cannot group by bins',
+      'this source cannot group by bins',
     )
   })
 })

@@ -100,14 +100,14 @@ export interface Seats {
   hole: number
 
   /**
-   * Number of rows, which wins over the hole; 0, as many as needed.
+   * Number of rows, which wins over the hole; `null`, as many as needed.
    */
-  rows: number
+  rows: number | null
 
   /**
    * Turn, clockwise, in degrees.
    */
-  turn: number
+  rotation: number
   fill: Fill
 }
 
@@ -142,14 +142,14 @@ const CIRCLE: Box = { left: -1, right: 1, top: -1, bottom: 1 }
 export function inSeats(
   count: number,
   room: Box,
-  { sweep, hole, rows: asked, turn, fill }: Seats,
+  { sweep, hole, rows: asked, rotation, fill }: Seats,
 ): Places {
   const closed = sweep >= 360
   const rowsAt = (pitch: number) => {
     const rows: { radius: number; seats: number }[] = []
-    const inside = asked > 0 ? 0 : hole
+    const inside = asked === null ? hole : 0
     for (let radius = 1 - pitch / 2; radius >= inside || rows.length === 0; radius -= pitch) {
-      if (radius <= 0 || (asked > 0 && rows.length === asked)) break
+      if (radius <= 0 || rows.length === asked) break
       rows.push({ radius, seats: seatsOf(radius, pitch, Math.min(sweep, 360)) })
     }
     return rows
@@ -165,7 +165,7 @@ export function inSeats(
       .reduce((a, b) => (tight(b) > tight(a) ? b : a))
     row.seats -= 1
   }
-  const from = closed ? turn : turn - sweep / 2
+  const from = closed ? rotation : rotation - sweep / 2
   const seats = rows.flatMap(({ radius, seats: own }) =>
     Array.from({ length: own }, (_, seat) => {
       const share = closed ? (seat + 0.5) / own : own === 1 ? 0.5 : seat / (own - 1)

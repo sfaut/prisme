@@ -56,8 +56,8 @@ export function gaugeSurface(dial: Dial, setting: Setting): NonNullable<Scene['o
         if (ring === undefined) return { title: '', rows: [], total: null, more: 0 }
         const { name, value, field, color } = ring
         const text = value === null ? '–' : format(value, field, 'tooltip')
-        const { bands, targets } = options.gauge
-        const zone = bands.findLast(
+        const { zones, targets } = options.gauge
+        const zone = zones.findLast(
           ({ from: low, to, label }) =>
             label !== '' && value !== null && value >= low && value <= to,
         )
@@ -67,9 +67,9 @@ export function gaugeSurface(dial: Dial, setting: Setting): NonNullable<Scene['o
             row(zone?.label || (spec.x === undefined ? name : measure), text, color),
             ...targets.map(({ at, label, color: own }) =>
               row(
-                label || describe({ code: 'target', values: {} }),
+                label || describe({ code: 'gauge-target', values: {} }),
                 format(at, field, 'tooltip'),
-                own,
+                own === 'auto' ? undefined : own,
               ),
             ),
           ],

@@ -36,14 +36,14 @@ const BY_AMOUNT: ChartSpec = { kind: 'histogram', x: { field: 'amount' }, y: COU
  */
 export const HISTOGRAM: Example[] = [
   {
-    title: 'Twenty classes at most, without a setting',
-    text: 'The width of the classes is round, 1, 2 or 5 followed by zeros. The rows without a number are counted under the chart.',
+    title: 'Twenty bins at most, without a setting',
+    text: 'The width of the bins is round, 1, 2 or 5 followed by zeros. The rows without a number are counted under the chart.',
     data: BASKETS,
     spec: BY_AMOUNT,
   },
   {
     title: 'Between two bounds',
-    text: 'The largest baskets hid the others: the classes stop at 150, and the rows beyond are counted.',
+    text: 'The largest baskets hid the others: the bins stop at 150, and the rows beyond are counted.',
     data: BASKETS,
     spec: { ...BY_AMOUNT, x: { field: 'amount', bins: { width: 5, min: 0, max: 150 } } },
     options: { axes: { x: { title: 'Amount of the basket, in euros' } } },
@@ -60,8 +60,8 @@ export const HISTOGRAM: Example[] = [
     options: { references: [{ axis: 'x', at: 60, label: 'Free delivery' }] },
   },
   {
-    title: 'Without the empty classes',
-    text: 'The classes stand side by side, each one with its bounds: nothing shows that some are missing.',
+    title: 'Without the empty bins',
+    text: 'The bins stand side by side, each one with its bounds: nothing shows that some are missing.',
     data: BASKETS,
     spec: { ...BY_AMOUNT, x: { field: 'amount', bins: { width: 50, empty: 'omit' } } },
     options: { valueLabels: { show: 'all' } },

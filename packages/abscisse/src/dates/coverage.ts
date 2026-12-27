@@ -3,7 +3,7 @@
  * 12th must not read as a fall.
  */
 
-import type { Period, Slice } from '../contracts/spec'
+import type { Period, Interval } from '../contracts/spec'
 import { DAY, type Instant } from './instant'
 import { readName } from './names'
 import { PERIODS, slicingOf } from './slices'
@@ -41,7 +41,7 @@ export const WHOLE: Ends = { first: 1, last: 1 }
  */
 export function partialEnds(
   names: readonly [string, string],
-  step: Period | Slice,
+  step: Period | Interval,
   extent: { from: string; to: string },
 ): Ends {
   const slicing = slicingOf(step)

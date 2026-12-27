@@ -9,11 +9,11 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { figuresOf } from '../src/scene/figures'
 import { layout } from '../src/scene/layout'
 import { type Surface, surfaceOf } from '../src/scene/surface'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SPEC: ChartSpec = {
   kind: 'radar',
@@ -29,11 +29,11 @@ const rowsOf = (who: string, values: (number | null)[]): Rows =>
  * Prepares and draws a radar, texts at 6 pixels a character.
  */
 async function draw(rows: Rows, options: ChartOptions = {}, given = SPEC) {
-  const spec = settleSpec(given)
-  const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec(given)
+  const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
   const setting = {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size: { width: 600, height: 300 },
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -90,14 +90,14 @@ describe('radar', () => {
     const cut = await draw(rows)
     expect(cut.areas).toHaveLength(0)
     expect(cut.lines.map(({ attributes }) => String(attributes.d).match(/M/g)?.length)).toEqual([3])
-    const joined = await draw(rows, { absent: 'join' })
+    const joined = await draw(rows, { radar: { missing: 'join' } })
     expect(joined.areas).toHaveLength(1)
-    const dashed = await draw(rows, { absent: 'dashed' })
+    const dashed = await draw(rows, { radar: { missing: 'dashed' } })
     expect(dashed.lines.map(({ attributes }) => attributes['stroke-dasharray'])).toEqual([
       undefined,
       '2 6',
     ])
-    expect((await draw(rows, { absent: 'zero' })).scene.spots).toHaveLength(5)
+    expect((await draw(rows, { radar: { missing: 'zero' } })).scene.spots).toHaveLength(5)
   })
 
   it('needs three values of X', async () => {
@@ -111,7 +111,7 @@ describe('radar', () => {
       {},
       {
         kind: 'radar',
-        x: { field: 'day', step: 'month' },
+        x: { field: 'day', period: 'month' },
         y: [{ field: 'n', compute: 'sum' }],
       },
     )

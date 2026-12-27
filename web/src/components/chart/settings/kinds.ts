@@ -37,18 +37,18 @@ export type ChartKind = ChartSpec['kind'] | 'donut' | 'radial' | 'waffle' | 'cal
  * Every kind, in the order of the choice, with its icon and its name.
  */
 export const KINDS: readonly { value: ChartKind; icon: Component; label: () => string }[] = [
-  { value: 'lines', icon: ChartLine, label: () => t('chart.kind.lines') },
-  { value: 'bars', icon: ChartColumn, label: () => t('chart.kind.bars') },
+  { value: 'line', icon: ChartLine, label: () => t('chart.kind.line') },
+  { value: 'bar', icon: ChartColumn, label: () => t('chart.kind.bar') },
   { value: 'pie', icon: ChartPie, label: () => t('chart.kind.pie') },
   { value: 'donut', icon: Donut, label: () => t('chart.kind.donut') },
   { value: 'histogram', icon: ChartColumnBig, label: () => t('chart.kind.histogram') },
-  { value: 'flows', icon: Spline, label: () => t('chart.kind.flows') },
-  { value: 'ranks', icon: Trophy, label: () => t('chart.kind.ranks') },
+  { value: 'sankey', icon: Spline, label: () => t('chart.kind.sankey') },
+  { value: 'ranking', icon: Trophy, label: () => t('chart.kind.ranking') },
   { value: 'radar', icon: Pentagon, label: () => t('chart.kind.radar') },
   { value: 'funnel', icon: ChartBarDecreasing, label: () => t('chart.kind.funnel') },
   { value: 'gauge', icon: Gauge, label: () => t('chart.kind.gauge') },
   { value: 'radial', icon: Rainbow, label: () => t('chart.kind.radial') },
-  { value: 'units', icon: Grip, label: () => t('chart.kind.units') },
+  { value: 'unit', icon: Grip, label: () => t('chart.kind.unit') },
   { value: 'waffle', icon: Grid3x3, label: () => t('chart.kind.waffle') },
   { value: 'heatmap', icon: Flame, label: () => t('chart.kind.heatmap') },
   { value: 'calendar', icon: CalendarDays, label: () => t('chart.kind.calendar') },
@@ -60,7 +60,7 @@ export const KINDS: readonly { value: ChartKind; icon: Component; label: () => s
 const DRAWN_AS: Partial<Record<ChartKind, ChartSpec['kind']>> = {
   donut: 'pie',
   radial: 'gauge',
-  waffle: 'units',
+  waffle: 'unit',
   calendar: 'heatmap',
 }
 

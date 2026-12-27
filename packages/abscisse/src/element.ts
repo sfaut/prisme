@@ -10,9 +10,9 @@
 
 import { createChart } from './chart/createChart'
 import type { Chart, ChartEvents, ChartInput } from './contracts/chart'
-import type { DataProvider } from './contracts/data'
+import type { DataSource } from './contracts/data'
 import type { Size } from './contracts/options'
-import { dataProvider } from './data/provider'
+import { dataSource } from './data/provider'
 
 /**
  * Name of the element.
@@ -48,7 +48,7 @@ function parse(text: string): unknown {
   }
 }
 
-export class AbscisseChart extends Base {
+export class AbscisseChartElement extends Base {
   static readonly observedAttributes = ATTRIBUTES
 
   readonly #input: Partial<ChartInput> = {}
@@ -62,11 +62,11 @@ export class AbscisseChart extends Base {
     this.#change({ spec })
   }
 
-  get provider(): DataProvider | undefined {
+  get provider(): DataSource | undefined {
     return this.#input.provider
   }
 
-  set provider(provider: DataProvider | undefined) {
+  set provider(provider: DataSource | undefined) {
     this.#change({ provider })
   }
 
@@ -110,7 +110,7 @@ export class AbscisseChart extends Base {
   ) {
     const value = text === null ? undefined : parse(text)
     if (name !== 'data') this.#change({ [name]: value })
-    else this.#change({ provider: value === undefined ? undefined : dataProvider(value as never) })
+    else this.#change({ provider: value === undefined ? undefined : dataSource(value as never) })
   }
 
   connectedCallback() {
@@ -156,11 +156,11 @@ export class AbscisseChart extends Base {
 }
 
 if (typeof customElements !== 'undefined' && customElements.get(NAME) === undefined) {
-  customElements.define(NAME, AbscisseChart)
+  customElements.define(NAME, AbscisseChartElement)
 }
 
 declare global {
   interface HTMLElementTagNameMap {
-    [NAME]: AbscisseChart
+    [NAME]: AbscisseChartElement
   }
 }

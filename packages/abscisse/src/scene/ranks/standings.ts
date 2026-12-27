@@ -76,5 +76,5 @@ export function rankingOf(table: ChartTable, spec: ChartSpec): RankModel {
  * @param top Ranks shown, 0 for all.
  */
 export function isShown(rank: number | null | undefined, top: number): rank is number {
-  return rank !== null && rank !== undefined && (top === 0 || rank <= top)
+  return rank !== null && rank !== undefined && rank <= top
 }

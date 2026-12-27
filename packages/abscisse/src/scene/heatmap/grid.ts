@@ -5,7 +5,7 @@
 import { parentOf } from '../../dates/names'
 import { gridOf } from '../grid'
 import { writeX } from '../kinds'
-import type { SettledOptions } from '../../settings/schema'
+import type { CompleteOptions } from '../../settings/schema'
 import type { Model } from '../model'
 import type { Box } from '../room'
 import { GAP, type Setting } from '../setting'
@@ -45,7 +45,7 @@ export interface Placed {
  */
 export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
   const { options, theme, measure, format, spec, pixel } = setting
-  const { gap: asked, shape } = options.heat
+  const { gap: asked, shape } = options.heatmap
   const [columns, rows] = [model.x.length, model.series.length]
   const { field = '' } = spec.x ?? {}
   const names = model.series.map(({ name }) =>
@@ -65,7 +65,7 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
     Math.max(1, room.right - room.left - beside) / (columns + (hexagon && rows > 1 ? 0.5 : 0))
   // A honeycomb goes beyond its first and last rows.
   const roomY = Math.max(1, room.bottom - foot - room.top) / (rows + (hexagon ? 1 / 3 : 0))
-  const [wide, high] = fit(roomX, roomY, options.heat)
+  const [wide, high] = fit(roomX, roomY, options.heatmap)
   const [stepX, stepY] = [wide, high].map((size) => (size >= 3 ? grid.down(size) : size)) as [
     number,
     number,
@@ -140,9 +140,9 @@ export function placeGrid(model: Model, room: Box, setting: Setting): Placed {
 function fit(
   wide: number,
   high: number,
-  { shape, stretch }: SettledOptions['heat'],
+  { shape, stretched }: CompleteOptions['heatmap'],
 ): [number, number] {
-  if (stretch) return [wide, high]
+  if (stretched) return [wide, high]
   const ratio = shape === 'hexagon' ? REGULAR : 1
   const side = Math.min(wide, high / ratio)
   return [side, side * ratio]

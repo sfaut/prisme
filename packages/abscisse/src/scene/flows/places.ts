@@ -5,7 +5,7 @@
 
 import { sankey, sankeyJustify, type SankeyLink, type SankeyNode } from 'd3-sankey'
 
-import type { SettledOptions } from '../../settings/schema'
+import type { CompleteOptions } from '../../settings/schema'
 import type { Box } from '../room'
 import { type Elbow, traceElbow } from './elbow'
 import type { FlowModel } from './graph'
@@ -57,7 +57,7 @@ type Link = SankeyLink<{ place: number }, { place: number }>
 export function placeFlows(
   { nodes, flows }: FlowModel,
   { left, right, top, bottom }: Box,
-  { flows: settings }: SettledOptions,
+  { sankey: settings }: CompleteOptions,
 ): { nodes: PlacedNode[]; flows: PlacedFlow[]; columns: number } {
   const height = bottom - top
   const nodeWidth = Math.min(settings.nodeWidth, (right - left) / 4)

@@ -4,9 +4,9 @@
  * another.
  */
 
-import type { ChartOptions } from '../contracts/options'
+import type { Missing } from './stack'
 import type { Ends } from '../dates/coverage'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import type { Frame, NumberScale } from './axes'
 import type { Model } from './model'
 import { isDense, reduce } from './reduce'
@@ -56,7 +56,7 @@ export interface LinesInput {
    */
   ends: Ends
   stacked: boolean
-  options: SettledOptions
+  options: CompleteOptions
   theme: Theme
 }
 
@@ -82,16 +82,16 @@ export function drawLines(input: LinesInput): {
   const lines: Shape[] = []
   const points: Shape[] = []
   const spots: Spot[] = []
-  const filled = hasArea(options.area, stacked)
+  const filled = hasArea(options.line.area, stacked)
   const dense = isDense(input.positions.length, input.frame.right - input.frame.left)
   layers.forEach((layer, index) => {
     const series = model.series[index] as Model['series'][number]
     const color = paint(options, series.color, series.name)
     const marks = marksOf(layer, input, dense)
-    const runs = runsOf(marks, options.absent)
+    const runs = runsOf(marks, options.line.missing)
     const curve = dense ? 'straight' : options.line.curve
     if (filled) {
-      const fill = { fill: color, 'fill-opacity': options.areaOpacity }
+      const fill = { fill: color, 'fill-opacity': options.line.areaOpacity }
       const traces = runs.filter((run) => run.length > 1).map((run) => traceFill(run, curve, input))
       const d = traces.join('')
       if (d !== '') areas.push({ name: 'path', attributes: { d, ...fill } })
@@ -119,7 +119,7 @@ export function drawLines(input: LinesInput): {
  * @param area Setting of the areas.
  * @param stacked Whether the series are added up.
  */
-export function hasArea(area: NonNullable<ChartOptions['area']>, stacked: boolean): boolean {
+export function hasArea(area: CompleteOptions['line']['area'], stacked: boolean): boolean {
   return area === 'auto' ? stacked : area
 }
 
@@ -161,13 +161,13 @@ function marksOf(layer: Layer, input: LinesInput, dense: boolean): (Point | null
  * Points joined to one another, run by run: a missing one parts two runs, unless they are joined.
  *
  * @param marks Points of a series.
- * @param absent What the settings do of a missing figure.
+ * @param missing What the settings do of a missing figure.
  */
-function runsOf(marks: readonly (Point | null)[], absent: SettledOptions['absent']): Point[][] {
+function runsOf(marks: readonly (Point | null)[], missing: Missing): Point[][] {
   const runs: Point[][] = [[]]
   for (const mark of marks) {
     if (mark !== null) runs.at(-1)?.push(mark)
-    else if (absent !== 'join' && runs.at(-1)?.length !== 0) runs.push([])
+    else if (missing !== 'join' && runs.at(-1)?.length !== 0) runs.push([])
   }
   return runs.filter((run) => run.length > 0)
 }
@@ -181,7 +181,7 @@ function runsOf(marks: readonly (Point | null)[], absent: SettledOptions['absent
  */
 function traceFill(
   run: readonly Point[],
-  curve: SettledOptions['line']['curve'],
+  curve: CompleteOptions['line']['curve'],
   { frame }: LinesInput,
 ): string {
   const inside = run.every(
@@ -202,13 +202,13 @@ function traceFill(
 function strokesOf(
   marks: readonly (Point | null)[],
   runs: readonly (readonly Point[])[],
-  curve: SettledOptions['line']['curve'],
+  curve: CompleteOptions['line']['curve'],
   input: LinesInput,
 ): { d: string; dash: string }[] {
   const { frame, ends, positions, options } = input
   const lines = runs.filter((run) => run.length > 1)
   const known = marks.filter((mark) => mark !== null)
-  const bridged = options.absent === 'dashed' && runs.length > 1
+  const bridged = options.line.missing === 'dashed' && runs.length > 1
   const partial = ends.first < 1 || ends.last < 1
   if (!partial && !bridged && known.every((mark) => isWithin(mark, frame))) {
     const d = lines.map((run) => traceLine(run, curve)).join('')

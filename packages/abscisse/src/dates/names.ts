@@ -90,7 +90,7 @@ function readPart(year: number, letter: string, number: number): Named | null {
     const day = fourth - weekdayOf(fourth) + 1 + (number - 1) * 7
     return { start: { day, micros: 0 }, unit: 'week' }
   }
-  const [count, unit] = letter === 'H' ? ([2, 'half'] as const) : ([4, 'quarter'] as const)
+  const [count, unit] = letter === 'H' ? ([2, 'half-year'] as const) : ([4, 'quarter'] as const)
   if (number < 1 || number > count) return null
   return { start: { day: dayOf(year, ((number - 1) * 12) / count + 1, 1), micros: 0 }, unit }
 }

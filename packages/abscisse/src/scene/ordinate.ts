@@ -2,6 +2,7 @@
  * Axis of the figures: its scale, and its values and lines when it stands on the left.
  */
 
+import { given } from '../settings/words'
 import { boundsOf, type Frame, type NumberScale, scaleNumbers } from './axes'
 import { hasArea } from './lines'
 import { valuesOf } from './references'
@@ -38,13 +39,14 @@ export function scaleOrdinate(
 ): NumberScale {
   const settings = options.axes.y
   const path = 'options.axes.y'
-  if (spec.stack === 'shares') return shares(scaleNumbers([0, 100], settings, positions, 0, path))
+  if (spec.stack === 'share') return shares(scaleNumbers([0, 100], settings, positions, 0, path))
   const log = settings.scale === 'log'
   const drawn = layers.flatMap(({ top }) => boundsOf(log ? positive(top) : top) ?? [])
-  const filled = startsAtZero(spec) || hasArea(options.area, spec.stack !== undefined)
-  const zero = settings.zero || filled
+  const filled = startsAtZero(spec) || hasArea(options.line.area, spec.stack !== undefined)
+  const zero = settings.fromZero || filled
+  const [low, high] = [given(settings.min) ?? -Infinity, given(settings.max) ?? Infinity]
   const fixed = valuesOf({ options })
-    .filter((value) => value >= (settings.min ?? -Infinity) && value <= (settings.max ?? Infinity))
+    .filter((value) => value >= low && value <= high)
     .filter((value) => !log || value > 0)
   const reached = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
   const under = log && startsAtZero(spec) && reached !== null
@@ -108,7 +110,7 @@ export function drawOrdinate(
     const y = scale.at(value)
     const line: Shape = {
       name: 'line',
-      attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.line },
+      attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.axis },
     }
     const label = textAt(frame.left - GAP, y + FONT_SIZE / 3, write(value), theme.muted, 'end')
     return [...(options.axes.y.grid || (hasBars(spec) && value === start) ? [line] : []), label]

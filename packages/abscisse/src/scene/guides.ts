@@ -57,7 +57,7 @@ export function drawGuides(
     )
   }
   if (guideY.label) {
-    const place = spec.stack === 'shares' ? 'share' : 'axis'
+    const place = spec.stack === 'share' ? 'share' : 'axis'
     const text = format(rounded(plot, height), spec.y[0]?.field ?? '', place)
     const draw = lying ? bottomBadge : leftBadge
     over.push(...draw(text, height, plot, setting))
@@ -188,7 +188,7 @@ function leftBadge(text: string, at: number, { frame }: Plot, setting: Setting):
  */
 function badge(text: string, x: number, y: number, width: number, { theme }: Setting): Shape[] {
   return [
-    { name: 'rect', attributes: { x, y, width, height: BADGE, rx: 3, fill: theme.tooltip } },
+    { name: 'rect', attributes: { x, y, width, height: BADGE, rx: 3, fill: theme.tooltipSurface } },
     textAt(x + SIDE, y + BADGE / 2 + FONT_SIZE / 3, text, theme.tooltipText),
   ]
 }

@@ -101,7 +101,7 @@ import { Abscisse } from 'abscisse/vue'
 ## Colors, languages
 
 - The colors of the series are `options.colors`. `abscisse/palette` holds palettes, a generator of random ones, and the measures of their contrast and of their distance for a color-blind reader.
-- The colors of the frame are CSS variables, set on the container or above it: `--abscisse-text`, `--abscisse-muted`, `--abscisse-line`, `--abscisse-surface`, `--abscisse-warning`, `--abscisse-error`, `--abscisse-tooltip`, `--abscisse-tooltip-text`.
+- The colors of the frame are CSS variables, set on the container or above it: `--abscisse-text`, `--abscisse-muted`, `--abscisse-axis`, `--abscisse-surface`, `--abscisse-warning`, `--abscisse-error`, `--abscisse-tooltip-surface`, `--abscisse-tooltip-text`.
 - `format` writes the values and `describe` the messages, in the language of the reader. Without them, values are written as they are, and messages are in English.
 
 ## Development

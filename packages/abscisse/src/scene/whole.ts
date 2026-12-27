@@ -20,7 +20,7 @@ export function tellDates(
   extent: ChartTable['extent'] | null,
   { spec, format, describe }: Setting,
 ): { together: Note[]; partial: Note[] } {
-  const { field = '', step, part } = spec.x ?? {}
+  const { field = '', period, part } = spec.x ?? {}
   const label = (value: string) => format(value, field, 'label')
   const none = { together: [], partial: [] }
   if (!extent) return none
@@ -29,11 +29,11 @@ export function tellDates(
     const text = describe({ code: 'dates-together', values: { from, to } })
     return { ...none, together: [{ text, warning: false }] }
   }
-  if (step === undefined || typeof first !== 'string' || typeof last !== 'string') return none
-  const partial = partialEnds([first, last], step, extent)
+  if (period === undefined || typeof first !== 'string' || typeof last !== 'string') return none
+  const partial = partialEnds([first, last], period, extent)
   const names = [partial.first < 1 ? first : '', partial.last < 1 && last !== first ? last : '']
   const shown = names.filter((name) => name !== '').map(label)
   if (shown.length === 0) return none
-  const text = describe({ code: 'slices-partial', values: { names: shown.join(', ') } })
+  const text = describe({ code: 'periods-partial', values: { names: shown.join(', ') } })
   return { ...none, partial: [{ text, warning: true }] }
 }

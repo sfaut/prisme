@@ -10,14 +10,14 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { figuresOf, isEmpty } from '../src/scene/figures'
 import { layout } from '../src/scene/layout'
 import type { RankModel } from '../src/scene/ranks/standings'
 import { type Surface, surfaceOf } from '../src/scene/surface'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
-const PODIUM: ChartSpec = { kind: 'ranks', y: [{ field: 'n' }], series: { field: 'who' } }
+const PODIUM: ChartSpec = { kind: 'ranking', y: [{ field: 'n' }], series: { field: 'who' } }
 const BUMP: ChartSpec = { ...PODIUM, x: { field: 'year' } }
 
 const rowsOf = (values: Record<string, number | null>, year = ''): Rows =>
@@ -38,12 +38,12 @@ async function draw(
   options: ChartOptions = {},
   size = { width: 600, height: 300 },
 ) {
-  const spec = settleSpec(given)
-  const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec(given)
+  const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
   const model = figuresOf(table, spec) as RankModel
   const setting = {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -87,7 +87,7 @@ describe('ranks', () => {
 
   it('refuse two figures', () => {
     const y = [{ field: 'n' }, { field: 'm' }]
-    expect(() => settleSpec({ ...PODIUM, y })).toThrow('a ranking follows one figure, 2 given')
+    expect(() => completeSpec({ ...PODIUM, y })).toThrow('a ranking follows one figure, 2 given')
   })
 })
 
@@ -119,10 +119,10 @@ describe('podium', () => {
   it('writes the gap with the first when it is asked', async () => {
     const rows = rowsOf({ a: 0.3, b: 0.1 })
     expect((await draw(PODIUM, rows)).texts).toContain('0.1')
-    const { texts, surface } = await draw(PODIUM, rows, { ranks: { gap: true } })
+    const { texts, surface } = await draw(PODIUM, rows, { ranking: { difference: true } })
     expect(texts).toContain('0.1 (−0.2)')
     expect(surface.tell({ place: 0, series: -1 }).rows.at(-1)).toMatchObject({
-      name: 'Gap with the first',
+      name: 'Difference with the first',
       value: '−0.2',
     })
   })
@@ -166,12 +166,12 @@ describe('ranks along the periods', () => {
     for (const name of ['a', 'b', 'c', 'd']) {
       expect(texts.filter((text) => text === name)).toHaveLength(2)
     }
-    const end = await draw(BUMP, YEARS, { ranks: { names: 'end' } })
+    const end = await draw(BUMP, YEARS, { ranking: { names: 'end' } })
     expect(end.texts.filter((text) => text === 'a')).toHaveLength(1)
   })
 
   it('leave out the others, and join by a dotted line one that comes back', async () => {
-    const { scene } = await draw(BUMP, YEARS, { ranks: { top: 3 } })
+    const { scene } = await draw(BUMP, YEARS, { ranking: { maxRanks: 3 } })
     const { plot } = scene
     expect(plot?.heightOf(0, 1)).toBeNull()
     expect(plot?.rankOf?.(0, 1)).toBe(4)
@@ -211,7 +211,7 @@ describe('ranks along the periods', () => {
 
 describe('lines of the ranks', () => {
   it('are as thick as asked', async () => {
-    const { scene } = await draw(BUMP, YEARS, { ranks: { width: 6 } })
+    const { scene } = await draw(BUMP, YEARS, { ranking: { width: 6 } })
     const widths = scene.shapes
       .filter(({ name }) => name === 'path')
       .map(({ attributes }) => attributes['stroke-width'])
@@ -219,8 +219,8 @@ describe('lines of the ranks', () => {
   })
 
   it('make the others lighter while one is read, unless refused', async () => {
-    const veiled = async (fade: boolean, series: number) => {
-      const { surface } = await draw(BUMP, YEARS, { ranks: { fade } })
+    const veiled = async (faded: boolean, series: number) => {
+      const { surface } = await draw(BUMP, YEARS, { ranking: { faded } })
       return surface.guides({ place: 0, series }, 0, 0).over.some(({ name }) => name === 'rect')
     }
     expect(await veiled(true, 1)).toBe(true)

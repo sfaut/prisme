@@ -3,10 +3,10 @@
  * the provider can do. A computation it does not announce is an error, never another figure.
  */
 
-import type { DataProvider, DataQuery } from '../contracts/data'
+import type { DataSource, DataQuery } from '../contracts/data'
 import type { ChartSpec, Dimension } from '../contracts/spec'
 import { ChartError } from '../messages'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 
 /**
  * The question of a chart: the groups, X then the levels then the series, and the measures.
@@ -30,13 +30,13 @@ export function questionOf(spec: ChartSpec): DataQuery {
  */
 export function withClasses(
   spec: ChartSpec,
-  { histogram }: Pick<SettledOptions, 'histogram'>,
+  { histogram }: Pick<CompleteOptions, 'histogram'>,
 ): ChartSpec {
   const { kind, x, y } = spec
   const made = y.every(({ compute }) => compute === undefined)
   if (kind !== 'histogram' || made || x === undefined) return spec
-  if (x.step !== undefined || x.part !== undefined) return spec
-  const { classes: count, empty } = histogram
+  if (x.period !== undefined || x.part !== undefined) return spec
+  const { count: count, empty } = histogram
   const size = x.bins?.width === undefined ? { count } : {}
   return { ...spec, x: { ...x, bins: { ...size, empty, ...x.bins } } }
 }
@@ -48,7 +48,7 @@ export function withClasses(
  * @param capabilities What the provider announces.
  * @throws ChartError On what the provider cannot do, or a computation left out.
  */
-export function checkQuestion(query: DataQuery, capabilities: DataProvider['capabilities']): void {
+export function checkQuestion(query: DataQuery, capabilities: DataSource['capabilities']): void {
   const without = query.measures.find(({ compute }) => compute === undefined)
   const { computes } = capabilities
   for (const { compute } of query.measures) {
@@ -71,9 +71,9 @@ export function checkQuestion(query: DataQuery, capabilities: DataProvider['capa
  *
  * @param group Group.
  */
-function groupingOf({ step, part, bins }: Dimension): string | null {
-  if (typeof step === 'string') return `step "${step}"`
-  if (step !== undefined) return `step of ${step.every} ${step.unit}`
+function groupingOf({ period, part, bins }: Dimension): string | null {
+  if (typeof period === 'string') return `period "${period}"`
+  if (period !== undefined) return `period of ${period.every} ${period.unit}`
   if (part !== undefined) return `part "${part}"`
   return bins === undefined ? null : 'bins'
 }
@@ -84,9 +84,9 @@ function groupingOf({ step, part, bins }: Dimension): string | null {
  * @param group Group.
  * @param capabilities What the provider announces.
  */
-function canGroup({ step, part }: Dimension, capabilities: DataProvider['capabilities']): boolean {
-  if (typeof step === 'string') return capabilities.steps.includes(step)
-  if (step !== undefined) return capabilities.slices === true
+function canGroup({ period, part }: Dimension, capabilities: DataSource['capabilities']): boolean {
+  if (typeof period === 'string') return capabilities.periods.includes(period)
+  if (period !== undefined) return capabilities.intervals === true
   if (part !== undefined) return capabilities.parts?.includes(part) === true
   return capabilities.bins === true
 }

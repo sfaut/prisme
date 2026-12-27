@@ -3,7 +3,8 @@
  * is needed: the widths of the texts are given.
  */
 
-import type { NumberClass } from '../contracts/data'
+import { given } from '../settings/words'
+import type { Bin } from '../contracts/data'
 import type { Size } from '../contracts/options'
 import { ChartError } from '../messages'
 import { LINE, prepareAbscissa } from './abscissa'
@@ -35,10 +36,12 @@ import { drawReferences, placeReferences } from './references'
 import { createRoom } from './room'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Scene, textAt } from './shapes'
-import { layersOf } from './stack'
+import { layersOf, missingIn } from './stack'
 import { cut } from './texts'
 
 export type { Setting } from './setting'
+
+type Kind = Setting['spec']['kind']
 
 /**
  * Places everything a chart draws.
@@ -53,9 +56,9 @@ export function layout(model: Figures, setting: Setting): Scene {
   if ('flows' in model) return layoutFlows(model, setting)
   if ('ranks' in model) return layoutRanks(model, setting)
   const headings = prepareHeadings(setting)
-  const entriesOfKind: Record<string, typeof entriesOf> = {
+  const entriesOfKind: Partial<Record<Kind, typeof entriesOf>> = {
     gauge: entriesOfGauge,
-    units: entriesOfUnits,
+    unit: entriesOfUnits,
     heatmap: () => [],
   }
   const series = (entriesOfKind[spec.kind] ?? entriesOf)(model, setting)
@@ -67,13 +70,14 @@ export function layout(model: Figures, setting: Setting): Scene {
     size: { width: size.width - right, height: size.height - bottom },
     above: headings.height + top,
   }
-  const own = {
+  const layouts: Partial<Record<Kind, typeof layoutUpright>> = {
     radar: layoutRadar,
     funnel: layoutFunnel,
     gauge: layoutGauge,
-    units: layoutUnits,
+    unit: layoutUnits,
     heatmap: layoutHeatmap,
-  }[spec.kind as string]
+  }
+  const own = layouts[spec.kind]
   const settled = own === undefined ? settleKind(model, inner) : { model, setting: inner }
   const scene = (own ?? layoutUpright)(settled.model, settled.setting)
   const label = summaryOf(settled.model, setting)
@@ -100,7 +104,7 @@ function summaryOf(model: Model, setting: Setting): string {
   const names = series.map(({ name }) => name).join(', ')
   const values = { names, first: write(0), last: write(x.length - 1) }
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
-  return [...headings, describe({ code: `summary-${spec.kind}`, values })].join('. ')
+  return [...headings, describe({ code: `${spec.kind}-summary`, values })].join('. ')
 }
 
 /**
@@ -112,7 +116,7 @@ function summaryOf(model: Model, setting: Setting): string {
  */
 function settleKind(model: Model, setting: Setting): { model: Model; setting: Setting } {
   const { spec } = setting
-  if (spec.kind === 'lines') return { model, setting }
+  if (spec.kind === 'line') return { model, setting }
   const classes = spec.kind === 'histogram' && spec.x?.part === undefined ? classesOf(model) : null
   if (classes === null || spec.x?.bins?.empty === 'omit') return settleBars(model, setting)
   return { model: { ...model, classes, placing: { kind: 'classes', classes } }, setting }
@@ -124,7 +128,7 @@ function settleKind(model: Model, setting: Setting): { model: Model; setting: Se
  *
  * @param model Figures.
  */
-function classesOf({ classes, placing }: Model): NumberClass[] | null {
+function classesOf({ classes, placing }: Model): Bin[] | null {
   if (placing.kind !== 'numbers') return null
   if (classes !== undefined) return classes
   const { at } = placing
@@ -144,11 +148,15 @@ function settleBars(model: Model, setting: Setting): { model: Model; setting: Se
   if (model.placing.kind !== 'numbers') return { model, setting }
   const { x, y } = setting.options.axes
   const { at } = model.placing
-  const inside = (value: number) => value >= (x.min ?? -Infinity) && value <= (x.max ?? Infinity)
+  const [low, high] = [given(x.min) ?? -Infinity, given(x.max) ?? Infinity]
+  const inside = (value: number) => value >= low && value <= high
   const places = [...at.keys()].filter((place) => inside(at[place] as number))
   const count = at.length - places.length
-  const notes = count === 0 ? model.notes : [...model.notes, { code: 'out-of-bounds', count }]
-  const axes = { x: { ...x, min: null, max: null, scale: 'linear' as const }, y }
+  const notes = count === 0 ? model.notes : [...model.notes, { code: 'axes-beyond-bounds', count }]
+  const axes = {
+    x: { ...x, min: 'auto' as const, max: 'auto' as const, scale: 'linear' as const },
+    y,
+  }
   return {
     model: { ...move(model, places), notes },
     setting: { ...setting, options: { ...setting.options, axes } },
@@ -169,9 +177,9 @@ function layoutUpright(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const stacked = spec.stack !== undefined
   if (stacked && axisY.scale === 'log') throw new ChartError('log-and-stack')
 
-  const layers = layersOf(model, spec.stack, options.absent)
+  const layers = layersOf(model, spec.stack, missingIn(setting))
   const bars = hasBars(spec)
-  if (spec.kind === 'bars' && spec.direction === 'horizontal')
+  if (spec.kind === 'bar' && spec.direction === 'horizontal')
     return layoutLying(model, layers, setting)
   const top = above + (axisY.title === '' ? FONT_SIZE / 2 + 2 : LINE + FONT_SIZE / 2 + 4)
   const labels = roomForLabels(model, setting, false)
@@ -182,7 +190,7 @@ function layoutUpright(model: Model, setting: Setting): Omit<Scene, 'series'> {
     ] as const
     return scaleOrdinate(layers, setting, sides, ticksIn(height - above, false))
   }
-  const share = spec.stack === 'shares'
+  const share = spec.stack === 'share'
   const { field = '' } = spec.y[0] ?? {}
   const write = (value: number) => format(value, field, share ? 'share' : 'axis')
 

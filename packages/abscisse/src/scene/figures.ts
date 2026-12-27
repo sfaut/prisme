@@ -24,8 +24,8 @@ export type Figures = Model | PieModel | FlowModel | RankModel
  */
 export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
   if (spec.kind === 'pie') return treeOf(table, spec)
-  if (spec.kind === 'flows') return graphOf(table, spec)
-  return spec.kind === 'ranks' ? rankingOf(table, spec) : modelOfOne(table, spec)
+  if (spec.kind === 'sankey') return graphOf(table, spec)
+  return spec.kind === 'ranking' ? rankingOf(table, spec) : modelOfOne(table, spec)
 }
 
 /**

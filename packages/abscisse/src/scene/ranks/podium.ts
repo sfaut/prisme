@@ -4,7 +4,8 @@
  * narrow frame, the steps become three lines put forward.
  */
 
-import { inkOn } from '../ink'
+import { limitOf } from '../../settings/words'
+import { textColorOn } from '../ink'
 import { colorOf } from '../legend'
 import type { Box } from '../room'
 import type { Setting } from '../setting'
@@ -121,9 +122,9 @@ export function drawPodium(
  */
 function standingsOf({ figures, ranks, rows }: RankModel, setting: Setting): Standing[] {
   const { options, format } = setting
-  const { top, gap: asked } = options.ranks
+  const { maxRanks, difference: asked } = options.ranking
   const order = [...figures.series.keys()]
-    .filter((index) => isShown(ranks[index]?.[0], top))
+    .filter((index) => isShown(ranks[index]?.[0], limitOf(maxRanks)))
     .toSorted((a, b) => (rows[a]?.[0] ?? 0) - (rows[b]?.[0] ?? 0))
   const best = figures.series[order[0] ?? 0]?.values[0] ?? 0
   return order.map((series) => {
@@ -173,7 +174,7 @@ function drawSteps(
     if (one === undefined) {
       const y = floor - highest * (STEPS[place] ?? 0)
       const d = `M${left},${floor}V${y}h${wide}V${floor}`
-      const line = { fill: 'none', stroke: theme.line, 'stroke-dasharray': '4 4' }
+      const line = { fill: 'none', stroke: theme.axis, 'stroke-dasharray': '4 4' }
       return [{ name: 'path', attributes: { d, ...line } }]
     }
     const height = highest * (STEPS[Math.min(3, one.rank) - 1] ?? 0)
@@ -197,7 +198,7 @@ function drawSteps(
       textAt(middle, y - 6, fitting(one, slot - 4, setting), theme.muted, 'middle'),
     ]
   })
-  const line = { x1: start - 10, x2: start + span + 10, y1: floor, y2: floor, stroke: theme.line }
+  const line = { x1: start - 10, x2: start + span + 10, y1: floor, y2: floor, stroke: theme.axis }
   return [...shapes, { name: 'line', attributes: line }]
 }
 
@@ -273,7 +274,7 @@ function drawRest(
     const value = fitting(one, width * 0.6, setting)
     const start = left + numbers + 12
     const name = cut(one.name, right - start - 12 - measure(value), measure)
-    const parting = { x1: left, x2: right, y1: top, y2: top, stroke: theme.line }
+    const parting = { x1: left, x2: right, y1: top, y2: top, stroke: theme.axis }
     return [
       ...(line === 0 ? [] : [{ name: 'line' as const, attributes: parting }]),
       textAt(left + numbers, y, String(one.rank), theme.muted, 'end'),
@@ -283,7 +284,7 @@ function drawRest(
   })
   const left = rest.length - kept.length
   if (left === 0) return shapes
-  const text = describe({ code: 'ranks-more', values: { count: left } })
+  const text = describe({ code: 'ranking-more', values: { count: left } })
   const y = Math.min(room.bottom - 6, room.top + lines * LINE + 16)
   return [...shapes, textAt((room.left + room.right) / 2, y, text, theme.muted, 'middle')]
 }
@@ -316,5 +317,5 @@ function bold(shape: Shape): Shape {
  * @param setting Colors.
  */
 function inkFor(color: string, { ink, theme }: Setting): string {
-  return ink?.(color) ?? inkOn(color) ?? theme.surface
+  return ink?.(color) ?? textColorOn(color) ?? theme.surface
 }

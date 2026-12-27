@@ -3,6 +3,7 @@
  * nodes and their names.
  */
 
+import { limitOf } from '../../settings/words'
 import { prepareHeadings } from '../headings'
 import { writeNotes } from '../notes'
 import { nameOfValue, paint } from '../paint'
@@ -55,13 +56,13 @@ export function nameOf({ nodes }: FlowModel, place: number, { format }: Setting)
 export function layoutFlows(model: FlowModel, setting: Setting): Scene {
   const { options, size, theme, describe } = setting
   const { width, height } = size
-  const { outline, opacity } = options.flows
+  const { border, opacity } = options.sankey
   const headings = prepareHeadings(setting)
-  const { legible } = options
+  const { crowdedAbove } = options
   const notes = writeNotes(
     [
       ...model.notes.map(({ code, count }) => ({ code, values: { count } })),
-      ...(legible > 0 && model.nodes.length > legible
+      ...(model.nodes.length > limitOf(crowdedAbove)
         ? [{ code: 'crowded', values: { count: model.nodes.length } }]
         : []),
     ].map((message) => ({ text: describe(message), warning: true })),
@@ -94,8 +95,8 @@ export function layoutFlows(model: FlowModel, setting: Setting): Scene {
       ...headings.shapes,
       ...order.flatMap((place): Shape[] => {
         const line = drawFlow(drawing, place, { 'stroke-opacity': opacity })
-        if (outline === 0) return [line]
-        const thickness = (line.attributes['stroke-width'] as number) + 2 * outline
+        if (border === 0) return [line]
+        const thickness = (line.attributes['stroke-width'] as number) + 2 * border
         const edge = { stroke: theme.surface, 'stroke-width': thickness, 'stroke-opacity': 1 }
         return [{ ...line, attributes: { ...line.attributes, ...edge } }, line]
       }),
@@ -213,5 +214,5 @@ function summaryOf(model: FlowModel, setting: Setting): string {
   const more = flows.length > TOLD ? [`+${flows.length - TOLD}`] : []
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   const values = { measure: measure.name, names: [...names, ...more].join(', ') }
-  return [...headings, describe({ code: 'summary-flows', values })].join('. ')
+  return [...headings, describe({ code: 'sankey-summary', values })].join('. ')
 }

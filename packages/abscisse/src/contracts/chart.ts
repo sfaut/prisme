@@ -4,7 +4,7 @@
  */
 
 import type { ChartMessage } from '../messages'
-import type { DataProvider, Value } from './data'
+import type { DataSource, Value } from './data'
 import type { ChartOptions, Size } from './options'
 import type { ChartSpec } from './spec'
 
@@ -20,7 +20,7 @@ export interface ChartInput {
   /**
    * Where the figures come from.
    */
-  provider: DataProvider
+  provider: DataSource
 
   /**
    * How to draw it.
@@ -53,9 +53,9 @@ export type ValueFormat = (value: number | string, field: string, place: TextPla
  * - `share`: a share of the total, from 0 to 100;
  * - `label`: a value whole, beside a mark or in a note;
  * - `tooltip`: a value in the tooltip;
- * - `weekday`: a day of the week, from 1 for Monday to 7, beside a calendar.
+ * - `day-of-week`: a day of the week, from 1 for Monday to 7, beside a calendar.
  */
-export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'weekday'
+export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'day-of-week'
 
 /**
  * A chart in the page.

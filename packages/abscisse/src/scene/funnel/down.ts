@@ -68,7 +68,7 @@ export function drawDown({ steps, room, setting, texts }: FunnelInput): FunnelDr
     const rate = texts[index + 1]?.rate ?? ''
     const base = (mark.top + mark.bottom) / 2 + FONT_SIZE / 3
     const length = mark.right - mark.left
-    const rx = Math.min(options.bar.radius, height / 2, length / 2)
+    const rx = Math.min(options.funnel.cornerRadius, height / 2, length / 2)
     const bar = { x: mark.left, y: mark.top, width: length, height, rx, fill: color }
     return [
       ...(next === undefined || !options.funnel.joined

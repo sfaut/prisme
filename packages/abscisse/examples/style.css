@@ -2,7 +2,7 @@
   color-scheme: light dark;
   --abscisse-text: light-dark(#27272a, #f4f4f5);
   --abscisse-muted: light-dark(#52525b, #a1a1aa);
-  --abscisse-line: light-dark(#e4e4e7, #3f3f46);
+  --abscisse-axis: light-dark(#e4e4e7, #3f3f46);
   --abscisse-warning: light-dark(#a16207, #facc15);
   --abscisse-error: light-dark(#dc2626, #f87171);
   --abscisse-surface: light-dark(#ffffff, #18181b);
@@ -201,7 +201,7 @@ textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 0.75rem;
-  border: 1px solid var(--abscisse-line);
+  border: 1px solid var(--abscisse-axis);
   border-radius: 0.25rem;
   background: var(--code);
   color: inherit;

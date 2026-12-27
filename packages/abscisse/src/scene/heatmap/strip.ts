@@ -3,6 +3,7 @@
  * of the cells, and the color of a cell without data.
  */
 
+import { given } from '../../settings/words'
 import { gridOf } from '../grid'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Shape, textAt } from '../shapes'
@@ -51,12 +52,13 @@ export function drawStrip(tones: Tones, missing: boolean, bottom: number, settin
   const write = (value: number) => format(value, field, 'axis')
   const { low, high } = tones
   const [first, last] = [write(low), write(high)]
-  const count = options.heat.steps === 0 ? PARTS : options.heat.steps * (tones.double ? 2 : 1)
+  const shades = given(options.heatmap.shades)
+  const count = shades === null ? PARTS : shades * (tones.double ? 2 : 1)
   // Parts that end between two pixels would show as stripes.
   const partOf = (long: number) => gridOf(pixel).down(Math.max(long / count, pixel ?? 1))
   const valueAt = (share: number) => low + (high - low) * share
   const upright = place === 'right'
-  const empty = describe({ code: 'without-data', values: {} })
+  const empty = describe({ code: 'heatmap-no-data', values: {} })
   const square = (x: number, y: number): Shape[] => [
     {
       name: 'rect',
@@ -66,7 +68,7 @@ export function drawStrip(tones: Tones, missing: boolean, bottom: number, settin
         width: THICK,
         height: THICK,
         rx: 2,
-        fill: theme.line,
+        fill: theme.axis,
         'fill-opacity': 0.6,
       },
     },

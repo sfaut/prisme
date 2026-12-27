@@ -4,12 +4,12 @@ import type { ChartTable, Value } from '../src/contracts/data'
 import type { ChartSpec } from '../src/contracts/spec'
 import { toElement, toText } from '../src/draw/svg'
 import { PAGE } from '../src/draw/theme'
-import { describeInEnglish, settleOptions } from '../src/index'
+import { describeInEnglish, completeOptions } from '../src/index'
 import { layout, type Setting } from '../src/scene/layout'
 import { type Model, modelOf } from '../src/scene/model'
 
 const SPEC: ChartSpec = {
-  kind: 'lines',
+  kind: 'line',
   x: { field: 'month' },
   y: [{ field: 'amount' }],
   series: { field: 'country' },
@@ -18,14 +18,14 @@ const SPEC: ChartSpec = {
 /**
  * Table of months, countries and amounts.
  */
-function tableOf(rows: [Value, Value, number | null][], absent: number[] = []): ChartTable {
+function tableOf(rows: [Value, Value, number | null][], empty: number[] = []): ChartTable {
   return {
     columns: ['month', 'country', 'amount'].map((name, index) => ({
       name,
       type: index === 2 ? 'number' : 'text',
       values: rows.map((row) => row[index] ?? null),
     })),
-    absent,
+    empty,
   }
 }
 
@@ -39,7 +39,7 @@ const TABLE = tableOf([
 
 const SETTING: Setting = {
   spec: SPEC,
-  options: settleOptions({ legend: { place: 'none' } }),
+  options: completeOptions({ legend: { place: 'none' } }),
   size: { width: 400, height: 200 },
   theme: PAGE,
   measure: (text) => text.length * 6,
@@ -50,7 +50,7 @@ const SETTING: Setting = {
 const place = (model: Model, size = SETTING.size, options = {}) =>
   layout(model, {
     ...SETTING,
-    options: settleOptions({ legend: { place: 'none' }, ...options }),
+    options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,
   })
 
@@ -65,7 +65,7 @@ describe('model', () => {
   })
 
   it('keeps the color of a series that moves', () => {
-    const { series } = modelOf(TABLE, { ...SPEC, order: ['Belgique', 'Nowhere'] })
+    const { series } = modelOf(TABLE, { ...SPEC, seriesOrder: ['Belgique', 'Nowhere'] })
     expect(series.map(({ name, color }) => [name, color])).toEqual([
       ['Belgique', 1],
       ['France', 0],
@@ -85,7 +85,7 @@ describe('model', () => {
       columns: table.columns.map((one) => ({ ...one, values: one.values.slice(1, 3) })),
     }
     const spec: ChartSpec = {
-      kind: 'lines',
+      kind: 'line',
       x: { field: 'month' },
       y: [{ field: 'a' }, { field: 'b' }],
     }
@@ -133,7 +133,7 @@ describe('layout', () => {
       SPEC,
     )
     expect(place(model).spots).toHaveLength(2)
-    expect(place(model, undefined, { absent: 'zero' }).spots).toHaveLength(3)
+    expect(place(model, undefined, { line: { missing: 'zero' } }).spots).toHaveLength(3)
   })
 
   it('leaves labels out when they do not fit, and keeps the others in the drawing', () => {

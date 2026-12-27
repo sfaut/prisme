@@ -4,6 +4,7 @@
  * bounds, the same scale.
  */
 
+import { given, limitOf } from '../../settings/words'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { NumberScale } from '../axes'
 import { writeX } from '../kinds'
@@ -75,7 +76,7 @@ export function layoutRadar(model: Model, setting: Setting): Omit<Scene, 'series
     const angle = (2 * Math.PI * place) / count - Math.PI / 2
     return { x: Math.cos(angle), y: Math.sin(angle) }
   })
-  const layers = layersOf(model, undefined, options.absent)
+  const layers = layersOf(model, undefined, options.radar.missing)
   // The fixed lines have no place here, and must not stretch the axis.
   const own = { ...setting, options: { ...options, references: [] } }
   const scaleTo = (radius: number) =>
@@ -214,7 +215,7 @@ function drawWeb(
 ): Shape[] {
   const at = (far: number) =>
     spokes.map(({ x, y }) => `${center.x + x * far},${center.y + y * far}`)
-  const line = { fill: 'none', stroke: theme.line }
+  const line = { fill: 'none', stroke: theme.axis }
   const shown = options.axes.y.grid ? rings.filter((ring) => ring > 1 && ring < radius - 1) : []
   return [
     ...[...shown, radius].map((ring): Shape => ({
@@ -275,18 +276,17 @@ function drawNames(
 function tell(model: Model, layers: readonly Layer[], setting: Setting): Note[] {
   const { options, describe } = setting
   const { min, max, scale } = options.axes.y
+  const [low, high] = [given(min) ?? -Infinity, given(max) ?? Infinity]
   const figures = layers.flatMap(({ top }) => top.filter((figure) => figure !== null))
   const below = scale === 'log' ? figures.filter((figure) => figure <= 0).length : 0
   const beyond = figures.filter(
-    (figure) =>
-      (scale !== 'log' || figure > 0) &&
-      (figure < (min ?? -Infinity) || figure > (max ?? Infinity)),
+    (figure) => (scale !== 'log' || figure > 0) && (figure < low || figure > high),
   ).length
   const messages: ChartMessage[] = [
     ...model.notes.map(({ code, count }) => ({ code, values: { count } })),
     ...(below > 0 ? [{ code: 'log-left-out', values: { count: below } }] : []),
-    ...(beyond > 0 ? [{ code: 'out-of-bounds', values: { count: beyond } }] : []),
-    ...(options.legible > 0 && model.x.length > options.legible
+    ...(beyond > 0 ? [{ code: 'axes-beyond-bounds', values: { count: beyond } }] : []),
+    ...(model.x.length > limitOf(options.crowdedAbove)
       ? [{ code: 'crowded', values: { count: model.x.length } }]
       : []),
   ]

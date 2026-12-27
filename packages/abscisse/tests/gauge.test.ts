@@ -47,11 +47,11 @@ describe('gauge', () => {
   })
 
   it('takes the color of the zone that starts at the figure', async () => {
-    const bands = [
+    const zones = [
       { from: 0, to: 50, color: '#00aa00', label: 'low' },
       { from: 50, to: 100, color: '#aa0000', label: 'high' },
     ]
-    const { paths, surface } = await one(50, { gauge: { bands } })
+    const { paths, surface } = await one(50, { gauge: { zones } })
     // The dial ends with its zones: 50 is at the middle.
     expect(paths.at(-1)?.attributes.stroke).toBe('#aa0000')
     expect(surface.tell({ place: 0, series: -1 }).rows[0]).toMatchObject({

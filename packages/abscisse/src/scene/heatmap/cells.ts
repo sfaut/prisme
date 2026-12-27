@@ -3,7 +3,7 @@
  * light.
  */
 
-import type { HeatOptions } from '../../contracts/options'
+import type { HeatmapOptions } from '../../contracts/options'
 import type { Shape } from '../shapes'
 import type { Tone } from './tones'
 
@@ -44,7 +44,7 @@ const round = (value: number) => Math.round(value * 100) / 100
  */
 export function traceCell(
   { left, top, width, height }: Pick<Cell, 'left' | 'top' | 'width' | 'height'>,
-  shape: NonNullable<HeatOptions['shape']>,
+  shape: NonNullable<HeatmapOptions['shape']>,
   radius: number,
 ): string {
   const [x, y, w, h] = [left, top, width, height].map(round) as [number, number, number, number]
@@ -81,7 +81,7 @@ export function traceCell(
 export function drawCells(
   cells: readonly Cell[],
   toneOf: (cell: Cell) => Tone,
-  shape: NonNullable<HeatOptions['shape']>,
+  shape: NonNullable<HeatmapOptions['shape']>,
   radius: number,
 ): Shape[] {
   const traces = new Map<string, { tone: Tone; parts: string[] }>()

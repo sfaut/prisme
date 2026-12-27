@@ -3,7 +3,7 @@
  * cell to the next, in the four directions.
  */
 
-import type { HeatOptions } from '../../contracts/options'
+import type { HeatmapOptions } from '../../contracts/options'
 import { writeX } from '../kinds'
 import type { Model } from '../model'
 import type { Setting } from '../setting'
@@ -20,7 +20,7 @@ interface Drawn {
   model: Model
   tones: Tones
   strip: Strip
-  shape: NonNullable<HeatOptions['shape']>
+  shape: NonNullable<HeatmapOptions['shape']>
 }
 
 /**
@@ -37,7 +37,7 @@ export function heatSurface(
   const { field = '', label = field } = spec.y[0] ?? {}
   const places = [...cells.keys()]
   const known = new Map(cells.map(({ column, row }, place) => [`${column} ${row}`, place]))
-  const half = options.heat.gap / 2 + 0.5
+  const half = options.heatmap.gap / 2 + 0.5
   const find = (x: number, y: number) => {
     const place = cells.findIndex(
       ({ left, top, width, height }) =>
@@ -89,7 +89,7 @@ export function heatSurface(
           name: spec.series === undefined ? label : nameOf(series),
           value:
             value === null
-              ? describe({ code: 'without-data', values: {} })
+              ? describe({ code: 'heatmap-no-data', values: {} })
               : format(value, field, 'tooltip'),
           color: value === null ? '' : tones.toneOf(value).color,
           share: '',
@@ -100,7 +100,7 @@ export function heatSurface(
       guides({ place }) {
         const cell = cells[place]
         if (cell === undefined) return { under: [], over: [] }
-        const d = traceCell(cell, shape, options.heat.radius)
+        const d = traceCell(cell, shape, options.heatmap.cornerRadius)
         const veil = { d, fill: theme.text, 'fill-opacity': 0.18 }
         const marks = cell.value === null ? [] : strip.mark(cell.value)
         return { under: [], over: [{ name: 'path', attributes: veil }, ...marks] }

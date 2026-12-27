@@ -33,13 +33,13 @@ export function checkTable(table: unknown, query: DataQuery): ChartTable {
     const written = lengths.map(({ name, length }) => `${name} ${length}`).join(', ')
     throw new ChartError('data-lengths', { lengths: written })
   }
-  const { classes } = table
-  if (classes !== undefined) {
+  const { bins } = table
+  if (bins !== undefined) {
     const bounds = (one: unknown) =>
       isRecord(one) && Number.isFinite(one.from) && Number.isFinite(one.to)
-    const right = Array.isArray(classes) && classes.length === lengths[0]?.length
-    if (!right || !classes.every(bounds)) {
-      throw new ChartError('table-classes', { given: nameOf(classes) })
+    const right = Array.isArray(bins) && bins.length === lengths[0]?.length
+    if (!right || !bins.every(bounds)) {
+      throw new ChartError('table-bins', { given: nameOf(bins) })
     }
   }
   return table as unknown as ChartTable

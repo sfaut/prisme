@@ -9,7 +9,7 @@
 
 import type { ChartKind } from '../settings/kinds'
 import type { ChartValues } from '../settings/values'
-import { ROWS } from '../pivotProvider'
+import { ROWS } from '../pivotSource'
 import { type Field, isDated, isFigure, isNumber, NONE, YEARS } from './fields'
 import { type Grouping, isPart } from './grouping'
 
@@ -58,7 +58,7 @@ export interface DataChoices {
  * Kinds that draw several figures.
  */
 export function hasSeveralFigures(kind: ChartKind): boolean {
-  return kind === 'lines' || kind === 'bars' || kind === 'radar' || kind === 'gauge'
+  return kind === 'line' || kind === 'bar' || kind === 'radar' || kind === 'gauge'
 }
 
 /**
@@ -74,7 +74,7 @@ export function hasX(kind: ChartKind): boolean {
 const WITHOUT_SERIES: readonly ChartKind[] = [
   'pie',
   'donut',
-  'ranks',
+  'ranking',
   'funnel',
   'gauge',
   'radial',
@@ -137,7 +137,7 @@ function proposedX(kind: ChartKind, fields: Field[]): Field | undefined {
   }
   const dated = fields.find(isDated)
   const named = fields.find((field) => !isNumber(field) && !isDated(field))
-  const along = kind === 'lines' || kind === 'bars' || kind === 'heatmap'
+  const along = kind === 'line' || kind === 'bar' || kind === 'heatmap'
   return (
     (along ? (dated ?? named) : (named ?? dated)) ??
     fields.find((field) => !isFigure(field)) ??
@@ -200,8 +200,8 @@ export function dataChoices(kind: ChartKind, fields: Field[], values: ChartValue
   const y = savedY.length > 0 ? savedY : [proposedY?.name ?? ROWS]
 
   const savedAlong = chosen(values, 'along')
-  const along = kind === 'ranks' && has(savedAlong, free) ? savedAlong : NONE
-  const dates = kind === 'ranks' ? along : x
+  const along = kind === 'ranking' && has(savedAlong, free) ? savedAlong : NONE
+  const dates = kind === 'ranking' ? along : x
   // Dates are grouped to compute on them: values drawn as they are keep theirs.
   const isDate =
     groupsDates(kind) &&
@@ -241,7 +241,7 @@ function seriesOf(
 ): string {
   if (!hasSeries(kind)) return NONE
   if (free.some(({ name }) => name === saved)) return saved!
-  if (kind === 'flows') {
+  if (kind === 'sankey') {
     const others = free.filter(({ name }) => !y.includes(name))
     const target = others.find((field) => !isNumber(field) && !isDated(field)) ?? others[0]
     return target?.name ?? NONE

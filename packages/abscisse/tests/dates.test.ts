@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import type { DatePart, Period, Slice } from '../src/contracts/spec'
+import type { DatePart, Period, Interval } from '../src/contracts/spec'
 import { type Instant, readInstant } from '../src/dates/instant'
 import { partOf } from '../src/dates/parts'
 import { PERIODS, slicingOf } from '../src/dates/slices'
@@ -10,7 +10,7 @@ const read = (text: string) => readInstant(text) as Instant
 /**
  * Name of the slice of a date.
  */
-function sliceOf(text: string, step: Period | Slice): string {
+function sliceOf(text: string, step: Period | Interval): string {
   const slicing = slicingOf(step)
   return slicing.nameOf(slicing.indexOf(read(text)))
 }
@@ -56,7 +56,7 @@ describe('periods', () => {
     ['century', '20XX'],
     ['decade', '202X'],
     ['year', '2026'],
-    ['half', '2026-H2'],
+    ['half-year', '2026-H2'],
     ['quarter', '2026-Q3'],
     ['month', '2026-08'],
     ['week', '2026-W32'],
@@ -126,7 +126,9 @@ describe('free slices', () => {
   })
 
   it('names a slice that does not start with its unit by a shorter one', () => {
-    expect(sliceOf('2026-04-05', { every: 1, unit: 'half', origin: '2026-03-01' })).toBe('2026-03')
+    expect(sliceOf('2026-04-05', { every: 1, unit: 'half-year', origin: '2026-03-01' })).toBe(
+      '2026-03',
+    )
     expect(sliceOf('2026-01-04', { every: 1, unit: 'week', origin: '2026-01-01' })).toBe(
       '2026-01-01',
     )
@@ -141,8 +143,8 @@ describe('parts', () => {
     ['quarter', 3],
     ['month', 8],
     ['week', 32],
-    ['monthday', 9],
-    ['weekday', 7],
+    ['day-of-month', 9],
+    ['day-of-week', 7],
     ['hour', 10],
     ['minute', 27],
     ['second', 31],

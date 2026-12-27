@@ -10,12 +10,12 @@ import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { shortOf } from '../src/dates/names'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { layout } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
 import { spotNear } from '../src/scene/reading'
 import type { Scene, Spot } from '../src/scene/shapes'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SIZE = { width: 600, height: 300 }
 
@@ -28,11 +28,11 @@ async function draw(
   options: ChartOptions = {},
   size = SIZE,
 ): Promise<Scene> {
-  const settled = settleSpec({ kind: 'bars', ...spec })
-  const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
+  const settled = completeSpec({ kind: 'bar', ...spec })
+  const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
   return layout(modelOf(table, settled), {
     spec: settled,
-    options: settleOptions({ legend: { place: 'none' }, ...options }),
+    options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,
@@ -52,7 +52,7 @@ const X = { field: 'x' }
 const Y = [{ field: 'n' }]
 const LYING = { direction: 'horizontal' } as const
 const TWO = { x: ['a', 'a', 'b', 'b'], s: ['p', 'q', 'p', 'q'], n: [10, 30, 20, 20] }
-const STACK = { x: X, y: Y, series: { field: 's' }, stack: 'values' } as const
+const STACK = { x: X, y: Y, series: { field: 's' }, stack: 'value' } as const
 
 describe('length of the bars', () => {
   it.each([
@@ -145,7 +145,7 @@ describe('length of the bars', () => {
   })
 
   it('has no stack on a logarithmic axis', async () => {
-    const spec = { x: X, y: Y, stack: 'values' as const }
+    const spec = { x: X, y: Y, stack: 'value' as const }
     const drawn = draw({ x: ['a'], n: [1] }, spec, { axes: { y: { scale: 'log' } } })
     await expect(drawn).rejects.toThrow('a stack starts at 0')
   })
@@ -180,7 +180,10 @@ describe('width of the bars', () => {
       x: ['2026-01-16', '2026-02-10', '2026-03-31', '2026-04-05'],
       n: [10, 20, 30, 2],
     }
-    const spec = { x: { field: 'x', step: 'month' as const }, y: [{ field: 'n', compute: 'sum' }] }
+    const spec = {
+      x: { field: 'x', period: 'month' as const },
+      y: [{ field: 'n', compute: 'sum' }],
+    }
     const scene = await draw(sales, spec)
     const [first = 0, second = 0, , last = 0] = wide(scene)
     expect(first / second).toBeCloseTo(16 / 31)
@@ -205,7 +208,7 @@ describe('width of the bars', () => {
       n: x.concat(x, x).map(() => 1),
     }
     const spec = {
-      x: { field: 'x', step: 'quarter' as const },
+      x: { field: 'x', period: 'quarter' as const },
       y: [{ field: 'n', compute: 'sum' }],
     }
     const scene = await draw(data, { ...spec, series: { field: 's' } })
@@ -242,7 +245,7 @@ describe('stacked bars', () => {
   it('goes down from 0 for what is negative', async () => {
     const scene = await draw(
       { x: ['a'], in: [30], out: [-20], fees: [-10] },
-      { x: X, y: [{ field: 'in' }, { field: 'out' }, { field: 'fees' }], stack: 'values' },
+      { x: X, y: [{ field: 'in' }, { field: 'out' }, { field: 'fees' }], stack: 'value' },
     )
     const [up, out, fees] = boxes(scene)
     expect(out?.top).toBeCloseTo(up?.bottom as number)
@@ -276,7 +279,7 @@ describe('stacked bars', () => {
   })
 
   it('fills 100%', async () => {
-    const scene = await draw(TWO, { ...STACK, stack: 'shares', ...LYING })
+    const scene = await draw(TWO, { ...STACK, stack: 'share', ...LYING })
     expect(texts(scene)).toEqual(expect.arrayContaining(['0', '25', '50', '75', '100']))
   })
 })
@@ -330,7 +333,7 @@ describe('bars of numbers and names', () => {
     const note = 'Hard to read: 51 categories'
     const data = { x, n: x.map(() => 1) }
     expect(texts(await draw(data, { x: X, y: Y }))).toContain(note)
-    expect(texts(await draw(data, { x: X, y: Y }, { legible: 0 }))).not.toContain(note)
+    expect(texts(await draw(data, { x: X, y: Y }, { crowdedAbove: 'none' }))).not.toContain(note)
     const dates = x.map((_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10))
     const scene = await draw({ ...data, x: dates }, { x: { field: 'x', type: 'date' }, y: Y })
     expect(texts(scene).join()).not.toContain('Hard')
@@ -370,7 +373,7 @@ describe('any size', () => {
     [600, 2000],
   ])('gives finite positions at %i by %i', async (width, height) => {
     for (const direction of ['vertical', 'horizontal'] as const) {
-      for (const stack of ['values', 'shares'] as const) {
+      for (const stack of ['value', 'share'] as const) {
         const scene = await draw(TWO, { ...STACK, stack, direction }, {}, { width, height })
         const { shapes, spots } = scene
         expect(JSON.stringify({ shapes, spots })).not.toMatch(/NaN|null|Infinity/)

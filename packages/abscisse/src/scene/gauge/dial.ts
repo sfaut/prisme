@@ -2,6 +2,7 @@
  * The dial of a gauge: its bounds, and the rings that share it.
  */
 
+import { given } from '../../settings/words'
 import { ChartError } from '../../messages'
 import type { Model } from '../model'
 import { nameOfValue, paint } from '../paint'
@@ -66,16 +67,17 @@ export function roundUp(value: number): number {
  * @throws ChartError When the greatest value is not above the lowest one.
  */
 export function boundsOf(rings: readonly Ring[], { options }: Setting): readonly [number, number] {
-  const { min, max, bands, targets } = options.gauge
+  const { min, zones, targets } = options.gauge
+  const max = given(options.gauge.max)
   if (max !== null) {
     if (max <= min) throw new ChartError('gauge-bounds', { min, max })
     return [min, max]
   }
   // The zones make the dial: a round number beyond them would leave a gap.
-  const zones = bands.map(({ to }) => to)
+  const ends = zones.map(({ to }) => to)
   const shown = [...rings.map(({ value }) => value ?? min), ...targets.map(({ at }) => at ?? min)]
-  const highest = Math.max(min, ...zones, ...shown)
-  if (zones.length > 0 && highest === Math.max(...zones)) return [min, highest]
+  const highest = Math.max(min, ...ends, ...shown)
+  if (ends.length > 0 && highest === Math.max(...ends)) return [min, highest]
   if (highest > 0) return [min, Math.max(roundUp(highest), min + Number.EPSILON)]
   return [min, highest > min ? 0 : min + 1]
 }

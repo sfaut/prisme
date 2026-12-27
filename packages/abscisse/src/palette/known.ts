@@ -33,7 +33,7 @@ function make(id: string, name: string, colors: string): KnownPalette {
 /**
  * Palettes of Abscisse: bright, sober, with strong contrasts. The first one is the default.
  */
-export const OWN_PALETTES: readonly KnownPalette[] = [
+export const ABSCISSE_PALETTES: readonly KnownPalette[] = [
   make('vive', '', '217bf4 059a46 ca40a1 888505 955be3 be6600 009298 de3a46'),
   make('sober', '', '4c7dc7 bc5b5b 088f94 858208 ae5d92 3c9254 896abc b36823'),
   make('contrast', '', '1f73e5 c96d01 029aa1 d03641 8b54d4 009342 ce4ca6 918e06'),

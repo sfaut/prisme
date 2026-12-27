@@ -81,9 +81,9 @@ export function prepareLegend(
   setting: Setting,
 ): { inset: Inset; shapes: Shape[] } {
   const { options, size, above = 0 } = setting
-  const { place, single } = options.legend
+  const { place, singleSeries } = options.legend
   const none = { inset: { top: 0, right: 0, bottom: 0 }, shapes: [] }
-  if (place === 'none' || entries.length < (single ? 1 : 2) || size.height - above < LEAST)
+  if (place === 'none' || entries.length < (singleSeries ? 1 : 2) || size.height - above < LEAST)
     return none
   if (place === 'right') return besideFigures(entries, setting)
   const { items, rows } = inRows(entries, setting)

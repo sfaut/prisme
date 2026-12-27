@@ -66,14 +66,17 @@ export const HEATMAP: Example[] = [
     text: 'Fewer colors, easier to find on the scale. With "stretch", the cells fill the room.',
     data: REQUESTS,
     spec: WEEK,
-    options: { heat: { steps: 5, color: '#6d9632', stretch: true }, legend: { place: 'bottom' } },
+    options: {
+      heatmap: { shades: 5, color: '#6d9632', stretched: true },
+      legend: { place: 'bottom' },
+    },
   },
   {
     title: 'Honeycomb',
     text: 'Hexagons, one row in two shifted by half a cell.',
     data: REQUESTS,
     spec: WEEK,
-    options: { heat: { shape: 'hexagon', color: '#e28631' }, legend: { place: 'right' } },
+    options: { heatmap: { shape: 'hexagon', color: '#e28631' }, legend: { place: 'right' } },
   },
   {
     title: 'Circles, month after month',
@@ -81,11 +84,11 @@ export const HEATMAP: Example[] = [
     data: TWO_YEARS,
     spec: {
       kind: 'heatmap',
-      x: { field: 'sold_at', step: 'month' },
+      x: { field: 'sold_at', period: 'month' },
       y: [{ field: 'amount', compute: 'sum' }],
       series: { field: 'country' },
     },
-    options: { heat: { shape: 'circle', color: '#885eb1' } },
+    options: { heatmap: { shape: 'circle', color: '#885eb1' } },
   },
   {
     title: 'Calendar',
@@ -93,9 +96,9 @@ export const HEATMAP: Example[] = [
     data: TWO_YEARS.filter((_, index) => index % 9 !== 0),
     spec: {
       kind: 'heatmap',
-      x: { field: 'sold_at', step: 'day' },
+      x: { field: 'sold_at', period: 'day' },
       y: [{ field: 'amount', compute: 'sum' }],
     },
-    options: { heat: { layout: 'calendar', color: '#6d9632' } },
+    options: { heatmap: { layout: 'calendar', color: '#6d9632' } },
   },
 ]

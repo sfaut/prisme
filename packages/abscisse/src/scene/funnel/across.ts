@@ -76,7 +76,7 @@ export function drawAcross({ steps, room, setting, texts }: FunnelInput): Funnel
     const rate = texts[index + 1]?.rate ?? ''
     const center = (mark.left + mark.right) / 2
     const length = mark.bottom - mark.top
-    const rx = Math.min(options.bar.radius, thick / 2, length / 2)
+    const rx = Math.min(options.funnel.cornerRadius, thick / 2, length / 2)
     const bar = { x: mark.left, y: mark.top, width: thick, height: length, rx, fill: color }
     const under = bottom + APART + FONT_SIZE
     return [

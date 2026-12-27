@@ -1,5 +1,5 @@
 import { flushPromises } from '@vue/test-utils'
-import type { DataProvider } from 'abscisse'
+import type { DataSource } from 'abscisse'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, reactive, ref, type ShallowRef } from 'vue'
@@ -7,7 +7,7 @@ import { effectScope, nextTick, reactive, ref, type ShallowRef } from 'vue'
 import type { QueryTab } from '@/api/querySession/state'
 import { finishedTab } from '@/components/result/__tests__/resultTabs'
 
-import { useChartProvider } from '../useChartProvider'
+import { useChartSource } from '../useChartSource'
 
 /**
  * Engine of the tests, which keeps what is asked of it.
@@ -29,9 +29,9 @@ vi.mock('@/components/pivot/pivotClient', () => ({
   DEFAULT_REFRESH_MS: 200,
   PivotClient: { start: engine.start },
 }))
-vi.mock('../../pivotProvider', async (original) => ({
+vi.mock('../../pivotSource', async (original) => ({
   ...(await original<object>()),
-  pivotProvider: () => ({
+  pivotSource: () => ({
     capabilities: { computes: [], groupings: [] },
     read: () =>
       new Promise((resolve, reject) => {
@@ -56,23 +56,22 @@ afterEach(() => {
 })
 
 /**
- * Follows a tab, and reads each provider as the chart does.
+ * Follows a tab, and reads each source as the chart does.
  *
  * @param tab Tab.
  */
 function follow(tab: QueryTab) {
   const active = ref(true)
-  const provider = scope.current.run(() =>
-    useChartProvider(
+  const source = scope.current.run(() =>
+    useChartSource(
       () => tab,
       () => active.value,
       () => [{ name: 'a', family: 'integer' }],
       () => tab.filter,
     ),
-  ) as Readonly<ShallowRef<DataProvider | null>>
-  const read = () =>
-    provider.value!.read({ groups: [], measures: [] }, new AbortController().signal)
-  return { active, provider, read }
+  ) as Readonly<ShallowRef<DataSource | null>>
+  const read = () => source.value!.read({ groups: [], measures: [] }, new AbortController().signal)
+  return { active, source, read }
 }
 
 /**
@@ -95,44 +94,44 @@ async function receive(tab: QueryTab): Promise<void> {
   await nextTick()
 }
 
-describe('useChartProvider', () => {
+describe('useChartSource', () => {
   it('reads a finished result once, all its rows given', () => {
-    const { provider } = follow(reactive(finishedTab(['a'], [['1']])))
+    const { source } = follow(reactive(finishedTab(['a'], [['1']])))
     expect(engine.end).toHaveBeenCalledOnce()
-    expect(provider.value).not.toBeNull()
+    expect(source.value).not.toBeNull()
   })
 
   it('draws again during the reception, once the drawing under way has ended', async () => {
     const tab = receivingTab()
-    const { provider, read } = follow(tab)
-    const first = provider.value
+    const { source, read } = follow(tab)
+    const first = source.value
     const drawing = read()
     await receive(tab)
     await vi.advanceTimersByTimeAsync(1000)
     expect(engine.follow).toHaveBeenCalled()
-    expect(provider.value).toBe(first)
+    expect(source.value).toBe(first)
 
     readings[0]!.resolve()
     await drawing
     await vi.advanceTimersByTimeAsync(0)
-    expect(provider.value).not.toBe(first)
+    expect(source.value).not.toBe(first)
   })
 
   it('waits for the delay between two drawings, and ends with a last one', async () => {
     const tab = receivingTab()
-    const { provider } = follow(tab)
-    const first = provider.value
+    const { source } = follow(tab)
+    const first = source.value
     await receive(tab)
     await vi.advanceTimersByTimeAsync(150)
-    expect(provider.value).toBe(first)
+    expect(source.value).toBe(first)
     await vi.advanceTimersByTimeAsync(60)
-    const second = provider.value
+    const second = source.value
     expect(second).not.toBe(first)
 
     tab.done = true
     await nextTick()
     expect(engine.end).toHaveBeenCalledOnce()
-    expect(provider.value).not.toBe(second)
+    expect(source.value).not.toBe(second)
   })
 
   it('stops the engine of a chart off the screen, whose reading ends in silence', async () => {
@@ -149,11 +148,11 @@ describe('useChartProvider', () => {
 
   it('draws the rows that the filter keeps', async () => {
     const tab = reactive(finishedTab(['a'], [['1']]))
-    const { provider } = follow(tab)
-    const first = provider.value
+    const { source } = follow(tab)
+    const first = source.value
     tab.filter = { ...tab.filter, text: '1' }
     await nextTick()
     expect(engine.setKept).toHaveBeenLastCalledWith(expect.any(Function))
-    expect(provider.value).not.toBe(first)
+    expect(source.value).not.toBe(first)
   })
 })

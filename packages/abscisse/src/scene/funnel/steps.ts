@@ -2,6 +2,7 @@
  * The steps of a funnel: their figures, their shares, and what their drawings have in common.
  */
 
+import { limitOf } from '../../settings/words'
 import type { Value } from '../../contracts/data'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { Boxed } from '../boxes'
@@ -173,10 +174,8 @@ export function tell(model: Model, count: number, setting: Setting): Note[] {
   const without = model.x.length - count
   const messages: ChartMessage[] = [
     ...model.notes.map(({ code, count: rows }) => ({ code, values: { count: rows } })),
-    ...(without > 0 ? [{ code: 'without-value', values: { count: without } }] : []),
-    ...(options.legible > 0 && count > options.legible
-      ? [{ code: 'crowded', values: { count } }]
-      : []),
+    ...(without > 0 ? [{ code: 'value-missing', values: { count: without } }] : []),
+    ...(count > limitOf(options.crowdedAbove) ? [{ code: 'crowded', values: { count } }] : []),
   ]
   const { together, partial } = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
   return [

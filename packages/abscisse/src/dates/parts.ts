@@ -13,8 +13,8 @@ export const PARTS = [
   'quarter',
   'month',
   'week',
-  'monthday',
-  'weekday',
+  'day-of-month',
+  'day-of-week',
   'hour',
   'minute',
   'second',
@@ -27,8 +27,8 @@ const RANGES: Record<DatePart, readonly [number, number]> = {
   quarter: [1, 4],
   month: [1, 12],
   week: [1, 52],
-  monthday: [1, 31],
-  weekday: [1, 7],
+  'day-of-month': [1, 31],
+  'day-of-week': [1, 7],
   hour: [0, 23],
   minute: [0, 59],
   second: [0, 59],
@@ -49,9 +49,9 @@ export function partOf(instant: Instant, part: DatePart): number {
       return dateOf(instant.day).month
     case 'week':
       return isoWeek(instant.day).week
-    case 'monthday':
+    case 'day-of-month':
       return dateOf(instant.day).date
-    case 'weekday':
+    case 'day-of-week':
       return weekdayOf(instant.day)
     case 'hour':
       return Math.floor(seconds / 3600)

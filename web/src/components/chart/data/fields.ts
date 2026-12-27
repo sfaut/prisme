@@ -6,7 +6,7 @@
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 
-import { isNumeric, ROWS } from '../pivotProvider'
+import { isNumeric, ROWS } from '../pivotSource'
 
 /**
  * No column, where a choice can be left out.

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ChartSpec } from '../src/contracts/spec'
-import { settleOptions } from '../src/settings/schema'
+import { completeOptions } from '../src/settings/schema'
 import { tonesOf } from '../src/scene/heatmap/tones'
 import type { Setting } from '../src/scene/setting'
 import type { ChartOptions } from '../src/contracts/options'
@@ -23,7 +23,7 @@ const ROWS = [
   { x: 'a', s: 'two', n: 5 },
 ]
 const tones = (values: number[], options: ChartOptions = {}) =>
-  tonesOf(values, { options: settleOptions(options) } as Setting)
+  tonesOf(values, { options: completeOptions(options) } as Setting)
 
 describe('colors', () => {
   it('go from light to full with the figures', () => {
@@ -43,14 +43,14 @@ describe('colors', () => {
     expect(toneOf(-10).color).toBe('#e9a96d')
     // Half as far from the middle as the greatest figure: half as strong.
     expect(toneOf(-10).opacity).toBeCloseTo(toneOf(10).opacity)
-    expect(tones([-10, 20], { heat: { scale: 'one' } }).double).toBe(false)
+    expect(tones([-10, 20], { heatmap: { diverging: false } }).double).toBe(false)
   })
 
   it('come in as many steps as asked, and stop at the bounds given', async () => {
-    const { toneOf } = tones([0, 100], { heat: { steps: 4 } })
+    const { toneOf } = tones([0, 100], { heatmap: { shades: 4 } })
     const found = new Set(Array.from({ length: 101 }, (_, value) => toneOf(value).opacity))
     expect(found.size).toBe(4)
-    const { texts } = await draw(SPEC, ROWS, { heat: { max: 3 } })
+    const { texts } = await draw(SPEC, ROWS, { heatmap: { max: 3 } })
     expect(texts).toContain('Values beyond the bounds of the colors: 1')
   })
 })
@@ -73,8 +73,8 @@ describe('cells', () => {
   })
 
   it('are as wide as high, unless they are stretched over the room', async () => {
-    const sidesOf = async (stretch: boolean) => {
-      const { surface } = await draw(SPEC, ROWS, { heat: { stretch } })
+    const sidesOf = async (stretched: boolean) => {
+      const { surface } = await draw(SPEC, ROWS, { heatmap: { stretched } })
       const { box } = surface.beside({ place: 0, series: -1 })
       if (box === undefined) throw new Error('no box')
       return [box.right - box.left, box.bottom - box.top] as const
@@ -96,7 +96,7 @@ describe('cells', () => {
 
   it('take four forms, and their figures when they have room', async () => {
     for (const shape of ['square', 'circle', 'diamond', 'hexagon'] as const) {
-      const { paths } = await draw(SPEC, ROWS, { heat: { shape } })
+      const { paths } = await draw(SPEC, ROWS, { heatmap: { shape } })
       expect(paths.every(({ attributes }) => !String(attributes.d).includes('NaN'))).toBe(true)
     }
     const { texts } = await draw(SPEC, ROWS, { valueLabels: { show: 'all' } })
@@ -111,12 +111,12 @@ describe('cells', () => {
 })
 
 describe('calendar', () => {
-  const DAYS: ChartSpec = { kind: 'heatmap', x: { field: 'd', step: 'day' }, y: [{ field: 'n' }] }
+  const DAYS: ChartSpec = { kind: 'heatmap', x: { field: 'd', period: 'day' }, y: [{ field: 'n' }] }
   const rows = ['2025-12-30', '2026-01-01', '2026-01-05'].map((d, n) => ({ d, n }))
   const counted = { ...DAYS, y: [{ field: 'n', compute: 'sum' }] }
 
   it('puts a day in the column of its week and in the row of its weekday', async () => {
-    const drawn = await draw(counted, rows, { heat: { layout: 'calendar' } })
+    const drawn = await draw(counted, rows, { heatmap: { layout: 'calendar' } })
     expect(drawn.texts).toEqual(expect.arrayContaining(['2025', '2026']))
     const { surface } = drawn
     const spot = (place: number) => surface.beside({ place, series: -1 })
@@ -130,10 +130,10 @@ describe('calendar', () => {
   })
 
   it('refuses series, and dates that are not days', async () => {
-    const heat = { layout: 'calendar' as const }
-    const months = { ...counted, x: { field: 'd', step: 'month' as const } }
-    await expect(draw(months, rows, { heat })).rejects.toThrow('needs days')
-    await expect(draw({ ...counted, series: { field: 'd' } }, rows, { heat })).rejects.toThrow(
+    const heatmap = { layout: 'calendar' as const }
+    const months = { ...counted, x: { field: 'd', period: 'month' as const } }
+    await expect(draw(months, rows, { heatmap })).rejects.toThrow('needs days')
+    await expect(draw({ ...counted, series: { field: 'd' } }, rows, { heatmap })).rejects.toThrow(
       'no series',
     )
   })

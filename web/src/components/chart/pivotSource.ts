@@ -1,10 +1,10 @@
 /**
- * Figures of a chart computed by the engine of the Pivoteur: the provider that Prisme gives to
+ * Figures of a chart computed by the engine of the Pivoteur: the source that Prisme gives to
  * Abscisse (`packages/abscisse`), so that a chart and a pivot table of one result show the same
  * numbers. The X of the chart is the level of the rows, its levels and its series those of the
  * columns. A chart that computes nothing draws the rows of the result as they are.
  *
- * It answers as `dataProvider` of Abscisse does, which computes in the page: neutral names of the
+ * It answers as `dataSource` of Abscisse does, which computes in the page: neutral names of the
  * periods (`2026-Q1`), rows without a date left out and told, periods without a row added, first
  * and last dates, classes of numbers and what falls out of them. The texts come in the order of the
  * rows, as an `ORDER BY` puts them, where a pivot table sorts them.
@@ -15,13 +15,13 @@ import {
   ChartError,
   type ChartColumn,
   type ChartTable,
-  dataProvider,
-  type DataProvider,
+  dataSource,
+  type DataSource,
   type DataQuery,
   type DatePart,
   type Dimension,
   type MessageCode,
-  type NumberClass,
+  type Bin,
   type Period,
   type Value,
 } from 'abscisse'
@@ -104,7 +104,7 @@ const UNITS: Record<Period, DateUnit> = {
   century: 'century',
   decade: 'decade',
   year: 'year',
-  half: 'half',
+  'half-year': 'half',
   quarter: 'quarter',
   month: 'month',
   week: 'week',
@@ -123,8 +123,8 @@ const PARTS: Record<DatePart, DatePrecision> = {
   quarter: 'part_quarter',
   month: 'part_month',
   week: 'part_week',
-  monthday: 'part_monthday',
-  weekday: 'part_weekday',
+  'day-of-month': 'part_monthday',
+  'day-of-week': 'part_weekday',
   hour: 'part_hour',
   minute: 'part_minute',
   second: 'part_second',
@@ -137,22 +137,22 @@ const PARTS: Record<DatePart, DatePrecision> = {
 const WHOLE: [number, number] = [0, 0xffff_ffff]
 
 /**
- * Provider of the figures of a result.
+ * Source of the figures of a result.
  *
  * @param result Result, read at each question.
  */
-export function pivotProvider(result: ChartResult): DataProvider {
+export function pivotSource(result: ChartResult): DataSource {
   return {
     capabilities: {
       computes: Object.keys(AGGREGATES),
-      steps: Object.keys(UNITS) as Period[],
-      slices: true,
+      periods: Object.keys(UNITS) as Period[],
+      intervals: true,
       parts: Object.keys(PARTS) as DatePart[],
       bins: true,
     },
     async read(query, signal) {
       if (query.measures.every(({ compute }) => compute === undefined)) {
-        return dataProvider(columnsOf(result, query)).read(query, signal)
+        return dataSource(columnsOf(result, query)).read(query, signal)
       }
       const question = new Question(result, query)
       const table = await question.ask(result.engine).catch((error: unknown) => {
@@ -242,8 +242,8 @@ function columnsOf({ names, types, rows }: ChartResult, query: DataQuery): Recor
  *
  * @param group Group.
  */
-function isDated({ step, part, type }: Dimension): boolean {
-  return step !== undefined || part !== undefined || type === 'date'
+function isDated({ period, part, type }: Dimension): boolean {
+  return period !== undefined || part !== undefined || type === 'date'
 }
 
 /**
@@ -251,8 +251,8 @@ function isDated({ step, part, type }: Dimension): boolean {
  *
  * @param group Group.
  */
-function isFilled({ step, part, bins }: Dimension): boolean {
-  return step !== undefined || part !== undefined || (bins !== undefined && bins.empty !== 'omit')
+function isFilled({ period, part, bins }: Dimension): boolean {
+  return period !== undefined || part !== undefined || (bins !== undefined && bins.empty !== 'omit')
 }
 
 /**
@@ -282,7 +282,7 @@ function classesOf({ width, count = DEFAULT_CLASSES, min, max }: Bins): PivotCla
  *
  * @param label Label of the engine.
  */
-function boundsOf(label: string): NumberClass | null {
+function boundsOf(label: string): Bin | null {
   const [from, to] = label.split(' – ').map(Number)
   return from === undefined || to === undefined ? null : { from, to }
 }
@@ -290,7 +290,7 @@ function boundsOf(label: string): NumberClass | null {
 /**
  * Reasons why rows are left out, in the order they are told.
  */
-const LEFT_OUT = ['without-date', 'without-number', 'beyond-classes'] as const
+const LEFT_OUT = ['date-missing', 'number-missing', 'bins-beyond-bounds'] as const
 
 /**
  * Reason why the rows of a group are left out, `null` when they are drawn.
@@ -300,9 +300,13 @@ const LEFT_OUT = ['without-date', 'without-number', 'beyond-classes'] as const
  */
 function reasonOf(label: Cell, group: Dimension): (typeof LEFT_OUT)[number] | null {
   if (group.bins !== undefined) {
-    return label === null ? 'without-number' : boundsOf(label) === null ? 'beyond-classes' : null
+    return label === null
+      ? 'number-missing'
+      : boundsOf(label) === null
+        ? 'bins-beyond-bounds'
+        : null
   }
-  return label === null && isDated(group) ? 'without-date' : null
+  return label === null && isDated(group) ? 'date-missing' : null
 }
 
 /**
@@ -379,7 +383,7 @@ class Question {
    *
    * @param group Group.
    */
-  private level({ field, step, part, bins }: Dimension): PivotRequestLevel {
+  private level({ field, period, part, bins }: Dimension): PivotRequestLevel {
     const column = indexOf(this.names, field)
     if (bins !== undefined) {
       return { column, precision: classesOf(bins) }
@@ -387,12 +391,13 @@ class Question {
     if (part !== undefined) {
       return { column, precision: PARTS[part] }
     }
-    if (step === undefined) {
+    if (period === undefined) {
       return { column, precision: 'none' }
     }
     return {
       column,
-      precision: typeof step === 'string' ? UNITS[step] : { ...step, unit: UNITS[step.unit] },
+      precision:
+        typeof period === 'string' ? UNITS[period] : { ...period, unit: UNITS[period.unit] },
     }
   }
 
@@ -465,11 +470,11 @@ class Question {
           }
         }),
       ],
-      ...(absent.length > 0 ? { absent } : {}),
+      ...(absent.length > 0 ? { empty: absent } : {}),
       ...(extent === null ? {} : { extent }),
       ...(x?.bins === undefined
         ? {}
-        : { classes: figures.map(({ labels }) => boundsOf(labels[0] ?? '') as NumberClass) }),
+        : { bins: figures.map(({ labels }) => boundsOf(labels[0] ?? '') as Bin) }),
       ...(notes.length > 0 ? { notes } : {}),
     }
   }
@@ -591,12 +596,12 @@ class Question {
    */
   private groupColumn(group: Dimension, labels: Cell[]): ChartColumn {
     const name = group.label ?? group.field
-    const { step, part, bins, type } = group
+    const { period, part, bins, type } = group
     if (bins !== undefined) {
       return { name, type: 'number', values: labels.map((label) => boundsOf(label ?? '')!.from) }
     }
-    if (step !== undefined) {
-      const unit = typeof step === 'string' ? step : step.unit
+    if (period !== undefined) {
+      const unit = typeof period === 'string' ? period : period.unit
       return { name, type: type ?? 'date', values: periodNames(labels, unit) }
     }
     const numeric =

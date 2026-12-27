@@ -2,6 +2,7 @@
  * What a pie leaves out or makes hard to read, told under it.
  */
 
+import { limitOf } from '../../settings/words'
 import type { ChartMessage } from '../../messages'
 import type { Note } from '../notes'
 import type { Setting } from '../setting'
@@ -31,7 +32,7 @@ export function tellPie(model: PieModel, rings: number, count: number, setting: 
   const { ends, extent, measure, notes } = model
   const { together, partial } = tellDates(ends, extent, setting)
   const { compute } = measure
-  const { legible } = options
+  const { crowdedAbove } = options
   const warn = (code: string, values: ChartMessage['values']): Note => ({
     text: describe({ code, values }),
     warning: true,
@@ -41,9 +42,9 @@ export function tellPie(model: PieModel, rings: number, count: number, setting: 
     ...notes.map(({ code, count: rows }) => warn(code, { count: rows })),
     ...partial,
     ...(compute !== undefined && !ADDITIVE.includes(compute)
-      ? [warn('not-additive', { compute })]
+      ? [warn('pie-not-additive', { compute })]
       : []),
-    ...(rings > LEVELS ? [warn('many-levels', { count: rings })] : []),
-    ...(legible > 0 && count > legible ? [warn('crowded', { count })] : []),
+    ...(rings > LEVELS ? [warn('pie-many-levels', { count: rings })] : []),
+    ...(count > limitOf(crowdedAbove) ? [warn('crowded', { count })] : []),
   ]
 }

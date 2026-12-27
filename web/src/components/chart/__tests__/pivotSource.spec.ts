@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import {
   type Bins,
   type ChartTable,
-  dataProvider,
+  dataSource,
   type DataQuery,
   type Dimension,
   type Period,
@@ -16,7 +16,7 @@ import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { Cell } from '@/api/querySession/state'
 import { type PivotArea, PivotEngine } from '@/components/pivot/pivotEngine'
 
-import { type ChartResult, pivotProvider, ROWS } from '../pivotProvider'
+import { type ChartResult, pivotSource, ROWS } from '../pivotSource'
 
 let module: WebAssembly.Module
 
@@ -92,7 +92,7 @@ async function resultOf(rows: Cell[][]): Promise<ChartResult> {
 }
 
 /**
- * The same rows, as `dataProvider` reads them.
+ * The same rows, as `dataSource` reads them.
  *
  * @param rows Rows.
  */
@@ -113,7 +113,7 @@ function columnsOf(rows: Cell[][]): Record<string, Value[]> {
  * @param groups Number of groups.
  */
 function linesOf(table: ChartTable, groups: number): { key: string; figures: Value[] }[] {
-  const absent = new Set(table.absent)
+  const absent = new Set(table.empty)
   const lines = table.columns[0]!.values.map((_, row) => {
     const values = table.columns.map((column) => column.values[row] ?? null)
     const key = JSON.stringify([absent.has(row), ...values.slice(0, groups)])
@@ -136,7 +136,7 @@ function sameFigure(own: Value | undefined, expected: Value | undefined): boolea
 }
 
 /**
- * Differences between the answers of the two providers to a question, by the part that differs.
+ * Differences between the answers of the two sources to a question, by the part that differs.
  *
  * @param rows Rows.
  * @param result The same rows, held by the engine.
@@ -155,8 +155,8 @@ async function differences(
     })),
   }
   const { signal } = new AbortController()
-  const own = await pivotProvider(result).read(query, signal)
-  const expected = await dataProvider(columnsOf(rows)).read(query, signal)
+  const own = await pivotSource(result).read(query, signal)
+  const expected = await dataSource(columnsOf(rows)).read(query, signal)
   const lines = linesOf(own, groups.length)
   const others = linesOf(expected, groups.length)
   const same = (part: (table: ChartTable) => unknown) =>
@@ -168,7 +168,7 @@ async function differences(
     ),
     columns: same(({ columns }) => columns.map(({ name, type }) => [name, type])),
     extent: same(({ extent }) => extent && [extent.from, extent.to]),
-    classes: same(({ classes }) => classes?.map(({ from, to }) => [from, to]).toSorted()),
+    classes: same(({ bins }) => bins?.map(({ from, to }) => [from, to]).toSorted()),
     notes: same(({ notes }) => notes?.map(({ code, count }) => [code, count])),
     order: same(({ columns }) => [...new Set(columns[0]!.values)]),
   }
@@ -180,7 +180,7 @@ const PERIODS: Period[] = [
   'century',
   'decade',
   'year',
-  'half',
+  'half-year',
   'quarter',
   'month',
   'week',
@@ -192,54 +192,54 @@ const PERIODS: Period[] = [
   'microsecond',
 ]
 
-describe('pivotProvider', () => {
+describe('pivotSource', () => {
   const years = draw(300, '2023-11-20T00:00:00', 2 * 365 * 86_400)
   const hours = draw(100, '2026-03-01T22:58:00', 3 * 3600)
   const country: Dimension = { field: 'country' }
 
-  it('answers as dataProvider does for every period, with and without series', async () => {
+  it('answers as dataSource does for every period, with and without series', async () => {
     for (const rows of [years, hours]) {
       const result = await resultOf(rows)
-      for (const step of PERIODS) {
-        expect(await differences(rows, result, [{ field: 'at', step }])).toEqual([])
-        expect(await differences(rows, result, [{ field: 'at', step }, country])).toEqual([])
+      for (const period of PERIODS) {
+        expect(await differences(rows, result, [{ field: 'at', period }])).toEqual([])
+        expect(await differences(rows, result, [{ field: 'at', period }, country])).toEqual([])
       }
     }
   }, 60_000)
 
-  it('answers as dataProvider does for the free slices, their origin included', async () => {
+  it('answers as dataSource does for the free slices, their origin included', async () => {
     const long = await resultOf(years)
-    for (const step of [
+    for (const period of [
       { every: 5, unit: 'month' },
-      { every: 2, unit: 'half', origin: '2023-03-01' },
+      { every: 2, unit: 'half-year', origin: '2023-03-01' },
       { every: 10, unit: 'day' },
       { every: 2, unit: 'week', origin: '2023-01-01' },
       { every: 24, unit: 'hour' },
       { every: 1, unit: 'day', origin: '2023-01-01 06:00:00' },
       { every: 5, unit: 'year' },
     ] as const) {
-      expect(await differences(years, long, [{ field: 'at', step }, country])).toEqual([])
+      expect(await differences(years, long, [{ field: 'at', period }, country])).toEqual([])
     }
     const short = await resultOf(hours)
-    for (const step of [
+    for (const period of [
       { every: 15, unit: 'minute' },
       { every: 7, unit: 'minute' },
       { every: 1, unit: 'hour', origin: '2026-01-01 00:30:00' },
       { every: 90, unit: 'second' },
       { every: 500, unit: 'millisecond' },
     ] as const) {
-      expect(await differences(hours, short, [{ field: 'at', step }])).toEqual([])
+      expect(await differences(hours, short, [{ field: 'at', period }])).toEqual([])
     }
   }, 60_000)
 
-  it('answers as dataProvider does for every part of a date', async () => {
+  it('answers as dataSource does for every part of a date', async () => {
     const result = await resultOf(years)
     for (const part of [
       'quarter',
       'month',
       'week',
-      'monthday',
-      'weekday',
+      'day-of-month',
+      'day-of-week',
       'hour',
       'minute',
       'second',
@@ -248,7 +248,7 @@ describe('pivotProvider', () => {
     }
   })
 
-  it('answers as dataProvider does for the classes of numbers', async () => {
+  it('answers as dataSource does for the classes of numbers', async () => {
     const result = await resultOf(years)
     for (const bins of [
       {},
@@ -267,18 +267,18 @@ describe('pivotProvider', () => {
     expect(await differences(years, result, [{ field: 'size', bins: { count: 20 } }])).toEqual([])
   })
 
-  it('answers as dataProvider does for values, for dates as they are and for several groups', async () => {
+  it('answers as dataSource does for values, for dates as they are and for several groups', async () => {
     const result = await resultOf(years)
     for (const groups of [
       [country],
       [{ field: 'size' }, country],
       [{ field: 'day', type: 'date' }],
-      [country, { field: 'day', step: 'year' }, { field: 'size' }],
+      [country, { field: 'day', period: 'year' }, { field: 'size' }],
       [
-        { field: 'day', step: 'month' },
-        { field: 'at', step: 'quarter' },
+        { field: 'day', period: 'month' },
+        { field: 'at', period: 'quarter' },
       ],
-      [{ field: 'day', step: 'month', extent: { from: '2023-06-30', to: '2024-01-01' } }],
+      [{ field: 'day', period: 'month', extent: { from: '2023-06-30', to: '2024-01-01' } }],
     ] satisfies Dimension[][]) {
       expect(await differences(years, result, groups)).toEqual([])
     }
@@ -286,7 +286,7 @@ describe('pivotProvider', () => {
 
   it('gives the values of a group for a chart without a period nor an X', async () => {
     const result = await resultOf(years)
-    const table = await pivotProvider(result).read(
+    const table = await pivotSource(result).read(
       { groups: [], measures: [{ field: 'amount', compute: 'count' }] },
       new AbortController().signal,
     )
@@ -301,10 +301,7 @@ describe('pivotProvider', () => {
       const groups = fields.map((field) => ({ field }))
       const measures = [{ field: ROWS, compute: 'count' }]
       const { signal } = new AbortController()
-      const { columns } = await pivotProvider(await resultOf(rows)).read(
-        { groups, measures },
-        signal,
-      )
+      const { columns } = await pivotSource(await resultOf(rows)).read({ groups, measures }, signal)
       return columns.map(({ values }) => values)
     }
     expect(await read('country')).toEqual([
@@ -324,7 +321,7 @@ describe('pivotProvider', () => {
       ['2026-01-06 10:00:00', '2026-01-06', 'Spain', '2', null],
     ]
     const result = await resultOf(rows)
-    const table = await pivotProvider(result).read(
+    const table = await pivotSource(result).read(
       {
         groups: [{ field: 'day', type: 'date' }, { field: 'size' }],
         measures: [{ field: 'amount' }],
@@ -344,7 +341,7 @@ describe('pivotProvider', () => {
   it('names a column the result does not have, and a figure that is no number', async () => {
     const result = await resultOf(years)
     const read = (field: string) =>
-      pivotProvider(result).read(
+      pivotSource(result).read(
         { groups: [country], measures: [{ field, compute: 'min' }] },
         new AbortController().signal,
       )

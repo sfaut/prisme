@@ -8,10 +8,10 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, PALETTE, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, DEFAULT_COLORS, completeOptions } from '../src/index'
 import { figuresOf } from '../src/scene/figures'
 import { layout } from '../src/scene/layout'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const ROWS = [
   { month: '2026-01', country: 'France', n: 5 },
@@ -20,17 +20,17 @@ const ROWS = [
   { month: '2026-02', country: 'constructor', n: 4 },
 ]
 
-const [first = '', second = ''] = PALETTE
+const [first = '', second = ''] = DEFAULT_COLORS
 
 /**
  * What a chart tells of its colors, and every color it writes.
  */
 async function draw(given: ChartSpec, options: ChartOptions = {}) {
-  const spec = settleSpec(given)
-  const table = await dataProvider(ROWS).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec(given)
+  const table = await dataSource(ROWS).read(questionOf(spec), new AbortController().signal)
   const scene = layout(figuresOf(table, spec), {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size: { width: 600, height: 300 },
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -45,10 +45,10 @@ const month = { field: 'month' }
 const country = { field: 'country' }
 
 describe.each<[string, ChartSpec, string, string]>([
-  ['lines', { kind: 'lines', x: month, y, series: country }, 'France', 'constructor'],
-  ['bars', { kind: 'bars', x: month, y, series: country }, 'France', 'constructor'],
-  ['a ranking', { kind: 'ranks', x: month, y, series: country }, 'France', 'constructor'],
-  ['a podium', { kind: 'ranks', y, series: country }, 'France', 'constructor'],
+  ['lines', { kind: 'line', x: month, y, series: country }, 'France', 'constructor'],
+  ['bars', { kind: 'bar', x: month, y, series: country }, 'France', 'constructor'],
+  ['a ranking', { kind: 'ranking', x: month, y, series: country }, 'France', 'constructor'],
+  ['a podium', { kind: 'ranking', y, series: country }, 'France', 'constructor'],
   ['a pie', { kind: 'pie', x: country, y }, 'France', 'constructor'],
 ])('%s', (_, spec, one, other) => {
   it('tells its series and their colors', async () => {
@@ -70,7 +70,7 @@ describe.each<[string, ChartSpec, string, string]>([
 
 it('tells and colors the nodes of the flows', async () => {
   const { series, written } = await draw(
-    { kind: 'flows', x: country, y, series: month },
+    { kind: 'sankey', x: country, y, series: month },
     { colorsByName: { '2026-01': '#123456' } },
   )
   expect(series.map(({ name }) => name)).toEqual(['France', 'constructor', '2026-01', '2026-02'])

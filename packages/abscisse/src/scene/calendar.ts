@@ -61,7 +61,7 @@ const STEPS: readonly (readonly [Period, readonly number[]])[] = [
   ['week', [1, 2, 4]],
   ['month', [1, 2, 3, 6]],
   ['quarter', [1, 2]],
-  ['half', [1]],
+  ['half-year', [1]],
   ['year', [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]],
   ['decade', [1, 2, 5, 10, 20, 50, 100, 200, 500]],
   ['century', [1, 2, 5, 10, 20, 50]],
@@ -70,7 +70,7 @@ const STEPS: readonly (readonly [Period, readonly number[]])[] = [
 /**
  * Units that only serve the dates written to them: no week under days, no quarter under months.
  */
-const OWN: readonly Period[] = ['week', 'quarter', 'half', 'decade', 'century']
+const OWN: readonly Period[] = ['week', 'quarter', 'half-year', 'decade', 'century']
 
 /**
  * Whether dates written to a unit can be told by another.

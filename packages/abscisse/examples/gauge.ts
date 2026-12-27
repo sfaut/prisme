@@ -9,7 +9,7 @@ import type { Example } from './example'
 const LOAD: Rows = [{ load: 67 }]
 const LOADED: ChartSpec = { kind: 'gauge', y: [{ field: 'load', label: 'Processor' }] }
 
-const BANDS: NonNullable<ChartOptions['gauge']>['bands'] = [
+const BANDS: NonNullable<ChartOptions['gauge']>['zones'] = [
   { from: 0, to: 60, color: '#8dbf48', label: 'Calm' },
   { from: 60, to: 85, color: '#f3d457', label: 'Busy' },
   { from: 85, to: 100, color: '#db5654', label: 'Overloaded' },
@@ -47,8 +47,8 @@ export const GAUGE: Example[] = [
       gauge: {
         max: 100,
         sweep: 180,
-        round: true,
-        bands: BANDS,
+        rounded: true,
+        zones: BANDS,
         targets: [{ at: 75, label: 'Limit' }],
       },
     },
@@ -58,7 +58,7 @@ export const GAUGE: Example[] = [
     text: 'The zones fill the dial, whose values are written around it.',
     data: LOAD,
     spec: LOADED,
-    options: { gauge: { max: 100, sweep: 240, shape: 'needle', ticks: true, bands: BANDS } },
+    options: { gauge: { max: 100, sweep: 240, shape: 'needle', ticks: true, zones: BANDS } },
   },
   {
     title: 'Around zero',
@@ -80,7 +80,7 @@ export const GAUGE: Example[] = [
     data: GOALS,
     spec: SHELVES,
     options: {
-      gauge: { max: 100, sweep: 360, width: 0.5, round: true },
+      gauge: { max: 100, sweep: 360, thickness: 0.5, rounded: true },
       legend: { place: 'right' },
     },
   },

@@ -4,18 +4,18 @@
 
 import type { DatePart, Dimension, Measure, Period } from './spec'
 
-export interface DataProvider {
+export interface DataSource {
   /**
    * What it can compute.
    */
   capabilities: {
     computes: string[]
-    steps: Period[]
+    periods: Period[]
 
     /**
      * Free slices, parts of dates, classes of numbers. Default: none.
      */
-    slices?: boolean
+    intervals?: boolean
     parts?: DatePart[]
     bins?: boolean
   }
@@ -37,7 +37,7 @@ export interface ChartTable {
   /**
    * Indexes of the rows added for a period without data.
    */
-  absent?: number[]
+  empty?: number[]
 
   /**
    * First and last dates of the data, when X groups dates.
@@ -48,7 +48,7 @@ export interface ChartTable {
    * Bounds of the class of each row, when X groups numbers by classes. The values of X are then
    * the lower ones.
    */
-  classes?: NumberClass[]
+  bins?: Bin[]
 
   /**
    * What the drawing must tell: rows left out, result cut.
@@ -59,7 +59,7 @@ export interface ChartTable {
 /**
  * A class of numbers, from its lower bound to its upper one, which belongs to the next class.
  */
-export interface NumberClass {
+export interface Bin {
   from: number
   to: number
 }

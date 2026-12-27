@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ROWS } from '../../pivotProvider'
+import { ROWS } from '../../pivotSource'
 import type { ChartKind } from '../../settings/kinds'
 import type { ChartValues } from '../../settings/values'
 import { dataChoices } from '../choices'
@@ -32,11 +32,16 @@ const AMOUNT = { field: 'amount', compute: 'sum', label: 'amount' }
 
 describe('chartSpec', () => {
   it('draws the proposals of each kind', () => {
-    expect(draw('lines')).toEqual({ kind: 'lines', x: { ...DAY, step: 'month' }, y: [AMOUNT] })
-    expect(draw('bars')).toMatchObject({ kind: 'bars', direction: 'vertical' })
+    expect(draw('line')).toEqual({ kind: 'line', x: { ...DAY, period: 'month' }, y: [AMOUNT] })
+    expect(draw('bar')).toMatchObject({ kind: 'bar', direction: 'vertical' })
     expect(draw('donut')).toEqual({ kind: 'pie', x: COUNTRY, y: [AMOUNT] })
-    expect(draw('ranks')).toEqual({ kind: 'ranks', y: [AMOUNT], series: COUNTRY, best: 'highest' })
-    expect(draw('radar', { stack: 'shares' })).toEqual({ kind: 'radar', x: COUNTRY, y: [AMOUNT] })
+    expect(draw('ranking')).toEqual({
+      kind: 'ranking',
+      y: [AMOUNT],
+      series: COUNTRY,
+      best: 'highest',
+    })
+    expect(draw('radar', { stack: 'share' })).toEqual({ kind: 'radar', x: COUNTRY, y: [AMOUNT] })
     expect(draw('funnel', { sort: 'value', direction: 'horizontal' })).toMatchObject({
       kind: 'funnel',
       direction: 'horizontal',
@@ -59,44 +64,44 @@ describe('chartSpec', () => {
       sort: 'value',
     })
     expect(draw('waffle', { x: 'day', series: 'country' })).toEqual({
-      kind: 'units',
-      x: { ...DAY, step: 'month' },
+      kind: 'unit',
+      x: { ...DAY, period: 'month' },
       y: [AMOUNT],
       series: COUNTRY,
     })
     expect(draw('heatmap')).toMatchObject({ kind: 'heatmap', x: DAY, series: COUNTRY })
-    expect(draw('calendar')).toEqual({ kind: 'heatmap', x: { ...DAY, step: 'day' }, y: [AMOUNT] })
+    expect(draw('calendar')).toEqual({ kind: 'heatmap', x: { ...DAY, period: 'day' }, y: [AMOUNT] })
     expect(draw('calendar', {}, FIELDS.slice(1, 2))).toBeNull()
   })
 
   it('draws nothing without the column that a kind needs', () => {
     const names = FIELDS.slice(1, 2)
     expect(draw('histogram', {}, names)).toBeNull()
-    expect(draw('flows', {}, names)).toBeNull()
+    expect(draw('sankey', {}, names)).toBeNull()
   })
 
   it('groups the dates as chosen', () => {
-    expect(draw('lines', { grouping: 'week', every: 2 })?.x).toMatchObject({
-      step: { every: 2, unit: 'week' },
+    expect(draw('line', { grouping: 'week', every: 2 })?.x).toMatchObject({
+      period: { every: 2, unit: 'week' },
     })
-    expect(draw('lines', { grouping: 'none' })?.x).toEqual({ ...DAY, type: 'date' })
-    expect(draw('lines', { grouping: 'part:month' })).toMatchObject({
+    expect(draw('line', { grouping: 'none' })?.x).toEqual({ ...DAY, type: 'date' })
+    expect(draw('line', { grouping: 'part:month' })).toMatchObject({
       x: { part: 'month' },
-      series: { field: 'day', step: 'year' },
+      series: { field: 'day', period: 'year' },
     })
   })
 
   it('draws the values as they are, the count of the rows left out', () => {
-    expect(draw('lines', { compute: NONE, y: [ROWS, 'amount'] })).toMatchObject({
+    expect(draw('line', { compute: NONE, y: [ROWS, 'amount'] })).toMatchObject({
       x: { ...DAY, type: 'date' },
       y: [{ field: 'amount', label: 'amount' }],
     })
   })
 
   it('orders and stacks as chosen, an order made by hand first', () => {
-    const values = { sort: 'value', stack: 'shares', order: ['b', 'a'], 'bins.width': 5 }
-    expect(draw('bars', values)).toMatchObject({ sort: 'value', stack: 'shares' })
-    expect(draw('pie', values)).toMatchObject({ sort: 'given', order: ['b', 'a'] })
+    const values = { sort: 'value', stack: 'share', seriesOrder: ['b', 'a'], 'bins.width': 5 }
+    expect(draw('bar', values)).toMatchObject({ sort: 'value', stack: 'share' })
+    expect(draw('pie', values)).toMatchObject({ sort: 'data', seriesOrder: ['b', 'a'] })
     expect(draw('histogram', values)?.x?.bins).toEqual({ width: 5 })
   })
 })

@@ -3,6 +3,7 @@
  * color. With series, one drawing per value of X, all with marks of the same size.
  */
 
+import { given } from '../../settings/words'
 import type { ChartMessage } from '../../messages'
 import type { Point } from '../arc'
 import type { Model } from '../model'
@@ -65,13 +66,13 @@ export function layoutUnits(model: Model, setting: Setting): Omit<Scene, 'series
     top: above + 2,
     bottom: Math.max(above + 3, size.height - notes.height - 4),
   }
-  const { mark, gap, layout } = options.units
+  const { shape, gap, layout } = options.unit
   const grid = gridOf(pixel)
   const apart = layout === 'columns' || layout === 'groups'
   const placed = (apart ? placeApart : placeTogether)(units, room, setting)
   const parts = placed.map(({ points, pitch, part, tile, labels }, index): Drawn => {
     // Squares stand on the pixels of the screen: their gaps are all the same.
-    const square = mark === 'square' && pitch >= 3
+    const square = shape === 'square' && pitch >= 3
     const side = square
       ? Math.max(grid.line(1), pitch - (gap === 0 ? 0 : grid.line(pitch * gap)))
       : Math.max(0.5, pitch * (1 - gap))
@@ -81,7 +82,7 @@ export function layoutUnits(model: Model, setting: Setting): Omit<Scene, 'series
           y: grid.near(y - side / 2) + side / 2,
         }))
       : points
-    const shapes = drawMarks(own, side, part.color, mark, `${id}-mark-${index}`)
+    const shapes = drawMarks(own, side, part.color, shape, `${id}-mark-${index}`)
     return { ...part, tile, points, size: pitch, shapes, labels }
   })
   return {
@@ -112,7 +113,7 @@ interface Placed {
 /**
  * Part of the circle that the seats take, in degrees, and their hole, as a share of the radius.
  */
-const SEATS = { circle: { sweep: 360, hole: 0.18 }, half: { sweep: 180, hole: 0.36 } }
+const SEATS = { circle: { sweep: 360, hole: 0.18 }, 'half-circle': { sweep: 180, hole: 0.36 } }
 
 /**
  * Cuts a room into equal ones, as large as they can be.
@@ -160,35 +161,42 @@ const countOf = ({ parts }: Tile) => parts.reduce((all, { marks }) => all + mark
  */
 function placeTogether({ tiles }: Units, room: Box, setting: Setting): Placed[] {
   const { options, theme, measure } = setting
-  const { layout, columns: asked, count, turn } = options.units
+  const { layout, marksPerRow: asked, by, rotation } = options.unit
   const titled = tiles.some(({ title }) => title !== '')
   const rooms = split(tiles.length, room, titled ? TITLE : 0)
   const most = Math.max(1, ...tiles.map(countOf))
   const inner = rooms.map((one) => ({ ...one, top: one.top + (titled ? TITLE : 0) }))
   const [first = room] = inner
   const [wide, high] = [first.right - first.left, Math.max(1, first.bottom - first.top)]
-  const seated = layout === 'circle' || layout === 'half'
-  const fill = options.units.fill === 'auto' ? (seated ? 'right' : 'down') : options.units.fill
-  const columns = asked || (count === 'share' ? Math.min(10, most) : columnsFor(most, wide, high))
+  const seated = layout === 'circle' || layout === 'half-circle'
+  const fill = options.unit.fill === 'auto' ? (seated ? 'right' : 'down') : options.unit.fill
+  const columns =
+    given(asked) ?? (by === 'share' ? Math.min(10, most) : columnsFor(most, wide, high))
   const frame = { columns: Math.min(columns, most), rows: Math.ceil(most / columns) }
   const rough = Math.min(wide / frame.columns, high / frame.rows)
   const pitch = rough >= 3 ? gridOf(setting.pixel).down(rough) : rough
   let place: (marks: number, own: Box, smaller: Box) => Places
   if (seated) {
     const usual = SEATS[layout]
-    const { sweep, hole, rows } = options.units
-    const seats = { sweep: sweep || usual.sweep, hole: hole ?? usual.hole, rows, turn, fill }
+    const { sweep, hole, rows } = options.unit
+    const seats = {
+      sweep: given(sweep) ?? usual.sweep,
+      hole: given(hole) ?? usual.hole,
+      rows: given(rows),
+      rotation,
+      fill,
+    }
     place = (marks, _, smaller) => inSeats(marks, smaller, seats)
   } else if (layout === 'grid') {
     place = (marks, own) => inGrid(marks, own, frame, pitch, fill)
   } else {
-    const { neck, tube, mark } = options.units
-    const { path, box } =
+    const { neckWidth, neckHeight, shape } = options.unit
+    const { path, viewBox } =
       layout === 'funnel'
-        ? { path: funnelOf(neck, tube), box: [0, 0, 100, 100] }
+        ? { path: funnelOf(neckWidth, neckHeight), viewBox: [0, 0, 100, 100] }
         : outlineOf(layout as Parameters<typeof outlineOf>[0])
-    const outline = turned(linesOf(path), box, turn)
-    const even = mark === 'square'
+    const outline = turned(linesOf(path), viewBox, rotation)
+    const even = shape === 'square'
     place = (marks, _, smaller) => inOutline(marks, outline.lines, outline.box, smaller, fill, even)
   }
   return tiles.flatMap((tile, index) => {
@@ -234,7 +242,9 @@ function placeTogether({ tiles }: Units, room: Box, setting: Setting): Placed[] 
 function placeApart({ tiles }: Units, room: Box, setting: Setting): Placed[] {
   const { options, theme, measure, format, spec, pixel } = setting
   const { field = '' } = spec.y[0] ?? {}
-  const { layout, columns: asked, across, names } = options.units
+  const { layout, names } = options.unit
+  const asked = given(options.unit.marksPerRow)
+  const partsPerRow = given(options.unit.partsPerRow)
   const titled = tiles.some(({ title }) => title !== '')
   const title = titled ? TITLE : 0
   const rooms = split(tiles.length, room, title)
@@ -257,15 +267,15 @@ function placeApart({ tiles }: Units, room: Box, setting: Setting): Placed[] {
       return { lanes, lane, row, high, pitch, width: 1 }
     }
     let [pitch, width] = [0, 1]
-    for (let one = asked || 1; one <= (asked || most); one += 1) {
+    for (let one = asked ?? 1; one <= (asked ?? most); one += 1) {
       const size = Math.min((lane * 0.8) / one, high / Math.ceil(most / one))
       if (size > pitch + 1e-9) [pitch, width] = [size, one]
     }
     if (pitch >= 3) pitch = gridOf(pixel).down(pitch)
     return { lanes, lane, row, high, pitch, width }
   }
-  let best = sizeWith(across === 0 ? count : Math.min(across, count))
-  if (across === 0 && !inColumns) {
+  let best = sizeWith(Math.min(partsPerRow ?? count, count))
+  if (partsPerRow === null && !inColumns) {
     for (let lanes = count - 1; lanes > 0; lanes -= 1) {
       const next = sizeWith(lanes)
       if (next.pitch > best.pitch * 1.05) best = next
@@ -319,12 +329,12 @@ function notesOf(model: Model, { each, without }: Units, setting: Setting): Note
   const { field = '' } = spec.y[0] ?? {}
   const messages: ChartMessage[] = [
     ...model.notes.map(({ code, count }) => ({ code, values: { count } })),
-    ...(without > 0 ? [{ code: 'without-value', values: { count: without } }] : []),
+    ...(without > 0 ? [{ code: 'value-missing', values: { count: without } }] : []),
   ]
   const mark =
     each === null || each === 1
       ? []
-      : [{ code: 'one-mark', values: { value: format(each, field, 'label') } }]
+      : [{ code: 'unit-one-mark', values: { value: format(each, field, 'label') } }]
   const { together, partial } = tellDates([model.x[0], model.x.at(-1)], model.extent, setting)
   return [
     ...mark.map((message) => ({ text: describe(message), warning: false })),

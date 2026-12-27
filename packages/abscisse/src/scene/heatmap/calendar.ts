@@ -34,7 +34,7 @@ export function placeCalendar(model: Model, room: Box, setting: Setting): Placed
   const { field = '' } = spec.x ?? {}
   const days = model.x.map((value) => {
     const named = typeof value === 'string' ? readName(value) : null
-    if (named === null || named.unit !== 'day') throw new ChartError('calendar-days')
+    if (named === null || named.unit !== 'day') throw new ChartError('heatmap-calendar-days')
     return (readInstant(value as string) as { day: number }).day
   })
   const years = [...new Set(days.map((day) => dateOf(day).year))]
@@ -47,7 +47,7 @@ export function placeCalendar(model: Model, room: Box, setting: Setting): Placed
     const start = mondayOf(several ? dayOf(year, 1, 1) : first)
     return { year, own, start, first, last, weeks: Math.floor((last - start) / 7) + 1 }
   })
-  const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => format(day, field, 'weekday'))
+  const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => format(day, field, 'day-of-week'))
   const titles = years.map((year) => format(String(year), field, 'label'))
   const beside = Math.ceil(Math.max(...weekdays.map(measure))) + GAP
   const yearly = several ? Math.ceil(Math.max(...titles.map(measure))) + GAP : 0
@@ -58,7 +58,7 @@ export function placeCalendar(model: Model, room: Box, setting: Setting): Placed
   const high = (room.bottom - room.top - (blocks.length - 1) * APART) / blocks.length - head
   const rough = Math.min((room.right - left) / weeks, high / 7, LARGEST)
   const step = rough >= 3 ? grid.down(rough) : Math.max(0.5, rough)
-  const gap = Math.min(options.heat.gap === 0 ? 0 : grid.line(options.heat.gap), step / 3)
+  const gap = Math.min(options.heatmap.gap === 0 ? 0 : grid.line(options.heatmap.gap), step / 3)
   const [values, absent] = [model.series[0]?.values ?? [], model.series[0]?.absent ?? []]
   const height = blocks.length * (head + 7 * step) + (blocks.length - 1) * APART
   let top = grid.near(room.top + Math.max(0, room.bottom - room.top - height) / 2)

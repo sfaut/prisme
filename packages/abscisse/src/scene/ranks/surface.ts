@@ -37,7 +37,7 @@ export function podiumSurface(podium: readonly Placed[], setting: Setting): Surf
     share: '',
     pointed: false,
   })
-  const behind = describe({ code: 'gap-with-first', values: {} })
+  const behind = describe({ code: 'ranking-difference', values: {} })
   return boxSurface(
     podium,
     order,
@@ -91,7 +91,7 @@ export function bumpGuides(
       'fill-opacity': VEIL,
     },
   }
-  const faded = options.ranks.fade && discs.length > 0
+  const faded = options.ranking.faded && discs.length > 0
   // An edge of the background first: the line passes over those it crosses.
   const thicker = (more: number, change = {}): Shape[] =>
     line.map(({ attributes, ...shape }) => ({

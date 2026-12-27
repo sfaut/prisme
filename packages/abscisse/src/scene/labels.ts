@@ -4,7 +4,7 @@
  */
 
 import { boundsOf, type Frame } from './axes'
-import { inkOn } from './ink'
+import { textColorOn } from './ink'
 import { colorOf } from './legend'
 import type { Model } from './model'
 import { boxOf } from './references'
@@ -93,7 +93,7 @@ export function drawLabels(input: LabelsInput, setting: Setting): Shape[] {
       const part = Math.abs((layer?.top[place] ?? 0) - (layer?.base[place] ?? 0))
       const { field = '' } = model.series[series] ?? {}
       const text =
-        spec.stack === 'shares'
+        spec.stack === 'share'
           ? format(part, field, 'share')
           : format(valueOf(spot), field, 'label')
       const width = measure(text)
@@ -144,7 +144,7 @@ function writeInside(
   { box }: Spot,
   color: string,
   { room }: LabelsInput,
-  { options, theme, ink = inkOn }: Setting,
+  { options, theme, ink = textColorOn }: Setting,
 ): Shape[] {
   if (box === undefined) return []
   const fits = box.right - box.left >= width + 2 && box.bottom - box.top >= FONT_SIZE + 3

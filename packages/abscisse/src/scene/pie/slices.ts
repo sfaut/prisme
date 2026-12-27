@@ -124,12 +124,12 @@ export function colorsOf({ root }: PieModel, setting: Setting): (node: Node) => 
  * Number of rings to draw: the levels under a slice, as many as the settings show.
  *
  * @param node Slice in the center.
- * @param depth Rings shown, 0 for all.
+ * @param most Rings shown, at most.
  */
-export function ringsOf(node: Node, depth: number): number {
+export function ringsOf(node: Node, most: number): number {
   let count = 0
   let level = [node]
-  while (level.length > 0 && (depth === 0 || count < depth)) {
+  while (level.length > 0 && count < most) {
     level = level.flatMap(({ children }) => children)
     if (level.length > 0) count += 1
   }

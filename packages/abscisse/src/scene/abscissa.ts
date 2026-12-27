@@ -10,7 +10,7 @@ import { writeX } from './kinds'
 import type { Measure } from './measure'
 import type { Model } from './model'
 import { FONT_SIZE, type Shape, textAt, type Theme } from './shapes'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import { cut, wrap } from './texts'
 
 /**
@@ -38,7 +38,7 @@ const TURN = Math.SQRT1_2
  */
 export interface AbscissaInput {
   model: Model
-  settings: SettledOptions['axes']['x']
+  settings: CompleteOptions['axes']['x']
   field: string
 
   /**
@@ -154,7 +154,7 @@ function within(x: number, text: string, width: number, measure: Measure): numbe
  */
 function gridLine(x: number, frame: Frame, theme: Theme): Shape {
   const { top, bottom } = frame
-  return { name: 'line', attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.line } }
+  return { name: 'line', attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.axis } }
 }
 
 /**
@@ -184,7 +184,7 @@ function drawTier(tier: DateTier, top: number, start: number, input: AbscissaInp
   const { from, to, text } = tier
   const line: Shape = {
     name: 'line',
-    attributes: { x1: from, x2: from, y1: top, y2: top + LINE, stroke: theme.line },
+    attributes: { x1: from, x2: from, y1: top, y2: top + LINE, stroke: theme.axis },
   }
   const alone = from === start && to === input.range[1]
   const x = within((from + to) / 2, text, width, measure)
@@ -255,7 +255,7 @@ function turnedTicks(input: AbscissaInput): { ticks: Tick[]; tiers: DateTier[]; 
       : { ticks: thin(input, room), tiers: [] }
   const shorten = ({ x, lines }: Tick): Tick => {
     // A text goes down to the left of its point: it must not leave the drawing.
-    const most = Math.min(labels.maxSize, (x + 4) / TURN)
+    const most = Math.min(labels.maxLength, (x + 4) / TURN)
     return { x, lines: [cut(lines[0] ?? '', most, measure)] }
   }
   return { ticks: ticks.map(shorten), tiers, turn: true }

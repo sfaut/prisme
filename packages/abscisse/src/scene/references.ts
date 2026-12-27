@@ -3,6 +3,7 @@
  * its bounds are given; a line that has no place is told in words.
  */
 
+import { given } from '../settings/words'
 import type { Reference } from '../contracts/options'
 import type { Value } from '../contracts/data'
 import { finer, readName } from '../dates/names'
@@ -59,8 +60,9 @@ export function placeReferences(
   setting: Setting,
 ): { placed: Fixed[]; outside: string[] } {
   const { spec, options } = setting
-  const { min, max, scale } = options.axes.y
-  const [low, high] = spec.stack === 'shares' ? [min ?? 0, max ?? 100] : [min, max]
+  const { scale } = options.axes.y
+  const [min, max] = [given(options.axes.y.min), given(options.axes.y.max)]
+  const [low, high] = spec.stack === 'share' ? [min ?? 0, max ?? 100] : [min, max]
   valuesOf(setting)
   const placed: Fixed[] = []
   const outside: string[] = []
@@ -149,13 +151,13 @@ export function drawReferences(
   const lines: Shape[] = []
   const names: Shape[] = []
   for (const { reference, at } of placed) {
-    const { axis, label = '', color = '' } = reference
+    const { axis, label = '', color = 'auto' } = reference
     const position = axis === 'y' ? valueAt(at) : at
     const upright = (axis === 'x') !== lying
     const ends = upright
       ? { x1: position, x2: position, y1: top, y2: bottom }
       : { x1: left, x2: right, y1: position, y2: position }
-    const stroke = color === '' ? theme.text : color
+    const stroke = given(color) ?? theme.text
     const pen = { stroke, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }
     lines.push({ name: 'line', attributes: { ...ends, ...pen } })
     if (label === '') continue

@@ -8,13 +8,13 @@
 import {
   type ChartSpec,
   type ChartState,
-  type DataProvider,
+  type DataSource,
   mergeOptions,
   type Picked,
   type Reference,
   type Size,
 } from 'abscisse'
-import { Abscisse } from 'abscisse/vue'
+import { AbscisseChart } from 'abscisse/vue'
 import { computed, useTemplateRef } from 'vue'
 
 import type { ChartPalette } from '@/api/generated/ChartPalette'
@@ -37,7 +37,7 @@ const props = defineProps<{
   /**
    * Where the figures come from.
    */
-  provider: DataProvider
+  provider: DataSource
   /**
    * Settings changed: those of the preferences, then those of the chart over
    * them.
@@ -111,7 +111,7 @@ defineExpose({
 </script>
 
 <template>
-  <abscisse
+  <abscisse-chart
     ref="chart"
     :spec
     :provider

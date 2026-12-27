@@ -3,7 +3,7 @@
  * comes in the order of the data, a number or a date from the lowest to the highest.
  */
 
-import type { NumberClass, Value } from '../contracts/data'
+import type { Bin, Value } from '../contracts/data'
 import type { Bins, Dimension } from '../contracts/spec'
 import { readInstant } from '../dates/instant'
 import { partOf, valuesOf } from '../dates/parts'
@@ -48,7 +48,7 @@ export interface Groups {
   /**
    * Bounds of each group, when they are classes.
    */
-  classes?: NumberClass[]
+  classes?: Bin[]
 
   /**
    * Whether every period of the time covered, or every class, is there, those without data included.
@@ -76,7 +76,7 @@ export interface Groups {
  */
 export function groupBy(values: readonly Value[], group: Dimension): Groups {
   if (group.bins !== undefined) return groupClasses(values, group.field, group.bins)
-  if (group.step !== undefined || group.part !== undefined) return groupDates(values, group)
+  if (group.period !== undefined || group.part !== undefined) return groupDates(values, group)
   const plain = groupValues(values, group)
   return group.type === 'date' ? { ...plain, extent: extentOf(values, group) } : plain
 }
@@ -185,7 +185,7 @@ function instantOf(value: number | string, field: string, row: number) {
  * @param group How to group them.
  */
 function groupDates(values: readonly Value[], group: Dimension): Groups {
-  const slicing = group.step === undefined ? null : slicingOf(group.step)
+  const slicing = group.period === undefined ? null : slicingOf(group.period)
   const { part = 'month' } = group
   const read = new Map<Value, number>()
   const indexes = values.map((value, row) => {

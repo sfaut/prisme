@@ -19,7 +19,7 @@ export function drawOutline(
   color: string,
   { options, theme }: Setting,
 ): { area: Shape[]; line: Shape[] } {
-  const { absent, area, areaOpacity, line } = options
+  const { missing, area, areaOpacity, width, points: shown } = options.radar
   const known = points.flatMap((point, place) => (point === null ? [] : [{ point, place }]))
   const count = points.length
   const sides =
@@ -30,15 +30,15 @@ export function drawOutline(
           return { from, to, whole: (from.place + 1) % count === to.place }
         })
   const whole = sides.length === count
-  const joined = absent === 'join' || absent === 'dashed'
+  const joined = missing === 'join' || missing === 'dashed'
   const text = ({ x, y }: Point) => `${x},${y}`
-  const drawn = sides.filter((side) => side.whole || absent === 'join')
-  const dashed = absent === 'dashed' ? sides.filter((side) => !side.whole) : []
+  const drawn = sides.filter((side) => side.whole || missing === 'join')
+  const dashed = missing === 'dashed' ? sides.filter((side) => !side.whole) : []
   const ring = `M${known.map(({ point }) => text(point)).join('L')}Z`
   const stroke = {
     fill: 'none',
     stroke: color,
-    'stroke-width': line.width,
+    'stroke-width': width,
     'stroke-linejoin': 'round',
     'stroke-linecap': 'round',
   }
@@ -50,10 +50,10 @@ export function drawOutline(
       !joined &&
       !sides.some((side) => side.whole && (side.from.place === place || side.to.place === place)),
   )
-  const discs = line.points === 'all' ? known : alone
+  const discs = shown === 'all' ? known : alone
   return {
     area:
-      area !== false && (whole || joined) && known.length > 2
+      area && (whole || joined) && known.length > 2
         ? [{ name: 'path', attributes: { d: ring, fill: color, 'fill-opacity': areaOpacity } }]
         : [],
     line: [
@@ -75,7 +75,7 @@ export function drawOutline(
         attributes: {
           cx: point.x,
           cy: point.y,
-          r: line.width + 1.5,
+          r: width + 1.5,
           fill: color,
           stroke: theme.surface,
           'stroke-width': 1.5,

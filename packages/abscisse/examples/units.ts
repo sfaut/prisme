@@ -18,26 +18,26 @@ const SEATS = rowsOf(
   'group',
   'seats',
 )
-const ASSEMBLY: ChartSpec = { kind: 'units', x: { field: 'group' }, y: [{ field: 'seats' }] }
+const ASSEMBLY: ChartSpec = { kind: 'unit', x: { field: 'group' }, y: [{ field: 'seats' }] }
 
 const VISITS = rowsOf({ Train: 46, Car: 31, Bicycle: 15, 'On foot': 8 }, 'way', 'people')
-const WAYS: ChartSpec = { kind: 'units', x: { field: 'way' }, y: [{ field: 'people' }] }
+const WAYS: ChartSpec = { kind: 'unit', x: { field: 'way' }, y: [{ field: 'people' }] }
 
 const STEPS = rowsOf(
   { Visits: 9600, Baskets: 4100, Orders: 1700, 'Second orders': 600 },
   'step',
   'people',
 )
-const PIPE: ChartSpec = { kind: 'units', x: { field: 'step' }, y: [{ field: 'people' }] }
+const PIPE: ChartSpec = { kind: 'unit', x: { field: 'step' }, y: [{ field: 'people' }] }
 
-const WAFFLE: ChartOptions = { units: { mark: 'square', count: 'share', gap: 0.12 } }
+const WAFFLE: ChartOptions = { unit: { shape: 'square', by: 'share', gap: 0.12 } }
 
 /**
  * A cup, drawn for this page in a box of 24 by 24.
  */
 const CUP = {
   path: 'M3 5H18V8H19A3.5 3.5 0 0 1 19 15H17.6A7 7 0 0 1 13 19H8A5 5 0 0 1 3 14ZM18 10V13H19A1.5 1.5 0 0 0 19 10Z',
-  box: [0, 0, 24, 24],
+  viewBox: [0, 0, 24, 24],
 }
 
 /**
@@ -56,63 +56,66 @@ export const UNITS: Example[] = [
     text: 'One seat per member, in a half circle: each group takes a sector, from the left.',
     data: SEATS,
     spec: ASSEMBLY,
-    options: { units: { layout: 'half' } },
+    options: { unit: { layout: 'half-circle' } },
   },
   {
     title: 'Circle',
     text: 'The same seats all around.',
     data: SEATS,
     spec: ASSEMBLY,
-    options: { units: { layout: 'circle' }, legend: { place: 'right' } },
+    options: { unit: { layout: 'circle' }, legend: { place: 'right' } },
   },
   {
     title: 'Groups',
     text: 'One round group per value, its name and its figure under it.',
     data: SEATS,
     spec: ASSEMBLY,
-    options: { units: { layout: 'groups' }, legend: { place: 'none' } },
+    options: { unit: { layout: 'groups' }, legend: { place: 'none' } },
   },
   {
     title: 'Columns of people',
-    text: 'Bars that can be counted, drawn here with the mark "person".',
+    text: 'Bars that can be counted, drawn here with the shape "person".',
     data: VISITS,
     spec: WAYS,
-    options: { units: { layout: 'columns', mark: 'person', gap: 0.05 }, legend: { place: 'none' } },
+    options: { unit: { layout: 'columns', shape: 'person', gap: 0.05 }, legend: { place: 'none' } },
   },
   {
     title: 'Funnel',
     text: 'Beyond 400 marks, each one stands for a round number, written under the drawing.',
     data: STEPS,
     spec: PIPE,
-    options: { units: { layout: 'funnel' }, legend: { place: 'right' } },
+    options: { unit: { layout: 'funnel' }, legend: { place: 'right' } },
   },
   {
     title: 'Inside a heart, made of hearts',
     text: 'Any outline can be the arrangement, the mark, or both.',
     data: VISITS,
     spec: WAYS,
-    options: { units: { layout: 'heart', mark: 'heart', each: 0.5 }, legend: { place: 'right' } },
+    options: {
+      unit: { layout: 'heart', shape: 'heart', perMark: 0.5 },
+      legend: { place: 'right' },
+    },
   },
   {
     title: 'Inside a house',
     text: 'The parts can go up, down or to the right.',
     data: SEATS,
     spec: ASSEMBLY,
-    options: { units: { layout: 'house', mark: 'square', fill: 'up' }, legend: { place: 'right' } },
+    options: { unit: { layout: 'house', shape: 'square', fill: 'up' }, legend: { place: 'right' } },
   },
   {
     title: 'A mark of your own',
     text: 'The path of an SVG and its box.',
     data: VISITS,
     spec: WAYS,
-    options: { units: { mark: CUP, columns: 20, gap: 0.08 } },
+    options: { unit: { shape: CUP, marksPerRow: 20, gap: 0.08 } },
   },
   {
     title: 'An image as a mark',
-    text: 'The address of an image, or a file written as a data: address. It takes the color of its part, unless "tint" is false.',
+    text: 'The address of an image, or a file written as a data: address. It takes the color of its part, unless "tinted" is false.',
     data: VISITS,
     spec: WAYS,
-    options: { units: { mark: { image: LEAF }, columns: 20, gap: 0.08 } },
+    options: { unit: { shape: { image: LEAF }, marksPerRow: 20, gap: 0.08 } },
   },
 ]
 
@@ -136,13 +139,13 @@ const OUTLINES = [
  * Every mark, then every arrangement, one small chart each.
  */
 export const FORMS: Record<string, { name: string; options: ChartOptions }[]> = {
-  Marks: (['circle', 'square', ...OUTLINES] as const).map((mark) => ({
-    name: mark,
-    options: { units: { mark, count: 'share', total: 25, columns: 5, gap: 0.1 } },
+  Shapes: (['circle', 'square', ...OUTLINES] as const).map((shape) => ({
+    name: shape,
+    options: { unit: { shape, by: 'share', marks: 25, marksPerRow: 5, gap: 0.1 } },
   })),
   Arrangements: (
-    ['grid', 'circle', 'half', 'groups', 'columns', 'funnel', ...OUTLINES] as const
-  ).map((layout) => ({ name: layout, options: { units: { layout, count: 'share', total: 200 } } })),
+    ['grid', 'circle', 'half-circle', 'groups', 'columns', 'funnel', ...OUTLINES] as const
+  ).map((layout) => ({ name: layout, options: { unit: { layout, by: 'share', marks: 200 } } })),
 }
 
 /**
@@ -166,15 +169,15 @@ export const WAFFLES: Example[] = [
     text: 'With "whole", what is missing stays gray.',
     data: [{ way: 'Subscribers', people: 6300 }],
     spec: WAYS,
-    options: { units: { ...WAFFLE.units, whole: 10000, fill: 'up' }, legend: { place: 'right' } },
+    options: { unit: { ...WAFFLE.unit, whole: 10000, fill: 'up' }, legend: { place: 'right' } },
   },
   {
     title: 'One waffle per quarter',
     text: 'Dates on X and a series: one waffle per period, each one a hundred squares, so that the shares compare.',
     data: TWO_YEARS,
     spec: {
-      kind: 'units',
-      x: { field: 'sold_at', step: 'quarter' },
+      kind: 'unit',
+      x: { field: 'sold_at', period: 'quarter' },
       y: [{ field: 'amount', compute: 'sum' }],
       series: { field: 'country' },
     },
@@ -185,11 +188,11 @@ export const WAFFLES: Example[] = [
     text: 'A square stands for the same amount everywhere: a better year has more of them.',
     data: TWO_YEARS,
     spec: {
-      kind: 'units',
-      x: { field: 'sold_at', step: 'year' },
+      kind: 'unit',
+      x: { field: 'sold_at', period: 'year' },
       y: [{ field: 'amount', compute: 'sum' }],
       series: { field: 'country' },
     },
-    options: { units: { mark: 'square', gap: 0.12, columns: 20, fill: 'up' } },
+    options: { unit: { shape: 'square', gap: 0.12, marksPerRow: 20, fill: 'up' } },
   },
 ]

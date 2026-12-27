@@ -161,7 +161,7 @@ function paint(name: string, color: string): void {
       />
     </li>
     <li v-if="series.length > MOST_LISTED" class="text-fg-secondary">
-      {{ $t('chart.message.ranks_more', { count: series.length - MOST_LISTED }) }}
+      {{ $t('chart.message.ranking_more', { count: series.length - MOST_LISTED }) }}
     </li>
   </ul>
 </template>

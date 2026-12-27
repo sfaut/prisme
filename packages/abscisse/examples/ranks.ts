@@ -39,7 +39,7 @@ const BY_YEAR: Rows = Object.entries(YEARS).flatMap(([year, products]) =>
 )
 
 const PODIUM: ChartSpec = {
-  kind: 'ranks',
+  kind: 'ranking',
   y: [{ field: 'sales' }],
   series: { field: 'product' },
 }
@@ -54,7 +54,7 @@ export const RANKS: Example[] = [
     text: 'Without a period: three steps, then the rest below. The height of a step says the rank; the value is written.',
     data: SALES,
     spec: PODIUM,
-    options: { ranks: { gap: true } },
+    options: { ranking: { difference: true } },
   },
   {
     title: 'Two first ones',
@@ -75,6 +75,6 @@ export const RANKS: Example[] = [
       row.product === 'Novels' && row.year === '2024' ? { ...row, sales: 100 } : row,
     ),
     spec: OVER_TIME,
-    options: { ranks: { top: 5, bend: 0.8 } },
+    options: { ranking: { maxRanks: 5, bend: 0.8 } },
   },
 ]

@@ -6,17 +6,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp, h, reactive, ref, shallowReactive } from 'vue'
 
-import type { AbscisseChart } from '../src/element'
+import type { AbscisseChartElement } from '../src/element'
 import '../src/element'
 import {
   type ChartInput,
   type ChartState,
   createChart,
-  type DataProvider,
-  dataProvider,
+  type DataSource,
+  dataSource,
   type Picked,
 } from '../src/index'
-import { Abscisse } from '../src/vue'
+import { AbscisseChart } from '../src/vue'
 import { freeze, sales, settled } from './helpers'
 
 /**
@@ -45,7 +45,7 @@ const mountVue: Mount = (host, input, told) => {
   const props = shallowReactive({ ...input })
   const chart = ref<{ toSvg: Mounted['toSvg'] }>()
   const app = createApp(() =>
-    h(Abscisse, { ...props, ref: chart, onPick: told.pick, onState: told.state }),
+    h(AbscisseChart, { ...props, ref: chart, onPick: told.pick, onState: told.state }),
   )
   app.mount(host)
   return {
@@ -72,12 +72,12 @@ const mountElement: Mount = (host, input, told) => {
 
 const INPUT: ChartInput = freeze({
   spec: {
-    kind: 'lines',
-    x: { field: 'sold_at', step: 'month' },
+    kind: 'line',
+    x: { field: 'sold_at', period: 'month' },
     y: [{ field: 'amount', compute: 'sum' }],
     series: { field: 'country' },
   },
-  provider: dataProvider(sales),
+  provider: dataSource(sales),
   options: { size: { width: 400, height: 200 } },
 })
 
@@ -178,11 +178,11 @@ describe.each([
   })
 
   it('draws again with other settings, without reading again', async () => {
-    const provider = dataProvider(sales)
+    const provider = dataSource(sales)
     const read = vi.spyOn(provider, 'read')
     await start({ provider })
     mounted.update({ options: { ...INPUT.options, line: { width: 7 } } })
-    mounted.update({ spec: { ...INPUT.spec, order: ['Belgique'] } })
+    mounted.update({ spec: { ...INPUT.spec, seriesOrder: ['Belgique'] } })
     mounted.update({ format: (value, _field, place) => `${place} ${value}` })
     await settled()
     await settled()
@@ -194,8 +194,8 @@ describe.each([
   it('reads again when the question changes, and gives up the last answer', async () => {
     const signals: AbortSignal[] = []
     const answers: (() => void)[] = []
-    const source = dataProvider(sales)
-    const provider: DataProvider = {
+    const source = dataSource(sales)
+    const provider: DataSource = {
       capabilities: source.capabilities,
       async read(query, signal) {
         signals.push(signal)
@@ -231,8 +231,8 @@ describe.each([
   })
 
   it('shows why a provider failed, in the language of the application', async () => {
-    const provider: DataProvider = {
-      capabilities: dataProvider([]).capabilities,
+    const provider: DataSource = {
+      capabilities: dataSource([]).capabilities,
       read: () => Promise.reject(new Error('connection lost')),
     }
     await start({
@@ -244,23 +244,34 @@ describe.each([
   })
 
   it('refuses an answer that is not the table asked', async () => {
-    const provider: DataProvider = {
-      capabilities: dataProvider([]).capabilities,
+    const provider: DataSource = {
+      capabilities: dataSource([]).capabilities,
       read: async () => ({ columns: [] }),
     }
     await start({ provider })
-    expect(host.textContent).toBe('the provider answered with 0 columns, 3 asked')
+    expect(host.textContent).toBe('the source answered with 0 columns, 3 asked')
+  })
+
+  it('refuses bins that do not follow the rows', async () => {
+    const { read, capabilities } = dataSource(sales)
+    await start({
+      provider: {
+        capabilities,
+        read: async (query, signal) => ({ ...(await read(query, signal)), bins: [] }),
+      },
+    })
+    expect(host.textContent).toContain('bins:')
   })
 
   it('says that there is nothing to draw', async () => {
-    await start({ provider: dataProvider([]) })
+    await start({ provider: dataSource([]) })
     expect(states).toEqual(['waiting', 'empty'])
     expect(host.textContent).toBe('Nothing to draw')
   })
 
   it('says that it waits, after a moment', async () => {
-    const provider: DataProvider = {
-      capabilities: dataProvider([]).capabilities,
+    const provider: DataSource = {
+      capabilities: dataSource([]).capabilities,
       read: () => new Promise(() => {}),
     }
     await start({ provider })
@@ -271,7 +282,7 @@ describe.each([
   })
 
   it('writes under the drawing what the provider left out', async () => {
-    const provider = dataProvider([...sales, { sold_at: null, amount: 1, country: 'France' }])
+    const provider = dataSource([...sales, { sold_at: null, amount: 1, country: 'France' }])
     await start({ provider })
     expect(host.querySelector('svg')?.textContent).toContain('Rows left out for want of a date: 1')
     expect(mounted.toSvg({ width: 300, height: 200 })).toContain('for want of a date')
@@ -334,7 +345,7 @@ describe.each([
   })
 
   it('says that a pie of zeros has nothing to draw', async () => {
-    const provider = dataProvider([{ country: 'France', amount: 0 }])
+    const provider = dataSource([{ country: 'France', amount: 0 }])
     await start({ provider, spec: { kind: 'pie', x: { field: 'country' }, y: INPUT.spec.y } })
     expect(host.textContent).toBe('Nothing to draw')
   })
@@ -417,7 +428,7 @@ describe('core', () => {
     const chart = createChart(host, INPUT)
     await settled()
     await settled()
-    const spec: ChartInput['spec'] = { ...INPUT.spec, stack: 'values' }
+    const spec: ChartInput['spec'] = { ...INPUT.spec, stack: 'value' }
     const axes = { y: { scale: 'log' as const } }
     chart.update({ spec, options: { ...INPUT.options, axes } })
     await settled()
@@ -433,7 +444,7 @@ describe('Vue component', () => {
     const options = reactive({ size: { width: 400, height: 200 }, line: { width: 2 } })
     const spec = reactive(structuredClone(INPUT.spec))
     const { provider } = INPUT
-    const app = createApp(() => h(Abscisse, { spec, provider, options }))
+    const app = createApp(() => h(AbscisseChart, { spec, provider, options }))
     app.mount(host)
     await settled()
     await settled()
@@ -449,12 +460,12 @@ describe('HTML element', () => {
   it('reads its attributes, for a page written by a server', async () => {
     const host = document.createElement('div')
     document.body.append(host)
-    const spec = { kind: 'lines', x: { field: 'm' }, y: [{ field: 'n' }] }
+    const spec = { kind: 'line', x: { field: 'm' }, y: [{ field: 'n' }] }
     const data = [
       { m: 'a', n: 1 },
       { m: 'b', n: 2 },
     ]
-    const element: AbscisseChart = document.createElement('abscisse-chart')
+    const element: AbscisseChartElement = document.createElement('abscisse-chart')
     element.setAttribute('spec', JSON.stringify(spec))
     element.setAttribute('data', JSON.stringify(data))
     element.setAttribute('options', '{"size":{"width":300,"height":100}}')
@@ -465,7 +476,7 @@ describe('HTML element', () => {
     element.setAttribute('spec', '{ kind')
     await settled()
     expect(element.textContent).toBe(
-      'spec is "{ kind": give { kind: "lines", x: { field: "month" }, y: [{ field: "amount" }] }',
+      'spec is "{ kind": give { kind: "line", x: { field: "month" }, y: [{ field: "amount" }] }',
     )
     host.remove()
   })

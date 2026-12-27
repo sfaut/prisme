@@ -93,7 +93,7 @@ export function chartFormat(
 
   return (value, field, place) => {
     // Beside a calendar.
-    if (place === 'weekday') return writePart(Number(value), 'weekday', language)
+    if (place === 'day-of-week') return writePart(Number(value), 'day-of-week', language)
     if (plainly !== null && counted.has(field)) return plainly(value, field, place)
     if (typeof value === 'string') {
       return isDate(dimensions.get(field)) ? writeDate(value, place, language) : value
@@ -128,7 +128,7 @@ export function readNumber(text: string): number | null {
  * @param dimension Column that groups the rows, if the field is one.
  */
 function isDate(dimension: Dimension | undefined): boolean {
-  return dimension !== undefined && (dimension.step !== undefined || dimension.type === 'date')
+  return dimension !== undefined && (dimension.period !== undefined || dimension.type === 'date')
 }
 
 /**
@@ -176,7 +176,7 @@ function writeDate(name: string, place: TextPlace, language: string): string {
  * @param number Its number.
  */
 function writeNumbered(letter: string, number: number): string {
-  if (letter === 'H') return t('chart.number.half', { half: number })
+  if (letter === 'H') return t('chart.number.half_year', { half: number })
   return letter === 'Q'
     ? t('chart.number.quarter', { quarter: number })
     : t('chart.number.week', { week: number })
@@ -198,7 +198,7 @@ function writePart(value: number, part: DatePart, language: string): string {
   switch (part) {
     case 'month':
       return name(value - 1, 1, { month: 'short' })
-    case 'weekday':
+    case 'day-of-week':
       return name(0, value, { weekday: 'short' })
     case 'quarter':
       return writeNumbered('Q', value)

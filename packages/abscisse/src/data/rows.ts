@@ -25,7 +25,7 @@ export function tableFromRows(rows: Rows, query: DataQuery): ChartTable {
     columns: [
       ...query.groups.map((group) => {
         const values = source.column(group.field)
-        const dated = group.type === 'date' || group.step !== undefined
+        const dated = group.type === 'date' || group.period !== undefined
         const numbers = !dated && values.every((value) => typeof value !== 'string')
         const type = dated ? ('date' as const) : (group.type ?? (numbers ? 'number' : 'text'))
         return { name: nameOfGroup(group), type, values }

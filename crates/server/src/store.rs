@@ -258,6 +258,9 @@ static MIGRATIONS: LazyLock<Migrations<'static>> = LazyLock::new(|| {
             "../migrations/internal/0084_notebook_chart_cells.sql"
         ))
         .foreign_key_check(),
+        M::up(include_str!(
+            "../migrations/internal/0085_chart_setting_names.sql"
+        )),
     ])
 });
 
@@ -338,6 +341,7 @@ mod tests {
     use prisme_connectors::flavor::Flavor;
     use prisme_connectors::location::Scheme;
     use prisme_dialects::classify::WriteKind;
+    use serde_json::json;
 
     use super::*;
 
@@ -454,6 +458,90 @@ mod tests {
             .collect::<Result<_, _>>()
             .unwrap();
         assert_eq!(megabytes, [1000, 2148, 2, 100_000]);
+    }
+
+    #[test]
+    fn migration_85_gives_the_saved_charts_the_names_of_abscisse() {
+        let mut connection = at_version(84);
+        let user = ensure_user(&connection, "owner@example.com").unwrap();
+        // Every form of a value: number, switch, list, choice, text with a quote.
+        let former = r#"{"areaOpacity":40.0,"axes.x.title":"a \"b\"","axes.y.grid":false,"bar.radius":3,"compute":"sum","every":2,"grouping":"part:weekday","heat.scale":"two","kind":"ranks","line.width":3,"order":["b","a"],"pie.content":["name"],"stack":"shares","units.mark":"path","units.mark.path":"M0 0H24V24Z","x":"kind"}"#;
+        let renamed = json!({
+            "line.areaOpacity": 40.0,
+            "radar.areaOpacity": 40.0,
+            "axes.x.title": "a \"b\"",
+            "axes.y.grid": false,
+            "bar.cornerRadius": 3,
+            "funnel.cornerRadius": 3,
+            "compute": "sum",
+            "every": 2,
+            "grouping": "part:day-of-week",
+            "heatmap.diverging": "always",
+            "kind": "ranking",
+            "line.width": 3,
+            "radar.width": 3,
+            "seriesOrder": ["b", "a"],
+            "pie.labelContent": ["name"],
+            "stack": "share",
+            "unit.shape": "path",
+            "unit.shape.path": "M0 0H24V24Z",
+            "x": "kind",
+        });
+        connection
+            .execute(
+                "UPDATE users SET charts = json_object('values', json(?1), 'palettes', json('[]'))",
+                [former],
+            )
+            .unwrap();
+        connection
+            .execute_batch(&format!(
+                "INSERT INTO documents (id, user_id, name) VALUES (4, {user}, 'Sales'), (5, {user}, 'Notes');
+                 INSERT INTO editors (id) VALUES (4);
+                 INSERT INTO notebooks (id) VALUES (5);"
+            ))
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO result_tabs (editor_id, position, query, sql, chart)
+                 VALUES (4, 0, 1, '', json_object('shown', json('true'), 'values', json(?1))), (4, 1, 1, '', '{}')",
+                [former],
+            )
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO notebook_cells (notebook_id, position, kind, name, display)
+                 VALUES (5, 0, 'chart', 'a', json_object('chart', json_object('values', json(?1)))),
+                        (5, 1, 'sql', 'b', '')",
+                [former],
+            )
+            .unwrap();
+
+        MIGRATIONS.to_version(&mut connection, 85).unwrap();
+
+        let documents = |sql: &str| -> Vec<serde_json::Value> {
+            connection
+                .prepare(sql)
+                .unwrap()
+                .query_map([], |row| row.get::<_, String>(0))
+                .unwrap()
+                .map(|text| serde_json::from_str(&text.unwrap()).unwrap_or_default())
+                .collect()
+        };
+        assert_eq!(
+            documents("SELECT charts FROM users"),
+            [json!({ "values": renamed, "palettes": [] })]
+        );
+        assert_eq!(
+            documents("SELECT chart FROM result_tabs ORDER BY position"),
+            [json!({ "shown": true, "values": renamed }), json!({})]
+        );
+        assert_eq!(
+            documents("SELECT display FROM notebook_cells ORDER BY position"),
+            [
+                json!({ "chart": { "values": renamed } }),
+                serde_json::Value::Null
+            ]
+        );
     }
 
     #[test]

@@ -3,6 +3,7 @@
  * an opacity over the background, so that light and dark pages each have their own light end.
  */
 
+import { given } from '../../settings/words'
 import type { Setting } from '../setting'
 
 /**
@@ -44,18 +45,18 @@ export interface Tones {
  * @param setting Settings.
  */
 export function tonesOf(values: readonly number[], { options }: Setting): Tones {
-  const { scale, middle, color, under, steps, min, max } = options.heat
+  const { diverging, midpoint, color, colorBelow, shades } = options.heatmap
   const [least, most] = values.reduce(
     ([a, b], value) => [Math.min(a, value), Math.max(b, value)],
     [Infinity, -Infinity],
   )
-  const low = min ?? least
-  const high = Math.max(low, max ?? most)
-  const double = scale === 'two' || (scale === 'auto' && low < middle && high > middle)
-  const first = color || (options.colors[0] ?? 'currentColor')
-  const second = under || farthest(first, options.colors)
-  const count = steps || FINE
-  const far = Math.max(Math.abs(high - middle), Math.abs(low - middle))
+  const low = given(options.heatmap.min) ?? least
+  const high = Math.max(low, given(options.heatmap.max) ?? most)
+  const double = given(diverging) ?? (low < midpoint && high > midpoint)
+  const first = given(color) ?? options.colors[0] ?? 'currentColor'
+  const second = given(colorBelow) ?? farthest(first, options.colors)
+  const count = given(shades) ?? FINE
+  const far = Math.max(Math.abs(high - midpoint), Math.abs(low - midpoint))
   return {
     low,
     high,
@@ -65,7 +66,7 @@ export function tonesOf(values: readonly number[], { options }: Setting): Tones 
       const share = double
         ? far === 0
           ? 0
-          : Math.abs(held - middle) / far
+          : Math.abs(held - midpoint) / far
         : high === low
           ? 1
           : (held - low) / (high - low)
@@ -73,7 +74,7 @@ export function tonesOf(values: readonly number[], { options }: Setting): Tones 
       const step = Math.min(count - 1, Math.floor(share * count + 1e-9))
       const strength = count === 1 ? 1 : step / (count - 1)
       return {
-        color: double && held < middle ? second : first,
+        color: double && held < midpoint ? second : first,
         opacity: LEAST + (1 - LEAST) * strength,
       }
     },

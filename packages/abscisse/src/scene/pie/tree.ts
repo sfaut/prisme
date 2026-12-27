@@ -3,6 +3,7 @@
  * large as its rows together. The smallest ones are gathered at each drawing, as the settings ask.
  */
 
+import { limitOf } from '../../settings/words'
 import type { ChartTable, Value } from '../../contracts/data'
 import type { PieOptions } from '../../contracts/options'
 import type { ChartSpec } from '../../contracts/spec'
@@ -109,13 +110,13 @@ export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
   })
 
   const { values = [], type } = table.columns[0] ?? {}
-  const sort = spec.sort ?? (type === 'text' ? 'value' : 'given')
+  const sort = spec.sort ?? (type === 'text' ? 'value' : 'data')
   settle(root, sort === 'value')
-  const { order = [] } = spec
+  const { seriesOrder = [] } = spec
   const rank = ({ key }: Node) =>
-    order.includes(nameOfValue(key as Value))
-      ? order.indexOf(nameOfValue(key as Value))
-      : order.length
+    seriesOrder.includes(nameOfValue(key as Value))
+      ? seriesOrder.indexOf(nameOfValue(key as Value))
+      : seriesOrder.length
   root.children.sort((a, b) => rank(a) - rank(b))
   const [{ field = '', compute } = {}] = spec.y
   return {
@@ -148,18 +149,18 @@ function settle(node: Node, greatest: boolean): void {
  * alone under the thresholds keeps its name.
  *
  * @param node Parent.
- * @param others Thresholds: a share of the parent, a number of slices, 0 for none.
+ * @param others Thresholds: a share of the parent, a number of slices.
  * @param most Most slices with a color of their own.
  */
 export function slicesOf(
   { children, value, field }: Node,
-  { share = 0, count = 0 }: NonNullable<PieOptions['others']>,
+  { minShare = 0, maxSlices = 'all' }: NonNullable<PieOptions['others']>,
   most: number,
 ): Node[] {
-  const beyond = Math.min(count > 0 ? count : Infinity, most)
+  const beyond = Math.min(limitOf(maxSlices), most)
   const greatest = children.toSorted((a, b) => b.value - a.value || a.index - b.index)
   // When every slice is under the share, it tells nothing apart: the number alone counts.
-  const least = (greatest[0]?.value ?? 0) >= share * value ? share * value : 0
+  const least = (greatest[0]?.value ?? 0) >= minShare * value ? minShare * value : 0
   const small = new Set(greatest.filter((one, rank) => rank >= beyond || one.value < least))
   if (small.size < 2) return children
   const gathered = children.filter((one) => small.has(one))

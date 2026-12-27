@@ -3,7 +3,7 @@
  * the same places. Nothing is computed here: a point given twice is an error.
  */
 
-import type { ChartColumn, ChartTable, NumberClass, Value } from '../contracts/data'
+import type { ChartColumn, ChartTable, Bin, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { readNumbers } from '../data/values'
 import { ChartError } from '../messages'
@@ -57,7 +57,7 @@ export interface Model {
   /**
    * Bounds of each value of X, when they are classes of numbers.
    */
-  classes?: NumberClass[] | undefined
+  classes?: Bin[] | undefined
 
   /**
    * Series, in the order of the drawing.
@@ -88,7 +88,7 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
   const measures = table.columns.slice(names === null ? 1 : 2)
   const places = numbersOf(xs)
   const groups = names === null ? new Map<Value, number>([[null, 0]]) : numbersOf(names)
-  const absent = new Set(table.absent)
+  const absent = new Set(table.empty)
   const counts = countPoints(xs, names, places, groups)
   const twice = counts.findIndex((count) => count > 1)
   if (twice >= 0) {
@@ -123,7 +123,7 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
   const model: Model = {
     x: [...places.keys()],
     placing: { kind: 'texts' },
-    ...(table.classes === undefined ? {} : { classes: classesOf(table.classes, xs, places) }),
+    ...(table.bins === undefined ? {} : { classes: classesOf(table.bins, xs, places) }),
     series,
     extent: table.extent ?? null,
     notes: table.notes ?? [],
@@ -155,12 +155,12 @@ export function modelOfOne(table: ChartTable, spec: ChartSpec): Model {
  * @param places Number of each value of X.
  */
 function classesOf(
-  classes: readonly NumberClass[],
+  classes: readonly Bin[],
   xs: readonly Value[],
   places: ReadonlyMap<Value, number>,
-): NumberClass[] {
-  const own: NumberClass[] = []
-  xs.forEach((x, row) => (own[places.get(x) as number] = classes[row] as NumberClass))
+): Bin[] {
+  const own: Bin[] = []
+  xs.forEach((x, row) => (own[places.get(x) as number] = classes[row] as Bin))
   return own
 }
 
@@ -207,8 +207,9 @@ function countPoints(
  * @param type Type of X.
  */
 function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Model {
-  const { order = [], sort } = spec
-  const rank = ({ name }: Series) => (order.includes(name) ? order.indexOf(name) : order.length)
+  const { seriesOrder = [], sort } = spec
+  const rank = ({ name }: Series) =>
+    seriesOrder.includes(name) ? seriesOrder.indexOf(name) : seriesOrder.length
   const series = model.series.toSorted((a, b) => rank(a) - rank(b))
   const sorted = { ...model, series }
   if (sort === 'value') {
@@ -248,7 +249,7 @@ function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Mode
 function leaveOut(model: Model, known: readonly number[], type: 'number' | 'date'): Model {
   const missing = model.x.indexOf(null)
   const count = model.series.filter(({ values }) => values[missing] !== null).length
-  const note = { code: type === 'date' ? 'without-date' : 'without-number', count }
+  const note = { code: type === 'date' ? 'date-missing' : 'number-missing', count }
   return { ...move(model, known), notes: [...model.notes, note] }
 }
 

@@ -2,7 +2,7 @@
  * The page of the examples: the core in a plain page, then the HTML element.
  */
 
-import { type Chart, type ChartOptions, createChart, dataProvider } from 'abscisse'
+import { type Chart, type ChartOptions, createChart, dataSource } from 'abscisse'
 import 'abscisse/element'
 
 import { AROUND } from './around'
@@ -64,7 +64,7 @@ function show({ title, text, data, spec, options }: Example, place: Element): vo
   place.append(article)
   const drawn = createChart(chart, {
     spec,
-    provider: dataProvider(data),
+    provider: dataSource(data),
     options: { colors: METABASE, ...options },
   })
   drawn.on('pick', (picked) => (told.textContent = `Clicked: ${JSON.stringify(picked)}`))
@@ -108,7 +108,7 @@ function showForms(place: Element): void {
       figure.append(chart, make('figcaption', name))
       list.append(figure)
       const own: ChartOptions = { colors: METABASE, legend: { place: 'none' }, ...options }
-      charts.push(createChart(chart, { ...FORM, provider: dataProvider(FORM.data), options: own }))
+      charts.push(createChart(chart, { ...FORM, provider: dataSource(FORM.data), options: own }))
     }
   }
 }

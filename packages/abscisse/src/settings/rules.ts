@@ -63,20 +63,48 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Rule of a number, which says what it accepts: a word can stand beside it (`numberOr`).
+ */
+export interface NumberRule extends Rule<number> {
+  readonly expected: string
+}
+
+/**
  * A number between two bounds.
  *
  * @param fallback Default.
  * @param min Lowest value.
  * @param max Highest value.
  */
-export function number(fallback: number, min = -Infinity, max = Infinity): Rule<number> {
+export function number(fallback: number, min = -Infinity, max = Infinity): NumberRule {
   const bounds =
     max < Infinity ? ` from ${min} to ${max}` : min > -Infinity ? ` of ${min} or more` : ''
+  const expected = `a number${bounds}`
   return {
     fallback,
+    expected,
     read(value, path) {
       if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-        throw refused(path, value, `a number${bounds}`)
+        throw refused(path, value, expected)
+      }
+      return value
+    },
+  }
+}
+
+/**
+ * A number above 0.
+ *
+ * @param fallback Default.
+ */
+export function above(fallback: number): NumberRule {
+  const expected = 'a number above 0'
+  return {
+    fallback,
+    expected,
+    read(value, path) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+        throw refused(path, value, expected)
       }
       return value
     },
@@ -90,12 +118,15 @@ export function number(fallback: number, min = -Infinity, max = Infinity): Rule<
  * @param min Lowest value.
  * @param max Highest value.
  */
-export function whole(fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): Rule<number> {
+export function whole(fallback: number, min = 0, max = Number.MAX_SAFE_INTEGER): NumberRule {
+  const most = max < Number.MAX_SAFE_INTEGER ? `from ${min} to ${max}` : `of ${min} or more`
+  const expected = `a whole number ${most}`
   return {
     fallback,
+    expected,
     read(value, path) {
       if (!Number.isInteger(value) || (value as number) < min || (value as number) > max) {
-        throw refused(path, value, `a whole number of ${min} or more`)
+        throw refused(path, value, expected)
       }
       return value as number
     },
@@ -161,15 +192,16 @@ const COLOR = /^(#([\da-f]{3}|[\da-f]{6})|var\(--[\w-]+\)|currentcolor)$/i
 /**
  * A color.
  *
- * @param fallback Default; `''` leaves it to the drawing.
+ * @param fallback Default; `'auto'` leaves it to the drawing.
  */
 export function color(fallback: string): Rule<string> {
   return {
     fallback,
     read(value, path) {
-      if (value === '' && fallback === '') return value
+      if (value === 'auto' && fallback === 'auto') return value
       if (typeof value !== 'string' || !COLOR.test(value)) {
-        throw refused(path, value, 'a color, "#217bf4" or "var(--accent)" for example')
+        const word = fallback === 'auto' ? ', or "auto"' : ''
+        throw refused(path, value, `a color, "#217bf4" or "var(--accent)" for example${word}`)
       }
       return value
     },
@@ -177,12 +209,25 @@ export function color(fallback: string): Rule<string> {
 }
 
 /**
- * A rule that also accepts `null`, its default: read in the figures.
+ * A number, or the word that stands for one: `'auto'`, `'all'` or `'none'`.
  *
- * @param rule Rule of a value given.
+ * @param word Word accepted.
+ * @param rule Rule of a number given.
+ * @param fallback Default, the word unless another one is given.
  */
-export function orNull<T>(rule: Rule<T>): Rule<T | null> {
-  return { fallback: null, read: (value, path) => (value === null ? null : rule.read(value, path)) }
+export function numberOr<const Word extends 'auto' | 'all' | 'none'>(
+  word: Word,
+  rule: NumberRule,
+  fallback: number | Word = word,
+): Rule<number | Word> {
+  return {
+    fallback,
+    read(value, path) {
+      if (value === word) return word
+      if (typeof value === 'number') return rule.read(value, path)
+      throw refused(path, value, `${rule.expected}, or "${word}"`)
+    },
+  }
 }
 
 /**

@@ -12,7 +12,7 @@ import type { Model } from './model'
  * @param spec What is drawn.
  */
 export function hasBars({ kind }: ChartSpec): boolean {
-  return kind === 'bars' || kind === 'histogram'
+  return kind === 'bar' || kind === 'histogram'
 }
 
 /**

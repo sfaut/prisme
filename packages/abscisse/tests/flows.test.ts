@@ -10,16 +10,16 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { figuresOf } from '../src/scene/figures'
 import { distanceTo, traceElbow } from '../src/scene/flows/elbow'
 import { pickedAt } from '../src/scene/flows/surface'
 import { layout } from '../src/scene/layout'
 import { type Surface, surfaceOf } from '../src/scene/surface'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SPEC: ChartSpec = {
-  kind: 'flows',
+  kind: 'sankey',
   x: { field: 'from' },
   y: [{ field: 'n' }],
   series: { field: 'to' },
@@ -40,11 +40,11 @@ const ORDERS = rowsOf('Web>France 60', 'Web>Spain 20', 'Shop>France 40', 'France
  * Draws a Sankey, texts at 6 pixels a character.
  */
 async function draw(rows: Rows, options: ChartOptions = {}, size = { width: 600, height: 300 }) {
-  const spec = settleSpec(SPEC)
-  const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec(SPEC)
+  const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
   const setting = {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -76,7 +76,7 @@ describe('flows', () => {
   })
 
   it('stand apart by the gap asked, inside their node, without a change of thickness', async () => {
-    const [none, apart] = [await draw(ORDERS), await draw(ORDERS, { flows: { gap: 8 } })]
+    const [none, apart] = [await draw(ORDERS), await draw(ORDERS, { sankey: { gap: 8 } })]
     const web = apart.flows.nodes[0]
     const [high, low] = [apart.flows.flows[0], apart.flows.flows[1]]
     const [a, b] = [high?.points[0]?.y ?? 0, low?.points[0]?.y ?? 0].toSorted((x, y) => x - y)
@@ -90,7 +90,7 @@ describe('flows', () => {
 
   it('keep half of the height however many nodes there are', async () => {
     const many = rowsOf(...Array.from({ length: 80 }, (_, index) => `N${index}>All 1`))
-    const { flows, scene } = await draw(many, { flows: { gap: 10 } })
+    const { flows, scene } = await draw(many, { sankey: { gap: 10 } })
     const thick = flows.flows.reduce((sum, { width }) => sum + width, 0)
     expect(thick).toBeGreaterThan(130)
     for (const { top, bottom } of flows.nodes) {
@@ -107,7 +107,7 @@ describe('flows', () => {
     const widths = lines.map(({ attributes }) => Number(attributes['stroke-width']))
     expect(widths[0]).toBeCloseTo((widths[1] ?? 0) + 2)
     expect(widths[1]).toBeGreaterThan(widths[7] ?? 0)
-    const bare = await draw(ORDERS, { flows: { outline: 0 } })
+    const bare = await draw(ORDERS, { sankey: { border: 0 } })
     expect(bare.scene.shapes.filter(({ name }) => name === 'path')).toHaveLength(4)
   })
 

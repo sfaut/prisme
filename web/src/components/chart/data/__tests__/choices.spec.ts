@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 
-import { ROWS } from '../../pivotProvider'
+import { ROWS } from '../../pivotSource'
 import type { ChartKind } from '../../settings/kinds'
 import type { ChartValues } from '../../settings/values'
 import { dataChoices } from '../choices'
@@ -54,11 +54,11 @@ describe('fieldsOf', () => {
 
 describe('dataChoices', () => {
   it('proposes the columns of each kind after their types', () => {
-    expect(sales('bars')).toMatchObject({ x: 'day', y: ['amount'], series: NONE, compute: 'sum' })
+    expect(sales('bar')).toMatchObject({ x: 'day', y: ['amount'], series: NONE, compute: 'sum' })
     expect(sales('pie')).toMatchObject({ x: 'country', y: ['amount'], levels: [] })
     expect(sales('histogram')).toMatchObject({ x: 'amount', y: [ROWS] })
-    expect(sales('flows')).toMatchObject({ x: 'country', series: 'family', y: ['amount'] })
-    expect(sales('ranks')).toMatchObject({ x: 'country', along: NONE, grouping: 'none' })
+    expect(sales('sankey')).toMatchObject({ x: 'country', series: 'family', y: ['amount'] })
+    expect(sales('ranking')).toMatchObject({ x: 'country', along: NONE, grouping: 'none' })
   })
 
   it('proposes the figures of a gauge, the rows of a heatmap and the days of a calendar', () => {
@@ -69,7 +69,7 @@ describe('dataChoices', () => {
       grouping: 'none',
     })
     expect(sales('radial')).toMatchObject({ x: 'country', series: NONE })
-    expect(sales('units', { series: 'family' })).toMatchObject({ x: 'country', series: 'family' })
+    expect(sales('unit', { series: 'family' })).toMatchObject({ x: 'country', series: 'family' })
     expect(sales('heatmap')).toMatchObject({ x: 'day', series: 'country' })
     expect(sales('heatmap', { series: NONE }).series).toBe(NONE)
     expect(sales('heatmap', { grouping: 'part:month' }).series).toBe(YEARS)
@@ -83,29 +83,29 @@ describe('dataChoices', () => {
 
   it('counts the rows of a result without a figure', () => {
     const names = fields({ country: 'text', city: 'text' })
-    expect(dataChoices('bars', names, {})).toMatchObject({ x: 'country', y: [ROWS] })
+    expect(dataChoices('bar', names, {})).toMatchObject({ x: 'country', y: [ROWS] })
     expect(dataChoices('histogram', names, {}).x).toBeNull()
-    expect(dataChoices('flows', fields({ country: 'text' }), {}).series).toBe(NONE)
+    expect(dataChoices('sankey', fields({ country: 'text' }), {}).series).toBe(NONE)
   })
 
   it('keeps the choices that the result and the kind still have', () => {
     const values = { x: 'country', y: ['quantity', 'gone', 'amount'], series: 'family' }
-    expect(sales('bars', values)).toMatchObject({ x: 'country', series: 'family' })
-    expect(sales('bars', values).y).toEqual(['quantity', 'amount'])
+    expect(sales('bar', values)).toMatchObject({ x: 'country', series: 'family' })
+    expect(sales('bar', values).y).toEqual(['quantity', 'amount'])
     expect(sales('pie', values)).toMatchObject({ y: ['quantity'], series: NONE })
     expect(sales('histogram', values).x).toBe('amount')
-    expect(sales('bars', { x: 'gone', y: ['gone'] })).toEqual(sales('bars'))
+    expect(sales('bar', { x: 'gone', y: ['gone'] })).toEqual(sales('bar'))
   })
 
   it('keeps the years apart when the dates are grouped all years together', () => {
     const grouping = 'part:month'
-    expect(sales('lines', { grouping }).series).toBe(YEARS)
-    expect(sales('lines', { grouping, series: NONE }).series).toBe(NONE)
-    expect(sales('lines', { grouping, series: 'country' }).series).toBe('country')
+    expect(sales('line', { grouping }).series).toBe(YEARS)
+    expect(sales('line', { grouping, series: NONE }).series).toBe(NONE)
+    expect(sales('line', { grouping, series: 'country' }).series).toBe('country')
     expect(sales('pie', { x: 'day', grouping }).series).toBe(NONE)
   })
 
   it('groups no dates without a computation', () => {
-    expect(sales('lines', { compute: NONE, grouping: 'month' }).grouping).toBe('none')
+    expect(sales('line', { compute: NONE, grouping: 'month' }).grouping).toBe('none')
   })
 })

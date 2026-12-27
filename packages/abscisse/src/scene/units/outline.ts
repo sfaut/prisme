@@ -3,14 +3,14 @@
  * one. An outline serves twice: as a mark, and as the shape that the marks fill.
  */
 
-import type { OutlineName, OwnOutline } from '../../contracts/options'
+import type { ShapeName, CustomShape } from '../../contracts/options'
 import { ChartError } from '../../messages'
 import type { Point } from '../arc'
 
 /**
  * Outlines, in a box of 100 by 100.
  */
-export const OUTLINES: Record<OutlineName, string> = {
+export const OUTLINES: Record<ShapeName, string> = {
   triangle: 'M50 6L97 92L3 92Z',
   diamond: 'M50 2L98 50L50 98L2 50Z',
   hexagon: 'M50 2L92 26L92 74L50 98L8 74L8 26Z',
@@ -66,9 +66,9 @@ export function turned(
  *
  * @param outline Name, or outline of one's own.
  */
-export function outlineOf(outline: OutlineName | OwnOutline): Required<OwnOutline> {
-  if (typeof outline === 'string') return { path: OUTLINES[outline], box: [0, 0, 100, 100] }
-  return { path: outline.path, box: outline.box ?? [0, 0, 100, 100] }
+export function outlineOf(outline: ShapeName | CustomShape): Required<CustomShape> {
+  if (typeof outline === 'string') return { path: OUTLINES[outline], viewBox: [0, 0, 100, 100] }
+  return { path: outline.path, viewBox: outline.viewBox ?? [0, 0, 100, 100] }
 }
 
 /**
@@ -88,7 +88,7 @@ const TAKES: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4
  * @throws ChartError When it cannot be read.
  */
 export function linesOf(path: string): Point[][] {
-  const wrong = () => new ChartError('outline-path', { path: path.slice(0, 40) })
+  const wrong = () => new ChartError('shape-path', { path: path.slice(0, 40) })
   if (/[^MLHVCSQTAZmlhvcsqtaz\d\s,.+eE-]/.test(path) || !/^\s*[Mm]/.test(path)) throw wrong()
   const lines: Point[][] = []
   let at: Point = { x: 0, y: 0 }

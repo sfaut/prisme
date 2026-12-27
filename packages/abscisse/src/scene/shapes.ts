@@ -172,7 +172,7 @@ export interface Theme {
   /**
    * Lines of the grid and of the axes.
    */
-  line: string
+  axis: string
 
   /**
    * Background of the chart, around the points.
@@ -187,7 +187,7 @@ export interface Theme {
   /**
    * Background and text of the tooltip, and of the values written on the axes by the guides.
    */
-  tooltip: string
+  tooltipSurface: string
   tooltipText: string
   font: string
 }

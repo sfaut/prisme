@@ -93,6 +93,7 @@ Options: `ranks`, `flows`, `units`, `heat` become `ranking`, `sankey`, `unit`, `
 | `units.total` | `unit.marks` | A total is a sum of figures |
 | `units.turn` | `unit.rotation` | |
 | `units.neck`, `tube` | `unit.neckWidth`, `neckHeight` | Two sizes of one thing |
+| `pie.others.count: 0` | `pie.others.maxSlices: 'all'` | Rule 4 |
 | `units.whole`, `sweep`, `rows: 0`, `hole: null` | same names, `'auto'` | Rule 4 |
 | `heat.scale: 'one'`, `'two'` | `heatmap.diverging: false`, `true` (`'auto'`) | Rule 9; `scale` is that of an axis |
 | `heat.middle` | `heatmap.midpoint` | |
@@ -112,7 +113,7 @@ Options: `ranks`, `flows`, `units`, `heat` become `ranking`, `sankey`, `unit`, `
 
 `size`, `interactive`, `colors`, `colorsByName`, `edges`, `guides`, `references`, `valueLabels` and the keys not named here do not change.
 
-Types that follow: `HeatOptions` → `HeatmapOptions`, `UnitOptions` stays, `RankOptions` → `RankingOptions`, `FlowOptions` → `SankeyOptions`, `GaugeBand` → `GaugeZone`, `OutlineName` → `ShapeName`, `OwnOutline` → `CustomShape` (`box` → `viewBox`), `OwnImage` → `CustomImage` (`tint` → `tinted`).
+Types that follow: `HeatOptions` → `HeatmapOptions`, `UnitOptions` stays, `RankOptions` → `RankingOptions`, `FlowOptions` → `SankeyOptions`, `GaugeBand` → `GaugeZone`, `OutlineName` → `ShapeName`, `OwnOutline` → `CustomShape` (`box` → `viewBox`), `OwnImage` → `CustomImage` (`tint` → `tinted`). `RadarOptions` is new.
 
 ## Functions, types and data
 
@@ -133,7 +134,9 @@ Types that follow: `HeatOptions` → `HeatmapOptions`, `UnitOptions` stays, `Ran
 | `LEAST_CONTRAST`, `LEAST_DISTANCE` | `MIN_CONTRAST`, `MIN_DISTANCE` | Rule 5 |
 | `TextPlace: 'weekday'` | `'day-of-week'` | Rule 8 |
 
-`createChart`, `update`, `on`, `toSvg`, `destroy`, `pick`, `state`, `format`, `describe`, `describeInEnglish`, `mergeOptions`, `tableFromRows`, `ChartError`, `<Abscisse>` and `<abscisse-chart>` do not change.
+`createChart`, `update`, `on`, `toSvg`, `destroy`, `pick`, `state`, `format`, `describe`, `describeInEnglish`, `mergeOptions`, `tableFromRows`, `ChartError` and `<abscisse-chart>` do not change.
+
+The Vue component `<Abscisse>` becomes **`<AbscisseChart>`** **[decided]**: the library is Abscisse, what is drawn is a chart, and the element is already `<abscisse-chart>`. The class of that element is `AbscisseChartElement`, so that no two things share a name.
 
 ## Theme and messages
 

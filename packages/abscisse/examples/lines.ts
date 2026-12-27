@@ -7,8 +7,8 @@ import type { ChartOptions, ChartSpec, Columns, Rows } from 'abscisse'
 import { type Example, SALES } from './example'
 
 const BY_MONTH: ChartSpec = {
-  kind: 'lines',
-  x: { field: 'sold_at', step: 'month' },
+  kind: 'line',
+  x: { field: 'sold_at', period: 'month' },
   y: [{ field: 'amount', compute: 'sum' }],
   series: { field: 'country' },
 }
@@ -20,7 +20,7 @@ const GAPS: Columns = {
   week: ['W01', 'W02', 'W03', 'W04', 'W05', 'W06', 'W07', 'W08'],
   returns: [12, 18, null, 9, null, 14, 16, 11],
 }
-const WEEKS: ChartSpec = { kind: 'lines', x: { field: 'week' }, y: [{ field: 'returns' }] }
+const WEEKS: ChartSpec = { kind: 'line', x: { field: 'week' }, y: [{ field: 'returns' }] }
 
 /**
  * Categories with long names.
@@ -83,25 +83,25 @@ export const LINES: Example[] = [
     title: 'Stacked, with every point',
     text: 'The top line is the total. Lines and points are drawn over every area.',
     data: SALES,
-    spec: { ...BY_MONTH, stack: 'values' },
+    spec: { ...BY_MONTH, stack: 'value' },
     options: { line: { points: 'all' }, axes: { y: { title: 'Sales, in euros' } } },
   },
   {
     title: 'Stacked in %, smooth',
     text: 'The share of each country, month by month.',
     data: SALES,
-    spec: { ...BY_MONTH, stack: 'shares' },
-    options: { line: { curve: 'smooth' }, areaOpacity: 0.5 },
+    spec: { ...BY_MONTH, stack: 'share' },
+    options: { line: { curve: 'smooth', areaOpacity: 0.5 } },
   },
   {
     title: 'One line per year',
     text: 'The same column twice: its month on X, its year as the series. The dates taken together are written under the chart.',
     data: SALES,
     spec: {
-      kind: 'lines',
+      kind: 'line',
       x: { field: 'sold_at', part: 'month' },
       y: [{ field: 'amount', compute: 'sum' }],
-      series: { field: 'sold_at', step: 'year' },
+      series: { field: 'sold_at', period: 'year' },
     },
   },
   {
@@ -109,21 +109,21 @@ export const LINES: Example[] = [
     text: 'The dates written follow the room: days with their month, or months with their year.',
     data: SALES,
     spec: {
-      kind: 'lines',
-      x: { field: 'sold_at', step: 'day' },
+      kind: 'line',
+      x: { field: 'sold_at', period: 'day' },
       y: [{ field: 'amount', compute: 'sum' }],
     },
-    options: { line: { width: 1 }, area: true, colors: ['#7bc8c8'] },
+    options: { line: { width: 1, area: true }, colors: ['#7bc8c8'] },
   },
   {
     title: 'Two days, by half-hour',
-    text: 'A free slice, 30 minutes. The day is written under its hours.',
+    text: 'An interval of 30 minutes. The day is written under its hours.',
     data: CALLS,
     spec: {
-      kind: 'lines',
+      kind: 'line',
       x: {
         field: 'at',
-        step: { every: 30, unit: 'minute' },
+        period: { every: 30, unit: 'minute' },
       },
       y: [{ field: 'calls', compute: 'sum' }],
     },
@@ -139,7 +139,7 @@ export const LINES: Example[] = [
       { read_at: '2026-03-20', level: 18 },
       { read_at: '2026-04-01', level: 24 },
     ],
-    spec: { kind: 'lines', x: { field: 'read_at', type: 'date' }, y: [{ field: 'level' }] },
+    spec: { kind: 'line', x: { field: 'read_at', type: 'date' }, y: [{ field: 'level' }] },
     options: { line: { points: 'all' } },
   },
   {
@@ -150,24 +150,24 @@ export const LINES: Example[] = [
   },
   {
     title: 'Joined',
-    text: 'absent: "join".',
+    text: 'line.missing: "join".',
     data: GAPS,
     spec: WEEKS,
-    options: { absent: 'join' },
+    options: { line: { missing: 'join' } },
   },
   {
     title: 'Dashed',
-    text: 'absent: "dashed".',
+    text: 'line.missing: "dashed".',
     data: GAPS,
     spec: WEEKS,
-    options: { absent: 'dashed', line: { curve: 'smooth' } },
+    options: { line: { missing: 'dashed', curve: 'smooth' } },
   },
   {
     title: 'At zero',
-    text: 'absent: "zero".',
+    text: 'line.missing: "zero".',
     data: GAPS,
     spec: WEEKS,
-    options: { absent: 'zero' },
+    options: { line: { missing: 'zero' } },
   },
   {
     title: 'Numbers on X, below 0, in steps',
@@ -176,10 +176,9 @@ export const LINES: Example[] = [
       depth: [0, 1, 2, 5, 10, 40],
       heat: [12, 8, 3, -2, -5, -9],
     },
-    spec: { kind: 'lines', x: { field: 'depth' }, y: [{ field: 'heat' }] },
+    spec: { kind: 'line', x: { field: 'depth' }, y: [{ field: 'heat' }] },
     options: {
-      area: true,
-      line: { curve: 'step' },
+      line: { area: true, curve: 'step' },
       axes: { x: { title: 'Depth, in metres', grid: true } },
     },
   },
@@ -190,7 +189,7 @@ export const LINES: Example[] = [
       month: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
       visits: [3, 40, 0, 900, 52_000, 2_000_000],
     },
-    spec: { kind: 'lines', x: { field: 'month' }, y: [{ field: 'visits' }] },
+    spec: { kind: 'line', x: { field: 'month' }, y: [{ field: 'visits' }] },
     options: { axes: { y: { scale: 'log' } } },
   },
   {
@@ -204,21 +203,21 @@ export const LINES: Example[] = [
     title: 'Long names, turned',
     text: 'overflow: "rotate". By default, they are cut.',
     data: NAMES,
-    spec: { kind: 'lines', x: { field: 'shop' }, y: [{ field: 'amount' }] },
+    spec: { kind: 'line', x: { field: 'shop' }, y: [{ field: 'amount' }] },
     options: { axes: { x: { labels: { overflow: 'rotate' } } } },
   },
   {
     title: 'Long names, on several lines',
     text: 'overflow: "wrap".',
     data: NAMES,
-    spec: { kind: 'lines', x: { field: 'shop' }, y: [{ field: 'amount' }] },
+    spec: { kind: 'line', x: { field: 'shop' }, y: [{ field: 'amount' }] },
     options: { axes: { x: { labels: { overflow: 'wrap' } } } },
   },
   {
     title: '60,000 points',
     text: 'One measure every ten seconds. The line is reduced to the pixels of the screen; the peak at 41.5, one point alone, is still there.',
     data: SENSOR,
-    spec: { kind: 'lines', x: { field: 'at', type: 'date' }, y: [{ field: 'heat' }] },
+    spec: { kind: 'line', x: { field: 'at', type: 'date' }, y: [{ field: 'heat' }] },
     options: { line: { width: 1 } },
   },
   {
@@ -231,8 +230,8 @@ export const LINES: Example[] = [
       { sold_at: '2026-03-30', amount: 35 },
     ],
     spec: {
-      kind: 'lines',
-      x: { field: 'sold_at', step: 'month' },
+      kind: 'line',
+      x: { field: 'sold_at', period: 'month' },
       y: [{ field: 'amount', compute: 'sum' }],
     },
   },
@@ -240,7 +239,7 @@ export const LINES: Example[] = [
     title: 'A setting misspelled',
     text: 'Never a wrong chart in silence: the message names the setting, and those that exist.',
     data: [{ month: '2026-01', amount: 1 }],
-    spec: { kind: 'lines', x: { field: 'month' }, y: [{ field: 'amount' }] },
+    spec: { kind: 'line', x: { field: 'month' }, y: [{ field: 'amount' }] },
     options: { line: { widht: 3 } } as ChartOptions,
   },
 ]

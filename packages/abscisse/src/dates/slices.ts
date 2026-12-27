@@ -10,7 +10,7 @@
  * `2026-01-04T10`... The order of these names is that of time.
  */
 
-import type { Period, Slice } from '../contracts/spec'
+import type { Period, Interval } from '../contracts/spec'
 import { dateOf, DAY, dayOf, type Instant, readInstant } from './instant'
 
 /**
@@ -20,7 +20,7 @@ export const PERIODS = [
   'century',
   'decade',
   'year',
-  'half',
+  'half-year',
   'quarter',
   'month',
   'week',
@@ -39,7 +39,7 @@ const MONTHS: Partial<Record<Period, number>> = {
   century: 1200,
   decade: 120,
   year: 12,
-  half: 6,
+  'half-year': 6,
   quarter: 3,
   month: 1,
 }
@@ -100,7 +100,7 @@ export interface Slicing {
  *
  * @param step A period, or a free slice whose origin, if any, is a date.
  */
-export function slicingOf(step: Period | Slice): Slicing {
+export function slicingOf(step: Period | Interval): Slicing {
   const { every, unit, origin } = typeof step === 'string' ? { every: 1, unit: step } : step
   const from = origin === undefined ? null : readInstant(origin)
   const months = MONTHS[unit]
@@ -241,7 +241,7 @@ function nameMonth(months: number, unit: Period): string {
       return `${year.slice(0, 3)}X`
     case 'year':
       return year
-    case 'half':
+    case 'half-year':
       return `${year}-H${Math.floor(month / 6) + 1}`
     case 'quarter':
       return `${year}-Q${Math.floor(month / 3) + 1}`

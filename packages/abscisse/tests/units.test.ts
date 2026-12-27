@@ -11,15 +11,15 @@ import type { ChartSpec } from '../src/contracts/spec'
 import type { Point } from '../src/scene/arc'
 import { linesOf, OUTLINES, turned } from '../src/scene/units/outline'
 import { inOutline, inSeats } from '../src/scene/units/places'
-import { settleOptions } from '../src/settings/schema'
+import { completeOptions } from '../src/settings/schema'
 import { draw } from './drawing'
 import { sales } from './helpers'
 
-const SPEC: ChartSpec = { kind: 'units', x: { field: 'k' }, y: [{ field: 'n' }] }
+const SPEC: ChartSpec = { kind: 'unit', x: { field: 'k' }, y: [{ field: 'n' }] }
 const rowsOf = (values: (number | null)[]): Rows =>
   values.map((n, index) => ({ k: `k${index + 1}`, n }))
 const units = (values: (number | null)[], options: UnitOptions = {}, more: ChartOptions = {}) =>
-  draw(SPEC, rowsOf(values), { units: options, ...more })
+  draw(SPEC, rowsOf(values), { unit: options, ...more })
 
 /**
  * Marks of each path of circles or squares.
@@ -41,18 +41,18 @@ describe('value of a mark', () => {
     const many = await units([9600, 4100, 1700, 600])
     expect(countsOf(many)).toEqual([192, 82, 34, 12])
     expect(many.texts).toContain('1 mark = 50')
-    expect(countsOf(await units([100, 60], { each: 20 }))).toEqual([5, 3])
+    expect(countsOf(await units([100, 60], { perMark: 20 }))).toEqual([5, 3])
   })
 
   it('shares a hundred marks exactly, a small part keeping one', async () => {
-    expect(countsOf(await units([1, 1, 1], { count: 'share' }))).toEqual([34, 33, 33])
-    const small = countsOf(await units([999, 1], { count: 'share' }))
+    expect(countsOf(await units([1, 1, 1], { by: 'share' }))).toEqual([34, 33, 33])
+    const small = countsOf(await units([999, 1], { by: 'share' }))
     expect(small).toEqual([99, 1])
-    expect(countsOf(await units([3, 1], { count: 'share', total: 25 }))).toEqual([19, 6])
+    expect(countsOf(await units([3, 1], { by: 'share', marks: 25 }))).toEqual([19, 6])
   })
 
   it('completes a whole in gray, and refuses parts greater than it', async () => {
-    const { surface, scene } = await units([30], { count: 'share', whole: 120 })
+    const { surface, scene } = await units([30], { by: 'share', whole: 120 })
     expect(surface.tell({ place: 1, series: -1 })).toMatchObject({
       title: 'Rest',
       rows: [{ value: '90' }, { value: '75%' }],
@@ -67,7 +67,7 @@ describe('value of a mark', () => {
 
   it('refuses a negative figure and too many marks, and counts what is missing', async () => {
     await expect(units([3, -1])).rejects.toThrow('"k2" has a negative value')
-    await expect(units([9000], { each: 1 })).rejects.toThrow('at most 5000')
+    await expect(units([9000], { perMark: 1 })).rejects.toThrow('at most 5000')
     expect((await units([3, null])).texts).toContain('Left out for want of a value: 1')
     expect(countsOf(await units([0, 0]))).toEqual([])
   })
@@ -76,12 +76,12 @@ describe('value of a mark', () => {
 describe('arrangements', () => {
   it.each([1, 2, 7, 100, 377])('seats %i marks around, without two on one another', (count) => {
     for (const [sweep, hole, rows] of [
-      [360, 0.18, 0],
-      [180, 0.36, 0],
-      [240, 0, 0],
+      [360, 0.18, null],
+      [180, 0.36, null],
+      [240, 0, null],
       [180, 0.36, 5],
     ] as const) {
-      const how = { sweep, hole, rows, turn: 20, fill: 'right' } as const
+      const how = { sweep, hole, rows, rotation: 20, fill: 'right' } as const
       const { points, pitch } = inSeats(count, ROOM, how)
       expect(points).toHaveLength(count)
       if (count > 2) expect(nearest(points)).toBeGreaterThan(pitch * 0.75)
@@ -103,7 +103,7 @@ describe('arrangements', () => {
   })
 
   it('opens the hole, limits the rows and orders the seats as asked', () => {
-    const seats = { sweep: 360, hole: 0.5, rows: 0, turn: 0, fill: 'right' } as const
+    const seats = { sweep: 360, hole: 0.5, rows: null, rotation: 0, fill: 'right' } as const
     const away = ({ x, y }: Point) => Math.hypot(x - 200, y - 150)
     const { points, pitch } = inSeats(200, ROOM, seats)
     expect(Math.min(...points.map(away))).toBeGreaterThanOrEqual(75 - pitch)
@@ -121,11 +121,11 @@ describe('arrangements', () => {
 
   it('puts the groups on several lines, and leaves the names out', async () => {
     const values = [9, 9, 9, 9]
-    const drawn = await units(values, { layout: 'groups', across: 2, names: false })
+    const drawn = await units(values, { layout: 'groups', partsPerRow: 2, names: false })
     const tops = drawn.surface.places.map((place) => drawn.surface.beside({ place, series: -1 }).y)
     expect(new Set(tops.map(Math.round)).size).toBe(2)
     expect(drawn.texts).not.toContain('9')
-    const columns = await units([9, 4], { layout: 'columns', columns: 3 })
+    const columns = await units([9, 4], { layout: 'columns', marksPerRow: 3 })
     expect(countsOf(columns)).toEqual([9, 4])
   })
 
@@ -135,7 +135,7 @@ describe('arrangements', () => {
       .guides({ place: 1, series: -1 }, 0, 0)
       .over.flatMap(({ text }) => text ?? [])
     expect(names).toEqual(['k2', '41'])
-    const seats = await units([74, 41, 98], { layout: 'half' })
+    const seats = await units([74, 41, 98], { layout: 'half-circle' })
     const [veil] = seats.surface.guides({ place: 0, series: -1 }, 0, 0).over
     const {
       x = 0,
@@ -166,22 +166,22 @@ describe('arrangements', () => {
 
   it('draws one waffle per period, in shares or in values', async () => {
     const spec: ChartSpec = {
-      kind: 'units',
-      x: { field: 'sold_at', step: 'month' },
+      kind: 'unit',
+      x: { field: 'sold_at', period: 'month' },
       y: [{ field: 'amount', compute: 'sum' }],
       series: { field: 'country' },
     }
-    const shares = await draw(spec, sales, { units: { mark: 'square', count: 'share' } })
+    const shares = await draw(spec, sales, { unit: { shape: 'square', by: 'share' } })
     // January: 160 and 105 of 265; February: 145 and 90 of 235.
     expect(countsOf(shares)).toEqual([60, 40, 62, 38])
     expect(shares.texts).toEqual(expect.arrayContaining(['France', 'Belgique', '2026-01']))
     expect(shares.scene.own?.pick(3)).toEqual({ x: '2026-02', series: 'Belgique' })
-    const values = await draw(spec, sales, { units: { mark: 'square', each: 10 } })
+    const values = await draw(spec, sales, { unit: { shape: 'square', perMark: 10 } })
     expect(countsOf(values).reduce((a, b) => a + b, 0)).toBe(27 + 24)
   })
 
   it('keeps the squares on the pixels, with the same gaps', async () => {
-    const { paths } = await units([60, 40], { mark: 'square', columns: 10 })
+    const { paths } = await units([60, 40], { shape: 'square', marksPerRow: 10 })
     const xs = paths.flatMap(({ attributes }) =>
       [...String(attributes.d).matchAll(/M([\d.]+),/g)].map(([, x]) => Number(x)),
     )
@@ -213,33 +213,33 @@ describe('marks', () => {
     'refuses the path "%s"',
     async (path) => {
       expect(() => linesOf(path)).toThrow('cannot be read')
-      await expect(units([3], { mark: { path } })).rejects.toThrow('cannot be read')
+      await expect(units([3], { shape: { path } })).rejects.toThrow('cannot be read')
     },
   )
 
   it('repeats an outline or an image, the image filled with the color of its part', async () => {
-    const outline = await units([3, 2], { mark: 'heart' })
+    const outline = await units([3, 2], { shape: 'heart' })
     expect(outline.paths).toHaveLength(5)
     const image = 'data:image/png;base64,AAAA'
-    const tinted = await units([3, 2], { mark: { image } })
+    const tinted = await units([3, 2], { shape: { image } })
     const named = (name: string) => tinted.shapes.filter((shape) => shape.name === name)
     expect(named('image')).toHaveLength(5)
     const names = named('mask').map(({ attributes }) => attributes.id)
     expect(new Set(names).size).toBe(2)
-    const plain = await units([3, 2], { mark: { image, tint: false } })
+    const plain = await units([3, 2], { shape: { image, tinted: false } })
     expect(plain.shapes.some(({ name }) => name === 'mask')).toBe(false)
   })
 
   it('accepts the addresses of images alone', () => {
-    const read = (image: string) => settleOptions({ units: { mark: { image } } }).units.mark
+    const read = (image: string) => completeOptions({ unit: { shape: { image } } }).unit.shape
     for (const image of ['https://a.example/b.svg', '/b.png', 'icons/b.png', 'data:image/png;,']) {
-      expect(read(image)).toEqual({ image, tint: true })
+      expect(read(image)).toEqual({ image, tinted: true })
     }
     for (const image of ['', 'javascript:alert(1)', 'data:text/html,x', 'file:///c:/b.png']) {
-      expect(() => read(image)).toThrow('options.units.mark.image')
+      expect(() => read(image)).toThrow('options.unit.shape.image')
     }
-    const wrong = { mark: { path: 'M0 0', box: [0, 0, 0, 1] } }
-    expect(() => settleOptions({ units: wrong })).toThrow('options.units.mark.box')
-    expect(() => settleOptions({ units: { mark: 'cat' as 'heart' } })).toThrow('"heart"')
+    const wrong = { shape: { path: 'M0 0', viewBox: [0, 0, 0, 1] } }
+    expect(() => completeOptions({ unit: wrong })).toThrow('options.unit.shape.viewBox')
+    expect(() => completeOptions({ unit: { shape: 'cat' as 'heart' } })).toThrow('"heart"')
   })
 })

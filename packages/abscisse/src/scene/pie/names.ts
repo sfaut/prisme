@@ -47,7 +47,7 @@ export function labelOf(node: Node, whole: number, room: number, setting: Settin
     value: () => format(node.value, spec.y[0]?.field ?? '', 'label'),
     share: () => shareOf(node.value, whole, setting),
   }
-  const parts = [...new Set(options.pie.content)].map((part) => write[part]())
+  const parts = [...new Set(options.pie.labelContent)].map((part) => write[part]())
   while (parts.length > 1 && measure(parts.join(' ')) > room) parts.pop()
   return cut(parts.join(' '), room, measure)
 }

@@ -23,7 +23,7 @@ const FIELDS: Field[] = [
  * @param chart What is changed in it.
  * @param kind Its kind.
  */
-function panel(chart: Partial<ResultChart> = {}, kind: ChartKind = 'bars') {
+function panel(chart: Partial<ResultChart> = {}, kind: ChartKind = 'bar') {
   const model = { ...NO_CHART, ...chart }
   return mount(ChartPanel, {
     props: {
@@ -68,14 +68,14 @@ describe('ChartPanel', () => {
   })
 
   it('gives back everything but the kind', async () => {
-    const wrapper = panel({ values: { kind: 'bars', palette: 'x' }, colors: { France: '#ff0000' } })
+    const wrapper = panel({ values: { kind: 'bar', palette: 'x' }, colors: { France: '#ff0000' } })
     const reset = wrapper.findAll('button').find((button) => button.text() === 'Tout rétablir')!
     await reset.trigger('click')
-    expect(last(wrapper)).toMatchObject({ values: { kind: 'bars' }, colors: {}, references: [] })
+    expect(last(wrapper)).toMatchObject({ values: { kind: 'bar' }, colors: {}, references: [] })
   })
 
   it('has nothing to give back in a chart left as it is', () => {
-    expect(panel({ values: { kind: 'bars' } }).text()).not.toContain('Tout rétablir')
+    expect(panel({ values: { kind: 'bar' } }).text()).not.toContain('Tout rétablir')
   })
 
   it('undoes the change of one setting', async () => {
@@ -92,12 +92,12 @@ describe('ChartPanel', () => {
     const wrapper = panel()
     const series = wrapper.findComponent(ChartPanelSeries)
     await series.find('button[aria-label^="Déplacer Italy"]').trigger('keydown', { key: 'ArrowUp' })
-    expect(last(wrapper).values).toEqual({ order: ['Italy', 'France'] })
+    expect(last(wrapper).values).toEqual({ seriesOrder: ['Italy', 'France'] })
     series.vm.$emit('update:colors', { Italy: '#00ff00' })
     expect(last(wrapper).colors).toEqual({ Italy: '#00ff00' })
   })
 
   it('leaves the ranks in their order', () => {
-    expect(panel({}, 'ranks').find('button[aria-label^="Déplacer"]').exists()).toBe(false)
+    expect(panel({}, 'ranking').find('button[aria-label^="Déplacer"]').exists()).toBe(false)
   })
 })

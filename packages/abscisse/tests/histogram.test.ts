@@ -11,12 +11,12 @@ import type { Bins, ChartSpec } from '../src/contracts/spec'
 import { questionOf, withClasses } from '../src/data/question'
 import { shortOf } from '../src/dates/names'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { layout } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
 import { tellReading } from '../src/scene/reading'
 import type { Scene, Spot } from '../src/scene/shapes'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const { signal } = new AbortController()
 const COUNT = [{ field: 'n', compute: 'count' }]
@@ -25,12 +25,12 @@ const COUNT = [{ field: 'n', compute: 'count' }]
  * Classes of some numbers, each with its count.
  */
 async function classesOf(n: Value[], bins: Bins) {
-  const table = await dataProvider({ n }).read(
+  const table = await dataSource({ n }).read(
     { groups: [{ field: 'n', bins }], measures: COUNT },
     signal,
   )
   const counts = table.columns[1]?.values ?? []
-  const classes = (table.classes ?? []).map(({ from, to }, row) => [from, to, counts[row]])
+  const classes = (table.bins ?? []).map(({ from, to }, row) => [from, to, counts[row]])
   return { classes, notes: table.notes, table }
 }
 
@@ -43,7 +43,7 @@ describe('classes', () => {
       [20, 30, 0],
       [30, 40, 1],
     ])
-    expect(table.absent).toEqual([2])
+    expect(table.empty).toEqual([2])
   })
 
   it('put a decimal in the class that starts at it', async () => {
@@ -67,8 +67,8 @@ describe('classes', () => {
       [20, 25, 1],
     ])
     expect(notes).toEqual([
-      { code: 'without-number', count: 1 },
-      { code: 'beyond-classes', count: 2 },
+      { code: 'number-missing', count: 1 },
+      { code: 'bins-beyond-bounds', count: 2 },
     ])
   })
 
@@ -103,10 +103,10 @@ async function draw(
   spec: Partial<ChartSpec> = {},
   options: ChartOptions = {},
 ): Promise<Scene & { title: (place: number) => string }> {
-  const settings = settleOptions({ legend: { place: 'none' }, ...options })
-  const own = settleSpec({ kind: 'histogram', x: { field: 'n' }, y: COUNT, ...spec })
+  const settings = completeOptions({ legend: { place: 'none' }, ...options })
+  const own = completeSpec({ kind: 'histogram', x: { field: 'n' }, y: COUNT, ...spec })
   const settled = withClasses(own, settings)
-  const table = await dataProvider(data).read(questionOf(settled), signal)
+  const table = await dataSource(data).read(questionOf(settled), signal)
   const setting = {
     spec: settled,
     options: settings,
@@ -131,7 +131,7 @@ describe('histogram', () => {
   const n = [0, 5, 12, 14, 38]
 
   it('has classes without being asked, those of the settings', async () => {
-    const scene = await draw({ n }, {}, { histogram: { classes: 4 } })
+    const scene = await draw({ n }, {}, { histogram: { count: 4 } })
     expect(scene.plot?.positions).toHaveLength(4)
     expect(scene.title(1)).toBe('10 – 20')
     expect(texts(scene)).toEqual(expect.arrayContaining(['0', '10', '20', '30', '40']))
@@ -177,7 +177,7 @@ describe('histogram', () => {
 
   it('draws slices of dates, its bars touching', async () => {
     const data = { n: ['2026-01-04', '2026-02-03', '2026-03-31'] }
-    const own = boxes(await draw(data, { x: { field: 'n', step: 'month' } }, { edges: 'full' }))
+    const own = boxes(await draw(data, { x: { field: 'n', period: 'month' } }, { edges: 'full' }))
     expect((own[1]?.left ?? 0) - (own[0]?.right ?? 0)).toBeCloseTo(1)
   })
 
@@ -192,8 +192,8 @@ describe('histogram', () => {
 
   it('refuses classes elsewhere than on X', () => {
     const series = { field: 's', bins: { width: 1 } }
-    expect(() => settleSpec({ kind: 'bars', x: { field: 'n' }, y: COUNT, series })).toThrow(
-      'classes of numbers go with X alone',
+    expect(() => completeSpec({ kind: 'bar', x: { field: 'n' }, y: COUNT, series })).toThrow(
+      'bins go with X alone',
     )
   })
 })

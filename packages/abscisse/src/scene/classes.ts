@@ -3,9 +3,10 @@
  * the upper one, and the bounds are written under the edges of the bars.
  */
 
-import type { NumberClass } from '../contracts/data'
+import { given } from '../settings/words'
+import type { Bin } from '../contracts/data'
 import type { Bins } from '../contracts/spec'
-import type { SettledOptions } from '../settings/schema'
+import type { CompleteOptions } from '../settings/schema'
 import type { Along } from './along'
 import { boundsOf, scaleNumbers, withBounds } from './axes'
 import { positive } from './ordinate'
@@ -19,8 +20,8 @@ import { positive } from './ordinate'
  * @param range First and last positions.
  */
 export function placeClasses(
-  classes: readonly NumberClass[],
-  settings: SettledOptions['axes']['x'],
+  classes: readonly Bin[],
+  settings: CompleteOptions['axes']['x'],
   bins: Bins | undefined,
   range: readonly [number, number],
 ): Along {
@@ -31,12 +32,13 @@ export function placeClasses(
   const drawn = log ? positive(edges) : edges
   const scale = scaleNumbers(boundsOf(drawn), settings, range, 0, 'options.axes.x')
   const sides = classes.map(({ from, to }): [number, number] => [scale.at(from), scale.at(to)])
+  const [low, high] = [given(settings.min), given(settings.max)]
   const inside = (edge: number) =>
-    edge >= (settings.min ?? -Infinity) && edge <= (settings.max ?? Infinity) && (!log || edge > 0)
+    edge >= (low ?? -Infinity) && edge <= (high ?? Infinity) && (!log || edge > 0)
   const shown = edges.filter(inside)
-  const bound = (given: number | null, own: number | undefined) =>
-    given ?? (own !== undefined && shown.includes(own) ? own : null)
-  const bounds = [bound(settings.min, bins?.min), bound(settings.max, bins?.max)] as const
+  const bound = (asked: number | null, own: number | undefined) =>
+    asked ?? (own !== undefined && shown.includes(own) ? own : null)
+  const bounds = [bound(low, bins?.min), bound(high, bins?.max)] as const
   return {
     positions: sides.map(([from, to]) => (from + to) / 2),
     // The last class may be narrower.

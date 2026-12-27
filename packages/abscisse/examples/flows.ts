@@ -45,7 +45,7 @@ const VISITS: Rows = [
 ].map(([from, to, visits]) => ({ from: from ?? null, to: to ?? null, visits: visits ?? null }))
 
 const BY_COUNTRY: ChartSpec = {
-  kind: 'flows',
+  kind: 'sankey',
   x: { field: 'from' },
   y: [{ field: 'orders' }],
   series: { field: 'to' },
@@ -67,7 +67,7 @@ export const FLOWS: Example[] = [
     text: 'The gap lengthens the nodes: the thickness of the flows still follows the values.',
     data: ORDERS,
     spec: BY_COUNTRY,
-    options: { flows: { gap: 5, bend: 0.35, opacity: 0.6 }, valueLabels: { show: 'all' } },
+    options: { sankey: { gap: 5, bend: 0.35, opacity: 0.6 }, valueLabels: { show: 'all' } },
   },
   {
     title: 'Steps of a visit',

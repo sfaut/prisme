@@ -3,7 +3,7 @@
  * image as it is or filled with the color of the part.
  */
 
-import type { SettledOptions } from '../../settings/schema'
+import type { CompleteOptions } from '../../settings/schema'
 import type { Point } from '../arc'
 import type { Shape } from '../shapes'
 import { linesOf, outlineOf } from './outline'
@@ -23,7 +23,7 @@ export function drawMarks(
   points: readonly Point[],
   size: number,
   color: string,
-  mark: SettledOptions['units']['mark'],
+  mark: CompleteOptions['unit']['shape'],
   id: string,
 ): Shape[] {
   if (points.length === 0) return []
@@ -50,7 +50,7 @@ export function drawMarks(
       const place = { x: x - half, y: y - half, width: size, height: size }
       return { name: 'image', attributes: { href: mark.image, ...place } }
     })
-    if (mark.tint === false) return images
+    if (mark.tinted === false) return images
     // The image cuts the color: only its shape is kept.
     const xs = points.map(({ x }) => x)
     const ys = points.map(({ y }) => y)
@@ -67,10 +67,10 @@ export function drawMarks(
       { name: 'rect', attributes: { ...box, fill: color, mask: `url(#${id})` } },
     ]
   }
-  const { path, box } = outlineOf(mark)
+  const { path, viewBox } = outlineOf(mark)
   // Read for its mistakes: a path that cannot be read would draw nothing, without a word.
   linesOf(path)
-  const [x0 = 0, y0 = 0, width = 100, height = 100] = box
+  const [x0 = 0, y0 = 0, width = 100, height = 100] = viewBox
   const scale = size / Math.max(width, height)
   const children = points.map(({ x, y }): Shape => {
     const [left, top] = [x - (width * scale) / 2, y - (height * scale) / 2]

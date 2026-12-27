@@ -132,7 +132,7 @@ export function readAt(
   scene: Scene,
   x: number,
   y: number,
-  trigger: 'group' | 'mark' | 'none',
+  trigger: 'x' | 'mark' | 'none',
 ): Reading | null {
   const { plot, spots } = scene
   if (plot === null) return null
@@ -222,7 +222,7 @@ function seriesAt({ plot, spots }: Scene, place: number, x: number, y: number): 
 export function tellReading(plot: Plot, { place, series }: Reading, setting: Setting): Told {
   const { model, lying, rankOf } = plot
   const { spec, options, format, describe } = setting
-  const { trigger, values, order, total, shares } = options.tooltip
+  const { trigger, values, sort, total, shares } = options.tooltip
   const figures = model.series.map((_, index) => figureOf(model, index, place))
   const sum = figures.reduce<number>((all, figure) => all + (figure ?? 0), 0)
   const whole = sum > 0 && figures.every((figure) => (figure ?? 0) >= 0)
@@ -235,7 +235,7 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
   else if (rankOf !== undefined) {
     const rank = (index: number) => rankOf(index, place) ?? Infinity
     indexes.sort((a, b) => (rank(a) === rank(b) ? a - b : rank(a) - rank(b)))
-  } else if (order === 'value') {
+  } else if (sort === 'value') {
     const height = (index: number) => figures[index] ?? -Infinity
     indexes.sort((a, b) => (height(a) === height(b) ? a - b : height(b) - height(a)))
   }

@@ -69,7 +69,7 @@ export function graphOf(table: ChartTable, spec: ChartSpec): FlowModel {
   figures.forEach((figure, row) => {
     const [from, to] = [sources, targets].map((one): Value => one?.values[row] ?? null)
     const name = `${from ?? '—'} → ${to ?? '—'}`
-    if ((figure ?? 0) < 0) throw new ChartError('flow-negative', { name })
+    if ((figure ?? 0) < 0) throw new ChartError('sankey-negative', { name })
     if (figure === null || figure === 0) return
     if (from === null || from === undefined || to === null || to === undefined) {
       without += 1
@@ -82,7 +82,7 @@ export function graphOf(table: ChartTable, spec: ChartSpec): FlowModel {
   })
 
   if (kept.length > MOST_FLOWS) {
-    throw new ChartError('flow-many', { count: kept.length, most: MOST_FLOWS })
+    throw new ChartError('sankey-too-many', { count: kept.length, most: MOST_FLOWS })
   }
 
   const nodes: FlowNode[] = []
@@ -99,7 +99,7 @@ export function graphOf(table: ChartTable, spec: ChartSpec): FlowModel {
   const loop = loopIn(nodes.length, flows)
   if (loop !== null) {
     const names = loop.map((place) => String(nodes[place]?.key)).join(' → ')
-    throw new ChartError('flow-loop', { names })
+    throw new ChartError('sankey-loop', { names })
   }
   const [{ field = '' } = {}] = spec.y
   return {
@@ -108,7 +108,7 @@ export function graphOf(table: ChartTable, spec: ChartSpec): FlowModel {
     measure: { name: column?.name ?? '', field },
     notes: [
       ...(table.notes ?? []),
-      ...(without > 0 ? [{ code: 'without-end', count: without }] : []),
+      ...(without > 0 ? [{ code: 'sankey-end-missing', count: without }] : []),
     ],
   }
 }

@@ -6,20 +6,20 @@ import { describe, expect, it } from 'vitest'
 
 import type { ChartOptions } from '../src/contracts/options'
 import type { Columns } from '../src/contracts/data'
-import type { ChartSpec, Period, Slice } from '../src/contracts/spec'
+import type { ChartSpec, Period, Interval } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { partialEnds } from '../src/dates/coverage'
 import { parentOf, readName, shortOf } from '../src/dates/names'
 import { PERIODS, slicingOf } from '../src/dates/slices'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { scaleNumbers } from '../src/scene/axes'
 import { layout } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
 import { reduce } from '../src/scene/reduce'
 import type { Scene } from '../src/scene/shapes'
 import { crop, flatten, type Position, traceWithin } from '../src/scene/trace'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SIZE = { width: 600, height: 300 }
 
@@ -32,11 +32,11 @@ async function draw(
   options: ChartOptions = {},
   size = SIZE,
 ): Promise<Scene> {
-  const settled = settleSpec({ kind: 'lines', ...spec })
-  const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
+  const settled = completeSpec({ kind: 'line', ...spec })
+  const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
   return layout(modelOf(table, settled), {
     spec: settled,
-    options: settleOptions({ legend: { place: 'none' }, ...options }),
+    options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,
@@ -94,7 +94,7 @@ describe('names of dates', () => {
 })
 
 describe('slices covered in part', () => {
-  it.each<[string, Period | Slice, string, string, string, string, boolean, boolean]>([
+  it.each<[string, Period | Interval, string, string, string, string, boolean, boolean]>([
     ['whole', 'month', '2026-01', '2026-02', '2026-01-01', '2026-02-28', false, false],
     ['both ends', 'month', '2026-01', '2026-12', '2026-01-12', '2026-12-20', true, true],
     [
@@ -153,7 +153,7 @@ describe('slices covered in part', () => {
   })
 
   const sales = { at: ['2026-01-01', '2026-02-10', '2026-03-31', '2026-04-05'], n: [10, 20, 30, 2] }
-  const spec = { x: { field: 'at', step: 'month' as const }, y: [{ field: 'n', compute: 'sum' }] }
+  const spec = { x: { field: 'at', period: 'month' as const }, y: [{ field: 'n', compute: 'sum' }] }
 
   it('draws them dashed, the figures unchanged', async () => {
     const scene = await draw(sales, spec)
@@ -268,7 +268,10 @@ describe('axis of dates', () => {
   it('names free slices where they stand', async () => {
     const scene = await draw(
       { at: days('2026-01-01', 30), n: days('2026-01-01', 30).map(() => 1) },
-      { x: { field: 'at', step: { every: 10, unit: 'day' } }, y: [{ field: 'n', compute: 'sum' }] },
+      {
+        x: { field: 'at', period: { every: 10, unit: 'day' } },
+        y: [{ field: 'n', compute: 'sum' }],
+      },
     )
     expect(texts(scene)).toEqual(expect.arrayContaining(['27', '06', '16', '26', '2026-01']))
   })
@@ -304,8 +307,7 @@ describe('axes of numbers', () => {
     const data = { x: ['a', 'b', 'c', 'd'], n: [0, 10, 5, 20] }
     for (const curve of ['straight', 'smooth', 'step'] as const) {
       const scene = await draw(data, spec, {
-        area: true,
-        line: { curve, points: 'all' },
+        line: { area: true, curve, points: 'all' },
         axes: { y: { min: 4, max: 12 } },
       })
       const ys = [...paths(scene), ...areas(scene)].flatMap(({ attributes }) =>
@@ -353,8 +355,8 @@ describe('axes of numbers', () => {
   it('starts at 0 when asked, and always under an area', async () => {
     const data = { x: ['a', 'b'], n: [50, 60] }
     expect(texts(await draw(data, spec))).not.toContain('0')
-    expect(texts(await draw(data, spec, { axes: { y: { zero: true } } }))).toContain('0')
-    expect(texts(await draw(data, spec, { area: true }))).toContain('0')
+    expect(texts(await draw(data, spec, { axes: { y: { fromZero: true } } }))).toContain('0')
+    expect(texts(await draw(data, spec, { line: { area: true } }))).toContain('0')
   })
 
   it.each<[ChartOptions, string]>([
@@ -377,7 +379,7 @@ describe('axes of numbers', () => {
     (bounds, count) => {
       const scale = scaleNumbers(
         bounds,
-        { min: null, max: null, scale: 'log' },
+        { min: 'auto', max: 'auto', scale: 'log' },
         [100, 0],
         count,
         'y',
@@ -395,7 +397,7 @@ describe('stacks', () => {
   const data = { x: ['a', 'a', 'b', 'b'], s: ['p', 'q', 'p', 'q'], n: [10, 30, 20, 20] }
 
   it('adds the series up, the areas filled at 25% under every line', async () => {
-    const scene = await draw(data, { ...spec, stack: 'values' }, { line: { points: 'all' } })
+    const scene = await draw(data, { ...spec, stack: 'value' }, { line: { points: 'all' } })
     expect(areas(scene).map(({ attributes }) => attributes['fill-opacity'])).toEqual([0.25, 0.25])
     // 40 in all at both places: the top line is flat, at the top.
     expect(heights(scene, 1)).toEqual([8, 8])
@@ -408,7 +410,7 @@ describe('stacks', () => {
   })
 
   it('gives the shares of a whole', async () => {
-    const scene = await draw(data, { ...spec, stack: 'shares' })
+    const scene = await draw(data, { ...spec, stack: 'share' })
     expect(texts(scene)).toEqual(expect.arrayContaining(['0', '25', '50', '75', '100']))
     const [a = 0, b = 0] = heights(scene)
     const [top = 0] = heights(scene, 1)
@@ -422,11 +424,11 @@ describe('stacks', () => {
       s: [...at.map(() => 'p'), ...at.map(() => 'q'), ...at.map(() => 'r')],
       n: Array.from({ length: 36 }, (_, i) => 0.1 + ((i * 37) % 11) / 3),
     }
-    const x = { field: 'x', step: 'month' as const }
+    const x = { field: 'x', period: 'month' as const }
     const y = [{ field: 'n', compute: 'sum' }]
     const scene = await draw(
       long,
-      { x, y, series: { field: 's' }, stack: 'shares' },
+      { x, y, series: { field: 's' }, stack: 'share' },
       { line: { curve: 'smooth' } },
     )
     const solid = paths(scene).filter(({ attributes }) => !('stroke-dasharray' in attributes))
@@ -436,7 +438,7 @@ describe('stacks', () => {
   })
 
   it('puts what is negative under 0', async () => {
-    const scene = await draw({ ...data, n: [10, -30, 20, -20] }, { ...spec, stack: 'values' })
+    const scene = await draw({ ...data, n: [10, -30, 20, -20] }, { ...spec, stack: 'value' })
     expect(heights(scene, 1)[0]).toBeGreaterThan(heights(scene, 0)[0] as number)
     expect(texts(scene)).toContain('0')
   })
@@ -444,11 +446,11 @@ describe('stacks', () => {
   it.each<[Columns, Partial<ChartSpec>, ChartOptions, string]>([
     [
       { ...data, n: [10, -30, 20, 20] },
-      { stack: 'shares' },
+      { stack: 'share' },
       {},
       '"a" has a negative value, which has no share',
     ],
-    [data, { stack: 'values' }, { axes: { y: { scale: 'log' } } }, 'a stack starts at 0'],
+    [data, { stack: 'value' }, { axes: { y: { scale: 'log' } } }, 'a stack starts at 0'],
   ])('refuses what would lie', async (columns, stack, options, message) => {
     await expect(draw(columns, { ...spec, ...stack }, options)).rejects.toThrow(message)
   })
@@ -459,7 +461,7 @@ describe('stacks', () => {
       s: ['p', 'q', 'p', 'q', 'p', 'q', 'p', 'q'],
       n: [1, 1, null, 1, null, null, 1, 1],
     }
-    const scene = await draw(holes, { ...spec, stack: 'values' })
+    const scene = await draw(holes, { ...spec, stack: 'value' })
     expect(paths(scene)[0]?.attributes.d).toMatch(/^M[^M]*$/)
     expect(scene.spots.filter(({ series }) => series === 0).map(({ place }) => place)).toEqual([
       0, 3,
@@ -475,12 +477,12 @@ describe('points without a value', () => {
   it('are cut, joined, dashed or at 0', async () => {
     const [cut] = paths(await draw(data, spec))
     expect(moves(cut?.attributes.d)).toBe(2)
-    const [joined, ...none] = paths(await draw(data, spec, { absent: 'join' }))
+    const [joined, ...none] = paths(await draw(data, spec, { line: { missing: 'join' } }))
     expect([moves(joined?.attributes.d), none.length]).toEqual([1, 0])
-    const [solid, dashed] = paths(await draw(data, spec, { absent: 'dashed' }))
+    const [solid, dashed] = paths(await draw(data, spec, { line: { missing: 'dashed' } }))
     expect(moves(solid?.attributes.d)).toBe(2)
     expect(positions(dashed?.attributes.d)).toHaveLength(2)
-    const zero = await draw(data, spec, { absent: 'zero' })
+    const zero = await draw(data, spec, { line: { missing: 'zero' } })
     expect(moves(paths(zero)[0]?.attributes.d)).toBe(1)
     expect(texts(zero)).toContain('0')
   })

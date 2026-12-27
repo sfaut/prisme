@@ -11,11 +11,11 @@ import type { Theme } from '../scene/shapes'
 const VARIABLES = {
   text: ['--abscisse-text', '#27272a'],
   muted: ['--abscisse-muted', '#71717a'],
-  line: ['--abscisse-line', '#e4e4e7'],
+  axis: ['--abscisse-axis', '#e4e4e7'],
   surface: ['--abscisse-surface', '#ffffff'],
   warning: ['--abscisse-warning', '#a16207'],
   error: ['--abscisse-error', '#dc2626'],
-  tooltip: ['--abscisse-tooltip', '#27272a'],
+  tooltipSurface: ['--abscisse-tooltip-surface', '#27272a'],
   tooltipText: ['--abscisse-tooltip-text', '#f4f4f5'],
 } as const
 
@@ -30,11 +30,11 @@ export type Colors = Theme & { error: string }
 export const PAGE: Colors = {
   text: `var(${VARIABLES.text.join(', ')})`,
   muted: `var(${VARIABLES.muted.join(', ')})`,
-  line: `var(${VARIABLES.line.join(', ')})`,
+  axis: `var(${VARIABLES.axis.join(', ')})`,
   surface: `var(${VARIABLES.surface.join(', ')})`,
   warning: `var(${VARIABLES.warning.join(', ')})`,
   error: `var(${VARIABLES.error.join(', ')})`,
-  tooltip: `var(${VARIABLES.tooltip.join(', ')})`,
+  tooltipSurface: `var(${VARIABLES.tooltipSurface.join(', ')})`,
   tooltipText: `var(${VARIABLES.tooltipText.join(', ')})`,
   font: 'inherit',
 }
@@ -53,11 +53,11 @@ export function resolve(element: Element): Colors {
   return {
     text: value(VARIABLES.text),
     muted: value(VARIABLES.muted),
-    line: value(VARIABLES.line),
+    axis: value(VARIABLES.axis),
     surface: value(VARIABLES.surface),
     warning: value(VARIABLES.warning),
     error: value(VARIABLES.error),
-    tooltip: value(VARIABLES.tooltip),
+    tooltipSurface: value(VARIABLES.tooltipSurface),
     tooltipText: value(VARIABLES.tooltipText),
     font: style.fontFamily || 'sans-serif',
   }

@@ -4,8 +4,9 @@
  * dotted line passing below.
  */
 
+import { limitOf } from '../../settings/words'
 import { traceElbow } from '../flows/elbow'
-import { inkOn } from '../ink'
+import { textColorOn } from '../ink'
 import { writeX } from '../kinds'
 import { colorOf } from '../legend'
 import { type Box, createRoom } from '../room'
@@ -64,10 +65,10 @@ export function drawBump(
 ): Pick<Scene, 'shapes' | 'spots' | 'plot' | 'bump'> {
   const { figures, ranks, rows } = model
   const { options, measure, theme, size } = setting
-  const { top: most, bend, names, width: thickness } = options.ranks
+  const { maxRanks: most, bend, names, width: thickness } = options.ranking
   const { series, x } = figures
   const last = x.length - 1
-  const shown = (index: number, place: number) => isShown(ranks[index]?.[place], most)
+  const shown = (index: number, place: number) => isShown(ranks[index]?.[place], limitOf(most))
   const places = [...x.keys()]
   const drawn = [...series.keys()].filter((index) => places.some((place) => shown(index, place)))
   const deepest = drawn.reduce(
@@ -160,7 +161,7 @@ export function drawBump(
         })
       }
       if (radius >= WRITTEN && measure(rank) <= 2 * radius) {
-        const ink = setting.ink?.(color) ?? inkOn(color) ?? theme.surface
+        const ink = setting.ink?.(color) ?? textColorOn(color) ?? theme.surface
         const text = textAt(point.x, point.y + FONT_SIZE / 3, rank, ink, 'middle')
         discs.push({ ...text, attributes: { ...text.attributes, 'font-weight': 600 } })
       }

@@ -45,6 +45,6 @@ export const RADAR: Example[] = [
       row.shop === 'Lille' && row.point === 'Prices' ? { ...row, mark: null } : row,
     ),
     spec: SPEC,
-    options: { axes: { y: { max: 100 } }, line: { points: 'all' } },
+    options: { axes: { y: { max: 100 } }, radar: { points: 'all' } },
   },
 ]

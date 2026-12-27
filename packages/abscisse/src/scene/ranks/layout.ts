@@ -3,6 +3,7 @@
  * stand beside their marks: there is no legend.
  */
 
+import { limitOf } from '../../settings/words'
 import type { ChartMessage } from '../../messages'
 import { prepareHeadings } from '../headings'
 import { writeX } from '../kinds'
@@ -58,16 +59,14 @@ export function layoutRanks(model: RankModel, setting: Setting): Scene {
  * @param setting Settings.
  */
 function notesOf({ figures, alone, ranks }: RankModel, { options }: Setting): ChartMessage[] {
-  const { legible } = options
+  const crowded = limitOf(options.crowdedAbove)
   const without = alone ? ranks.filter(([rank]) => rank === null).length : 0
-  const { top } = options.ranks
-  const lines = ranks.filter((own) => own.some((rank) => isShown(rank, top))).length
+  const most = limitOf(options.ranking.maxRanks)
+  const lines = ranks.filter((own) => own.some((rank) => isShown(rank, most))).length
   return [
     ...figures.notes.map(({ code, count }) => ({ code, values: { count } })),
-    ...(without > 0 ? [{ code: 'without-value', values: { count: without } }] : []),
-    ...(!alone && legible > 0 && lines > legible
-      ? [{ code: 'crowded', values: { count: lines } }]
-      : []),
+    ...(without > 0 ? [{ code: 'value-missing', values: { count: without } }] : []),
+    ...(!alone && lines > crowded ? [{ code: 'crowded', values: { count: lines } }] : []),
   ]
 }
 
@@ -94,7 +93,7 @@ function summaryOf({ figures, alone, ranks, rows }: RankModel, setting: Setting)
   const values = { measure, names: [...names, ...more].join(', ') }
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   const summary = alone
-    ? { code: 'summary-podium', values }
-    : { code: 'summary-ranks', values: { ...values, first: write(0), last: write(last) } }
+    ? { code: 'ranking-podium-summary', values }
+    : { code: 'ranking-summary', values: { ...values, first: write(0), last: write(last) } }
   return [...headings, describe(summary)].join('. ')
 }

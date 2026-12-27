@@ -4,17 +4,18 @@
  */
 
 import type { ChartOptions, Reference, Size } from '../contracts/options'
-import { PALETTE } from './colors'
-import { layoutRule, markRule, readBand, readTarget } from './marks'
+import { DEFAULT_COLORS } from './colors'
+import { layoutRule, shapeRule, readZone, readTarget } from './marks'
 import {
   choice,
+  above,
   color,
   flag,
   isRecord,
   list,
   named,
   number,
-  orNull,
+  numberOr,
   refused,
   refuseUnknown,
   type Rule,
@@ -28,7 +29,7 @@ import {
 /**
  * Settings of a chart, all there.
  */
-export type SettledOptions = Settled<ChartOptions>
+export type CompleteOptions = Settled<ChartOptions>
 
 const SIZE: Schema<Size> = { width: number(640, 1), height: number(300, 1) }
 
@@ -63,16 +64,8 @@ function readReference(value: unknown, path: string): Reference {
     axis: choice('y', ['x', 'y']).read(value.axis, `${path}.axis`),
     at: at as number | string,
     label: value.label === undefined ? '' : text('').read(value.label, `${path}.label`),
-    color: value.color === undefined ? '' : color('').read(value.color, `${path}.color`),
+    color: value.color === undefined ? 'auto' : color('auto').read(value.color, `${path}.color`),
   }
-}
-
-/**
- * A color, or `''` for that of the theme.
- */
-const orEmpty: Rule<string> = {
-  fallback: '',
-  read: (value, path) => (value === '' ? '' : color('').read(value, path)),
 }
 
 /**
@@ -82,14 +75,14 @@ const orEmpty: Rule<string> = {
  */
 const axis = (grid: boolean) => ({
   title: text(''),
-  min: orNull(number(0)),
-  max: orNull(number(0)),
-  zero: flag(false),
+  min: numberOr('auto', number(0)),
+  max: numberOr('auto', number(0)),
+  fromZero: flag(false),
   scale: choice('linear', ['linear', 'log']),
   grid: flag(grid),
   labels: {
     overflow: choice('auto', ['auto', 'thin', 'rotate', 'wrap', 'truncate']),
-    maxSize: number(90, 0),
+    maxLength: number(90, 0),
   },
 })
 
@@ -112,108 +105,121 @@ const guide = (line: 'auto' | 'none') => ({
 const heading = (height: number, bold: boolean) => ({
   text: text(''),
   align: choice('left', ['left', 'center', 'right']),
-  size: number(height, 1),
+  fontSize: number(height, 1),
   bold: flag(bold),
-  color: orEmpty,
+  color: color('auto'),
 })
 
 /**
  * Most marks of a drawing: beyond, they are no longer told apart, and slow the page.
  */
-export const MOST_MARKS = 5000
+export const MAX_MARKS = 5000
+
+/**
+ * What a line, or the outline of a radar, does where a value is missing.
+ */
+const MISSING = choice('cut', ['cut', 'zero', 'join', 'dashed'])
 
 const SCHEMA: Schema<ChartOptions> = {
   size,
   interactive: flag(true),
-  colors: list([...PALETTE], (value, path) => color('#000000').read(value, path)),
+  colors: list([...DEFAULT_COLORS], (value, path) => color('#000000').read(value, path)),
   colorsByName: named((value, path) => color('#000000').read(value, path)),
   line: {
     width: number(2, 0),
     curve: choice('straight', ['straight', 'smooth', 'step']),
     points: choice('none', ['none', 'all']),
+    area: choice('auto', ['auto', true, false]),
+    areaOpacity: number(0.25, 0, 1),
+    missing: MISSING,
   },
-  bar: { maxWidth: number(40, 1), radius: number(1, 0) },
-  histogram: { classes: whole(20, 1), empty: choice('zero', ['zero', 'omit']) },
+  bar: { maxWidth: number(40, 1), cornerRadius: number(1, 0) },
+  histogram: { count: whole(20, 1), empty: choice('zero', ['zero', 'omit']) },
   pie: {
     hole: number(0, 0, 0.95),
     center: choice('total', ['none', 'total', 'title', 'both']),
     labels: choice('outside', ['outside', 'inside', 'none']),
-    content: list(['name', 'share'], (value, path) =>
+    labelContent: list(['name', 'share'], (value, path) =>
       choice('name', ['name', 'value', 'share']).read(value, path),
     ),
-    others: { share: number(0.02, 0, 1), count: whole(8) },
-    depth: whole(0),
+    others: { minShare: number(0.02, 0, 1), maxSlices: numberOr('all', whole(8, 1), 8) },
+    maxLevels: numberOr('all', whole(1, 1)),
   },
-  ranks: {
-    top: whole(0),
+  ranking: {
+    maxRanks: numberOr('all', whole(1, 1)),
     bend: number(0.5, 0, 1),
     names: choice('both', ['both', 'end']),
-    gap: flag(false),
+    difference: flag(false),
     width: number(3, 0),
-    fade: flag(true),
+    faded: flag(true),
   },
-  flows: {
+  sankey: {
     gap: number(0, 0),
     bend: number(0.7, 0, 1),
-    outline: number(1, 0),
+    border: number(1, 0),
     opacity: number(0.45, 0, 1),
     nodeGap: number(18, 0),
     nodeWidth: number(12, 1),
   },
+  radar: {
+    width: number(2, 0),
+    points: choice('none', ['none', 'all']),
+    area: flag(true),
+    areaOpacity: number(0.25, 0, 1),
+    missing: MISSING,
+  },
   funnel: {
+    cornerRadius: number(1, 0),
     joined: flag(true),
     shares: choice('both', ['both', 'first', 'previous', 'none']),
   },
   gauge: {
     min: number(0),
-    max: orNull(number(0)),
+    max: numberOr('auto', number(0)),
     sweep: number(270, 90, 360),
     shape: choice('arc', ['arc', 'needle']),
-    width: number(0, 0, 0.95),
-    round: flag(false),
+    thickness: numberOr('auto', number(0.26, 0.01, 0.95)),
+    rounded: flag(false),
     ticks: flag(false),
-    bands: list([], readBand),
+    zones: list([], readZone),
     targets: list([], readTarget),
     value: flag(true),
   },
-  units: {
-    mark: markRule,
+  unit: {
+    shape: shapeRule,
     layout: layoutRule,
-    count: choice('value', ['value', 'share']),
-    each: number(0, 0),
-    most: whole(400, 1, MOST_MARKS),
-    total: whole(100, 1, MOST_MARKS),
-    whole: number(0, 0),
-    columns: whole(0),
+    by: choice('value', ['value', 'share']),
+    perMark: numberOr('auto', above(1)),
+    maxMarks: whole(400, 1, MAX_MARKS),
+    marks: whole(100, 1, MAX_MARKS),
+    whole: numberOr('auto', above(1)),
+    marksPerRow: numberOr('auto', whole(1, 1)),
     fill: choice('auto', ['auto', 'down', 'up', 'right']),
-    sweep: number(0, 0, 360),
-    hole: orNull(number(0, 0, 0.9)),
-    rows: whole(0),
-    turn: number(0, -360, 360),
-    neck: number(0.28, 0.02, 1),
-    tube: number(0.4, 0, 0.95),
-    across: whole(0),
+    sweep: numberOr('auto', number(360, 1, 360)),
+    hole: numberOr('auto', number(0, 0, 0.9)),
+    rows: numberOr('auto', whole(1, 1)),
+    rotation: number(0, -360, 360),
+    neckWidth: number(0.28, 0.02, 1),
+    neckHeight: number(0.4, 0, 0.95),
+    partsPerRow: numberOr('auto', whole(1, 1)),
     names: flag(true),
     gap: number(0.15, 0, 0.9),
   },
-  heat: {
+  heatmap: {
     layout: choice('grid', ['grid', 'calendar']),
     shape: choice('square', ['square', 'circle', 'diamond', 'hexagon']),
-    scale: choice('auto', ['auto', 'one', 'two']),
-    middle: number(0),
-    color: orEmpty,
-    under: orEmpty,
-    steps: whole(0, 0, 12),
-    stretch: flag(false),
-    min: orNull(number(0)),
-    max: orNull(number(0)),
+    diverging: choice('auto', ['auto', true, false]),
+    midpoint: number(0),
+    color: color('auto'),
+    colorBelow: color('auto'),
+    shades: numberOr('auto', whole(1, 1, 12)),
+    stretched: flag(false),
+    min: numberOr('auto', number(0)),
+    max: numberOr('auto', number(0)),
     gap: number(2, 0),
-    radius: number(2, 0),
+    cornerRadius: number(2, 0),
   },
-  area: choice('auto', ['auto', true, false]),
-  areaOpacity: number(0.25, 0, 1),
-  legible: number(50, 0),
-  absent: choice('cut', ['cut', 'zero', 'join', 'dashed']),
+  crowdedAbove: numberOr('none', whole(50, 1), 50),
   edges: choice('extent', ['extent', 'full']),
   title: heading(16, true),
   subtitle: heading(13, false),
@@ -224,13 +230,13 @@ const SCHEMA: Schema<ChartOptions> = {
     show: choice('none', ['none', 'all', 'last', 'extremes']),
     overlap: choice('hide', ['hide', 'keep']),
   },
-  legend: { place: choice('top', ['top', 'right', 'bottom', 'none']), single: flag(false) },
+  legend: { place: choice('top', ['top', 'right', 'bottom', 'none']), singleSeries: flag(false) },
   tooltip: {
-    trigger: choice('group', ['group', 'mark', 'none']),
+    trigger: choice('x', ['x', 'mark', 'none']),
     place: choice('pointer', ['pointer', 'beside', 'over']),
     values: choice('all', ['all', 'pointed']),
-    order: choice('series', ['series', 'value']),
-    tone: choice('dark', ['dark', 'surface']),
+    sort: choice('series', ['series', 'value']),
+    background: choice('dark', ['dark', 'page']),
     opacity: number(0.85, 0, 1),
     swatch: flag(true),
     total: flag(false),
@@ -244,7 +250,7 @@ const SCHEMA: Schema<ChartOptions> = {
  * @param options Settings given.
  * @throws ChartError On an unknown key or a refused value, which it names.
  */
-export function settleOptions(options: ChartOptions | undefined): SettledOptions {
+export function completeOptions(options: ChartOptions | undefined): CompleteOptions {
   return settle<ChartOptions>(SCHEMA, options, 'options')
 }
 

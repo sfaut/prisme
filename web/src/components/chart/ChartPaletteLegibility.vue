@@ -4,7 +4,7 @@
   mixes. These remarks forbid nothing.
 -->
 <script setup lang="ts">
-import { LEAST_DISTANCE, distance, measurePalette } from 'abscisse/palette'
+import { MIN_DISTANCE, distance, measurePalette } from 'abscisse/palette'
 import { CircleCheck, TriangleAlert } from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -13,7 +13,7 @@ import { useI18n } from 'vue-i18n'
  * Distance under which two colors look alike for every reader: more than for
  * the pairs of a color-blind one, whom the order of the series still helps.
  */
-const ALIKE = LEAST_DISTANCE + 4
+const ALIKE = MIN_DISTANCE + 4
 
 /**
  * Pairs shown for each remark, the closest first.

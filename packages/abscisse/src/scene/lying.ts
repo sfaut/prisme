@@ -44,7 +44,7 @@ export function layoutLying(
   const { x: axisX, y: axisY } = options.axes
   const { field = '' } = spec.y[0] ?? {}
   const stacked = spec.stack !== undefined
-  const place = spec.stack === 'shares' ? 'share' : 'axis'
+  const place = spec.stack === 'share' ? 'share' : 'axis'
   const write = (value: number) => format(value, field, place)
 
   const top = above + (axisX.title === '' ? 4 : LINE + 6)
@@ -91,7 +91,7 @@ export function layoutLying(
   const title = (text: string, x: number, y: number, anchor: 'start' | 'middle') =>
     text === '' ? [] : [textAt(x, y, cut(text, width, measure), theme.text, anchor)]
   const across = names.map(({ y }): Shape => {
-    return { name: 'line', attributes: { x1: left, x2: right, y1: y, y2: y, stroke: theme.line } }
+    return { name: 'line', attributes: { x1: left, x2: right, y1: y, y2: y, stroke: theme.axis } }
   })
   return {
     width,
@@ -231,7 +231,7 @@ function drawValues(
     const x = scale.at(value)
     const line: Shape = {
       name: 'line',
-      attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.line },
+      attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.axis },
     }
     const label = textAt(x, bottom + GAP + FONT_SIZE, write(value), theme.muted, 'middle')
     return [...(options.axes.y.grid || value === start ? [line] : []), label]

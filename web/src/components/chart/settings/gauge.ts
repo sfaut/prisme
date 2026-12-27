@@ -5,8 +5,8 @@
 import { i18n } from '@/i18n'
 
 import type { ChartKind } from './kinds'
-import { bound, degrees, orZero, percent, type SettingGroup, share } from './setting'
-import { bandsOf } from './zones'
+import { degrees, orAuto, orZero, percent, type SettingGroup, share } from './setting'
+import { zonesOf } from './zones'
 
 const t = i18n.global.t
 
@@ -36,7 +36,7 @@ export const GAUGE: SettingGroup = {
       help: () => t('chart.help.gauge_max'),
       kinds: DIALS,
       own: true,
-      option: bound,
+      option: orAuto,
       control: { type: 'bound', fallback: '' },
     },
     {
@@ -48,12 +48,12 @@ export const GAUGE: SettingGroup = {
       control: { type: 'bound', fallback: '', absent: true },
     },
     {
-      name: 'gauge.bands',
+      name: 'gauge.zones',
       label: () => t('chart.setting.gauge_zones'),
       kinds: DIALS,
       own: true,
       option: (value, context) =>
-        bandsOf(value as string[], Number(orZero(context.value('gauge.min')))),
+        zonesOf(value as string[], Number(orZero(context.value('gauge.min')))),
       control: { type: 'zones', fallback: [] },
     },
     {
@@ -77,16 +77,16 @@ export const GAUGE: SettingGroup = {
       control: { type: 'number', fallback: 270, min: 90, max: 360, unit: degrees },
     },
     {
-      name: 'gauge.width',
+      name: 'gauge.thickness',
       label: () => t('chart.setting.line_width'),
-      help: () => t('chart.help.gauge_width'),
+      help: () => t('chart.help.gauge_thickness'),
       kinds: DIALS,
-      option: share,
+      option: (value) => (value === 0 ? 'auto' : share(value)),
       control: { type: 'number', fallback: 0, min: 0, max: 95, unit: percent },
     },
     {
-      name: 'gauge.round',
-      label: () => t('chart.setting.gauge_round'),
+      name: 'gauge.rounded',
+      label: () => t('chart.setting.gauge_rounded'),
       kinds: DIALS,
       control: { type: 'switch', fallback: false },
     },

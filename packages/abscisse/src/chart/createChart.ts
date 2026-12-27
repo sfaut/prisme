@@ -19,12 +19,12 @@ import { type Figures, figuresOf, isEmpty } from '../scene/figures'
 import { pickedAt } from '../scene/flows/surface'
 import { choose, type PieDrawing } from '../scene/pie/surface'
 import type { Key } from '../scene/pie/tree'
-import { inkOn } from '../scene/ink'
+import { textColorOn } from '../scene/ink'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
-import { type SettledOptions, settleOptions } from '../settings/schema'
+import { type CompleteOptions, completeOptions } from '../settings/schema'
 import { number } from '../settings/rules'
-import { settleSpec } from '../settings/spec'
+import { completeSpec } from '../settings/spec'
 import { createEmitter } from './events'
 import { createReader } from './reader'
 import { createStage } from './stage'
@@ -53,7 +53,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
  */
 const asIs: ValueFormat = (value, _field, place) => {
   if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
-  if (place === 'weekday') return WEEKDAYS[Number(value) - 1] ?? String(value)
+  if (place === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
   return place === 'tick' ? shortOf(String(value)) : String(value)
 }
 
@@ -105,7 +105,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   // The first pass comes after the current task: the application can listen before it.
   const changed = new Set<string>(['spec', 'provider', 'options'])
   let spec: ChartSpec | null = null
-  let options: SettledOptions | null = null
+  let options: CompleteOptions | null = null
   // What is drawn once the settings have completed what is asked.
   let drawn: ChartSpec | null = null
   let query: DataQuery | null = null
@@ -199,8 +199,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       if (changed.has('spec')) spec = null
       if (changed.has('options')) options = null
       changed.clear()
-      spec ??= settleSpec(given.spec)
-      options ??= settleOptions(given.options)
+      spec ??= completeSpec(given.spec)
+      options ??= completeOptions(given.options)
       stage.resize(options.size)
       drawn = withClasses(spec, options)
       const next = questionOf(drawn)
@@ -285,7 +285,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     colors: Colors,
     font: string,
   ): Setting {
-    const settled = options as SettledOptions
+    const settled = options as CompleteOptions
     const { surface } = resolve(stage.root)
     const written = (color: string) => (colors === PAGE ? color : resolveColor(color, stage.root))
     const byName = Object.entries(settled.colorsByName).map(([name, color]) => [
@@ -306,7 +306,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       format: given.format ?? asIs,
       describe,
       id,
-      ink: (color, opacity) => inkOn(resolveColor(color, stage.root), opacity, surface),
+      ink: (color, opacity) => textColorOn(resolveColor(color, stage.root), opacity, surface),
       zoom,
     }
   }

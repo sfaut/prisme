@@ -194,8 +194,8 @@ function tellPlace(drawing: FlowDrawing, place: number, setting: Setting): Told 
       title: nameOf(model, place, setting),
       rows: both
         ? [
-            { ...of('received', received), color: colors[place] ?? '' },
-            { ...of('sent', sent), color: colors[place] ?? '' },
+            { ...of('sankey-received', received), color: colors[place] ?? '' },
+            { ...of('sankey-sent', sent), color: colors[place] ?? '' },
           ]
         : [row(name, write(Math.max(received, sent)), colors[place])],
       total: null,

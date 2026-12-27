@@ -4,7 +4,7 @@
  * the previous one has ended, at most once per delay, and a last one ends the reception.
  */
 
-import type { DataProvider } from 'abscisse'
+import type { DataSource } from 'abscisse'
 import { computed, onScopeDispose, type ShallowRef, shallowRef, toRaw, watch } from 'vue'
 
 import { failed, shownResult } from '@/api/querySession/selectors'
@@ -13,7 +13,7 @@ import { DEFAULT_REFRESH_MS, PivotClient } from '@/components/pivot/pivotClient'
 import { rowTest } from '@/components/result/resultGrid'
 import { useSettingsStore } from '@/stores/settings'
 
-import { pivotProvider } from '../pivotProvider'
+import { pivotSource } from '../pivotSource'
 import type { Field } from './fields'
 
 /**
@@ -23,17 +23,17 @@ import type { Field } from './fields'
  * @param active Is the chart on screen? The Worker stops when it is not.
  * @param fields Columns of the result, by the names the chart uses.
  * @param filter Filter of the rows drawn, `null` to draw them all.
- * @returns The provider of the rows received so far, replaced each time the chart is to be drawn
+ * @returns The source of the rows received so far, replaced each time the chart is to be drawn
  *     again; `null` before the first rows.
  */
-export function useChartProvider(
+export function useChartSource(
   tab: () => QueryTab,
   active: () => boolean,
   fields: () => Field[],
   filter: () => UserFilter | null,
-): Readonly<ShallowRef<DataProvider | null>> {
+): Readonly<ShallowRef<DataSource | null>> {
   const settings = useSettingsStore()
-  const provider = shallowRef<DataProvider | null>(null)
+  const current = shallowRef<DataSource | null>(null)
 
   const result = computed(() => shownResult(tab()))
   const receiving = computed(() => tab().result === result.value && !tab().done)
@@ -46,7 +46,7 @@ export function useChartProvider(
   let timer: ReturnType<typeof setTimeout> | null = null
   let lastStart = -Infinity
   let asked = false
-  let reading: DataProvider | null = null
+  let reading: DataSource | null = null
 
   /**
    * Test that a row drawn passes, `null` to draw them all.
@@ -85,14 +85,14 @@ export function useChartProvider(
     const raw = toRaw(shown.rows)
     const test = kept()
     let rows: Cell[][] | null = null
-    const base = pivotProvider({
+    const base = pivotSource({
       names: fields().map(({ name }) => name),
       types: shown.columnTypes,
       rows: () => (test === null ? raw : (rows ??= raw.filter(test))),
       raw: () => raw,
       engine: own,
     })
-    const next: DataProvider = {
+    const next: DataSource = {
       capabilities: base.capabilities,
       async read(query, signal) {
         reading = next
@@ -109,7 +109,7 @@ export function useChartProvider(
         }
       },
     }
-    provider.value = next
+    current.value = next
   }
 
   /**
@@ -176,5 +176,5 @@ export function useChartProvider(
     }
   })
 
-  return provider
+  return current
 }

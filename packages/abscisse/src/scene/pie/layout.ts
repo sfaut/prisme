@@ -2,6 +2,7 @@
  * Layout of a pie and of a donut: the rings, their labels, the center, and how to read them.
  */
 
+import { limitOf } from '../../settings/words'
 import { arc } from 'd3-shape'
 
 import type { Value } from '../../contracts/data'
@@ -49,7 +50,7 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
   const { pie, interactive } = options
   const focus = focusOn(model, setting.zoom ?? [], setting)
   const zoomed = focus.path.length > 0
-  const rings = ringsOf(focus.node, pie.depth)
+  const rings = ringsOf(focus.node, limitOf(pie.maxLevels))
   const colorOf = colorsOf(model, setting)
   const headings = prepareHeadings(setting)
   // What the slices are depends on no size, but for those too thin to be seen.
@@ -59,8 +60,8 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
   const notes = writeNotes(tellPie(model, rings, drafts.filter(isEdge).length, setting), setting)
 
   const free = height - headings.height - notes.height
-  const outside = pie.labels === 'outside' && pie.content.length > 0 && hasSides(width, free)
-  const named = outside && rings === 1 && pie.content.includes('name')
+  const outside = pie.labels === 'outside' && pie.labelContent.length > 0 && hasSides(width, free)
+  const named = outside && rings === 1 && pie.labelContent.includes('name')
   const legend = prepareLegend(
     named ? [] : drafts.filter(({ ring }) => ring === 0).map((slice) => entryOf(slice, setting)),
     { ...setting, size: { width, height: height - notes.height }, above: headings.height },
@@ -95,7 +96,7 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
     if (pie.labels === 'none' || (ends && pie.labels === 'outside')) return []
     const name = nameOf(slice.node, setting)
     const choices = ends ? [labelOf(slice.node, whole, Infinity, setting)] : [name]
-    if (ends && pie.content.includes('name')) choices.push(name)
+    if (ends && pie.labelContent.includes('name')) choices.push(name)
     const shape = drawInside(slice, sectors[index] as Sector, choices, setting)
     return shape === null ? [] : [shape]
   })
@@ -211,5 +212,5 @@ function summaryOf(
   const texts = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   const more = first.length > TOLD ? [`+${first.length - TOLD}`] : []
   const values = { measure: measure.name, names: [...names, ...more].join(', ') }
-  return [...texts, describe({ code: 'summary-pie', values })].join('. ')
+  return [...texts, describe({ code: 'pie-summary', values })].join('. ')
 }

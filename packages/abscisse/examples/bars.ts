@@ -7,8 +7,8 @@ import type { ChartSpec, Columns } from 'abscisse'
 import { type Example, SALES } from './example'
 
 const BY_QUARTER: ChartSpec = {
-  kind: 'bars',
-  x: { field: 'sold_at', step: 'quarter' },
+  kind: 'bar',
+  x: { field: 'sold_at', period: 'quarter' },
   y: [{ field: 'amount', compute: 'sum' }],
   series: { field: 'country' },
 }
@@ -28,7 +28,7 @@ const SHOPS: Columns = {
   ],
   amount: [190, 420, 205, 350, 310, 240, 280],
 }
-const BY_SHOP: ChartSpec = { kind: 'bars', x: { field: 'shop' }, y: [{ field: 'amount' }] }
+const BY_SHOP: ChartSpec = { kind: 'bar', x: { field: 'shop' }, y: [{ field: 'amount' }] }
 
 /**
  * What comes in and what goes out, month by month.
@@ -83,8 +83,8 @@ export const BARS: Example[] = [
     data: SALES,
     spec: {
       ...BY_QUARTER,
-      x: { field: 'sold_at', step: 'month' },
-      stack: 'values',
+      x: { field: 'sold_at', period: 'month' },
+      stack: 'value',
     },
     options: { axes: { y: { title: 'Sales, in euros' } } },
   },
@@ -92,7 +92,7 @@ export const BARS: Example[] = [
     title: 'Stacked in %',
     text: 'The share of each country, quarter by quarter.',
     data: SALES,
-    spec: { ...BY_QUARTER, stack: 'shares' },
+    spec: { ...BY_QUARTER, stack: 'share' },
   },
   {
     title: 'Horizontal, the greatest first',
@@ -113,31 +113,31 @@ export const BARS: Example[] = [
       month: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
       result: [25, -15, 30, 15, 70, -15],
     },
-    spec: { kind: 'bars', x: { field: 'month' }, y: [{ field: 'result' }] },
+    spec: { kind: 'bar', x: { field: 'month' }, y: [{ field: 'result' }] },
   },
   {
     title: 'Stacked on both sides of 0',
     text: 'Four measures: what comes in goes up, what goes out goes down.',
     data: CASH,
     spec: {
-      kind: 'bars',
+      kind: 'bar',
       x: { field: 'month' },
       y: [{ field: 'sales' }, { field: 'subsidies' }, { field: 'wages' }, { field: 'purchases' }],
-      stack: 'values',
+      stack: 'value',
     },
   },
   {
     title: 'Horizontal, stacked in %',
     text: 'Each quarter, with its year.',
     data: SALES,
-    spec: { ...BY_QUARTER, direction: 'horizontal', stack: 'shares' },
+    spec: { ...BY_QUARTER, direction: 'horizontal', stack: 'share' },
   },
   {
     title: 'Horizontal, side by side, below 0',
     text: 'Two measures, each with its color.',
     data: CASH,
     spec: {
-      kind: 'bars',
+      kind: 'bar',
       x: { field: 'month' },
       y: [{ field: 'sales' }, { field: 'wages' }],
       direction: 'horizontal',
@@ -149,8 +149,8 @@ export const BARS: Example[] = [
     text: '731 days. A day without a sale keeps its room.',
     data: SALES,
     spec: {
-      kind: 'bars',
-      x: { field: 'sold_at', step: 'day' },
+      kind: 'bar',
+      x: { field: 'sold_at', period: 'day' },
       y: [{ field: 'amount', compute: 'sum' }],
     },
   },
@@ -159,8 +159,8 @@ export const BARS: Example[] = [
     text: 'A part of the dates, all years together: the chart says which dates it adds up.',
     data: SALES,
     spec: {
-      kind: 'bars',
-      x: { field: 'sold_at', part: 'weekday' },
+      kind: 'bar',
+      x: { field: 'sold_at', part: 'day-of-week' },
       y: [{ field: 'amount', compute: 'sum' }],
     },
   },
@@ -168,7 +168,7 @@ export const BARS: Example[] = [
     title: 'Too many categories',
     text: 'Beyond 50, the chart says that it is hard to read. legible sets the number.',
     data: PRODUCTS,
-    spec: { kind: 'bars', x: { field: 'product' }, y: [{ field: 'stock' }] },
+    spec: { kind: 'bar', x: { field: 'product' }, y: [{ field: 'stock' }] },
   },
   {
     title: 'Bounds given',
@@ -181,7 +181,7 @@ export const BARS: Example[] = [
     title: 'Logarithmic axis',
     text: 'From 12 to 480,000: every bar is read. They start at the power of ten under the smallest figure.',
     data: ORDERS,
-    spec: { kind: 'bars', x: { field: 'channel' }, y: [{ field: 'orders' }], sort: 'value' },
+    spec: { kind: 'bar', x: { field: 'channel' }, y: [{ field: 'orders' }], sort: 'value' },
     options: { axes: { y: { scale: 'log' } }, valueLabels: { show: 'all' } },
   },
   {
@@ -189,7 +189,7 @@ export const BARS: Example[] = [
     text: 'The same figures, along the width.',
     data: ORDERS,
     spec: {
-      kind: 'bars',
+      kind: 'bar',
       x: { field: 'channel' },
       y: [{ field: 'orders' }],
       direction: 'horizontal',
@@ -203,7 +203,7 @@ export const BARS: Example[] = [
     data: SHOPS,
     spec: BY_SHOP,
     options: {
-      bar: { maxWidth: 16, radius: 4 },
+      bar: { maxWidth: 16, cornerRadius: 4 },
       colors: ['#885eb1'],
       axes: { x: { labels: { overflow: 'wrap' } } },
     },

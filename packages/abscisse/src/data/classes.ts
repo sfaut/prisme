@@ -6,7 +6,7 @@
  * is narrower.
  */
 
-import type { NumberClass } from '../contracts/data'
+import type { Bin } from '../contracts/data'
 import type { Bins } from '../contracts/spec'
 import { refused } from '../settings/rules'
 
@@ -33,7 +33,7 @@ export interface Classing {
   /**
    * Bounds of a class.
    */
-  classOf(index: number): NumberClass
+  classOf(index: number): Bin
 
   /**
    * First and last classes of the bounds given, `null` without them.

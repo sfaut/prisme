@@ -9,11 +9,11 @@ import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
 import { questionOf } from '../src/data/question'
 import { PAGE } from '../src/draw/theme'
-import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
+import { dataSource, describeInEnglish, completeOptions } from '../src/index'
 import { figuresOf } from '../src/scene/figures'
 import { layout } from '../src/scene/layout'
 import { type Surface, surfaceOf } from '../src/scene/surface'
-import { settleSpec } from '../src/settings/spec'
+import { completeSpec } from '../src/settings/spec'
 
 const SPEC: ChartSpec = { kind: 'funnel', x: { field: 'step' }, y: [{ field: 'n' }] }
 
@@ -29,11 +29,11 @@ async function draw(
   size = { width: 600, height: 300 },
   direction: 'vertical' | 'horizontal' = 'vertical',
 ) {
-  const spec = settleSpec({ ...SPEC, direction })
-  const table = await dataProvider(rows).read(questionOf(spec), new AbortController().signal)
+  const spec = completeSpec({ ...SPEC, direction })
+  const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
   const setting = {
     spec,
-    options: settleOptions(options),
+    options: completeOptions(options),
     size,
     theme: PAGE,
     measure: (text: string) => text.length * 6,
@@ -91,8 +91,10 @@ describe('funnel', () => {
   it('refuses a negative figure, several figures and series', async () => {
     await expect(draw(rowsOf([5, -1]))).rejects.toThrow('"s2" has a negative value')
     const y = [{ field: 'n' }, { field: 'm' }]
-    expect(() => settleSpec({ ...SPEC, y })).toThrow('a funnel follows one figure, 2 given')
-    expect(() => settleSpec({ ...SPEC, series: { field: 'a' } })).toThrow('a funnel has no series')
+    expect(() => completeSpec({ ...SPEC, y })).toThrow('a funnel follows one figure, 2 given')
+    expect(() => completeSpec({ ...SPEC, series: { field: 'a' } })).toThrow(
+      'a funnel has no series',
+    )
   })
 
   it('reads a step with its shares', async () => {

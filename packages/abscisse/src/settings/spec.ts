@@ -3,7 +3,7 @@
  * The result is a copy, which the application can no longer change behind the chart.
  */
 
-import type { Bins, ChartSpec, Dimension, Measure, Slice } from '../contracts/spec'
+import type { Bins, ChartSpec, Dimension, Measure, Interval } from '../contracts/spec'
 import { PARTS } from '../dates/parts'
 import { readInstant } from '../dates/instant'
 import { PERIODS } from '../dates/slices'
@@ -24,16 +24,16 @@ import {
  * Kinds of charts.
  */
 const KINDS = [
-  'lines',
-  'bars',
+  'line',
+  'bar',
   'pie',
   'histogram',
-  'ranks',
-  'flows',
+  'ranking',
+  'sankey',
   'radar',
   'funnel',
   'gauge',
-  'units',
+  'unit',
   'heatmap',
 ] as const
 
@@ -103,18 +103,18 @@ const date = {
 }
 
 /**
- * A period, or a free slice.
+ * A period, or an interval of several.
  */
-const step = {
-  read(value: unknown, path: string): NonNullable<Dimension['step']> {
+const period = {
+  read(value: unknown, path: string): NonNullable<Dimension['period']> {
     if (typeof value === 'string') return choice('month', PERIODS).read(value, path)
     const given = record(value, ['every', 'unit', 'origin'], path, '{ every: 10, unit: "minute" }')
-    const slice: Slice = {
+    const interval: Interval = {
       every: whole(1, 1).read(given.every, `${path}.every`),
       unit: choice('month', PERIODS).read(given.unit, `${path}.unit`),
       ...optional(date, given, 'origin', path),
     }
-    return slice
+    return interval
   },
 }
 
@@ -146,17 +146,17 @@ const extent = {
   },
 }
 
-const DIMENSION_KEYS = ['field', 'step', 'part', 'extent', 'bins', 'type', 'label']
+const DIMENSION_KEYS = ['field', 'period', 'part', 'extent', 'bins', 'type', 'label']
 
 const dimension = {
   read(value: unknown, path: string): Dimension {
     const given = record(value, DIMENSION_KEYS, path, '{ field: "month" }')
-    if (given.step !== undefined && given.part !== undefined) {
-      throw new ChartError('step-and-part', { path })
+    if (given.period !== undefined && given.part !== undefined) {
+      throw new ChartError('period-and-part', { path })
     }
     return {
       field: field.read(given.field, `${path}.field`),
-      ...optional(step, given, 'step', path),
+      ...optional(period, given, 'period', path),
       ...optional(choice('month', PARTS), given, 'part', path),
       ...optional(extent, given, 'extent', path),
       ...optional(bins, given, 'bins', path),
@@ -187,15 +187,15 @@ function readMeasure(value: unknown, path: string): Measure {
  * @param spec What to draw.
  * @throws ChartError On an unknown key, a refused value, or a missing one, which it names.
  */
-export function settleSpec(spec: unknown): ChartSpec {
+export function completeSpec(spec: unknown): ChartSpec {
   const path = 'spec'
-  const example = '{ kind: "lines", x: { field: "month" }, y: [{ field: "amount" }] }'
+  const example = '{ kind: "line", x: { field: "month" }, y: [{ field: "amount" }] }'
   const known = [
     'kind',
     'x',
     'y',
     'series',
-    'order',
+    'seriesOrder',
     'levels',
     'stack',
     'direction',
@@ -203,7 +203,7 @@ export function settleSpec(spec: unknown): ChartSpec {
     'best',
   ]
   const given = record(spec, known, path, example)
-  const kind = choice('lines', KINDS).read(given.kind, 'spec.kind')
+  const kind = choice('line', KINDS).read(given.kind, 'spec.kind')
   const y = list<Measure>([], readMeasure).read(given.y, 'spec.y')
   if (y.length === 0) throw refused('spec.y', y, 'one measure at least, [{ field: "amount" }]')
   const settled: ChartSpec = {
@@ -211,45 +211,46 @@ export function settleSpec(spec: unknown): ChartSpec {
     y,
     ...optional(dimension, given, 'x', path),
     ...optional(dimension, given, 'series', path),
-    ...optional(list<string>([], text('').read), given, 'order', path),
+    ...optional(list<string>([], text('').read), given, 'seriesOrder', path),
     ...optional(list<Dimension>([], dimension.read), given, 'levels', path),
-    ...optional(choice('values', ['values', 'shares']), given, 'stack', path),
+    ...optional(choice('value', ['value', 'share']), given, 'stack', path),
     ...optional(choice('vertical', ['vertical', 'horizontal']), given, 'direction', path),
-    ...optional(choice('given', ['given', 'value']), given, 'sort', path),
+    ...optional(choice('data', ['data', 'value']), given, 'sort', path),
     ...optional(choice('highest', ['highest', 'lowest']), given, 'best', path),
   }
   const alone =
-    kind === 'ranks' || kind === 'gauge' || (kind === 'units' && settled.series !== undefined)
+    kind === 'ranking' || kind === 'gauge' || (kind === 'unit' && settled.series !== undefined)
   if (!alone && settled.x === undefined) {
     throw new ChartError('setting-missing', { path: 'spec.x', expected: '{ field: "month" }' })
   }
   if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
-  if (kind === 'flows' && y.length > 1)
-    throw new ChartError('flows-one-figure', { count: y.length })
-  if (kind === 'ranks' && y.length > 1)
-    throw new ChartError('ranks-one-figure', { count: y.length })
+  if (kind === 'sankey' && y.length > 1)
+    throw new ChartError('sankey-one-figure', { count: y.length })
+  if (kind === 'ranking' && y.length > 1)
+    throw new ChartError('ranking-one-figure', { count: y.length })
   if (kind === 'funnel' && y.length > 1)
     throw new ChartError('funnel-one-figure', { count: y.length })
-  if ((kind === 'units' || kind === 'heatmap') && y.length > 1)
-    throw new ChartError('one-figure', { count: y.length })
+  if (kind === 'unit' && y.length > 1) throw new ChartError('unit-one-figure', { count: y.length })
+  if (kind === 'heatmap' && y.length > 1)
+    throw new ChartError('heatmap-one-figure', { count: y.length })
   if (kind === 'gauge' && settled.x !== undefined && y.length > 1)
     throw new ChartError('gauge-rings', { count: y.length })
   if (kind === 'gauge' && settled.series !== undefined) throw new ChartError('gauge-series')
   if (kind === 'funnel' && settled.series !== undefined) throw new ChartError('funnel-series')
   if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
   const others = [settled.series, ...(settled.levels ?? [])]
-  const along = kind === 'lines' || kind === 'bars' || kind === 'histogram'
+  const along = kind === 'line' || kind === 'bar' || kind === 'histogram'
   if (others.some((group) => group?.bins !== undefined) || (settled.x?.bins && !along)) {
     throw new ChartError('bins-elsewhere')
   }
-  if ((kind === 'flows' || kind === 'ranks') && settled.series === undefined) {
+  if ((kind === 'sankey' || kind === 'ranking') && settled.series === undefined) {
     throw new ChartError('setting-missing', {
       path: 'spec.series',
       expected: '{ field: "country" }',
     })
   }
-  // Classes touch: several series can only stand on one another.
+  // Bins touch: several series can only stand on one another.
   const several = settled.series !== undefined || y.length > 1
-  if (kind === 'histogram' && several) settled.stack ??= 'values'
+  if (kind === 'histogram' && several) settled.stack ??= 'value'
   return settled
 }

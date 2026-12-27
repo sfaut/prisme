@@ -3,7 +3,7 @@
  * chart. A change inside the JSON of `spec` or of `options` draws again.
  *
  * ```vue
- * <Abscisse :spec :provider :options class="h-80" @pick="filterOn" />
+ * <AbscisseChart :spec :provider :options class="h-80" @pick="filterOn" />
  * ```
  */
 
@@ -23,8 +23,8 @@ import { createChart } from './chart/createChart'
 import type { Chart, ChartInput, ChartState, Picked } from './contracts/chart'
 import type { Size } from './contracts/options'
 
-export const Abscisse = defineComponent({
-  name: 'Abscisse',
+export const AbscisseChart = defineComponent({
+  name: 'AbscisseChart',
   props: {
     spec: { type: Object as PropType<ChartInput['spec']>, required: true },
     provider: { type: Object as PropType<ChartInput['provider']>, required: true },
