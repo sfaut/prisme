@@ -7,6 +7,7 @@ import type { SettledOptions } from '../settings/schema'
 import { READABLE } from './abscissa'
 import { boundsOf, type NumberScale, scaleNumbers } from './axes'
 import { BETWEEN } from './calendar'
+import { hasBars, writeX } from './kinds'
 import type { Model } from './model'
 import { positive } from './ordinate'
 import { GAP, type Setting } from './setting'
@@ -26,6 +27,11 @@ export interface Along {
   slot: number
 
   /**
+   * Sides of each value of X, for classes: the last one may be narrower.
+   */
+  sides?: [number, number][]
+
+  /**
    * Position of a place, for numbers and dates.
    */
   scale: NumberScale
@@ -40,15 +46,21 @@ export interface Along {
  * @param setting Settings and texts.
  */
 export function roomAtEnds(
-  { x, placing }: Model,
+  model: Model,
   { spec, options, size, format, measure }: Setting,
 ): { left: number; right: number } {
+  const { x, placing } = model
   const { overflow, maxSize } = options.axes.x.labels
   const place = placing.kind === 'dates' ? 'tick' : 'axis'
-  const width = (value: Value | undefined) =>
-    measure(format(value ?? '—', spec.x?.field ?? '', place))
-  const [first, last] = [width(x[0]), width(x.at(-1))]
-  const own = spec.kind === 'bars' ? size.width / x.length / 2 : 0
+  const width = (value: Value) => measure(format(value ?? '—', spec.x?.field ?? '', place))
+  if (placing.kind === 'classes') {
+    const { from, to } = { from: placing.classes[0]?.from, to: placing.classes.at(-1)?.to }
+    return { left: width(from ?? null) / 2, right: width(to ?? null) / 2 + 2 }
+  }
+  const [first, last] = [0, x.length - 1].map((at) =>
+    measure(writeX(model, at, (value) => format(value, spec.x?.field ?? '', place))),
+  ) as [number, number]
+  const own = hasBars(spec) ? size.width / x.length / 2 : 0
   const slot = placing.kind === 'texts' ? size.width / x.length : Infinity
   const whole = overflow === 'thin' || slot < READABLE
   const most = Math.min(whole ? Infinity : slot, size.width / 4)
@@ -73,7 +85,7 @@ export function placeLines(
   options: SettledOptions,
   range: readonly [number, number],
 ): Along {
-  const at = placing.kind === 'texts' ? x.map((_, place) => place) : placing.at
+  const at = 'at' in placing ? placing.at : x.map((_, place) => place)
   const numbers = placing.kind === 'numbers'
   const free = { min: null, max: null, scale: 'linear' as const }
   const settings = numbers ? options.axes.x : free

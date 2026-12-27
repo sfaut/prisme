@@ -11,6 +11,7 @@ import { boxOf } from './references'
 import type { Box, Room } from './room'
 import type { Setting } from './setting'
 import { FONT_SIZE, type Shape, type Spot, textAt, withHalo } from './shapes'
+import { hasBars } from './kinds'
 import type { Layer } from './stack'
 
 /**
@@ -36,7 +37,7 @@ export interface LabelsInput {
  * @param setting What is drawn.
  */
 function isInside({ spec }: Setting): boolean {
-  return spec.kind === 'bars' && spec.stack !== undefined
+  return hasBars(spec) && spec.stack !== undefined
 }
 
 /**
@@ -57,7 +58,7 @@ export function roomForLabels(
   const own = model.series.map(({ values, field }) => ({ bounds: boundsOf(values), field }))
   const negative = own.some(({ bounds }) => bounds !== null && bounds[0] < 0)
   const log = setting.options.axes.y.scale === 'log'
-  const low = setting.spec.kind === 'bars' ? negative && !log : show === 'extremes'
+  const low = hasBars(setting.spec) ? negative && !log : show === 'extremes'
   if (!lying) return { low: low ? HEIGHT : 0, high: HEIGHT }
   const widths = own.flatMap(({ bounds, field }) =>
     (bounds ?? []).map((value) => setting.measure(setting.format(value, field, 'label'))),

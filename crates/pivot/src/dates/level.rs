@@ -1,10 +1,11 @@
-//! Level of a column of dates at a precision: one code per period met, built
-//! from the dictionary of the column.
+//! Level of a column at a precision: one code per period of its dates, or per
+//! class of its numbers, built from the dictionary of the column.
 
 use prisme_store::{Dictionary, FxMap, TextColumn, growth};
 
 use super::calendar::CellDate;
 use super::precision::{Periods, Precision};
+use crate::classes::{Class, Classing};
 
 /// What a cell gives at a precision, in the order of the groups: NULL first, as
 /// in the grid, the cells outside of the calendar, then the periods.
@@ -12,10 +13,14 @@ use super::precision::{Periods, Precision};
 enum Slot {
     /// NULL.
     Null,
-    /// A cell outside of the calendar.
+    /// A cell outside of the calendar, or that is no number.
     Outside,
-    /// A period, by its number (`Periods`).
+    /// A number under the lowest value given to its classes.
+    Below,
+    /// A period or a class, by its number (`Periods`).
     Period(i64),
+    /// A number over the highest value given to its classes.
+    Beyond,
 }
 
 /// Level of a column at a precision, built from the dictionary of the column:
@@ -68,9 +73,7 @@ impl DerivedLevel {
         let known = self.slots.len();
         for &row in &values.first_rows[self.code_of_value.len()..] {
             let slot = match cells.get(row as usize) {
-                Some(cell) => CellDate::parse(cell)
-                    .and_then(|date| self.periods.index(date))
-                    .map_or(Slot::Outside, Slot::Period),
+                Some(cell) => self.read(cell),
                 None => Slot::Null,
             };
             let code = *self.index.entry(slot).or_insert_with(|| {
@@ -94,15 +97,38 @@ impl DerivedLevel {
         for slot in &self.slots[known..] {
             let label = match slot {
                 Slot::Period(period) => Some(self.periods.label(*period)),
-                _ => None,
+                Slot::Below => self.classing().map(Classing::below),
+                Slot::Beyond => self.classing().map(Classing::beyond),
+                Slot::Null | Slot::Outside => None,
             };
             let length = label.as_deref().map_or(0, |label| label.chars().count());
             self.longest = self.longest.max(length);
             self.labels.push(label);
         }
-        let mut order: Vec<u32> = (0..self.slots.len() as u32).collect();
-        order.sort_unstable_by_key(|&code| self.slots[code as usize]);
-        self.ranks = crate::ranking::ranks_of(&order);
+        self.ranks = self.ranks_with(&[]);
+    }
+
+    /// Period or class of a cell.
+    fn read(&self, cell: &str) -> Slot {
+        let slot = match self.classing() {
+            Some(classing) => classing.class(cell).map(|class| match class {
+                Class::Below => Slot::Below,
+                Class::In(index) => Slot::Period(index),
+                Class::Beyond => Slot::Beyond,
+            }),
+            None => CellDate::parse(cell)
+                .and_then(|date| self.periods.index(date))
+                .map(Slot::Period),
+        };
+        slot.unwrap_or(Slot::Outside)
+    }
+
+    /// Classes of the level, `None` for periods.
+    fn classing(&self) -> Option<&Classing> {
+        match &self.periods {
+            Periods::Classes(classing) => Some(classing),
+            _ => None,
+        }
     }
 
     /// Drops what only the values to come need, once the column has
@@ -147,6 +173,18 @@ impl DerivedLevel {
             Slot::Period(period) => Some(period),
             _ => None,
         }
+    }
+
+    /// Ranks of the codes of the level and of periods added after them, in the
+    /// order of the groups.
+    pub(crate) fn ranks_with(&self, added: &[i64]) -> Vec<u32> {
+        let slots = self.slots.iter().copied();
+        let slots: Vec<Slot> = slots
+            .chain(added.iter().copied().map(Slot::Period))
+            .collect();
+        let mut order: Vec<u32> = (0..slots.len() as u32).collect();
+        order.sort_unstable_by_key(|&code| slots[code as usize]);
+        crate::ranking::ranks_of(&order)
     }
 
     /// Code of a period, `None` when no row holds it.

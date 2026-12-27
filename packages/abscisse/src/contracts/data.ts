@@ -45,9 +45,23 @@ export interface ChartTable {
   extent?: { from: string; to: string }
 
   /**
+   * Bounds of the class of each row, when X groups numbers by classes. The values of X are then
+   * the lower ones.
+   */
+  classes?: NumberClass[]
+
+  /**
    * What the drawing must tell: rows left out, result cut.
    */
   notes?: { code: string; count: number }[]
+}
+
+/**
+ * A class of numbers, from its lower bound to its upper one, which belongs to the next class.
+ */
+export interface NumberClass {
+  from: number
+  to: number
 }
 
 /**

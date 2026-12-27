@@ -15,6 +15,7 @@ import type { Model } from './model'
 import { placeOf } from './places'
 import type { Box, Room } from './room'
 import type { Setting } from './setting'
+import { hasBars } from './kinds'
 import { FONT_SIZE, type Shape, textAt, withHalo } from './shapes'
 
 /**
@@ -97,14 +98,12 @@ function positionOf(
   { positions, scale, slot }: Along,
   { spec }: Setting,
 ): number | null {
+  if (placing.kind === 'classes') return finite(scale.at(Number(at)))
   const known = x.findIndex((value) => value === at || String(value) === String(at))
   if (known >= 0) return positions[known] ?? null
-  const bars = spec.kind === 'bars'
+  const bars = hasBars(spec)
   if (placing.kind === 'texts' || x.length < 2 || (placing.kind === 'numbers' && bars)) return null
-  if (placing.kind === 'numbers') {
-    const position = scale.at(Number(at))
-    return Number.isFinite(position) ? position : null
-  }
+  if (placing.kind === 'numbers') return finite(scale.at(Number(at)))
   const named = readName(String(at))
   const path = `options.references[${index}].at`
   if (named === null) throw refused(path, at, 'a date, "2026-01-15" for example')
@@ -117,6 +116,15 @@ function positionOf(
   // A bar stands in the middle of its period: a date finer than it is counted from its left side.
   const within = bars && finer(unit, placing.unit) !== placing.unit
   return scale.at(place) - (within ? slot / 2 : 0)
+}
+
+/**
+ * A position, `null` when the axis has none.
+ *
+ * @param position Position computed.
+ */
+function finite(position: number): number | null {
+  return Number.isFinite(position) ? position : null
 }
 
 /**

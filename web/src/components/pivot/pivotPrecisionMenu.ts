@@ -106,10 +106,12 @@ export function precisionGroup(
  *
  * @param empty Value of these periods, `undefined` when they are left out.
  * @param change Gives them another value, or leaves them out.
+ * @param label Name of the line: that of the periods, or of the classes.
  */
 export function emptyPeriodsItem(
   empty: PivotEmptyPeriods | undefined,
   change: (empty: PivotEmptyPeriods | undefined) => void,
+  label = t('pivot.menu.empty_periods'),
 ): MenuItem {
   const number = typeof empty === 'object' ? empty.number : undefined
   const choices = [
@@ -117,7 +119,6 @@ export function emptyPeriodsItem(
     { value: 'default', label: t('pivot.empty.default'), icon: Hash },
     { value: 'null', label: 'NULL', icon: CircleSlash2 },
   ] as const
-  const label = t('pivot.menu.empty_periods')
   return {
     label,
     icon: CalendarOff,

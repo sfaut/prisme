@@ -4,9 +4,9 @@
  */
 
 import type { ValueFormat } from '../contracts/chart'
-import type { Value } from '../contracts/data'
 import type { Frame, NumberScale } from './axes'
 import { BETWEEN, type DateTier, tierFits, writeDates } from './calendar'
+import { writeX } from './kinds'
 import type { Measure } from './measure'
 import type { Model } from './model'
 import { FONT_SIZE, type Shape, textAt, type Theme } from './shapes'
@@ -201,17 +201,18 @@ function plainTicks(input: AbscissaInput): { ticks: Tick[]; tiers: DateTier[] } 
   const { model, measure, parts, field, format, slot } = input
   const { placing } = model
   if (placing.kind === 'dates') return dateTicks(input, measure)
-  if (placing.kind === 'numbers' && !parts) return { ticks: numberTicks(input), tiers: [] }
-  const write = (value: Value) => textOf(value, field, format)
+  if (placing.kind === 'classes' || (placing.kind === 'numbers' && !parts))
+    return { ticks: numberTicks(input), tiers: [] }
+  const write = (place: number) => writeX(model, place, (value) => format(value, field, 'axis'))
   const mode = placing.kind === 'numbers' ? 'thin' : modeOf(input, slot)
   if (mode === 'thin') return { ticks: thin(input, measure), tiers: [] }
   const room = Math.max(0, slot - 6)
-  const lines = (value: Value) =>
-    mode === 'wrap' ? wrap(write(value), room, measure) : [cut(write(value), room, measure)]
+  const lines = (place: number) =>
+    mode === 'wrap' ? wrap(write(place), room, measure) : [cut(write(place), room, measure)]
   return {
-    ticks: model.x.map((value, place) => ({
+    ticks: model.x.map((_, place) => ({
       x: input.positions[place] as number,
-      lines: lines(value),
+      lines: lines(place),
     })),
     tiers: [],
   }
@@ -243,7 +244,9 @@ function turnedTicks(input: AbscissaInput): { ticks: Tick[]; tiers: DateTier[]; 
     settings: { ...input.settings, labels: { ...labels, overflow: 'thin' } },
   })
   const all = plain.ticks.length === model.x.length
-  if (all || (model.placing.kind === 'numbers' && !input.parts)) return { ...plain, turn: false }
+  const { kind } = model.placing
+  if (all || kind === 'classes' || (kind === 'numbers' && !input.parts))
+    return { ...plain, turn: false }
   // Turned, a text only takes its height along the axis.
   const room = () => FONT_SIZE
   const { ticks, tiers } =
@@ -314,22 +317,11 @@ function thin(input: AbscissaInput, room: Measure): Tick[] {
     const ticks: Tick[] = []
     let widest = 0
     for (let place = 0; place < count; place += every) {
-      const text = textOf(model.x[place] ?? null, field, format)
+      const text = writeX(model, place, (value) => format(value, field, 'axis'))
       widest = Math.max(widest, room(text))
       ticks.push({ x: positions[place] as number, lines: [text] })
     }
     if (ticks.length < 2 || widest + BETWEEN <= every * slot) return ticks
     every = Math.max(every + 1, Math.ceil((widest + BETWEEN) / slot))
   }
-}
-
-/**
- * Writes a value of X.
- *
- * @param value Value, `null` when the data has none.
- * @param field Its column.
- * @param format Writes a value.
- */
-function textOf(value: Value, field: string, format: ValueFormat): string {
-  return value === null ? '—' : format(value, field, 'axis')
 }

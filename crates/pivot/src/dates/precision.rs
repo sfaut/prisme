@@ -11,6 +11,7 @@
 use super::calendar::{CellDate, DAY, FIRST_DAY, Instant, LAST_DAY, days_from_civil, iso_week};
 use super::calendar::{civil_from_days, weekday};
 use super::labels;
+use crate::classes::{Classes, Classing};
 
 /// Unit of time, from the longest to the shortest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -222,7 +223,7 @@ impl Part {
     }
 }
 
-/// What a level keeps of the dates of its column.
+/// What a level keeps of the dates, or of the numbers, of its column.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Precision {
     /// A period of the calendar.
@@ -231,6 +232,8 @@ pub enum Precision {
     Slice(Slice),
     /// A part of the date, all years together.
     Part(Part),
+    /// Classes, for a column of numbers.
+    Classes(Classes),
 }
 
 /// Scale the slices are counted on.
@@ -337,12 +340,21 @@ pub(crate) enum Periods {
     Slices(Slicing),
     /// Values of a part of the date.
     Part(Part),
+    /// Classes of numbers.
+    Classes(Classing),
 }
 
 impl Precision {
     /// The periods of the precision.
+    ///
+    /// # Panics
+    ///
+    /// On classes that the engine has not settled (`Engine::settle`).
     pub(crate) fn periods(self) -> Periods {
         match self {
+            Precision::Classes(classes) => {
+                Periods::Classes(classes.classing().expect("settled classes"))
+            }
             Precision::Period(unit) => Periods::Slices(Slicing::of(Slice {
                 every: 1,
                 unit,
@@ -361,17 +373,31 @@ pub(crate) type Ancestor = (Periods, i64);
 impl Periods {
     /// Number of the period of a date, in the order of time: that of a slice,
     /// or the value of a part. `None` when it needs the time, and the time
-    /// written is not one of the day.
+    /// written is not one of the day, and for classes of numbers.
     pub(super) fn index(&self, date: CellDate) -> Option<i64> {
         match self {
             Periods::Slices(slicing) => slicing.index(date),
             Periods::Part(part) => part.index(date),
+            Periods::Classes(_) => None,
         }
     }
 
     /// Number of the period of an instant.
     pub(crate) fn at(&self, instant: Instant) -> i64 {
         self.index(instant.date()).expect("instant with its time")
+    }
+
+    /// First and last periods wanted beyond those of the data: those of the
+    /// instants given, or of the bounds that classes carry.
+    pub(crate) fn ends(
+        &self,
+        from: Option<Instant>,
+        to: Option<Instant>,
+    ) -> (Option<i64>, Option<i64>) {
+        match self {
+            Periods::Classes(classing) => classing.bounds(),
+            _ => (from.map(|from| self.at(from)), to.map(|to| self.at(to))),
+        }
     }
 
     /// Label of a period.
@@ -382,6 +408,7 @@ impl Periods {
                 labels::of_slice(slicing.name, start.div_euclid(DAY), start.rem_euclid(DAY))
             }
             Periods::Part(part) => labels::of_part(*part, index),
+            Periods::Classes(classing) => classing.label(index),
         }
     }
 
@@ -405,7 +432,7 @@ impl Periods {
                 Periods::Slices(slicing) => {
                     Some((slicing.start(*index), slicing.start(*index + 1)))
                 }
-                Periods::Part(_) => None,
+                Periods::Part(_) | Periods::Classes(_) => None,
             })
             .reduce(|a, b| (a.0.max(b.0), a.1.min(b.1)));
         let holds = |day: i64| {
@@ -416,6 +443,16 @@ impl Periods {
         };
         match self {
             Periods::Part(part) => Some(part.values(within, holds)),
+            Periods::Classes(classing) => {
+                let (first, last) = range;
+                let shares = |index: &i64| {
+                    ancestors.iter().all(|(periods, over)| match periods {
+                        Periods::Classes(above) => classing.meets(*index, above, *over),
+                        _ => true,
+                    })
+                };
+                (last - first < most as i64).then(|| (first..=last).filter(shares).collect())
+            }
             Periods::Slices(slicing) => {
                 let at = |micros: i64| {
                     self.at(Instant {

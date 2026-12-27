@@ -81,16 +81,30 @@ export type DatePart =
   'quarter' | 'month' | 'week' | 'monthday' | 'weekday' | 'hour' | 'minute' | 'second'
 
 /**
- * Classes of a histogram, by their width or by their number.
+ * Classes of numbers, by their width or by their number.
  */
 export interface Bins {
+  /**
+   * Wins over the number of classes.
+   */
   width?: number
+
+  /**
+   * At most, their width being round; exactly between two bounds given. Default: that of the
+   * options of the histogram, 20.
+   */
   count?: number
+
+  /**
+   * Bounds of the classes: the rows beyond are left out, counted and told. Default: read in the
+   * data.
+   */
   min?: number
   max?: number
 
   /**
-   * Classes without a row. Default: 'zero'.
+   * Classes without a row: shown with an empty room, or left out, the others then standing side by
+   * side. Default: that of the options of the histogram, 'zero'.
    */
   empty?: 'zero' | 'omit'
 }
@@ -117,7 +131,7 @@ export interface Dimension {
   extent?: { from?: string; to?: string }
 
   /**
-   * Numbers only: classes.
+   * Numbers only: classes, for X alone. A histogram has them without being asked.
    */
   bins?: Bins
 

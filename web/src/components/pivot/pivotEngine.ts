@@ -19,6 +19,7 @@
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { PivotAggregate } from '@/api/generated/PivotAggregate'
+import type { PivotClasses } from '@/api/generated/PivotClasses'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotEmptyPeriods } from '@/api/generated/PivotEmptyPeriods'
 import type { PivotForm } from '@/api/generated/PivotForm'
@@ -101,9 +102,9 @@ export interface PivotRequestLevel {
    */
   column: number
   /**
-   * What the level keeps of the dates of the column.
+   * What the level keeps of the dates of the column, or the classes of its numbers.
    */
-  precision: DatePrecision | PivotRequestSlice
+  precision: DatePrecision | PivotRequestSlice | PivotClasses
   /**
    * Periods without a row it shows, on an axis of the table; absent, none.
    */
@@ -465,7 +466,7 @@ export interface PivotTextLengths {
 export interface PivotFailure {
   /**
    * Kind of the refusal: `invalid_number`, `too_large`, `overflow`, `not_numeric`, `share`,
-   * `invalid_date`, `filter_not_numeric`, `filter_overflow`, `filter_operand`, `unknown_column`,
+   * `invalid_date`, `classes_not_numeric`, `classes`, `filter_not_numeric`, `filter_overflow`, `filter_operand`, `unknown_column`,
    * `unknown_row`, `ranks`, `block`, `not_loading`, `incomplete`, `no_result`, `no_table`,
    * `request`, `stale` (a window of a replaced table).
    */
@@ -745,12 +746,35 @@ const PRECISION_CODES: Record<Exclude<DatePrecision, `${number} ${string}`>, num
 const SLICE_CODE = 14
 
 /**
+ * Word of classes of numbers, whose settings follow.
+ */
+const CLASSES_CODE = 15
+
+/**
+ * Words of classes of numbers: `CLASSES_CODE`, then 0 and their width or 1 and their number, then
+ * their lowest and highest values (`valueWords`).
+ *
+ * @param classes Classes.
+ */
+function classesWords({ width, count, min, max }: PivotClasses): number[] {
+  return [
+    CLASSES_CODE,
+    ...(width === undefined ? [1, count ?? 0] : [0, ...valueWords(width)]),
+    ...valueWords(min ?? null),
+    ...valueWords(max ?? null),
+  ]
+}
+
+/**
  * Words of a precision: its code; for a free slice, `SLICE_CODE`, its number of units, the code of
- * its unit and its origin (`valueWords`).
+ * its unit and its origin (`valueWords`); for classes, theirs (`classesWords`).
  *
  * @param precision Precision.
  */
-function precisionWords(precision: DatePrecision | PivotRequestSlice): number[] {
+function precisionWords(precision: PivotRequestLevel['precision']): number[] {
+  if (typeof precision === 'object' && !('unit' in precision)) {
+    return classesWords(precision)
+  }
   const slice: PivotRequestSlice | null =
     typeof precision === 'string' ? readSlice(precision) : precision
   return slice === null

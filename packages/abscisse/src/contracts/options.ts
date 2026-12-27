@@ -22,6 +22,7 @@ export interface ChartOptions {
   // Marks
   line?: LineOptions
   bar?: BarOptions
+  histogram?: HistogramOptions
   pie?: PieOptions
   ranks?: RankOptions
   flows?: FlowOptions
@@ -132,6 +133,21 @@ export interface BarOptions {
    * Corners, in pixels. Default: 1.
    */
   radius?: number
+}
+
+/**
+ * Classes of a histogram whose `bins` does not say otherwise.
+ */
+export interface HistogramOptions {
+  /**
+   * Number of classes, at most. Default: 20.
+   */
+  classes?: number
+
+  /**
+   * Classes without a row. Default: 'zero'.
+   */
+  empty?: 'zero' | 'omit'
 }
 
 export interface PieOptions {

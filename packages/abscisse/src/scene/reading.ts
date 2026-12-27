@@ -3,7 +3,7 @@
  * say of it. No browser is needed.
  */
 
-import type { Value } from '../contracts/data'
+import { writeX } from './kinds'
 import { colorOf } from './legend'
 import type { Model } from './model'
 import { isDense } from './reduce'
@@ -244,9 +244,8 @@ export function tellReading(plot: Plot, { place, series }: Reading, setting: Set
     kept = [...kept.slice(0, -1), series]
   }
   const { x: dimension } = spec
-  const x: Value = model.x[place] ?? null
   return {
-    title: x === null ? '—' : format(x, dimension?.field ?? '', 'tooltip'),
+    title: writeX(model, place, (value) => format(value, dimension?.field ?? '', 'tooltip')),
     rows: kept.map((index): Row => {
       const figure = figures[index] ?? null
       const { name = '', field: own = '' } = model.series[index] ?? {}

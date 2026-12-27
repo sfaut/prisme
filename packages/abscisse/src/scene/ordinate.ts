@@ -7,6 +7,7 @@ import { hasArea } from './lines'
 import { valuesOf } from './references'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Shape, textAt } from './shapes'
+import { hasBars } from './kinds'
 import type { Layer } from './stack'
 
 /**
@@ -40,13 +41,13 @@ export function scaleOrdinate(
   if (spec.stack === 'shares') return shares(scaleNumbers([0, 100], settings, positions, 0, path))
   const log = settings.scale === 'log'
   const drawn = layers.flatMap(({ top }) => boundsOf(log ? positive(top) : top) ?? [])
-  const filled = spec.kind === 'bars' || hasArea(options.area, spec.stack !== undefined)
+  const filled = hasBars(spec) || hasArea(options.area, spec.stack !== undefined)
   const zero = settings.zero || filled
   const fixed = valuesOf({ options })
     .filter((value) => value >= (settings.min ?? -Infinity) && value <= (settings.max ?? Infinity))
     .filter((value) => !log || value > 0)
   const reached = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
-  const under = log && spec.kind === 'bars' && reached !== null
+  const under = log && hasBars(spec) && reached !== null
   const bounds = under ? ([powerUnder(reached[0]), reached[1]] as const) : reached
   return scaleNumbers(bounds, settings, positions, count, path)
 }
@@ -110,10 +111,7 @@ export function drawOrdinate(
       attributes: { x1: frame.left, x2: frame.right, y1: y, y2: y, stroke: theme.line },
     }
     const label = textAt(frame.left - GAP, y + FONT_SIZE / 3, write(value), theme.muted, 'end')
-    return [
-      ...(options.axes.y.grid || (spec.kind === 'bars' && value === start) ? [line] : []),
-      label,
-    ]
+    return [...(options.axes.y.grid || (hasBars(spec) && value === start) ? [line] : []), label]
   })
 }
 

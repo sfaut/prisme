@@ -33,5 +33,14 @@ export function checkTable(table: unknown, query: DataQuery): ChartTable {
     const written = lengths.map(({ name, length }) => `${name} ${length}`).join(', ')
     throw new ChartError('data-lengths', { lengths: written })
   }
+  const { classes } = table
+  if (classes !== undefined) {
+    const bounds = (one: unknown) =>
+      isRecord(one) && Number.isFinite(one.from) && Number.isFinite(one.to)
+    const right = Array.isArray(classes) && classes.length === lengths[0]?.length
+    if (!right || !classes.every(bounds)) {
+      throw new ChartError('table-classes', { given: nameOf(classes) })
+    }
+  }
   return table as unknown as ChartTable
 }

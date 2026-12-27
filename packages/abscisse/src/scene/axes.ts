@@ -111,7 +111,7 @@ export function scaleNumbers(
  * @param given Lowest and highest values given, `null` for those read in the data.
  * @param at Position of a value.
  */
-function withBounds(
+export function withBounds(
   ticks: readonly number[],
   given: readonly [number | null, number | null],
   at: (value: number) => number,

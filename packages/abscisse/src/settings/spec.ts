@@ -211,11 +211,19 @@ export function settleSpec(spec: unknown): ChartSpec {
   }
   if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
   if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
+  const others = [settled.series, ...(settled.levels ?? [])]
+  const along = kind === 'lines' || kind === 'bars' || kind === 'histogram'
+  if (others.some((group) => group?.bins !== undefined) || (settled.x?.bins && !along)) {
+    throw new ChartError('bins-elsewhere')
+  }
   if ((kind === 'flows' || kind === 'ranks') && settled.series === undefined) {
     throw new ChartError('setting-missing', {
       path: 'spec.series',
       expected: '{ field: "country" }',
     })
   }
+  // Classes touch: several series can only stand on one another.
+  const several = settled.series !== undefined || y.length > 1
+  if (kind === 'histogram' && several) settled.stack ??= 'values'
   return settled
 }

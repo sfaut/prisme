@@ -75,6 +75,17 @@ impl Filter {
             Filter::Measure { .. } => false,
         }
     }
+
+    /// Levels of the filter: that of its cells, or those of its measure and of its
+    /// groups.
+    pub(crate) fn levels_mut(&mut self) -> Vec<&mut Level> {
+        match self {
+            Filter::Values { level, .. } | Filter::Column { level, .. } => vec![level],
+            Filter::Measure {
+                measure, levels, ..
+            } => measure.level_mut().into_iter().chain(levels).collect(),
+        }
+    }
 }
 
 /// Test of a value. Its operands are texts in a filter, read by the kind of the

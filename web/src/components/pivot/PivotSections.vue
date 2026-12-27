@@ -98,6 +98,7 @@ import {
   takesPrecision,
   takesShare,
 } from './config/measures'
+import { hasClasses } from './config/classes'
 import { hasPeriods, precisionChoices } from './config/precisions'
 import { aggregateLabel, elementExpression, elementLabel } from './config/labels'
 import { isRefused } from './config/filters'
@@ -106,6 +107,7 @@ import {
   removeElement,
   withAggregate,
   withConcat,
+  withClasses,
   withEmptyPeriods,
   withFilter,
   withName,
@@ -116,6 +118,7 @@ import { sectionWidth, withSectionWidth } from './config/layout'
 import type { PivotMeasure } from './pivotEngine'
 import { filterGroups, operandLine } from './pivotFilterMenu'
 import { concatGroup, shareGroup } from './pivotMenus'
+import { classesGroup } from './pivotClassesMenu'
 import { emptyPeriodsItem, precisionGroup } from './pivotPrecisionMenu'
 import { dropPosition } from '@/components/result/resultGrid'
 import SplitGroup from '@/components/split/SplitGroup.vue'
@@ -387,7 +390,8 @@ function toggleHidden(place: ZonePlace): void {
 
 /**
  * Group of the precision of a level, or of a measure that takes one (`takesPrecision`); a level
- * whose dates make periods also sets those that hold no row.
+ * whose dates make periods also sets those that hold no row. A level of numbers sets its classes
+ * instead (`classesGroup`).
  *
  * @param zone Zone of the element.
  * @param index Position of the element in its zone.
@@ -399,12 +403,24 @@ function precisionGroups(zone: 'rows' | 'columns' | 'measures', index: number): 
   }
   const family = props.types[element.column]?.family
   const more: MenuItem[] = []
-  if (zone !== 'measures' && !('aggregate' in element) && hasPeriods(family, element.precision)) {
-    more.push(
-      emptyPeriodsItem(element.empty_periods, (empty) => {
-        config.value = withEmptyPeriods(config.value, { zone, index }, empty)
-      }),
-    )
+  if (zone !== 'measures' && !('aggregate' in element)) {
+    const empties = (label?: string) =>
+      emptyPeriodsItem(
+        element.empty_periods,
+        (empty) => (config.value = withEmptyPeriods(config.value, { zone, index }, empty)),
+        label,
+      )
+    if (hasClasses(family)) {
+      return classesGroup(
+        family,
+        element.classes,
+        (classes) => (config.value = withClasses(config.value, { zone, index }, classes)),
+        [empties(t('pivot.menu.empty_classes'))],
+      )
+    }
+    if (hasPeriods(family, element.precision)) {
+      more.push(empties())
+    }
   }
   const current = 'aggregate' in element ? measurePrecision(element) : element.precision
   return precisionGroup(

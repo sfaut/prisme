@@ -13,7 +13,6 @@ use prisme_store::{FxMap, FxSet};
 use crate::dates::{Ancestor, DerivedLevel, Instant};
 use crate::groups::{Node, Tree};
 use crate::measures::{State, Value};
-use crate::ranking::ranks_of;
 use crate::{Engine, Error, Level, Measure, ShowAs};
 
 /// Most periods added to an axis: beyond, a period too short for the time
@@ -187,7 +186,7 @@ impl AbsentNodes {
                 return Ok(None);
             }
         }
-        filled.ranks = ranks(derived, &filled.added);
+        filled.ranks = derived.ranks_with(&filled.added);
         Ok(Some(filled))
     }
 
@@ -308,23 +307,11 @@ fn range(
             (first.min(period), last.max(period))
         }))
     })?;
-    let bound = |bound: Option<Instant>| bound.map(|instant| derived.periods.at(instant));
+    let (from, to) = derived.periods.ends(filling.from, filling.to);
     Some((
-        bound(filling.from).map_or(first, |from| from.min(first)),
-        bound(filling.to).map_or(last, |to| to.max(last)),
+        from.map_or(first, |from| from.min(first)),
+        to.map_or(last, |to| to.max(last)),
     ))
-}
-
-/// Rank of each code of a level and of the periods added after them, in the
-/// order of time, what has no period first, as in the level.
-fn ranks(derived: &DerivedLevel, added: &[i64]) -> Vec<u32> {
-    let known = derived.dictionary.len() as u32;
-    let mut order: Vec<u32> = (0..known + added.len() as u32).collect();
-    order.sort_unstable_by_key(|&code| match code.checked_sub(known) {
-        Some(index) => (Some(added[index as usize]), 0),
-        None => (derived.period(code), derived.ranks[code as usize]),
-    });
-    ranks_of(&order)
 }
 
 /// Value of a measure on no row: 0 for a count or a sum, NULL for the others. A
@@ -361,7 +348,7 @@ mod tests {
         let level = DerivedLevel::of(&column, &values, Precision::Period(Unit::Month));
         let march = level.period(0).expect("period of March");
         // NULL, January, February (added), March.
-        assert_eq!(ranks(&level, &[march - 1]), [3, 0, 1, 2]);
+        assert_eq!(level.ranks_with(&[march - 1]), [3, 0, 1, 2]);
         assert!(matches!(level.periods, Periods::Slices(_)));
     }
 }

@@ -43,6 +43,11 @@ export interface BarsInput {
   stacked: boolean
 
   /**
+   * Whether the bars touch, as those of a histogram do.
+   */
+  touching?: boolean
+
+  /**
    * Whether the bars lie, their length along the width of the drawing.
    */
   lying: boolean
@@ -136,11 +141,13 @@ export function drawBars(input: BarsInput): { shapes: Shape[]; spots: Spot[] } {
  * @param lanes Number of bars side by side at each place.
  */
 function barsOf(input: BarsInput, lanes: number): Bar[] {
-  const { layers, along, ends, stacked, options } = input
-  const { positions, slot } = along
-  const room = slot < TOUCHING ? slot : slot * FILLED
+  const { layers, along, ends, stacked, options, touching = false } = input
+  const { positions, slot, sides } = along
+  const hair = slot < TOUCHING ? 0 : 1
+  const room = slot < TOUCHING ? slot : touching ? slot - hair : slot * FILLED
   const gap = room / lanes >= 6 ? 2 : room / lanes >= 3 ? 1 : 0
-  const width = Math.min(options.bar.maxWidth, (room - (lanes - 1) * gap) / lanes)
+  const most = touching ? Infinity : options.bar.maxWidth
+  const width = Math.min(most, (room - (lanes - 1) * gap) / lanes)
   const total = lanes * width + (lanes - 1) * gap
   const outer = stacked ? outermost(layers, positions.length) : null
   const bars: Bar[] = []
@@ -151,7 +158,13 @@ function barsOf(input: BarsInput, lanes: number): Bar[] {
       const share = Math.min(1, Math.max(partOf(place, input), leastOf(width) / width))
       const skip = place === 0 && ends.first < 1 ? total * (1 - share) : 0
       const from = position - total / 2 + skip + lane * (width + gap) * share
-      const bar = barAt(input, series, place, from, from + width * share)
+      const [start, end] = sides?.[place] ?? []
+      const bar =
+        start === undefined || end === undefined
+          ? barAt(input, series, place, from, from + width * share)
+          : end - start <= hair
+            ? null
+            : barAt(input, series, place, start + hair / 2, end - hair / 2)
       if (bar === null) return
       const inner = outer !== null && !outer(series, place)
       bars.push(inner ? partBar(bar, width) : bar)

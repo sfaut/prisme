@@ -510,6 +510,7 @@ const CALCULATION_ERRORS = [
   'invalid_number',
   'too_large',
   'invalid_date',
+  'classes',
   'overflow',
   'filter_overflow',
 ]
@@ -544,6 +545,8 @@ function refusalText(refusal: PivotFailure, refused: PivotConfig): string {
       return types[refusal.column ?? -1]?.family === 'time'
         ? t('pivot.refusal.invalid_time', { value, row, column })
         : t('pivot.refusal.invalid_date', { value, row, column })
+    case 'classes':
+      return t('pivot.refusal.classes', { column })
     case 'overflow':
       return t('pivot.refusal.overflow', { measure })
     case 'not_numeric':

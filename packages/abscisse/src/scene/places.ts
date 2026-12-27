@@ -3,7 +3,7 @@
  * gap in the data shows as a gap; texts stand side by side, at equal distances.
  */
 
-import type { ChartColumn, Value } from '../contracts/data'
+import type { ChartColumn, NumberClass, Value } from '../contracts/data'
 import type { Period } from '../contracts/spec'
 import { microsOf } from '../dates/coverage'
 import { dateOf, type Instant } from '../dates/instant'
@@ -17,6 +17,7 @@ import { ChartError, nameOf } from '../messages'
 export type Placing =
   | { kind: 'texts' }
   | { kind: 'numbers'; at: number[] }
+  | { kind: 'classes'; classes: NumberClass[] }
   | {
       kind: 'dates'
       at: number[]

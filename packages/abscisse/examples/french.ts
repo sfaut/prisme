@@ -52,6 +52,9 @@ const MESSAGES: Record<string, string> = {
   'pie-negative':
     '« {name} » a une valeur négative, qu’aucune part ne peut montrer : choisir des barres',
   'many-levels': 'Difficile à lire : {count} niveaux',
+  'without-number': 'Lignes sans nombre laissées de côté : {count}',
+  'beyond-classes': 'Lignes laissées de côté, au-delà des bornes des classes : {count}',
+  'summary-histogram': 'Histogramme de {names}, de {first} à {last}',
   'summary-lines': 'Lignes de {names}, de {first} à {last}',
   'summary-bars': 'Barres de {names}, de {first} à {last}',
   crowded: 'Difficile à lire : {count} catégories',

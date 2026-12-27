@@ -15,6 +15,7 @@ import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotEmptyPeriods } from '@/api/generated/PivotEmptyPeriods'
 import type { NamedMeasure } from '@/api/generated/NamedMeasure'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
+import type { PivotClasses } from '@/api/generated/PivotClasses'
 import type { PivotConfig } from '@/api/generated/PivotConfig'
 import type { PivotFilter } from '@/api/generated/PivotFilter'
 import type { PivotLevel } from '@/api/generated/PivotLevel'
@@ -302,7 +303,27 @@ export function withPrecision(
 }
 
 /**
- * Shows the periods of a level that hold no row, with a value, or leaves them out.
+ * Puts the numbers of a level in classes, or gives its values as they are.
+ *
+ * @param config Configuration.
+ * @param place Place of the level.
+ * @param classes Classes, `undefined` for the values as they are.
+ */
+export function withClasses(
+  config: PivotConfig,
+  place: ZonePlace & { zone: 'rows' | 'columns' },
+  classes: PivotClasses | undefined,
+): PivotConfig {
+  return withFollowedTargets(config, {
+    ...config,
+    [place.zone]: config[place.zone].map((level, index) =>
+      index === place.index ? { ...level, classes } : level,
+    ),
+  })
+}
+
+/**
+ * Shows the periods or the classes of a level that hold no row, with a value, or leaves them out.
  *
  * @param config Configuration.
  * @param place Place of the level.

@@ -84,6 +84,17 @@ impl Measure {
             _ => None,
         }
     }
+
+    /// The same level, to change it.
+    pub(crate) fn level_mut(&mut self) -> Option<&mut Level> {
+        match self {
+            Measure::CountDistinct(level) | Measure::Min(level) | Measure::Max(level) => {
+                Some(level)
+            }
+            Measure::GroupConcat(concat) => Some(&mut concat.level),
+            _ => None,
+        }
+    }
 }
 
 /// `GROUP_CONCAT` of a level, as MariaDB writes it: its values, joined into
@@ -125,12 +136,13 @@ pub struct ConcatKey {
 }
 
 /// Level of a table: the values of a column, or what a precision keeps of
-/// its dates.
+/// its dates or of its numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Level {
     /// Column of the result.
     pub column: usize,
-    /// Precision of its dates, `None` for its values as they are.
+    /// Precision of its dates, or classes of its numbers; `None` for its values
+    /// as they are.
     pub precision: Option<Precision>,
 }
 
@@ -163,6 +175,17 @@ pub struct Request {
     pub fill_rows: Vec<Option<Filling>>,
     /// Periods without a row each level of the columns shows, as `fill_rows`.
     pub fill_columns: Vec<Option<Filling>>,
+}
+
+impl Request {
+    /// Every level of the request: those of its axes, of its measures and of its
+    /// filters.
+    pub(crate) fn levels_mut(&mut self) -> impl Iterator<Item = &mut Level> {
+        let measured = self.measures.iter_mut().filter_map(Measure::level_mut);
+        let filtered = self.filters.iter_mut().flat_map(Filter::levels_mut);
+        let axes = self.rows.iter_mut().chain(&mut self.columns);
+        axes.chain(measured).chain(filtered)
+    }
 }
 
 /// How a measure shows its values (F-48): as they are, or as the percentage
@@ -341,6 +364,17 @@ pub enum Error {
         /// Filter, by its index.
         filter: usize,
     },
+    /// Classes are asked of column `column`, which does not hold numbers.
+    ClassesNotNumeric {
+        /// Column of the level.
+        column: usize,
+    },
+    /// The numbers of column `column` are too far apart for their classes, or for
+    /// their bounds, to hold in 128 bits.
+    Classes {
+        /// Column of the level.
+        column: usize,
+    },
     /// A cell that a precision or a comparison reads, in a row taken into
     /// account, is outside of the calendar, or of the day for an hour.
     InvalidDate {
@@ -375,6 +409,12 @@ impl fmt::Display for Error {
             }
             Error::FilterOperand { filter } => {
                 write!(formatter, "filter {filter}: operand not comparable")
+            }
+            Error::ClassesNotNumeric { column } => {
+                write!(formatter, "column {column}: classes of no numbers")
+            }
+            Error::Classes { column } => {
+                write!(formatter, "column {column}: classes beyond 128 bits")
             }
             Error::InvalidDate { column, row } => {
                 write!(

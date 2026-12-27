@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-27 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
 >
-> **Left**: classes of numbers, filters by an expression, dialect, rest of the three lots.
+> **Left**: filters by an expression, dialect, rest of the three lots.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -148,7 +148,7 @@ Steps of the work on the Pivoteur, the local pivot table under the result grid. 
 - ✅ Documented: `README.md`, `docs/guides/DEVELOPER.md`
 - ✅ Documented in the specification: F-49, its acceptance, A12
 - ⬜ Filters by an expression (F-19), with the dialect: an expression without an aggregate filters the rows, with one the groups; later, a custom expression in a filter on values (F-21), `LIKE` and relative dates
-- ⬜ Classes of numbers (binning): a level groups a column of numbers by classes, as a precision groups dates, by their width or by their number, both settings offered; a lowest and a highest bound can be set, and the classes without a row between them are shown at 0 or left out, on choice; the histogram of the charts reads them too (section 7)
+- ✅ Classes of numbers (binning): a level groups a column of numbers by classes, as a precision groups dates, by their width or by their number, both settings offered; a lowest and a highest bound can be set, and the classes without a row between them are shown at 0 or left out, on choice; the histogram of the charts reads them too (section 7)
 - ⬜ Lot 1, next slices (ANSI SQL): dialect (parsed by `sqlparser`, typing, ANSI catalog), calendar, editor, nested date levels, computed columns, filters, fold, caches, copy, CSV, conformance
 - ⬜ Lot 2: complements (detail of a cell, measures in rows)
 - ⬜ Lot 3: extensions (overflow syntax and functions of MySQL, MariaDB, PostgreSQL, DuckDB and ClickHouse, functions of Prisme's own, then a "global" Prisme dialect)
@@ -203,7 +203,7 @@ What the engine lacks for the kinds of charts:
 | Computation | Kinds | State |
 |---|---|---|
 | Share of the total of a line or of a column | stacked in % | done (ticket #35) |
-| Classes of numbers | histogram | planned |
+| Classes of numbers | histogram | done (2026-12-27) |
 | Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (below) |
 | Density | violin plot | to add with the violin plot |
 | Periods without a row | lines, bars | done (2026-12-27) |
@@ -218,7 +218,7 @@ Done with the steps 7 and 9 of `docs/roadmaps/ABSCISSE.md` **[decided]** (2026-1
 - ✅ Free slices of dates, a number and a unit, from a fixed origin (decision 10 of Abscisse)
 - ✅ Parts of a date, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second
 - ✅ First and last dates of the data, given with the answer: `MIN` and `MAX` of the column of dates, read on the grand total of the same table
-- ⬜ Classes of numbers (section 4)
+- ✅ Classes of numbers (section 4)
 
 ### Time series
 
@@ -263,6 +263,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-11-20 | Hidden elements, settings in the menus (v0.15.0) |
 | 2026-12-25 | Classes of numbers planned, for the histograms |
 | 2026-12-26 | Computations for the charts planned (section 7) |
-| 2026-12-27 | Centuries, decades, half-years, free slices, parts of a date and periods without a row |
+| 2026-12-27 | Centuries, decades, half-years, free slices, parts of a date, periods without a row, then classes of numbers |
 
-**Left**: the open boxes above: filters by an expression, classes of numbers, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.
+**Left**: the open boxes above: filters by an expression, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.

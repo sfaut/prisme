@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import enginePath from 'virtual:pivot-engine-path'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
+import type { PivotClasses } from '@/api/generated/PivotClasses'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { Cell } from '@/api/querySession/state'
 
@@ -1024,6 +1025,25 @@ describe('the filters', () => {
     const from = { every: 15, unit: 'minute', origin: '2026-01-01 00:05:00' } as const
     expect(ask([{ column: 0, precision: from }]).window.lines[0]?.label).toBe('2026-01-05 09:50:00')
     expect(engine.values(0, 'part_month')).toEqual(['01', '03'])
+  })
+
+  it('puts numbers in classes, by width or by number, with the empty ones', async () => {
+    const engine = await loaded([['3'], ['12'], ['38'], [null]], ['integer'])
+    const ask = (precision: PivotClasses, empty?: PivotRequestLevel['empty']) => {
+      const rows: PivotRequestLevel[] = [{ column: 0, precision, ...(empty && { empty }) }]
+      const measures: PivotRequest['measures'] = [{ aggregate: 'count_star', column: 0 }]
+      const shape = engine.compute({ rows, columns: [], measures, filters: [] })
+      const { lines, cells } = engine.window([0, shape.lines], [0, 1])
+      return lines.slice(0, -1).map((line, index) => [line.label, cells[index]?.[0]])
+    }
+    const groups = ask({ width: '10', max: '30' }, { value: 'default' })
+    expect(groups.filter(([label]) => label !== null)).toEqual([
+      ['0 – 10', '1'],
+      ['10 – 20', '1'],
+      ['20 – 30', '0'],
+      ['> 30', '1'],
+    ])
+    expect(ask({ count: 2 }).map(([label]) => label)).toContain('0 – 20')
   })
 
   it('writes each kind of filter after the measures', () => {

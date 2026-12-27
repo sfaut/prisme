@@ -116,9 +116,13 @@ describe('question', () => {
       { y: [{ field: 'amount', compute: 'median' }] },
       '"median" is unknown: this provider computes sum, avg, count, min, max',
     ],
-    [
-      { x: { field: 'size', bins: { count: 20 } }, y: [{ field: 'size', compute: 'count' }] },
-      'this provider cannot group by bins',
-    ],
   ])('refuses %j', (change, message) => expect(() => check(change)).toThrow(message))
+
+  it('refuses the classes that a provider does not make', () => {
+    const x = { field: 'size', bins: { count: 20 } }
+    const query = questionOf({ ...SPEC, x, y: [{ field: 'size', compute: 'count' }] })
+    expect(() => checkQuestion(query, { ...capabilities, bins: false })).toThrow(
+      'this provider cannot group by bins',
+    )
+  })
 })

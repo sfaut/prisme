@@ -6,6 +6,7 @@
 import { colorOf } from './legend'
 import type { Reading } from './reading'
 import type { Setting } from './setting'
+import { hasBars, writeX } from './kinds'
 import { FONT_SIZE, type Plot, type Shape, textAt } from './shapes'
 
 /**
@@ -34,12 +35,13 @@ export function drawGuides(
   const { spec, options, theme, format } = setting
   const { x: guideX, y: guideY } = options.guides
   const at = plot.positions[place] ?? 0
-  const bars = spec.kind === 'bars'
+  const bars = hasBars(spec)
   const under: Shape[] = []
   const over: Shape[] = []
 
   const kind = guideX.line === 'auto' ? (bars ? 'band' : 'solid') : guideX.line
-  if (kind === 'band') under.push(band(at, Math.max(1, slot), plot, theme.text))
+  if (kind === 'band')
+    under.push(band(at, Math.max(1, plot.widthAt?.(place) ?? slot), plot, theme.text))
   else if (kind !== 'none') over.push(line(at, lying, kind, plot, theme.muted))
 
   const [low, high] = lying ? [frame.left, frame.right] : [frame.top, frame.bottom]
@@ -49,8 +51,7 @@ export function drawGuides(
   if (!bars) over.push(...points(plot, place, series, setting))
 
   if (guideX.label) {
-    const x = model.x[place] ?? null
-    const text = x === null ? '—' : format(x, spec.x?.field ?? '', 'label')
+    const text = writeX(model, place, (value) => format(value, spec.x?.field ?? '', 'label'))
     over.push(
       ...(lying ? leftBadge(text, at, plot, setting) : bottomBadge(text, at, plot, setting)),
     )

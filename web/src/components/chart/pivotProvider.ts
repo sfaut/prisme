@@ -6,10 +6,11 @@
  *
  * It answers as `dataProvider` of Abscisse does, which computes in the page: neutral names of the
  * periods (`2026-Q1`), rows without a date left out and told, periods without a row added, first
- * and last dates. Only the order of the texts differs: that of the grid, and not that of the rows.
+ * and last dates, classes of numbers and what falls out of them. Only the order of the texts differs: that of the grid, and not that of the rows.
  */
 
 import {
+  type Bins,
   ChartError,
   type ChartColumn,
   type ChartTable,
@@ -18,14 +19,17 @@ import {
   type DataQuery,
   type DatePart,
   type Dimension,
+  type NumberClass,
   type Period,
   type Value,
 } from 'abscisse'
 
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
+import type { PivotClasses } from '@/api/generated/PivotClasses'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { Cell } from '@/api/querySession/state'
+import { DEFAULT_CLASSES } from '@/components/pivot/config/classes'
 import type { DateUnit } from '@/components/pivot/config/slices'
 import type { PivotClient, PivotTable } from '@/components/pivot/pivotClient'
 import {
@@ -123,7 +127,7 @@ export function pivotProvider(result: ChartResult): DataProvider {
       steps: Object.keys(UNITS) as Period[],
       slices: true,
       parts: Object.keys(PARTS) as DatePart[],
-      bins: false,
+      bins: true,
     },
     async read(query, signal) {
       if (query.measures.every(({ compute }) => compute === undefined)) {
@@ -201,12 +205,62 @@ function isDated({ step, part, type }: Dimension): boolean {
 }
 
 /**
- * Does a group show its periods without a row?
+ * Does a group show its periods or its classes without a row?
  *
  * @param group Group.
  */
-function isFilled({ step, part }: Dimension): boolean {
-  return step !== undefined || part !== undefined
+function isFilled({ step, part, bins }: Dimension): boolean {
+  return step !== undefined || part !== undefined || (bins !== undefined && bins.empty !== 'omit')
+}
+
+/**
+ * Text of a number, without an exponent, as the engine reads it.
+ *
+ * @param number Number.
+ */
+function plain(number: number): string {
+  return number.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 })
+}
+
+/**
+ * Classes of a group for the engine.
+ *
+ * @param bins Classes asked.
+ */
+function classesOf({ width, count = DEFAULT_CLASSES, min, max }: Bins): PivotClasses {
+  return {
+    ...(width === undefined ? { count } : { width: plain(width) }),
+    ...(min === undefined ? {} : { min: plain(min) }),
+    ...(max === undefined ? {} : { max: plain(max) }),
+  }
+}
+
+/**
+ * Bounds of a class, `null` for the rows out of the bounds given: `10 – 20`, `> 100`.
+ *
+ * @param label Label of the engine.
+ */
+function boundsOf(label: string): NumberClass | null {
+  const [from, to] = label.split(' – ').map(Number)
+  return from === undefined || to === undefined ? null : { from, to }
+}
+
+/**
+ * Reasons why rows are left out, in the order they are told.
+ */
+const LEFT_OUT = ['without-date', 'without-number', 'beyond-classes'] as const
+
+/**
+ * Reason why the rows of a group are left out, `null` when they are drawn.
+ *
+ * @param label Label of the group.
+ * @param group Group.
+ */
+function reasonOf(label: Cell, group: Dimension): (typeof LEFT_OUT)[number] | null {
+  if (group.bins !== undefined) {
+    return label === null ? 'without-number' : boundsOf(label) === null ? 'beyond-classes' : null
+  }
+  return label === null && isDated(group) ? 'without-date' : null
 }
 
 /**
@@ -277,8 +331,11 @@ class Question {
    *
    * @param group Group.
    */
-  private level({ field, step, part }: Dimension): PivotRequestLevel {
+  private level({ field, step, part, bins }: Dimension): PivotRequestLevel {
     const column = indexOf(this.names, field)
+    if (bins !== undefined) {
+      return { column, precision: classesOf(bins) }
+    }
     if (part !== undefined) {
       return { column, precision: PARTS[part] }
     }
@@ -331,11 +388,13 @@ class Question {
     const { groups, measures } = this.query
     const [x] = groups
     const filled = x !== undefined && isFilled(x) && table.shape.unfilled !== true
-    const { figures, without } = this.figures(window, filled)
+    const { figures, leftOut } = this.figures(window, filled)
     const absent = figures.flatMap(({ values }, row) => (values === null ? [row] : []))
     const extent = this.extent(window)
     const notes = [
-      ...(without > 0 ? [{ code: 'without-date', count: without }] : []),
+      ...LEFT_OUT.map((code) => ({ code, count: leftOut.get(code) ?? 0 })).filter(
+        ({ count }) => count > 0,
+      ),
       ...(table.shape.unfilled === true ? [{ code: 'periods-not-filled', count: 1 }] : []),
     ]
     return {
@@ -360,25 +419,30 @@ class Question {
       ],
       ...(absent.length > 0 ? { absent } : {}),
       ...(extent === null ? {} : { extent }),
+      ...(x?.bins === undefined
+        ? {}
+        : { classes: figures.map(({ labels }) => boundsOf(labels[0] ?? '') as NumberClass) }),
       ...(notes.length > 0 ? { notes } : {}),
     }
   }
 
   /**
-   * Lines of the answer, X first, and the number of rows left out for want of a date.
+   * Lines of the answer, X first, and the number of rows left out, by reason.
    *
    * @param window Whole table.
    * @param filled Is every period of X there, with a value for each series?
    */
-  private figures(window: PivotWindow, filled: boolean): { figures: Figures[]; without: number } {
+  private figures(
+    window: PivotWindow,
+    filled: boolean,
+  ): { figures: Figures[]; leftOut: Map<string, number> } {
     const [x, ...others] = this.query.groups
     const lines = window.lines.flatMap((line, index) =>
       line.depth === (x === undefined ? 0 : 1) ? [{ line, cells: window.cells[index]! }] : [],
     )
     const nodes = nodesOf(window.columns, others.length)
-    const dated = this.query.groups.map(isDated)
     const count = this.query.measures.length
-    let without = 0
+    const leftOut = new Map<string, number>()
     const seen = new Set<Node>()
     const read = lines.map(({ line, cells }) => ({
       line,
@@ -387,21 +451,24 @@ class Question {
         const labels = [...label, ...node.labels]
         const values = node.columns.map((column) => cells[column] ?? null)
         const empty = line.absent === true || values[count] === false
-        const leftOut = labels.some((text, group) => text === null && dated[group] === true)
-        if (leftOut && !empty) {
-          without += Number(values[count])
+        const [reason = null] = labels
+          .map((text, group) => reasonOf(text, this.query.groups[group]!))
+          .filter((one) => one !== null)
+        if (reason !== null && !empty) {
+          leftOut.set(reason, (leftOut.get(reason) ?? 0) + Number(values[count]))
         } else if (!empty) {
           seen.add(node)
         }
-        return { node, labels, leftOut, values: empty ? null : values }
+        return { node, labels, reason, values: empty ? null : values }
       }),
     }))
     const figures = nullLast(read, ({ line }) => line.label === null).flatMap((line) =>
       nullLast(line.nodes, ({ node }) => node.labels.includes(null)).filter(
-        ({ node, leftOut, values }) => !leftOut && seen.has(node) && (filled || values !== null),
+        ({ node, reason, values }) =>
+          reason === null && seen.has(node) && (filled || values !== null),
       ),
     )
-    return { figures, without }
+    return { figures, leftOut }
   }
 
   /**
@@ -432,7 +499,10 @@ class Question {
    */
   private groupColumn(group: Dimension, labels: Cell[]): ChartColumn {
     const name = group.label ?? group.field
-    const { step, part, type } = group
+    const { step, part, bins, type } = group
+    if (bins !== undefined) {
+      return { name, type: 'number', values: labels.map((label) => boundsOf(label ?? '')!.from) }
+    }
     if (step !== undefined) {
       const unit = typeof step === 'string' ? step : step.unit
       return { name, type: type ?? 'date', values: periodNames(labels, unit) }

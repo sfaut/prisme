@@ -62,11 +62,17 @@ export function engineRequest(
   types: ColumnTypeInfo[] = [],
 ): PivotRequest {
   const levels = (items: PivotLevel[]) =>
-    items.map(({ column, precision }): PivotRequestLevel => ({ column, precision }))
+    items.map(({ column, precision, classes }): PivotRequestLevel => ({
+      column,
+      precision: classes === undefined ? precision : { ...classes },
+    }))
   const axis = (items: PivotLevel[]) =>
-    items.map(({ column, precision, empty_periods: empty }): PivotRequestLevel => {
-      if (empty === undefined || !hasPeriods(types[column]?.family, precision)) {
-        return { column, precision }
+    levels(items).map((level, index): PivotRequestLevel => {
+      const { precision, column } = level
+      const empty = items[index]?.empty_periods
+      const divided = typeof precision !== 'string' || hasPeriods(types[column]?.family, precision)
+      if (empty === undefined || !divided) {
+        return level
       }
       const value = typeof empty === 'string' ? empty : { ...empty }
       return { column, precision: precision === 'none' ? 'date' : precision, empty: { value } }

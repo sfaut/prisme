@@ -3,7 +3,7 @@
  * the same places. Nothing is computed here: a point given twice is an error.
  */
 
-import type { ChartColumn, ChartTable, Value } from '../contracts/data'
+import type { ChartColumn, ChartTable, NumberClass, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { readNumbers } from '../data/values'
 import { ChartError } from '../messages'
@@ -53,6 +53,11 @@ export interface Model {
    * Where they stand along the axis.
    */
   placing: Placing
+
+  /**
+   * Bounds of each value of X, when they are classes of numbers.
+   */
+  classes?: NumberClass[] | undefined
 
   /**
    * Series, in the order of the drawing.
@@ -118,11 +123,29 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
   const model: Model = {
     x: [...places.keys()],
     placing: { kind: 'texts' },
+    ...(table.classes === undefined ? {} : { classes: classesOf(table.classes, xs, places) }),
     series,
     extent: table.extent ?? null,
     notes: table.notes ?? [],
   }
   return arrange(model, spec, table.columns[0]?.type ?? 'text')
+}
+
+/**
+ * Bounds of each value of X, from those of the rows.
+ *
+ * @param classes Bounds of the class of each row.
+ * @param xs Value of X of each row.
+ * @param places Number of each value of X.
+ */
+function classesOf(
+  classes: readonly NumberClass[],
+  xs: readonly Value[],
+  places: ReadonlyMap<Value, number>,
+): NumberClass[] {
+  const own: NumberClass[] = []
+  xs.forEach((x, row) => (own[places.get(x) as number] = classes[row] as NumberClass))
+  return own
 }
 
 /**
@@ -186,7 +209,7 @@ function arrange(model: Model, spec: ChartSpec, type: ChartColumn['type']): Mode
   const known = [...model.x.keys()].filter((place) => model.x[place] !== null)
   const placed = known.length === model.x.length ? sorted : leaveOut(sorted, known, type)
   const placing = placeValues(placed.x, type, spec.x?.field ?? '')
-  if (placing.kind === 'texts') return placed
+  if (!('at' in placing)) return placed
   const { at } = placing
   if (at.every((place, index) => index === 0 || place > (at[index - 1] as number))) {
     return { ...placed, placing }
@@ -224,6 +247,7 @@ export function move(model: Model, places: readonly number[]): Model {
   return {
     ...model,
     x: take(model.x),
+    ...(model.classes === undefined ? {} : { classes: take(model.classes) }),
     series: model.series.map((one) => ({
       ...one,
       values: take(one.values),

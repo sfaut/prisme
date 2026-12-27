@@ -151,14 +151,13 @@ export function pieSurface(pie: PieDrawing, setting: Setting): Surface {
     guides({ place }) {
       const sector = sectors[place]
       if (sector === undefined) return { under: [], over: [] }
-      const outline = drawSector(sector, {
-        fill: 'none',
-        stroke: setting.theme.text,
-        'stroke-width': 2,
-        'stroke-linejoin': 'round',
+      // The veil of the band of the bars: the slice read stands out, without an outline.
+      const veil = drawSector(sector, {
+        fill: setting.theme.text,
+        'fill-opacity': 0.08,
         'pointer-events': 'none',
       })
-      return { under: [], over: [outline] }
+      return { under: [], over: [veil] }
     },
   }
 }

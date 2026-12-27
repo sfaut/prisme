@@ -149,6 +149,29 @@ impl TryFrom<String> for DateSlice {
     }
 }
 
+/// Classes of numbers of a level, by their width or by their number. The numbers
+/// are texts, as they are typed: the engine reads them exactly.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub(crate) struct PivotClasses {
+    /// Width of the classes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub width: Option<String>,
+    /// Number of classes, without a width: at most, or exactly between two bounds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub count: Option<u32>,
+    /// Lowest value of the classes, that of the data without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub min: Option<String>,
+    /// Highest value of the classes, that of the data without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub max: Option<String>,
+}
+
 /// Value of the periods without a row that a level shows.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
@@ -202,8 +225,13 @@ pub(crate) struct PivotLevel {
     /// What the level keeps of the dates of its column.
     #[serde(default)]
     pub precision: DatePrecision,
-    /// Value of the periods of its dates that hold no row, which the level then
-    /// shows; none leaves them out.
+    /// Classes its numbers are put in; none for its values as they are, and for a
+    /// column of dates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub classes: Option<PivotClasses>,
+    /// Value of the periods of its dates, or of its classes, that hold no row,
+    /// which the level then shows; none leaves them out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub empty_periods: Option<PivotEmptyPeriods>,
@@ -771,6 +799,16 @@ mod tests {
         let values: Vec<PivotEmptyPeriods> = serde_json::from_str(texts).unwrap();
         assert_eq!(values[2], PivotEmptyPeriods::Number("1.5".to_owned()));
         assert_eq!(serde_json::to_string(&values).unwrap(), texts);
+    }
+
+    #[test]
+    fn keeps_the_classes_of_a_level_as_they_are_typed() {
+        let saved = r#"{"column":0,"name":"","precision":"none","classes":{"width":"0.10","min":"0"},"empty_periods":"default"}"#;
+        let level: PivotLevel = serde_json::from_str(saved).unwrap();
+        let classes = level.classes.clone().unwrap();
+        assert_eq!(classes.width.as_deref(), Some("0.10"));
+        assert_eq!((classes.count, classes.max), (None, None));
+        assert_eq!(serde_json::to_string(&level).unwrap(), saved);
     }
 
     #[test]
