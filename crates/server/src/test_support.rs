@@ -44,6 +44,28 @@ pub(crate) fn memory_connection() -> NewConnection {
     }
 }
 
+/// Connection of DuckDB to the main database `location`, a file to create or
+/// `:memory:`, its statements reaching every file. The tests of the process
+/// share the database in memory of the connections of one id and mode: each
+/// one names its tables.
+pub(crate) fn duckdb_connection(location: &str) -> NewConnection {
+    NewConnection {
+        name: "duckdb".to_string(),
+        engine: Engine::Duckdb,
+        settings: NewSettings::Files(NewFilesSettings {
+            optimize: false,
+            allowed_folders_only: false,
+            allowed_folders: Vec::new(),
+            databases: vec![NewFileDatabase {
+                alias: String::new(),
+                location: location.to_string(),
+                create: location != ":memory:",
+            }],
+        }),
+        ..memory_connection()
+    }
+}
+
 /// Connection of SQLite to a main database in the file `main.db` of
 /// `folder`, created empty, and a database in memory attached as `scratch`;
 /// its statements reach the files of `folder` alone.

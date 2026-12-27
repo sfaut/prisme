@@ -59,9 +59,10 @@ use ts_rs::TS;
 use crate::api::AppState;
 use crate::api_error::ApiError;
 use crate::auth::CurrentUser;
-use crate::connections::{self, ConnectionsError};
+use crate::connections;
 use crate::console::{self, Action};
 use crate::error_detail::ErrorDetail;
+use crate::settings;
 
 mod extensions;
 mod folder_files;
@@ -260,7 +261,8 @@ pub(crate) struct Opened {
 
 /// Target of the connection `id` of the user `user_id` for the navigator of
 /// `editor`: on the databases of the session of that editor, its queries
-/// going to its console.
+/// going to its console. It only reads, whatever its mode, which counts for
+/// the engines that share it (`Sessions::for_editor`).
 ///
 /// # Errors
 ///
@@ -272,18 +274,23 @@ pub(crate) async fn prepare(
     editor: Option<i64>,
 ) -> Result<Prepared, ApiError> {
     let folders = state.sources();
-    let (target, name) = state
+    let (target, name, read_only_sessions) = state
         .with_db(move |db, key| {
             let target = connections::load_target(db, key, user_id, id, &folders)?;
             let name = connections::name_of(db, user_id, id)?;
-            Ok::<_, ConnectionsError>(target.map(|target| (target, name)))
+            let read_only = settings::load(db, user_id)?.read_only_session;
+            Ok::<_, ApiError>(target.map(|target| (target, name, read_only)))
         })
         .await?
         .ok_or(ApiError::NotFound)?;
     let span = console::sql_span(user_id, &name, editor, Action::Navigator);
-    let (target, options) = state
-        .sessions
-        .for_editor(editor, id, target, OpenOptions::default());
+    let (target, options) = state.sessions.for_editor(
+        editor,
+        id,
+        target,
+        OpenOptions::default(),
+        read_only_sessions,
+    );
     Ok(Prepared {
         target,
         options,
@@ -457,7 +464,8 @@ mod tests {
     use crate::master_key::MasterKey;
     use crate::store;
     use crate::test_support::{
-        allow_writes, attachable_database, files_connection, run_on_session, serve,
+        allow_writes, attachable_database, duckdb_connection, files_connection, run_on_session,
+        serve,
     };
 
     /// Sends `GET uri` to an application whose connection 1 targets a closed port.
@@ -738,6 +746,55 @@ mod tests {
             objects("other").contains(&"\"u\"".to_string()),
             "{events:?}"
         );
+    }
+
+    /// The navigator opens beside a session of DuckDB, whose instance it
+    /// shares, whatever the mode of the session: read-only by default.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn reads_a_duckdb_source_beside_its_session() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("shop.duckdb");
+        for (location, writes) in [
+            (":memory:", false),
+            (":memory:", true),
+            (&*file.to_string_lossy(), false),
+        ] {
+            let db = store::open_in_memory();
+            let key = MasterKey::generate();
+            let user_id = store::ensure_user(&db, "test@example.com").unwrap();
+            let connection = duckdb_connection(location);
+            // Kept: the connection is saved below.
+            let _created = crate::new_files::create(&connection).await.unwrap();
+            let id = connections::insert(&db, &key, user_id, &connection).unwrap();
+            if writes {
+                allow_writes(&db, user_id, &[WriteKind::CreateTable]);
+            }
+            let editor = NewEditor {
+                connection_id: Some(id),
+                ..NewEditor::default()
+            };
+            let editor_id = editors::create(&db, user_id, &editor).unwrap().id;
+            let app = router(AppState::new(db, key, user_id, Folders::unused()));
+            let address = serve(app.clone()).await;
+            let url = format!("ws://{address}/api/editors/{editor_id}/session");
+            let (mut socket, _) = tokio_tungstenite::connect_async(&url).await.unwrap();
+            let sql = if writes {
+                "CREATE TABLE navigated (x INTEGER)"
+            } else {
+                "SELECT 1"
+            };
+            run_on_session(&mut socket, sql).await;
+
+            let uri = format!("/api/connections/{id}/catalog?editor={editor_id}");
+            let events = catalog_events(app, &uri).await;
+            let told = serde_json::to_string(&events).unwrap();
+            assert!(!told.contains("\"error\""), "{location}: {told}");
+            assert_eq!(
+                told.contains("\"name\":\"navigated\""),
+                writes,
+                "{location}: {told}"
+            );
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]

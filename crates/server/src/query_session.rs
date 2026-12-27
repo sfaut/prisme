@@ -155,7 +155,7 @@ impl Source {
     ) -> Self {
         let switches = drivers::of(target.engine).capabilities().switch_namespace;
         let number = SESSIONS.fetch_add(1, Ordering::Relaxed) + 1;
-        let shared = Shared::new(format!("session-{number}"));
+        let shared = Shared::new(format!("session-{number}"), opening.read_only);
         Self {
             target,
             options: shared.options(OpenOptions {

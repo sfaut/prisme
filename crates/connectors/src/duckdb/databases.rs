@@ -116,6 +116,17 @@ fn storage(local: &Local) -> StorageLocation {
     }
 }
 
+/// Whether the database of `local` is read-only whatever the mode of its
+/// instance, `None` when it takes that mode: a copy always is, and a
+/// database in memory never is, as DuckDB refuses to open one read-only,
+/// which a read-only instance would do by default.
+fn mode(local: &Local) -> Option<bool> {
+    match local {
+        Local::File { read_only, .. } => read_only.then_some(true),
+        Local::Memory => Some(false),
+    }
+}
+
 /// Settings of the extensions of every instance (`docs/roadmaps/DUCKDB.md`,
 /// decision 1): none installed by itself, those installed loaded on their
 /// first use, neither the repository `community` nor an unsigned one.
@@ -154,14 +165,8 @@ pub(super) fn open_instance(
     let mut main = AttachBuilder::new(storage(local))
         .alias(name)
         .make_default();
-    if matches!(
-        local,
-        Local::File {
-            read_only: true,
-            ..
-        }
-    ) {
-        main = main.option("read_only", "true");
+    if let Some(read_only) = mode(local) {
+        main = main.option("read_only", read_only.to_string());
     }
     instance.attach(main)?;
     Ok(instance)
@@ -221,11 +226,10 @@ impl DuckdbConnection {
             Local::File { .. } => literal(&file),
             Local::Memory => literal(":memory:"),
         };
-        let options = match local {
-            Local::File {
-                read_only: true, ..
-            } => " (READ_ONLY)",
-            _ => "",
+        let options = match mode(local) {
+            Some(true) => " (READ_ONLY)",
+            Some(false) => " (READ_WRITE)",
+            None => "",
         };
         texts(
             &self.connection,

@@ -67,6 +67,7 @@ fn shown_capabilities(capabilities: &Capabilities) {
         transactions: _,
         cancellation: _,
         parallel_sessions: _,
+        shared_mode: _,
         switch_namespace: _,
         reopened_levels: _,
         attachments: _,
@@ -121,6 +122,7 @@ fn capabilities_rows(all: &[Capabilities]) -> String {
     text += &field("`transactions`", &|c| mark(c.transactions).into());
     text += &field("`cancellation`", &|c| mark(c.cancellation).into());
     text += &field("`parallel_sessions`", &|c| mark(c.parallel_sessions).into());
+    text += &field("`shared_mode`", &|c| mark(c.shared_mode).into());
     text += &field("`switch_namespace`", &|c| mark(c.switch_namespace).into());
     text += &field("`reopened_levels`", &|c| c.reopened_levels.to_string());
     text += &field("`attachments`", &|c| mark(c.attachments).into());

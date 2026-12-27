@@ -18,6 +18,8 @@ use prisme_connectors::api::{AttachedDatabase, FileDatabase, OpenOptions, Settin
 pub(crate) struct Shared {
     /// Key of the session (`OpenOptions::session_key`).
     key: String,
+    /// Is the session read-only?
+    read_only: bool,
     /// Databases of the session's connection that another connection can
     /// attach, as last listed; `None` before, and for an engine without
     /// attachments: those of the settings.
@@ -30,14 +32,21 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    /// Resources of the session of key `key`, its databases not listed yet.
-    pub(crate) fn new(key: String) -> Self {
+    /// Resources of the session of key `key`, read-only or not, its
+    /// databases not listed yet.
+    pub(crate) fn new(key: String, read_only: bool) -> Self {
         Self {
             key,
+            read_only,
             databases: Mutex::new(None),
             listed: Mutex::new(Vec::new()),
             private: AtomicBool::new(false),
         }
+    }
+
+    /// Is the session read-only?
+    pub(crate) fn read_only(&self) -> bool {
+        self.read_only
     }
 
     /// `options` of a connection of the session: on its key.
@@ -151,7 +160,7 @@ mod tests {
             }),
             init_statements: Vec::new(),
         };
-        let shared = Shared::new("session-1".to_string());
+        let shared = Shared::new("session-1".to_string(), false);
         let databases = |target: Target| {
             let Settings::Files(files) = target.settings else {
                 unreachable!("a source held in files");
