@@ -6,6 +6,7 @@
 import type { ChartMessage } from '../../messages'
 import { prepareHeadings } from '../headings'
 import { writeX } from '../kinds'
+import { entriesOf } from '../legend'
 import { writeNotes } from '../notes'
 import type { Setting } from '../setting'
 import type { Scene } from '../shapes'
@@ -43,6 +44,7 @@ export function layoutRanks(model: RankModel, setting: Setting): Scene {
     ...size,
     label: summaryOf(model, setting),
     spots: [],
+    series: entriesOf(model.figures, setting),
     plot: null,
     ...drawn,
     shapes: [...headings.shapes, ...drawn.shapes, ...notes.shapes],

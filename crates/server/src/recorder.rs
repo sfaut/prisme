@@ -426,8 +426,8 @@ impl Recorder {
         records.clear();
     }
 
-    /// New batch: each query gets a new tab, whose id, number, configuration of the Pivoteur and display
-    /// of the grid it takes.
+    /// New batch: each query gets a new tab, whose id, number, configuration of the Pivoteur, display
+    /// of the grid and chart it takes.
     async fn create_tabs(
         &self,
         records: &mut HashMap<u32, Record>,
@@ -442,6 +442,7 @@ impl Recorder {
                     query.ordinal = tab.ordinal;
                     query.pivot = Some(tab.pivot);
                     query.grid = tab.grid;
+                    query.chart = Some(tab.chart);
                     let mut record = Record::new(
                         ResultRun {
                             tab_id: tab.id,
@@ -640,6 +641,7 @@ mod tests {
     use crate::editors::{self, NewEditor, NewTab};
     use crate::master_key::MasterKey;
     use crate::query_session::LimitReport;
+    use crate::result_chart::ResultChart;
     use crate::store;
     use crate::tab_pivot::TabPivot;
 
@@ -723,6 +725,7 @@ mod tests {
                     start: 0,
                     end: 8,
                     pivot: None,
+                    chart: None,
                     grid: None,
                     refresh_refusal: None,
                 })
@@ -818,6 +821,7 @@ mod tests {
                 start: 0,
                 end: 8,
                 pivot: None,
+                chart: None,
                 grid: None,
                 refresh_refusal: None,
             }],
@@ -983,6 +987,7 @@ mod tests {
                 start: 0,
                 end: 8,
                 pivot: None,
+                chart: None,
                 grid: None,
                 refresh_refusal: None,
             }],
@@ -1143,6 +1148,7 @@ mod tests {
                 id: 10 + i64::from(*query),
                 ordinal: query + 1,
                 pivot: TabPivot::default(),
+                chart: ResultChart::default(),
                 grid: None,
             });
             ready(Ok(places.collect())).boxed()
@@ -1220,6 +1226,7 @@ mod tests {
                 start: 0,
                 end: 8,
                 pivot: None,
+                chart: None,
                 grid: None,
                 refresh_refusal: None,
             }],

@@ -109,9 +109,11 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * @param next State.
    */
   function enter(next: ChartState): void {
-    const same = next.state === state.state && next.state !== 'error'
+    // An error, or a new wait, is told each time.
+    const again = next.state === 'error' || next.state === 'waiting'
+    const same = !again && JSON.stringify(next) === JSON.stringify(state)
     state = next
-    if (!same || next.state === 'waiting') emitter.emit('state', next)
+    if (!same) emitter.emit('state', next)
   }
 
   /**
@@ -266,12 +268,18 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   ): Setting {
     const settled = options as SettledOptions
     const { surface } = resolve(stage.root)
-    const series = settled.colors.map((color) =>
-      colors === PAGE ? color : resolveColor(color, stage.root),
-    )
+    const written = (color: string) => (colors === PAGE ? color : resolveColor(color, stage.root))
+    const byName = Object.entries(settled.colorsByName).map(([name, color]) => [
+      name,
+      written(color),
+    ])
     return {
       spec: drawn as ChartSpec,
-      options: { ...settled, colors: series },
+      options: {
+        ...settled,
+        colors: settled.colors.map(written),
+        colorsByName: Object.fromEntries(byName) as Record<string, string>,
+      },
       size,
       theme: colors,
       measure: measureIn(font),
@@ -305,7 +313,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       reader.show(scene, setting, svg)
       // The drawing is another element: who was reading it with the keyboard stays there.
       if (focused) svg.focus({ preventScroll: true })
-      enter({ state: 'drawn' })
+      enter({ state: 'drawn', series: scene.series })
     } catch (error) {
       fail(error)
     }

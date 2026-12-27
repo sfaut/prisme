@@ -122,10 +122,18 @@ export interface Picked {
 }
 
 /**
+ * What takes a color of its own: a series, a value of X in a pie, or a node of the flows.
+ */
+export interface DrawnSeries {
+  name: string
+  color: string
+}
+
+/**
  * State of a chart, always shown: never a wrong chart in silence.
  */
 export type ChartState =
   | { state: 'waiting' }
-  | { state: 'drawn' }
+  | { state: 'drawn'; series: DrawnSeries[] }
   | { state: 'empty' }
   | { state: 'error'; message: ChartMessage }

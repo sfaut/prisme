@@ -19,6 +19,12 @@ export interface ChartOptions {
    */
   colors?: string[]
 
+  /**
+   * Color of some series by their name, in place of the one of their rank; for a pie, that of the
+   * values of X, and for flows, that of the nodes. A name the data do not have changes nothing.
+   */
+  colorsByName?: Record<string, string>
+
   // Marks
   line?: LineOptions
   bar?: BarOptions

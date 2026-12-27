@@ -5,6 +5,7 @@
 
 import { prepareHeadings } from '../headings'
 import { writeNotes } from '../notes'
+import { nameOfValue, paint } from '../paint'
 import { createRoom, type Box } from '../room'
 import type { Setting } from '../setting'
 import { FONT_SIZE, type Scene, type Shape, textAt, withHalo } from '../shapes'
@@ -69,8 +70,8 @@ export function layoutFlows(model: FlowModel, setting: Setting): Scene {
   const top = headings.height + 2
   const bottom = Math.max(top + 1, height - notes.height - 2)
   const placed = placeFlows(model, { left: 0, right: width, top, bottom }, options)
-  const { colors } = options
-  const colorOf = (place: number) => colors[place % colors.length] ?? 'currentColor'
+  const names = model.nodes.map(({ key }) => nameOfValue(key))
+  const colorOf = (place: number) => paint(options, place, names[place] ?? '')
   // A flow takes the color of where it goes, but at the end, where it tells where it comes from.
   const tints = model.flows.map(({ from, to }) =>
     colorOf((placed.nodes[to]?.leaving.length ?? 0) > 0 ? to : from),
@@ -103,6 +104,7 @@ export function layoutFlows(model: FlowModel, setting: Setting): Scene {
       ...notes.shapes,
     ],
     spots: [],
+    series: names.map((name, place) => ({ name, color: colorOf(place) })),
     plot: null,
     flows: { ...drawing, order },
   }

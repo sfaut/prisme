@@ -8,6 +8,7 @@ import type { PieOptions } from '../../contracts/options'
 import type { ChartSpec } from '../../contracts/spec'
 import { readNumbers } from '../../data/values'
 import { ChartError } from '../../messages'
+import { nameOfValue } from '../paint'
 
 /**
  * Stands for the slices gathered, where a slice has its value of the data.
@@ -112,7 +113,9 @@ export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
   settle(root, sort === 'value')
   const { order = [] } = spec
   const rank = ({ key }: Node) =>
-    order.includes(String(key)) ? order.indexOf(String(key)) : order.length
+    order.includes(nameOfValue(key as Value))
+      ? order.indexOf(nameOfValue(key as Value))
+      : order.length
   root.children.sort((a, b) => rank(a) - rank(b))
   const [{ field = '', compute } = {}] = spec.y
   return {

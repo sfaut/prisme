@@ -6,7 +6,8 @@
  *
  * It answers as `dataProvider` of Abscisse does, which computes in the page: neutral names of the
  * periods (`2026-Q1`), rows without a date left out and told, periods without a row added, first
- * and last dates, classes of numbers and what falls out of them. Only the order of the texts differs: that of the grid, and not that of the rows.
+ * and last dates, classes of numbers and what falls out of them. The texts come in the order of the
+ * rows, as an `ORDER BY` puts them, where a pivot table sorts them.
  */
 
 import {
@@ -19,6 +20,7 @@ import {
   type DataQuery,
   type DatePart,
   type Dimension,
+  type MessageCode,
   type NumberClass,
   type Period,
   type Value,
@@ -34,6 +36,7 @@ import type { DateUnit } from '@/components/pivot/config/slices'
 import type { PivotClient, PivotTable } from '@/components/pivot/pivotClient'
 import {
   LABEL_ORDER,
+  PivotError,
   type PivotColumn,
   type PivotLine,
   type PivotMeasure,
@@ -60,10 +63,19 @@ export interface ChartResult {
    */
   rows: () => Cell[][]
   /**
+   * Every row, whose numbers the refusals of the engine give.
+   */
+  raw: () => Cell[][]
+  /**
    * Engine that holds these rows.
    */
   engine: Pick<PivotClient, 'compute'>
 }
+
+/**
+ * Name of the measure that counts the rows, whatever they hold.
+ */
+export const ROWS = '*'
 
 /**
  * Computations of a chart, and the aggregate of each one.
@@ -75,6 +87,15 @@ const AGGREGATES = {
   min: 'min',
   max: 'max',
 } as const satisfies Record<string, PivotMeasure['aggregate']>
+
+/**
+ * Message of the refusals of the engine that a cell of the result explains.
+ */
+const REFUSALS: Partial<Record<string, MessageCode>> = {
+  invalid_number: 'value-number',
+  too_large: 'value-number',
+  invalid_date: 'value-date',
+}
 
 /**
  * Precision of each period of a chart.
@@ -134,7 +155,9 @@ export function pivotProvider(result: ChartResult): DataProvider {
         return dataProvider(columnsOf(result, query)).read(query, signal)
       }
       const question = new Question(result, query)
-      const table = await question.ask(result.engine)
+      const table = await question.ask(result.engine).catch((error: unknown) => {
+        throw refusalOf(result, error)
+      })
       signal.throwIfAborted()
       return question.answer(table)
     },
@@ -142,11 +165,30 @@ export function pivotProvider(result: ChartResult): DataProvider {
 }
 
 /**
+ * Refusal of the engine as an error of the chart, which names the cell refused.
+ *
+ * @param result Result.
+ * @param error What the engine threw.
+ */
+function refusalOf({ names, raw }: ChartResult, error: unknown): unknown {
+  if (!(error instanceof PivotError)) {
+    return error
+  }
+  const { kind, column = -1, row = -1 } = error.failure
+  const code = REFUSALS[kind]
+  const field = names[column]
+  if (code === undefined || field === undefined) {
+    return error
+  }
+  return new ChartError(code, { field, row: row + 1, given: `"${raw()[row]?.[column] ?? '?'}"` })
+}
+
+/**
  * Do the values of a column of this family read as numbers?
  *
  * @param family Family of the type of the column.
  */
-function isNumeric(family: TypeFamily | undefined): boolean {
+export function isNumeric(family: TypeFamily | undefined): boolean {
   return ['integer', 'decimal', 'float', 'year'].includes(family ?? '')
 }
 
@@ -297,6 +339,7 @@ interface Node {
 class Question {
   private readonly names: string[]
   private readonly types: ColumnTypeInfo[]
+  private readonly rows: () => Cell[][]
   private readonly query: DataQuery
 
   /**
@@ -310,15 +353,20 @@ class Question {
    * @param query Question, with a computation for each measure.
    * @throws ChartError On a column the result does not have.
    */
-  constructor({ names, types }: ChartResult, query: DataQuery) {
+  constructor({ names, types, rows }: ChartResult, query: DataQuery) {
     this.names = names
     this.types = types
+    this.rows = rows
     this.query = query
     const [x] = query.groups
-    this.measures = query.measures.map(({ field, compute }) => ({
-      aggregate: AGGREGATES[compute as keyof typeof AGGREGATES],
-      column: indexOf(names, field),
-    }))
+    this.measures = query.measures.map(({ field, compute }) =>
+      field === ROWS
+        ? { aggregate: 'count_star', column: 0 }
+        : {
+            aggregate: AGGREGATES[compute as keyof typeof AGGREGATES],
+            column: indexOf(names, field),
+          },
+    )
     this.measures.push({ aggregate: 'count_star', column: 0 })
     if (x !== undefined && isDated(x)) {
       const column = indexOf(names, x.field)
@@ -437,10 +485,18 @@ class Question {
     filled: boolean,
   ): { figures: Figures[]; leftOut: Map<string, number> } {
     const [x, ...others] = this.query.groups
-    const lines = window.lines.flatMap((line, index) =>
-      line.depth === (x === undefined ? 0 : 1) ? [{ line, cells: window.cells[index]! }] : [],
+    const lines = this.inOrder(
+      window.lines.flatMap((line, index) =>
+        line.depth === (x === undefined ? 0 : 1) ? [{ line, cells: window.cells[index]! }] : [],
+      ),
+      x === undefined ? [] : [x],
+      ({ line }) => [line.label],
     )
-    const nodes = nodesOf(window.columns, others.length)
+    const nodes = this.inOrder(
+      nodesOf(window.columns, others.length),
+      others,
+      ({ labels }) => labels,
+    )
     const count = this.query.measures.length
     const leftOut = new Map<string, number>()
     const seen = new Set<Node>()
@@ -462,13 +518,49 @@ class Question {
         return { node, labels, reason, values: empty ? null : values }
       }),
     }))
-    const figures = nullLast(read, ({ line }) => line.label === null).flatMap((line) =>
-      nullLast(line.nodes, ({ node }) => node.labels.includes(null)).filter(
+    const figures = read.flatMap((line) =>
+      line.nodes.filter(
         ({ node, reason, values }) =>
           reason === null && seen.has(node) && (filled || values !== null),
       ),
     )
     return { figures, leftOut }
+  }
+
+  /**
+   * Puts the texts of some groups in the order of the rows; the others keep that of the engine, a
+   * missing value last.
+   *
+   * @param items Lines, or nodes of the columns.
+   * @param groups Groups they belong to.
+   * @param labelsOfItem Label of an item in each of these groups.
+   */
+  private inOrder<T>(items: T[], groups: Dimension[], labelsOfItem: (item: T) => Cell[]): T[] {
+    const ranks = groups.map((group, level) => {
+      const labels = new Set(items.map((item) => labelsOfItem(item)[level] ?? null))
+      return this.isText(group)
+        ? firstRows(this.rows(), indexOf(this.names, group.field), labels)
+        : new Map([...labels].map((label, rank) => [label, label === null ? Infinity : rank]))
+    })
+    const placesOf = (item: T) =>
+      labelsOfItem(item).map((label, level) => ranks[level]?.get(label ?? null) ?? Infinity)
+    return items
+      .map((item) => ({ item, places: placesOf(item) }))
+      .toSorted((a, b) => {
+        const level = a.places.findIndex((place, index) => place !== b.places[index])
+        return level === -1 ? 0 : a.places[level]! < b.places[level]! ? -1 : 1
+      })
+      .map(({ item }) => item)
+  }
+
+  /**
+   * Is a group one of texts, taken as they are?
+   *
+   * @param group Group.
+   */
+  private isText(group: Dimension): boolean {
+    const { family } = this.types[indexOf(this.names, group.field)] ?? {}
+    return !isDated(group) && group.bins === undefined && !isNumeric(family)
   }
 
   /**
@@ -536,6 +628,28 @@ class Question {
 }
 
 /**
+ * First row of each value of a column, read no further than the last one found.
+ *
+ * @param rows Rows.
+ * @param column Index of the column.
+ * @param values Values looked for.
+ */
+function firstRows(
+  rows: Cell[][],
+  column: number,
+  values: ReadonlySet<Cell>,
+): ReadonlyMap<Cell, number> {
+  const first = new Map<Cell, number>()
+  for (let row = 0; row < rows.length && first.size < values.size; row++) {
+    const value = rows[row]![column] ?? null
+    if (!first.has(value) && values.has(value)) {
+      first.set(value, row)
+    }
+  }
+  return first
+}
+
+/**
  * Label of X on a line, none for a question without groups.
  *
  * @param line Line of the table.
@@ -565,14 +679,4 @@ function nodesOf(columns: PivotColumn[], levels: number): Node[] {
     }
   })
   return [...nodes.values()]
-}
-
-/**
- * Items in their order, those of a missing value last, as a chart draws them.
- *
- * @param items Items.
- * @param isNull Does an item lack its value?
- */
-function nullLast<T>(items: T[], isNull: (item: T) => boolean): T[] {
-  return [...items.filter((item) => !isNull(item)), ...items.filter(isNull)]
 }

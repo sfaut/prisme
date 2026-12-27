@@ -14,10 +14,10 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// Most settings, most items in one, and most characters of a text: a
-/// setting is short.
+/// setting is short, a column without an alias is named by its expression.
 const MAX_VALUES: usize = 200;
 const MAX_ITEMS: usize = 200;
-const MAX_LENGTH: usize = 300;
+const MAX_LENGTH: usize = 1_000;
 
 /// Most palettes of a user, and longest name of one, in characters.
 const MAX_PALETTES: usize = 100;
@@ -92,7 +92,6 @@ impl ChartPalette {
 
 /// Are the values of the settings of a chart of a size that a page can send?
 pub(crate) fn are_valid(values: &ChartValues) -> bool {
-    let is_short = |text: &str| text.chars().count() <= MAX_LENGTH;
     values.len() <= MAX_VALUES
         && values.iter().all(|(name, value)| {
             is_short(name)
@@ -107,8 +106,13 @@ pub(crate) fn are_valid(values: &ChartValues) -> bool {
         })
 }
 
+/// Is `text` of a length that a setting can have?
+pub(crate) fn is_short(text: &str) -> bool {
+    text.chars().count() <= MAX_LENGTH
+}
+
 /// Is `text` a color, `#217bf4`?
-fn is_color(text: &str) -> bool {
+pub(crate) fn is_color(text: &str) -> bool {
     text.strip_prefix('#')
         .is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit()))
 }

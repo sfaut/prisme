@@ -50,6 +50,9 @@
   During a refresh, the previous result stays displayed until the new
   columns arrive.
 
+  A chart can take the place of the grid (`ChartResult.vue`), on the rows that
+  the filter keeps.
+
   The tab gives the menu of its export button (`exportGroups`,
   `resultExports.ts`), which the editor view draws right of the result tabs,
   beside the refresh and filter buttons (`ResultTabActions.vue`), its choices
@@ -74,9 +77,10 @@
 -->
 <script setup lang="ts">
 import { CircleCheck, LoaderCircle, TriangleAlert } from '@lucide/vue'
-import { type StyleValue, computed, ref, useTemplateRef, watch } from 'vue'
+import { type StyleValue, computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 
 import type { NoticeLevel } from '@/api/generated/NoticeLevel'
+import type { ResultChart } from '@/api/generated/ResultChart'
 import type { GridLayout, QueryTab, UserFilter } from '@/api/querySession/state'
 import {
   executionDuration,
@@ -106,6 +110,9 @@ import ResultGrid from './ResultGrid.vue'
 import UiMessage from '@/components/ui/UiMessage.vue'
 import UiStatusBar from '@/components/ui/UiStatusBar.vue'
 import { vTooltip } from '@/components/ui/tooltip'
+
+// The charts load with the first one shown.
+const ChartResult = defineAsyncComponent(() => import('@/components/chart/ChartResult.vue'))
 
 const props = defineProps<{
   /**
@@ -159,6 +166,10 @@ const emit = defineEmits<{
    * query again.
    */
   'export-full': [requested: FullExport]
+  /**
+   * The chart, or its settings, changed: the document keeps it, and saves it.
+   */
+  chart: [chart: ResultChart]
 }>()
 
 /**
@@ -265,6 +276,12 @@ watch(
 )
 
 const grid = useTemplateRef<InstanceType<typeof ResultGrid>>('grid')
+
+/**
+ * Does the chart take the place of the grid? The grid stays mounted, hidden:
+ * it keeps its scroll, the rows its filter keeps, and what it exports.
+ */
+const charted = computed(() => props.tab.chart.shown && !props.embedded)
 
 /**
  * Number of rows the user filter keeps, `null` without a filter.
@@ -387,8 +404,16 @@ defineExpose({
       :class="{ 'px-3 py-2': embedded }"
       :columns="shown.columns"
     />
+    <chart-result
+      v-if="charted && shown && showsGrid(tab)"
+      class="rounded-control border border-line"
+      :tab="tab"
+      :displayed="displayed"
+      @change="(chart) => emit('chart', chart)"
+    />
     <result-grid
       v-if="shown && showsGrid(tab)"
+      v-show="!charted"
       ref="grid"
       :class="{ frameless: embedded }"
       :filter="filter"
@@ -398,7 +423,7 @@ defineExpose({
       :rows="shown.rows"
       :row-count="shown.rowCount"
       :layout="tab.grid"
-      :displayed="displayed"
+      :displayed="displayed && !charted"
       :style="gridStyle"
       @update:layout="(layout) => emit('layout', layout)"
     />

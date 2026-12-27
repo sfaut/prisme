@@ -9,6 +9,7 @@ import type { SettledOptions } from '../settings/schema'
 import type { Along } from './along'
 import type { NumberScale } from './axes'
 import type { Model } from './model'
+import { paint } from './paint'
 import type { Shape, Spot } from './shapes'
 import type { Layer } from './stack'
 
@@ -124,8 +125,8 @@ export function drawBars(input: BarsInput): { shapes: Shape[]; spots: Spot[] } {
   const shapes = [...traces.entries()]
     .toSorted(([a], [b]) => a - b)
     .map(([key, trace]): Shape => {
-      const { color } = model.series[key % model.series.length] as Model['series'][number]
-      const fill = options.colors[color % options.colors.length] ?? 'currentColor'
+      const { color, name } = model.series[key % model.series.length] as Model['series'][number]
+      const fill = paint(options, color, name)
       return { name: 'path', attributes: { d: trace.join(''), fill } }
     })
   const spots = bars

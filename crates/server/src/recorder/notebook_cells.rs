@@ -21,6 +21,7 @@ use crate::editors::{NewTab, SavedColumns, SavedResult};
 use crate::error_detail::ErrorDetail;
 use crate::notebooks::files::{self, FileError};
 use crate::notebooks::runs::{self, EndedRun, KeptResult, RunOutcome, RunReport, StartedRun};
+use crate::result_chart::ResultChart;
 use crate::tab_pivot::TabPivot;
 
 /// Results of the cells of a notebook that run on a connection.
@@ -218,6 +219,7 @@ impl Destination for NotebookCells {
                     id,
                     ordinal: query + 1,
                     pivot: TabPivot::default(),
+                    chart: ResultChart::default(),
                     grid: None,
                 })
                 .collect())

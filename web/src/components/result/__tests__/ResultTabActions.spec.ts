@@ -80,4 +80,30 @@ describe('ResultTabActions', () => {
     const empty = mountActions(finishedTab([]), 'idle', groups)
     expect(empty.findComponent(UiDropdownMenu).exists()).toBe(false)
   })
+
+  it('switches between the table and the chart, and opens the settings of the chart', async () => {
+    const tab = finishedTab(['id'], [['1']])
+    const mountCharts = (shown: QueryTab) =>
+      mount(ResultTabActions, { props: { tab: shown, refresh: 'idle', charts: true } })
+    const table = mountCharts(tab)
+    expect(table.find('[aria-label="Réglages du graphique"]').exists()).toBe(false)
+    await table.find('[aria-label="Graphique"]').trigger('click')
+    expect(table.emitted('chart')).toEqual([[{ ...tab.chart, shown: true }]])
+
+    const chart = mountCharts({ ...tab, chart: { ...tab.chart, shown: true } })
+    await chart.find('[aria-label="Réglages du graphique"]').trigger('click')
+    expect(chart.emitted('chart')).toEqual([[{ ...tab.chart, shown: true, settings_open: false }]])
+  })
+
+  it('offers no chart where the parent has no place for it, nor without a grid', () => {
+    expect(
+      mountActions(finishedTab(['id'], [['1']]))
+        .find('[role=radiogroup]')
+        .exists(),
+    ).toBe(false)
+    const wrapper = mount(ResultTabActions, {
+      props: { tab: finishedTab([]), refresh: 'idle', charts: true },
+    })
+    expect(wrapper.find('[aria-label="Graphique"]').exists()).toBe(false)
+  })
 })

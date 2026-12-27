@@ -110,6 +110,7 @@ import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
 import { useFullExport } from '@/components/result/fullExport'
 import { keepGridLayout, scheduleGridSave } from '@/components/result/gridDisplay'
+import { keepChart } from '@/components/chart/data/chartSave'
 import { withSectionWidth } from '@/components/pivot/config/layout'
 import { updateResultPivot } from '@/api/editors'
 import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
@@ -1105,6 +1106,8 @@ defineExpose({
               @refresh="refresh(shownTab)"
               @stop-refresh="session.stopRefresh(shownTab)"
               @toggle-filter="toggleFilter(shownTab)"
+              charts
+              @chart="(chart) => keepChart(shownTab!, chart)"
             />
           </div>
         </div>
@@ -1144,6 +1147,7 @@ defineExpose({
             :indent-size="indentSize"
             @layout="(layout) => keepGridLayout(tab, layout)"
             @filtered="scheduleGridSave(tab)"
+            @chart="(chart) => keepChart(tab, chart)"
             @insert-cte="insertCte"
             @insert-in="insertIn"
             @export-full="exportFull"

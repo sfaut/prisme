@@ -6,7 +6,8 @@
   background, above its element, so that the pointer does not hide it;
   under it when there is no room above. On the right of its element for a
   tooltip given on that side (`v-tooltip:right`, `data-tooltip-side`), on
-  its left when there is no room on the right.
+  its left when there is no room on the right, and the other way round for
+  `v-tooltip:left`.
 
   Each part of the tooltip has its own element and its own class, styled
   here only: the title (`.tooltip-title`), then on its line the keyboard
@@ -294,13 +295,18 @@ onBeforeUnmount(() => {
     white-space: pre-line;
   }
 
-  /* On the right of its element, centered on it; on its left when there is
-     no room on the right. */
-  &[data-side='right'] {
+  /* Beside its element, centered on it; on the other side when there is no
+     room on this one. */
+  &[data-side='right'],
+  &[data-side='left'] {
     position-area: right;
     position-try-fallbacks: flip-inline;
     margin-block: 0;
     margin-inline: var(--popup-offset);
+  }
+
+  &[data-side='left'] {
+    position-area: left;
   }
 }
 </style>

@@ -35,6 +35,7 @@ describe('options', () => {
     ],
     [{ size: { width: 100 } }, 'options.size is an object: give "container", or'],
     [{ colors: ['#123456', 'red'] }, 'options.colors[1] is "red": give a color'],
+    [{ colorsByName: { France: 'red' } }, 'options.colorsByName["France"] is "red": give a color'],
     [{ colors: ['url(//evil)'] }, 'options.colors[0] is "url(//evil)": give a color'],
     [{ references: [{ axis: 'y' }] }, 'options.references[0].at is undefined'],
   ])('names the faulty setting: %j', (options, message) => {

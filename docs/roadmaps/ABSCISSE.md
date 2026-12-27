@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 13 to 15.
+> **Left**: steps 14 and 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -168,7 +168,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 13. Editor
 
-- ⬜ The six kinds in the result tab, settings saved with it, drawing that follows the reception at the pace set for the Pivoteur
+- ✅ The six kinds in the result tab, settings saved with it, drawing that follows the reception at the pace set for the Pivoteur
 - ⬜ Tried by the maintainer
 
 ## 14. Notebook
@@ -201,6 +201,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Sankey (step 10) |
 | 2026-12-27 | Ranking (step 11) |
 | 2026-12-27 | Preferences > Graphiques, palettes, the other sections at 90 rem (step 12) |
+| 2026-12-27 | Charts in the result tabs of the editor (step 13) |
 
 What changed on the way:
 
@@ -215,7 +216,7 @@ What changed on the way:
 - The drawing is a slider for a screen reader, which reads the figures of each X as the arrows move.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
 - `web/` compiles Abscisse from its sources, under an alias, since `pivotProvider` (step 7): a dependency `file:` would need the library built at each change.
-- `pivotProvider` puts X in the rows of the table and the series in its columns, asks for the first and last dates and for the number of rows without a date in the same table, and keeps the order of the texts of the grid.
+- `pivotProvider` puts X in the rows of the table and the series in its columns, asks for the first and last dates and for the number of rows without a date in the same table. The texts come in the order of the rows (step 13), which an `ORDER BY` decides.
 - "Autres" opens as any slice does: a click shows what it gathers, each with a color of its own. When every slice is under the least share, the number alone counts, or the pie would be one gray disc.
 - Two slices drawn never share a color: those drawn take the first colors, in the order of the data, before those gathered.
 - With several levels, the legend stays, since the labels name the outer ring alone; the inner rings write the names that they can hold.
@@ -236,5 +237,9 @@ What changed on the way:
 - A donut is a kind of its own for the reader, and a pie with a hole for Abscisse.
 - An axis keeps the decimals that its ticks need, whatever the setting: two ticks would otherwise read the same.
 - A palette can also be drawn at random, then changed; the preview shows all its colors while it is made.
+- What a chart draws is proposed after the types of the columns, and only the choices of the reader are saved, by the names of the columns: a run that brings other columns falls back on the proposal.
+- Without a choice, the dates are grouped by the period that suits the time covered by the rows, from the minute to the year: a chart of ten years by day would show nothing.
+- Dates grouped all years together (months, days of the week) give one series per year, as long as no other choice is made: the year is never lost in silence.
+- A chart keeps the filter of the grid, and the engine of its figures stops when it leaves the screen.
 
-**Left**: steps 13 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 14 and 15. The conclusion is completed as the steps are done.

@@ -7,6 +7,8 @@
     waits for the running batch, it stops it. A query that only runs again
     from the editor (a write, a setting of the session, a statement that
     runs others) keeps the button, disabled, its tooltip saying why.
+  - Table or chart, when the tab shows a grid: which one stands there; under
+    the chart, a button opens or closes its settings beside it.
   - User filter, when the tab shows a grid: a funnel, as in the console,
     expands or collapses the filter's form. Collapsed, the filter stays
     applied; the button shows it in the primary color.
@@ -17,16 +19,26 @@
     an `IN` clause.
 -->
 <script setup lang="ts">
-import { Funnel, RefreshCw, RefreshCwOff, Share } from '@lucide/vue'
+import {
+  ChartColumn,
+  Funnel,
+  RefreshCw,
+  RefreshCwOff,
+  Share,
+  SlidersHorizontal,
+  Table2,
+} from '@lucide/vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 import type { RefreshRefusal } from '@/api/generated/RefreshRefusal'
+import type { ResultChart } from '@/api/generated/ResultChart'
 import { type QueryTab } from '@/api/querySession/state'
 import { type RefreshState, showsGrid } from '@/api/querySession/selectors'
 
 import type { MenuGroup } from '@/components/ui/menuItem'
 import UiButton from '@/components/ui/UiButton.vue'
+import UiChoiceSwitch from '@/components/ui/UiChoiceSwitch.vue'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 import { vTooltip } from '@/components/ui/tooltip'
 
@@ -47,6 +59,10 @@ const props = defineProps<{
    * tab; absent until that view is mounted.
    */
   exportGroups?: MenuGroup[]
+  /**
+   * Can a chart take the place of the grid?
+   */
+  charts?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -62,7 +78,20 @@ const emit = defineEmits<{
    * The user expands or collapses the form of the user filter.
    */
   'toggle-filter': []
+  /**
+   * The user changes what stands for the result, or opens the settings of its
+   * chart.
+   */
+  chart: [chart: ResultChart]
 }>()
+
+/**
+ * What stands for the result.
+ */
+const view = computed({
+  get: () => (props.tab.chart.shown ? 'chart' : 'table'),
+  set: (chosen) => emit('chart', { ...props.tab.chart, shown: chosen === 'chart' }),
+})
 
 /**
  * Is a refresh running or waiting? Its button then stops it.
@@ -117,6 +146,27 @@ const filterLabel = computed(() => {
 </script>
 
 <template>
+  <template v-if="charts && showsGrid(tab)">
+    <ui-choice-switch
+      v-model="view"
+      :label="$t('result.view.label')"
+      :items="[
+        { value: 'table', label: $t('result.view.table'), icon: Table2 },
+        { value: 'chart', label: $t('result.view.chart'), icon: ChartColumn },
+      ]"
+    />
+    <ui-button
+      v-if="tab.chart.shown"
+      :icon="SlidersHorizontal"
+      variant="ghost"
+      :tone="tab.chart.settings_open ? 'primary' : 'neutral'"
+      small
+      :aria-pressed="tab.chart.settings_open"
+      :aria-label="$t('chart.panel.title')"
+      v-tooltip="$t('chart.panel.title')"
+      @click="emit('chart', { ...tab.chart, settings_open: !tab.chart.settings_open })"
+    />
+  </template>
   <ui-button
     v-if="refresh"
     :icon="refreshing ? RefreshCwOff : RefreshCw"

@@ -34,7 +34,11 @@ const NAMES = 0.4
  * @param layers Figures placed one over another.
  * @param setting Settings, size and texts.
  */
-export function layoutLying(model: Model, layers: readonly Layer[], setting: Setting): Scene {
+export function layoutLying(
+  model: Model,
+  layers: readonly Layer[],
+  setting: Setting,
+): Omit<Scene, 'series'> {
   const { spec, options, size, theme, measure, format, above = 0 } = setting
   const { width, height } = size
   const { x: axisX, y: axisY } = options.axes

@@ -4,9 +4,12 @@
 
 import { arc } from 'd3-shape'
 
+import type { Value } from '../../contracts/data'
+
 import { prepareHeadings } from '../headings'
 import { prepareLegend } from '../legend'
 import { writeNotes } from '../notes'
+import { nameOfValue } from '../paint'
 import type { Setting } from '../setting'
 import type { Scene, Shape } from '../shapes'
 import { drawCenter } from './center'
@@ -137,6 +140,10 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
       ...notes.shapes,
     ],
     spots: [],
+    series: model.root.children.map((node) => ({
+      name: nameOfValue(node.key as Value),
+      color: colorOf(node),
+    })),
     plot: null,
     pie: {
       model,

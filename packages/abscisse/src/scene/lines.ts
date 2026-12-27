@@ -10,6 +10,7 @@ import type { SettledOptions } from '../settings/schema'
 import type { Frame, NumberScale } from './axes'
 import type { Model } from './model'
 import { isDense, reduce } from './reduce'
+import { paint } from './paint'
 import type { Shape, Spot, Theme } from './shapes'
 import type { Layer } from './stack'
 import {
@@ -85,7 +86,7 @@ export function drawLines(input: LinesInput): {
   const dense = isDense(input.positions.length, input.frame.right - input.frame.left)
   layers.forEach((layer, index) => {
     const series = model.series[index] as Model['series'][number]
-    const color = options.colors[series.color % options.colors.length] ?? 'currentColor'
+    const color = paint(options, series.color, series.name)
     const marks = marksOf(layer, input, dense)
     const runs = runsOf(marks, options.absent)
     const curve = dense ? 'straight' : options.line.curve

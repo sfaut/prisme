@@ -38,6 +38,7 @@ mod query_session;
 mod recorder;
 mod remote_cache;
 mod request_guard;
+mod result_chart;
 mod secrets;
 mod session_relay;
 mod sessions;

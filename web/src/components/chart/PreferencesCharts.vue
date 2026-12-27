@@ -62,7 +62,12 @@ const kind = ref<ChartKind>('lines')
 /**
  * Categories with their settings, those without any left out.
  */
-const categories = CATEGORIES.filter(({ groups }) => groups.length > 0)
+const categories = CATEGORIES.map((category) => ({
+  ...category,
+  groups: category.groups
+    .map((group) => ({ ...group, settings: group.settings.filter(({ own }) => !own) }))
+    .filter(({ settings }) => settings.length > 0),
+})).filter(({ groups }) => groups.length > 0)
 
 /**
  * Colors of the palette in use, offered for a color.

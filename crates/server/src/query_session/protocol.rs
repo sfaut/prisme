@@ -15,6 +15,7 @@ use ts_rs::TS;
 use crate::error_detail::ErrorDetail;
 use crate::grid_display::GridDisplay;
 use crate::recorder::ResumedQuery;
+use crate::result_chart::ResultChart;
 use crate::tab_pivot::TabPivot;
 
 /// Message sent by the client.
@@ -168,6 +169,10 @@ pub(crate) struct BatchQuery {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub(crate) grid: Option<GridDisplay>,
+    /// Chart its new tab takes from the tab it replaces; absent as `pivot`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub(crate) chart: Option<ResultChart>,
     /// Why its tab cannot run the query again (refresh), absent when it can.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]

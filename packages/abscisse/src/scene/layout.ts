@@ -47,7 +47,8 @@ export function layout(model: Figures, setting: Setting): Scene {
   if ('flows' in model) return layoutFlows(model, setting)
   if ('ranks' in model) return layoutRanks(model, setting)
   const headings = prepareHeadings(setting)
-  const legend = prepareLegend(entriesOf(model, setting), { ...setting, above: headings.height })
+  const series = entriesOf(model, setting)
+  const legend = prepareLegend(series, { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
   const inner: Setting = {
     ...setting,
@@ -61,6 +62,7 @@ export function layout(model: Figures, setting: Setting): Scene {
     ...scene,
     ...size,
     label,
+    series,
     shapes: [...headings.shapes, ...legend.shapes, ...scene.shapes],
   }
 }
@@ -141,7 +143,7 @@ function settleBars(model: Model, setting: Setting): { model: Model; setting: Se
  * @param setting Settings, size and texts.
  * @throws ChartError When the settings do not go with the figures.
  */
-function layoutUpright(model: Model, setting: Setting): Scene {
+function layoutUpright(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const { spec, options, size, theme, measure, format, above = 0 } = setting
   const { width, height } = size
   const { x: axisX, y: axisY } = options.axes
@@ -240,5 +242,5 @@ function layoutUpright(model: Model, setting: Setting): Scene {
 export function messageScene(text: string, size: Size, color: string): Scene {
   const { width, height } = size
   const shapes = [textAt(width / 2, height / 2, text, color, 'middle')]
-  return { width, height, shapes, spots: [], plot: null }
+  return { width, height, shapes, spots: [], series: [], plot: null }
 }
