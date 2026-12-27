@@ -643,12 +643,15 @@ fn replaces_until_killed() {
 }
 
 /// A process killed while it fills or replaces a result leaves the last one
-/// it told whole, or a later one, with the run it comes from.
+/// it told whole, or a later one, with the run it comes from. Each kill waits
+/// for a first run, then for a delay that changes: a busy machine slows the
+/// test down, without leaving it nothing to check.
 #[test]
-#[ignore = "a measure of about 20 s, to run alone: --ignored keeps_a_whole"]
+#[ignore = "about 20 s: --ignored keeps_a_whole"]
 fn keeps_a_whole_result_when_killed() {
-    use std::io::Read;
+    use std::io::{BufRead, BufReader, Read};
     use std::process::{Command, Stdio};
+    let run_told = |line: &str| line.trim().rsplit_once("run ")?.1.parse::<i64>().ok();
     let folder = Folder::new("killed");
     let columns = [column("run", TypeFamily::Integer, "BIGINT")];
     let mut told = 0;
@@ -661,20 +664,24 @@ fn keeps_a_whole_result_when_killed() {
             .stderr(Stdio::null())
             .spawn()
             .unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(150 + turn * 37 % 200));
+        let mut stdout = BufReader::new(child.stdout.take().unwrap());
+        told = loop {
+            let mut line = String::new();
+            let read = stdout.read_line(&mut line).unwrap();
+            assert!(read > 0, "the process ended before its first run");
+            if let Some(run) = run_told(&line) {
+                break run;
+            }
+        };
+        std::thread::sleep(std::time::Duration::from_millis(turn * 37 % 200));
         child.kill().unwrap();
         child.wait().unwrap();
         let mut output = String::new();
-        child
-            .stdout
-            .take()
-            .unwrap()
-            .read_to_string(&mut output)
-            .unwrap();
+        stdout.read_to_string(&mut output).unwrap();
         let last = output
             .split_inclusive('\n')
             .filter(|line| line.ends_with('\n'))
-            .filter_map(|line| line.trim().rsplit_once("run ")?.1.parse::<i64>().ok())
+            .filter_map(run_told)
             .next_back();
         told = last.unwrap_or(told);
         let file = folder.open();
@@ -690,7 +697,6 @@ fn keeps_a_whole_result_when_killed() {
             assert_eq!(rows, vec![vec![Some(run.to_string())]; KILLED_ROWS]);
         }
     }
-    assert!(told > 60, "{told} runs only");
     println!("60 kills, {told} runs, {partial} partial tables left");
 }
 
