@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-27 | 2026-12-27 | — | 2026-12-27 | — |
 >
-> **Left**: the trial of the charts in Prisme by the maintainer, then steps 3 to 6.
+> **Left**: steps 3 to 6.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -45,7 +45,7 @@ Abscisse, the charting library of `packages/abscisse/`, goes public: a package o
 
 ### 3. v0.1.0 on npm
 
-- ⬜ `master` pushed, with the agreement of the maintainer, so that the link to the code works.
+- ✅ `master` pushed, with the agreement of the maintainer, so that the link to the code works.
 - ⬜ Content of the package submitted to the maintainer, then published by them (decision 5), or under the fallback name (decision 3).
 - ⬜ Installation from npm tried in an empty project, and the single file from both CDNs.
 
