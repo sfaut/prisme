@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Weak};
 
 use axum::extract::ws::WebSocket;
 
-use prisme_connectors::api::{OpenOptions, Target};
+use prisme_connectors::api::{Engine, OpenOptions, Target};
 use prisme_connectors::drivers;
 
 use crate::query_session::Shared;
@@ -142,11 +142,9 @@ impl Sessions {
         options: OpenOptions,
         read_only_sessions: bool,
     ) -> (Target, OpenOptions) {
-        let read_only = if drivers::of(target.engine).capabilities().shared_mode {
-            self.read_only(connection_id).unwrap_or(read_only_sessions)
-        } else {
-            options.read_only
-        };
+        let read_only = self
+            .shared_mode(target.engine, Some(connection_id), read_only_sessions)
+            .unwrap_or(options.read_only);
         let shared = editor_id.and_then(|editor_id| {
             self.lock()
                 .get(&Place::Editor(editor_id))
@@ -162,6 +160,41 @@ impl Sessions {
             Some(shared) => (shared.target(&target), shared.options(options)),
             None => (target, options),
         }
+    }
+
+    /// How to test a source of `engine` with typed settings, those of the saved
+    /// connection `saved_id` changed, or of a new one: in the mode of the
+    /// sessions, which hold its files, but sharing nothing else with them, as
+    /// the settings are others.
+    pub(crate) fn for_typed(
+        &self,
+        engine: Engine,
+        saved_id: Option<i64>,
+        read_only_sessions: bool,
+    ) -> OpenOptions {
+        OpenOptions {
+            read_only: self
+                .shared_mode(engine, saved_id, read_only_sessions)
+                .unwrap_or_default(),
+            ..OpenOptions::default()
+        }
+    }
+
+    /// Is a connection of `engine` read-only, for an engine whose connections
+    /// share a mode (`Capabilities::shared_mode`): that of the sessions open
+    /// on `connection_id`, else that of the next one, `read_only_sessions`.
+    /// `None` for another engine.
+    fn shared_mode(
+        &self,
+        engine: Engine,
+        connection_id: Option<i64>,
+        read_only_sessions: bool,
+    ) -> Option<bool> {
+        drivers::of(engine).capabilities().shared_mode.then(|| {
+            connection_id
+                .and_then(|id| self.read_only(id))
+                .unwrap_or(read_only_sessions)
+        })
     }
 
     /// Are the sessions open on connection `connection_id` read-only? `None`

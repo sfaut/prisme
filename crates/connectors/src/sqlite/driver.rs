@@ -360,14 +360,17 @@ mod tests {
         create(&other);
         let absent = folder.path().join("absent.db");
         let info = DRIVER
-            .probe(&target(
-                vec![
-                    file("main", &missing),
-                    file("other", &other),
-                    file("absent", &absent),
-                ],
-                &["PRAGMA foreign_keys = ON"],
-            ))
+            .probe(
+                &target(
+                    vec![
+                        file("main", &missing),
+                        file("other", &other),
+                        file("absent", &absent),
+                    ],
+                    &["PRAGMA foreign_keys = ON"],
+                ),
+                OpenOptions::default(),
+            )
             .await
             .unwrap();
         let states: Vec<_> = info
@@ -410,7 +413,10 @@ mod tests {
         assert!(!missing.exists() && !absent.exists(), "nothing is created");
         assert!(matches!(
             DRIVER
-                .probe(&target(vec![file("main", &missing)], &["SELECT * FROM t"]))
+                .probe(
+                    &target(vec![file("main", &missing)], &["SELECT * FROM t"]),
+                    OpenOptions::default()
+                )
                 .await,
             Err(ConnectorError::Init { .. })
         ));

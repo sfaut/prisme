@@ -99,9 +99,11 @@ impl<E: FileEngine> Driver for FilesDriver<E> {
     fn probe<'a>(
         &'a self,
         target: &'a Target,
+        options: OpenOptions,
     ) -> BoxFuture<'a, Result<SourceInfo, ConnectorError>> {
-        Box::pin(probe(target, |target| async move {
-            Ok(open::<E>(&target, OpenOptions::default()).await?.info)
+        Box::pin(probe(target, move |target| {
+            let options = options.clone();
+            async move { Ok(open::<E>(&target, options).await?.info) }
         }))
     }
 

@@ -32,7 +32,10 @@ type Connection = mysql_async::Conn;
 #[ignore = "requires the development servers (docker compose up --detach --wait)"]
 async fn probe_detects_the_flavor_of_supported_servers() {
     for server in SERVERS {
-        let info = DRIVER.probe(&server.source("")).await.unwrap();
+        let info = DRIVER
+            .probe(&server.source(""), OpenOptions::default())
+            .await
+            .unwrap();
 
         assert_eq!(info.flavor, server.flavor, "{}", server.name);
         assert_eq!(info.oldest_supported, None, "{}", server.name);

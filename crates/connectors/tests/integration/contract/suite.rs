@@ -104,7 +104,7 @@ pub(super) async fn probes_the_source(fixture: &impl Fixture) {
     fixture
         .with_source("probes", async |target, _| {
             let driver = drivers::of(target.engine);
-            let info = driver.probe(&target).await.unwrap();
+            let info = driver.probe(&target, OpenOptions::default()).await.unwrap();
             assert_eq!(info.flavor, fixture.flavor(), "{}", fixture.name());
             assert_eq!(info.capabilities, driver.capabilities());
             assert!(!info.version.is_empty());
@@ -127,7 +127,7 @@ pub(super) async fn names_the_main_database_by_its_engine(fixture: &impl Fixture
             };
             files.databases[0].alias = "typed_by_the_user".to_string();
             let expected = driver.namespace(&target).unwrap().0[0].clone();
-            let info = driver.probe(&target).await.unwrap();
+            let info = driver.probe(&target, OpenOptions::default()).await.unwrap();
             let main = &info.databases[0];
             assert_eq!(main.alias, expected, "{}", fixture.name());
         })
