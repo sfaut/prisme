@@ -1,6 +1,6 @@
 # Abscisse, the charting library
 
-This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The reasons to write one are in `docs/ideas/CHARTS.md`, the computations of the Pivoteur in `docs/roadmaps/PIVOTER.md`, section 7. Nothing is implemented yet: the work, its decisions and its steps are in `docs/roadmaps/ABSCISSE.md`, which prevails over this document. Settled points are marked **[decided]**, the others are proposals.
+This document gathers the ideas for the charting library of Prisme: its name, its stack, its contracts and its rendering. The reasons to write one are in `docs/ideas/CHARTS.md`, the computations of the Pivoteur in `docs/roadmaps/PIVOTER.md`, section 7. Its base is written in `packages/abscisse/` since 2026-12-27, whose `src/contracts/` prevails over the types below: the work, its decisions and its steps are in `docs/roadmaps/ABSCISSE.md`, which prevails over this document. Settled points are marked **[decided]**, the others are proposals.
 
 ## 1. Aims
 
@@ -259,7 +259,7 @@ const spec = {
 | Jeux | France | 130 |
 | Jeux | Belgique | 60 |
 
-`step` is an option of the dates alone **[decided]**: a period, from the century to the microsecond, or a free slice such as `{ every: 10, unit: 'minute' }`. `part` takes its place to group by a part of the date, all years together: every March in one point. Without it, a date groups by its exact value. The groups are named in a neutral form (`2026-Q1`, `2026-W05`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
+`step` is an option of the dates alone **[decided]**: a period, from the century to the microsecond, or a free slice such as `{ every: 10, unit: 'minute' }`. `part` takes its place to group by a part of the date, all years together: every March in one point. Without it, a date groups by its exact value. The groups are named in a neutral form, after the start of the slice (`20XX`, `202X`, `2026`, `2026-H1`, `2026-Q1`, `2026-01`, `2026-W05`, `2026-01-04`, `2026-01-04T10:20`), which `format` writes in the language of the reader; `pivotProvider` turns the labels of the Pivoteur (`2026-T1`, `2026-S05`) into it.
 
 The same sales in columns:
 
@@ -499,7 +499,7 @@ Never a wrong chart in silence **[decided]**: the message takes the place of the
 | Unknown column | `no column "amout": the rows have month, country, amount` |
 | Columns of different lengths | `columns of different lengths: month 4, amount 3` |
 | Rows without names of columns, `[['2026-01', 7069]]` | `row 0 is a list, without names of columns: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
-| One row alone, `{ month: '2026-01', amount: 7069 }` | `"month" holds a text, not a list of values: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
+| One row alone, `{ month: '2026-01', amount: 7069 }` | `"month" holds "2026-01", not a list of values: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
 | Neither a list nor an object | `the data is null: give a list of rows, [{ month: "2026-01" }], or an object of columns, { month: ["2026-01"] }` |
 | Two measures of one column, answered in rows | `two measures of "amount": rows cannot tell them apart, answer with columns` |
 
@@ -620,8 +620,8 @@ export interface ChartOptions {
   ranks?: RankOptions
   flows?: FlowOptions
 
-  /** Area under each line. Default: true when the lines are stacked. */
-  area?: boolean
+  /** Area under each line. Default: 'auto', when the lines are stacked. */
+  area?: boolean | 'auto'
 
   /** Of the areas. Default: 0.25. */
   areaOpacity?: number
@@ -735,8 +735,10 @@ Around the marks:
 ```ts
 export interface AxisOptions {
   title?: string
-  min?: number
-  max?: number
+
+  /** Bounds. Default: null, read in the figures. */
+  min?: number | null
+  max?: number | null
   scale?: 'linear' | 'log'
   grid?: boolean
   labels?: AxisLabelOptions
@@ -881,8 +883,25 @@ export interface ChartInput {
   options?: ChartOptions
 
   /** Text of a value. A function, hence outside of the JSON. */
-  format?: (value: number | string, field: string) => string
+  format?: (
+    value: number | string,
+    field: string,
+    place: 'axis' | 'label' | 'tooltip',
+  ) => string
+
+  /** Text of a message, in the language of the reader. Default: English. */
+  describe?: (message: ChartMessage) => string | undefined
 }
+
+export interface ChartMessage {
+  code: string
+  values: Record<string, number | string>
+}
+
+/** Always told: never a wrong chart in silence. */
+export type ChartState =
+  | { state: 'waiting' | 'drawn' | 'empty' }
+  | { state: 'error'; message: ChartMessage }
 
 export interface Chart {
   /** Draws again with what changes, and reads the data only if needed. */
@@ -893,12 +912,13 @@ export interface Chart {
 
   /** Click on a mark. Returns the function that stops listening. */
   on(event: 'pick', listener: (picked: Picked) => void): () => void
+  on(event: 'state', listener: (state: ChartState) => void): () => void
 
   destroy(): void
 }
 
 export interface Picked {
-  x: string | number
+  x: Value
   series?: string
 }
 ```

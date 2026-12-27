@@ -872,6 +872,77 @@ export const CASES = [
       clickhouse: "formatDateTime(DATE '2026-04-15', '%Y-T%Q')",
     },
   },
+  // Slices of one length (Abscisse, docs/roadmaps/ABSCISSE.md, decision 10)
+  {
+    key: 'bucket.minutes',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '10 minutes', TIMESTAMP '2026-01-04 10:27:31')",
+    },
+  },
+  {
+    key: 'bucket.seven_minutes',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '7 minutes', TIMESTAMP '2026-01-04 10:27:31')",
+    },
+  },
+  {
+    key: 'bucket.days',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '5 days', DATE '2026-01-04')",
+    },
+  },
+  {
+    key: 'bucket.days_before_origin',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '5 days', DATE '1999-04-15')",
+    },
+  },
+  {
+    key: 'bucket.weeks',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '2 weeks', DATE '2026-01-04')",
+    },
+  },
+  {
+    key: 'bucket.months',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '5 months', DATE '2026-04-15')",
+    },
+  },
+  {
+    key: 'bucket.months_before_origin',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '5 months', DATE '1999-04-15')",
+    },
+  },
+  {
+    key: 'bucket.years',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '5 years', DATE '2026-04-15')",
+    },
+  },
+  {
+    key: 'bucket.days_origin',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '3 days', DATE '2026-01-04', DATE '2026-01-02')",
+    },
+  },
+  {
+    key: 'bucket.months_origin',
+    forms: {
+      shared: null,
+      duckdb: "time_bucket(INTERVAL '3 months', DATE '2026-04-05', DATE '2026-01-10')",
+    },
+  },
   // Rounding
   { key: 'round.half_exact', forms: { shared: 'ROUND(2.5)' } },
   { key: 'round.half_exact_negative', forms: { shared: 'ROUND(-2.5)' } },

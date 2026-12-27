@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15.
+> **Left**: steps 4 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -35,7 +35,7 @@ Library:
 Dates:
 
 9. **By period**: century, decade, year, half-year, quarter, month, ISO week, day, hour, minute, second, millisecond, microsecond.
-10. **By free slice**, a number and a unit (10 minutes, 2 months, 5 years). Every slice lasts the same, counted without a break from a fixed origin, which can be changed: a shortened slice would show a fall that does not exist. The rule is that of [`time_bucket`](https://duckdb.org/docs/2.0/sql/functions/timestamp.html) in DuckDB, so that a chart and the SQL agree: from 2000-01-01 for months and coarser units, else from 2000-01-03, a Monday. It is measured at step 3 before it is relied on.
+10. **By free slice**, a number and a unit (10 minutes, 2 months, 5 years). Every slice lasts the same, counted without a break from a fixed origin, which can be changed: a shortened slice would show a fall that does not exist. The rule is that of [`time_bucket`](https://duckdb.org/docs/2.0/sql/functions/timestamp.html) in DuckDB, so that a chart and the SQL agree: from 2000-01-01 for months and coarser units, else from 2000-01-03, a Monday. Measured on DuckDB 2.0.1 on 2026-12-27 (`docs/reference/SQL-COMPARISON.md`, section 3.24).
 11. **By part**, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second. A choice apart from the periods, since the year is lost: the chart writes under its axis which dates it adds up, and « Une série par année » keeps the years apart.
 12. **First and last slices at the extent of the data**, on by default: a narrower bar, a dashed line. Turned off, a warning written in the chart follows it into a PDF. The figures never change. The extent is read in the data, or given by two bounds.
 
@@ -55,7 +55,7 @@ Colors:
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. Their form is still to choose: beside the chart, or in the panel on the right.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
 22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
 
 Added after the first mock-ups:
@@ -103,19 +103,19 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 - ✅ Three drawings of the extended podium, equal ranks and fewer than three items included
 - ✅ Pie with one, two and three levels, and donut
 - ✅ Preferences > Graphiques with its preview: window of 90 rem on screens of 1,366 and 1,920 pixels, with the present sections at that width; and one proposal as a modal tab, the other tabs inactive until **Enregistrer** or **Annuler**
-- ✅ Choices of the maintainer: palette « Vive » by default, podium in three steps, preferences in a window, chart shown first with its settings open
+- ✅ Choices of the maintainer: palette « Vive » by default, podium in three steps, settings beside the chart, preferences in a window, chart shown first with its settings open
 - ✅ Second version after these choices: shades further apart, known palettes, making of a palette, dates that keep the year, numbers and money, order of the series, several fixed lines, stacked areas, the ten other sections of the preferences at 90 rem
-- ⬜ Form of the settings chosen (beside the chart, or in the panel on the right), second version approved
+- ✅ Second version approved
 
 ## 3. Base
 
-- ⬜ Package, build, tests, rules of ESLint: no import of Prisme, no import of a wrapper in the core
-- ⬜ Contracts, settings merged and checked, errors that name the faulty setting
-- ⬜ `time_bucket` of DuckDB measured; grouping of the dates (decisions 9 to 12)
-- ⬜ `dataProvider`, `tableFromRows`
-- ⬜ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart
-- ⬜ Vue component and HTML element, one suite of tests for both
-- ⬜ Example page without Prisme nor Vue, run again at each kind added
+- ✅ Package, build, tests, rules of ESLint: no import of Prisme, no import of a wrapper in the core
+- ✅ Contracts, settings merged and checked, errors that name the faulty setting
+- ✅ `time_bucket` of DuckDB measured; grouping of the dates (decisions 9 to 12)
+- ✅ `dataProvider`, `tableFromRows`
+- ✅ Chain: settings, question, reading, table, preparation, scales, texts, layout, drawing, interaction, life of the chart; plain lines alone are drawn, the other kinds say that they are not yet
+- ✅ Vue component and HTML element, one suite of tests for both
+- ✅ Example page without Prisme nor Vue, run again at each kind added
 
 ## 4. Lines
 
@@ -189,6 +189,12 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-25 | Libraries compared, Abscisse designed (`docs/ideas/CHARTS.md`, `docs/ideas/CHART-LIBRARY.md`) |
 | 2026-12-26 | Plan validated, roadmap created, work started |
 | 2026-12-26 | Mock-ups drawn |
-| 2026-12-27 | Choices of the maintainer, mock-ups drawn again, decisions 23 to 27 |
+| 2026-12-27 | Choices of the maintainer, mock-ups drawn again and approved, decisions 23 to 27 |
+| 2026-12-27 | Base of the library, `packages/abscisse/` (step 3) |
 
-**Left**: the form of the settings and the approval of the revised mock-ups (step 2), then steps 3 to 15. The conclusion is completed as the steps are done.
+What changed on the way:
+
+- The extent of the dates is read by the provider and given in its answer, but the first and last slices are drawn as the others until step 4.
+- `web/` does not depend on Abscisse yet: the dependency comes with its first use, at step 12.
+
+**Left**: steps 4 to 15. The conclusion is completed as the steps are done.

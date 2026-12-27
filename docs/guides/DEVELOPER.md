@@ -625,6 +625,21 @@ npm run lint                         # Oxlint and ESLint
 npm run format                       # formatting (Prettier): web/src, bench and design/capture, with .prettierrc.json of the root
 ```
 
+### Abscisse
+
+In `packages/abscisse/`, the charting library, which runs without Prisme:
+
+```
+npm run examples                     # the example page, served from the sources
+npm test -- --run                    # Vitest tests
+npm run type-check                   # type checking (tsc)
+npm run lint                         # ESLint, which refuses an import of Prisme
+npm run format                       # formatting (Prettier)
+npm run build                        # the three entries (core, Vue, HTML element) and their types, in dist/
+```
+
+One suite (`tests/wrappers.test.ts`) runs on the core, on the Vue component and on the HTML element: they hold the same contract. The names of the slices of dates are those measured on DuckDB ([SQL-COMPARISON.md](../reference/SQL-COMPARISON.md), section 3.24). A new kind of chart adds its examples to `examples/cases.ts`.
+
 ## Benchmarks
 
 ### Engine of the Pivoteur
@@ -1087,6 +1102,7 @@ Syntax highlighting and the beautifier share the keywords of each dialect, one f
 GitHub Actions (`.github/workflows/ci.yaml`) checks every push to `master` and every pull request, in a few minutes once its cache holds the build of DuckDB (a change of `Cargo.lock` builds it again):
 
 - interface: formatting, lint, types and tests;
+- Abscisse: formatting, lint, types, tests and build;
 - backend: formatting, `clippy` with and without the feature `duckdb` (`--no-default-features`), and all tests, those on the development servers included, started by Docker Compose on the runner.
 
 A change that only touches documentation (`*.md`, `docs/`, `.claude/`, `LICENSE`) runs nothing, nor does the push of a version: its preparation commit carries `[skip ci]`, as the release runs the same checks on that commit. The Windows, Linux and macOS executables are only built for a release, or when the workflow is run by hand ("Actions" tab, "CI", "Run workflow"): they are then downloadable from the run's artifacts (GitHub sign-in required, kept 90 days).
@@ -1186,6 +1202,11 @@ web/               Vue interface
     ui/            base components (buttons, fields, menus, dialogs, tooltips)
   src/stores/      shared state (connections, settings)
   src/utils/       utilities of no area: shared clock, delayed flag, downloads, formats of the volumes, durations and instants, theme lengths, color mode, stored preferences
+packages/
+  abscisse/        charting library, which knows nothing of Prisme (not used by the interface yet)
+    src/           contracts/, settings/, dates/, data/ (question, provider), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
+    tests/         tests, run without Prisme
+    examples/      example page, without a framework
 bench/             benchmarks, outside the workspace
   prisme.mjs       Prisme on the real server, for the benchmarks that measure it
   batches/         batches of rows from the server to the page: fast, slow and heavy results (run.mjs)
