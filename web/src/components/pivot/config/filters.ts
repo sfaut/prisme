@@ -16,7 +16,8 @@ import { INSTANT_FORMS, measureFamily } from './labels'
 
 const t = i18n.global.t
 import { summable, valuePrecision } from './measures'
-import { type DatePart, type DateUnit, isPart, readSlice } from './precisions'
+import { type DatePart, isPart } from './precisions'
+import { type DateUnit, readSlice } from './slices'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotCondition } from '@/api/generated/PivotCondition'

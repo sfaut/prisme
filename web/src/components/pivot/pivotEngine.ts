@@ -27,7 +27,7 @@ import type { PivotTest } from '@/api/generated/PivotTest'
 import type { Cell } from '@/api/querySession/state'
 
 import { NULL_TEXT, compareCells } from '@/components/result/resultGrid'
-import { type DateSlice, readSlice } from './config/precisions'
+import { type DateSlice, readSlice } from './config/slices'
 import { type TransferExports, copyBlock, releaseBlock } from './pivotTransfer'
 
 /**

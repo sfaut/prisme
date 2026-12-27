@@ -10,7 +10,7 @@ import PivotSections from '../PivotSections.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import SplitPanel from '@/components/split/SplitPanel.vue'
 import type { PivotConfig, PivotFilter } from '../pivotConfig'
-import type { DateSlice } from '../config/precisions'
+import type { DateSlice } from '../config/slices'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 

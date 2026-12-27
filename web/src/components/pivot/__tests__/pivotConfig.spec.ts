@@ -33,14 +33,13 @@ import {
   unescapeSeparator,
 } from '../config/measures'
 import {
-  type DateUnit,
   canTake,
-  largestSlice,
   partChoices,
   precisionChoices,
   precisionLabel,
   sliceUnits,
 } from '../config/precisions'
+import { type DateUnit, largestSlice } from '../config/slices'
 import {
   aggregateLabel,
   elementExpression,

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { type VueWrapper, mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-import type { DateSlice } from '../config/precisions'
+import type { DateSlice } from '../config/slices'
 import PivotNumberSubmenu from '../PivotNumberSubmenu.vue'
 import PivotSliceSubmenu from '../PivotSliceSubmenu.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'

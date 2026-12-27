@@ -10,7 +10,8 @@ import { computed, ref, watch } from 'vue'
 
 import { formatNumber } from '@/utils/format'
 
-import { type DateSlice, type DateUnit, largestSlice, unitName } from './config/precisions'
+import { unitName } from './config/precisions'
+import { type DateSlice, type DateUnit, largestSlice } from './config/slices'
 import { useSubmenuDrafts } from '@/components/ui/submenuDrafts'
 import UiInput from '@/components/ui/UiInput.vue'
 import UiSelect from '@/components/ui/UiSelect.vue'

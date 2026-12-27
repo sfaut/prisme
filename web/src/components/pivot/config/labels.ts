@@ -14,7 +14,8 @@ import {
   shareOf,
   valuePrecision,
 } from './measures'
-import { type DateUnit, isPart, precisionLabel, readSlice } from './precisions'
+import { isPart, precisionLabel } from './precisions'
+import { type DateUnit, readSlice } from './slices'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotConcat } from '@/api/generated/PivotConcat'

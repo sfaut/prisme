@@ -23,11 +23,9 @@ import {
   partChoices,
   precisionChoices,
   precisionLabel,
-  readSlice,
-  sliceOf,
   sliceUnits,
-  type DateSlice,
 } from './config/precisions'
+import { readSlice, sliceOf, type DateSlice } from './config/slices'
 import { PRECISION_ICONS } from './pivotChoices'
 import type { DatePrecision, PivotEmptyPeriods } from './pivotConfig'
 import PivotNumberSubmenu from './PivotNumberSubmenu.vue'

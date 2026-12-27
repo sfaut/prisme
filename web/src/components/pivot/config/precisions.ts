@@ -4,35 +4,12 @@
  * (the month, the day of the week). Which ones a column can take, and how each one reads.
  */
 
+import { DATE_UNITS, type DateUnit, readSlice } from './slices'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 import { i18n } from '@/i18n'
 
 const t = i18n.global.t
-
-/**
- * Units of time, from the longest: the periods of the calendar, and the units of a free slice.
- */
-export const DATE_UNITS = [
-  'century',
-  'decade',
-  'year',
-  'half',
-  'quarter',
-  'month',
-  'week',
-  'date',
-  'hour',
-  'minute',
-  'second',
-  'millisecond',
-  'microsecond',
-] as const
-
-/**
- * Unit of time.
- */
-export type DateUnit = (typeof DATE_UNITS)[number]
 
 /**
  * Parts of a date, from the longest.
@@ -52,20 +29,6 @@ export const DATE_PARTS = [
  * Part of a date, whatever its year.
  */
 export type DatePart = (typeof DATE_PARTS)[number]
-
-/**
- * Free slice: a number of units of time.
- */
-export interface DateSlice {
-  /**
-   * Number of units, 1 at least.
-   */
-  every: number
-  /**
-   * Unit.
-   */
-  unit: DateUnit
-}
 
 /**
  * Key of a choice of precision in the menu of a level: its icon and its label. A date and a
@@ -264,26 +227,6 @@ export function isPart(precision: DatePrecision): precision is DatePart {
 }
 
 /**
- * Reads a precision that is a free slice.
- *
- * @param precision Precision.
- * @returns The slice, `null` for another precision.
- */
-export function readSlice(precision: DatePrecision): DateSlice | null {
-  const [every, unit] = precision.split(' ')
-  return unit === undefined ? null : { every: Number(every), unit: unit as DateUnit }
-}
-
-/**
- * Precision of a free slice.
- *
- * @param slice Slice.
- */
-export function sliceOf({ every, unit }: DateSlice): DatePrecision {
-  return `${every} ${unit}`
-}
-
-/**
  * Name of a unit, in the singular or the plural of a number.
  *
  * @param unit Unit.
@@ -291,36 +234,6 @@ export function sliceOf({ every, unit }: DateSlice): DatePrecision {
  */
 export function unitName(unit: DateUnit, count: number): string {
   return UNIT_NAMES[unit](count)
-}
-
-/**
- * Days of the calendar the dates go through, from the year 1 to the year 9999, and duration of
- * each unit, in days: no slice lasts longer than the calendar.
- */
-const CALENDAR_DAYS = 3_652_059
-const UNIT_DAYS: Record<DateUnit, number> = {
-  century: 36_525,
-  decade: 3_652.5,
-  year: 365.25,
-  half: 182.625,
-  quarter: 91.3125,
-  month: 30.4375,
-  week: 7,
-  date: 1,
-  hour: 1 / 24,
-  minute: 1 / 1440,
-  second: 1 / 86_400,
-  millisecond: 1 / 86_400_000,
-  microsecond: 1 / 86_400_000_000,
-}
-
-/**
- * Largest number of units a free slice offers: a million at most, and never beyond the calendar.
- *
- * @param unit Unit.
- */
-export function largestSlice(unit: DateUnit): number {
-  return Math.min(1_000_000, Math.floor(CALENDAR_DAYS / UNIT_DAYS[unit]))
 }
 
 /**
