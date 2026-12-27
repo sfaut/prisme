@@ -6,7 +6,7 @@
 import type { ChartTable } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { type FlowModel, graphOf } from './flows/graph'
-import { type Model, modelOf } from './model'
+import { type Model, modelOfOne } from './model'
 import { type PieModel, treeOf } from './pie/tree'
 import { type RankModel, rankingOf } from './ranks/standings'
 
@@ -25,7 +25,7 @@ export type Figures = Model | PieModel | FlowModel | RankModel
 export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
   if (spec.kind === 'pie') return treeOf(table, spec)
   if (spec.kind === 'flows') return graphOf(table, spec)
-  return spec.kind === 'ranks' ? rankingOf(table, spec) : modelOf(table, spec)
+  return spec.kind === 'ranks' ? rankingOf(table, spec) : modelOfOne(table, spec)
 }
 
 /**

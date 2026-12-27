@@ -35,6 +35,11 @@ import { createStage } from './stage'
 const WAIT_DELAY = 300
 
 /**
+ * Number of charts made so far, which gives each one a name of its own in the page.
+ */
+let made = 0
+
+/**
  * Writes a value as it is, a date without what the row under it says, a share with its sign.
  *
  * @param value Value.
@@ -73,8 +78,9 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   })
   const reader = createReader(
     stage.root,
-    ({ plot, pie, flows, podium, funnel }, { place, series }) => {
+    ({ plot, pie, flows, podium, funnel, own }, { place, series }) => {
       if (state.state !== 'drawn') return
+      if (own !== undefined) return emitter.emit('pick', own.pick(place))
       if (pie !== undefined) return pickSlice(pie, place)
       if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
       const standing = podium?.[place]
@@ -88,6 +94,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     },
   )
   const given: ChartInput = { ...input }
+  made += 1
+  const id = `abscisse-${made}`
   // The first pass comes after the current task: the application can listen before it.
   const changed = new Set<string>(['spec', 'provider', 'options'])
   let spec: ChartSpec | null = null
@@ -291,6 +299,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       pixel: 1 / (stage.root.ownerDocument.defaultView?.devicePixelRatio || 1),
       format: given.format ?? asIs,
       describe,
+      id,
       ink: (color, opacity) => inkOn(resolveColor(color, stage.root), opacity, surface),
       zoom,
     }

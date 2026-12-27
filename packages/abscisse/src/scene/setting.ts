@@ -33,6 +33,11 @@ export interface Setting {
   pixel?: number
 
   /**
+   * Start of the names given to elements of the drawing, unique in the page. Default: 'abscisse'.
+   */
+  id?: string
+
+  /**
    * Text of a message, for the notes written under the drawing: they follow it into an export.
    */
   describe: (message: ChartMessage) => string

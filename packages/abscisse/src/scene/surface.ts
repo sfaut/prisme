@@ -80,6 +80,7 @@ export interface Surface {
  * @param setting Settings and texts.
  */
 export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
+  if (scene.own !== undefined) return scene.own.surface
   if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
   if (scene.flows !== undefined) return flowSurface(scene.flows, setting)
   if (scene.podium !== undefined) return podiumSurface(scene.podium, setting)

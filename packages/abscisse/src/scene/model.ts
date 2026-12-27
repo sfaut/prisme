@@ -132,6 +132,22 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
 }
 
 /**
+ * Prepares a table that may have no X: its figures then stand at one place without a name.
+ *
+ * @param table Answer of the provider, checked.
+ * @param spec What to draw.
+ * @throws ChartError When a point has several values.
+ */
+export function modelOfOne(table: ChartTable, spec: ChartSpec): Model {
+  if (spec.x !== undefined) return modelOf(table, spec)
+  const values = table.columns[0]?.values.map(() => null) ?? []
+  return modelOf(
+    { ...table, columns: [{ name: '', type: 'text', values }, ...table.columns] },
+    spec,
+  )
+}
+
+/**
  * Bounds of each value of X, from those of the rows.
  *
  * @param classes Bounds of the class of each row.

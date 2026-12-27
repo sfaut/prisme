@@ -3,7 +3,7 @@
  * text. The layout gives them without a browser.
  */
 
-import type { DrawnSeries } from '../contracts/chart'
+import type { DrawnSeries, Picked } from '../contracts/chart'
 import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
 import type { Step } from './funnel/steps'
@@ -12,12 +12,13 @@ import type { PieDrawing } from './pie/surface'
 import type { Radar } from './radar/layout'
 import type { BumpLine } from './ranks/bump'
 import type { Placed } from './ranks/podium'
+import type { Surface } from './surface'
 
 /**
  * An element of SVG.
  */
 export interface Shape {
-  name: 'g' | 'line' | 'path' | 'circle' | 'rect' | 'text'
+  name: 'g' | 'line' | 'path' | 'circle' | 'rect' | 'text' | 'mask' | 'image'
   attributes: Readonly<Record<string, number | string>>
 
   /**
@@ -104,6 +105,11 @@ export interface Scene {
    * Steps of a funnel.
    */
   funnel?: readonly Step[]
+
+  /**
+   * How to read a kind that brings its own reading, and what a click on one of its places tells.
+   */
+  own?: { surface: Surface; pick(place: number): Picked }
 }
 
 /**
