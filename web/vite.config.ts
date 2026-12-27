@@ -67,6 +67,7 @@ const ENGINE_PATH_ID = 'virtual:pivot-engine-path'
  */
 function pivotEngine(): Plugin {
   const repository = fileURLToPath(new URL('..', import.meta.url))
+  const abscisse = fileURLToPath(new URL('../packages/abscisse', import.meta.url))
   let modulePath = ''
   return {
     name: 'prisme-pivot-engine',
@@ -96,7 +97,7 @@ function pivotEngine(): Plugin {
           alias: [{ find: /^@pivot-engine(\?.*)?$/, replacement: `${modulePath}$1` }],
         },
         // Setting the allowed folders replaces the default one, the workspace: it is given back.
-        server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), normalizePath(folder)] } },
+        server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), abscisse, normalizePath(folder)] } },
       }
     },
     resolveId(id) {
@@ -142,6 +143,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
+      // The charting library, from its sources: its build is for the applications of others.
+      abscisse: fileURLToPath(new URL('../packages/abscisse/src/index.ts', import.meta.url)),
     },
   },
   build: {

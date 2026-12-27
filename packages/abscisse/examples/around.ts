@@ -58,7 +58,7 @@ export const AROUND: Example[] = [
     spec: { ...BY_QUARTER, stack: 'values' },
     options: {
       title: { text: 'Sales by country', align: 'center', size: 20, bold: false },
-      subtitle: { text: 'Amounts by quarter', align: 'center', size: 12, color: '#217bf4' },
+      subtitle: { text: 'Amounts by quarter', align: 'center', size: 12, color: '#427fd3' },
       legend: { place: 'bottom' },
     },
   },
@@ -99,8 +99,8 @@ export const AROUND: Example[] = [
     spec: ALL,
     options: {
       references: [
-        { axis: 'y', at: 7500, label: 'Target', color: '#059a46' },
-        { axis: 'y', at: 3200, label: 'Threshold', color: '#de3a46' },
+        { axis: 'y', at: 7500, label: 'Target', color: '#6d9632' },
+        { axis: 'y', at: 3200, label: 'Threshold', color: '#db5654' },
         { axis: 'x', at: '2026-02-14', label: 'New shop' },
       ],
     },

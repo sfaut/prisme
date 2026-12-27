@@ -6,6 +6,7 @@ use std::fmt;
 
 use prisme_store::NumberError;
 
+use crate::absent::Filling;
 use crate::dates::Precision;
 use crate::filters::Filter;
 
@@ -157,6 +158,11 @@ pub struct Request {
     pub show_as: Vec<ShowAs>,
     /// Filters, which combine by `AND`.
     pub filters: Vec<Filter>,
+    /// Periods without a row each level of the rows shows, by index; a level left
+    /// out, or without a precision, shows those of its rows alone.
+    pub fill_rows: Vec<Option<Filling>>,
+    /// Periods without a row each level of the columns shows, as `fill_rows`.
+    pub fill_columns: Vec<Option<Filling>>,
 }
 
 /// How a measure shows its values (F-48): as they are, or as the percentage

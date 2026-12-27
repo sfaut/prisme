@@ -27,7 +27,10 @@ const TYPES: ColumnTypeInfo[] = [
  * Precisions of a column of dates.
  */
 const PRECISIONS = [
+  'Siècle',
+  'Décennie',
   'Année',
+  'Semestre',
   'Trimestre',
   'Mois',
   'Semaine',
@@ -38,6 +41,8 @@ const PRECISIONS = [
   'Horodatage (hh:mm:ss)',
   'Horodatage (hh:mm:ss.ms)',
   'Horodatage (hh:mm:ss.µs)',
+  'Tranche libre',
+  'Partie de la date',
 ]
 
 /**

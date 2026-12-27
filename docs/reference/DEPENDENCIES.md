@@ -646,7 +646,7 @@ Formatting of `web/src`, `bench` and `design/capture`, and of `packages/abscisse
 
 ## npm: Abscisse
 
-The charting library (`packages/abscisse`) also uses, for its development alone, `vue` (its component and the tests of it), `vite`, `vitest`, `jsdom`, `typescript`, `@types/node`, `eslint`, `eslint-config-prettier`, `jiti` and `prettier`, whose entries are above.
+The interface compiles the charting library (`packages/abscisse`) from its sources, under the alias `abscisse` (`web/vite.config.ts`): it has no entry in `web/package.json`, and its dependencies come from its own `node_modules`. The library also uses, for its development alone, `vue` (its component and the tests of it), `vite`, `vitest`, `jsdom`, `typescript`, `@types/node`, `eslint`, `eslint-config-prettier`, `jiti` and `prettier`, whose entries are above.
 
 ### `d3-scale`, `@types/d3-scale`
 

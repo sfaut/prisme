@@ -2,9 +2,9 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-26 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
+> | 🚧 Under way | 2026-10-31 | 2026-10-31 | — | 2026-12-27 | v0.9.0 (2026-11-02), then step by step until v0.15.0 (2026-11-24) |
 >
-> **Left**: computations for the charts (section 7), classes of numbers, filters by an expression, dialect, rest of the three lots.
+> **Left**: classes of numbers, filters by an expression, dialect, rest of the three lots.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -206,28 +206,28 @@ What the engine lacks for the kinds of charts:
 | Classes of numbers | histogram | planned |
 | Median, quartiles, extent of the whiskers, outliers | box plot | to add, as measures (below) |
 | Density | violin plot | to add with the violin plot |
-| Periods without a row | lines, bars | planned (below) |
+| Periods without a row | lines, bars | done (2026-12-27) |
 
 ### Steps
 
 Done with the steps 7 and 9 of `docs/roadmaps/ABSCISSE.md` **[decided]** (2026-12-26); the pivot tables profit from them too.
 
-- ⬜ Values without an aggregate, for a result already computed by the SQL
-- ⬜ Periods without a row, with their value
-- ⬜ New periods: century, decade, half-year
-- ⬜ Free slices of dates, a number and a unit, from a fixed origin (decision 10 of Abscisse)
-- ⬜ Parts of a date, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second
-- ⬜ First and last dates of the data, given with the answer
+- ✅ Values without an aggregate, for a result already computed by the SQL: a setting of the chart, whose provider reads the rows of the result; the engine has nothing to compute
+- ✅ Periods without a row, with their value
+- ✅ New periods: century, decade, half-year
+- ✅ Free slices of dates, a number and a unit, from a fixed origin (decision 10 of Abscisse)
+- ✅ Parts of a date, all years together: quarter, month, week, day of the month, day of the week, hour, minute, second
+- ✅ First and last dates of the data, given with the answer: `MIN` and `MAX` of the column of dates, read on the grand total of the same table
 - ⬜ Classes of numbers (section 4)
 
 ### Time series
 
 Going from the day to the week, then to the month, belongs to the Pivoteur (proposal), and the axis of time to the library.
 
-- The Pivoteur already has ten precisions, from the year to the microsecond, ISO weeks included (`crates/pivot/src/dates.rs`), set in the menu of a level.
+- The Pivoteur has thirteen periods, from the century to the microsecond, ISO weeks included, free slices and eight parts of a date (`crates/pivot/src/dates/`), set in the menu of a level.
 - A change of period starts again from the rows. A week can straddle two months, so months do not come from weeks; an average of averages is wrong when the groups differ in size.
 - Among the libraries, [Vega-Lite](https://vega.github.io/vega-lite/docs/timeunit.html) groups by period (`timeUnit`), and [Plotly](https://plotly.com/javascript/reference/histogram/#histogram-xbins-size) does in its histograms (`"M1"` for a month). A period computed there could differ from that of the pivot table beside it.
-- Missing: the periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, "Afficher les périodes sans valeur", adds them with a value to choose: nothing (NULL) or a number; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows. A text such as "Fermé" is set aside **[decided]**: it would say the same of every missing period, whatever its cause, and put words in a column of numbers.
+- The periods without a row. A line that joins January to March hides that February is empty. Each side takes its part **[decided]**. In the Pivoteur, a setting of the level, **Périodes sans valeur**, adds them with a value to choose: nothing (NULL) or a number; by default 0 for `COUNT` and `SUM`, NULL for `AVG`, `MIN` and `MAX`, as an average of 0 reads as a real figure. In the chart, a setting chooses the drawing: line cut, down to 0, joined to the next point, or joined by a dashed line. The engine tells the chart which periods it added, so that this choice works whatever value the table shows. A text such as "Fermé" is set aside **[decided]**: it would say the same of every missing period, whatever its cause, and put words in a column of numbers.
 - Left to the library: the position of a date on the axis in proportion to time, and labels that thin out with the width (years, months, days).
 
 ### Box plot
@@ -263,5 +263,6 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-11-20 | Hidden elements, settings in the menus (v0.15.0) |
 | 2026-12-25 | Classes of numbers planned, for the histograms |
 | 2026-12-26 | Computations for the charts planned (section 7) |
+| 2026-12-27 | Centuries, decades, half-years, free slices, parts of a date and periods without a row |
 
 **Left**: the open boxes above: filters by an expression, classes of numbers, the dialect and the rest of the three lots, the fold of a group, and the cost of taking in rows at 10 million rows. The conclusion is written once they are done, or moved elsewhere.

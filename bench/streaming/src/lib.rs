@@ -44,7 +44,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::hash::{BuildHasherDefault, Hasher};
 
-use prisme_pivot::{Engine, Family, Level, Measure, Precision, Request};
+use prisme_pivot::{Engine, Family, Level, Measure, Precision, Request, Unit};
 use prisme_store::Store;
 
 pub mod engine;
@@ -316,7 +316,8 @@ fn request(rows: [usize; 4]) -> Request {
     };
     Request {
         rows: rows.into_iter().map(Level::from).collect(),
-        columns: vec![date(Precision::Year), date(Precision::Month)],
+        columns: vec![date(Precision::Period(Unit::Year)),
+            date(Precision::Period(Unit::Month)),],
         measures: vec![
             Measure::CountStar,
             Measure::Count(QUANTITY),

@@ -58,6 +58,7 @@ import PivotLayoutPopover from './PivotLayoutPopover.vue'
 import PivotGrid from './PivotGrid.vue'
 import PivotSections from './PivotSections.vue'
 import { DEFAULT_REFRESH_MS, PivotClient, type PivotTable } from './pivotClient'
+import { MOST_ABSENT } from './pivotEngine'
 import {
   type DatePrecision,
   type PivotAxis,
@@ -227,7 +228,7 @@ const refreshMs = computed(() => settings.settings?.pivot_refresh_ms ?? DEFAULT_
  */
 const request = computed<PivotRequest>((previous) => {
   const maxBytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
-  const next = engineRequest(visibleConfig.value, maxBytes)
+  const next = engineRequest(visibleConfig.value, maxBytes, result.value?.columnTypes)
   return previous !== undefined && sameRequest(previous, next) ? previous : next
 })
 
@@ -849,6 +850,9 @@ const groupsText = computed(() => {
           <template v-if="shownTable">
             <span>{{ rowsText }}</span>
             <span>{{ groupsText }}</span>
+            <span v-if="shownTable.table.shape.unfilled" class="text-warning">
+              {{ $t('pivot.panel.unfilled', { most: formatNumber(MOST_ABSENT) }) }}
+            </span>
             <span>
               {{
                 $t('pivot.panel.computed_in', {

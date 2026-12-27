@@ -605,7 +605,8 @@ The panel has three columns: the columns of the result, with their type and a se
 | Hide an element for a while | Its eye, beside its menu, or its menu, **Masquer** (Hide); the eye crossed out, or **Afficher** (Show), brings it back |
 | Change the aggregate of a measure | Its menu, group **Agrégat** (Aggregate), the current one highlighted |
 | Join the values of a measure into one text | Its menu, group **Agrégat**, `GROUP_CONCAT(col)`: the menu stays open and shows the group **Concaténation** (Concatenation): **Valeurs distinctes** (`DISTINCT`) to check, then **Ordre** (`ORDER BY`), **Séparateur** (`SEPARATOR`) and **Limite** (`LIMIT / OFFSET`), each with its current value, which open their submenu. A box, a key or a usual separator applies at once, a text typed at Enter, on leaving its field or when its submenu closes; Esc closes the submenu and forgets what is being typed. The separator writes a line break `\n`, a carriage return `\r`, a tab `\t` and a backslash `\\` |
-| Keep a part of the dates of a level, or of `COUNT(DISTINCT)`, `MIN`, `MAX` and `GROUP_CONCAT` | Its menu, group **Précision** (Precision), the current one highlighted |
+| Keep a part of the dates of a level, or of `COUNT(DISTINCT)`, `MIN`, `MAX` and `GROUP_CONCAT` | Its menu, group **Précision** (Precision), the current one highlighted; **Tranche libre** (Free slice) opens a number and a unit, **Partie de la date** (Part of the date) its choices |
+| Show the periods of a level of dates that hold no row | Its menu, group **Précision**, **Périodes sans valeur** (Periods without a value): **Valeur par défaut** (Default value), `NULL` or a number |
 | Show a count, a sum or an average as a share of a total | Its menu, group **Affichage** (Display): **Part du total de la ligne** (Share of row total) or **Part du total de la colonne** (Share of column total); the menu stays open and shows the line **Décimales** (Decimals), whose submenu offers 0 to 6. **Valeur** (Value) brings the values back |
 | Filter on a column | Place it in **Filtres**: its menu opens, with the submenu of what its condition compares to open, its first field ready to type. Its menu holds its settings: group **Condition**, as radio choices, then the line of the values checked, of the value or of the bounds, with its current value, which opens its submenu. A choice that compares to something else keeps the menu open. A tick applies at once, a text typed at Enter, on leaving its field or when its submenu closes; a refused value shows why and changes nothing; Esc closes the submenu and forgets what is being typed |
 | Filter on the dates of a column | In the menu of its filter, group **Précision** (Precision) |
@@ -657,7 +658,10 @@ The menu of a level of a `date` or `datetime` column sets its precision, what th
 
 | Précision | Keeps | For 2027-01-01 10:30:15.123456 |
 |---|---|---|
+| **Siècle** (Century) | The century, named by the first two digits of its years: 2000 to 2099 | `20XX` |
+| **Décennie** (Decade) | The decade: 2020 to 2029 | `202X` |
 | **Année** (Year) | The year of the calendar, that of the date | `2027` |
+| **Semestre** (Half-year) | The half of the year | `2027-H1` |
 | **Trimestre** (Quarter) | The quarter of the calendar | `2027-T1` |
 | **Mois** (Month) | The month of the calendar | `2027-01` |
 | **Semaine** (Week) | The ISO 8601 week, which starts on Monday | `2026-S53` |
@@ -668,6 +672,12 @@ The menu of a level of a `date` or `datetime` column sets its precision, what th
 | **Horodatage (hh:mm:ss)** | The second, without its fraction | `2027-01-01 10:30:15` |
 | **Horodatage (hh:mm:ss.ms)** | The millisecond, three digits, as a `TIMESTAMP(3)` | `2027-01-01 10:30:15.123` |
 | **Horodatage (hh:mm:ss.µs)** | The microsecond, six digits, as a `TIMESTAMP(6)` | `2027-01-01 10:30:15.123456` |
+
+**Tranche libre** (Free slice) cuts the time in slices of a number of units, 15 minutes or 2 weeks, each one named by its start: `2027-01-01 10:30:00`. They follow one another without a break, as `time_bucket` of DuckDB counts them: from 2000-01-01 for months and longer units, from the Monday 2000-01-03 for the others. A slice of 7 minutes therefore does not start again at each hour.
+
+**Partie de la date** (Part of the date) puts all the years together: the quarter of the year (`1`), the month (`01`), the ISO week (`53`), the day of the month (`01`), the day of the week (`5`, 1 being Monday) and, for a `datetime` column, the hour (`10`), the minute (`30`) and the second (`15`).
+
+A period that holds no row is left out. **Périodes sans valeur** (Periods without a value), in the menu of a level of dates, shows those that stand between the first and the last date: with their default value, 0 for a count or a sum and `NULL` for an average, `MIN`, `MAX` or `GROUP_CONCAT`, with `NULL`, or with a number. Under a level of years, a level of months shows the months of each year. A part of the date shows all its values. A level adds nothing beyond 100,000 of these periods, and the bar under the table says so.
 
 `COUNT(DISTINCT col)`, `MIN(col)`, `MAX(col)` and `GROUP_CONCAT(col)` of a `date` or `datetime` column take a precision too, in the group **Précision** of their menu: `COUNT(DISTINCT vendue_le (Mois))` counts the months that hold a row, `MIN(vendue_le (Mois))` gives the first one, `2026-01`, and `GROUP_CONCAT(vendue_le (Mois))` joins the month of each row. Another aggregate reads the values as they are, and a measure that changes to it leaves its precision.
 

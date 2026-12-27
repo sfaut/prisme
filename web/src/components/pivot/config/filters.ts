@@ -16,6 +16,8 @@ import { INSTANT_FORMS, measureFamily } from './labels'
 
 const t = i18n.global.t
 import { summable, valuePrecision } from './measures'
+import { type DatePart, isPart } from './precisions'
+import { type DateUnit, readSlice } from './slices'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotCondition } from '@/api/generated/PivotCondition'
@@ -205,12 +207,62 @@ function familyForm(family: TypeFamily | undefined): ValueForm | null {
 }
 
 /**
- * Form of the labels of a precision, which sort in the order of time.
+ * Labels of the values of each part of a date, on as many digits as its largest value.
+ */
+const PART_FORMS: Record<DatePart, { text: RegExp; example: string }> = {
+  part_quarter: { text: /^[1-4]$/, example: '1' },
+  part_month: { text: /^(0[1-9]|1[0-2])$/, example: '01' },
+  part_week: { text: /^(0[1-9]|[1-4]\d|5[0-3])$/, example: '03' },
+  part_monthday: { text: /^(0[1-9]|[12]\d|3[01])$/, example: '09' },
+  part_weekday: { text: /^[1-7]$/, example: '1' },
+  part_hour: { text: /^([01]\d|2[0-3])$/, example: '09' },
+  part_minute: { text: /^[0-5]\d$/, example: '05' },
+  part_second: { text: /^[0-5]\d$/, example: '05' },
+}
+
+/**
+ * Form of the labels of a precision, which sort in the order of time. A free slice is named as the
+ * period of its unit it starts on.
  *
  * @param precision Precision of a filter.
  */
 function periodForm(precision: Exclude<DatePrecision, 'none'>): ValueForm {
-  switch (precision) {
+  if (isPart(precision)) {
+    const { text: form, example } = PART_FORMS[precision]
+    return {
+      accepts: (text) => form.test(text),
+      refusal: t('pivot.form.part', { example }),
+      example,
+    }
+  }
+  return unitForm(readSlice(precision)?.unit ?? (precision as DateUnit))
+}
+
+/**
+ * Form of the labels of a period.
+ *
+ * @param unit Unit of the period.
+ */
+function unitForm(unit: DateUnit): ValueForm {
+  switch (unit) {
+    case 'century':
+      return {
+        accepts: (text) => /^\d\dXX$/.test(text),
+        refusal: t('pivot.form.century'),
+        example: '20XX',
+      }
+    case 'decade':
+      return {
+        accepts: (text) => /^\d{3}X$/.test(text),
+        refusal: t('pivot.form.decade'),
+        example: '202X',
+      }
+    case 'half':
+      return {
+        accepts: (text) => /^(?!0000)\d{4}-H[12]$/.test(text),
+        refusal: t('pivot.form.half'),
+        example: '2026-H1',
+      }
     case 'year':
       return {
         accepts: (text) => /^(?!0000)\d{4}$/.test(text),
@@ -242,7 +294,7 @@ function periodForm(precision: Exclude<DatePrecision, 'none'>): ValueForm {
         example: '2026-01-15',
       }
     default: {
-      const { time, refusal, example } = INSTANT_FORMS[precision]
+      const { time, refusal, example } = INSTANT_FORMS[unit]
       return {
         accepts: (text) =>
           isCalendarDate(text.slice(0, 10)) && text[10] === ' ' && time.test(text.slice(11)),

@@ -32,17 +32,10 @@ It starts as a package of its own in this repository, then moves to its own repo
 
 ```
 packages/abscisse/    its package.json, sources, tests, examples and README
-web/                  uses it as any dependency
+web/                  uses it through an alias to its sources
 ```
 
-```json
-{
-  "dependencies": {
-    "abscisse": "file:../packages/abscisse"
-  }
-}
-```
-
+- `abscisse` is an alias of `web/vite.config.ts` and `web/tsconfig.app.json` to `packages/abscisse/src/index.ts`: a change of the library shows at once, without a build. A dependency `file:../packages/abscisse` would link the built files, to be built again at each change.
 - Prisme writes `import { createChart } from 'abscisse'`, as it will once the library is on npm.
 - The API and its use change in one commit while the needs of Prisme shape it; two repositories would ask for a version, or a link, at each trial.
 - A rule of ESLint refuses an import from Prisme in the package, and its tests run without Prisme.
@@ -1050,7 +1043,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series.
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series. The **funnel** (2026-12-27): what is left of a quantity from one step to the next, each step with its share of the first one and of the one before.
 
 ## 7. Large results
 

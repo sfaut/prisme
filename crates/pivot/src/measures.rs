@@ -1095,6 +1095,17 @@ impl State {
         }
     }
 
+    /// Zero, written as the values of the measure are: that of a count, or of a
+    /// sum at its scale; NULL for values that are not numbers.
+    pub fn zero(&self) -> Value<'static> {
+        match self {
+            State::Count(_) => Value::Count(0),
+            State::Exact { scale, .. } => Value::Exact(0, *scale),
+            State::Float { .. } => Value::Float(0.0),
+            _ => Value::Null,
+        }
+    }
+
     /// Shares of the values of the measure (`ShowAs`), in percent, scaled to
     /// `decimals` and rounded away from zero: the value of each group divided
     /// by that of the group `totals` gives for it. A value or a total that is

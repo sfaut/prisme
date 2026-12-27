@@ -42,7 +42,7 @@ version_bump:                       # how the version of the project is raised
     then: cargo update --workspace
   - run: "npm version {version} --no-git-tag-version"
     cwd: web
-  - each: "bench/*/Cargo.toml"      # separate workspaces using the crates of Prisme by path (streaming, widths)
+  - each: "bench/*/Cargo.toml"      # separate workspaces using the crates of Prisme by path (periods, streaming, widths)
     run: "cargo update --workspace --manifest-path {path}"
 services: docker compose up --detach --wait   # development servers of compose.yaml
 checks:                             # all run before anything is pushed; only exit code 0 passes

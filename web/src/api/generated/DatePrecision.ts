@@ -5,7 +5,10 @@
  */
 export type DatePrecision =
   | "none"
+  | "century"
+  | "decade"
   | "year"
+  | "half"
   | "quarter"
   | "month"
   | "week"
@@ -14,4 +17,26 @@ export type DatePrecision =
   | "minute"
   | "second"
   | "millisecond"
-  | "microsecond";
+  | "microsecond"
+  | "part_quarter"
+  | "part_month"
+  | "part_week"
+  | "part_monthday"
+  | "part_weekday"
+  | "part_hour"
+  | "part_minute"
+  | "part_second"
+  | `${number} ${
+    | "century"
+    | "decade"
+    | "year"
+    | "half"
+    | "quarter"
+    | "month"
+    | "week"
+    | "date"
+    | "hour"
+    | "minute"
+    | "second"
+    | "millisecond"
+    | "microsecond"}`;

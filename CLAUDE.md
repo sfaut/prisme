@@ -58,7 +58,7 @@ crates/        Cargo workspace
   web-engine/  engine of the Pivoteur compiled to WebAssembly, for the Worker of the page
 web/           Vue application
 packages/      abscisse/: charting library, which knows nothing of Prisme (docs/roadmaps/ABSCISSE.md)
-bench/         benchmarks outside the workspace (one folder per subject: batches/, clickhouse/, duckdb/, parser/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/guides/DEVELOPER.md)
+bench/         benchmarks outside the workspace (one folder per subject: batches/, clickhouse/, duckdb/, parser/, periods/, pivot/, reload/, sql/, sqlite/, store/, streaming/, widths/; see docs/guides/DEVELOPER.md)
 docs/          guides/, reference/, roadmaps/, ideas/, upstream/, and the changelog
 design/        brief of the interface for Claude Design, its screenshots and their capture
 servers/       data of the development database servers (compose.yaml)

@@ -12,6 +12,7 @@ import { withFollowedTargets } from './layout'
 import { concatOf, filterable, keptPrecision, measurePrecision, takesShare } from './measures'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
+import type { PivotEmptyPeriods } from '@/api/generated/PivotEmptyPeriods'
 import type { NamedMeasure } from '@/api/generated/NamedMeasure'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotConfig } from '@/api/generated/PivotConfig'
@@ -298,6 +299,26 @@ export function withPrecision(
         : filter,
     ),
   })
+}
+
+/**
+ * Shows the periods of a level that hold no row, with a value, or leaves them out.
+ *
+ * @param config Configuration.
+ * @param place Place of the level.
+ * @param empty Value of these periods, `undefined` to leave them out.
+ */
+export function withEmptyPeriods(
+  config: PivotConfig,
+  place: ZonePlace & { zone: 'rows' | 'columns' },
+  empty: PivotEmptyPeriods | undefined,
+): PivotConfig {
+  return {
+    ...config,
+    [place.zone]: config[place.zone].map((level, index) =>
+      index === place.index ? { ...level, empty_periods: empty } : level,
+    ),
+  }
 }
 
 /**

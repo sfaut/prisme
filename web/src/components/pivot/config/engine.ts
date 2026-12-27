@@ -20,6 +20,8 @@ import type {
 import { activeFilters, filterLevels } from './filters'
 import { hasGrandTotal } from './layout'
 import { concatOf, measurePrecision, shareOf } from './measures'
+import { hasPeriods } from './precisions'
+import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotConfig } from '@/api/generated/PivotConfig'
 import type { PivotFilter } from '@/api/generated/PivotFilter'
@@ -52,13 +54,23 @@ function engineConcat(measure: PivotMeasure): PivotConcat {
  *
  * @param config Configuration.
  * @param concatMaxBytes Longest text of a `GROUP_CONCAT`, in bytes: a setting of the user.
+ * @param types Type of each column of the result: the periods of a date as it is are its days.
  */
 export function engineRequest(
   config: PivotConfig,
   concatMaxBytes: number = DEFAULT_CONCAT_MAX_BYTES,
+  types: ColumnTypeInfo[] = [],
 ): PivotRequest {
   const levels = (items: PivotLevel[]) =>
     items.map(({ column, precision }): PivotRequestLevel => ({ column, precision }))
+  const axis = (items: PivotLevel[]) =>
+    items.map(({ column, precision, empty_periods: empty }): PivotRequestLevel => {
+      if (empty === undefined || !hasPeriods(types[column]?.family, precision)) {
+        return { column, precision }
+      }
+      const value = typeof empty === 'string' ? empty : { ...empty }
+      return { column, precision: precision === 'none' ? 'date' : precision, empty: { value } }
+    })
   const measure = (item: PivotMeasure): PivotMeasure => {
     const precision = measurePrecision(item)
     const { aggregate, column } = item
@@ -92,8 +104,8 @@ export function engineRequest(
     return share === undefined ? measure(item) : { ...measure(item), share: { ...share } }
   }
   return {
-    rows: levels(config.rows),
-    columns: levels(config.columns),
+    rows: axis(config.rows),
+    columns: axis(config.columns),
     measures: config.measures.map(shown),
     filters: activeFilters(config).map(filter),
     concatMaxBytes,

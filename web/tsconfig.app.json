@@ -11,7 +11,9 @@
 
     // Path mapping for cleaner imports.
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      // The charting library, from its sources (`vite.config.ts`).
+      "abscisse": ["../packages/abscisse/src/index.ts"]
     },
 
     // `vue-tsc --build` produces a .tsbuildinfo file for incremental type-checking.

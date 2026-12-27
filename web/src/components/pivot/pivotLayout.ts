@@ -246,7 +246,8 @@ export function labelColumnCount(form: PivotForm, rowLevels: number): number {
  * A single column holds the label of the line. Otherwise, the label stands in the column of its
  * level. In tabular form, a group reads `Total Nord`, and a member gives the levels it does not
  * share with the previous line. Repeating gives each line the levels above its own; the group and
- * the total of a group keep their empty columns below it.
+ * the total of a group keep their empty columns below it. A period without a row reads as a member,
+ * whatever its level: nothing stands under it.
  *
  * @param line Line of the table.
  * @param rowLevels Number of levels of the rows.
@@ -269,7 +270,7 @@ export function labelCells(
     return cells
   }
   const own = line.depth - 1
-  const member = line.depth === rowLevels
+  const member = line.depth === rowLevels || line.absent === true
   line.path.forEach((value, level) => {
     const shown =
       form === 'tabular' && member ? repeat || level >= line.shared : repeat || level === own

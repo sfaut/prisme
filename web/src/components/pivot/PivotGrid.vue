@@ -806,6 +806,7 @@ function showsValues(line: PivotLine): boolean {
   return (
     line.depth === 0 ||
     line.depth >= props.shape.rowLevels ||
+    line.absent === true ||
     props.layout.rows.subtotals[line.depth - 1] !== false
   )
 }
@@ -931,7 +932,10 @@ function showsValues(line: PivotLine): boolean {
         v-for="{ index, line, cells } in lines"
         :key="index"
         class="pivot-line"
-        :class="{ subtotal: line.depth < shape.rowLevels, 'grand-total': line.depth === 0 }"
+        :class="{
+          subtotal: line.depth < shape.rowLevels && !line.absent,
+          'grand-total': line.depth === 0,
+        }"
         :style="{
           gridTemplateColumns: template,
           transform: `translateY(calc(var(--grid-row-height) * ${index}))`,

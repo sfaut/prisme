@@ -19,7 +19,7 @@
 
 use std::time::{Duration, Instant};
 
-use prisme_pivot::{Engine, Family, Layout, Level, Measure, Order, Precision, Request};
+use prisme_pivot::{Engine, Family, Layout, Level, Measure, Order, Precision, Request, Unit};
 use prisme_store::Store;
 
 /// Number of passes of each step; the fastest one is kept.
@@ -135,7 +135,8 @@ fn request(rows: [usize; 4]) -> Request {
     };
     Request {
         rows: rows.into_iter().map(Level::from).collect(),
-        columns: vec![date(Precision::Year), date(Precision::Month)],
+        columns: vec![date(Precision::Period(Unit::Year)),
+            date(Precision::Period(Unit::Month)),],
         measures: vec![
             Measure::CountStar,
             Measure::Count(6),

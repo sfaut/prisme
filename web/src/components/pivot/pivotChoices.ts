@@ -15,6 +15,7 @@ import {
   CalendarClock,
   CalendarDays,
   CalendarFold,
+  CalendarMinus2,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
@@ -34,7 +35,9 @@ import {
   FingerprintPattern,
   FoldHorizontal,
   Hash,
+  History,
   Hourglass,
+  Landmark,
   ListChecks,
   ListX,
   Rows3,
@@ -51,7 +54,7 @@ import type { PivotShare } from '@/api/generated/PivotShare'
 
 import type { PivotCondition } from './pivotConfig'
 import { i18n } from '@/i18n'
-import type { PrecisionKey } from './config/measures'
+import type { PrecisionKey } from './config/precisions'
 import type { PivotMeasure } from './pivotEngine'
 
 const t = i18n.global.t
@@ -76,7 +79,10 @@ export const AGGREGATES: { aggregate: PivotMeasure['aggregate']; icon: Component
  * Icon of each precision.
  */
 export const PRECISION_ICONS: Record<PrecisionKey, Component> = {
+  century: Landmark,
+  decade: History,
   year: Calendar,
+  half: CalendarMinus2,
   quarter: CalendarRange,
   month: CalendarDays,
   week: CalendarFold,

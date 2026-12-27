@@ -1076,7 +1076,9 @@ mod tests {
     use crate::editor_display::{NavigatorTree, Panel, Panels, SqlPosition};
     use crate::grid_display::{GridFilter, GridSort, SortDirection};
     use crate::store;
-    use crate::tab_pivot::{DatePrecision, PivotConfig, PivotForm, PivotLevel, PivotValueSort};
+    use crate::tab_pivot::{
+        DatePrecision, PivotConfig, PivotEmptyPeriods, PivotForm, PivotLevel, PivotValueSort,
+    };
 
     /// Test database with one user.
     fn setup() -> (Connection, i64) {
@@ -1493,6 +1495,7 @@ mod tests {
                     column: 0,
                     name: "Région".to_string(),
                     precision: DatePrecision::Month,
+                    empty_periods: Some(PivotEmptyPeriods::Null),
                     descending: true,
                     without_subtotal: true,
                     width: Some(30),

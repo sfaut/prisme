@@ -48,8 +48,14 @@ pub(crate) enum DatePrecision {
     /// The values of the column, as they are.
     #[default]
     None,
+    /// Century, from the year of its first two digits: `20XX`.
+    Century,
+    /// Decade: `202X`.
+    Decade,
     /// Year of the calendar, that of the date: `2026`.
     Year,
+    /// Half of a year: `2026-H1`.
+    Half,
     /// Quarter: `2026-T2`.
     Quarter,
     /// Month: `2026-01`.
@@ -68,6 +74,92 @@ pub(crate) enum DatePrecision {
     Millisecond,
     /// Microsecond of an instant: `2026-01-15 10:30:15.123456`.
     Microsecond,
+    /// Quarter of the year, whatever the year: `2`.
+    PartQuarter,
+    /// Month of the year: `01`.
+    PartMonth,
+    /// ISO week of the year: `53`.
+    PartWeek,
+    /// Day of the month: `15`.
+    PartMonthday,
+    /// Day of the week, 1 for Monday: `4`.
+    PartWeekday,
+    /// Hour of the day: `10`.
+    PartHour,
+    /// Minute of the hour: `30`.
+    PartMinute,
+    /// Second of the minute: `15`.
+    PartSecond,
+    /// Free slice, a number of units: `15 minute`.
+    #[serde(untagged)]
+    Slice(
+        #[ts(
+            type = r#"`${number} ${"century" | "decade" | "year" | "half" | "quarter" | "month" | "week" | "date" | "hour" | "minute" | "second" | "millisecond" | "microsecond"}`"#
+        )]
+        DateSlice,
+    ),
+}
+
+/// Units of a free slice, as its text names them: those of the periods of
+/// `DatePrecision`.
+const SLICE_UNITS: [&str; 13] = [
+    "century",
+    "decade",
+    "year",
+    "half",
+    "quarter",
+    "month",
+    "week",
+    "date",
+    "hour",
+    "minute",
+    "second",
+    "millisecond",
+    "microsecond",
+];
+
+/// Free slice of time, saved as a text, its number and its unit: the page
+/// compares two precisions as they are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub(crate) struct DateSlice {
+    /// Number of units, 1 at least.
+    every: u32,
+    /// Position of its unit among `SLICE_UNITS`.
+    unit: usize,
+}
+
+impl From<DateSlice> for String {
+    fn from(DateSlice { every, unit }: DateSlice) -> Self {
+        format!("{every} {}", SLICE_UNITS[unit])
+    }
+}
+
+impl TryFrom<String> for DateSlice {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        text.split_once(' ')
+            .and_then(|(every, name)| {
+                let every = every.parse().ok().filter(|&every| every > 0)?;
+                let unit = SLICE_UNITS.iter().position(|&unit| unit == name)?;
+                Some(DateSlice { every, unit })
+            })
+            .ok_or_else(|| format!("unknown precision: {text}"))
+    }
+}
+
+/// Value of the periods without a row that a level shows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub(crate) enum PivotEmptyPeriods {
+    /// Value of each measure on no row: 0 for a count or a sum, NULL otherwise.
+    Default,
+    /// NULL.
+    Null,
+    /// A number, as it is typed.
+    Number(String),
 }
 
 /// Form of the lines of the Pivoteur.
@@ -110,6 +202,11 @@ pub(crate) struct PivotLevel {
     /// What the level keeps of the dates of its column.
     #[serde(default)]
     pub precision: DatePrecision,
+    /// Value of the periods of its dates that hold no row, which the level then
+    /// shows; none leaves them out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub empty_periods: Option<PivotEmptyPeriods>,
     /// Are the values of the level in descending order?
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[ts(as = "Option<bool>", optional)]
@@ -649,6 +746,31 @@ mod tests {
             serde_json::from_str::<TabPivot>("{}").unwrap(),
             TabPivot::default()
         );
+    }
+
+    #[test]
+    fn reads_the_free_slices_the_parts_and_the_periods_without_a_row() {
+        let texts = r#"["century","half","part_weekday","15 minute"]"#;
+        let precisions: Vec<DatePrecision> = serde_json::from_str(texts).unwrap();
+        let slice = DateSlice::try_from("15 minute".to_owned()).unwrap();
+        assert_eq!(
+            precisions,
+            [
+                DatePrecision::Century,
+                DatePrecision::Half,
+                DatePrecision::PartWeekday,
+                DatePrecision::Slice(slice),
+            ]
+        );
+        assert_eq!(serde_json::to_string(&precisions).unwrap(), texts);
+        for refused in ["0 minute", "15 fortnight", "minute 15", "15"] {
+            let text = format!("\"{refused}\"");
+            assert!(serde_json::from_str::<DatePrecision>(&text).is_err());
+        }
+        let texts = r#"["default","null",{"number":"1.5"}]"#;
+        let values: Vec<PivotEmptyPeriods> = serde_json::from_str(texts).unwrap();
+        assert_eq!(values[2], PivotEmptyPeriods::Number("1.5".to_owned()));
+        assert_eq!(serde_json::to_string(&values).unwrap(), texts);
     }
 
     #[test]

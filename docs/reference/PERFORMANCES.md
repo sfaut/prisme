@@ -2789,3 +2789,37 @@ again, tooltip and guides included, without the painting.
 **Decision**: the tooltip is computed at each move, without a delay nor an index of the
 points: a frame lasts 16 ms at 60 images per second. In a chart that is reduced, only the
 points drawn are read, which keep the peaks.
+
+## 33. Periods of the Pivoteur and figures of the charts, 1 million rows
+
+**Measure of the periods**, on 2026-12-27, `bench/periods` (engine native, one thread,
+fastest of three passes): `SUM` of an amount by period in the rows and by channel, of
+which there are four, in the columns. The first table reads the dates.
+
+| Precision | Periods | First table | Table | With the periods without a row | Periods added |
+|---|---|---|---|---|---|
+| month | 36 | 246.1 ms | 8.8 ms | 9.2 ms | 0 |
+| day | 1,096 | 63.4 ms | 10.7 ms | 12.0 ms | 0 |
+| 5 months | 8 | 74.5 ms | 10.6 ms | 10.5 ms | 0 |
+| hour | 26,304 | 105.3 ms | 24.7 ms | 26.0 ms | 0 |
+| 30 minutes | 52,364 | 114.9 ms | 41.0 ms | 42.3 ms | 244 |
+| 20 minutes | 77,764 | 174.5 ms | 51.4 ms | 62.7 ms | 1,148 |
+| 10 minutes | 141,555 | 216.6 ms | 90.2 ms | 94.5 ms | too many: none |
+| day of the week | 7 | 55.0 ms | 7.7 ms | 7.6 ms | 0 |
+
+The free slices and the periods without a row leave the other tables as fast: the profiles
+of `bench/widths` take 368 and 375 ms ("high"), 128 and 133 ms ("low") in two runs,
+against 500 and 363 ms, 134 and 131 ms before them (commit `33e5c7bd`).
+
+**Measure of the providers of a chart**, on 2026-12-27, in Node.js, without a Worker: the
+first answer to a question, on 1,000,000 instants spread over 3 years.
+
+| Question | `pivotProvider`, engine in WebAssembly | `dataProvider`, in the page |
+|---|---|---|
+| `SUM` by month | 905 ms, the reading of the dates and of the amounts included | 2,320 ms |
+| `SUM` by day and by country | 137 ms | 1,494 ms |
+| `SUM` by 20 minutes | 437 ms | 1,843 ms |
+
+**Decision**: the periods without a row are added by the engine, up to 100,000, and the
+charts of Prisme take their figures from it: they come faster, and in the Worker the page
+stays free. `dataProvider` serves the pages that use Abscisse without Prisme.

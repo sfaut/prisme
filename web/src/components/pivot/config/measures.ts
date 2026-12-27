@@ -1,7 +1,6 @@
 /**
- * Measures of the Pivoteur: the precisions of the dates a level or a measure
- * takes, the aggregates each family of column takes, and the settings of
- * `GROUP_CONCAT` and of the shares.
+ * Measures of the Pivoteur: the aggregates each family of column takes, those that read a
+ * precision of the dates (`precisions.ts`), and the settings of `GROUP_CONCAT` and of the shares.
  */
 
 import { DEFAULT_SEPARATOR } from '../pivotEngine'
@@ -11,105 +10,6 @@ import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
-import { i18n } from '@/i18n'
-
-const t = i18n.global.t
-
-/**
- * Key of a choice of precision in the menu of a level: its icon and its label. A date and a
- * level of its own dates (`none`) are both `date`, an instant of its own `timestamp`.
- */
-export type PrecisionKey =
-  | 'year'
-  | 'quarter'
-  | 'month'
-  | 'week'
-  | 'date'
-  | 'timestamp'
-  | 'hour'
-  | 'minute'
-  | 'second'
-  | 'millisecond'
-  | 'microsecond'
-
-/**
- * Precision a level can take.
- */
-export interface PrecisionChoice {
-  /**
-   * What the level keeps of the dates of its column.
-   */
-  precision: DatePrecision
-  /**
-   * Key of the choice, that of its icon.
-   */
-  key: PrecisionKey
-  /**
-   * Label of the choice, in the language of the interface.
-   */
-  label: string
-}
-
-/**
- * Label of each choice of precision.
- */
-const LABELS: Record<PrecisionKey, () => string> = {
-  year: () => t('pivot.precision.year'),
-  quarter: () => t('pivot.precision.quarter'),
-  month: () => t('pivot.precision.month'),
-  week: () => t('pivot.precision.week'),
-  date: () => t('pivot.precision.date'),
-  timestamp: () => t('pivot.precision.timestamp'),
-  hour: () => t('pivot.precision.hour'),
-  minute: () => t('pivot.precision.minute'),
-  second: () => t('pivot.precision.second'),
-  millisecond: () => t('pivot.precision.millisecond'),
-  microsecond: () => t('pivot.precision.microsecond'),
-}
-
-/**
- * Precisions a level of this family can take, from the coarsest to the finest, the values of the
- * column as they are among them: a date is its own "Date", an instant is its own "Horodatage",
- * as the result grid shows it, right after "Date". The year and the week are those of ISO 8601,
- * so that 2027-01-01 falls in 2026 and in its week 53. An instant then gives its hour, its
- * minute, its second, its millisecond and its microsecond, the time truncated to that unit:
- * `2026-01-15 10:00:00` for its hour.
- *
- * @param family
- *     Family of the type of the column; unknown for a result saved before its columns were
- *     typed.
- * @returns The choices, none for a column that holds no dates (`year` and `time` included).
- */
-export function precisionChoices(family: TypeFamily | undefined): PrecisionChoice[] {
-  const choice = (precision: DatePrecision, key: PrecisionKey): PrecisionChoice => ({
-    precision,
-    key,
-    label: LABELS[key](),
-  })
-  const periods: PrecisionChoice[] = [
-    choice('year', 'year'),
-    choice('quarter', 'quarter'),
-    choice('month', 'month'),
-    choice('week', 'week'),
-  ]
-  switch (family) {
-    case 'date':
-      return [...periods, choice('none', 'date')]
-    case 'datetime':
-      return [
-        ...periods,
-        choice('date', 'date'),
-        choice('none', 'timestamp'),
-        choice('hour', 'hour'),
-        choice('minute', 'minute'),
-        choice('second', 'second'),
-        choice('millisecond', 'millisecond'),
-        choice('microsecond', 'microsecond'),
-      ]
-    default:
-      return []
-  }
-}
 
 /**
  * Does an aggregate read the periods of a precision of the dates of its column? `COUNT(DISTINCT)`
