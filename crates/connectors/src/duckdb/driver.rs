@@ -366,6 +366,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn opens_databases_in_memory_in_a_read_only_session() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("shop.duckdb");
+        std::fs::File::create(&path).unwrap();
+        DuckdbFiles::initialize(&path).unwrap();
+        let file = Location::parse(&path.to_string_lossy()).unwrap();
+        let mut target = in_memory();
+        let Settings::Files(files) = &mut target.settings else {
+            unreachable!("a source held in files");
+        };
+        let database = |alias: &str, location: &Location| FileDatabase {
+            alias: alias.to_string(),
+            location: location.clone(),
+        };
+        let memory = files.databases[0].location.clone();
+        files.databases.push(database("scratch", &memory));
+        files.databases.push(database("shop", &file));
+        let mut writer = DRIVER.open(&target, OpenOptions::default()).await.unwrap();
+        outcome_of(writer.as_mut(), "CREATE TABLE shop.t AS SELECT 1 AS a")
+            .await
+            .unwrap();
+        writer.close().await;
+
+        let read_only = OpenOptions {
+            read_only: true,
+            ..OpenOptions::default()
+        };
+        let mut reader = DRIVER.open(&target, read_only).await.unwrap();
+        assert_eq!(
+            rows_of(
+                reader.as_mut(),
+                "SELECT database_name, readonly FROM duckdb_databases() WHERE NOT internal \
+                 ORDER BY database_name"
+            )
+            .await,
+            [
+                [Some("memory".to_string()), Some("false".to_string())],
+                [Some("scratch".to_string()), Some("false".to_string())],
+                [Some("shop".to_string()), Some("true".to_string())],
+            ]
+        );
+        assert!(
+            outcome_of(reader.as_mut(), "INSERT INTO shop.t VALUES (2)")
+                .await
+                .is_err()
+        );
+        reader.close().await;
+    }
+
+    #[tokio::test]
     async fn opens_in_the_time_zone_asked() {
         let options = OpenOptions {
             time_zone: Some("America/New_York".to_string()),
