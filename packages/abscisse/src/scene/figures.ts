@@ -8,11 +8,12 @@ import type { ChartSpec } from '../contracts/spec'
 import { type FlowModel, graphOf } from './flows/graph'
 import { type Model, modelOf } from './model'
 import { type PieModel, treeOf } from './pie/tree'
+import { type RankModel, rankingOf } from './ranks/standings'
 
 /**
- * Figures of a chart: along an axis, as slices, or as flows.
+ * Figures of a chart: along an axis, as slices, as flows, or as ranks.
  */
-export type Figures = Model | PieModel | FlowModel
+export type Figures = Model | PieModel | FlowModel | RankModel
 
 /**
  * Prepares the answer of a provider.
@@ -23,7 +24,8 @@ export type Figures = Model | PieModel | FlowModel
  */
 export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
   if (spec.kind === 'pie') return treeOf(table, spec)
-  return spec.kind === 'flows' ? graphOf(table, spec) : modelOf(table, spec)
+  if (spec.kind === 'flows') return graphOf(table, spec)
+  return spec.kind === 'ranks' ? rankingOf(table, spec) : modelOf(table, spec)
 }
 
 /**
@@ -34,6 +36,7 @@ export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
 export function isEmpty(figures: Figures): boolean {
   if ('root' in figures) return figures.root.children.length === 0
   if ('flows' in figures) return figures.flows.length === 0
+  if ('ranks' in figures) return isEmpty(figures.figures)
   const { x, series } = figures
   return x.length === 0 || series.every(({ values }) => values.every((value) => value === null))
 }

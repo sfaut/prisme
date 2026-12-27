@@ -417,9 +417,11 @@ describe('core', () => {
     const chart = createChart(host, INPUT)
     await settled()
     await settled()
-    chart.update({ spec: { ...INPUT.spec, kind: 'ranks', series: { field: 'country' } } })
+    const spec: ChartInput['spec'] = { ...INPUT.spec, stack: 'values' }
+    const axes = { y: { scale: 'log' as const } }
+    chart.update({ spec, options: { ...INPUT.options, axes } })
     await settled()
-    expect(host.textContent).toBe('the kind "ranks" is not drawn yet')
+    expect(host.textContent).toContain('a stack starts at 0')
     chart.destroy()
   })
 })

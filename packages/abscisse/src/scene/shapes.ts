@@ -7,6 +7,8 @@ import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
+import type { BumpLine } from './ranks/bump'
+import type { Placed } from './ranks/podium'
 
 /**
  * An element of SVG.
@@ -74,6 +76,16 @@ export interface Scene {
    * How to read a Sankey, and its flows in the order they are drawn.
    */
   flows?: FlowDrawing & { order: readonly number[] }
+
+  /**
+   * How to read a podium.
+   */
+  podium?: readonly Placed[]
+
+  /**
+   * Lines of the ranks along the periods, for the one pointed.
+   */
+  bump?: readonly BumpLine[]
 }
 
 /**
@@ -112,6 +124,11 @@ export interface Plot {
    * Value at a position of the axis of the figures.
    */
   valueAt(position: number): number
+
+  /**
+   * Rank of a series, `null` without one: the tooltip follows it, and the keyboard too.
+   */
+  rankOf?: (series: number, place: number) => number | null
 }
 
 /**

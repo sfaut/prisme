@@ -24,6 +24,7 @@ import { layoutPie } from './pie/layout'
 import { tell, writeNotes } from './notes'
 import { drawOrdinate, scaleOrdinate, ticksIn } from './ordinate'
 import { plotOf } from './plot'
+import { layoutRanks } from './ranks/layout'
 import { drawReferences, placeReferences } from './references'
 import { createRoom } from './room'
 import { GAP, type Setting } from './setting'
@@ -38,15 +39,13 @@ export type { Setting } from './setting'
  *
  * @param model Figures.
  * @param setting Settings, size and texts.
- * @throws ChartError When the kind is not drawn by this version, or when the settings do not go
- *     with the figures.
+ * @throws ChartError When the settings do not go with the figures.
  */
 export function layout(model: Figures, setting: Setting): Scene {
-  const { spec, size } = setting
-  const { kind } = spec
+  const { size } = setting
   if ('root' in model) return layoutPie(model, setting)
   if ('flows' in model) return layoutFlows(model, setting)
-  if (kind !== 'lines' && !hasBars(spec)) throw new ChartError('kind-not-drawn', { kind })
+  if ('ranks' in model) return layoutRanks(model, setting)
   const headings = prepareHeadings(setting)
   const legend = prepareLegend(entriesOf(model, setting), { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset

@@ -41,6 +41,7 @@ const ENGLISH = {
   'pie-negative': '"{name}" has a negative value, which no slice can show: use bars',
   'pie-one-figure': 'a pie draws one figure, {count} given: leave one in "y"',
   'pie-series': 'a pie has no series: give this column in "levels"',
+  'ranks-one-figure': 'a ranking follows one figure, {count} given: leave one in "y"',
   'flows-one-figure': 'a Sankey draws one figure, {count} given: leave one in "y"',
   'flow-negative': '"{name}" has a negative value, which no flow can show: use bars',
   'flow-many': '{count} flows: a Sankey draws {most} at most',
@@ -50,20 +51,21 @@ const ENGLISH = {
   'table-classes': 'the provider answered with {given} as classes: give the bounds of each row',
   'read-failed': 'the figures could not be read: {reason}',
 
-  // Errors of the drawing
-  'kind-not-drawn': 'the kind "{kind}" is not drawn yet',
-
   // Told by the tooltip, or by a screen reader
   total: 'Total',
   others: 'Others ({count})',
   received: 'Received',
   sent: 'Sent',
+  'ranks-more': 'and {count} more',
+  'gap-with-first': 'Gap with the first',
   'share-of': 'Share of {name}',
   'share-of-total': 'Share of the total',
   'summary-lines': 'Lines of {names}, from {first} to {last}',
   'summary-bars': 'Bars of {names}, from {first} to {last}',
   'summary-histogram': 'Histogram of {names}, from {first} to {last}',
   'summary-flows': 'Flows of {measure}: {names}',
+  'summary-podium': 'Ranking of {measure}: {names}',
+  'summary-ranks': 'Ranks of {measure}, from {first} to {last}, in the end: {names}',
   'summary-pie': 'Pie of {measure}: {names}',
 
   // Told beside the drawing
@@ -71,6 +73,7 @@ const ENGLISH = {
   empty: 'Nothing to draw',
   'without-date': 'Rows left out for want of a date: {count}',
   'without-number': 'Rows left out for want of a number: {count}',
+  'without-value': 'Left out for want of a value: {count}',
   'without-end': 'Flows left out for want of a source or of a target: {count}',
   'beyond-classes': 'Rows left out, beyond the bounds of the classes: {count}',
   'periods-not-filled': 'Too many periods or classes: those without data are not shown',

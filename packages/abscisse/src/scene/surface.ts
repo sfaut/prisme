@@ -7,6 +7,7 @@ import { flowSurface } from './flows/surface'
 import { drawGuides, type Guides } from './guides'
 import { pieSurface } from './pie/surface'
 import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
+import { bumpGuides, podiumSurface } from './ranks/surface'
 import type { Setting } from './setting'
 import type { Plot, Scene } from './shapes'
 
@@ -69,7 +70,27 @@ export interface Surface {
 export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
   if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
   if (scene.flows !== undefined) return flowSurface(scene.flows, setting)
-  return scene.plot === null ? null : plotSurface(scene, scene.plot, setting)
+  if (scene.podium !== undefined) return podiumSurface(scene.podium, setting)
+  const { plot, bump } = scene
+  if (plot === null) return null
+  const surface = plotSurface(scene, plot, setting)
+  if (bump === undefined) return surface
+  return { ...surface, guides: (reading) => bumpGuides(bump, plot, reading, setting) }
+}
+
+/**
+ * Series that the keyboard goes through at a place: in their order, or down their ranks, those
+ * without any left out.
+ *
+ * @param plot Drawing.
+ * @param place Place on X.
+ */
+function seriesInOrder({ model, rankOf, heightOf }: Plot, place: number): number[] {
+  const all = [...model.series.keys()]
+  if (rankOf === undefined) return all
+  return all
+    .filter((series) => heightOf(series, place) !== null)
+    .toSorted((a, b) => (heightOf(a, place) ?? 0) - (heightOf(b, place) ?? 0))
 }
 
 /**
@@ -81,7 +102,7 @@ export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
  * @param setting Settings and texts.
  */
 function plotSurface(scene: Scene, plot: Plot, setting: Setting): Surface {
-  const { lying, frame, positions, model } = plot
+  const { lying, frame, positions } = plot
   const { spots } = scene
   const places = placesToRead(scene)
   const { trigger } = setting.options.tooltip
@@ -106,10 +127,12 @@ function plotSurface(scene: Scene, plot: Plot, setting: Setting): Surface {
         : ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']
       const current = reading ?? { place: places[0] ?? 0, series: -1 }
       if (key === up || key === down) {
-        const count = model.series.length
+        const order = seriesInOrder(plot, current.place)
+        const count = order.length
         const step = key === down ? 1 : -1
-        const series = current.series < 0 ? (step > 0 ? 0 : count - 1) : current.series + step
-        return { ...current, series: (series + count) % count }
+        const index = order.indexOf(current.series)
+        const next = index < 0 ? (step > 0 ? 0 : count - 1) : (index + step + count) % count
+        return { ...current, series: order[next] ?? -1 }
       }
       const index = places.indexOf(current.place)
       const page = Math.max(1, Math.round(places.length / 10))
