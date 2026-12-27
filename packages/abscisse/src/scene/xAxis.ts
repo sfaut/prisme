@@ -3,10 +3,11 @@
  * numbers on round values, texts under their point, each kept within the drawing.
  */
 
+import type { Dimension } from '../contracts/spec'
 import type { ValueFormat } from '../contracts/chart'
 import type { Frame, NumberScale } from './axes'
 import { MIN_GAP, type DateTier, tierFits, placeDates } from './dateAxis'
-import { textOfX } from './kinds'
+import { textOfX, writerOf } from './kinds'
 import type { TextMeasure } from './measure'
 import type { Model } from './model'
 import { FONT_SIZE, type Shape, textAt, type Theme } from './shapes'
@@ -39,7 +40,7 @@ const TURN = Math.SQRT1_2
 export interface XAxisInput {
   model: Model
   settings: CompleteOptions['axes']['x']
-  field: string
+  dimension: Dimension | undefined
 
   /**
    * Whether the numbers are names, each one written as it is: parts of dates, or those of bars.
@@ -198,12 +199,13 @@ function drawTier(tier: DateTier, top: number, start: number, input: XAxisInput)
  * @param input Figures, settings and room.
  */
 function plainTicks(input: XAxisInput): { ticks: Tick[]; tiers: DateTier[] } {
-  const { model, measure, parts, field, format, slot } = input
+  const { model, measure, parts, dimension, format, slot } = input
   const { placing } = model
   if (placing.kind === 'dates') return dateTicks(input, measure)
   if (placing.kind === 'bins' || (placing.kind === 'numbers' && !parts))
     return { ticks: numberTicks(input), tiers: [] }
-  const write = (place: number) => textOfX(model, place, (value) => format(value, field, 'axis'))
+  const written = writerOf(format, dimension, 'axis')
+  const write = (place: number) => textOfX(model, place, written)
   const mode = placing.kind === 'numbers' ? 'thin' : modeOf(input, slot)
   if (mode === 'thin') return { ticks: thin(input, measure), tiers: [] }
   const room = Math.max(0, slot - 6)
@@ -268,7 +270,7 @@ function turnedTicks(input: XAxisInput): { ticks: Tick[]; tiers: DateTier[]; tur
  * @param room Room that a date takes along the axis.
  */
 function dateTicks(input: XAxisInput, room: TextMeasure): { ticks: Tick[]; tiers: DateTier[] } {
-  const { model, measure, field, format, range, scale } = input
+  const { model, measure, dimension, format, range, scale } = input
   if (model.placing.kind !== 'dates') return { ticks: [], tiers: [] }
   const { ticks, tiers } = placeDates({
     placing: model.placing,
@@ -277,7 +279,7 @@ function dateTicks(input: XAxisInput, room: TextMeasure): { ticks: Tick[]; tiers
     range,
     room,
     measure,
-    field,
+    field: dimension?.field ?? '',
     format,
   })
   return { ticks: ticks.map(({ x, text }) => ({ x, lines: [text] })), tiers }
@@ -288,17 +290,16 @@ function dateTicks(input: XAxisInput, room: TextMeasure): { ticks: Tick[]; tiers
  *
  * @param input Figures and room.
  */
-function numberTicks({ scale, format, field, measure, range }: XAxisInput): Tick[] {
-  const write = (count: number) =>
-    scale
-      .ticks(count)
-      .map((value) => ({ x: scale.at(value), lines: [format(value, field, 'axis')] }))
+function numberTicks({ scale, format, dimension, measure, range }: XAxisInput): Tick[] {
+  const write = writerOf(format, dimension, 'axis')
+  const ticksOf = (count: number) =>
+    scale.ticks(count).map((value) => ({ x: scale.at(value), lines: [write(value)] }))
   for (const count of [10, 8, 6, 5, 4, 3, 2]) {
-    const ticks = write(count)
+    const ticks = ticksOf(count)
     const widest = Math.max(0, ...ticks.map(({ lines }) => measure(lines[0] ?? '')))
     if ((widest + MIN_GAP) * (ticks.length - 1) <= range[1] - range[0]) return ticks
   }
-  return write(1).slice(0, 1)
+  return ticksOf(1).slice(0, 1)
 }
 
 /**
@@ -308,7 +309,8 @@ function numberTicks({ scale, format, field, measure, range }: XAxisInput): Tick
  * @param room Room that a text takes along the axis.
  */
 function thin(input: XAxisInput, room: TextMeasure): Tick[] {
-  const { model, positions, field, format } = input
+  const { model, positions, dimension, format } = input
+  const write = writerOf(format, dimension, 'axis')
   const count = model.x.length
   const slot = Math.max(input.slot, 1e-6)
   // The texts that could never fit are not even written: there may be a million of them.
@@ -317,7 +319,7 @@ function thin(input: XAxisInput, room: TextMeasure): Tick[] {
     const ticks: Tick[] = []
     let widest = 0
     for (let place = 0; place < count; place += every) {
-      const text = textOfX(model, place, (value) => format(value, field, 'axis'))
+      const text = textOfX(model, place, write)
       widest = Math.max(widest, room(text))
       ticks.push({ x: positions[place] as number, lines: [text] })
     }

@@ -6,7 +6,7 @@
 import type { ChartMessage } from '../messages'
 import type { ChartData, Value } from './data'
 import type { ChartOptions, Size } from './options'
-import type { ChartSpec } from './spec'
+import type { ChartSpec, DatePart } from './spec'
 
 /**
  * What a chart is made of.
@@ -40,9 +40,15 @@ export interface ChartInput {
 }
 
 /**
- * Writes a value of a column, for the place where it is shown.
+ * Writes a value of a column, for the place where it is shown. `part` is given with a value that
+ * stands for a part of a date: 1 is a Monday with `day-of-week`, January with `month`.
  */
-export type ValueFormat = (value: number | string, field: string, place: TextPlace) => string
+export type ValueFormat = (
+  value: number | string,
+  field: string,
+  place: TextPlace,
+  part?: DatePart,
+) => string
 
 /**
  * Where a value is shown:
@@ -52,10 +58,9 @@ export type ValueFormat = (value: number | string, field: string, place: TextPla
  * - `tier`: this longer period, a year (`2026`), a month (`2026-01`) or a day (`2026-01-04`);
  * - `share`: a share of the total, from 0 to 100;
  * - `label`: a value whole, beside a mark or in a note;
- * - `tooltip`: a value in the tooltip;
- * - `day-of-week`: a day of the week, from 1 for Monday to 7, beside a calendar.
+ * - `tooltip`: a value in the tooltip.
  */
-export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'day-of-week'
+export type TextPlace = 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip'
 
 /**
  * A chart in the page.
@@ -127,7 +132,15 @@ export interface Picked {
  * What takes a color of its own: a series, a value of X in a pie, or a node of the flows.
  */
 export interface DrawnSeries {
+  /**
+   * Name in the data, by which `colorsByName` and `seriesOrder` call it.
+   */
   name: string
+
+  /**
+   * Name shown, written by `format`.
+   */
+  label: string
   color: string
 }
 

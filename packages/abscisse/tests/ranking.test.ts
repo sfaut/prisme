@@ -3,6 +3,7 @@
  * their reading says.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Rows } from '../src/contracts/data'
@@ -40,7 +41,7 @@ async function draw(
 ) {
   const spec = completeSpec(given)
   const table = await dataSource(rows).read(questionOf(spec), new AbortController().signal)
-  const model = figuresOf(table, spec) as RankingModel
+  const model = figuresOf(table, spec, asIs) as RankingModel
   const setting = {
     spec,
     options: completeOptions(options),

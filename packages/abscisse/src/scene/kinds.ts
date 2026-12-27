@@ -2,8 +2,8 @@
  * What the kinds drawn along an axis have in common.
  */
 
-import type { ValueFormat } from '../contracts/chart'
-import type { ChartSpec } from '../contracts/spec'
+import type { ValueFormat, TextPlace } from '../contracts/chart'
+import type { ChartSpec, Dimension } from '../contracts/spec'
 import type { Model } from './model'
 
 /**
@@ -22,6 +22,23 @@ export function hasBars({ kind }: ChartSpec): boolean {
  */
 export function startsAtZero(spec: ChartSpec): boolean {
   return hasBars(spec) || spec.kind === 'radar'
+}
+
+/**
+ * Writes the values of a column that groups the rows: `format`, told which part of a date they
+ * stand for.
+ *
+ * @param format Writes a value.
+ * @param dimension Column.
+ * @param place Where the values are written.
+ */
+export function writerOf(
+  format: ValueFormat,
+  dimension: Dimension | undefined,
+  place: TextPlace,
+): (value: number | string) => string {
+  const { field = '', part } = dimension ?? {}
+  return (value) => format(value, field, place, part)
 }
 
 /**

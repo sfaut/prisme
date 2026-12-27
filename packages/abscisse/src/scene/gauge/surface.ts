@@ -54,7 +54,7 @@ export function gaugeSurface(dial: Dial, setting: Setting): NonNullable<Scene['o
       content({ place }) {
         const ring = rings[place]
         if (ring === undefined) return { title: '', rows: [], total: null, more: 0 }
-        const { name, value, field, color } = ring
+        const { label: name, value, field, color } = ring
         const text = value === null ? '–' : format(value, field, 'tooltip')
         const { zones, targets } = options.gauge
         const zone = zones.findLast(

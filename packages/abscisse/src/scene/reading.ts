@@ -3,7 +3,7 @@
  * say of it. No browser is needed.
  */
 
-import { textOfX } from './kinds'
+import { textOfX, writerOf } from './kinds'
 import { colorOf } from './legend'
 import type { Model } from './model'
 import { isDense } from './reduce'
@@ -257,13 +257,13 @@ export function tooltipAt(
   }
   const { x: dimension } = spec
   return {
-    title: textOfX(model, place, (value) => format(value, dimension?.field ?? '', 'tooltip')),
+    title: textOfX(model, place, writerOf(format, dimension, 'tooltip')),
     rows: kept.map((index): Row => {
       const figure = figures[index] ?? null
-      const { name = '', field: own = '' } = model.series[index] ?? {}
+      const { label = '', field: own = '' } = model.series[index] ?? {}
       const rank = rankOf?.(index, place) ?? null
       return {
-        name: rank === null ? name : `${rank}. ${name}`,
+        name: rank === null ? label : `${rank}. ${label}`,
         color: colorOf(model, index, setting),
         value: figure === null ? '–' : format(figure, own, 'tooltip'),
         share: share(figure),

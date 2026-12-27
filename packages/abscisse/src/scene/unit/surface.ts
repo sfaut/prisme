@@ -80,7 +80,7 @@ export function unitSurface(
       content({ place }) {
         const part = parts[place]
         if (part === undefined) return { title: '', rows: [], total: null, more: 0 }
-        const { tile, name, color, value } = part
+        const { tile, label: name, color, value } = part
         const row = (text: string, figure: string, own = ''): Row => ({
           name: text,
           value: figure,

@@ -2,6 +2,7 @@
  * The radar: its spokes, its axis, its outlines cut where a figure is missing, and its reading.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Rows } from '../src/contracts/data'
@@ -40,7 +41,7 @@ async function draw(rows: Rows, options: ChartOptions = {}, given = SPEC) {
     format: (value: number | string) => String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(figuresOf(table, spec), setting)
+  const scene = layout(figuresOf(table, spec, asIs), setting)
   const texts = scene.shapes.flatMap(({ text }) => (text === undefined ? [] : [text]))
   const areas = scene.shapes.filter(({ attributes }) => 'fill-opacity' in attributes)
   const lines = scene.shapes.filter(({ attributes }) => attributes['stroke-width'] === 2)

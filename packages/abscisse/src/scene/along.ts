@@ -7,7 +7,7 @@ import type { CompleteOptions } from '../settings/schema'
 import { READABLE } from './xAxis'
 import { boundsOf, type NumberScale, scaleNumbers } from './axes'
 import { MIN_GAP } from './dateAxis'
-import { hasBars, textOfX } from './kinds'
+import { hasBars, textOfX, writerOf } from './kinds'
 import type { Model } from './model'
 import { positive } from './yAxis'
 import { GAP, type Setting } from './setting'
@@ -52,13 +52,13 @@ export function roomAtEnds(
   const { x, placing } = model
   const { overflow, maxLength } = options.axes.x.labels
   const place = placing.kind === 'dates' ? 'tick' : 'axis'
-  const width = (value: Value) => measure(format(value ?? '—', spec.x?.field ?? '', place))
+  const width = (value: Value) => measure(writerOf(format, spec.x, place)(value ?? '—'))
   if (placing.kind === 'bins') {
     const { from, to } = { from: placing.bins[0]?.from, to: placing.bins.at(-1)?.to }
     return { left: width(from ?? null) / 2, right: width(to ?? null) / 2 + 2 }
   }
   const [first, last] = [0, x.length - 1].map((at) =>
-    measure(textOfX(model, at, (value) => format(value, spec.x?.field ?? '', place))),
+    measure(textOfX(model, at, writerOf(format, spec.x, place))),
   ) as [number, number]
   const own = hasBars(spec) ? size.width / x.length / 2 : 0
   const slot = placing.kind === 'texts' ? size.width / x.length : Infinity

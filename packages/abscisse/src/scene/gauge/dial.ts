@@ -7,14 +7,22 @@ import { ChartError } from '../../messages'
 import type { Model } from '../model'
 import { nameOfValue, paint } from '../paint'
 import type { Value } from '../../contracts/data'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import type { Setting } from '../setting'
 
 /**
  * A ring: a figure, and what it stands for.
  */
 export interface Ring {
+  /**
+   * Name in the data, by which the settings call it.
+   */
   name: string
+
+  /**
+   * Name shown.
+   */
+  label: string
   field: string
   x: Value
   value: number | null
@@ -30,17 +38,18 @@ export interface Ring {
 export function ringsOf(model: Model, { spec, options, format }: Setting): Ring[] {
   const { series, x } = model
   if (spec.x === undefined) {
-    return series.map(({ name, field, color, values }) => ({
+    return series.map(({ name, label, field, color, values }) => ({
       name,
+      label,
       field,
       x: null,
       value: values[0] ?? null,
       color: paint(options, color, name),
     }))
   }
-  const { field = '' } = spec.x
   return x.map((value, place) => ({
-    name: textOfX(model, place, (one) => format(one, field, 'label')),
+    name: nameOfValue(value),
+    label: textOfX(model, place, writerOf(format, spec.x, 'label')),
     field: series[0]?.field ?? '',
     x: value,
     value: series[0]?.empty[place] === true ? null : (series[0]?.values[place] ?? null),

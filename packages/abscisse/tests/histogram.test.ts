@@ -3,6 +3,7 @@
  * one bound to the next.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Columns, Value } from '../src/contracts/data'
@@ -117,7 +118,7 @@ async function draw(
       place === 'tick' ? shortOf(String(value)) : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(modelOf(table, settled), setting)
+  const scene = layout(modelOf(table, settled, asIs), setting)
   const title = (place: number) =>
     scene.plot === null ? '' : tooltipAt(scene.plot, { place, series: -1 }, setting).title
   return { ...scene, title }

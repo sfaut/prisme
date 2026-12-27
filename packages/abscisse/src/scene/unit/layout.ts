@@ -308,7 +308,7 @@ function placeApart({ tiles }: Units, room: Box, setting: Setting): Placed[] {
         textAt(center, base + down, cut(text, lane - 6, measure), color, 'middle')
       const labels = names
         ? [
-            write(part.name, FONT_SIZE + 2, theme.text),
+            write(part.label, FONT_SIZE + 2, theme.text),
             write(format(part.value, field, 'label'), 2 * FONT_SIZE + 4, theme.muted),
           ]
         : []

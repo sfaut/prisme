@@ -3,6 +3,8 @@
  * the same places. Nothing is computed here: a point given twice is an error.
  */
 
+import type { ValueFormat } from '../contracts/chart'
+import { writerOf } from './kinds'
 import type { ChartColumn, ChartTable, Bin, Value } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { readNumbers } from '../data/values'
@@ -14,9 +16,14 @@ import { placeValues, type Placing } from './places'
  */
 export interface Series {
   /**
-   * Name shown.
+   * Name in the data, by which the settings call it.
    */
   name: string
+
+  /**
+   * Name shown.
+   */
+  label: string
 
   /**
    * Column of its figures.
@@ -80,9 +87,10 @@ export interface Model {
  *
  * @param table Answer of the source, checked.
  * @param spec What to draw.
+ * @param format Writes a value.
  * @throws ChartError When a point has several values.
  */
-export function modelOf(table: ChartTable, spec: ChartSpec): Model {
+export function modelOf(table: ChartTable, spec: ChartSpec, format: ValueFormat): Model {
   const xs = table.columns[0]?.values ?? []
   const names = spec.series === undefined ? null : (table.columns[1]?.values ?? [])
   const measures = table.columns.slice(names === null ? 1 : 2)
@@ -97,12 +105,17 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
     const point = [x, ...(names === null ? [] : [name])].map((one) => String(one)).join(', ')
     throw new ChartError('point-twice', { count: counts[twice] as number, point: `"${point}"` })
   }
+  const write = writerOf(format, spec.series, 'label')
   const series = [...groups.keys()].flatMap((name, group) =>
     measures.map((column, measure): Series => {
-      const own = names === null ? '' : name === null ? '—' : String(name)
-      const label = [own, ...(measures.length > 1 || own === '' ? [column.name] : [])]
+      const named = (write: (value: number | string) => string) => {
+        const own = names === null ? '' : name === null ? '—' : write(name)
+        const parts = [own, ...(measures.length > 1 || own === '' ? [column.name] : [])]
+        return parts.filter((part) => part !== '').join(', ')
+      }
       return {
-        name: label.filter((part) => part !== '').join(', '),
+        name: named(String),
+        label: named(write),
         field: spec.y[measure]?.field ?? column.name,
         color: group * measures.length + measure,
         values: Array.from({ length: places.size }, () => null),
@@ -136,14 +149,16 @@ export function modelOf(table: ChartTable, spec: ChartSpec): Model {
  *
  * @param table Answer of the source, checked.
  * @param spec What to draw.
+ * @param format Writes a value.
  * @throws ChartError When a point has several values.
  */
-export function modelOfOne(table: ChartTable, spec: ChartSpec): Model {
-  if (spec.x !== undefined) return modelOf(table, spec)
+export function modelOfOne(table: ChartTable, spec: ChartSpec, format: ValueFormat): Model {
+  if (spec.x !== undefined) return modelOf(table, spec, format)
   const values = table.columns[0]?.values.map(() => null) ?? []
   return modelOf(
     { ...table, columns: [{ name: '', type: 'text', values }, ...table.columns] },
     spec,
+    format,
   )
 }
 

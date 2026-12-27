@@ -3,6 +3,7 @@
  * the data, and what has no place is told.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import { placeAround } from '../src/chart/tooltip'
@@ -46,7 +47,7 @@ async function draw(
           : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(modelOf(table, settled), setting)
+  const scene = layout(modelOf(table, settled, asIs), setting)
   return { scene, plot: scene.plot as Plot, setting }
 }
 

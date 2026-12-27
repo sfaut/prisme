@@ -8,7 +8,7 @@ import type { Point } from '../arc'
 import { given, limitOf } from '../../settings/words'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { NumberScale } from '../axes'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { colorOf } from '../legend'
 import type { Model } from '../model'
 import { type Note, drawNotes } from '../notes'
@@ -155,13 +155,8 @@ function pointAt(
  * @param setting Size and texts.
  */
 function namesOf(model: Model, { spec, size, format, measure }: Setting): string[] {
-  const { field = '' } = spec.x ?? {}
   return model.x.map((_, place) =>
-    cut(
-      textOfX(model, place, (value) => format(value, field, 'label')),
-      size.width * WIDEST,
-      measure,
-    ),
+    cut(textOfX(model, place, writerOf(format, spec.x, 'label')), size.width * WIDEST, measure),
   )
 }
 

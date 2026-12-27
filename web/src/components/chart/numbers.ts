@@ -91,17 +91,14 @@ export function chartFormat(
   const plainly =
     currency !== null && counted.size > 0 && !histogram ? chartFormat(spec, values) : null
 
-  return (value, field, place) => {
-    // Beside a calendar.
-    if (place === 'day-of-week') return writePart(Number(value), 'day-of-week', language)
+  return (value, field, place, part) => {
+    if (part !== undefined) return writePart(Number(value), part, language)
     if (plainly !== null && counted.has(field)) return plainly(value, field, place)
     if (typeof value === 'string') {
       return isDate(dimensions.get(field)) ? writeDate(value, place, language) : value
     }
     if (place === 'share') return share.format(value / 100)
     if (!figures.has(field)) {
-      const part = dimensions.get(field)?.part
-      if (part !== undefined) return writePart(value, part, language)
       return dimensions.has(field) ? plain.format(value) : counts.format(value)
     }
     if (shortened.includes(place) && Math.abs(value) >= LARGE) {

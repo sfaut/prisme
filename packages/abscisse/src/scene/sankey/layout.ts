@@ -3,6 +3,7 @@
  * nodes and their names.
  */
 
+import { writerOf } from '../kinds'
 import { limitOf } from '../../settings/words'
 import { prepareHeadings } from '../headings'
 import { drawNotes } from '../notes'
@@ -43,8 +44,8 @@ const TOLD = 5
  * @param setting Texts.
  */
 export function nodeNameOf({ nodes }: SankeyModel, place: number, { format }: Setting): string {
-  const { key = '', field = '' } = nodes[place] ?? {}
-  return format(key, field, 'label')
+  const { key = '', dimension } = nodes[place] ?? {}
+  return writerOf(format, dimension, 'label')(key)
 }
 
 /**
@@ -105,7 +106,11 @@ export function layoutSankey(model: SankeyModel, setting: Setting): Scene {
       ...notes.shapes,
     ],
     spots: [],
-    series: names.map((name, place) => ({ name, color: colorOf(place) })),
+    series: names.map((name, place) => ({
+      name,
+      label: nodeNameOf(model, place, setting),
+      color: colorOf(place),
+    })),
     plot: null,
     sankey: { ...drawing, order },
   }

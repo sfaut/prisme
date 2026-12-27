@@ -3,6 +3,7 @@
  * own.
  */
 
+import type { ValueFormat } from '../contracts/chart'
 import type { ChartTable } from '../contracts/data'
 import type { ChartSpec } from '../contracts/spec'
 import { type SankeyModel, graphOf } from './sankey/graph'
@@ -20,12 +21,13 @@ export type Figures = Model | PieModel | SankeyModel | RankingModel
  *
  * @param table Answer, checked.
  * @param spec What to draw.
+ * @param format Writes a value: the names of the series are shown by it.
  * @throws ChartError When the figures cannot be drawn so.
  */
-export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
+export function figuresOf(table: ChartTable, spec: ChartSpec, format: ValueFormat): Figures {
   if (spec.kind === 'pie') return treeOf(table, spec)
   if (spec.kind === 'sankey') return graphOf(table, spec)
-  return spec.kind === 'ranking' ? rankingOf(table, spec) : modelOfOne(table, spec)
+  return spec.kind === 'ranking' ? rankingOf(table, spec, format) : modelOfOne(table, spec, format)
 }
 
 /**

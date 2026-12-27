@@ -6,7 +6,7 @@
 import { colorOf } from './legend'
 import type { Reading } from './reading'
 import type { Setting } from './setting'
-import { hasBars, textOfX } from './kinds'
+import { hasBars, textOfX, writerOf } from './kinds'
 import { FONT_SIZE, type Plot, type Shape, textAt } from './shapes'
 
 /**
@@ -51,7 +51,7 @@ export function drawGuides(
   if (!bars) over.push(...points(plot, place, series, setting))
 
   if (guideX.label) {
-    const text = textOfX(model, place, (value) => format(value, spec.x?.field ?? '', 'label'))
+    const text = textOfX(model, place, writerOf(format, spec.x, 'label'))
     over.push(
       ...(horizontal ? leftBadge(text, at, plot, setting) : bottomBadge(text, at, plot, setting)),
     )

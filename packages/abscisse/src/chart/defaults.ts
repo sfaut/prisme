@@ -12,15 +12,17 @@ import { ChartError } from '../messages'
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 /**
- * Writes a value as it is, a date without what the row under it says, a share with its sign.
+ * Writes a value as it is, a date without what the row under it says, a share with its sign, a day
+ * of the week by its name.
  *
  * @param value Value.
  * @param _field Its column.
  * @param place Where it is written.
+ * @param part Part of a date that it stands for, if any.
  */
-export const asIs: ValueFormat = (value, _field, place) => {
+export const asIs: ValueFormat = (value, _field, place, part) => {
   if (place === 'share' && typeof value === 'number') return `${Math.round(value * 10) / 10}%`
-  if (place === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
+  if (part === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
   return place === 'tick' ? shortOf(String(value)) : String(value)
 }
 

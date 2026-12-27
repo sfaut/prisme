@@ -2,6 +2,7 @@
  * What takes a color of its own: told once drawn, and colored by its name where the settings say so.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { ChartOptions } from '../src/contracts/options'
@@ -28,7 +29,7 @@ const [first = '', second = ''] = DEFAULT_COLORS
 async function draw(given: ChartSpec, options: ChartOptions = {}) {
   const spec = completeSpec(given)
   const table = await dataSource(ROWS).read(questionOf(spec), new AbortController().signal)
-  const scene = layout(figuresOf(table, spec), {
+  const scene = layout(figuresOf(table, spec, asIs), {
     spec,
     options: completeOptions(options),
     size: { width: 600, height: 300 },
@@ -53,8 +54,8 @@ describe.each<[string, ChartSpec, string, string]>([
 ])('%s', (_, spec, one, other) => {
   it('tells its series and their colors', async () => {
     expect((await draw(spec)).series).toEqual([
-      { name: one, color: first },
-      { name: other, color: second },
+      { name: one, label: one, color: first },
+      { name: other, label: other, color: second },
     ])
   })
 

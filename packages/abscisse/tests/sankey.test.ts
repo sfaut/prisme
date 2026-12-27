@@ -3,6 +3,7 @@
  * thickness, and a loop refused.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Rows } from '../src/contracts/data'
@@ -52,7 +53,7 @@ async function draw(rows: Rows, options: ChartOptions = {}, size = { width: 600,
       place === 'share' ? `${Math.round(Number(value))}%` : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(figuresOf(table, spec), setting)
+  const scene = layout(figuresOf(table, spec, asIs), setting)
   const { sankey } = scene
   if (sankey === undefined) throw new Error('no flows')
   return { scene, sankey, surface: surfaceOf(scene, setting) as Surface }

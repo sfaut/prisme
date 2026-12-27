@@ -27,9 +27,9 @@ const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
   'label 10': { day: 'numeric', month: 'long', year: 'numeric' },
 }
 
-export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
+export const format: NonNullable<ChartInput['format']> = (value, _field, place, part) => {
   if (place === 'share') return `${SHARE.format(value as number)} %`
-  if (place === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
+  if (part === 'day-of-week') return WEEKDAYS[Number(value) - 1] ?? String(value)
   if (typeof value === 'number') return NUMBER.format(value)
   const quarter = /^(\d{4})-Q(\d)$/.exec(value)
   if (quarter !== null) return `T${quarter[2]}${place === 'tick' ? '' : ` ${quarter[1]}`}`

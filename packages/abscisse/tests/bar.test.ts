@@ -2,6 +2,7 @@
  * The bars, from the data to the shapes: the length of a bar is its figure, whatever the settings.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Columns } from '../src/contracts/data'
@@ -30,7 +31,7 @@ async function draw(
 ): Promise<Scene> {
   const settled = completeSpec({ kind: 'bar', ...spec })
   const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
-  return layout(modelOf(table, settled), {
+  return layout(modelOf(table, settled, asIs), {
     spec: settled,
     options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,

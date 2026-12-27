@@ -2,6 +2,7 @@
  * The lines, from the data to the shapes: what a reader would take for a figure must be one.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { ChartOptions } from '../src/contracts/options'
@@ -34,7 +35,7 @@ async function draw(
 ): Promise<Scene> {
   const settled = completeSpec({ kind: 'line', ...spec })
   const table = await dataSource(data).read(questionOf(settled), new AbortController().signal)
-  return layout(modelOf(table, settled), {
+  return layout(modelOf(table, settled, asIs), {
     spec: settled,
     options: completeOptions({ legend: { place: 'none' }, ...options }),
     size,

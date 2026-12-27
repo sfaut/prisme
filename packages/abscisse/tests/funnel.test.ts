@@ -2,6 +2,7 @@
  * The funnel: the widths of its steps, their shares, what it refuses, and its reading.
  */
 
+import { asIs } from '../src/chart/defaults'
 import { describe, expect, it } from 'vitest'
 
 import type { Rows } from '../src/contracts/data'
@@ -41,7 +42,7 @@ async function draw(
       place === 'share' ? `${value}%` : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(figuresOf(table, spec), setting)
+  const scene = layout(figuresOf(table, spec, asIs), setting)
   const texts = scene.shapes.flatMap(({ text }) => (text === undefined ? [] : [text]))
   const bars = scene.shapes.filter(({ name }) => name === 'rect')
   const flows = scene.shapes.filter(({ name }) => name === 'path')

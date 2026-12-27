@@ -4,7 +4,7 @@
  */
 
 import type { HeatmapOptions } from '../../contracts/options'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import type { Model } from '../model'
 import type { Setting } from '../setting'
 import type { Scene } from '../shapes'
@@ -82,11 +82,9 @@ export function heatmapSurface(
         const cell = cells[place]
         if (cell === undefined) return { title: '', rows: [], total: null, more: 0 }
         const { value, series } = cell
-        const title = textOfX(model, cell.place, (one) =>
-          format(one, spec.x?.field ?? '', 'tooltip'),
-        )
+        const title = textOfX(model, cell.place, writerOf(format, spec.x, 'tooltip'))
         const row = {
-          name: spec.series === undefined ? label : nameOf(series),
+          name: spec.series === undefined ? label : (model.series[series]?.label ?? ''),
           value:
             value === null
               ? describe({ code: 'heatmap-no-data', values: {} })

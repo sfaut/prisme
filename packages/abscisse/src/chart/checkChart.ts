@@ -65,7 +65,7 @@ export async function checkChart(
     if (problems.length > 0) return problems
     const query = questionOf(drawn)
     const table = checkTable(await source.read(query, new AbortController().signal), query)
-    const figures = figuresOf(table, drawn)
+    const figures = figuresOf(table, drawn, asIs)
     if (!isEmpty(figures)) {
       const size = options.size === 'container' ? SIZE : options.size
       layout(figures, {

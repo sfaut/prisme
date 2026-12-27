@@ -35,8 +35,8 @@ function panel(chart: Partial<ResultChart> = {}, kind: ChartKind = 'bar') {
       below: { 'axes.grid': false },
       palettes: [],
       series: [
-        { name: 'France', color: 'blue' },
-        { name: 'Italy', color: 'red' },
+        { name: 'France', label: 'France', color: 'blue' },
+        { name: 'Italy', label: 'Italy', color: 'red' },
       ],
       numericX: false,
     },

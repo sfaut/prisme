@@ -19,7 +19,7 @@ import { labelOf, sliceNameOf, shareOf } from './names'
 import { notesOfPie } from './notes'
 import { drawOutside, hasSides, OVER, radiusBeside } from './outside'
 import { colorsOfSlices, focusOn, placeSlices, depthOf, type Slice, TURN } from './slices'
-import type { PieModel } from './tree'
+import { OTHERS, type PieModel } from './tree'
 
 /**
  * Hole of a slice zoomed on, whose name it shows: least share of the radius, and least radius.
@@ -143,6 +143,7 @@ export function layoutPie(model: PieModel, setting: Setting): Scene {
     spots: [],
     series: model.root.children.map((node) => ({
       name: nameOfValue(node.key as Value),
+      label: sliceNameOf(node, setting),
       color: colorOf(node),
     })),
     plot: null,
@@ -186,7 +187,8 @@ export function drawSector(
  * @param setting Texts.
  */
 function entryOf({ node, color, opacity }: Slice, setting: Setting) {
-  return { name: sliceNameOf(node, setting), color, opacity }
+  const label = sliceNameOf(node, setting)
+  return { name: node.key === OTHERS ? label : nameOfValue(node.key), label, color, opacity }
 }
 
 /**

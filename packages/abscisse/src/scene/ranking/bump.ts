@@ -7,7 +7,7 @@
 import { limitOf } from '../../settings/words'
 import { traceElbow } from '../sankey/elbow'
 import { textColorOn } from '../ink'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { colorOf } from '../legend'
 import { type Box, createRoom } from '../room'
 import type { Setting } from '../setting'
@@ -88,7 +88,7 @@ export function drawBump(
 
   const high = room.top + HEAD + RADIUS
   const step = Math.max(0, room.bottom - RADIUS - 2 - high) / Math.max(1, deepest - 1 + under)
-  const widest = Math.max(0, ...drawn.map((index) => measure(series[index]?.name ?? '')))
+  const widest = Math.max(0, ...drawn.map((index) => measure(series[index]?.label ?? '')))
   const beside = Math.min(Math.ceil(widest) + RADIUS + NEAR, size.width * NAMES)
   const both = names === 'both' && size.width >= WIDE && last > 0
   const left = both ? beside : RADIUS + 1
@@ -106,7 +106,7 @@ export function drawBump(
   const name = (index: number, place: number, ending: boolean): Shape[] => {
     const y = heightOf(index, place)
     if (y === null) return []
-    const written = cut(series[index]?.name ?? '', beside - RADIUS - NEAR, measure)
+    const written = cut(series[index]?.label ?? '', beside - RADIUS - NEAR, measure)
     const at = (positions[place] as number) + (ending ? 1 : -1) * (RADIUS + NEAR)
     const box = {
       left: ending ? at : 0,
@@ -242,7 +242,7 @@ function writePeriods(
   { spec, size, theme, measure, format }: Setting,
 ): Shape[] {
   const texts = positions.map((_, place) =>
-    textOfX(figures, place, (value) => format(value, spec.x?.field ?? '', 'label')),
+    textOfX(figures, place, writerOf(format, spec.x, 'label')),
   )
   const taken = createRoom()
   const last = texts.length - 1

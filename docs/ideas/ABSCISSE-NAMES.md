@@ -132,7 +132,7 @@ Types that follow: `HeatOptions` → `HeatmapOptions`, `UnitOptions` stays, `Ran
 | `blindDistance` | `colorBlindDistance` | |
 | `inkOn` | `textColorOn` | |
 | `LEAST_CONTRAST`, `LEAST_DISTANCE` | `MIN_CONTRAST`, `MIN_DISTANCE` | Rule 5 |
-| `TextPlace: 'weekday'` | `'day-of-week'` | Rule 8 |
+| `TextPlace: 'weekday'` | removed: `format` receives the part of the date, `'day-of-week'` | A part of a date says what a value is, a place where it is written |
 
 `createChart`, `update`, `on`, `toSvg`, `destroy`, `pick`, `state`, `format`, `describe`, `describeInEnglish`, `mergeOptions`, `tableFromRows`, `ChartError` and `<abscisse-chart>` do not change.
 

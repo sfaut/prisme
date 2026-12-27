@@ -6,7 +6,7 @@
 import { limitOf } from '../../settings/words'
 import type { ChartTable, Value } from '../../contracts/data'
 import type { PieOptions } from '../../contracts/options'
-import type { ChartSpec } from '../../contracts/spec'
+import type { ChartSpec, Dimension } from '../../contracts/spec'
 import { readNumbers } from '../../data/values'
 import { ChartError } from '../../messages'
 import { nameOfValue } from '../paint'
@@ -30,7 +30,7 @@ export interface Node {
   /**
    * Column of its value, for the text of it.
    */
-  field: string
+  dimension: Dimension | undefined
   value: number
   children: Node[]
 
@@ -76,11 +76,11 @@ export interface PieModel {
  * @throws ChartError When a slice has several values, or a negative one.
  */
 export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
-  const levels = [spec.x, ...(spec.levels ?? [])].map((level) => level?.field ?? '')
+  const levels = [spec.x, ...(spec.levels ?? [])]
   const groups = table.columns.slice(0, levels.length)
   const [column] = table.columns.slice(-1)
   const figures = readNumbers(column?.values ?? [], column?.name ?? '')
-  const root: Node = { key: null, field: '', value: 0, children: [], index: 0 }
+  const root: Node = { key: null, dimension: undefined, value: 0, children: [], index: 0 }
   const known = new Map<Node, Map<Value, Node>>()
   const counts = new Map<Node, number>()
 
@@ -94,7 +94,7 @@ export function treeOf(table: ChartTable, spec: ChartSpec): PieModel {
       known.set(node, own)
       let child = own.get(key)
       if (child === undefined) {
-        child = { key, field: levels[level] ?? '', value: 0, children: [], index: own.size }
+        child = { key, dimension: levels[level], value: 0, children: [], index: own.size }
         own.set(key, child)
         node.children.push(child)
       }
@@ -153,7 +153,7 @@ function settle(node: Node, greatest: boolean): void {
  * @param most Most slices with a color of their own.
  */
 export function slicesOf(
-  { children, value, field }: Node,
+  { children, value, dimension }: Node,
   { minShare = 0, maxSlices = 'all' }: NonNullable<PieOptions['others']>,
   most: number,
 ): Node[] {
@@ -167,7 +167,7 @@ export function slicesOf(
   const sum = gathered.reduce((total, one) => total + one.value, 0)
   const rest: Node = {
     key: OTHERS,
-    field: gathered[0]?.field ?? field,
+    dimension: gathered[0]?.dimension ?? dimension,
     value: Number(sum.toPrecision(15)),
     children: gathered,
     index: children.length,

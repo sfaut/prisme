@@ -128,7 +128,7 @@ function standingsOf({ figures, ranks, rows }: RankingModel, setting: Setting): 
     .toSorted((a, b) => (rows[a]?.[0] ?? 0) - (rows[b]?.[0] ?? 0))
   const best = figures.series[order[0] ?? 0]?.values[0] ?? 0
   return order.map((series) => {
-    const { name = '', field = '', values = [] } = figures.series[series] ?? {}
+    const { label = '', field = '', values = [] } = figures.series[series] ?? {}
     const value = values[0] ?? 0
     // The difference of two decimals ends with a digit too many.
     const away = Number((value - best).toPrecision(12))
@@ -137,7 +137,7 @@ function standingsOf({ figures, ranks, rows }: RankingModel, setting: Setting): 
     return {
       series,
       rank: ranks[series]?.[0] ?? 0,
-      name,
+      name: label,
       color: colorOf(figures, series, setting),
       value,
       text: asked && gap !== '' ? `${own} (${gap})` : own,

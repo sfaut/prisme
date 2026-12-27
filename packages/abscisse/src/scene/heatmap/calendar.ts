@@ -47,7 +47,7 @@ export function placeCalendar(model: Model, room: Box, setting: Setting): Placed
     const start = mondayOf(several ? dayOf(year, 1, 1) : first)
     return { year, own, start, first, last, weeks: Math.floor((last - start) / 7) + 1 }
   })
-  const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => format(day, field, 'day-of-week'))
+  const weekdays = [1, 2, 3, 4, 5, 6, 7].map((day) => format(day, field, 'label', 'day-of-week'))
   const titles = years.map((year) => format(String(year), field, 'label'))
   const beside = Math.ceil(Math.max(...weekdays.map(measure))) + GAP
   const yearly = several ? Math.ceil(Math.max(...titles.map(measure))) + GAP : 0

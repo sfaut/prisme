@@ -152,7 +152,7 @@ A row added to reactive data, taken away from them or changed draws the chart ag
 
 - The colors of the series are `options.colors`. `abscisse/palette` holds palettes, a generator of random ones, and the measures of their contrast and of their distance for a color-blind reader.
 - The colors of the frame are CSS variables, set on the container or above it: `--abscisse-text`, `--abscisse-muted`, `--abscisse-axis`, `--abscisse-surface`, `--abscisse-warning`, `--abscisse-error`, `--abscisse-tooltip-surface`, `--abscisse-tooltip-text`.
-- `format` writes the values and `describe` the messages, in the language of the reader. Without them, values are written as they are, and messages are in English.
+- `format` writes the values and `describe` the messages, in the language of the reader. A value that stands for a part of a date comes with it, `format(1, 'sold_at', 'label', 'day-of-week')`. Without them, values are written as they are, and messages and days of the week are in English.
 
 ## Development
 

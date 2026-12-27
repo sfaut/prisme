@@ -6,7 +6,7 @@
 import { limitOf } from '../../settings/words'
 import type { ChartMessage } from '../../messages'
 import { prepareHeadings } from '../headings'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { entriesOf } from '../legend'
 import { drawNotes } from '../notes'
 import type { Setting } from '../setting'
@@ -83,12 +83,11 @@ function summaryOf({ figures, alone, ranks, rows }: RankingModel, setting: Setti
     .filter((index) => ranks[index]?.[last] !== null)
     .toSorted((a, b) => (rows[a]?.[last] ?? 0) - (rows[b]?.[last] ?? 0))
   const names = ranked.slice(0, TOLD).map((index) => {
-    const { name = '', field = '', values = [] } = figures.series[index] ?? {}
-    return `${ranks[index]?.[last]}. ${name} ${format(values[last] ?? 0, field, 'label')}`
+    const { label = '', field = '', values = [] } = figures.series[index] ?? {}
+    return `${ranks[index]?.[last]}. ${label} ${format(values[last] ?? 0, field, 'label')}`
   })
   const more = ranked.length > TOLD ? [`+${ranked.length - TOLD}`] : []
-  const write = (place: number) =>
-    textOfX(figures, place, (value) => format(value, spec.x?.field ?? '', 'label'))
+  const write = (place: number) => textOfX(figures, place, writerOf(format, spec.x, 'label'))
   const measure = spec.y[0]?.label ?? spec.y[0]?.field ?? ''
   const values = { measure, names: [...names, ...more].join(', ') }
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')

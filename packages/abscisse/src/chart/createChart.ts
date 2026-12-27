@@ -239,7 +239,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * @param what What to draw.
    */
   function prepare(answer: ChartTable, what: ChartSpec): void {
-    model = figuresOf(answer, what)
+    model = figuresOf(answer, what, given.format ?? asIs)
     draw()
   }
 

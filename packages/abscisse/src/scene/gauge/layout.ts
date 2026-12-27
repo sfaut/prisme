@@ -105,7 +105,7 @@ function namesInside(count: number, sweep: number): boolean {
  * @param setting Settings and texts.
  */
 export function entriesOfGauge(model: Model, setting: Setting): Entry[] {
-  return ringsOf(model, setting).map(({ name, color }) => ({ name, color }))
+  return ringsOf(model, setting).map(({ name, label, color }) => ({ name, label, color }))
 }
 
 /**
@@ -375,13 +375,13 @@ function aroundAt(dial: Dial, radius: number, angle: number, text: string, color
 function writeNames({ center, rings }: Dial, { theme, measure, format }: Setting): Shape[] {
   const [first] = rings
   if (first === undefined || first.outer - first.inner < FONT_SIZE - 3) return []
-  return rings.map(({ name, value, field, inner, outer }) => {
+  return rings.map(({ label, value, field, inner, outer }) => {
     const figure = value === null ? '–' : format(value, field, 'label')
     const room = center.x - NEAR - measure(`  ${figure}`)
     const y = center.y - (inner + outer) / 2 + FONT_SIZE / 3
     return {
       ...textAt(center.x - NEAR, y, '', theme.text, 'end'),
-      text: `${cut(name, room, measure)}  ${figure}`,
+      text: `${cut(label, room, measure)}  ${figure}`,
     }
   })
 }
@@ -396,7 +396,7 @@ function writeValue({ center, rings, sweep }: Dial, setting: Setting): Shape[] {
   const { options, theme, measure, format } = setting
   const [ring] = rings
   if (ring === undefined) return []
-  const { inner, value, field, name } = ring
+  const { inner, value, field, label } = ring
   const text = value === null ? '–' : format(value, field, 'label')
   const needle = options.gauge.shape === 'needle'
   const open = sweep > OPEN
@@ -414,8 +414,8 @@ function writeValue({ center, rings, sweep }: Dial, setting: Setting): Shape[] {
     ? center.y + (open ? inner * 0.62 : inner * FIGURE_AWAY + size)
     : center.y + (open ? size / 3 : -4)
   const figure = textAt(center.x, base, text, theme.text, 'middle')
-  const small = cut(name, inner * 1.5, measure)
-  const under = inner > 3 * FONT_SIZE && name !== ''
+  const small = cut(label, inner * 1.5, measure)
+  const under = inner > 3 * FONT_SIZE && label !== ''
   return [
     { ...figure, attributes: { ...figure.attributes, 'font-size': size, 'font-weight': 600 } },
     ...(under ? [textAt(center.x, base + NAME_AWAY, small, theme.muted, 'middle')] : []),

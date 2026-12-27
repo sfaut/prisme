@@ -7,8 +7,8 @@ import { given } from '../../settings/words'
 import type { Value } from '../../contracts/data'
 import { ChartError } from '../../messages'
 import { MAX_MARKS } from '../../settings/schema'
-import { textOfX } from '../kinds'
-import { colorOf, type Entry } from '../legend'
+import { textOfX, writerOf } from '../kinds'
+import { entriesOf, type Entry } from '../legend'
 import type { Model } from '../model'
 import { nameOfValue, paint } from '../paint'
 import type { Setting } from '../setting'
@@ -17,7 +17,7 @@ import type { Setting } from '../setting'
  * A part of a drawing.
  */
 export interface UnitPart {
-  name: string
+  label: string
   color: string
   value: number
   marks: number
@@ -64,11 +64,11 @@ export interface Units {
 export function entriesOfUnits(model: Model, setting: Setting): Entry[] {
   const { spec, options, format } = setting
   if (spec.series !== undefined) {
-    return model.series.map(({ name }, index) => ({ name, color: colorOf(model, index, setting) }))
+    return entriesOf(model, setting)
   }
-  const { field = '' } = spec.x ?? {}
   return model.x.map((value, place) => ({
-    name: textOfX(model, place, (one) => format(one, field, 'label')),
+    name: nameOfValue(value),
+    label: textOfX(model, place, writerOf(format, spec.x, 'label')),
     color: paint(options, place, nameOfValue(value)),
   }))
 }
@@ -85,27 +85,26 @@ export function unitsOf(model: Model, setting: Setting): Units {
   const { unit } = options
   const entries = entriesOfUnits(model, setting)
   const alone = spec.series === undefined
-  const { field = '' } = spec.x ?? {}
   let without = 0
   const tiles = (alone ? [0] : [...model.x.keys()]).map((place): Tile => {
-    const parts = entries.flatMap(({ name, color }, index): UnitPart[] => {
+    const parts = entries.flatMap(({ name, label, color }, index): UnitPart[] => {
       const [own, at] = alone ? [model.series[0], index] : [model.series[index], place]
       const value = own?.values[at] ?? null
       if (value === null) {
         if (own?.empty[at] !== true) without += alone ? 1 : 0
         return []
       }
-      if (value < 0) throw new ChartError('unit-negative', { name })
+      if (value < 0) throw new ChartError('unit-negative', { name: label })
       const x = model.x[at] ?? null
       const picked = alone ? { x } : { x, series: name }
-      return [{ name, color, value, marks: 0, picked, rest: false }]
+      return [{ label, color, value, marks: 0, picked, rest: false }]
     })
     const sum = Number(parts.reduce((all, { value }) => all + value, 0).toPrecision(15))
     const title = alone
       ? ''
       : spec.x === undefined
         ? ''
-        : textOfX(model, place, (value) => format(value, field, 'label'))
+        : textOfX(model, place, writerOf(format, spec.x, 'label'))
     return { title, sum, parts }
   })
   const whole = given(unit.whole)
@@ -114,10 +113,10 @@ export function unitsOf(model: Model, setting: Setting): Units {
       throw new ChartError('unit-whole', { sum: tile.sum, whole })
     }
     if (whole === null || tile.sum >= whole) continue
-    const name = describe({ code: 'unit-rest', values: {} })
+    const label = describe({ code: 'unit-rest', values: {} })
     const value = Number((whole - tile.sum).toPrecision(15))
     const picked = { x: null }
-    tile.parts.push({ name, color: theme.axis, value, marks: 0, picked, rest: true })
+    tile.parts.push({ label, color: theme.axis, value, marks: 0, picked, rest: true })
     tile.sum = whole
   }
   if (unit.by === 'share') {

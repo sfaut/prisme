@@ -2,6 +2,7 @@
  * Texts of the slices: their names, and what their labels say.
  */
 
+import { writerOf } from '../kinds'
 import type { Setting } from '../setting'
 import { cut } from '../texts'
 import { type Node, OTHERS } from './tree'
@@ -13,11 +14,11 @@ import { type Node, OTHERS } from './tree'
  * @param setting Texts.
  */
 export function sliceNameOf(
-  { key, field, children }: Node,
+  { key, dimension, children }: Node,
   { format, describe }: Pick<Setting, 'format' | 'describe'>,
 ): string {
   if (key === OTHERS) return describe({ code: 'others', values: { count: children.length } })
-  return key === null ? '—' : format(key, field, 'label')
+  return key === null ? '—' : writerOf(format, dimension, 'label')(key)
 }
 
 /**

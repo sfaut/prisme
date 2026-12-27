@@ -4,7 +4,7 @@
 
 import { parentOf } from '../../dates/names'
 import { gridOf } from '../grid'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import type { CompleteOptions } from '../../settings/schema'
 import type { Model } from '../model'
 import type { Box } from '../room'
@@ -48,13 +48,13 @@ export function placeGrid(model: Model, room: Box, setting: Setting): PlacedCell
   const { gap: asked, shape } = options.heatmap
   const [columns, rows] = [model.x.length, model.series.length]
   const { field = '' } = spec.x ?? {}
-  const names = model.series.map(({ name }) =>
-    cut(name, (room.right - room.left) * WIDEST, measure),
+  const names = model.series.map(({ label }) =>
+    cut(label, (room.right - room.left) * WIDEST, measure),
   )
   const beside = Math.ceil(Math.max(0, ...names.map(measure))) + GAP
   const dated = model.placing.kind === 'dates'
   const texts = model.x.map((_, place) =>
-    textOfX(model, place, (value) => format(value, field, dated ? 'tick' : 'label')),
+    textOfX(model, place, writerOf(format, spec.x, dated ? 'tick' : 'label')),
   )
   const above = model.x.map((value) => (dated && typeof value === 'string' ? parentOf(value) : ''))
   const tiered = above.some((name) => name !== '')

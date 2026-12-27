@@ -78,14 +78,14 @@ describe('chartFormat', () => {
     expect(chartFormat(spec, {})('2026-01', 'reference', 'tick')).toBe('2026-01')
   })
 
-  it('names the days beside a calendar', () => {
-    const spec = { kind: 'heatmap' as const, x: { field: 'day', step: 'day' as const }, y: [] }
-    expect(chartFormat(spec, {})(1, 'day', 'day-of-week')).toBe('lun.')
-  })
-
-  it('names the parts of a date in the language shown', () => {
-    const spec: ChartSpec = { ...SPEC, x: { field: 'day', part: 'month' } }
+  it('names the parts of a date in the language shown, two of them on one column included', () => {
+    const spec: ChartSpec = {
+      ...SPEC,
+      x: { field: 'day', part: 'month' },
+      series: { field: 'day', part: 'day-of-week' },
+    }
+    expect(chartFormat(spec, {})(1, 'day', 'label', 'day-of-week')).toBe('lun.')
     i18n.global.locale.value = 'en'
-    expect(chartFormat(spec, {})(1, 'day', 'tick')).toBe('Jan')
+    expect(chartFormat(spec, {})(1, 'day', 'axis', 'month')).toBe('Jan')
   })
 })

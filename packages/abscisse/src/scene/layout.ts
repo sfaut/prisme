@@ -17,7 +17,7 @@ import { layoutSankey } from './sankey/layout'
 import { layoutFunnel } from './funnel/layout'
 import { prepareHeadings } from './headings'
 import { drawLines } from './line/lines'
-import { hasBars, textOfX } from './kinds'
+import { hasBars, textOfX, writerOf } from './kinds'
 import { drawLabels, roomForLabels } from './labels'
 import { entriesOf, prepareLegend } from './legend'
 import { entriesOfGauge, layoutGauge, legendOfGauge } from './gauge/layout'
@@ -99,9 +99,8 @@ export function layout(model: Figures, setting: Setting): Scene {
 function summaryOf(model: Model, setting: Setting): string {
   const { series, x } = model
   const { spec, options, format, describe } = setting
-  const write = (place: number) =>
-    textOfX(model, place, (value) => format(value, spec.x?.field ?? '', 'label'))
-  const names = series.map(({ name }) => name).join(', ')
+  const write = (place: number) => textOfX(model, place, writerOf(format, spec.x, 'label'))
+  const names = series.map(({ label }) => label).join(', ')
   const values = { names, first: write(0), last: write(x.length - 1) }
   const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
   return [...headings, describe({ code: `${spec.kind}-summary`, values })].join('. ')
@@ -216,7 +215,7 @@ function layoutUpright(model: Model, setting: Setting): Omit<Scene, 'series'> {
   const xAxis = prepareXAxis({
     model,
     settings: axisX,
-    field: spec.x?.field ?? '',
+    dimension: spec.x,
     parts: bars || spec.x?.part !== undefined,
     format,
     measure,

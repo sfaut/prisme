@@ -67,7 +67,7 @@ A donut is a `pie` with `options.pie.hole` above 0. An area is a `line` with `op
 - Dates already grouped, one row per month, need no `period`: give `"type": "date"` to `x`, so that its axis is one of dates.
 - `period` and `part` group dates, `bins` groups numbers: all three need a `compute`.
   - `"period": "month"`: each month of each year. Also `{ "every": 10, "unit": "minute" }`.
-  - `"part": "day-of-week"`: every Monday together, whatever the week. Written from 1 for Monday to 7: a page gives them their names by the function `format`.
+  - `"part": "day-of-week"`: every Monday together, whatever the week.
 
 ```json
 {

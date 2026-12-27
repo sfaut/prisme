@@ -3,6 +3,7 @@
  * names have the room they need, up to a share of the width.
  */
 
+import { writerOf } from '../kinds'
 import type { Value } from '../../contracts/data'
 import { LINE_HEIGHT } from '../xAxis'
 import { placeBars } from '../along'
@@ -146,7 +147,7 @@ function namesOf(
   const room = size.width * NAMES
   const rows = overflow === 'wrap' ? Math.max(1, Math.floor((slot - 2) / LINE_HEIGHT)) : 1
   const where = placing.kind === 'dates' ? 'label' : 'axis'
-  const write = (value: Value) => (value === null ? '—' : format(value, spec.x?.field ?? '', where))
+  const write = (value: Value) => (value === null ? '—' : writerOf(format, spec.x, where)(value))
   const names: Name[] = []
   let free = -Infinity
   x.forEach((value, place) => {

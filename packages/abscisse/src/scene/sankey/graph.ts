@@ -4,7 +4,7 @@
  */
 
 import type { ChartTable, Value } from '../../contracts/data'
-import type { ChartSpec } from '../../contracts/spec'
+import type { ChartSpec, Dimension } from '../../contracts/spec'
 import { readNumbers } from '../../data/values'
 import { ChartError } from '../../messages'
 
@@ -22,7 +22,7 @@ export interface FlowNode {
   /**
    * Column of its value, for the text of it.
    */
-  field: string
+  dimension: Dimension | undefined
 }
 
 /**
@@ -87,13 +87,13 @@ export function graphOf(table: ChartTable, spec: ChartSpec): SankeyModel {
 
   const nodes: FlowNode[] = []
   const places = new Map<string, number>()
-  const add = (key: number | string, field = '') => {
+  const add = (key: number | string, dimension: Dimension | undefined) => {
     if (places.has(String(key))) return
     places.set(String(key), nodes.length)
-    nodes.push({ key, field })
+    nodes.push({ key, dimension })
   }
-  for (const { from } of kept) add(from, spec.x?.field)
-  for (const { to } of kept) add(to, spec.series?.field)
+  for (const { from } of kept) add(from, spec.x)
+  for (const { to } of kept) add(to, spec.series)
   const placeOf = (key: number | string) => places.get(String(key)) as number
   const flows = kept.map(({ from, to, value }) => ({ from: placeOf(from), to: placeOf(to), value }))
   const loop = loopIn(nodes.length, flows)

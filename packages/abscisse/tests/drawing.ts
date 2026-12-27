@@ -2,6 +2,7 @@
  * Draws a chart without a browser, for the tests of a kind: texts at 6 pixels a character.
  */
 
+import { asIs } from '../src/chart/defaults'
 import type { Columns, Rows } from '../src/contracts/data'
 import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
@@ -40,7 +41,7 @@ export async function draw(
       place === 'share' ? `${value}%` : String(value),
     describe: describeInEnglish,
   }
-  const scene = layout(figuresOf(table, spec), setting)
+  const scene = layout(figuresOf(table, spec, asIs), setting)
   const all = (shapes: readonly Shape[]): Shape[] =>
     shapes.flatMap((shape) => [shape, ...all(shape.children ?? [])])
   const shapes = all(scene.shapes)

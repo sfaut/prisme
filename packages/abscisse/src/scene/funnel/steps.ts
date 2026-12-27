@@ -6,7 +6,7 @@ import { limitOf } from '../../settings/words'
 import type { Value } from '../../contracts/data'
 import { ChartError, type ChartMessage } from '../../messages'
 import type { Boxed } from '../boxes'
-import { textOfX } from '../kinds'
+import { textOfX, writerOf } from '../kinds'
 import { colorOf } from '../legend'
 import type { Model } from '../model'
 import type { Note } from '../notes'
@@ -95,13 +95,12 @@ export const JOINT = { 'fill-opacity': 0.25 }
  */
 export function stepsOf(model: Model, setting: Setting): Figure[] {
   const { spec, format } = setting
-  const { field = '' } = spec.x ?? {}
   const color = colorOf(model, 0, setting)
   const steps: Figure[] = []
   model.x.forEach((x, place) => {
     const value = model.series[0]?.values[place] ?? null
     if (value === null) return
-    const name = textOfX(model, place, (one) => format(one, field, 'label'))
+    const name = textOfX(model, place, writerOf(format, spec.x, 'label'))
     if (value < 0) throw new ChartError('funnel-negative', { name })
     const [first, previous] = [steps[0], steps.at(-1)]
     steps.push({

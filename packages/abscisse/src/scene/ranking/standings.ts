@@ -3,6 +3,7 @@
  * same rank, and the next one counts them: 1, 1, 3.
  */
 
+import type { ValueFormat } from '../../contracts/chart'
 import type { ChartTable } from '../../contracts/data'
 import type { ChartSpec } from '../../contracts/spec'
 import { type Model, modelOfOne } from '../model'
@@ -38,11 +39,12 @@ export interface RankingModel {
  *
  * @param table Answer of the source, checked.
  * @param spec What to draw.
+ * @param format Writes a value.
  * @throws ChartError When a point has several values.
  */
-export function rankingOf(table: ChartTable, spec: ChartSpec): RankingModel {
+export function rankingOf(table: ChartTable, spec: ChartSpec, format: ValueFormat): RankingModel {
   const alone = spec.x === undefined
-  const figures = modelOfOne(table, spec)
+  const figures = modelOfOne(table, spec, format)
   const { series, x } = figures
   const ranks = series.map(() => x.map((): number | null => null))
   const rows = series.map(() => x.map((): number | null => null))
