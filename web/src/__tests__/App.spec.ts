@@ -144,9 +144,11 @@ describe('App', () => {
     expect(objects()).toBe(true)
 
     await button('Explorateur de données').trigger('click')
-    expect(wrapper.find('aside h2').exists()).toBe(true)
-    expect(wrapper.findAll('aside h2').map((title) => title.text())).toContain(
-      'Explorateur de données',
+    // Its file loads with its first opening.
+    await vi.waitFor(() =>
+      expect(wrapper.findAll('aside h2').map((title) => title.text())).toContain(
+        'Explorateur de données',
+      ),
     )
     wrapper.unmount()
   })

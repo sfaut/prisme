@@ -67,6 +67,7 @@ import {
   shallowReactive,
   useTemplateRef,
   watch,
+  defineAsyncComponent,
 } from 'vue'
 
 import { analyzeSql } from '@/api/analyze'
@@ -106,7 +107,6 @@ import { useSettingsStore } from '@/stores/settings'
 import EditorTransactionBadge from '@/components/editor/EditorTransactionBadge.vue'
 import EditorViewPanel from '@/components/editor/EditorViewPanel.vue'
 import PanelHeader from '@/components/panel/PanelHeader.vue'
-import PivotPanel from '@/components/pivot/PivotPanel.vue'
 import ResultView from '@/components/result/ResultView.vue'
 import { useFullExport } from '@/components/result/fullExport'
 import { keepGridLayout, scheduleGridSave } from '@/components/result/gridDisplay'
@@ -135,6 +135,10 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import { notify } from '@/components/ui/toasts'
 import { type Tooltip, vTooltip } from '@/components/ui/tooltip'
 import { after } from '@/api/messages'
+import { onceTrue } from '@/utils/onceTrue'
+
+// Loaded with the first opening of the panel.
+const PivotPanel = defineAsyncComponent(() => import('@/components/pivot/PivotPanel.vue'))
 
 const props = defineProps<{
   /**
@@ -279,6 +283,11 @@ provide(DOCUMENT_EXPLORER, {
  * results and the Pivoteur start closed.
  */
 const panels = display.panels
+
+/**
+ * Has the Pivoteur been opened once? It is then in the page, and stays there.
+ */
+const pivotLoaded = onceTrue(() => panels.pivot.open)
 
 /**
  * Id of a panel, unique to the editor: the line that resizes it names it.
@@ -1179,6 +1188,7 @@ defineExpose({
       min-size="var(--pivot-min-height)"
     >
       <pivot-panel
+        v-if="pivotLoaded"
         :tab="shownTab"
         :open="panels.pivot.open"
         :connection-id="connection.id"

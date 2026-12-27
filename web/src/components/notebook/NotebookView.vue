@@ -9,13 +9,12 @@
   notebook connects to nothing.
 -->
 <script setup lang="ts">
-import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, provide, ref, useTemplateRef, watch } from 'vue'
 
 import { errorMessage } from '@/api/errorMessage'
 import type { Message } from '@/api/messages'
 import type { BatchProgress } from '@/api/querySession/selectors'
 import { DOCUMENT_EXPLORER } from '@/components/explorer/documentExplorer'
-import ExplorerPanel from '@/components/explorer/ExplorerPanel.vue'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import SplitPanel from '@/components/split/SplitPanel.vue'
@@ -28,6 +27,9 @@ import NotebookCellList from './NotebookCellList.vue'
 import NotebookPage from './NotebookPage.vue'
 import { useCellLinks } from './cellLinks'
 import { useNotebookRuns } from './notebookRuns'
+
+// Loaded with the first opening of the panel.
+const ExplorerPanel = defineAsyncComponent(() => import('@/components/explorer/ExplorerPanel.vue'))
 
 const props = defineProps<{
   /**

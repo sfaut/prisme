@@ -518,6 +518,8 @@ watch(
       selectFirst()
     }
   },
+  // The window is in the page from its first opening.
+  { immediate: true },
 )
 
 // Closed, the window drops the drafts and the creation in progress.

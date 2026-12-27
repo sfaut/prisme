@@ -2925,3 +2925,49 @@ at the very end of the range.
 
 **Chunk of the interface of Prisme**, loaded with the first chart, with the three kinds: 225.7 KB
 minified and 83.6 KB with `gzip -9`, against 174.1 KB and 64.1 KB before (section 37).
+
+## 39. Files of the interface: only what is on screen is loaded at once
+
+**Problem**, on 2026-12-27 (Vite 8.4.5): with the charts, `index` came back above the 500 KB from
+which Vite warns (572 KB). Reading what the page loads showed worse, behind the warning: it loaded
+the five languages and the whole of Abscisse as soon as it opened.
+
+- The name and the flag of every language, read at once by the choice of the language, were in the
+  file of its messages: reading them loaded the messages.
+- The palettes of Abscisse, read by the preferences, were in the file of the charts.
+- The windows (preferences, connections, library, profile), the Pivoteur and the data explorer
+  were in `index`, whether opened or not.
+
+**Fix**: one rule for the whole interface (`vite.config.ts`, `utils/onceTrue.ts`).
+
+- At once: the page as it opens, and what it is made of (`index`, `ui`, the libraries).
+- One file per language, for its messages alone.
+- One file per screen opened on demand (window, panel, chart, notebook), loaded with its first
+  opening; the component then stays in the page, with what the user left in it.
+- One file per family of libraries; those of one screen alone are loaded with it.
+
+| Loaded at once, interface in French | Before | After |
+|---|---|---|
+| Prisme (`index`, `ui`) | 572 KB | 323 KB |
+| Languages | 742 KB (five) | 293 KB (French, and English, the fallback) |
+| Abscisse | 226 KB | 5 KB (palettes) |
+| Libraries (`codemirror`, `reka-ui`, `vendor`, `vue`) | 1,039 KB | 1,039 KB |
+| **Total** | **2,579 KB** | **1,661 KB** |
+
+| Loaded with its first opening | Size |
+|---|---|
+| Pivoteur | 72 KB |
+| Preferences, with the preview of the charts | 94 KB, and Abscisse, 220 KB |
+| Connections | 43 KB |
+| Library | 25 KB |
+| Data explorer | 19 KB |
+| Profile | 3 KB |
+| First chart | 83 KB, and Abscisse, 220 KB |
+| First notebook | 438 KB |
+
+KB of 1,000 bytes, minified. The files requested were read in headless Chrome, screen by screen:
+each is requested once, at the first opening.
+
+**Decision**: a new window or panel that is not on screen when the page opens follows the rule
+(`defineAsyncComponent`, with `onceTrue` when it stays in the page). The largest file is
+`codemirror` (468 KB), under the warning, whose limit stays as it is.

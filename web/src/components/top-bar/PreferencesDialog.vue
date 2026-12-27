@@ -410,54 +410,58 @@ const writesDescription = computed(() => {
  * Loads the settings in the window each time it opens, so
  * that it starts from the saved values.
  */
-watch(open, async (isOpen) => {
-  if (!isOpen) {
-    return
-  }
-  error.value = null
-  if (update.versionsRequested) {
-    section.value = 'versions'
-    update.versionsRequested = false
-  }
-  try {
-    await settings.load()
-    await update.loadSettings()
-  } catch (failure) {
-    error.value = errorMessage(failure)
-    return
-  }
-  updateForm.value = update.settings === null ? null : { ...update.settings }
-  form.row_limit = settings.settings?.row_limit ?? DEFAULT_ROW_LIMIT
-  form.read_only_session = settings.settings?.read_only_session ?? true
-  form.allowed_writes = [...(settings.settings?.allowed_writes ?? [])]
-  form.qualified_names = [...(settings.settings?.qualified_names ?? [])]
-  form.indent_size = settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE
-  form.editor_max_megabytes = settings.settings?.editor_max_megabytes ?? EDITOR_SIZE.default
-  form.concat_max_bytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
-  form.history_retention_days = settings.settings?.history_retention_days ?? DEFAULT_RETENTION
-  form.debug_retention_days = settings.settings?.debug_retention_days ?? DEFAULT_RETENTION
-  form.closed_editors_retention_days =
-    settings.settings?.closed_editors_retention_days ?? DEFAULT_CLOSED_EDITORS_RETENTION
-  form.remote_connect_timeout_seconds =
-    settings.settings?.remote_connect_timeout_seconds ?? REMOTE.connect.default
-  form.remote_download_timeout_minutes =
-    settings.settings?.remote_download_timeout_minutes ?? REMOTE.download.default
-  form.remote_max_megabytes = settings.settings?.remote_max_megabytes ?? REMOTE.size.default
-  form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
-  form.notebook_sql_lines = settings.notebook.sqlLines
-  form.notebook_result_rows = settings.notebook.resultRows
-  form.notebook_width_percent = settings.notebook.widthPercent
-  form.notebook_link_levels = settings.notebook.linkLevels
-  form.notebook_link_gap = settings.notebook.linkGap
-  form.time_zone = settings.settings?.time_zone ?? ''
-  const saved = settings.settings?.language ?? ''
-  language.value = LANGUAGES.some((item) => item.code === saved) ? saved : AUTOMATIC_LANGUAGE
-  form.zoned_text = settings.settings?.zoned_text ?? 'session'
-  form.charts = settings.settings?.charts ?? { values: {}, palettes: [] }
-  paletteDraft.value = null
-  saveSeconds.value = (settings.settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS) / 1000
-  refreshSeconds.value = (settings.settings?.pivot_refresh_ms ?? DEFAULT_REFRESH_MS) / 1000
-})
+watch(
+  open,
+  async (isOpen) => {
+    if (!isOpen) {
+      return
+    }
+    error.value = null
+    if (update.versionsRequested) {
+      section.value = 'versions'
+      update.versionsRequested = false
+    }
+    try {
+      await settings.load()
+      await update.loadSettings()
+    } catch (failure) {
+      error.value = errorMessage(failure)
+      return
+    }
+    updateForm.value = update.settings === null ? null : { ...update.settings }
+    form.row_limit = settings.settings?.row_limit ?? DEFAULT_ROW_LIMIT
+    form.read_only_session = settings.settings?.read_only_session ?? true
+    form.allowed_writes = [...(settings.settings?.allowed_writes ?? [])]
+    form.qualified_names = [...(settings.settings?.qualified_names ?? [])]
+    form.indent_size = settings.settings?.indent_size ?? DEFAULT_INDENT_SIZE
+    form.editor_max_megabytes = settings.settings?.editor_max_megabytes ?? EDITOR_SIZE.default
+    form.concat_max_bytes = settings.settings?.concat_max_bytes ?? DEFAULT_CONCAT_MAX_BYTES
+    form.history_retention_days = settings.settings?.history_retention_days ?? DEFAULT_RETENTION
+    form.debug_retention_days = settings.settings?.debug_retention_days ?? DEFAULT_RETENTION
+    form.closed_editors_retention_days =
+      settings.settings?.closed_editors_retention_days ?? DEFAULT_CLOSED_EDITORS_RETENTION
+    form.remote_connect_timeout_seconds =
+      settings.settings?.remote_connect_timeout_seconds ?? REMOTE.connect.default
+    form.remote_download_timeout_minutes =
+      settings.settings?.remote_download_timeout_minutes ?? REMOTE.download.default
+    form.remote_max_megabytes = settings.settings?.remote_max_megabytes ?? REMOTE.size.default
+    form.remote_cache_days = settings.settings?.remote_cache_days ?? REMOTE.cache.default
+    form.notebook_sql_lines = settings.notebook.sqlLines
+    form.notebook_result_rows = settings.notebook.resultRows
+    form.notebook_width_percent = settings.notebook.widthPercent
+    form.notebook_link_levels = settings.notebook.linkLevels
+    form.notebook_link_gap = settings.notebook.linkGap
+    form.time_zone = settings.settings?.time_zone ?? ''
+    const saved = settings.settings?.language ?? ''
+    language.value = LANGUAGES.some((item) => item.code === saved) ? saved : AUTOMATIC_LANGUAGE
+    form.zoned_text = settings.settings?.zoned_text ?? 'session'
+    form.charts = settings.settings?.charts ?? { values: {}, palettes: [] }
+    paletteDraft.value = null
+    saveSeconds.value = (settings.settings?.editor_save_ms ?? DEFAULT_SAVE_DELAY_MS) / 1000
+    refreshSeconds.value = (settings.settings?.pivot_refresh_ms ?? DEFAULT_REFRESH_MS) / 1000
+  },
+  { immediate: true },
+)
 
 /**
  * Saves the settings, then closes the window.

@@ -183,20 +183,30 @@ export default defineConfig({
               test: /node_modules[\\/](@codemirror|@lezer|@mdit|markdown-it(-[a-z]+)?|dompurify)[\\/]/,
               priority: 28,
             },
-            // The charts, with the parts of D3 they use.
+            // The palettes, which the preferences also use, apart from the charts, with the parts
+            // of D3 they use.
+            {
+              name: 'abscisse-palette',
+              test: /packages[\\/]abscisse[\\/]src[\\/](palette|scene[\\/]ink)/,
+              priority: 26,
+            },
             {
               name: 'abscisse',
               test: /packages[\\/]abscisse[\\/]/,
               priority: 24,
             },
             { name: 'reka-ui', test: /node_modules[\\/](reka-ui|@floating-ui)[\\/]/, priority: 25 },
-            // One file per language, not one per area: the page loads the language it shows.
+            // One file per language, not one per area: the page loads the language it shows. The
+            // name and the flag of every language stay out of it, as the page always reads them.
             ...['fr', 'en', 'es', 'de', 'it'].map((code) => ({
               name: `locale-${code}`,
-              test: new RegExp(`src[\\\\/]locales[\\\\/]${code}[\\\\/]`),
+              test: new RegExp(`src[\\\\/]locales[\\\\/]${code}[\\\\/].*\\.yaml$`),
               priority: 20,
             })),
             { name: 'vendor', test: /node_modules[\\/]/, priority: 10 },
+            // The components every screen is made of, in place of one file per set of screens that
+            // share some.
+            { name: 'ui', test: /src[\\/]components[\\/]ui[\\/]/, priority: 5 },
           ],
         },
       },

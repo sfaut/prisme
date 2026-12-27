@@ -346,6 +346,10 @@ Rules:
 | `User`, `Server`, `Settings` | Profile, connections, preferences | account menu |
 | `Languages`, `Database`, `Code`, `Grid2x2`, `SquareTerminal` | Sections of the preferences: language, queries, SQL editor, Pivoteur, console | preferences window |
 
+### Files of the compiled interface
+
+The page loads at once only what is on screen when it opens. A window or a panel opened on demand has a file of its own, loaded with its first opening: `defineAsyncComponent` where it is shown, with `onceTrue` (`utils/onceTrue.ts`) when it stays in the page once opened. Such a component is created already open: a `watch` on its opening is `immediate`. Each language has its file, each family of libraries too, and the components of `ui/` share one (`codeSplitting` of `web/vite.config.ts`). A static import of such a component anywhere brings it back into the first load: `npm run build` lists the files, and `dist/index.html` those loaded at once. Measures: `docs/reference/PERFORMANCES.md`, section 39.
+
 ### Logo of Prisme
 
 `PrismeLogo.vue` shows it in the top bar, in the colors of the theme (`fill-logo-band-1` to `4`, `fill-fg-strong`); `web/public/favicon.svg` and `favicon.ico` are the icon of the tab. The SVG follows the light or dark mode of the system; the ICO, for the browsers without SVG icons, holds one drawing per size (16, 24, 32 and 48 px), on a light ground. Its colors, its construction and its files are in `design/logo/`.
