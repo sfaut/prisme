@@ -1,0 +1,39 @@
+/**
+ * What a chart draws, ready to be placed: each family of kinds prepares the table in a form of its
+ * own.
+ */
+
+import type { ChartTable } from '../contracts/data'
+import type { ChartSpec } from '../contracts/spec'
+import { type FlowModel, graphOf } from './flows/graph'
+import { type Model, modelOf } from './model'
+import { type PieModel, treeOf } from './pie/tree'
+
+/**
+ * Figures of a chart: along an axis, as slices, or as flows.
+ */
+export type Figures = Model | PieModel | FlowModel
+
+/**
+ * Prepares the answer of a provider.
+ *
+ * @param table Answer, checked.
+ * @param spec What to draw.
+ * @throws ChartError When the figures cannot be drawn so.
+ */
+export function figuresOf(table: ChartTable, spec: ChartSpec): Figures {
+  if (spec.kind === 'pie') return treeOf(table, spec)
+  return spec.kind === 'flows' ? graphOf(table, spec) : modelOf(table, spec)
+}
+
+/**
+ * Whether there is nothing to draw: no value of X, no figure, no slice or no flow.
+ *
+ * @param figures Figures.
+ */
+export function isEmpty(figures: Figures): boolean {
+  if ('root' in figures) return figures.root.children.length === 0
+  if ('flows' in figures) return figures.flows.length === 0
+  const { x, series } = figures
+  return x.length === 0 || series.every(({ values }) => values.every((value) => value === null))
+}

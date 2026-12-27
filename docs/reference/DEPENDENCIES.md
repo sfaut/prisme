@@ -656,6 +656,12 @@ Scales of the axes: position of a value, bounds and steps on round values.
 
 - **Chosen over**: the whole of `d3`, whose modules that write in the page would end the layout tested without a browser and the export as a text (`docs/roadmaps/ABSCISSE.md`, decision 6).
 
+### `d3-sankey`, `@types/d3-sankey`
+
+[Repository](https://github.com/d3/d3-sankey)
+
+Places of the nodes and of the flows of a Sankey; Abscisse draws them itself, with an elbow and a gap that the module does not have (`packages/abscisse/src/scene/flows/`).
+
 ### `d3-shape`, `@types/d3-shape`
 
 [Repository](https://github.com/d3/d3-shape)

@@ -2855,3 +2855,19 @@ drawing, which is slow but rare, and tells nothing that a pie can show.
 
 **Decision**: the classes are numbered as the periods of dates are, by one computation on
 exact decimals, without a path of their own for floats: they cost no more than a period.
+
+## 36. Sankey of Abscisse, up to 12,500 flows
+
+**Measure** on 2026-12-27, in Node.js, median of five passes, 900 × 400 pixels: the graph,
+prepared once per answer with its search for a loop, then the layout, computed again at each
+drawing.
+
+| Nodes | Flows | Graph | Layout |
+|---|---|---|---|
+| 16 | 48 | 0.1 ms | 6 ms |
+| 110 | 1,000 | 1.0 ms | 43 ms |
+| 410 | 4,000 | 3.6 ms | 289 ms |
+| 525 | 12,500 | 11 ms | 1,298 ms |
+
+**Decision**: beyond 5,000 flows the chart is refused by a message. The page would freeze at
+each change of size, for a drawing where no flow can be told from another.

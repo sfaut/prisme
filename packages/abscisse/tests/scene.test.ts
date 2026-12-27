@@ -178,8 +178,8 @@ describe('layout', () => {
 
   it('says that a kind is not drawn yet', () => {
     expect(() =>
-      layout(modelOf(TABLE, SPEC), { ...SETTING, spec: { ...SPEC, kind: 'flows' } }),
-    ).toThrow('the kind "flows" is not drawn yet')
+      layout(modelOf(TABLE, SPEC), { ...SETTING, spec: { ...SPEC, kind: 'ranks' } }),
+    ).toThrow('the kind "ranks" is not drawn yet')
   })
 })
 

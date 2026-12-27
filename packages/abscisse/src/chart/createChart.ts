@@ -15,9 +15,10 @@ import { type Colors, PAGE, resolve, resolveColor } from '../draw/theme'
 import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
-import { type Model, modelOf } from '../scene/model'
+import { type Figures, figuresOf, isEmpty } from '../scene/figures'
+import { pickedAt } from '../scene/flows/surface'
 import { choose, type PieDrawing } from '../scene/pie/surface'
-import { type Key, type PieModel, treeOf } from '../scene/pie/tree'
+import type { Key } from '../scene/pie/tree'
 import { inkOn } from '../scene/ink'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
@@ -70,9 +71,10 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const stage = createStage(element, () => {
     if (!scheduled) draw()
   })
-  const reader = createReader(stage.root, ({ plot, pie }, { place, series }) => {
+  const reader = createReader(stage.root, ({ plot, pie, flows }, { place, series }) => {
     if (state.state !== 'drawn') return
     if (pie !== undefined) return pickSlice(pie, place)
+    if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
     if (plot === null) return
     const x = plot.model.x[place] ?? null
     const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name
@@ -87,7 +89,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   let drawn: ChartSpec | null = null
   let query: DataQuery | null = null
   let table: ChartTable | null = null
-  let model: Model | PieModel | null = null
+  let model: Figures | null = null
   let zoom: Key[] = []
   let scene: Scene | null = null
   let state: ChartState = { state: 'waiting' }
@@ -244,7 +246,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
    * @param what What to draw.
    */
   function prepare(answer: ChartTable, what: ChartSpec): void {
-    model = what.kind === 'pie' ? treeOf(answer, what) : modelOf(answer, what)
+    model = figuresOf(answer, what)
     draw()
   }
 
@@ -342,15 +344,4 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       emitter.clear()
     },
   }
-}
-
-/**
- * Whether there is nothing to draw: no value of X, no figure, or a pie without a slice.
- *
- * @param model Figures.
- */
-function isEmpty(model: Model | PieModel): boolean {
-  if ('root' in model) return model.root.children.length === 0
-  const { x, series } = model
-  return x.length === 0 || series.every(({ values }) => values.every((value) => value === null))
 }
