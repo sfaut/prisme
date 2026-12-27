@@ -141,12 +141,14 @@ export interface PieOptions {
   hole?: number
 
   /**
-   * In the hole. Default: 'total'.
+   * In the hole: the total, the name of the figure, or both. Default: 'total'. In a slice zoomed
+   * on, its name shows in place of that of the figure, and a click there goes back.
    */
   center?: 'none' | 'total' | 'title' | 'both'
 
   /**
-   * Default: 'outside', joined to the slice by a line.
+   * Default: 'outside', joined to the slice by a line. With several levels, the outer ring alone
+   * has labels outside, the others their names inside. A label without room is in the tooltip.
    */
   labels?: 'outside' | 'inside' | 'none'
 
@@ -157,7 +159,9 @@ export interface PieOptions {
 
   /**
    * Gathered as one slice: those under a share of their parent, and those
-   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8.
+   * beyond a number. 0 turns a threshold off. Default: 0.02 and 8. One alone
+   * under them keeps its name; past the number of colors, the smallest are
+   * gathered whatever the thresholds.
    */
   others?: { share?: number; count?: number }
 
@@ -353,7 +357,7 @@ export interface TooltipOptions {
   total?: boolean
 
   /**
-   * Share of the total, in %. Default: false.
+   * Share of the total, in %. Default: false. A pie always tells it.
    */
   shares?: boolean
 }

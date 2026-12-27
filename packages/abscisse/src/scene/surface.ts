@@ -4,6 +4,7 @@
  */
 
 import { drawGuides, type Guides } from './guides'
+import { pieSurface } from './pie/surface'
 import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
 import type { Setting } from './setting'
 import type { Plot, Scene } from './shapes'
@@ -65,6 +66,7 @@ export interface Surface {
  * @param setting Settings and texts.
  */
 export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
+  if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
   return scene.plot === null ? null : plotSurface(scene, scene.plot, setting)
 }
 

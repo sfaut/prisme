@@ -5,6 +5,7 @@
 
 import type { Frame } from './axes'
 import type { Model } from './model'
+import type { PieDrawing } from './pie/surface'
 
 /**
  * An element of SVG.
@@ -62,6 +63,11 @@ export interface Scene {
    * How to read the figures under the pointer, `null` when there are none.
    */
   plot: Plot | null
+
+  /**
+   * How to read a pie, which has no axis.
+   */
+  pie?: PieDrawing
 }
 
 /**

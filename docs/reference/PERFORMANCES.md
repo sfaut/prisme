@@ -2823,3 +2823,21 @@ first answer to a question, on 1,000,000 instants spread over 3 years.
 **Decision**: the periods without a row are added by the engine, up to 100,000, and the
 charts of Prisme take their figures from it: they come faster, and in the Worker the page
 stays free. `dataProvider` serves the pages that use Abscisse without Prisme.
+
+## 34. Pie of Abscisse, up to 125,000 slices
+
+**Measure** on 2026-12-27, in Node.js, median of seven passes, 900 × 400 pixels: the tree
+of the slices, prepared once per answer, then the layout, computed again at each drawing.
+"Autres" is at its defaults (under 2%, beyond 8 slices), then off.
+
+| Slices of the data | Tree | Layout | Shapes | Layout, "Autres" off | Shapes |
+|---|---|---|---|---|---|
+| 20, one level | under 0.1 ms | 0.3 ms | 27 | 0.3 ms | 60 |
+| 100,000, one level | 70 ms | 102 ms | 27 | 116 ms | 75 |
+| 1,000, three levels | 0.5 ms | 5.5 ms | 759 | 6.9 ms | 1,222 |
+| 125,000, three levels | 60 ms | 11 ms | 722 | 60 ms | 7,570 |
+
+**Decision**: a parent never shows more slices than there are colors, the smallest ones
+gathered, and what a slice thinner than half a pixel holds is not drawn: the number of
+shapes stays bounded whatever the data. 100,000 slices on one level are sorted at each
+drawing, which is slow but rare, and tells nothing that a pie can show.

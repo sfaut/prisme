@@ -37,6 +37,9 @@ const ENGLISH = {
   'share-negative': '"{x}" has a negative value, which has no share: use stack "values"',
   'log-and-stack': 'a stack starts at 0, which a logarithmic axis does not have: use one of them',
   'point-twice': '{count} values for {point}: say what to compute, with compute: "sum" for example',
+  'pie-negative': '"{name}" has a negative value, which no slice can show: use bars',
+  'pie-one-figure': 'a pie draws one figure, {count} given: leave one in "y"',
+  'pie-series': 'a pie has no series: give this column in "levels"',
   'table-type': 'the provider answered with {given}, not with a table',
   'table-columns': 'the provider answered with {given} columns, {expected} asked',
   'read-failed': 'the figures could not be read: {reason}',
@@ -46,8 +49,12 @@ const ENGLISH = {
 
   // Told by the tooltip, or by a screen reader
   total: 'Total',
+  others: 'Others ({count})',
+  'share-of': 'Share of {name}',
+  'share-of-total': 'Share of the total',
   'summary-lines': 'Lines of {names}, from {first} to {last}',
   'summary-bars': 'Bars of {names}, from {first} to {last}',
+  'summary-pie': 'Pie of {measure}: {names}',
 
   // Told beside the drawing
   waiting: 'Reading the figures…',
@@ -61,6 +68,8 @@ const ENGLISH = {
   'log-left-out': 'Points left out, 0 or below on a logarithmic axis: {count}',
   'reference-outside': 'Fixed line beyond the axes: {names}',
   crowded: 'Hard to read: {count} categories',
+  'many-levels': 'Hard to read: {count} levels',
+  'not-additive': 'Slices added up from "{compute}": their total is not that of the data',
   reduced: 'Reduced to what the screen can show, peaks kept: {count} points',
 } as const
 

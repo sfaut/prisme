@@ -8,6 +8,7 @@ import type { ChartSpec } from '../contracts/spec'
 import type { ChartMessage } from '../messages'
 import type { SettledOptions } from '../settings/schema'
 import type { Measure } from './measure'
+import type { Key } from './pie/tree'
 import type { Theme } from './shapes'
 
 /**
@@ -32,9 +33,15 @@ export interface Setting {
   describe: (message: ChartMessage) => string
 
   /**
-   * Color of a text over a color, `null` when that color cannot be read. Default: from its digits.
+   * Color of a text over a color, itself more or less opaque over the background, `null` when that
+   * color cannot be read. Default: from its digits, on a white background.
    */
-  ink?: (color: string) => string | null
+  ink?: (color: string, opacity?: number) => string | null
+
+  /**
+   * Pie only: way to the slice zoomed on. Default: the whole pie.
+   */
+  zoom?: readonly Key[]
 
   /**
    * Room kept above the figures, for the title and the legend. Default: none.
