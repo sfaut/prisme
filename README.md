@@ -1,4 +1,9 @@
-# Prisme
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/v1-2026-12-27/logo-dark.svg">
+    <img src="design/logo/v1-2026-12-27/logo-light.svg" alt="Prisme" height="64">
+  </picture>
+</h1>
 
 [![Release](https://img.shields.io/github/v/release/sfaut/prisme)](https://github.com/sfaut/prisme/releases/latest)
 [![CI](https://img.shields.io/github/actions/workflow/status/sfaut/prisme/ci.yaml?event=release&label=CI)](https://github.com/sfaut/prisme/actions/workflows/ci.yaml)
