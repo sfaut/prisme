@@ -23,7 +23,7 @@ import {
 /**
  * Kinds of charts.
  */
-const KINDS = ['lines', 'bars', 'pie', 'histogram', 'ranks', 'flows'] as const
+const KINDS = ['lines', 'bars', 'pie', 'histogram', 'ranks', 'flows', 'radar'] as const
 
 /**
  * Reads a key that may be left out.

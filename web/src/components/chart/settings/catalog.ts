@@ -261,14 +261,14 @@ const LINES: SettingGroup = {
     {
       name: 'line.width',
       label: () => t('chart.setting.line_width'),
-      kinds: ['lines'],
+      kinds: ['lines', 'radar'],
       control: { type: 'number', fallback: 2, min: 1, max: 6, unit: pixels },
     },
     {
       name: 'line.points',
       label: () => t('chart.setting.line_points'),
       help: () => t('chart.help.line_points'),
-      kinds: ['lines'],
+      kinds: ['lines', 'radar'],
       control: {
         type: 'choice',
         fallback: 'none',
@@ -298,7 +298,7 @@ const LINES: SettingGroup = {
       name: 'areaOpacity',
       label: () => t('chart.setting.area_opacity'),
       help: () => t('chart.help.area_opacity'),
-      kinds: ['lines'],
+      kinds: ['lines', 'radar'],
       option: share,
       control: { type: 'number', fallback: 25, min: 0, max: 100, unit: percent },
     },
@@ -306,7 +306,7 @@ const LINES: SettingGroup = {
       name: 'absent',
       label: () => t('chart.setting.absent'),
       help: () => t('chart.help.absent'),
-      kinds: ['lines'],
+      kinds: ['lines', 'radar'],
       control: {
         type: 'choice',
         fallback: 'cut',
@@ -690,7 +690,7 @@ const AXES: SettingGroup = {
     {
       name: 'axes.y.min',
       label: () => t('chart.setting.y_min'),
-      kinds: ON_AXES,
+      kinds: [...ON_AXES, 'radar'],
       own: true,
       option: bound,
       control: { type: 'bound', fallback: '' },
@@ -698,7 +698,7 @@ const AXES: SettingGroup = {
     {
       name: 'axes.y.max',
       label: () => t('chart.setting.y_max'),
-      kinds: ON_AXES,
+      kinds: [...ON_AXES, 'radar'],
       own: true,
       option: bound,
       control: { type: 'bound', fallback: '' },
@@ -706,7 +706,7 @@ const AXES: SettingGroup = {
     {
       name: 'axes.y.scale',
       label: () => t('chart.setting.y_scale'),
-      kinds: ON_AXES,
+      kinds: [...ON_AXES, 'radar'],
       own: true,
       control: { type: 'choice', fallback: 'linear', choices: SCALES },
     },
@@ -740,7 +740,7 @@ const AXES: SettingGroup = {
       name: 'axes.y.grid',
       label: () => t('chart.setting.grid'),
       help: () => t('chart.help.grid'),
-      kinds: ON_AXES,
+      kinds: [...ON_AXES, 'radar'],
       control: { type: 'switch', fallback: true },
     },
     {
@@ -854,7 +854,7 @@ const TEXTS: SettingGroup = {
       name: 'legend.place',
       label: () => t('chart.setting.legend'),
       help: () => t('chart.help.legend'),
-      kinds: [...WITH_SERIES, ...ROUND],
+      kinds: [...WITH_SERIES, 'radar', ...ROUND],
       control: {
         type: 'choice',
         fallback: 'top',
@@ -870,7 +870,7 @@ const TEXTS: SettingGroup = {
       name: 'legend.single',
       label: () => t('chart.setting.legend_single'),
       help: () => t('chart.help.legend_single'),
-      kinds: WITH_SERIES,
+      kinds: [...WITH_SERIES, 'radar'],
       control: { type: 'switch', fallback: false },
     },
     {
@@ -969,7 +969,7 @@ const TOOLTIP: SettingGroup = {
     {
       name: 'tooltip.values',
       label: () => t('chart.setting.tooltip_values'),
-      kinds: [...WITH_SERIES, 'ranks'],
+      kinds: [...WITH_SERIES, 'radar', 'ranks'],
       control: {
         type: 'choice',
         fallback: 'all',
@@ -982,7 +982,7 @@ const TOOLTIP: SettingGroup = {
     {
       name: 'tooltip.order',
       label: () => t('chart.setting.tooltip_order'),
-      kinds: WITH_SERIES,
+      kinds: [...WITH_SERIES, 'radar'],
       control: {
         type: 'choice',
         fallback: 'series',

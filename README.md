@@ -697,7 +697,7 @@ A result can be drawn as a chart: **Graphique** (Chart), beside **Tableau** (Tab
 
 Its settings stand on its right, by category; the sliders button closes them.
 
-- **Type de graphique** (Kind of chart): lines, bars, pie, donut, histogram, Sankey, ranking. The columns chosen stay when the kind changes.
+- **Type de graphique** (Kind of chart): lines, bars, pie, donut, histogram, Sankey, ranking, radar. The columns chosen stay when the kind changes.
 - **Données** (Data): the column of X, the figures, their computation (sum, average, count, lowest, highest, or the values as they are), the series. Dates are grouped by period, from the second to the decade, or by part, all years together (month, day of the week...): each year then has its own series.
 - **Général** (General): the palette, then the color and the order of each series: drag its grip, or use the arrow keys on it.
 - The other categories: shape, numbers and money, axes, fixed lines (a target, a date), texts, tooltip.

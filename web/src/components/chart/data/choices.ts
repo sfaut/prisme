@@ -57,7 +57,7 @@ export interface DataChoices {
  * Kinds that draw several figures.
  */
 export function hasSeveralFigures(kind: ChartKind): boolean {
-  return kind === 'lines' || kind === 'bars'
+  return kind === 'lines' || kind === 'bars' || kind === 'radar'
 }
 
 /**

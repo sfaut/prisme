@@ -7,7 +7,7 @@ import { hasArea } from './lines'
 import { valuesOf } from './references'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Shape, textAt } from './shapes'
-import { hasBars } from './kinds'
+import { hasBars, startsAtZero } from './kinds'
 import type { Layer } from './stack'
 
 /**
@@ -22,7 +22,7 @@ export function ticksIn(height: number, share: boolean): number {
 }
 
 /**
- * Scale of the figures. It starts at 0 under bars and filled areas, since their length tells the
+ * Scale of the figures. It starts at 0 under bars, filled areas and radars, since their length tells the
  * figure, unless the axis is logarithmic, which has no 0. It holds the fixed lines that its bounds let in.
  *
  * @param layers Figures placed.
@@ -41,13 +41,13 @@ export function scaleOrdinate(
   if (spec.stack === 'shares') return shares(scaleNumbers([0, 100], settings, positions, 0, path))
   const log = settings.scale === 'log'
   const drawn = layers.flatMap(({ top }) => boundsOf(log ? positive(top) : top) ?? [])
-  const filled = hasBars(spec) || hasArea(options.area, spec.stack !== undefined)
+  const filled = startsAtZero(spec) || hasArea(options.area, spec.stack !== undefined)
   const zero = settings.zero || filled
   const fixed = valuesOf({ options })
     .filter((value) => value >= (settings.min ?? -Infinity) && value <= (settings.max ?? Infinity))
     .filter((value) => !log || value > 0)
   const reached = boundsOf([...(zero && !log ? [0] : []), ...drawn, ...fixed])
-  const under = log && hasBars(spec) && reached !== null
+  const under = log && startsAtZero(spec) && reached !== null
   const bounds = under ? ([powerUnder(reached[0]), reached[1]] as const) : reached
   return scaleNumbers(bounds, settings, positions, count, path)
 }

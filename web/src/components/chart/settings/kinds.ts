@@ -10,6 +10,7 @@ import {
   ChartLine,
   ChartPie,
   Donut,
+  Pentagon,
   Spline,
   Trophy,
 } from '@lucide/vue'
@@ -35,4 +36,5 @@ export const KINDS: readonly { value: ChartKind; icon: Component; label: () => s
   { value: 'histogram', icon: ChartColumnBig, label: () => t('chart.kind.histogram') },
   { value: 'flows', icon: Spline, label: () => t('chart.kind.flows') },
   { value: 'ranks', icon: Trophy, label: () => t('chart.kind.ranks') },
+  { value: 'radar', icon: Pentagon, label: () => t('chart.kind.radar') },
 ]

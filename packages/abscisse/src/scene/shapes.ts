@@ -8,6 +8,7 @@ import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
+import type { Radar } from './radar/layout'
 import type { BumpLine } from './ranks/bump'
 import type { Placed } from './ranks/podium'
 
@@ -92,6 +93,11 @@ export interface Scene {
    * Lines of the ranks along the periods, for the one pointed.
    */
   bump?: readonly BumpLine[]
+
+  /**
+   * Where a radar stands.
+   */
+  radar?: Radar
 }
 
 /**

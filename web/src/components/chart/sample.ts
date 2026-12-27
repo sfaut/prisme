@@ -116,6 +116,14 @@ export function sampleOf(kind: ChartKind, colors?: number): ChartSample {
         provider: dataProvider(rows),
       }
     }
+    case 'radar': {
+      const axes = COUNTRIES.slice(12, 18).map((code) => names.of(code)!)
+      const rows = countries.flatMap((name, rank) =>
+        axes.map((target, other) => ({ country: name, target, sales: amount(rank, other * 2) })),
+      )
+      const x = { field: 'target', label: t('chart.sample.destination') }
+      return { spec: { kind, x, y, series: country }, provider: dataProvider(rows) }
+    }
     case 'ranks': {
       const shown =
         colors === undefined ? COUNTRIES.slice(0, 6).map((code) => names.of(code)!) : countries

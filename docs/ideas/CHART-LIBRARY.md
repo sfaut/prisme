@@ -503,7 +503,7 @@ Plain JSON: it is what an application saves.
 
 ```ts
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows'
+  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar'
 
   /** Left out by a ranking without a period alone, drawn as a podium. */
   x?: Dimension
@@ -1086,6 +1086,15 @@ The names stand beside the nodes, at their left in the last column; `valueLabels
 
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
+### Radar
+
+`kind: 'radar'` puts one spoke per value of X, from the top and clockwise, and draws one outline per series. The figures go from the center outwards on the axis of the other kinds (`options.axes.y`): it starts at 0, unless a bound or a logarithmic scale says otherwise.
+
+- Fewer than three spokes are refused by a message: there is no shape to compare.
+- Where a figure is missing, `options.absent` decides, as for the lines. An outline that is cut is not filled.
+- Several measures share one axis. Measures of different units are to be brought to one scale by the query.
+- The pointer reads the spoke nearest to it by its direction, with every series.
+
 ## 6. Kinds
 
 Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
@@ -1104,12 +1113,13 @@ Every kind considered. The others of the table were compared too, as they weighe
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
 | Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
 | Scatter plot | X, Y (numbers), a column of series | one point per row |
+| Radar | X (category), one or several Y, a column of series | one spoke per category, one outline per series |
 | Sankey | source, target, value: one row per flow | the width of each flow follows its value; gap and elbow of the flows are settings |
 | Map | code of an area, or coordinates; value | the area colored by its value (section 8) |
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series. The **funnel** (2026-12-27): what is left of a quantity from one step to the next, each step with its share of the first one and of the one before.
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** (2026-12-27): what is left of a quantity from one step to the next, each step with its share of the first one and of the one before.
 
 ## 7. Large results
 

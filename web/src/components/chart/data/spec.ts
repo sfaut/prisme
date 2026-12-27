@@ -80,7 +80,7 @@ export function chartSpec(
         ...(series === NONE
           ? {}
           : { series: series === YEARS ? { field: x, step: 'year' } : plain(series) }),
-        ...(kind !== 'histogram' && stack !== 'none'
+        ...((kind === 'lines' || kind === 'bars') && stack !== 'none'
           ? { stack: stack as 'values' | 'shares' }
           : {}),
         ...(kind === 'bars' ? { direction: text('direction') as 'vertical' | 'horizontal' } : {}),

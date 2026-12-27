@@ -98,6 +98,8 @@ const xLabel = computed(() => {
       return t('chart.data.source')
     case 'ranks':
       return t('chart.data.ranked')
+    case 'radar':
+      return t('chart.data.spokes')
     case 'histogram':
       return t('chart.data.classes')
     default:
