@@ -1,6 +1,8 @@
 # Design
 
-Material for Claude Design, which draws proposals of interface from a brief:
+`logo/` holds the logo of Prisme (`logo/README.md`).
+
+The rest is material for Claude Design, which draws proposals of interface from a brief:
 
 - `SPECIFICATIONS.md`: the brief of Prisme's interface, pasted whole into Claude Design with the
   screenshots.

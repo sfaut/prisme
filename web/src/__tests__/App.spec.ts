@@ -84,9 +84,9 @@ afterEach(() => {
 })
 
 describe('App', () => {
-  it('shows the name of the application and invites to choose a source', async () => {
+  it('shows the logo of the application and invites to choose a source', async () => {
     const wrapper = mount(App)
-    expect(wrapper.text()).toContain('Prisme')
+    expect(wrapper.find('header h1 svg').attributes('aria-label')).toBe('Prisme')
     await vi.waitFor(() =>
       expect(wrapper.text()).toContain(
         'Faites Ctrl+clic (Cmd+clic sous macOS) sur une source de données',
@@ -94,7 +94,7 @@ describe('App', () => {
     )
   })
 
-  it('shows the version of the server next to the name', async () => {
+  it('shows the version of the server next to the logo', async () => {
     const wrapper = mount(App)
     await vi.waitFor(() => expect(wrapper.find('header h1 + span').text()).toBe('v1.2.3'))
   })
