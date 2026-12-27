@@ -503,7 +503,7 @@ Plain JSON: it is what an application saves.
 
 ```ts
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows'
+  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
 
   /** Left out by a ranking without a period alone, drawn as a podium. */
   x?: Dimension
@@ -632,6 +632,7 @@ export interface ChartOptions {
   pie?: PieOptions
   ranks?: RankOptions
   flows?: FlowOptions
+  funnel?: FunnelOptions
 
   /** Area under each line. Default: 'auto', when the lines are stacked. */
   area?: boolean | 'auto'
@@ -759,6 +760,19 @@ export interface RankOptions {
 
   /** Podium: gap with the first. Default: false. */
   gap?: boolean
+}
+
+export interface FunnelOptions {
+  /**
+   * Joins each step to the next one by a lighter shape. Default: true.
+   */
+  joined?: boolean
+
+  /**
+   * Shares written: of the first step, on the right; of the step before, between both. Default:
+   * 'both'.
+   */
+  shares?: 'both' | 'first' | 'previous' | 'none'
 }
 
 export interface FlowOptions {
@@ -1086,6 +1100,24 @@ The names stand beside the nodes, at their left in the last column; `valueLabels
 
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
+### Radar
+
+`kind: 'radar'` puts one spoke per value of X, from the top and clockwise, and draws one outline per series. The figures go from the center outwards on the axis of the other kinds (`options.axes.y`): it starts at 0, unless a bound or a logarithmic scale says otherwise.
+
+- Fewer than three spokes are refused by a message: there is no shape to compare.
+- Where a figure is missing, `options.absent` decides, as for the lines. An outline that is cut is not filled.
+- Several measures share one axis. Measures of different units are to be brought to one scale by the query.
+- The pointer reads the spoke nearest to it by its direction, with every series.
+
+### Funnel
+
+`kind: 'funnel'` shows what is left of a quantity from one step to the next: a bar per value of X, as wide as its figure, around one middle. The steps follow the order of the rows, or that of their figures (`sort: 'value'`).
+
+- `options.funnel.shares`: the share of the first step, on the right, and that of the step before, between both (default); one of them; or none.
+- `options.funnel.joined`: a lighter shape joins each step to the next one.
+- One figure, without series. A negative one is refused by a message; a step without a figure is left out and counted.
+- The widest bar is that of the greatest figure, which is not always the first one: a step may grow.
+
 ## 6. Kinds
 
 Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
@@ -1104,12 +1136,14 @@ Every kind considered. The others of the table were compared too, as they weighe
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
 | Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
 | Scatter plot | X, Y (numbers), a column of series | one point per row |
+| Radar | X (category), one or several Y, a column of series | one spoke per category, one outline per series |
+| Funnel | X (steps), one Y | one bar per step, its share of the first one and of the one before |
 | Sankey | source, target, value: one row per flow | the width of each flow follows its value; gap and elbow of the flows are settings |
 | Map | code of an area, or coordinates; value | the area colored by its value (section 8) |
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series. The **funnel** (2026-12-27): what is left of a quantity from one step to the next, each step with its share of the first one and of the one before.
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5).
 
 ## 7. Large results
 

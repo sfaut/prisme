@@ -71,17 +71,22 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const stage = createStage(element, () => {
     if (!scheduled) draw()
   })
-  const reader = createReader(stage.root, ({ plot, pie, flows, podium }, { place, series }) => {
-    if (state.state !== 'drawn') return
-    if (pie !== undefined) return pickSlice(pie, place)
-    if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
-    const standing = podium?.[place]
-    if (standing !== undefined) return emitter.emit('pick', { x: null, series: standing.name })
-    if (plot === null) return
-    const x = plot.model.x[place] ?? null
-    const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name
-    emitter.emit('pick', { x, ...(name === undefined ? {} : { series: name }) })
-  })
+  const reader = createReader(
+    stage.root,
+    ({ plot, pie, flows, podium, funnel }, { place, series }) => {
+      if (state.state !== 'drawn') return
+      if (pie !== undefined) return pickSlice(pie, place)
+      if (flows !== undefined) return emitter.emit('pick', pickedAt(flows, place))
+      const standing = podium?.[place]
+      if (standing !== undefined) return emitter.emit('pick', { x: null, series: standing.name })
+      const step = funnel?.[place]
+      if (step !== undefined) return emitter.emit('pick', { x: step.x })
+      if (plot === null) return
+      const x = plot.model.x[place] ?? null
+      const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name
+      emitter.emit('pick', { x, ...(name === undefined ? {} : { series: name }) })
+    },
+  )
   const given: ChartInput = { ...input }
   // The first pass comes after the current task: the application can listen before it.
   const changed = new Set<string>(['spec', 'provider', 'options'])

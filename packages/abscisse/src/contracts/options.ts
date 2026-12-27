@@ -32,6 +32,7 @@ export interface ChartOptions {
   pie?: PieOptions
   ranks?: RankOptions
   flows?: FlowOptions
+  funnel?: FunnelOptions
 
   /**
    * Area under each line. Default: 'auto', when the lines are stacked.
@@ -213,6 +214,19 @@ export interface RankOptions {
    * Podium: gap with the first. Default: false.
    */
   gap?: boolean
+}
+
+export interface FunnelOptions {
+  /**
+   * Joins each step to the next one by a lighter shape. Default: true.
+   */
+  joined?: boolean
+
+  /**
+   * Shares written: of the first step, on the right; of the step before, between both. Default:
+   * 'both'.
+   */
+  shares?: 'both' | 'first' | 'previous' | 'none'
 }
 
 export interface FlowOptions {

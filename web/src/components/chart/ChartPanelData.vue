@@ -98,6 +98,10 @@ const xLabel = computed(() => {
       return t('chart.data.source')
     case 'ranks':
       return t('chart.data.ranked')
+    case 'funnel':
+      return t('chart.data.steps')
+    case 'radar':
+      return t('chart.data.spokes')
     case 'histogram':
       return t('chart.data.classes')
     default:
@@ -297,7 +301,7 @@ const sliced = computed(() => {
     />
   </chart-panel-row>
   <chart-panel-row
-    v-if="kind !== 'pie' && kind !== 'donut' && kind !== 'ranks'"
+    v-if="kind !== 'pie' && kind !== 'donut' && kind !== 'ranks' && kind !== 'funnel'"
     :label="kind === 'flows' ? $t('chart.data.target') : $t('chart.data.series')"
     :for="`${id}-series`"
     :changed="'series' in model"

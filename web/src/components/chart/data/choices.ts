@@ -57,7 +57,7 @@ export interface DataChoices {
  * Kinds that draw several figures.
  */
 export function hasSeveralFigures(kind: ChartKind): boolean {
-  return kind === 'lines' || kind === 'bars'
+  return kind === 'lines' || kind === 'bars' || kind === 'radar'
 }
 
 /**
@@ -191,7 +191,7 @@ function seriesOf(
   y: string[],
 ): string {
   if (free.some(({ name }) => name === saved)) {
-    return isRound(kind) || kind === 'ranks' ? NONE : saved!
+    return isRound(kind) || kind === 'ranks' || kind === 'funnel' ? NONE : saved!
   }
   if (kind === 'flows') {
     const others = free.filter(({ name }) => !y.includes(name))

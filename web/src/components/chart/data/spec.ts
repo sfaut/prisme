@@ -57,6 +57,8 @@ export function chartSpec(
         ...('order' in ordered ? { sort: 'given' } : {}),
       }
     }
+    case 'funnel':
+      return { kind, x: group(x), y, ...(text('sort') === 'value' ? { sort: 'value' } : {}) }
     case 'flows':
       return series === NONE ? null : { kind, x: plain(x), y, series: plain(series) }
     case 'ranks':
@@ -80,7 +82,7 @@ export function chartSpec(
         ...(series === NONE
           ? {}
           : { series: series === YEARS ? { field: x, step: 'year' } : plain(series) }),
-        ...(kind !== 'histogram' && stack !== 'none'
+        ...((kind === 'lines' || kind === 'bars') && stack !== 'none'
           ? { stack: stack as 'values' | 'shares' }
           : {}),
         ...(kind === 'bars' ? { direction: text('direction') as 'vertical' | 'horizontal' } : {}),

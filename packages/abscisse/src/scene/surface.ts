@@ -4,9 +4,11 @@
  */
 
 import { flowSurface } from './flows/surface'
+import { funnelSurface } from './funnel/surface'
 import { drawGuides, type Guides } from './guides'
 import { pieSurface } from './pie/surface'
 import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
+import { radarSurface } from './radar/surface'
 import { bumpGuides, podiumSurface } from './ranks/surface'
 import type { Setting } from './setting'
 import type { Plot, Scene } from './shapes'
@@ -71,9 +73,11 @@ export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
   if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
   if (scene.flows !== undefined) return flowSurface(scene.flows, setting)
   if (scene.podium !== undefined) return podiumSurface(scene.podium, setting)
-  const { plot, bump } = scene
+  if (scene.funnel !== undefined) return funnelSurface(scene.funnel, setting)
+  const { plot, bump, radar } = scene
   if (plot === null) return null
   const surface = plotSurface(scene, plot, setting)
+  if (radar !== undefined) return { ...surface, ...radarSurface(scene, radar, plot, setting) }
   if (bump === undefined) return surface
   return { ...surface, guides: (reading) => bumpGuides(bump, plot, reading, setting) }
 }

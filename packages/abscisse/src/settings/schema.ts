@@ -152,6 +152,10 @@ const SCHEMA: Schema<ChartOptions> = {
     nodeGap: number(18, 0),
     nodeWidth: number(12, 1),
   },
+  funnel: {
+    joined: flag(true),
+    shares: choice('both', ['both', 'first', 'previous', 'none']),
+  },
   area: choice('auto', ['auto', true, false]),
   areaOpacity: number(0.25, 0, 1),
   legible: number(50, 0),

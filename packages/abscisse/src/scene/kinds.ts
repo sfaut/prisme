@@ -16,6 +16,15 @@ export function hasBars({ kind }: ChartSpec): boolean {
 }
 
 /**
+ * Whether the figures start at 0, since a length or an area tells them.
+ *
+ * @param spec What is drawn.
+ */
+export function startsAtZero(spec: ChartSpec): boolean {
+  return hasBars(spec) || spec.kind === 'radar'
+}
+
+/**
  * Writes a value of X: a class by its two bounds, a value missing by a dash.
  *
  * @param model Figures.
