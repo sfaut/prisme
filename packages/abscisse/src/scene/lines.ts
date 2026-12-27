@@ -208,13 +208,13 @@ function strokesOf(
   const lines = runs.filter((run) => run.length > 1)
   const known = marks.filter((mark) => mark !== null)
   const bridged = options.absent === 'dashed' && runs.length > 1
-  const partial = ends.first || ends.last
+  const partial = ends.first < 1 || ends.last < 1
   if (!partial && !bridged && known.every((mark) => isWithin(mark, frame))) {
     const d = lines.map((run) => traceLine(run, curve)).join('')
     return d === '' ? [] : [{ d, dash: '' }]
   }
-  const from = ends.first ? (positions[1] ?? frame.right) : frame.left
-  const to = ends.last ? (positions.at(-2) ?? frame.left) : frame.right
+  const from = ends.first < 1 ? (positions[1] ?? frame.right) : frame.left
+  const to = ends.last < 1 ? (positions.at(-2) ?? frame.left) : frame.right
   const flat = lines.map((run) =>
     flatten(
       run.map(({ x, y }) => [x, y] as const),
@@ -230,8 +230,8 @@ function strokesOf(
   const solid = from < to ? trace(flat, from, to) : ''
   const dashed =
     from < to
-      ? (ends.first ? trace(flat, frame.left, from) : '') +
-        (ends.last ? trace(flat, to, frame.right) : '')
+      ? (ends.first < 1 ? trace(flat, frame.left, from) : '') +
+        (ends.last < 1 ? trace(flat, to, frame.right) : '')
       : trace(flat, frame.left, frame.right)
   const strokes = [
     { d: solid, dash: '' },

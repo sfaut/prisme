@@ -1,0 +1,33 @@
+/**
+ * What a layout needs besides the figures, shared by the modules that place them.
+ */
+
+import type { ValueFormat } from '../contracts/chart'
+import type { Size } from '../contracts/options'
+import type { ChartSpec } from '../contracts/spec'
+import type { ChartMessage } from '../messages'
+import type { SettledOptions } from '../settings/schema'
+import type { Measure } from './measure'
+import type { Theme } from './shapes'
+
+/**
+ * Room between a value and the axis it names.
+ */
+export const GAP = 8
+
+/**
+ * What a layout needs besides the figures.
+ */
+export interface Setting {
+  spec: ChartSpec
+  options: SettledOptions
+  size: Size
+  theme: Theme
+  measure: Measure
+  format: ValueFormat
+
+  /**
+   * Text of a message, for the notes written under the drawing: they follow it into an export.
+   */
+  describe: (message: ChartMessage) => string
+}

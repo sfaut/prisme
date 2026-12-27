@@ -9,9 +9,9 @@ import { readName } from './names'
 import { PERIODS, slicingOf } from './slices'
 
 /**
- * Share of a slice from which it counts as whole.
+ * Share of a slice from which it counts as whole: the last hours of a month change nothing.
  */
-const WHOLE = 0.98
+const ENOUGH = 0.98
 
 /**
  * What a date stands for at least, by the unit of the slices, in microseconds: a sale at 9:30 says
@@ -20,15 +20,20 @@ const WHOLE = 0.98
 const GRAINS: Partial<Record<Period, number>> = { hour: 60_000_000, minute: 1_000_000 }
 
 /**
- * Whether the first and the last slices are covered in part only.
+ * Shares of the first and of the last slices that the data cover, 1 for a whole one.
  */
 export interface Ends {
-  first: boolean
-  last: boolean
+  first: number
+  last: number
 }
 
 /**
- * Tells whether the data cover the first and the last slices whole.
+ * Both slices whole.
+ */
+export const WHOLE: Ends = { first: 1, last: 1 }
+
+/**
+ * Tells how much of the first and of the last slices the data cover.
  *
  * @param names Names of the first and of the last slices drawn.
  * @param step How the dates are cut.
@@ -45,7 +50,7 @@ export function partialEnds(
   const grain = long ? DAY : GRAINS[unit]
   const [from, to] = [readName(extent.from), readName(extent.to)]
   const [first, last] = names.map((name) => readName(name))
-  if (!from || !to || !first || !last || grain === undefined) return { first: false, last: false }
+  if (!from || !to || !first || !last || grain === undefined) return WHOLE
 
   const start = Math.floor(microsOf(from.start) / grain) * grain
   // A date written to the month covers its month whole.
@@ -56,9 +61,10 @@ export function partialEnds(
     const [a, z] = [microsOf(slicing.startOf(index)), microsOf(slicing.startOf(index + 1))]
     return [(z - Math.max(a, start)) / (z - a), (Math.min(z, end) - a) / (z - a)] as const
   }
+  const settle = (part: number) => (part < ENOUGH ? part : 1)
   return {
-    first: share(slicing.indexOf(first.start))[0] < WHOLE,
-    last: share(slicing.indexOf(last.start))[1] < WHOLE,
+    first: settle(share(slicing.indexOf(first.start))[0]),
+    last: settle(share(slicing.indexOf(last.start))[1]),
   }
 }
 

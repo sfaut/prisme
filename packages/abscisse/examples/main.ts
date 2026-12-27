@@ -5,8 +5,10 @@
 import { type Chart, createChart, dataProvider } from 'abscisse'
 import 'abscisse/element'
 
-import { type Example, EXAMPLES } from './cases'
+import { BARS } from './bars'
+import type { Example } from './example'
 import { describe, format } from './french'
+import { LINES } from './lines'
 
 /**
  * Makes an element with a text.
@@ -36,16 +38,17 @@ const charts: Chart[] = []
  * Shows an example: its chart, its JSON, and the point clicked.
  *
  * @param example Example.
+ * @param place Where it goes.
  */
-function show({ title, text, data, spec, options }: Example): void {
+function show({ title, text, data, spec, options }: Example, place: Element): void {
   const article = document.createElement('article')
   const chart = make('div', '', 'chart')
   const told = make('p', '', 'told')
   told.setAttribute('role', 'status')
   const code = make('pre', JSON.stringify({ spec, options }, null, 2))
   code.tabIndex = 0
-  article.append(make('h2', title), make('p', text), chart, code, told)
-  document.querySelector('#cases')?.append(article)
+  article.append(make('h3', title), make('p', text), chart, code, told)
+  place.append(article)
   const drawn = createChart(chart, {
     spec,
     provider: dataProvider(data),
@@ -55,7 +58,10 @@ function show({ title, text, data, spec, options }: Example): void {
   charts.push(drawn)
 }
 
-EXAMPLES.forEach(show)
+for (const [id, examples] of Object.entries({ bars: BARS, lines: LINES })) {
+  const place = document.querySelector(`#${id}`) as Element
+  for (const example of examples) show(example, place)
+}
 
 document.querySelector('#french')?.addEventListener('change', (event) => {
   const { checked } = event.target as HTMLInputElement
@@ -67,8 +73,8 @@ const state = document.querySelector('#state') as HTMLElement
 chart.addEventListener('abscisse-state', (event) => {
   state.textContent = `State: ${(event as CustomEvent<{ state: string }>).detail.state}`
 })
-const [first] = EXAMPLES
-const texts = { spec: first?.spec, options: { line: { width: 3 } }, data: first?.data }
+const [first] = BARS
+const texts = { spec: first?.spec, options: { bar: { radius: 3 } }, data: first?.data }
 for (const [name, value] of Object.entries(texts)) {
   const field = document.querySelector(`#${name}`) as HTMLTextAreaElement
   const write = () => chart.setAttribute(name, field.value)

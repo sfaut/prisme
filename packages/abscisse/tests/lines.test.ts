@@ -148,7 +148,8 @@ describe('slices covered in part', () => {
       true,
     ],
   ])('%s', (_, step, a, z, from, to, first, last) => {
-    expect(partialEnds([a, z], step, { from, to })).toEqual({ first, last })
+    const ends = partialEnds([a, z], step, { from, to })
+    expect([ends.first < 1, ends.last < 1]).toEqual([first, last])
   })
 
   const sales = { at: ['2026-01-01', '2026-02-10', '2026-03-31', '2026-04-05'], n: [10, 20, 30, 2] }
@@ -314,7 +315,7 @@ describe('axes of numbers', () => {
       expect(Math.min(...ys)).toBeCloseTo(8)
       expect(bottom).toBeLessThan(290)
       expect(scene.spots.map(({ place }) => place)).toEqual([1, 2])
-      expect(texts(scene)).toContain('Points beyond the bounds of the axes: 2')
+      expect(texts(scene)).toContain('Values beyond the bounds of the axes: 2')
     }
   })
 

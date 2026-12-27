@@ -42,7 +42,7 @@ export interface AbscissaInput {
   field: string
 
   /**
-   * Whether the numbers are parts of dates, each one written as it is.
+   * Whether the numbers are names, each one written as it is: parts of dates, or those of bars.
    */
   parts: boolean
   format: ValueFormat
@@ -64,6 +64,11 @@ export interface AbscissaInput {
    * Position of each value of X.
    */
   positions: readonly number[]
+
+  /**
+   * Room of each value of X.
+   */
+  slot: number
 }
 
 /**
@@ -193,11 +198,10 @@ function drawTier(tier: DateTier, top: number, start: number, input: AbscissaInp
  * @param input Figures, settings and room.
  */
 function plainTicks(input: AbscissaInput): { ticks: Tick[]; tiers: DateTier[] } {
-  const { model, measure, parts, field, format, range } = input
+  const { model, measure, parts, field, format, slot } = input
   const { placing } = model
   if (placing.kind === 'dates') return dateTicks(input, measure)
   if (placing.kind === 'numbers' && !parts) return { ticks: numberTicks(input), tiers: [] }
-  const slot = (range[1] - range[0]) / Math.max(1, model.x.length - 1)
   const write = (value: Value) => textOf(value, field, format)
   const mode = placing.kind === 'numbers' ? 'thin' : modeOf(input, slot)
   if (mode === 'thin') return { ticks: thin(input, measure), tiers: [] }
@@ -301,9 +305,9 @@ function numberTicks({ scale, format, field, measure, range }: AbscissaInput): T
  * @param room Room that a text takes along the axis.
  */
 function thin(input: AbscissaInput, room: Measure): Tick[] {
-  const { model, positions, field, format, range } = input
+  const { model, positions, field, format } = input
   const count = model.x.length
-  const slot = Math.max((range[1] - range[0]) / Math.max(1, count - 1), 1e-6)
+  const slot = Math.max(input.slot, 1e-6)
   // The texts that could never fit are not even written: there may be a million of them.
   let every = Math.max(1, Math.ceil(BETWEEN / slot))
   for (;;) {

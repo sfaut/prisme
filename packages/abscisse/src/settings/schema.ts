@@ -121,6 +121,7 @@ const SCHEMA: Schema<ChartOptions> = {
   },
   area: choice('auto', ['auto', true, false]),
   areaOpacity: number(0.25, 0, 1),
+  legible: number(50, 0),
   absent: choice('cut', ['cut', 'zero', 'join', 'dashed']),
   edges: choice('extent', ['extent', 'full']),
   axes: { x: axis(false), y: axis(true) },

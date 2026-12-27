@@ -2757,3 +2757,18 @@ arithmetic; the time covered no longer groups the values first.
 the highest points of each column of pixels are kept: the line covers the same pixels, no
 peak is lost, and the chart says that it is reduced. The computation stays in the page:
 Prisme groups large results in the Pivoteur, in its Worker, before they reach a chart.
+
+## 31. Bars of Abscisse, up to 1 million rows
+
+**Measure**, on 2026-12-27, as in section 30: headless Chrome, a frame of 1,000 by 300
+pixels, median of three runs.
+
+| Rows | Drawing | Drawn again | SVG |
+|---|---|---|---|
+| 100,000 names, one bar each | 0.07 s | 0.02 s | 81 KB |
+| 100,000 dates, 8 stacked series | 0.24 s | 0.08 s | 686 KB |
+| 1,000,000 dates grouped by day, 8 stacked series | 0.37 s | 0.03 s | 82 KB |
+
+**Decision**: the bars of a series make one path, in place of one element per bar. When
+each bar has less than a pixel, the highest and the lowest of each column of pixels are
+kept, and the chart says that it is reduced.

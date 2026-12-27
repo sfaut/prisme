@@ -19,7 +19,7 @@ export interface Shape {
 }
 
 /**
- * A point of a series, where a click finds it.
+ * A point or a bar of a series, where a click finds it.
  */
 export interface Spot {
   x: number
@@ -34,6 +34,11 @@ export interface Spot {
    * Place of its series in the model.
    */
   series: number
+
+  /**
+   * Room of a bar, where a click finds it anywhere.
+   */
+  box?: { left: number; right: number; top: number; bottom: number }
 }
 
 /**

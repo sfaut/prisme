@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 5 to 15.
+> **Left**: steps 6 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -125,8 +125,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 5. Bars
 
-- ⬜ Side by side, stacked, in %, vertical, horizontal, sorted, negative values
-- ⬜ Warning of legibility beyond a number of categories
+- ✅ Side by side, stacked, in %, vertical, horizontal, sorted, negative values
+- ✅ Warning of legibility beyond a number of categories (`legible`, 50); dates do not count, as they are read as a whole
 
 ## 6. Around the marks
 
@@ -192,13 +192,17 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Choices of the maintainer, mock-ups drawn again and approved, decisions 23 to 27 |
 | 2026-12-27 | Base of the library, `packages/abscisse/` (step 3) |
 | 2026-12-27 | Lines (step 4) |
+| 2026-12-27 | Bars (step 5) |
 
 What changed on the way:
 
 - Numbers and dates stand on X where their value says, where the mock-ups spread them evenly: dates that come irregularly showed slopes that do not exist.
 - A line beyond the bounds given to an axis is cut by computation, without a mask of SVG, which needs a name unique in the page; the points left out are counted under the chart.
 - `format` is told where a value is written: a date (`tick`), the longer period under it (`tier`), a share (`share`).
+- Bars start at 0 whatever the bounds given: one that leaves 0 out is not used, and the chart says so. A logarithmic axis is refused, as it has no 0.
+- Numbers on X stand side by side under bars, which show categories, and where their value says under lines. Dates stand where they fall under both.
+- A slice covered in part narrows the whole group of bars, which stay together, down to 3 pixels a bar: 5 days out of a quarter would not be seen.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
 - `web/` does not depend on Abscisse yet: the dependency comes with its first use, at step 12.
 
-**Left**: steps 5 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 6 to 15. The conclusion is completed as the steps are done.
