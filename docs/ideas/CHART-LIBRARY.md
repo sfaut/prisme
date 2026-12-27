@@ -32,17 +32,10 @@ It starts as a package of its own in this repository, then moves to its own repo
 
 ```
 packages/abscisse/    its package.json, sources, tests, examples and README
-web/                  uses it as any dependency
+web/                  uses it through an alias to its sources
 ```
 
-```json
-{
-  "dependencies": {
-    "abscisse": "file:../packages/abscisse"
-  }
-}
-```
-
+- `abscisse` is an alias of `web/vite.config.ts` and `web/tsconfig.app.json` to `packages/abscisse/src/index.ts`: a change of the library shows at once, without a build. A dependency `file:../packages/abscisse` would link the built files, to be built again at each change.
 - Prisme writes `import { createChart } from 'abscisse'`, as it will once the library is on npm.
 - The API and its use change in one commit while the needs of Prisme shape it; two repositories would ask for a version, or a link, at each trial.
 - A rule of ESLint refuses an import from Prisme in the package, and its tests run without Prisme.

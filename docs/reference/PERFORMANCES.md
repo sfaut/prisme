@@ -2790,7 +2790,7 @@ again, tooltip and guides included, without the painting.
 points: a frame lasts 16 ms at 60 images per second. In a chart that is reduced, only the
 points drawn are read, which keep the peaks.
 
-## 33. Periods of the Pivoteur, 1 million rows
+## 33. Periods of the Pivoteur and figures of the charts, 1 million rows
 
 **Measure of the periods**, on 2026-12-27, `bench/periods` (engine native, one thread,
 fastest of three passes): `SUM` of an amount by period in the rows and by channel, of
@@ -2811,4 +2811,15 @@ The free slices and the periods without a row leave the other tables as fast: th
 of `bench/widths` take 368 and 375 ms ("high"), 128 and 133 ms ("low") in two runs,
 against 500 and 363 ms, 134 and 131 ms before them (commit `33e5c7bd`).
 
-**Decision**: the engine adds the periods without a row, up to 100,000.
+**Measure of the providers of a chart**, on 2026-12-27, in Node.js, without a Worker: the
+first answer to a question, on 1,000,000 instants spread over 3 years.
+
+| Question | `pivotProvider`, engine in WebAssembly | `dataProvider`, in the page |
+|---|---|---|
+| `SUM` by month | 905 ms, the reading of the dates and of the amounts included | 2,320 ms |
+| `SUM` by day and by country | 137 ms | 1,494 ms |
+| `SUM` by 20 minutes | 437 ms | 1,843 ms |
+
+**Decision**: the periods without a row are added by the engine, up to 100,000, and the
+charts of Prisme take their figures from it: they come faster, and in the Worker the page
+stays free. `dataProvider` serves the pages that use Abscisse without Prisme.

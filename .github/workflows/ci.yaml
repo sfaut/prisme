@@ -83,6 +83,9 @@ jobs:
             exit 1
           fi
       - run: npm ci
+      # The interface compiles Abscisse from its sources, with its dependencies.
+      - run: npm ci
+        working-directory: packages/abscisse
       # The project's lint and format scripts fix the files (--fix, --write):
       # the CI calls the tools in check mode.
       - name: Formatting (Prettier)
@@ -243,6 +246,8 @@ jobs:
       - uses: mozilla-actions/sccache-action@v0.0.11
       - run: npm ci
         working-directory: web
+      - run: npm ci
+        working-directory: packages/abscisse
       - name: Build of the interface
         run: npm run build-only
         working-directory: web

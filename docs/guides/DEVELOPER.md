@@ -62,6 +62,7 @@ cargo run
 ```
 cd web
 npm install          # the first time, or after a dependency change
+npm install --prefix ../packages/abscisse   # likewise: the charting library
 npm run dev
 ```
 
@@ -467,6 +468,12 @@ The operand of a filter on a measure is checked twice: by the interface, for the
 
 **Tests.** `cargo test -p prisme-store`, `-p prisme-pivot` (the example of the specification, `crates/pivot/src/tests.rs`) and `-p prisme-web-engine` run natively. In `web/`, the specs `pivotConfig`, `pivotLayout`, `pivotClient`, `pivotEngine`, `pivotMenus`, `pivotFilterMenu`, `PivotSections.component`, `PivotConcatSubmenus.component`, `PivotFilterSubmenus.component`, `PivotLayoutPopover.component` and `PivotFilterValues.component` run with the other Vitest tests. `node bench/pivot/run.mjs` measures the engine (see "Benchmarks"). After a change of `crates/store`, `crates/pivot` or `crates/web-engine`, see "Working on the interface" for its rebuild.
 
+### Figures of the charts
+
+`pivotProvider` (`web/src/components/chart/pivotProvider.ts`) gives a chart of Abscisse the figures of the engine, so that a chart and a pivot table of one result show the same numbers. X is the level of the rows, with its periods without a row; the levels under it and the series are those of the columns. One table answers a question, with three measures of its own: `COUNT(*)`, which tells the rows without a date, left out, and `MIN` and `MAX` of the date, which give the first and last dates of the data. `periodNames.ts` writes the periods in the neutral names of Abscisse (`2026-Q1`), where the engine writes `2026-T1`. A question without a computation draws the rows kept by the filter of the grid, read by `dataProvider` of Abscisse.
+
+The spec `pivotProvider` asks the same questions to `dataProvider`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the series, the bounds, the rows without a date. The order of the texts alone differs, that of the grid here, that of the rows there.
+
 ## Notebook
 
 The notebook follows `docs/roadmaps/NOTEBOOK.md`, whose decisions the code cites.
@@ -643,6 +650,8 @@ npm run format                       # formatting (Prettier)
 npm run build                        # the three entries (core, Vue, HTML element) and their types, in dist/
 ```
 
+The interface imports it as `abscisse`, an alias to its sources (`web/vite.config.ts`, `web/tsconfig.app.json`): a change of the library shows at once, without a build. Its dependencies come from its own `node_modules`, which `npm install` fills in its folder.
+
 One suite (`tests/wrappers.test.ts`) runs on the core, on the Vue component and on the HTML element: they hold the same contract. The names of the slices of dates are those measured on DuckDB ([SQL-COMPARISON.md](../reference/SQL-COMPARISON.md), section 3.24). A new kind of chart adds its examples in a file of its own, `examples/<kind>.ts`.
 
 ## Benchmarks
@@ -691,6 +700,14 @@ cargo run --release --manifest-path bench/widths/Cargo.toml --target-dir target/
 
 The rows and the two pivots are those of `bench/pivot` ("high" and "low", 12 measures, every subtotal and total), generated the same way. For each pivot, best of 3 passes: the computation of the table, the first reading of the lengths of its texts, each pass on a table of its own, then a new layout of the table, and the next reading, which reuses what the first one kept. The command prints a Markdown table, each reading with its share of the step it follows.
 
+### Periods of the Pivoteur
+
+`bench/periods/` measures what each precision of the dates costs, the first time and then for a table alone, and what the periods without a row add (`docs/reference/PERFORMANCES.md`, section 33): the engine of Prisme itself, native, on one thread, for the question of a chart, `SUM` by period in the rows and by channel in the columns. From the root of the repository:
+
+```
+cargo run --release --manifest-path bench/periods/Cargo.toml --target-dir target/periods-bench   # 1,000,000 rows
+```
+
 ### Translation of the interface
 
 `bench/i18n/` measures what `vue-i18n` and a language cost in the bundle (`docs/reference/PERFORMANCES.md`, section 21), and lists the texts written in the components (`docs/roadmaps/I18N.md`, step 0). From the root of the repository:
@@ -698,14 +715,6 @@ The rows and the two pivots are those of `bench/pivot` ("high" and "low", 12 mea
 ```
 node bench/i18n/run.mjs [KEYS]       # builds two entries in a temporary folder (network: installs Vite and vue-i18n), 1,100 messages by default
 node bench/i18n/inventory.cjs web    # texts of the templates and of the scripts, by area
-```
-
-### Periods of the Pivoteur
-
-`bench/periods/` measures what each precision of the dates costs, the first time and then for a table alone, and what the periods without a row add (`docs/reference/PERFORMANCES.md`, section 33): the engine of Prisme itself, native, on one thread, for the question of a chart, `SUM` by period in the rows and by channel in the columns. From the root of the repository:
-
-```
-cargo run --release --manifest-path bench/periods/Cargo.toml --target-dir target/periods-bench   # 1,000,000 rows
 ```
 
 ### Streaming of the rows to the Pivoteur
@@ -1216,7 +1225,7 @@ web/               Vue interface
   src/stores/      shared state (connections, settings)
   src/utils/       utilities of no area: shared clock, delayed flag, downloads, formats of the volumes, durations and instants, theme lengths, color mode, stored preferences
 packages/
-  abscisse/        charting library, which knows nothing of Prisme (not used by the interface yet)
+  abscisse/        charting library, which knows nothing of Prisme; the interface compiles it from its sources
     src/           contracts/, settings/, dates/, data/ (question, provider), scene/ (layout), draw/ (SVG), chart/ (life of a chart); index.ts, vue.ts and element.ts are its entries
     tests/         tests, run without Prisme
     examples/      example page, without a framework
@@ -1232,6 +1241,7 @@ bench/             benchmarks, outside the workspace
   sqlite/          behaviours of the SQLite embedded in Prisme that its connector relies on, for docs/reference/SQL-COMPARISON.md (cargo run)
   store/           reception of a result, and windows of rows asked to a Worker (run.mjs, trace.mjs, profile.mjs)
   streaming/       a table of the Pivoteur kept up to date while the rows of a result arrive (cargo run, run.mjs)
+  periods/         precisions of the dates of the Pivoteur, and periods without a row (cargo run)
   widths/          default widths of the columns of values of the Pivoteur (cargo run)
 docs/              documents: README.md, their index, and CHANGELOG.md
   guides/          how to work on Prisme: this guide, translation
@@ -1241,7 +1251,6 @@ docs/              documents: README.md, their index, and CHANGELOG.md
   ideas/           ideas and open questions
   upstream/        drafts of tickets for the dependencies and for Chromium
 design/            brief of the interface for Claude Design (README.md)
-  periods/         precisions of the dates of the Pivoteur, and periods without a row (cargo run)
   capture/         script that retakes the screenshots
   screenshots/     screenshots of the interface, referred to by the brief
 servers/           data of the development servers (compose.yaml)

@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 7 to 15.
+> **Left**: steps 8 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -136,8 +136,8 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 7. Pivoteur
 
-- ⬜ Computations asked of the engine (`docs/roadmaps/PIVOTER.md`, section 7), classes of numbers excepted
-- ⬜ `pivotProvider`; tests that compare its figures with those of the table, and its dates with those of `dataProvider`
+- ✅ Computations asked of the engine (`docs/roadmaps/PIVOTER.md`, section 7), classes of numbers excepted
+- ✅ `pivotProvider`; tests that compare its figures with those of the table, and its dates with those of `dataProvider`
 
 ## 8. Pie and donut
 
@@ -195,6 +195,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Lines (step 4) |
 | 2026-12-27 | Bars (step 5) |
 | 2026-12-27 | Around the marks (step 6) |
+| 2026-12-27 | Computations of the Pivoteur for the charts, `pivotProvider` (step 7) |
 
 What changed on the way:
 
@@ -208,6 +209,7 @@ What changed on the way:
 - A fixed line stands at a date between two slices too: on 14 February, it crosses the month of February at its middle.
 - The drawing is a slider for a screen reader, which reads the figures of each X as the arrows move.
 - The numbers shortened and the money (decision 26) belong to `format`, hence to Prisme, with the preferences (step 12).
-- `web/` does not depend on Abscisse yet: the dependency comes with its first use, at step 12.
+- `web/` compiles Abscisse from its sources, under an alias, since `pivotProvider` (step 7): a dependency `file:` would need the library built at each change.
+- `pivotProvider` puts X in the rows of the table and the series in its columns, asks for the first and last dates and for the number of rows without a date in the same table, and keeps the order of the texts of the grid.
 
-**Left**: steps 7 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 8 to 15. The conclusion is completed as the steps are done.
