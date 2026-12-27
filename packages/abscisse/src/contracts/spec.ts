@@ -3,17 +3,28 @@
  */
 
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel' | 'gauge'
+  kind:
+    | 'lines'
+    | 'bars'
+    | 'pie'
+    | 'histogram'
+    | 'ranks'
+    | 'flows'
+    | 'radar'
+    | 'funnel'
+    | 'gauge'
+    | 'units'
 
   /**
-   * Left out by a ranking without a period, drawn as a podium and by a gauge of one
-   * figure.
+   * Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by
+   * units whose parts are the series.
    */
   x?: Dimension
   y: Measure[]
 
   /**
-   * One line, one color of bars... per value of this column.
+   * One line, one color of bars... per value of this column. In units, the
+   * parts of each drawing, one drawing per value of X.
    */
   series?: Dimension
 

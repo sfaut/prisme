@@ -33,6 +33,7 @@ const KINDS = [
   'radar',
   'funnel',
   'gauge',
+  'units',
 ] as const
 
 /**
@@ -216,7 +217,8 @@ export function settleSpec(spec: unknown): ChartSpec {
     ...optional(choice('given', ['given', 'value']), given, 'sort', path),
     ...optional(choice('highest', ['highest', 'lowest']), given, 'best', path),
   }
-  const alone = kind === 'ranks' || kind === 'gauge'
+  const alone =
+    kind === 'ranks' || kind === 'gauge' || (kind === 'units' && settled.series !== undefined)
   if (!alone && settled.x === undefined) {
     throw new ChartError('setting-missing', { path: 'spec.x', expected: '{ field: "month" }' })
   }
@@ -227,6 +229,7 @@ export function settleSpec(spec: unknown): ChartSpec {
     throw new ChartError('ranks-one-figure', { count: y.length })
   if (kind === 'funnel' && y.length > 1)
     throw new ChartError('funnel-one-figure', { count: y.length })
+  if (kind === 'units' && y.length > 1) throw new ChartError('one-figure', { count: y.length })
   if (kind === 'gauge' && settled.x !== undefined && y.length > 1)
     throw new ChartError('gauge-rings', { count: y.length })
   if (kind === 'gauge' && settled.series !== undefined) throw new ChartError('gauge-series')

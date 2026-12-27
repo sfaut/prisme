@@ -34,6 +34,7 @@ export interface ChartOptions {
   flows?: FlowOptions
   funnel?: FunnelOptions
   gauge?: GaugeOptions
+  units?: UnitOptions
 
   /**
    * Area under each line. Default: 'auto', when the lines are stacked.
@@ -309,6 +310,148 @@ export interface GaugeTarget {
    * Default: that of the texts.
    */
   color?: string
+}
+
+/**
+ * Outlines that the library knows, each one as a mark and as an arrangement.
+ */
+export type OutlineName =
+  | 'triangle'
+  | 'diamond'
+  | 'hexagon'
+  | 'star'
+  | 'heart'
+  | 'drop'
+  | 'house'
+  | 'person'
+  | 'tree'
+  | 'bolt'
+
+/**
+ * An outline of one's own: the `d` of an SVG path, in a box of 100 by 100 unless `box` says
+ * another one.
+ */
+export interface OwnOutline {
+  path: string
+
+  /**
+   * Left, top, width and height, as the `viewBox` of an SVG.
+   */
+  box?: number[]
+}
+
+/**
+ * An image as a mark: its address, or a file as a `data:` address.
+ */
+export interface OwnImage {
+  image: string
+
+  /**
+   * Fills the image with the color of its part, its transparent areas left aside. Without it, the
+   * image keeps its colors, which no longer tell the parts. Default: true.
+   */
+  tint?: boolean
+}
+
+/**
+ * Units: one mark for one unit, or for a number of them. A waffle is the arrangement 'grid' with
+ * the mark 'square'.
+ */
+export interface UnitOptions {
+  /**
+   * Default: 'circle'.
+   */
+  mark?: 'circle' | 'square' | OutlineName | OwnOutline | OwnImage
+
+  /**
+   * How the marks stand together: in rows, as seats around a circle or a half circle, in one group
+   * or in one column per part, or inside an outline. Default: 'grid'.
+   */
+  layout?: 'grid' | 'circle' | 'half' | 'groups' | 'columns' | 'funnel' | OutlineName | OwnOutline
+
+  /**
+   * What the marks count: the values (default), or the shares of a whole.
+   */
+  count?: 'value' | 'share'
+
+  /**
+   * Value of one mark. Default: 0, for the round number that keeps `most` marks at most; it is
+   * then written under the drawing.
+   */
+  each?: number
+
+  /**
+   * Default: 400.
+   */
+  most?: number
+
+  /**
+   * Marks of a drawing of shares. Default: 100.
+   */
+  total?: number
+
+  /**
+   * The whole that the parts are taken from, the rest being drawn in gray. Default: 0, for their
+   * sum.
+   */
+  whole?: number
+
+  /**
+   * Marks of a row, in a grid and in each column of 'columns'. Default: 0, for as many as make the
+   * greatest marks; 10 in a grid of shares.
+   */
+  columns?: number
+
+  /**
+   * Way the parts follow one another in a grid, in an outline and around a circle, where 'right'
+   * gives each one a sector, 'down' the outer rows first, 'up' the inner ones first. Default:
+   * 'auto', 'right' around a circle, 'down' elsewhere.
+   */
+  fill?: 'auto' | 'down' | 'up' | 'right'
+
+  /**
+   * Seats of 'circle' and 'half': the part of the circle that they take, in degrees, from 30 to
+   * 360. Default: 0, for 360 and 180.
+   */
+  sweep?: number
+
+  /**
+   * Seats: radius of the hole in the middle, as a share of that of the whole. Default: null, for
+   * 0.18 around a circle and 0.36 in a half circle.
+   */
+  hole?: number | null
+
+  /**
+   * Seats: number of rows, which then decides of the hole. Default: 0, as the marks need.
+   */
+  rows?: number
+
+  /**
+   * Turns the seats or an outline, clockwise, in degrees. Default: 0.
+   */
+  turn?: number
+
+  /**
+   * Funnel: width of its tube and height of its tube, as shares of its own. Default: 0.28 and 0.4.
+   */
+  neck?: number
+  tube?: number
+
+  /**
+   * 'groups' and 'columns': parts side by side. Default: 0, for as many as make the greatest groups,
+   * and for all the columns.
+   */
+  across?: number
+
+  /**
+   * 'groups' and 'columns': writes the name and the figure of each part under it. Default: true.
+   */
+  names?: boolean
+
+  /**
+   * Room between two marks, as a share of their distance. Default: 0.15.
+   */
+  gap?: number
 }
 
 export interface FlowOptions {

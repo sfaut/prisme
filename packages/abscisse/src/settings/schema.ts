@@ -5,7 +5,7 @@
 
 import type { ChartOptions, Reference, Size } from '../contracts/options'
 import { PALETTE } from './colors'
-import { readBand, readTarget } from './marks'
+import { layoutRule, markRule, readBand, readTarget } from './marks'
 import {
   choice,
   color,
@@ -117,6 +117,11 @@ const heading = (height: number, bold: boolean) => ({
   color: orEmpty,
 })
 
+/**
+ * Most marks of a drawing: beyond, they are no longer told apart, and slow the page.
+ */
+export const MOST_MARKS = 5000
+
 const SCHEMA: Schema<ChartOptions> = {
   size,
   interactive: flag(true),
@@ -170,6 +175,26 @@ const SCHEMA: Schema<ChartOptions> = {
     bands: list([], readBand),
     targets: list([], readTarget),
     value: flag(true),
+  },
+  units: {
+    mark: markRule,
+    layout: layoutRule,
+    count: choice('value', ['value', 'share']),
+    each: number(0, 0),
+    most: whole(400, 1, MOST_MARKS),
+    total: whole(100, 1, MOST_MARKS),
+    whole: number(0, 0),
+    columns: whole(0),
+    fill: choice('auto', ['auto', 'down', 'up', 'right']),
+    sweep: number(0, 0, 360),
+    hole: orNull(number(0, 0, 0.9)),
+    rows: whole(0),
+    turn: number(0, -360, 360),
+    neck: number(0.28, 0.02, 1),
+    tube: number(0.4, 0, 0.95),
+    across: whole(0),
+    names: flag(true),
+    gap: number(0.15, 0, 0.9),
   },
   area: choice('auto', ['auto', true, false]),
   areaOpacity: number(0.25, 0, 1),

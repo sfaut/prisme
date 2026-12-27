@@ -49,6 +49,7 @@ A chart is made of **what** to draw (`spec`), **where** the figures come from (`
 | `funnel`    | What is left of a quantity, step after step           | `options.funnel`    |
 | `flows`     | Sankey: flows from a source to a target               | `options.flows`     |
 | `gauge`     | A figure on a dial, or one ring per value             | `options.gauge`     |
+| `units`     | One mark per unit: waffle, assembly, pictograms       | `options.units`     |
 
 Every setting has a default. They are described where they are declared: `src/contracts/spec.ts` and `src/contracts/options.ts`.
 
