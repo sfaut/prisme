@@ -560,6 +560,12 @@ const RANKS: SettingGroup = {
       control: { type: 'number', fallback: 0, min: 0, max: 50 },
     },
     {
+      name: 'ranks.width',
+      label: () => t('chart.setting.line_width'),
+      kinds: ['ranks'],
+      control: { type: 'number', fallback: 3, min: 1, max: 12, unit: pixels },
+    },
+    {
       name: 'ranks.bend',
       label: () => t('chart.setting.ranks_bend'),
       help: () => t('chart.help.ranks_bend'),
@@ -580,6 +586,13 @@ const RANKS: SettingGroup = {
           ['end', () => t('chart.choice.at_end')],
         ],
       },
+    },
+    {
+      name: 'ranks.fade',
+      label: () => t('chart.setting.ranks_fade'),
+      help: () => t('chart.help.ranks_fade'),
+      kinds: ['ranks'],
+      control: { type: 'switch', fallback: true },
     },
     {
       name: 'ranks.gap',

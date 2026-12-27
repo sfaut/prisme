@@ -760,6 +760,12 @@ export interface RankOptions {
 
   /** Podium: gap with the first. Default: false. */
   gap?: boolean
+
+  /** Thickness of the lines, in pixels. Default: 3. */
+  width?: number
+
+  /** Makes the other series lighter while one is read. Default: true. */
+  fade?: boolean
 }
 
 export interface FunnelOptions {
@@ -1087,7 +1093,7 @@ Three charts answer three questions **[decided]**; the first and the last are in
 
 The drawing of the last follows [this ranking of languages](https://www.developpez.net/forums/attachments/p625907d1/a/a/a) **[decided]**: the periods at the top, the rank in a disc, the names at both ends, a line flat near each disc. With `ranks.top`, a series that leaves the first ranks ends in a short line, and one that comes back is joined by a dotted line passing below. The turn between two discs is a drawing, as is a straight line: no rank exists between two periods.
 
-Equal series stand one under the other, with the same rank in their discs, in the order of the period before. Under the pointer, the line of a series passes over the others. A podium counts the series it has no room for, and becomes three lines put forward in a frame narrower than 400 pixels.
+Equal series stand one under the other, with the same rank in their discs, in the order of the period before. Under the pointer, the line of a series passes over the others, which become lighter (`ranks.fade`). A podium counts the series it has no room for, and becomes three lines put forward in a frame narrower than 400 pixels.
 
 A slope chart, which joins two dates by a straight line per series, is the kind `lines` with two values on X; it keeps the gaps that ranks hide.
 

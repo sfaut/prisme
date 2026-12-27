@@ -208,3 +208,29 @@ describe('ranks along the periods', () => {
     expect(JSON.stringify(many.scene.shapes)).not.toMatch(/NaN|null/)
   })
 })
+
+describe('lines of the ranks', () => {
+  it('are as thick as asked', async () => {
+    const { scene } = await draw(BUMP, YEARS, { ranks: { width: 6 } })
+    const widths = scene.shapes
+      .filter(({ name }) => name === 'path')
+      .map(({ attributes }) => attributes['stroke-width'])
+    expect(new Set(widths)).toEqual(new Set([6]))
+  })
+
+  it('make the others lighter while one is read, unless refused', async () => {
+    const veiled = async (fade: boolean, series: number) => {
+      const { surface } = await draw(BUMP, YEARS, { ranks: { fade } })
+      return surface.guides({ place: 0, series }, 0, 0).over.some(({ name }) => name === 'rect')
+    }
+    expect(await veiled(true, 1)).toBe(true)
+    expect(await veiled(true, -1)).toBe(false)
+    expect(await veiled(false, 1)).toBe(false)
+  })
+
+  it('keep the names of the one that is read', async () => {
+    const { surface } = await draw(BUMP, YEARS)
+    const { over } = surface.guides({ place: 0, series: 1 }, 0, 0)
+    expect(over.filter(({ text }) => text === 'b')).toHaveLength(2)
+  })
+})

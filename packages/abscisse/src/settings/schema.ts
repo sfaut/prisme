@@ -143,6 +143,8 @@ const SCHEMA: Schema<ChartOptions> = {
     bend: number(0.5, 0, 1),
     names: choice('both', ['both', 'end']),
     gap: flag(false),
+    width: number(3, 0),
+    fade: flag(true),
   },
   flows: {
     gap: number(0, 0),

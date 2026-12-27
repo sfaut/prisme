@@ -79,7 +79,7 @@ The default is between brackets, and is set in Preferences > Graphiques.
 | Pie | hole (0; donut: 60%), center (total), labels (outside, name and share), "Autres" (under 2%, or beyond 8 slices), levels shown (all), width of the rings (equal) | — |
 | Histogram | number of classes (20), empty classes (at 0) | width and bounds of the classes |
 | Sankey | gap between flows (0 px), elbow (70%), outline (1 px), gap between nodes (18 px), width of the nodes (12 px), opacity (45%) | — |
-| Ranking | ranks shown (all), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
+| Ranking | ranks shown (all), thickness of the lines (3 px), other series lighter under the pointer (yes), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
 | Dates | first and last slices at the extent of the data (yes) | — |
 | Numbers | format (number), currency (euro), large numbers shortened (never), their decimals (1), decimals (those of the data), decimals of the shares (1) | — |
 | Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: yes, unless a bound is given; lines: no) | title, lowest, highest, linear or logarithmic |

@@ -214,6 +214,16 @@ export interface RankOptions {
    * Podium: gap with the first. Default: false.
    */
   gap?: boolean
+
+  /**
+   * Thickness of the lines, in pixels. Default: 3.
+   */
+  width?: number
+
+  /**
+   * Makes the other series lighter while one is read. Default: true.
+   */
+  fade?: boolean
 }
 
 export interface FunnelOptions {
