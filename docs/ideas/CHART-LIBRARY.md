@@ -1050,7 +1050,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series.
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar** (2026-12-27): several measures on axes around a center, one outline per series. The **funnel** (2026-12-27): what is left of a quantity from one step to the next, each step with its share of the first one and of the one before.
 
 ## 7. Large results
 
