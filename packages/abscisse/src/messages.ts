@@ -36,8 +36,6 @@ const ENGLISH = {
   'value-date': '"{field}" holds {given} in row {row}, not a date',
   'share-negative': '"{x}" has a negative value, which has no share: use stack "values"',
   'log-and-stack': 'a stack starts at 0, which a logarithmic axis does not have: use one of them',
-  'log-and-bars':
-    'bars start at 0, which a logarithmic axis does not have: use a linear axis, or lines',
   'point-twice': '{count} values for {point}: say what to compute, with compute: "sum" for example',
   'table-type': 'the provider answered with {given}, not with a table',
   'table-columns': 'the provider answered with {given} columns, {expected} asked',
@@ -45,6 +43,11 @@ const ENGLISH = {
 
   // Errors of the drawing
   'kind-not-drawn': 'the kind "{kind}" is not drawn yet',
+
+  // Told by the tooltip, or by a screen reader
+  total: 'Total',
+  'summary-lines': 'Lines of {names}, from {first} to {last}',
+  'summary-bars': 'Bars of {names}, from {first} to {last}',
 
   // Told beside the drawing
   waiting: 'Reading the figures…',
@@ -56,6 +59,7 @@ const ENGLISH = {
   'slices-partial': 'Incomplete: {names}',
   'out-of-bounds': 'Values beyond the bounds of the axes: {count}',
   'log-left-out': 'Points left out, 0 or below on a logarithmic axis: {count}',
+  'reference-outside': 'Fixed line beyond the axes: {names}',
   crowded: 'Hard to read: {count} categories',
   reduced: 'Reduced to what the screen can show, peaks kept: {count} points',
 } as const

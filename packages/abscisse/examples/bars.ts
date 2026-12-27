@@ -50,6 +50,17 @@ const PRODUCTS: Columns = {
 }
 
 /**
+ * Orders by channel, whose sizes go from ten to several hundred thousand.
+ */
+const ORDERS = [
+  { channel: 'Web', orders: 480_000 },
+  { channel: 'Shops', orders: 61_000 },
+  { channel: 'Phone', orders: 3_900 },
+  { channel: 'Fairs', orders: 240 },
+  { channel: 'Post', orders: 12 },
+]
+
+/**
  * The examples, in the order of the page.
  */
 export const BARS: Example[] = [
@@ -165,6 +176,26 @@ export const BARS: Example[] = [
     data: SHOPS,
     spec: BY_SHOP,
     options: { axes: { y: { min: 180, max: 450 } } },
+  },
+  {
+    title: 'Logarithmic axis',
+    text: 'From 12 to 480,000: every bar is read. They start at the power of ten under the smallest figure.',
+    data: ORDERS,
+    spec: { kind: 'bars', x: { field: 'channel' }, y: [{ field: 'orders' }], sort: 'value' },
+    options: { axes: { y: { scale: 'log' } }, valueLabels: { show: 'all' } },
+  },
+  {
+    title: 'Logarithmic axis, horizontal',
+    text: 'The same figures, along the width.',
+    data: ORDERS,
+    spec: {
+      kind: 'bars',
+      x: { field: 'channel' },
+      y: [{ field: 'orders' }],
+      direction: 'horizontal',
+      sort: 'value',
+    },
+    options: { axes: { y: { scale: 'log' } }, valueLabels: { show: 'all' } },
   },
   {
     title: 'Settings of the bars',

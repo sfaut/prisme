@@ -15,6 +15,8 @@ const VARIABLES = {
   surface: ['--abscisse-surface', '#ffffff'],
   warning: ['--abscisse-warning', '#a16207'],
   error: ['--abscisse-error', '#dc2626'],
+  tooltip: ['--abscisse-tooltip', '#27272a'],
+  tooltipText: ['--abscisse-tooltip-text', '#f4f4f5'],
 } as const
 
 /**
@@ -32,6 +34,8 @@ export const PAGE: Colors = {
   surface: `var(${VARIABLES.surface.join(', ')})`,
   warning: `var(${VARIABLES.warning.join(', ')})`,
   error: `var(${VARIABLES.error.join(', ')})`,
+  tooltip: `var(${VARIABLES.tooltip.join(', ')})`,
+  tooltipText: `var(${VARIABLES.tooltipText.join(', ')})`,
   font: 'inherit',
 }
 
@@ -51,6 +55,8 @@ export function resolve(element: Element): Colors {
     surface: value(VARIABLES.surface),
     warning: value(VARIABLES.warning),
     error: value(VARIABLES.error),
+    tooltip: value(VARIABLES.tooltip),
+    tooltipText: value(VARIABLES.tooltipText),
     font: style.fontFamily || 'sans-serif',
   }
 }

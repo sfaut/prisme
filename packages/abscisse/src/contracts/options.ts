@@ -205,7 +205,9 @@ export interface AxisOptions {
 
   /**
    * Axis of numbers. Default: 'linear'. A logarithmic axis has no place for 0 nor below: these
-   * values are left out, and told in the chart.
+   * values are left out, and told in the chart. Bars start at its lowest value, the power of ten
+   * under the smallest figure unless `min` says otherwise: their ends tell the figures, their
+   * lengths no longer compare them. A stack has no logarithmic axis.
    */
   scale?: 'linear' | 'log'
   grid?: boolean
@@ -230,7 +232,11 @@ export interface AxisLabelOptions {
  * Follows the pointer.
  */
 export interface GuideOptions {
-  line?: 'none' | 'solid' | 'dashed' | 'band'
+  /**
+   * On X, default: 'auto', a line for lines, a band for bars. On Y, default: 'none'; a band is
+   * drawn as a line.
+   */
+  line?: 'auto' | 'none' | 'solid' | 'dashed' | 'band'
 
   /**
    * Value shown on the axis. Default: false.
@@ -269,6 +275,11 @@ export interface LegendOptions {
    * Default: 'top'.
    */
   place?: 'top' | 'right' | 'bottom' | 'none'
+
+  /**
+   * Shown for a single series too. Default: false.
+   */
+  single?: boolean
 }
 
 export interface TooltipOptions {

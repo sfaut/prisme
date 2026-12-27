@@ -28,6 +28,11 @@ export interface NumberScale {
   at(value: number): number
 
   /**
+   * Value at a position.
+   */
+  valueAt(position: number): number
+
+  /**
    * Round values to write, about as many as asked.
    */
   ticks(count: number): number[]
@@ -90,6 +95,7 @@ export function scaleNumbers(
   const at = (value: number) => settled(value)
   return {
     at,
+    valueAt: (position) => settled.invert(position),
     ticks: (count) => {
       const ticks = log ? ticksOfLog(first, last, count) : settled.ticks(count)
       return withBounds(ticks, [min, max], at)

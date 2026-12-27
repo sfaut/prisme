@@ -16,12 +16,14 @@ import { ChartError, type ChartMessage, describeInEnglish } from '../messages'
 import { layout, messageScene } from '../scene/layout'
 import { measureIn } from '../scene/measure'
 import { type Model, modelOf } from '../scene/model'
+import { inkOn } from '../scene/ink'
+import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
 import { type SettledOptions, settleOptions } from '../settings/schema'
 import { number } from '../settings/rules'
 import { settleSpec } from '../settings/spec'
 import { createEmitter } from './events'
-import { spotAt } from './pick'
+import { createReader } from './reader'
 import { createStage } from './stage'
 
 /**
@@ -66,6 +68,12 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   const stage = createStage(element, () => {
     if (!scheduled) draw()
   })
+  const reader = createReader(stage.root, ({ plot }, { place, series }) => {
+    if (plot === null || state.state !== 'drawn') return
+    const x = plot.model.x[place] ?? null
+    const name = spec?.series === undefined ? undefined : plot.model.series[series]?.name
+    emitter.emit('pick', { x, ...(name === undefined ? {} : { series: name }) })
+  })
   const given: ChartInput = { ...input }
   // The first pass comes after the current task: the application can listen before it.
   const changed = new Set<string>(['spec', 'provider', 'options'])
@@ -106,6 +114,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
     model = null
     scene = null
     stage.wait(false)
+    reader.clear()
     stage.show(describe(detail), PAGE.error)
     enter({ state: 'error', message: detail })
   }
@@ -212,24 +221,22 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
   }
 
   /**
-   * Places the shapes at a size.
+   * Gathers what a layout needs, at a size.
    *
-   * @param figures Figures.
    * @param size Size of the drawing.
    * @param colors Colors and font.
    * @param font Font to measure the texts with.
    */
-  function place(
-    figures: Model,
+  function settingOf(
     size: { width: number; height: number },
     colors: Colors,
     font: string,
-  ): Scene {
+  ): Setting {
     const settled = options as SettledOptions
     const series = settled.colors.map((color) =>
       colors === PAGE ? color : resolveColor(color, stage.root),
     )
-    return layout(figures, {
+    return {
       spec: spec as ChartSpec,
       options: { ...settled, colors: series },
       size,
@@ -237,7 +244,8 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       measure: measureIn(font),
       format: given.format ?? asIs,
       describe,
-    })
+      ink: (color) => inkOn(resolveColor(color, stage.root)),
+    }
   }
 
   /**
@@ -249,29 +257,26 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       stage.wait(false)
       if (isEmpty(model)) {
         scene = null
+        reader.clear()
         stage.show(describe({ code: 'empty', values: {} }), PAGE.muted)
         return enter({ state: 'empty' })
       }
       const size = stage.room()
       if (size === null) return
-      scene = place(model, size, PAGE, resolve(stage.root).font)
-      stage.show(toElement(scene, PAGE.font, element.ownerDocument))
+      const setting = settingOf(size, PAGE, resolve(stage.root).font)
+      scene = layout(model, setting)
+      const svg = toElement(scene, PAGE.font, element.ownerDocument)
+      const focused = stage.root.contains(element.ownerDocument.activeElement)
+      stage.show(svg)
+      reader.show(scene, setting, svg)
+      // The drawing is another element: who was reading it with the keyboard stays there.
+      if (focused) svg.focus({ preventScroll: true })
       enter({ state: 'drawn' })
     } catch (error) {
       fail(error)
     }
   }
 
-  stage.root.addEventListener('click', (event) => {
-    const svg = stage.root.firstElementChild
-    if (state.state !== 'drawn' || options?.interactive !== true) return
-    if (scene === null || model === null || svg === null) return
-    const spot = spotAt(scene, svg, event)
-    if (spot === null) return
-    const x = model.x[spot.place] ?? null
-    const series = spec?.series === undefined ? {} : { series: model.series[spot.series]?.name }
-    emitter.emit('pick', { x, ...series })
-  })
   schedule()
 
   return {
@@ -286,7 +291,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       const height = number(0, 1).read(size?.height, 'size.height')
       const colors = resolve(stage.root)
       if (model !== null && table !== null && options !== null && state.state === 'drawn') {
-        return toText(place(model, { width, height }, colors, colors.font), colors.font)
+        return toText(layout(model, settingOf({ width, height }, colors, colors.font)), colors.font)
       }
       const message = state.state === 'error' ? state.message : { code: state.state, values: {} }
       const color = state.state === 'error' ? colors.error : colors.muted
@@ -297,6 +302,7 @@ export function createChart(element: HTMLElement, input: ChartInput): Chart {
       if (destroyed) return
       destroyed = true
       stopReading()
+      reader.destroy()
       stage.remove()
       emitter.clear()
     },

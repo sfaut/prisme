@@ -6,6 +6,7 @@
 import type { ChartInput } from 'abscisse'
 
 const NUMBER = new Intl.NumberFormat('fr')
+const SHARE = new Intl.NumberFormat('fr', { maximumFractionDigits: 1 })
 
 /**
  * Forms of the dates, by the place and by the length of their name.
@@ -16,11 +17,13 @@ const FORMS: Record<string, Intl.DateTimeFormatOptions> = {
   'tier 7': { month: 'long', year: 'numeric' },
   'tier 10': { day: 'numeric', month: 'long', year: 'numeric' },
   'label 7': { month: 'long', year: 'numeric' },
+  'tooltip 7': { month: 'long', year: 'numeric' },
+  'tooltip 10': { day: 'numeric', month: 'long', year: 'numeric' },
   'label 10': { day: 'numeric', month: 'long', year: 'numeric' },
 }
 
 export const format: NonNullable<ChartInput['format']> = (value, _field, place) => {
-  if (place === 'share') return `${NUMBER.format(value as number)} %`
+  if (place === 'share') return `${SHARE.format(value as number)} %`
   if (typeof value === 'number') return NUMBER.format(value)
   const quarter = /^(\d{4})-Q(\d)$/.exec(value)
   if (quarter !== null) return `T${quarter[2]}${place === 'tick' ? '' : ` ${quarter[1]}`}`
@@ -40,6 +43,10 @@ const MESSAGES: Record<string, string> = {
   'slices-partial': 'Incomplet : {names}',
   'dates-together': 'Dates du {from} au {to}, toutes confondues',
   'log-left-out': 'Points laissés de côté, à 0 ou en dessous sur un axe logarithmique : {count}',
+  'reference-outside': 'Ligne fixe au-delà des axes : {names}',
+  total: 'Total',
+  'summary-lines': 'Lignes de {names}, de {first} à {last}',
+  'summary-bars': 'Barres de {names}, de {first} à {last}',
   crowded: 'Difficile à lire : {count} catégories',
   'out-of-bounds': 'Valeurs au-delà des bornes des axes : {count}',
   reduced: 'Réduit à ce que l’écran peut montrer, pics conservés : {count} points',

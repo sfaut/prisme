@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from 'vitest'
 
-import { spotAt } from '../src/chart/pick'
 import type { Columns } from '../src/contracts/data'
 import type { ChartOptions } from '../src/contracts/options'
 import type { ChartSpec } from '../src/contracts/spec'
@@ -14,6 +13,7 @@ import { PAGE } from '../src/draw/theme'
 import { dataProvider, describeInEnglish, settleOptions } from '../src/index'
 import { layout } from '../src/scene/layout'
 import { modelOf } from '../src/scene/model'
+import { spotNear } from '../src/scene/reading'
 import type { Scene, Spot } from '../src/scene/shapes'
 import { settleSpec } from '../src/settings/spec'
 
@@ -32,7 +32,7 @@ async function draw(
   const table = await dataProvider(data).read(questionOf(settled), new AbortController().signal)
   return layout(modelOf(table, settled), {
     spec: settled,
-    options: settleOptions(options),
+    options: settleOptions({ legend: { place: 'none' }, ...options }),
     size,
     theme: PAGE,
     measure: (text) => text.length * 6,
@@ -109,9 +109,45 @@ describe('length of the bars', () => {
     expect(left?.right).toBeCloseTo(right?.left as number)
   })
 
-  it('has no place on a logarithmic axis', async () => {
-    const drawn = draw({ x: ['a'], n: [1] }, { x: X, y: Y }, { axes: { y: { scale: 'log' } } })
-    await expect(drawn).rejects.toThrow('bars start at 0, which a logarithmic axis does not have')
+  describe.each([
+    ['upright', {}],
+    ['lying', LYING],
+  ])('on a logarithmic axis, %s', (_, way) => {
+    const log = { axes: { y: { scale: 'log' as const } } }
+    const lengths = async (n: number[], options: ChartOptions = log) => {
+      const scene = await draw({ x: n.map((_, i) => `c${i}`), n }, { x: X, y: Y, ...way }, options)
+      const lying = 'direction' in way
+      return boxes(scene).map(({ left, right, top, bottom }) =>
+        lying ? right - left : bottom - top,
+      )
+    }
+
+    it('grow by as much at each power of ten, the smallest one seen', async () => {
+      const [ten = 0, hundred = 0, thousand = 0] = await lengths([10, 100, 1000])
+      expect(ten).toBeGreaterThan(10)
+      expect(hundred / ten).toBeCloseTo(2)
+      expect(thousand / ten).toBeCloseTo(3)
+    })
+
+    it('start at the bound given', async () => {
+      const options = { axes: { y: { scale: 'log' as const, min: 0.1 } } }
+      const [ten = 0, hundred = 0] = await lengths([10, 100], options)
+      expect(hundred / ten).toBeCloseTo(1.5)
+    })
+
+    it('leave out 0 and below, and tell it', async () => {
+      const scene = await draw({ x: ['a', 'b', 'c'], n: [0, 50, -3] }, { x: X, y: Y, ...way }, log)
+      expect(boxes(scene)).toHaveLength(1)
+      expect(scene.shapes.flatMap(({ text }) => text ?? [])).toContain(
+        describeInEnglish({ code: 'log-left-out', values: { count: 2 } }),
+      )
+    })
+  })
+
+  it('has no stack on a logarithmic axis', async () => {
+    const spec = { x: X, y: Y, stack: 'values' as const }
+    const drawn = draw({ x: ['a'], n: [1] }, spec, { axes: { y: { scale: 'log' } } })
+    await expect(drawn).rejects.toThrow('a stack starts at 0')
   })
 })
 
@@ -315,7 +351,8 @@ describe('any size', () => {
     for (const direction of ['vertical', 'horizontal'] as const) {
       for (const stack of ['values', 'shares'] as const) {
         const scene = await draw(TWO, { ...STACK, stack, direction }, {}, { width, height })
-        expect(JSON.stringify(scene)).not.toMatch(/NaN|null|Infinity/)
+        const { shapes, spots } = scene
+        expect(JSON.stringify({ shapes, spots })).not.toMatch(/NaN|null|Infinity/)
       }
     }
   })
@@ -324,13 +361,9 @@ describe('any size', () => {
 describe('click', () => {
   it('finds a bar anywhere on it, and nothing far from it', async () => {
     const scene = await draw({ x: ['a', 'b'], n: [100, 100] }, { x: X, y: Y })
-    const svg = {
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 600 }),
-    } as unknown as Element
     const [, second] = boxes(scene)
     const { left = 0, bottom = 0, top = 0 } = second ?? {}
-    const at = (clientX: number, clientY: number) =>
-      spotAt(scene, svg, { clientX, clientY } as MouseEvent)
+    const at = (x: number, y: number) => spotNear(scene.spots, x, y)
     expect(at(left + 1, bottom - 1)?.place).toBe(1)
     expect(at(left + 20, (top + bottom) / 2)?.place).toBe(1)
     expect(at(left - 60, bottom - 1)).toBeNull()

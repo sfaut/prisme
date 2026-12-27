@@ -9,10 +9,14 @@ import { placeBars } from './along'
 import type { Frame, NumberScale } from './axes'
 import { drawBars } from './bars'
 import { BETWEEN } from './calendar'
+import { drawLabels, roomForLabels } from './labels'
 import type { Measure } from './measure'
 import type { Model } from './model'
 import { tell } from './notes'
-import { scaleOrdinate } from './ordinate'
+import { scaleOrdinate, startOfBars } from './ordinate'
+import { plotOf } from './plot'
+import { drawReferences, placeReferences } from './references'
+import { createRoom } from './room'
 import { GAP, type Setting } from './setting'
 import { FONT_SIZE, type Scene, type Shape, textAt } from './shapes'
 import type { Layer } from './stack'
@@ -31,17 +35,19 @@ const NAMES = 0.4
  * @param setting Settings, size and texts.
  */
 export function layoutLying(model: Model, layers: readonly Layer[], setting: Setting): Scene {
-  const { spec, options, size, theme, measure, format } = setting
+  const { spec, options, size, theme, measure, format, above = 0 } = setting
   const { width, height } = size
   const { x: axisX, y: axisY } = options.axes
   const { field = '' } = spec.y[0] ?? {}
+  const stacked = spec.stack !== undefined
   const place = spec.stack === 'shares' ? 'share' : 'axis'
   const write = (value: number) => format(value, field, place)
 
-  const top = axisX.title === '' ? 4 : LINE + 6
+  const top = above + (axisX.title === '' ? 4 : LINE + 6)
   const under = GAP + LINE + (axisY.title === '' ? 0 : LINE + 2) + 4
   const about: [number, number] = [top, Math.max(top + 1, height - under)]
-  const { partial, notes } = tell(model, layers, placeBars(model, about), about, setting)
+  const { outside } = placeReferences(model, placeBars(model, about), about, setting)
+  const { partial, notes } = tell(model, layers, placeBars(model, about), about, setting, outside)
   const written = notes.flatMap(({ text, warning }) =>
     wrap(text, width, measure).map((line) => ({ line, warning })),
   )
@@ -52,7 +58,11 @@ export function layoutLying(model: Model, layers: readonly Layer[], setting: Set
   const longest = Math.max(0, ...names.flatMap(({ lines }) => lines.map(measure)))
   const left = Math.min(Math.ceil(longest) + GAP, width / 2)
   const count = Math.max(2, Math.min(8, Math.floor((width - left) / 80)))
-  const range = (right: number) => scaleOrdinate(layers, setting, [left, right], count)
+  const labels = roomForLabels(model, setting, true)
+  const range = (right: number) => {
+    const sides = [left + labels.low, Math.max(left + labels.low + 1, right - labels.high)] as const
+    return scaleOrdinate(layers, setting, sides, count)
+  }
   const ends = range(width).ticks(count).slice(-1).map(write).map(measure)
   const right = Math.max(left + 1, width - Math.ceil((ends[0] ?? 0) / 2) - 2)
   const frame: Frame = { left, right, top, bottom }
@@ -64,10 +74,15 @@ export function layoutLying(model: Model, layers: readonly Layer[], setting: Set
     scale,
     limits: [left, right],
     ends: partial,
-    stacked: spec.stack !== undefined,
+    stacked,
     lying: true,
     options,
   })
+  const room = createRoom()
+  const { placed } = placeReferences(model, along, [top, bottom], setting)
+  const fixed = drawReferences(placed, scale.at, frame, true, room, setting)
+  const { spots } = bars
+  const figures = drawLabels({ model, layers, spots, frame, lying: true, room }, setting)
   const base = bottom + GAP + FONT_SIZE
   const middle = (left + right) / 2
   const title = (text: string, x: number, y: number, anchor: 'start' | 'middle') =>
@@ -79,18 +94,21 @@ export function layoutLying(model: Model, layers: readonly Layer[], setting: Set
     width,
     height,
     shapes: [
-      ...title(axisX.title, 0, FONT_SIZE, 'start'),
+      ...title(axisX.title, 0, above + FONT_SIZE, 'start'),
       ...drawValues(ticksThatFit(scale, count, write, setting), scale, frame, write, setting),
       ...(axisX.grid ? across : []),
       ...names.flatMap(({ y, lines }) => drawName(lines, y, left - GAP, theme.text)),
       ...title(axisY.title, middle, base + LINE + 2, 'middle'),
       ...bars.shapes,
+      ...fixed,
+      ...figures,
       ...written.map(({ line, warning }, index) => {
         const y = height - 4 - (written.length - 1 - index) * LINE
         return textAt(0, y, line, warning ? theme.warning : theme.muted)
       }),
     ],
-    spots: bars.spots,
+    spots,
+    plot: plotOf({ model, layers, frame, along, scale, lying: true, stacked }),
   }
 }
 
@@ -208,6 +226,7 @@ function drawValues(
   write: (value: number) => string,
   { options, theme }: Setting,
 ): Shape[] {
+  const start = startOfBars(ticks, options.axes.y.scale)
   return ticks.flatMap((value): Shape[] => {
     const x = scale.at(value)
     const line: Shape = {
@@ -215,6 +234,6 @@ function drawValues(
       attributes: { x1: x, x2: x, y1: top, y2: bottom, stroke: theme.line },
     }
     const label = textAt(x, bottom + GAP + FONT_SIZE, write(value), theme.muted, 'middle')
-    return [...(options.axes.y.grid || value === 0 ? [line] : []), label]
+    return [...(options.axes.y.grid || value === start ? [line] : []), label]
   })
 }

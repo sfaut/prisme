@@ -182,7 +182,8 @@ function partOf(place: number, { ends, along }: BarsInput): number {
 }
 
 /**
- * A bar between two sides, cut at the bounds of the axis; `null` without a figure.
+ * A bar between two sides, cut at the bounds of the axis; `null` without a figure. A logarithmic
+ * axis has no 0: the bars start at its lowest value, and a figure of 0 or below has none.
  *
  * @param input Figures placed.
  * @param series Series.
@@ -191,7 +192,7 @@ function partOf(place: number, { ends, along }: BarsInput): number {
  * @param to Second side.
  */
 function barAt(
-  { layers, scale, limits }: BarsInput,
+  { layers, scale, limits, lying, options }: BarsInput,
   series: number,
   place: number,
   from: number,
@@ -199,8 +200,11 @@ function barAt(
 ): Bar | null {
   const layer = layers[series] as Layer
   const top = layer.top[place] ?? null
-  if (top === null) return null
-  const within = (value: number) => Math.max(limits[0], Math.min(limits[1], scale.at(value)))
+  const log = options.axes.y.scale === 'log'
+  if (top === null || (log && top <= 0)) return null
+  const start = lying ? limits[0] : limits[1]
+  const within = (value: number) =>
+    log && value <= 0 ? start : Math.max(limits[0], Math.min(limits[1], scale.at(value)))
   const [base, end] = [within(layer.base[place] ?? 0), within(top)]
   const free = Math.abs(end - scale.at(top)) < 0.01
   return { series, place, from, to, base, end, free, rank: 0 }
@@ -308,7 +312,7 @@ function extremesOf(
 
 /**
  * Trace of a bar, empty without a length. Its corners are rounded at its end alone: it starts flat
- * on 0.
+ * where the axis does.
  *
  * @param bar Bar.
  * @param radius Radius of the corners.

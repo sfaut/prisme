@@ -30,4 +30,14 @@ export interface Setting {
    * Text of a message, for the notes written under the drawing: they follow it into an export.
    */
   describe: (message: ChartMessage) => string
+
+  /**
+   * Color of a text over a color, `null` when that color cannot be read. Default: from its digits.
+   */
+  ink?: (color: string) => string | null
+
+  /**
+   * Room kept above the figures, for the legend. Default: none.
+   */
+  above?: number
 }
