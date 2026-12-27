@@ -58,7 +58,13 @@ export function chartSpec(
       }
     }
     case 'funnel':
-      return { kind, x: group(x), y, ...(text('sort') === 'value' ? { sort: 'value' } : {}) }
+      return {
+        kind,
+        x: group(x),
+        y,
+        direction: text('direction') as 'vertical' | 'horizontal',
+        ...(text('sort') === 'value' ? { sort: 'value' } : {}),
+      }
     case 'flows':
       return series === NONE ? null : { kind, x: plain(x), y, series: plain(series) }
     case 'ranks':

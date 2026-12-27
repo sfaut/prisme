@@ -42,11 +42,12 @@ const WIDE = 480
 const ALONE = 0.3
 
 /**
- * A series drawn: its line, then what stands over the lines.
+ * A series drawn: its line, then what stands over the lines, and its names at the ends.
  */
 export interface BumpLine {
   line: Shape[]
   discs: Shape[]
+  names: Shape[]
 }
 
 /**
@@ -63,7 +64,7 @@ export function drawBump(
 ): Pick<Scene, 'shapes' | 'spots' | 'plot' | 'bump'> {
   const { figures, ranks, rows } = model
   const { options, measure, theme, size } = setting
-  const { top: most, bend, names } = options.ranks
+  const { top: most, bend, names, width: thickness } = options.ranks
   const { series, x } = figures
   const last = x.length - 1
   const shown = (index: number, place: number) => isShown(ranks[index]?.[place], most)
@@ -118,12 +119,12 @@ export function drawBump(
   const spots: Spot[] = []
   const lines = series.map((_, index): BumpLine => {
     const own = places.filter((place) => shown(index, place))
-    if (own.length === 0) return { line: [], discs: [] }
+    if (own.length === 0) return { line: [], discs: [], names: [] }
     const color = colorOf(figures, index, setting)
     const pen = {
       fill: 'none',
       stroke: color,
-      'stroke-width': options.line.width + 1,
+      'stroke-width': thickness,
       'stroke-linecap': 'round',
     }
     const at = (place: number) => ({
@@ -142,7 +143,7 @@ export function drawBump(
         parts.push(
           bend === 0
             ? `M${point.x},${point.y}L${to.x},${to.y}`
-            : traceElbow(point, to, options.line.width + 1, bend).path,
+            : traceElbow(point, to, thickness, bend).path,
         )
       } else if (place < last) parts.push(`M${point.x},${point.y}H${point.x + ALONE * gap}`)
       if (next !== undefined && next > place + 1) {
@@ -166,19 +167,22 @@ export function drawBump(
     })
     const path = (d: string[], more = {}): Shape[] =>
       d.length === 0 ? [] : [{ name: 'path', attributes: { ...pen, ...more, d: d.join('') } }]
-    return { line: [...path(dotted, { 'stroke-dasharray': '1 6' }), ...path(parts)], discs }
+    // Round dots, as far from one another as they are wide.
+    const dots = { 'stroke-dasharray': `1 ${2 * thickness}` }
+    return { line: [...path(dotted, dots), ...path(parts)], discs, names: [] }
   })
   // The first ones are named first, when there is no room for all.
   const ordered = (place: number) =>
     drawn.toSorted((a, b) => (rows[a]?.[place] ?? Infinity) - (rows[b]?.[place] ?? Infinity))
+  if (both) ordered(0).forEach((index) => lines[index]?.names.push(...name(index, 0, false)))
+  ordered(last).forEach((index) => lines[index]?.names.push(...name(index, last, true)))
   const frame = { left, right, top: high - RADIUS, bottom: Math.max(high, below) + RADIUS }
   return {
     shapes: [
       ...writePeriods(model, positions, room.top, setting),
       ...lines.flatMap(({ line }) => line),
       ...lines.flatMap(({ discs }) => discs),
-      ...(both ? ordered(0).flatMap((index) => name(index, 0, false)) : []),
-      ...ordered(last).flatMap((index) => name(index, last, true)),
+      ...lines.flatMap(({ names: own }) => own),
     ],
     spots,
     plot: {

@@ -55,7 +55,7 @@ Colors:
 
 Settings:
 
-21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Général » first, and follow the selected chart. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
+21. **Preferences > Graphiques** sets the defaults of every chart. A chart saves only what is changed in it; « Rétablir » gives it back to the preferences. The settings tied to the data exist in each chart alone. In a chart, the settings are open at first, one category at a time, « Apparence » first, and follow the selected chart. Their order is the kind, « Données », « Apparence », then the others. They stand beside the chart, at its right, with a column of icons, one per category, whose tooltip opens on the left.
 22. **Preferences widened** from 66.5 to 90 rem at most, for the sections, the settings and a preview, in a window over the page. Charts are built first, as their content sets the width; the ten other sections are then adapted once, and checked one by one: the title and the purpose of a group on the left, its settings on the right.
 
 Added after the first mock-ups:
@@ -64,7 +64,7 @@ Added after the first mock-ups:
 24. **Palettes of the user**, made from one color or from any palette: up to 12 colors, ordered by drag and drop or with the keyboard, each with its two shades computed, then changed by hand if wanted. Legibility is told, never enforced. Made in Preferences > Graphiques, beside the preview.
 25. **The axis of dates on two rows**: the month, quarter or day, then the year (the month and the year for days), with a separator between two years. No grouping by period loses the year.
 26. **Numbers**: large numbers shortened never, on the axes, on the axes and the labels, or everywhere, with their number of decimals (12,690 with one decimal: « 12,7 k »); as a number or as money, whose base currency is a preference, the euro at first (« 12,7 k€ »). A currency is a format: nothing is converted. Unless shortened everywhere, the tooltip keeps the exact value.
-27. **Order of the series** set by drag and drop or with the keyboard, in « Général »; a series keeps its color when it moves. **Fixed lines**: as many as wanted, each with its name, its value and its color. **Stacked areas**: opacity set by the user, lines and points drawn over every area.
+27. **Order of the series** set by drag and drop or with the keyboard, in « Apparence »; a series keeps its color when it moves. **Fixed lines**: as many as wanted, each with its name, its value and its color. **Stacked areas**: opacity set by the user, lines and points drawn over every area.
 
 ## Settings
 
@@ -72,20 +72,20 @@ The default is between brackets, and is set in Preferences > Graphiques.
 
 | Category | Settings with a default | In each chart alone |
 |---|---|---|
-| General | palette (« Vive »), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
+| Look | palette (« Vive »), kind at creation (bars), animations (yes, unless reduced motion is asked), height in the notebook (set on the mock-ups), warning of legibility (50 categories) | order and color of the series, fixed size, plain drawing |
 | Data | — | kind, X, Y, series, levels, names shown, grouping and extent of the dates, aggregate (or none), order, periods without a row and their value |
 | Lines | curve (straight), width (2 px), points (none), area (when stacked), opacity of the areas (25%), points without a value (line cut) | stack |
 | Bars | corners (1 px), largest width (40 px) | direction, stack |
 | Pie | hole (0; donut: 60%), center (total), labels (outside, name and share), "Autres" (under 2%, or beyond 8 slices), levels shown (all), width of the rings (equal) | — |
 | Histogram | number of classes (20), empty classes (at 0) | width and bounds of the classes |
 | Sankey | gap between flows (0 px), elbow (70%), outline (1 px), gap between nodes (18 px), width of the nodes (12 px), opacity (45%) | — |
-| Ranking | ranks shown (all), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
+| Ranking | ranks shown (all), thickness of the lines (3 px), other series lighter under the pointer (yes), turn (50%), names (both sides), gap with the first (no) | best rank: highest or lowest value |
 | Dates | first and last slices at the extent of the data (yes) | — |
 | Numbers | format (number), currency (euro), large numbers shortened (never), their decimals (1), decimals (those of the data), decimals of the shares (1) | — |
 | Axes | grid (horizontal), room of the labels (90 px), labels too long (dates and numbers: one in two; categories: cut, whole in the tooltip), start at 0 (bars: yes, unless a bound is given; lines: no) | title, lowest, highest, linear or logarithmic |
 | Guides | vertical (line on lines, band on bars), horizontal (none), value on the axes (no) | fixed lines, each with its name, value and color |
 | Texts | sizes, side and weight of the title (16 px, left, bold) and of the subtitle (13 px, left, regular), legend (top), hidden for a single series (yes), labels of the values (none), hidden when they overlap (yes) | — |
-| Tooltip | trigger (position on X), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (85%) | — |
+| Tooltip | trigger (anywhere on the chart), position (near the pointer), content (every series), order (that of the series), color (yes), total (no), shares (no), background (dark), opacity (85%) | — |
 
 ## 1. Documents
 
@@ -248,7 +248,8 @@ What changed on the way:
 - A chart cell has no run: it shows the state of the cell it draws, and its button runs that cell. **Tout exécuter** runs the SQL cells, and the charts follow.
 - A chart cell draws the whole result, as the SQL of another cell reads it, where the chart of a SQL cell keeps the filter of its grid.
 - The radar, asked on the way, joined the six kinds after step 15. It reads its figures on the axis of the lines and of the bars, with their settings.
-- The funnel, asked on the way too, writes the share of the first step and that of the step before: they answer two questions.
+- The funnel, asked on the way too, takes the direction of the bars, and writes the share of the first step and that of the step before: they answer two questions.
+- The bars of a stack are parted by one line of a pixel of the screen, on whole pixels: between 1 and 3 pixels wide and blurred before, it looked irregular. Measured on the screen at 100, 125 and 150%.
 - A renamed cell keeps its charts: they name it by a choice in a list, which no text of the user holds.
 
 What was delivered: the library, `packages/abscisse/`, with its core, its wrappers for Vue and for plain HTML, its palettes, its examples and its README; `pivotProvider`, which computes the figures by the Pivoteur; the section **Graphiques** of the preferences; charts in the result tabs of the editor and in the SQL cells of a notebook, and the chart cell.

@@ -6,7 +6,7 @@
 import type { DrawnSeries } from '../contracts/chart'
 import type { Frame } from './axes'
 import type { FlowDrawing } from './flows/surface'
-import type { Step } from './funnel/layout'
+import type { Step } from './funnel/steps'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
 import type { Radar } from './radar/layout'

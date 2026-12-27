@@ -7,10 +7,15 @@ import { boxSurface } from '../boxes'
 import type { Guides } from '../guides'
 import type { Reading } from '../reading'
 import type { Setting } from '../setting'
-import type { Plot } from '../shapes'
+import type { Plot, Shape } from '../shapes'
 import type { Surface } from '../surface'
 import type { BumpLine } from './bump'
 import type { Placed } from './podium'
+
+/**
+ * How much of the other series the veil hides.
+ */
+const VEIL = 0.7
 
 /**
  * Makes a podium readable: the arrows go down the ranks.
@@ -50,7 +55,7 @@ export function podiumSurface(podium: readonly Placed[], setting: Setting): Surf
 }
 
 /**
- * Draws the period read, and the series pointed over the others.
+ * Draws the period read, and the series pointed over the others, which a veil makes lighter.
  *
  * @param lines Series drawn.
  * @param plot Where they stand.
@@ -61,7 +66,7 @@ export function bumpGuides(
   lines: readonly BumpLine[],
   { positions, frame }: Plot,
   { place, series }: Reading,
-  { options, theme }: Setting,
+  { options, theme, size }: Setting,
 ): Guides {
   const at = positions[place] ?? 0
   const { line: kind } = options.guides.x
@@ -73,9 +78,22 @@ export function bumpGuides(
     stroke: theme.muted,
     'stroke-dasharray': kind === 'dashed' ? '4 4' : 'none',
   }
-  const { line = [], discs = [] } = lines[series] ?? {}
+  const { line = [], discs = [], names = [] } = lines[series] ?? {}
+  // Under the periods, which stay as they are, and over the names at both ends.
+  const veil: Shape = {
+    name: 'rect',
+    attributes: {
+      x: 0,
+      y: frame.top - 1,
+      width: size.width,
+      height: frame.bottom - frame.top + 2,
+      fill: theme.surface,
+      'fill-opacity': VEIL,
+    },
+  }
+  const faded = options.ranks.fade && discs.length > 0
   // An edge of the background first: the line passes over those it crosses.
-  const thicker = (more: number, change = {}) =>
+  const thicker = (more: number, change = {}): Shape[] =>
     line.map(({ attributes, ...shape }) => ({
       ...shape,
       attributes: {
@@ -86,6 +104,11 @@ export function bumpGuides(
     }))
   return {
     under: kind === 'none' ? [] : [{ name: 'line', attributes: guide }],
-    over: [...thicker(6, { stroke: theme.surface }), ...thicker(2), ...discs],
+    over: [
+      ...(faded ? [veil, ...names] : []),
+      ...thicker(6, { stroke: theme.surface }),
+      ...thicker(2),
+      ...discs,
+    ],
   }
 }

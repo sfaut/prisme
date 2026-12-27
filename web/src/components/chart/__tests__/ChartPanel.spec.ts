@@ -60,11 +60,11 @@ const last = (wrapper: VueWrapper) =>
   wrapper.emitted<[ResultChart]>('update:modelValue')!.at(-1)![0]
 
 describe('ChartPanel', () => {
-  it('shows the categories that the kind has a use for, the general one first open', () => {
+  it('shows the categories that the kind has a use for, the look first open', () => {
     const bars = panel()
     expect(tabs(bars)).toContain('Axes')
     expect(tabs(panel({}, 'pie'))).not.toContain('Axes')
-    expect(bars.find('[role=tab][data-state=active]').attributes('aria-label')).toBe('Général')
+    expect(bars.find('[role=tab][data-state=active]').attributes('aria-label')).toBe('Apparence')
   })
 
   it('gives back everything but the kind', async () => {

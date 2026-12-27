@@ -10,10 +10,20 @@ import { pieSurface } from './pie/surface'
 import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
 import { radarSurface } from './radar/surface'
 import { bumpGuides, podiumSurface } from './ranks/surface'
+import type { Box } from './room'
 import type { Setting } from './setting'
 import type { Plot, Scene } from './shapes'
 
 export type { Told } from './reading'
+
+/**
+ * Where a reading stands: a point, and the room of its mark when it has one.
+ */
+export interface Anchor {
+  x: number
+  y: number
+  box?: Box
+}
 
 /**
  * Drawing that can be read.
@@ -40,9 +50,9 @@ export interface Surface {
   pick(x: number, y: number): Reading | null
 
   /**
-   * Position beside which the tooltip of a reading stands, without a pointer.
+   * Where the tooltip of a reading stands when it does not follow the pointer.
    */
-  beside(reading: Reading): { x: number; y: number }
+  beside(reading: Reading): Anchor
 
   /**
    * Where a key leads, `null` for a key that leads nowhere.
@@ -123,7 +133,8 @@ function plotSurface(scene: Scene, plot: Plot, setting: Setting): Surface {
       const at = positions[place] ?? 0
       const middle = lying ? (frame.left + frame.right) / 2 : (frame.top + frame.bottom) / 2
       const along = mark === undefined ? middle : lying ? mark.x : mark.y
-      return lying ? { x: along, y: at } : { x: at, y: along }
+      const box = mark?.box === undefined ? {} : { box: mark.box }
+      return lying ? { x: along, y: at, ...box } : { x: at, y: along, ...box }
     },
     move(key, reading) {
       const [before, after, up, down] = lying

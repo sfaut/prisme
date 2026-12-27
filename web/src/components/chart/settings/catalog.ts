@@ -8,7 +8,7 @@
  * numbers. The defaults are those of Abscisse, which a test checks.
  */
 
-import { Database, Hash, MessageSquare, Move3d, Settings2, Shapes, Target, Type } from '@lucide/vue'
+import { Database, Hash, MessageSquare, Move3d, Palette, Shapes, Target, Type } from '@lucide/vue'
 import type { Component } from 'vue'
 
 import type { ChartValue } from '@/api/generated/ChartValue'
@@ -221,7 +221,7 @@ const ARRANGEMENT: SettingGroup = {
     {
       name: 'direction',
       label: () => t('chart.setting.direction'),
-      kinds: ['bars'],
+      kinds: ['bars', 'funnel'],
       own: true,
       option: null,
       control: {
@@ -560,6 +560,12 @@ const RANKS: SettingGroup = {
       control: { type: 'number', fallback: 0, min: 0, max: 50 },
     },
     {
+      name: 'ranks.width',
+      label: () => t('chart.setting.line_width'),
+      kinds: ['ranks'],
+      control: { type: 'number', fallback: 3, min: 1, max: 12, unit: pixels },
+    },
+    {
       name: 'ranks.bend',
       label: () => t('chart.setting.ranks_bend'),
       help: () => t('chart.help.ranks_bend'),
@@ -580,6 +586,13 @@ const RANKS: SettingGroup = {
           ['end', () => t('chart.choice.at_end')],
         ],
       },
+    },
+    {
+      name: 'ranks.fade',
+      label: () => t('chart.setting.ranks_fade'),
+      help: () => t('chart.help.ranks_fade'),
+      kinds: ['ranks'],
+      control: { type: 'switch', fallback: true },
     },
     {
       name: 'ranks.gap',
@@ -992,9 +1005,24 @@ const TOOLTIP: SettingGroup = {
         type: 'choice',
         fallback: 'group',
         choices: [
-          ['group', () => t('chart.choice.position')],
+          ['group', () => t('chart.choice.everywhere')],
           ['mark', () => t('chart.choice.mark')],
-          ['none', () => t('chart.choice.none')],
+          ['none', () => t('chart.choice.never')],
+        ],
+      },
+    },
+    {
+      name: 'tooltip.place',
+      label: () => t('chart.setting.tooltip_place'),
+      help: () => t('chart.help.tooltip_place'),
+      when: ({ value }) => value('tooltip.trigger') !== 'none',
+      control: {
+        type: 'choice',
+        fallback: 'pointer',
+        choices: [
+          ['pointer', () => t('chart.choice.near_pointer')],
+          ['beside', () => t('chart.choice.beside_mark')],
+          ['over', () => t('chart.choice.over_mark')],
         ],
       },
     },
@@ -1063,10 +1091,10 @@ const TOOLTIP: SettingGroup = {
 }
 
 /**
- * General settings: the palette, and what a new chart starts with.
+ * Look of the whole chart: the palette, and what a new chart starts with.
  */
-const GENERAL: SettingGroup = {
-  id: 'general',
+const LOOK: SettingGroup = {
+  id: 'look',
   settings: [
     {
       name: 'palette',
@@ -1131,13 +1159,8 @@ const GENERAL: SettingGroup = {
  * Every setting, by category.
  */
 export const CATEGORIES: readonly SettingCategory[] = [
-  {
-    id: 'general',
-    icon: Settings2,
-    label: () => t('chart.category.general'),
-    groups: [GENERAL],
-  },
   { id: 'data', icon: Database, label: () => t('chart.category.data'), groups: [DATA] },
+  { id: 'look', icon: Palette, label: () => t('chart.category.look'), groups: [LOOK] },
   {
     id: 'shape',
     icon: Shapes,

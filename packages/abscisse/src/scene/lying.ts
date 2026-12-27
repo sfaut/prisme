@@ -79,6 +79,7 @@ export function layoutLying(
     stacked,
     lying: true,
     options,
+    pixel: setting.pixel,
   })
   const room = createRoom()
   const { placed } = placeReferences(model, along, [top, bottom], setting)

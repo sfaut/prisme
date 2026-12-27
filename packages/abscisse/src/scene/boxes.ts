@@ -1,6 +1,6 @@
 /**
- * Reading of what is drawn as a list of boxes, a podium or a funnel: the arrows go down the list,
- * and a veil covers what is read.
+ * Reading of what is drawn as a list of boxes, a podium or a funnel: the arrows go along the
+ * list, and a veil covers what is read.
  */
 
 import type { Told } from './reading'
@@ -13,6 +13,11 @@ import type { Surface } from './surface'
  */
 export interface Boxed {
   box: Box
+
+  /**
+   * Its drawing, beside which the tooltip stands. Default: the middle of the box.
+   */
+  mark?: Box
 }
 
 /**
@@ -22,12 +27,14 @@ export interface Boxed {
  * @param order Its places, in the order of the keyboard.
  * @param tell What the tooltip says of one of them.
  * @param setting Colors.
+ * @param orientation Way the list goes.
  */
 export function boxSurface<T extends Boxed>(
   list: readonly T[],
   order: readonly number[],
   tell: (one: T) => Told,
   { theme }: Setting,
+  orientation: Surface['orientation'] = 'vertical',
 ): Surface {
   const find = (x: number, y: number) => {
     const place = list.findIndex(
@@ -36,13 +43,15 @@ export function boxSurface<T extends Boxed>(
     return place < 0 ? null : { place, series: -1 }
   }
   return {
-    orientation: 'vertical',
+    orientation,
     places: order,
     find,
     pick: find,
     beside({ place }) {
-      const { left = 0, right = 0, top = 0, bottom = 0 } = list[place]?.box ?? {}
-      return { x: (left + right) / 2, y: (top + bottom) / 2 }
+      const { box, mark } = list[place] ?? {}
+      const { left = 0, right = 0, top = 0, bottom = 0 } = mark ?? box ?? {}
+      const middle = { x: (left + right) / 2, y: (top + bottom) / 2 }
+      return mark === undefined ? middle : { ...middle, box: mark }
     },
     move(key, reading) {
       const index = reading === null ? -1 : order.indexOf(reading.place)

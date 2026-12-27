@@ -524,7 +524,7 @@ export interface ChartSpec {
   /** Adds the series up, in values or in % of the total. */
   stack?: 'values' | 'shares'
 
-  /** Bars only. Default: 'vertical'. */
+  /** Bars, upright or lying, and funnel, whose steps go down or to the right. Default: 'vertical'. */
   direction?: 'vertical' | 'horizontal'
 
   /**
@@ -760,6 +760,12 @@ export interface RankOptions {
 
   /** Podium: gap with the first. Default: false. */
   gap?: boolean
+
+  /** Thickness of the lines, in pixels. Default: 3. */
+  width?: number
+
+  /** Makes the other series lighter while one is read. Default: true. */
+  fade?: boolean
 }
 
 export interface FunnelOptions {
@@ -860,8 +866,17 @@ export interface LegendOptions {
 }
 
 export interface TooltipOptions {
-  /** The position on X (default), the mark alone, or no tooltip. */
+  /**
+   * What opens it: the pointer anywhere over the figures, which reads the nearest value of X
+   * (default), a mark alone, or nothing.
+   */
   trigger?: 'group' | 'mark' | 'none'
+
+  /**
+   * Where it stands: near the pointer, which it follows (default), beside the mark read, or over
+   * it.
+   */
+  place?: 'pointer' | 'beside' | 'over'
 
   /** Every series at that X (default), or the one pointed. */
   values?: 'all' | 'pointed'
@@ -1031,7 +1046,7 @@ Two settings, set apart: `size` follows the container, or keeps a width and a he
 
 ### Tooltip and guides
 
-- Tooltip, optional **[decided]**: `trigger` (the position on X, the mark alone, nothing), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (85% by default **[decided]**).
+- Tooltip, optional **[decided]**: `trigger` (what opens it: the pointer anywhere over the figures, a mark alone, nothing), `place` (where it stands: near the pointer, beside the mark, over it), `values` (every series at that X, or the one pointed), `order`, `total`, `shares`, `swatch` (color of the series), `tone` (dark as the tooltips of Prisme, by default, or that of the page), `opacity` (85% by default **[decided]**).
 - Guides that follow the pointer: on X a line, dashed or not, or a band; on Y a line. Each can carry its value on the axis (`label`).
 - Defaults **[decided]**: a vertical line on lines, a band on bars.
 - **References**, another thing: fixed lines at a value or a date, with a label (target, threshold).
@@ -1078,7 +1093,7 @@ Three charts answer three questions **[decided]**; the first and the last are in
 
 The drawing of the last follows [this ranking of languages](https://www.developpez.net/forums/attachments/p625907d1/a/a/a) **[decided]**: the periods at the top, the rank in a disc, the names at both ends, a line flat near each disc. With `ranks.top`, a series that leaves the first ranks ends in a short line, and one that comes back is joined by a dotted line passing below. The turn between two discs is a drawing, as is a straight line: no rank exists between two periods.
 
-Equal series stand one under the other, with the same rank in their discs, in the order of the period before. Under the pointer, the line of a series passes over the others. A podium counts the series it has no room for, and becomes three lines put forward in a frame narrower than 400 pixels.
+Equal series stand one under the other, with the same rank in their discs, in the order of the period before. Under the pointer, the line of a series passes over the others, which become lighter (`ranks.fade`). A podium counts the series it has no room for, and becomes three lines put forward in a frame narrower than 400 pixels.
 
 A slope chart, which joins two dates by a straight line per series, is the kind `lines` with two values on X; it keeps the gaps that ranks hide.
 
@@ -1114,6 +1129,7 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 `kind: 'funnel'` shows what is left of a quantity from one step to the next: a bar per value of X, as wide as its figure, around one middle. The steps follow the order of the rows, or that of their figures (`sort: 'value'`).
 
 - `options.funnel.shares`: the share of the first step, on the right, and that of the step before, between both (default); one of them; or none.
+- `direction`: the steps go down (`vertical`, default) or to the right (`horizontal`): the names are then over the bars, the figures and the shares of the first step under them.
 - `options.funnel.joined`: a lighter shape joins each step to the next one.
 - One figure, without series. A negative one is refused by a message; a step without a figure is left out and counted.
 - The widest bar is that of the greatest figure, which is not always the first one: a step may grow.

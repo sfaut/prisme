@@ -87,7 +87,7 @@ const KIND = 'kind'
 /**
  * Tab shown.
  */
-const shown = ref('general')
+const shown = ref('look')
 
 const values = computed<ChartValues>(() => ({ ...props.below, ...model.value.values }))
 
@@ -119,7 +119,7 @@ const categories = computed(() => {
           (when === undefined || when(context)),
       )
     const extra = {
-      general: Object.keys(model.value.colors).length > 0 || 'order' in model.value.values,
+      look: Object.keys(model.value.colors).length > 0 || 'order' in model.value.values,
       data: DATA_NAMES.some((one) => one in model.value.values),
       marks: model.value.references.length > 0,
     }[name]
@@ -145,7 +145,7 @@ const tab = computed({
   get: () =>
     shown.value === KIND || categories.value.some((category) => category.id === shown.value)
       ? shown.value
-      : 'general',
+      : 'look',
   set: (name) => (shown.value = name),
 })
 

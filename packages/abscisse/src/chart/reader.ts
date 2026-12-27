@@ -7,7 +7,7 @@ import { shapeToElement } from '../draw/svg'
 import { type Reading, sayReading } from '../scene/reading'
 import type { Setting } from '../scene/setting'
 import type { Scene } from '../scene/shapes'
-import { type Surface, surfaceOf } from '../scene/surface'
+import { type Anchor, type Surface, surfaceOf } from '../scene/surface'
 import { createTooltip } from './tooltip'
 
 /**
@@ -84,13 +84,12 @@ export function createReader(
    *
    * @param on Drawing.
    * @param next What is read.
-   * @param x Position beside which the tooltip stands.
-   * @param y Position beside which the tooltip stands.
+   * @param from Where it is read from: the pointer, or the mark that the keyboard reached.
    */
-  function read(on: Drawn, next: Reading, x: number, y: number): void {
+  function read(on: Drawn, next: Reading, from: Anchor): void {
     const { scene, setting, svg, under, over, surface } = on
     reading = next
-    const guides = surface.guides(next, x, y)
+    const guides = surface.guides(next, from.x, from.y)
     under.replaceChildren(...guides.under.map((shape) => shapeToElement(shape, page)))
     over.replaceChildren(...guides.over.map((shape) => shapeToElement(shape, page)))
     const told = surface.tell(next)
@@ -99,7 +98,15 @@ export function createReader(
     if (options.trigger === 'none') return
     const box = svg.getBoundingClientRect()
     const ratio = scene.width > 0 && box.width > 0 ? box.width / scene.width : 1
-    tooltip.show(told, box.left + x * ratio, box.top + y * ratio, options, setting.theme)
+    const { x, y, box: mark } = options.place === 'pointer' ? from : surface.beside(next)
+    const { left, right, top, bottom } = mark ?? { left: x, right: x, top: y, bottom: y }
+    const around = {
+      left: box.left + left * ratio,
+      right: box.left + right * ratio,
+      top: box.top + top * ratio,
+      bottom: box.top + bottom * ratio,
+    }
+    tooltip.show(told, around, options, setting.theme)
   }
 
   /**
@@ -121,8 +128,7 @@ export function createReader(
    * @param next Place and series.
    */
   function readPlace(on: Drawn, next: Reading): void {
-    const { x, y } = on.surface.beside(next)
-    read(on, next, x, y)
+    read(on, next, on.surface.beside(next))
     byKeyboard = true
   }
 
@@ -138,7 +144,7 @@ export function createReader(
     if (next === null) return leave()
     touched = event.pointerType === 'touch'
     byKeyboard = false
-    read(drawn, next, x, y)
+    read(drawn, next, { x, y })
   }
 
   /**

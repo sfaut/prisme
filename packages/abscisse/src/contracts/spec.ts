@@ -33,7 +33,7 @@ export interface ChartSpec {
   stack?: 'values' | 'shares'
 
   /**
-   * Bars only. Default: 'vertical'.
+   * Bars, upright or lying, and funnel, whose steps go down or to the right. Default: 'vertical'.
    */
   direction?: 'vertical' | 'horizontal'
 

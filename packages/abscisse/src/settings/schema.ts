@@ -143,6 +143,8 @@ const SCHEMA: Schema<ChartOptions> = {
     bend: number(0.5, 0, 1),
     names: choice('both', ['both', 'end']),
     gap: flag(false),
+    width: number(3, 0),
+    fade: flag(true),
   },
   flows: {
     gap: number(0, 0),
@@ -173,6 +175,7 @@ const SCHEMA: Schema<ChartOptions> = {
   legend: { place: choice('top', ['top', 'right', 'bottom', 'none']), single: flag(false) },
   tooltip: {
     trigger: choice('group', ['group', 'mark', 'none']),
+    place: choice('pointer', ['pointer', 'beside', 'over']),
     values: choice('all', ['all', 'pointed']),
     order: choice('series', ['series', 'value']),
     tone: choice('dark', ['dark', 'surface']),

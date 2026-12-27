@@ -187,8 +187,9 @@ describe('width of the bars', () => {
     expect(last / second).toBeCloseTo(5 / 30)
     // January is covered at its end, April at its start.
     const gaps = boxes(scene).map(({ left }, index, all) => left - (all[index - 1]?.right ?? 0))
-    expect(gaps[1]).toBeCloseTo(gaps[2] as number)
-    expect(gaps[3]).toBeCloseTo(gaps[2] as number)
+    // To the pixel.
+    expect(Math.abs((gaps[1] ?? 0) - (gaps[2] ?? 0))).toBeLessThanOrEqual(1)
+    expect(Math.abs((gaps[3] ?? 0) - (gaps[2] ?? 0))).toBeLessThanOrEqual(1)
     const full = await draw(sales, spec, { edges: 'full' })
     expect(new Set(wide(full).map(Math.round)).size).toBe(1)
     expect(texts(full)).toContain('Incomplete: 2026-01, 2026-04')
@@ -221,7 +222,7 @@ describe('width of the bars', () => {
       { x: { field: 'x', type: 'date' }, y: Y },
     )
     const [a = 0, b = 0, c = 0] = scene.spots.map(({ x }) => x)
-    expect((c - b) / (b - a)).toBeCloseTo(3)
+    expect((c - b) / (b - a)).toBeCloseTo(3, 1)
   })
 })
 
@@ -246,12 +247,32 @@ describe('stacked bars', () => {
     const [up, out, fees] = boxes(scene)
     expect(out?.top).toBeCloseTo(up?.bottom as number)
     expect(fees?.top).toBeGreaterThanOrEqual(out?.bottom as number)
-    expect((fees?.bottom ?? 0) - (out?.top ?? 0)).toBeCloseTo((up?.bottom ?? 0) - (up?.top ?? 0))
+    const [down, high] = [(fees?.bottom ?? 0) - (out?.top ?? 0), (up?.bottom ?? 0) - (up?.top ?? 0)]
+    expect(Math.abs(down - high)).toBeLessThanOrEqual(1)
   })
 
   it('keeps a small figure visible under the line that parts it', async () => {
     const scene = await draw({ x: ['a', 'a'], s: ['p', 'q'], n: [1, 99] }, STACK)
     expect(tall(scene)[0]).toBeGreaterThan(1)
+  })
+
+  it('are parted by the same line everywhere, on whole pixels', async () => {
+    const n = [7, 90, 33, 41, 88, 12, 57, 63, 21, 76]
+    const x = n.map((_, index) => `c${Math.floor(index / 2)}`)
+    const s = n.map((_, index) => (index % 2 === 0 ? 'p' : 'q'))
+    for (const direction of ['vertical', 'horizontal'] as const) {
+      const { spots } = await draw({ x, s, n }, { ...STACK, direction })
+      const edges = spots
+        .toSorted((a, b) => a.place - b.place || a.series - b.series)
+        .map(({ box = { left: 0, right: 0, top: 0, bottom: 0 } }) =>
+          direction === 'vertical' ? [-box.bottom, -box.top] : [box.left, box.right],
+        )
+      const gaps = edges.flatMap(([from = 0], index) =>
+        index % 2 === 0 ? [] : [from - (edges[index - 1]?.[1] ?? 0)],
+      )
+      expect(gaps).toEqual([1, 1, 1, 1, 1])
+      expect(edges.every(([from = 0]) => Number.isInteger(from))).toBe(true)
+    }
   })
 
   it('fills 100%', async () => {
