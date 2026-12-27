@@ -14,7 +14,8 @@
 //! value makes of its row or column total (`ShowAs`). The lines and the
 //! columns follow their labels or the values
 //! of a measure (`Order`), the lines take a form, and each axis shows the totals
-//! it is given (`Layout`). A level of dates can show its periods without a row
+//! it is given (`Layout`). A level of numbers can group them into classes
+//! (`classes`), and a level of dates or of classes can show those without a row
 //! (`absent`). Filters keep rows, by a list of values or a condition
 //! on a column, at a precision of its dates, or on a measure at a level
 //! (`filters`). The dialect of the Pivoteur, with its expressions, comes with the
@@ -34,6 +35,7 @@
 //! Worker of the page runs it compiled to WebAssembly (`crates/web-engine`).
 
 mod absent;
+mod classes;
 mod dates;
 mod filters;
 mod groups;
@@ -48,6 +50,8 @@ use prisme_store::{Approx, Bounds, Dictionary, Encoder, Exact, NumberError, Stor
 
 use crate::absent::AbsentNodes;
 pub use crate::absent::{EmptyValue, Filling, MOST_ABSENT};
+use crate::classes::Extent;
+pub use crate::classes::{Classes, Decimal, MOST_CLASSES};
 use crate::dates::DerivedLevel;
 pub use crate::dates::{Instant, Part, Precision, Slice, Unit};
 pub use crate::filters::{Comparison, Filter, Test};
@@ -372,7 +376,7 @@ impl Engine {
     /// `distinct`, or the labels of its periods in the order of time, NULL first,
     /// without the cells outside of the calendar.
     pub fn distinct_at(&self, level: Level) -> Result<Vec<Option<&str>>, Error> {
-        match level.precision {
+        match self.settle(level)?.precision {
             Some(precision) => Ok(self.derived(level.column, precision)?.listed()),
             None => self.distinct(level.column),
         }
@@ -442,6 +446,103 @@ impl Engine {
         Ok(&ranking.ranks)
     }
 
+    /// A level whose classes are settled: a number of classes becomes a width,
+    /// read in the numbers of the rows kept, whatever the filters of the table.
+    /// Any other level stays as it is.
+    fn settle(&self, level: Level) -> Result<Level, Error> {
+        let Some(Precision::Classes(classes)) = level.precision else {
+            return Ok(level);
+        };
+        let column = level.column;
+        let family = self.families.get(column);
+        let family = family.ok_or(Error::UnknownColumn(column))?;
+        if !family.is_number() {
+            return Err(Error::ClassesNotNumeric { column });
+        }
+        let extent = if classes.reads_extent() {
+            self.extent(column)?
+        } else {
+            None
+        };
+        let settled = classes.settle(extent);
+        let settled = settled.filter(|classes| classes.classing().is_some());
+        let settled = settled.ok_or(Error::Classes { column })?;
+        Ok(Level {
+            column,
+            precision: Some(Precision::Classes(settled)),
+        })
+    }
+
+    /// Lowest and highest numbers of column `column` among the rows kept, `None`
+    /// without any.
+    fn extent(&self, column: usize) -> Result<Option<Extent>, Error> {
+        let valid = self.validity(column)?;
+        let kept: Box<dyn Iterator<Item = usize>> = match &self.kept {
+            Some(rows) => Box::new(rows.iter().map(|&row| row as usize)),
+            None => Box::new(0..self.rows),
+        };
+        let rows = kept.filter(|&row| valid[row]);
+        // The measure only names the error of a column without numbers.
+        Ok(match self.numbers(0, column)? {
+            Numbers::Exact(numbers) => {
+                let unit = 10i128.pow(numbers.scale);
+                let start = (i128::MAX, i128::MIN, true);
+                let (lowest, highest, whole) = rows.fold(start, |(low, high, whole), row| {
+                    let number = numbers.values.get(row);
+                    (
+                        low.min(number),
+                        high.max(number),
+                        whole && number % unit == 0,
+                    )
+                });
+                (lowest <= highest).then(|| Extent {
+                    lowest: Decimal::new(lowest, numbers.scale),
+                    highest: Decimal::new(highest, numbers.scale),
+                    whole,
+                })
+            }
+            Numbers::Float(numbers) => {
+                let start = (f64::INFINITY, f64::NEG_INFINITY, true);
+                let (lowest, highest, whole) = rows
+                    .map(|row| numbers.values[row])
+                    .filter(|number| number.is_finite())
+                    .fold(start, |(low, high, whole), number| {
+                        (
+                            low.min(number),
+                            high.max(number),
+                            whole && number.fract() == 0.0,
+                        )
+                    });
+                let read = |number: f64| {
+                    Decimal::parse(&number.to_string()).ok_or(Error::Classes { column })
+                };
+                if lowest <= highest {
+                    Some(Extent {
+                        lowest: read(lowest)?,
+                        highest: read(highest)?,
+                        whole,
+                    })
+                } else {
+                    None
+                }
+            }
+        })
+    }
+
+    /// A request whose classes are settled, `None` when it holds none.
+    fn settled(&self, request: &Request) -> Result<Option<Request>, Error> {
+        let classes = |level: &Level| matches!(level.precision, Some(Precision::Classes(_)));
+        let mut request = request.clone();
+        let mut found = false;
+        for level in request.levels_mut() {
+            if classes(level) {
+                found = true;
+                *level = self.settle(*level)?;
+            }
+        }
+        Ok(found.then_some(request))
+    }
+
     /// Level of column `column` at a precision.
     fn derived(&self, column: usize, precision: Precision) -> Result<&DerivedLevel, Error> {
         let dictionary = self.dictionary(column)?;
@@ -481,7 +582,13 @@ impl Engine {
             if let Some(precision) = precision
                 && let Some(row) = self.derived(column, precision)?.first_outside(selection)
             {
-                return Err(Error::InvalidDate { column, row });
+                return Err(match precision {
+                    Precision::Classes(_) => Error::Number {
+                        column,
+                        error: NumberError::Invalid { row: row as usize },
+                    },
+                    _ => Error::InvalidDate { column, row },
+                });
             }
         }
         Ok(())
@@ -739,6 +846,8 @@ impl Engine {
         previous: Option<Accumulation>,
         keep: bool,
     ) -> Result<(Table, Option<Accumulation>), Error> {
+        let settled = self.settled(request)?;
+        let request = settled.as_ref().unwrap_or(request);
         let (row_levels, row_ranks) = self.levels(&request.rows)?;
         let (column_levels, column_ranks) = self.levels(&request.columns)?;
         let inputs = request
@@ -877,6 +986,8 @@ impl Engine {
 
 #[cfg(test)]
 mod absent_tests;
+#[cfg(test)]
+mod classes_tests;
 #[cfg(test)]
 mod streaming_tests;
 #[cfg(test)]

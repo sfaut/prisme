@@ -50,6 +50,7 @@ import {
 import {
   columnAt,
   placeColumn,
+  withClasses,
   withEmptyPeriods,
   removeElement,
   withAggregate,
@@ -387,6 +388,41 @@ describe('the values a filter compares to', () => {
       expect(refusal(precision, accepted)).toBeNull()
       expect(refusal(precision, refused)).not.toBeNull()
     }
+  })
+})
+
+describe('withClasses', () => {
+  const ages: PivotConfig = {
+    rows: [level(0)],
+    columns: [],
+    measures: [measure('count_star', 0)],
+    filters: [],
+  }
+  const type = (family: ColumnTypeInfo['family']) => [{ family, name: family }] as ColumnTypeInfo[]
+
+  it('puts a level in classes, named by its label, and asks them to the engine', () => {
+    const classed = withClasses(ages, { zone: 'rows', index: 0 }, { width: '10' })
+    expect(classed.rows[0]?.classes).toEqual({ width: '10' })
+    expect(zoneLabels(classed, 'rows', ['age'])).toEqual(['age (classes de 10)'])
+    expect(engineRequest(classed, undefined, type('integer')).rows).toEqual([
+      { column: 0, precision: { width: '10' } },
+    ])
+    const filled = withEmptyPeriods(classed, { zone: 'rows', index: 0 }, 'default')
+    expect(engineRequest(filled, undefined, type('integer')).rows[0]?.empty).toEqual({
+      value: 'default',
+    })
+    expect(sameRequest(engineRequest(classed), engineRequest(ages))).toBe(false)
+    expect(
+      withClasses(classed, { zone: 'rows', index: 0 }, undefined).rows[0]?.classes,
+    ).toBeUndefined()
+  })
+
+  it('gives its values back to a column that holds no numbers any more', () => {
+    const config = withClasses(ages, { zone: 'rows', index: 0 }, { count: 20 })
+    const fitted = (family: ColumnTypeInfo['family']) =>
+      fittedConfig({ fields: ['age'], config }, ['age'], type(family)).rows[0]?.classes
+    expect(fitted('decimal')).toEqual({ count: 20 })
+    expect(fitted('text')).toBeUndefined()
   })
 })
 

@@ -78,6 +78,9 @@ pub(crate) fn is_label(precision: Precision, text: &str) -> bool {
             let (first, last) = part.range();
             in_range(Some(text), part_digits(part), first, last)
         }
+        // The order of these texts is not that of the numbers: a filter compares
+        // the numbers of the column instead.
+        Periods::Classes(_) => false,
     }
 }
 

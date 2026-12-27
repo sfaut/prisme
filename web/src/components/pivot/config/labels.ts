@@ -19,6 +19,7 @@ import { type DateUnit, readSlice } from './slices'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
+import type { PivotClasses } from '@/api/generated/PivotClasses'
 import type { PivotConfig } from '@/api/generated/PivotConfig'
 import type { PivotFilter } from '@/api/generated/PivotFilter'
 import type { PivotShare } from '@/api/generated/PivotShare'
@@ -315,7 +316,7 @@ export const SHARE_LABELS: Record<PivotShare['of'], () => string> = {
 
 /**
  * Expression of an element: the name of the column of a level, with its precision
- * (`vendue_le (Mois)`), the expression of a measure, with its share of a total
+ * (`vendue_le (Mois)`) or its classes (`âge (classes de 10)`), the expression of a measure, with its share of a total
  * (`SUM(montant) (% ligne)`), or of a filter.
  *
  * @param config Configuration.
@@ -343,7 +344,21 @@ export function elementExpression(
     return filter === undefined ? '?' : filterExpression(filter, names, types)
   }
   const level = config[place.zone][place.index]
-  return withPrecisionLabel(names[level?.column ?? -1] ?? '?', level?.precision ?? 'none')
+  const name = names[level?.column ?? -1] ?? '?'
+  return level?.classes === undefined
+    ? withPrecisionLabel(name, level?.precision ?? 'none')
+    : `${name} (${classesLabel(level.classes)})`
+}
+
+/**
+ * Label of the classes of a level: `classes de 10`, `20 classes`.
+ *
+ * @param classes Classes.
+ */
+function classesLabel({ width, count = 0 }: PivotClasses): string {
+  return width === undefined
+    ? t('pivot.classes.by_count', { count }, count)
+    : t('pivot.classes.by_width', { width })
 }
 
 /**

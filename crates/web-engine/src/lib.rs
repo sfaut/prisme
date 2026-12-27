@@ -28,9 +28,9 @@ use std::cell::RefCell;
 use std::slice;
 
 use prisme_pivot::{
-    AxisOrder, Comparison, Concat, ConcatKey, EmptyValue, Engine, Family, Filling, Filter, Form,
-    Instant, Layout, Level, MAX_SHARE_DECIMALS, Measure, Order, Part, Precision, Request, ShowAs,
-    Slice, Table, Test, Totals, Unit, ValueOrder,
+    AxisOrder, Classes, Comparison, Concat, ConcatKey, Decimal, EmptyValue, Engine, Family,
+    Filling, Filter, Form, Instant, Layout, Level, MAX_SHARE_DECIMALS, Measure, Order, Part,
+    Precision, Request, ShowAs, Slice, Table, Test, Totals, Unit, ValueOrder,
 };
 use prisme_store::{Store, parse_exact};
 
@@ -335,6 +335,10 @@ pub unsafe extern "C" fn extend_kept(rows: *const u32, count: usize) -> usize {
 /// `next_slice`).
 const SLICE: u32 = 14;
 
+/// Word of a precision that is classes of numbers, whose settings follow it (see
+/// `next_classes`).
+const CLASSES: u32 = 15;
+
 /// Unit of a period, from its code: 1 year, 2 quarter, 3 month, 4 week, 5 date,
 /// 6 hour, 7 minute, 8 second, 9 millisecond, 10 microsecond, 11 century,
 /// 12 decade, 13 half of a year. `None` for another code.
@@ -389,14 +393,41 @@ fn next_slice(words: &mut impl Iterator<Item = u32>) -> Option<Slice> {
     Slice::new(words.next()?, unit(words.next()?)?, next_instant(words)?)
 }
 
+/// Reads a number that can be left out: `NULL_STEP`, or its text (see
+/// `path_step`). `None` for a text that is not a number.
+fn next_number(words: &mut impl Iterator<Item = u32>) -> Option<Option<Decimal>> {
+    match path_step(words)? {
+        Some(text) => Decimal::parse(&text).map(Some),
+        None => Some(None),
+    }
+}
+
+/// Reads classes of numbers: 0 and their width (see `next_number`), or 1 and
+/// their number, then their lowest and highest values.
+fn next_classes(words: &mut impl Iterator<Item = u32>) -> Option<Classes> {
+    match words.next()? {
+        0 => {
+            let width = next_number(words)??;
+            Classes::by_width(width, next_number(words)?, next_number(words)?)
+        }
+        1 => {
+            let count = words.next()?;
+            Classes::by_count(count, next_number(words)?, next_number(words)?)
+        }
+        _ => None,
+    }
+}
+
 /// Reads a level: its column, then its precision, 0 for its values as they are,
-/// the code of a period (see `unit`) or of a part of its dates (see `part`), or
-/// `SLICE` and a free slice (see `next_slice`).
+/// the code of a period (see `unit`) or of a part of its dates (see `part`),
+/// `SLICE` and a free slice (see `next_slice`), or `CLASSES` and classes of its
+/// numbers (see `next_classes`).
 fn next_level(words: &mut impl Iterator<Item = u32>) -> Option<Level> {
     let column = words.next()? as usize;
     let precision = match words.next()? {
         0 => None,
         SLICE => Some(Precision::Slice(next_slice(words)?)),
+        CLASSES => Some(Precision::Classes(next_classes(words)?)),
         code => Some(
             unit(code)
                 .map(Precision::Period)
@@ -1212,6 +1243,26 @@ mod tests {
         assert_eq!(precision(&[14, 0, 7, NULL_STEP]), None);
         assert_eq!(precision(&[14, 1, 20, NULL_STEP]), None);
         assert_eq!(precision(&[14, 1, 7, 1, 97]), None);
+    }
+
+    #[test]
+    fn a_level_reads_the_classes_of_its_numbers() {
+        let precision = |words: &[u32]| {
+            let words = [&[1, 0, 0, 2], words, &[0]].concat();
+            request(&words).map(|read| read.rows[0].precision)
+        };
+        let number = |text| Decimal::parse(text).unwrap();
+        let by_width = Classes::by_width(number("0.5"), None, Some(number("9"))).unwrap();
+        let words = [15, 0, 3, 48, 46, 53, NULL_STEP, 1, 57];
+        assert_eq!(precision(&words), Some(Some(Precision::Classes(by_width))));
+        let by_count = Classes::by_count(20, None, None).unwrap();
+        let words = [15, 1, 20, NULL_STEP, NULL_STEP];
+        assert_eq!(precision(&words), Some(Some(Precision::Classes(by_count))));
+        // No class, a width of 0, a bound that is not a number, an unknown kind.
+        assert_eq!(precision(&[15, 1, 0, NULL_STEP, NULL_STEP]), None);
+        assert_eq!(precision(&[15, 0, 1, 48, NULL_STEP, NULL_STEP]), None);
+        assert_eq!(precision(&[15, 1, 20, 1, 97, NULL_STEP]), None);
+        assert_eq!(precision(&[15, 2, 20, NULL_STEP, NULL_STEP]), None);
     }
 
     #[test]

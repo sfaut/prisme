@@ -13,7 +13,8 @@
  * setting of the user, which the request carries. No filter reads it (`filterable`). A column can
  * be placed several times, in a zone and on both axes, each element on its own: `d (Année)` in the
  * columns and `d (Mois)` in the rows. A level of dates can show the periods that hold no row, with
- * a value of their own (`withEmptyPeriods`).
+ * a value of their own (`withEmptyPeriods`). A level of numbers can put them in classes
+ * (`withClasses`), whose empty ones show in the same way.
  * Each change gives a new configuration; the panel computes again only when the request to the
  * engine (`engineRequest`) changes, a name changing only the labels, a sort only their layout
  * (`engineOrder`).
@@ -52,6 +53,7 @@
  */
 
 import { measurePrecision } from './config/measures'
+import { hasClasses } from './config/classes'
 import { canTake } from './config/precisions'
 import type { PivotMeasure } from './pivotEngine'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
@@ -336,7 +338,8 @@ function followedConfig(pivot: TabPivot, columns: string[]): PivotConfig {
 
 /**
  * Configuration whose levels, measures and filters keep only the precisions their columns can take:
- * a column that holds no dates any more gives its values as they are. A filter loses what it
+ * a column that holds no dates any more gives its values as they are, and so does one put in classes
+ * that holds no numbers any more. A filter loses what it
  * compared to, the values of a period having no meaning for the values as they are. A column
  * without a type keeps its precision.
  *
@@ -349,8 +352,18 @@ function withPossiblePrecisions(config: PivotConfig, types: ColumnTypeInfo[]): P
     const type = types[column]
     return type === undefined || canTake(type.family, precision)
   }
+  const classed = ({ column, classes }: PivotLevel) => {
+    const type = types[column]
+    return classes === undefined || type === undefined || hasClasses(type.family)
+  }
   const fit = (levels: PivotLevel[]) =>
-    levels.map((level): PivotLevel => (possible(level) ? level : { ...level, precision: 'none' }))
+    levels.map((level): PivotLevel => {
+      if (possible(level) && classed(level)) {
+        return level
+      }
+      const precision = possible(level) ? level.precision : 'none'
+      return { ...level, precision, classes: classed(level) ? level.classes : undefined }
+    })
   const measureFits = (measure: PivotMeasure) =>
     possible({ column: measure.column, precision: measurePrecision(measure) })
   const measures = config.measures.map((measure) =>
@@ -374,7 +387,8 @@ function withPossiblePrecisions(config: PivotConfig, types: ColumnTypeInfo[]): P
   const fitted =
     filters.every((filter, index) => filter === config.filters[index]) &&
     config.measures.every(measureFits)
-  if (fitted && [...config.rows, ...config.columns].every(possible)) {
+  const levels = [...config.rows, ...config.columns]
+  if (fitted && levels.every((level) => possible(level) && classed(level))) {
     return config
   }
   return { ...config, rows: fit(config.rows), columns: fit(config.columns), measures, filters }

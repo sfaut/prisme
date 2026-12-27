@@ -1495,6 +1495,7 @@ mod tests {
                     column: 0,
                     name: "Région".to_string(),
                     precision: DatePrecision::Month,
+                    classes: None,
                     empty_periods: Some(PivotEmptyPeriods::Null),
                     descending: true,
                     without_subtotal: true,

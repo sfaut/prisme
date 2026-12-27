@@ -162,7 +162,9 @@ function sameLevels(a: PivotLevel[], b: PivotLevel[]): boolean {
     a.length === b.length &&
     a.every(
       (level, index) =>
-        level.column === b[index]?.column && level.precision === b[index]?.precision,
+        level.column === b[index]?.column &&
+        level.precision === b[index]?.precision &&
+        JSON.stringify(level.classes) === JSON.stringify(b[index]?.classes),
     )
   )
 }

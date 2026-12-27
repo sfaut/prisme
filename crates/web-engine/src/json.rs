@@ -221,6 +221,13 @@ pub(crate) fn error(json: &mut String, error: &Error) {
         Error::FilterOperand { filter } => {
             write!(json, r#"{{"kind":"filter_operand","filter":{filter}}}"#)
         }
+        Error::ClassesNotNumeric { column } => {
+            write!(
+                json,
+                r#"{{"kind":"classes_not_numeric","column":{column}}}"#
+            )
+        }
+        Error::Classes { column } => write!(json, r#"{{"kind":"classes","column":{column}}}"#),
         Error::InvalidDate { column, row } => {
             write!(
                 json,
