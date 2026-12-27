@@ -1,0 +1,108 @@
+/**
+ * What a setting of the charts is: its name, its control, the kinds it serves, and what Abscisse
+ * reads of it. `catalog.ts` gathers them all.
+ */
+
+import type { ChartValue } from '@/api/generated/ChartValue'
+import { i18n } from '@/i18n'
+
+import type { ChartKind } from './kinds'
+
+const t = i18n.global.t
+
+/**
+ * A choice: its value and its text.
+ */
+export type Choice = readonly [value: string, label: () => string]
+
+/**
+ * What a setting is changed with, and its default.
+ */
+export type SettingControl =
+  | { type: 'switch'; fallback: boolean }
+  | { type: 'choice'; fallback: string; choices: readonly Choice[] }
+  | { type: 'several'; fallback: string[]; choices: readonly Choice[] }
+  | { type: 'number'; fallback: number; min: number; max: number; unit?: () => string }
+  | { type: 'bound'; fallback: ''; min?: number }
+  | { type: 'text'; fallback: '' }
+  | { type: 'color'; fallback: '' }
+  | { type: 'currency'; fallback: string }
+  | { type: 'palette'; fallback: string }
+
+/**
+ * What tells whether a setting of a chart is of use.
+ */
+export interface SettingContext {
+  /**
+   * Value of another setting, by its name.
+   */
+  value: (name: string) => ChartValue
+  /**
+   * Are the values of X numbers?
+   */
+  numericX: boolean
+}
+
+/**
+ * A setting.
+ */
+export interface Setting {
+  /**
+   * What is saved, and the path in the options of Abscisse.
+   */
+  name: string
+  label: () => string
+  help?: () => string
+  control: SettingControl
+
+  /**
+   * Kinds it changes; absent, all of them.
+   */
+  kinds?: readonly ChartKind[]
+
+  /**
+   * In the preferences only, a chart having no use for it.
+   */
+  preferences?: true
+
+  /**
+   * In each chart only, as it says something of its data.
+   */
+  own?: true
+
+  /**
+   * Is it of use with these values? Absent, always.
+   */
+  when?: (context: SettingContext) => boolean
+
+  /**
+   * Makes the value of Abscisse from that of the setting; absent, the same; `null`, not an option
+   * of Abscisse.
+   */
+  option?: ((value: ChartValue) => unknown) | null
+}
+
+/**
+ * Settings of one kind of chart, under its name.
+ */
+export interface SettingGroup {
+  id: string
+  label?: () => string
+  settings: readonly Setting[]
+}
+
+/**
+ * Units of the numbers.
+ */
+export const pixels = () => t('chart.unit.pixels')
+export const percent = () => t('chart.unit.percent')
+
+/**
+ * A share, set in percent.
+ */
+export const share = (value: ChartValue) => Number(value) / 100
+
+/**
+ * Value of a bound: a number, or none, read in the figures.
+ */
+export const bound = (value: ChartValue) => (value === '' ? null : value)
