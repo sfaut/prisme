@@ -1439,7 +1439,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5). The **gauge**, the **units** with their waffle, and the **heatmap** follow in `docs/roadmaps/ABSCISSE-KINDS.md` (section 5).
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5). The **gauge**, the **units** with their waffle, and the **heatmap** were made then too (`docs/roadmaps/ABSCISSE-KINDS.md`, section 5).
 
 ## 7. Large results
 

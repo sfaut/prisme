@@ -2,13 +2,13 @@
 
 > | Status | Created | Work started | Finished | Last change | Released |
 > |---|---|---|---|---|---|
-> | 🚧 Under way | 2026-12-27 | 2026-12-27 | — | 2026-12-27 | — |
+> | ✅ Finished | 2026-12-27 | 2026-12-27 | 2026-12-27 | 2026-12-27 | — |
 >
-> **Left**: the validation of the drawings by the maintainer, then the kinds in Prisme (steps 5 and 6).
+> **Left**: nothing; the kinds are published with the next version of Prisme.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
-Gauge, radial bars, unit chart, waffle and heatmap, after the kinds of `docs/roadmaps/ABSCISSE.md`. All of them are drawn first, on the page of the examples, and validated together; Prisme receives them afterwards. Steps are ticked as they are done (⬜ to do, ✅ done).
+Gauge, radial bars, unit chart, waffle and heatmap, after the kinds of `docs/roadmaps/ABSCISSE.md`. All of them were drawn first, on the page of the examples, and validated together; Prisme received them afterwards. Steps are ticked as they are done (⬜ to do, ✅ done).
 
 - Behaviour of each kind: `docs/ideas/CHART-LIBRARY.md`, section 5.
 - Documents of ApexCharts read for the comparison: [gauge](https://apexcharts.com/docs/chart-types/gauge-chart/), [radial bars](https://apexcharts.com/javascript-chart-demos/#radialbar-charts), [units](https://apexcharts.com/docs/chart-types/unit-chart/) and [their shapes](https://apexcharts.com/docs/chart-types/unit-shapes/), [waffle](https://apexcharts.com/docs/chart-types/waffle-chart/), [heatmap](https://apexcharts.com/docs/chart-types/heatmap-chart/).
@@ -23,7 +23,8 @@ Gauge, radial bars, unit chart, waffle and heatmap, after the kinds of `docs/roa
 6. **Shares are exact**: the greatest remainders give the marks, and their total is always the one asked. A part with a value keeps one mark at least.
 7. **Dates**: with a series, units make one drawing per period, a mark having the same value in all. The heatmap has dates on X, or a calendar.
 8. **An arrangement is set by hand or left to the room**: opening, hole, rows, turn, order of the parts, marks of a row, groups side by side, tube of the funnel. The cells of a heatmap are squares, unless they are stretched.
-9. **Never a wrong chart in silence**: a figure beyond the dial or the colors is told, a cell without data is told from a low one, a negative figure in units is refused.
+9. **Six kinds in the interface for three of the library**: gauge, radial bars, units, waffle, heatmap and calendar, each one with the places and the settings of its own.
+10. **Never a wrong chart in silence**: a figure beyond the dial or the colors is told, a cell without data is told from a low one, a negative figure in units is refused.
 
 ## Steps
 
@@ -52,13 +53,13 @@ Gauge, radial bars, unit chart, waffle and heatmap, after the kinds of `docs/roa
 
 ### 5. In Prisme
 
-- ⬜ Kinds, settings and preferences, in the five languages.
-- ⬜ Mark by an address or a file, chosen in the settings.
-- ⬜ Editor, SQL cell and chart cell.
+- ✅ Kinds, settings and preferences, in the five languages.
+- ✅ Mark by an address or a file, chosen in the settings.
+- ✅ Editor, SQL cell and chart cell.
 
 ### 6. Measures
 
-- ⬜ Time of drawing with the most marks and with a large heatmap, in `docs/reference/PERFORMANCES.md`.
+- ✅ Time of drawing with the most marks and with a large heatmap, in `docs/reference/PERFORMANCES.md`.
 
 ## Conclusion
 
@@ -68,9 +69,11 @@ Written on 2026-12-27; the dates come from the history of Git.
 |---|---|
 | 2026-12-27 | Asked by the maintainer, roadmap created, work started |
 | 2026-12-27 | The three kinds drawn on the page of the examples (steps 1 to 4) |
-| — | Finished |
+| 2026-12-27 | Drawings validated, kinds in Prisme, measures (steps 5 and 6): finished |
 | not yet | Released |
 
 What changed on the way, after the first trial of the examples: the settings of the arrangements, and square cells in the heatmap, which filled the room at first.
 
-**Left**: the validation of the drawings, then steps 5 and 6.
+**Delivered**: three kinds in Abscisse (`gauge`, `units`, `heatmap`), and six in Prisme, as the reader looks for each by its name: gauge, radial bars, units, waffle, heatmap, calendar. They are in the editors, in the SQL cells and in the chart cells, with their settings in the preferences and beside each chart. A mark is chosen in a list, drawn by an SVG path, or taken from an image, by its address or from a file.
+
+**Left**: nothing. The other kinds considered are in `docs/ideas/CHART-LIBRARY.md`, section 6.
