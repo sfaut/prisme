@@ -3,6 +3,7 @@
  * and however the keyboard goes through them. The reader (`chart/reader.ts`) knows nothing else.
  */
 
+import { flowSurface } from './flows/surface'
 import { drawGuides, type Guides } from './guides'
 import { pieSurface } from './pie/surface'
 import { placesToRead, readAt, type Reading, spotNear, tellReading, type Told } from './reading'
@@ -67,6 +68,7 @@ export interface Surface {
  */
 export function surfaceOf(scene: Scene, setting: Setting): Surface | null {
   if (scene.pie !== undefined) return pieSurface(scene.pie, setting)
+  if (scene.flows !== undefined) return flowSurface(scene.flows, setting)
   return scene.plot === null ? null : plotSurface(scene, scene.plot, setting)
 }
 

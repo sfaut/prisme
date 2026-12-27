@@ -4,7 +4,7 @@
 > |---|---|---|---|---|---|
 > | 🚧 Under way | 2026-12-26 | 2026-12-26 | — | 2026-12-27 | — |
 >
-> **Left**: steps 10 to 15.
+> **Left**: steps 11 to 15.
 
 The course of the work and its outcome are in the [conclusion](#conclusion).
 
@@ -151,7 +151,7 @@ In a [new artifact](https://claude.ai/artifact/9fMuC6iqNQ2qtkkJ7DWKVL) that star
 
 ## 10. Sankey
 
-- ⬜ Flows with elbow, gap and outline; message that names a loop
+- ✅ Flows with elbow, gap and outline; message that names a loop
 
 ## 11. Ranking
 
@@ -198,6 +198,7 @@ Written on 2026-12-26; the dates come from the history of Git.
 | 2026-12-27 | Computations of the Pivoteur for the charts, `pivotProvider` (step 7) |
 | 2026-12-27 | Pie and donut (step 8) |
 | 2026-12-27 | Histogram (step 9) |
+| 2026-12-27 | Sankey (step 10) |
 
 What changed on the way:
 
@@ -225,5 +226,8 @@ What changed on the way:
 - The bars of a histogram go from one bound of their class to the other, and the bounds are written under their edges. Without the empty classes, the others stand side by side, each named by its two bounds.
 - The series of a histogram always stand on one another: side by side, their bars would no longer have the width of their class.
 - A histogram whose figures are not computed reads X as the start of classes already made, by an SQL query for example.
+- A flow without a source or without a target is left out and counted: a NULL on both sides would join flows that have nothing in common.
+- A flow takes the color of its target, and that of its source in the last column, where it tells where it comes from.
+- The gaps of a Sankey take half of its height at most, whatever is asked, so that the flows stay readable; more than 5,000 flows are refused, as their placing would freeze the page.
 
-**Left**: steps 10 to 15. The conclusion is completed as the steps are done.
+**Left**: steps 11 to 15. The conclusion is completed as the steps are done.

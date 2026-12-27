@@ -105,7 +105,14 @@ export interface ChartEvents {
  * The point that was clicked.
  */
 export interface Picked {
+  /**
+   * Value of X, the lower bound of a class, or the source of a flow.
+   */
   x: Value
+
+  /**
+   * Name of the series, or the target of a flow.
+   */
   series?: string
 
   /**

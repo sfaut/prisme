@@ -11,6 +11,8 @@ import { placeBars, placeLines, roomAtEnds } from './along'
 import type { Frame } from './axes'
 import { drawBars } from './bars'
 import { placeClasses } from './classes'
+import type { Figures } from './figures'
+import { layoutFlows } from './flows/layout'
 import { prepareHeadings } from './headings'
 import { drawLines } from './lines'
 import { hasBars, writeX } from './kinds'
@@ -19,7 +21,6 @@ import { entriesOf, prepareLegend } from './legend'
 import { layoutLying } from './lying'
 import { type Model, move } from './model'
 import { layoutPie } from './pie/layout'
-import type { PieModel } from './pie/tree'
 import { tell, writeNotes } from './notes'
 import { drawOrdinate, scaleOrdinate, ticksIn } from './ordinate'
 import { plotOf } from './plot'
@@ -40,10 +41,11 @@ export type { Setting } from './setting'
  * @throws ChartError When the kind is not drawn by this version, or when the settings do not go
  *     with the figures.
  */
-export function layout(model: Model | PieModel, setting: Setting): Scene {
+export function layout(model: Figures, setting: Setting): Scene {
   const { spec, size } = setting
   const { kind } = spec
   if ('root' in model) return layoutPie(model, setting)
+  if ('flows' in model) return layoutFlows(model, setting)
   if (kind !== 'lines' && !hasBars(spec)) throw new ChartError('kind-not-drawn', { kind })
   const headings = prepareHeadings(setting)
   const legend = prepareLegend(entriesOf(model, setting), { ...setting, above: headings.height })

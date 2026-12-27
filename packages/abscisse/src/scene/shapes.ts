@@ -4,6 +4,7 @@
  */
 
 import type { Frame } from './axes'
+import type { FlowDrawing } from './flows/surface'
 import type { Model } from './model'
 import type { PieDrawing } from './pie/surface'
 
@@ -68,6 +69,11 @@ export interface Scene {
    * How to read a pie, which has no axis.
    */
   pie?: PieDrawing
+
+  /**
+   * How to read a Sankey, and its flows in the order they are drawn.
+   */
+  flows?: FlowDrawing & { order: readonly number[] }
 }
 
 /**

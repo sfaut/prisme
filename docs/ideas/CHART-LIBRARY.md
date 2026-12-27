@@ -1069,6 +1069,8 @@ The elbow asked for is that of [this notebook](https://observablehq.com/@eesur/w
 
 Two more traits come from it: the widest flows are drawn first, so that the thin ones pass over them, and each has a thin edge in the color of the background (`flows.outline`), so that a crossing reads as one over the other. At 0, the flows show through each other.
 
+The names stand beside the nodes, at their left in the last column; `valueLabels.show` adds the figures. A name without room is cut, then left to the tooltip. The keyboard goes along a column with up and down, and follows the flows with left and right. A loop is refused by a message that names it, `Paris → Lyon → Paris`.
+
 The thickness of a flow always follows its value. The gap lengthens the node, whose height then stands for its value plus the gaps: 0 by default, so that heights stay exact.
 
 ## 6. Kinds
