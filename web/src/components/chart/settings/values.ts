@@ -45,7 +45,13 @@ function accepts({ control }: Setting, value: ChartValue): boolean {
     case 'currency':
       return /^[A-Z]{3}$/.test(String(value))
     case 'palette':
+    case 'text':
       return typeof value === 'string'
+    case 'bound':
+      return (
+        value === '' ||
+        (typeof value === 'number' && (control.min === undefined || value > control.min))
+      )
   }
 }
 

@@ -11,6 +11,7 @@ import {
   type DataProvider,
   mergeOptions,
   type Picked,
+  type Reference,
   type Size,
 } from 'abscisse'
 import { Abscisse } from 'abscisse/vue'
@@ -51,10 +52,18 @@ const props = defineProps<{
    */
   currency?: string
   /**
-   * Title and subtitle above the chart; absent, none.
+   * Title and subtitle above the chart; absent, those of the settings.
    */
   title?: string
   subtitle?: string
+  /**
+   * Color chosen for some series, by their name.
+   */
+  colors?: Record<string, string>
+  /**
+   * Lines drawn at fixed values.
+   */
+  references?: readonly Reference[]
 }>()
 
 const emit = defineEmits<{
@@ -74,10 +83,12 @@ const emit = defineEmits<{
  */
 const options = computed(() => {
   void colorMode.value
-  const { kind, values, palettes, title, subtitle } = props
+  const { kind, values, palettes, title, subtitle, colors, references } = props
   return mergeOptions(chartOptions(kind, values, palettes), {
     title: { text: title },
     subtitle: { text: subtitle },
+    colorsByName: colors,
+    references: references && [...references],
   })
 })
 

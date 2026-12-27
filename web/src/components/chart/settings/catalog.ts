@@ -31,9 +31,25 @@ export type SettingControl =
   | { type: 'choice'; fallback: string; choices: readonly Choice[] }
   | { type: 'several'; fallback: string[]; choices: readonly Choice[] }
   | { type: 'number'; fallback: number; min: number; max: number; unit?: () => string }
+  | { type: 'bound'; fallback: ''; min?: number }
+  | { type: 'text'; fallback: '' }
   | { type: 'color'; fallback: '' }
   | { type: 'currency'; fallback: string }
   | { type: 'palette'; fallback: string }
+
+/**
+ * What tells whether a setting of a chart is of use.
+ */
+export interface SettingContext {
+  /**
+   * Value of another setting, by its name.
+   */
+  value: (name: string) => ChartValue
+  /**
+   * Are the values of X numbers?
+   */
+  numericX: boolean
+}
 
 /**
  * A setting.
@@ -56,6 +72,16 @@ export interface Setting {
    * In the preferences only, a chart having no use for it.
    */
   preferences?: true
+
+  /**
+   * In each chart only, as it says something of its data.
+   */
+  own?: true
+
+  /**
+   * Is it of use with these values? Absent, always.
+   */
+  when?: (context: SettingContext) => boolean
 
   /**
    * Makes the value of Abscisse from that of the setting; absent, the same; `null`, not an option
@@ -94,6 +120,11 @@ const pixels = () => t('chart.unit.pixels')
 const percent = () => t('chart.unit.percent')
 
 /**
+ * Size of a chart that does not follow its container, in pixels.
+ */
+const FIXED_SIZE = { width: 640, height: 300 }
+
+/**
  * A share, set in percent.
  */
 const share = (value: ChartValue) => Number(value) / 100
@@ -111,6 +142,99 @@ const SIDES: readonly Choice[] = [
   ['center', () => t('chart.choice.center')],
   ['right', () => t('chart.choice.right')],
 ]
+
+/**
+ * Value of a bound: a number, or none, read in the figures.
+ */
+const bound = (value: ChartValue) => (value === '' ? null : value)
+
+/**
+ * Scales of an axis.
+ */
+const SCALES: readonly Choice[] = [
+  ['linear', () => t('chart.choice.linear')],
+  ['log', () => t('chart.choice.log')],
+]
+
+/**
+ * Order of what a chart draws, beside its columns, which the panel offers by itself.
+ */
+const DATA: SettingGroup = {
+  id: 'data',
+  settings: [
+    {
+      name: 'sort',
+      label: () => t('chart.setting.sort'),
+      kinds: ['bars', ...ROUND],
+      own: true,
+      option: null,
+      control: {
+        type: 'choice',
+        fallback: 'auto',
+        choices: [
+          ['auto', () => t('chart.choice.auto')],
+          ['given', () => t('chart.choice.as_rows')],
+          ['value', () => t('chart.choice.greatest_first')],
+        ],
+      },
+    },
+    {
+      name: 'best',
+      label: () => t('chart.setting.best'),
+      kinds: ['ranks'],
+      own: true,
+      option: null,
+      control: {
+        type: 'choice',
+        fallback: 'highest',
+        choices: [
+          ['highest', () => t('chart.choice.highest')],
+          ['lowest', () => t('chart.choice.lowest')],
+        ],
+      },
+    },
+  ],
+}
+
+/**
+ * How the series and the bars stand together.
+ */
+const ARRANGEMENT: SettingGroup = {
+  id: 'arrangement',
+  settings: [
+    {
+      name: 'stack',
+      label: () => t('chart.setting.stack'),
+      kinds: WITH_SERIES,
+      own: true,
+      option: null,
+      control: {
+        type: 'choice',
+        fallback: 'none',
+        choices: [
+          ['none', () => t('chart.choice.none')],
+          ['values', () => t('chart.choice.in_values')],
+          ['shares', () => t('chart.choice.in_shares')],
+        ],
+      },
+    },
+    {
+      name: 'direction',
+      label: () => t('chart.setting.direction'),
+      kinds: ['bars'],
+      own: true,
+      option: null,
+      control: {
+        type: 'choice',
+        fallback: 'vertical',
+        choices: [
+          ['vertical', () => t('chart.choice.vertical')],
+          ['horizontal', () => t('chart.choice.horizontal')],
+        ],
+      },
+    },
+  ],
+}
 
 /**
  * Settings of the lines.
@@ -322,10 +446,35 @@ const HISTOGRAM: SettingGroup = {
   label: () => t('chart.group.histogram'),
   settings: [
     {
+      name: 'bins.width',
+      label: () => t('chart.setting.bins_width'),
+      kinds: ['histogram'],
+      own: true,
+      option: null,
+      control: { type: 'bound', fallback: '', min: 0 },
+    },
+    {
+      name: 'bins.min',
+      label: () => t('chart.setting.bins_min'),
+      kinds: ['histogram'],
+      own: true,
+      option: null,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
+      name: 'bins.max',
+      label: () => t('chart.setting.bins_max'),
+      kinds: ['histogram'],
+      own: true,
+      option: null,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
       name: 'histogram.classes',
       label: () => t('chart.setting.classes'),
       help: () => t('chart.help.classes'),
       kinds: ['histogram'],
+      when: ({ value }) => value('bins.width') === '',
       control: { type: 'number', fallback: 20, min: 2, max: 100 },
     },
     {
@@ -449,10 +598,24 @@ const NUMBERS: SettingGroup = {
   id: 'numbers',
   settings: [
     {
+      name: 'format',
+      label: () => t('chart.setting.format'),
+      own: true,
+      option: null,
+      control: {
+        type: 'choice',
+        fallback: 'number',
+        choices: [
+          ['number', () => t('chart.choice.number')],
+          ['money', () => t('chart.choice.money')],
+        ],
+      },
+    },
+    {
       name: 'currency',
       label: () => t('chart.setting.currency'),
       help: () => t('chart.help.currency'),
-      preferences: true,
+      when: ({ value }) => value('format') === 'money',
       option: null,
       control: { type: 'currency', fallback: 'EUR' },
     },
@@ -476,6 +639,7 @@ const NUMBERS: SettingGroup = {
       name: 'compact.digits',
       label: () => t('chart.setting.compact_digits'),
       help: () => t('chart.help.compact_digits'),
+      when: ({ value }) => value('compact') !== 'never',
       option: null,
       control: { type: 'number', fallback: 1, min: 0, max: 3 },
     },
@@ -509,6 +673,69 @@ const NUMBERS: SettingGroup = {
 const AXES: SettingGroup = {
   id: 'axes',
   settings: [
+    {
+      name: 'axes.x.title',
+      label: () => t('chart.setting.x_title'),
+      kinds: ON_AXES,
+      own: true,
+      control: { type: 'text', fallback: '' },
+    },
+    {
+      name: 'axes.y.title',
+      label: () => t('chart.setting.y_title'),
+      kinds: ON_AXES,
+      own: true,
+      control: { type: 'text', fallback: '' },
+    },
+    {
+      name: 'axes.y.min',
+      label: () => t('chart.setting.y_min'),
+      kinds: ON_AXES,
+      own: true,
+      option: bound,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
+      name: 'axes.y.max',
+      label: () => t('chart.setting.y_max'),
+      kinds: ON_AXES,
+      own: true,
+      option: bound,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
+      name: 'axes.y.scale',
+      label: () => t('chart.setting.y_scale'),
+      kinds: ON_AXES,
+      own: true,
+      control: { type: 'choice', fallback: 'linear', choices: SCALES },
+    },
+    {
+      name: 'axes.x.min',
+      label: () => t('chart.setting.x_min'),
+      kinds: WITH_SERIES,
+      own: true,
+      when: ({ numericX }) => numericX,
+      option: bound,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
+      name: 'axes.x.max',
+      label: () => t('chart.setting.x_max'),
+      kinds: WITH_SERIES,
+      own: true,
+      when: ({ numericX }) => numericX,
+      option: bound,
+      control: { type: 'bound', fallback: '' },
+    },
+    {
+      name: 'axes.x.scale',
+      label: () => t('chart.setting.x_scale'),
+      kinds: ['lines'],
+      own: true,
+      when: ({ numericX }) => numericX,
+      control: { type: 'choice', fallback: 'linear', choices: SCALES },
+    },
     {
       name: 'axes.y.grid',
       label: () => t('chart.setting.grid'),
@@ -611,6 +838,18 @@ const GUIDES: SettingGroup = {
 const TEXTS: SettingGroup = {
   id: 'texts',
   settings: [
+    {
+      name: 'title.text',
+      label: () => t('chart.setting.title'),
+      own: true,
+      control: { type: 'text', fallback: '' },
+    },
+    {
+      name: 'subtitle.text',
+      label: () => t('chart.setting.subtitle'),
+      own: true,
+      control: { type: 'text', fallback: '' },
+    },
     {
       name: 'legend.place',
       label: () => t('chart.setting.legend'),
@@ -838,6 +1077,21 @@ const GENERAL: SettingGroup = {
         unit: () => t('chart.unit.categories'),
       },
     },
+    {
+      name: 'size',
+      label: () => t('chart.setting.size'),
+      help: () => t('chart.help.size'),
+      own: true,
+      option: (value) => (value === true ? FIXED_SIZE : 'container'),
+      control: { type: 'switch', fallback: false },
+    },
+    {
+      name: 'interactive',
+      label: () => t('chart.setting.interactive'),
+      help: () => t('chart.help.interactive'),
+      own: true,
+      control: { type: 'switch', fallback: true },
+    },
   ],
 }
 
@@ -851,12 +1105,12 @@ export const CATEGORIES: readonly SettingCategory[] = [
     label: () => t('chart.category.general'),
     groups: [GENERAL],
   },
-  { id: 'data', icon: Database, label: () => t('chart.category.data'), groups: [] },
+  { id: 'data', icon: Database, label: () => t('chart.category.data'), groups: [DATA] },
   {
     id: 'shape',
     icon: Shapes,
     label: () => t('chart.category.shape'),
-    groups: [LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS],
+    groups: [ARRANGEMENT, LINES, BARS, PIES, HISTOGRAM, FLOWS, RANKS],
   },
   { id: 'numbers', icon: Hash, label: () => t('chart.category.numbers'), groups: [NUMBERS] },
   { id: 'axes', icon: Move3d, label: () => t('chart.category.axes'), groups: [AXES] },

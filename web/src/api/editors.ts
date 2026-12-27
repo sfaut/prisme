@@ -146,9 +146,14 @@ export async function updateResultPivot(id: number, pivot: TabPivot): Promise<vo
  *
  * @param id Id of the tab.
  * @param chart Whether it is shown, and what is changed in it.
+ * @param options Options of the request.
  */
-export async function updateResultChart(id: number, chart: ResultChart): Promise<void> {
-  await request('PUT', `/api/results/${id}/chart`, chart)
+export async function updateResultChart(
+  id: number,
+  chart: ResultChart,
+  options: RequestOptions = {},
+): Promise<void> {
+  await request('PUT', `/api/results/${id}/chart`, chart, options)
 }
 
 /**

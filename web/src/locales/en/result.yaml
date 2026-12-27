@@ -109,3 +109,7 @@ status:
   volume: '{size} received'
   memory: '≈ {size} in memory'
   rate: '{size}/s'
+view:
+  label: 'Display of the result'
+  table: 'Table'
+  chart: 'Chart'

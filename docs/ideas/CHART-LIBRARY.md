@@ -622,6 +622,9 @@ export interface ChartOptions {
 
   colors?: string[]
 
+  /** Color of some series, by their name; the others keep that of their rank. */
+  colorsByName?: Record<string, string>
+
   // Marks
   line?: LineOptions
   bar?: BarOptions
@@ -965,8 +968,15 @@ export interface ChartMessage {
 
 /** Always told: never a wrong chart in silence. */
 export type ChartState =
-  | { state: 'waiting' | 'drawn' | 'empty' }
+  | { state: 'waiting' | 'empty' }
+  | { state: 'drawn'; series: DrawnSeries[] }
   | { state: 'error'; message: ChartMessage }
+
+/** What a color stands for in the drawing: a series, a slice, a node. */
+export interface DrawnSeries {
+  name: string
+  color: string
+}
 
 export interface Chart {
   /** Draws again with what changes, and reads the data only if needed. */

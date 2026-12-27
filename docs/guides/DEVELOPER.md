@@ -222,6 +222,10 @@ Rules:
 | `Square` | Stop the running queries (the run button, while they run); stop the query of a result tab | editor's buttons; result tab, while its query can be stopped (`ResultTab`) |
 | `WandSparkles` | Rewrite as "beautiful SQL" ("Enjoliver") | editor's buttons |
 | `RefreshCw` / `RefreshCwOff` | Run the result's query again / stop that refresh | bar of the result tabs (`ResultTabActions`) |
+| `Table2` / `ChartColumn` | Show the result as a table / as a chart | bar of the result tabs (`ResultTabActions`) |
+| `SlidersHorizontal` | Open / close the settings of the chart | bar of the result tabs, while the chart is shown |
+| `Undo2` | Give a setting its former value back | settings of a chart (`ChartPanelRow`) |
+| `GripVertical` | Move a series, by dragging or with the arrow keys | settings of a chart (`ChartPanelSeries`) |
 | `Funnel` | Show / hide the filter of a list; in the data explorer, keep only the search results | bar of the result tabs (`ResultTabActions`), console's header, data explorer's search |
 | `Search` | Mark of a search or filter field; open the search | result's filter field (`ResultFilter`); data explorer; filter of the connections manager |
 | `ChevronUp` / `ChevronDown` | Previous / next search result | data explorer |
@@ -496,7 +500,11 @@ The operand of a filter on a measure is checked twice: by the interface, for the
 
 `pivotProvider` (`web/src/components/chart/pivotProvider.ts`) gives a chart of Abscisse the figures of the engine, so that a chart and a pivot table of one result show the same numbers. X is the level of the rows, with its periods without a row; the levels under it and the series are those of the columns. One table answers a question, with three measures of its own: `COUNT(*)`, which tells the rows without a date, left out, and `MIN` and `MAX` of the date, which give the first and last dates of the data. The classes of a histogram are those of the Pivoteur; the numbers out of their bounds, groups of their own in the table, are counted under the chart. `periodNames.ts` writes the periods in the neutral names of Abscisse (`2026-Q1`), where the engine writes `2026-T1`. A question without a computation draws the rows kept by the filter of the grid, read by `dataProvider` of Abscisse.
 
-The spec `pivotProvider` asks the same questions to `dataProvider`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the classes of numbers, the series, the bounds, the rows without a date. The order of the texts alone differs, that of the grid here, that of the rows there.
+The spec `pivotProvider` asks the same questions to `dataProvider`, which computes in the page, and refuses a difference: every period, free slice and part of a date, the classes of numbers, the series, the bounds, the rows without a date. The texts come in the order of the rows, which an `ORDER BY` decides, where the Pivoteur sorts them.
+
+`ChartResult.vue` shows the chart of a result tab in place of its grid, which stays mounted and hidden, as it holds the scroll, the filter and the exports. What the chart draws is settled by `chart/data/`: `fields.ts` names the columns, one name each; `choices.ts` proposes a column for each place after the types, and drops a saved column that has left the result; `grouping.ts` proposes the period of the dates after the time that the rows cover; `spec.ts` makes the `spec` of Abscisse. `useChartProvider.ts` holds the engine of the Pivoteur in a Worker while the chart is on screen, and gives a new provider each time the chart is to be drawn again: at most once per delay of the Pivoteur (`pivot_refresh_ms`), never before the last drawing has ended, and once more at the end of the reception.
+
+`ChartPanel.vue` draws the settings beside the chart from the catalog (`settings/catalog.ts`), which the preferences read too: `own` marks a setting of one chart alone, `when` one that some other values make useless. Only what is changed is saved.
 
 ## Notebook
 

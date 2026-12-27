@@ -15,6 +15,7 @@ import UiSelect from '@/components/ui/UiSelect.vue'
 import UiSwitch from '@/components/ui/UiSwitch.vue'
 
 import { currencyChoices } from './currencies'
+import { readNumber } from './numbers'
 import type { Setting } from './settings/catalog'
 
 const props = defineProps<{
@@ -30,6 +31,11 @@ const props = defineProps<{
    * Palette in use, offered for a color.
    */
   palette: readonly Shades[]
+  /**
+   * Does the control take the width it is given, in the narrow panel beside a
+   * chart?
+   */
+  fluid?: boolean
 }>()
 
 /**
@@ -42,6 +48,23 @@ const model = defineModel<ChartValue>({
 })
 
 const { locale } = useI18n()
+
+/**
+ * Longest text of a chart, in characters.
+ */
+const LONGEST_TEXT = 300
+
+/**
+ * Takes a bound once it reads as a number, or none once it is empty.
+ *
+ * @param text Text typed.
+ */
+function bind(text: string): void {
+  const number = readNumber(text)
+  if (text.trim() === '' || number !== null) {
+    model.value = number ?? ''
+  }
+}
 
 /**
  * Choices of a list, with their text.
@@ -83,11 +106,32 @@ function tick(choice: string, event: Event): void {
       :min="setting.control.min"
       :max="setting.control.max"
       required
-      class="w-27"
+      :class="fluid ? 'min-w-0 flex-1' : 'w-27'"
     />
-    <span class="w-23 text-fg-secondary">{{ setting.control.unit?.() }}</span>
+    <span class="text-fg-secondary" :class="{ 'w-23': !fluid }">{{
+      setting.control.unit?.()
+    }}</span>
   </template>
-  <span v-else-if="setting.control.type === 'several'" class="flex items-center gap-4">
+  <ui-input
+    v-else-if="setting.control.type === 'text'"
+    :id
+    v-model="model as string"
+    :maxlength="LONGEST_TEXT"
+    :class="fluid ? 'w-full' : 'w-53'"
+  />
+  <ui-input
+    v-else-if="setting.control.type === 'bound'"
+    :id
+    :model-value="String(model)"
+    inputmode="decimal"
+    :placeholder="$t('chart.unit.auto')"
+    :class="fluid ? 'w-full' : 'w-27'"
+    @update:model-value="bind(String($event))"
+  />
+  <span
+    v-else-if="setting.control.type === 'several'"
+    class="flex flex-wrap items-center gap-x-4 gap-y-2"
+  >
     <label v-for="item in items" :key="item.value" class="flex items-center gap-2">
       <input
         type="checkbox"
@@ -105,7 +149,14 @@ function tick(choice: string, event: Event): void {
     :label="setting.label()"
     automatic="var(--color-fg-strong)"
     :palette
-    class="w-53"
+    :class="fluid ? 'w-full' : 'w-53'"
   />
-  <ui-select v-else :id v-model="model as string" :items :label="setting.label()" class="w-53" />
+  <ui-select
+    v-else
+    :id
+    v-model="model as string"
+    :items
+    :label="setting.label()"
+    :class="fluid ? 'w-full' : 'w-53'"
+  />
 </template>

@@ -78,12 +78,21 @@ export function chartFormat(
   const figures = new Set(histogram ? [spec.x?.field] : spec.y.map(({ field }) => field))
   const counts = new Intl.NumberFormat(language)
   const dimensions = new Map(
-    [spec.x, spec.series, ...(spec.levels ?? [])]
+    // The years of X as series keep to X what tells its part of a date.
+    [spec.series, ...(spec.levels ?? []), spec.x]
       .filter((dimension) => dimension !== undefined)
       .map((dimension) => [dimension.field, dimension]),
   )
 
+  // A number of rows, or of values, is no amount.
+  const counted = new Set(
+    spec.y.filter(({ compute }) => compute === 'count').map(({ field }) => field),
+  )
+  const plainly =
+    currency !== null && counted.size > 0 && !histogram ? chartFormat(spec, values) : null
+
   return (value, field, place) => {
+    if (plainly !== null && counted.has(field)) return plainly(value, field, place)
     if (typeof value === 'string') {
       return isDate(dimensions.get(field)) ? writeDate(value, place, language) : value
     }
@@ -98,6 +107,17 @@ export function chartFormat(
     }
     return (place === 'axis' ? whole : fixed).format(value)
   }
+}
+
+/**
+ * Reads a number typed, with a point or a comma; `null` when it is none.
+ *
+ * @param text Text typed.
+ */
+export function readNumber(text: string): number | null {
+  const plain = text.replace(/\s/g, '').replace(',', '.')
+  const number = Number(plain)
+  return plain === '' || !Number.isFinite(number) ? null : number
 }
 
 /**

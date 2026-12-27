@@ -39,6 +39,7 @@ Prisme is at the start of its first version (v1). Today it queries **MySQL**, **
     - [JSONPath](#jsonpath)
     - [XPath](#xpath)
   - [Pivoteur](#pivoteur)
+  - [Charts](#charts)
   - [Console](#console)
   - [Top bar](#top-bar)
   - [Updates](#updates)
@@ -687,6 +688,19 @@ A level of numbers can put them in classes, as a histogram does: `0 – 10`, `10
 A date outside of the calendar stops the computation under a precision, of a level or of a measure: the table empties, and the message gives the value and its row. MySQL and MariaDB can hold such dates (`0000-00-00`, `2026-03-00`); the calendar holds the years 0001 to 9999. Without a precision, it stays a value of its own. To leave its rows out, use the filter of the grid, or a filter on the values of this column: a row left out stops nothing.
 
 The configuration belongs to its result tab, and is saved with it: a page reload and a refresh find it again. A new run gives each new tab the configuration of the tab it replaces: the tab of the same text at the same rank, else of the same text, else of the same rank. An element follows its column by name; the element of a lost column leaves its zone, except `COUNT(*)`, a column that holds no dates any more loses its precision, in a level, a measure or a filter, and one that holds no numbers any more loses its classes.
+
+### Charts
+
+A result can be drawn as a chart: **Graphique** (Chart), beside **Tableau** (Table) in the bar of the result tabs, puts the chart in place of the grid. Prisme proposes what to draw after the types of the columns, from the first rows received: the figures along the dates, else by the first column of names. The chart follows the rows as they arrive, and keeps those that the filter of the grid keeps.
+
+Its settings stand on its right, by category; the sliders button closes them.
+
+- **Type de graphique** (Kind of chart): lines, bars, pie, donut, histogram, Sankey, ranking. The columns chosen stay when the kind changes.
+- **Données** (Data): the column of X, the figures, their computation (sum, average, count, lowest, highest, or the values as they are), the series. Dates are grouped by period, from the second to the decade, or by part, all years together (month, day of the week...): each year then has its own series.
+- **Général** (General): the palette, then the color and the order of each series: drag its grip, or use the arrow keys on it.
+- The other categories: shape, numbers and money, axes, fixed lines (a target, a date), texts, tooltip.
+
+A setting starts from the one of the preferences (**Graphiques** section). Changed in a chart, it is in bold, with a button that gives its value back; **Tout rétablir** (Restore everything) gives them all back, and leaves the kind. The chart is saved with its tab, and a new run gives it to the new tab.
 
 ### Console
 
