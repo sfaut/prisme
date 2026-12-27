@@ -14,7 +14,8 @@
 //! value makes of its row or column total (`ShowAs`). The lines and the
 //! columns follow their labels or the values
 //! of a measure (`Order`), the lines take a form, and each axis shows the totals
-//! it is given (`Layout`). Filters keep rows, by a list of values or a condition
+//! it is given (`Layout`). A level of dates can show its periods without a row
+//! (`absent`). Filters keep rows, by a list of values or a condition
 //! on a column, at a precision of its dates, or on a measure at a level
 //! (`filters`). The dialect of the Pivoteur, with its expressions, comes with the
 //! next slices. What a table asks is a `Request` (`request`); the values of a
@@ -32,6 +33,7 @@
 //! The crate does not depend on its target: its tests run natively, and the
 //! Worker of the page runs it compiled to WebAssembly (`crates/web-engine`).
 
+mod absent;
 mod dates;
 mod filters;
 mod groups;
@@ -44,8 +46,10 @@ use std::cell::OnceCell;
 
 use prisme_store::{Approx, Bounds, Dictionary, Encoder, Exact, NumberError, Store, TextColumn};
 
+use crate::absent::AbsentNodes;
+pub use crate::absent::{EmptyValue, Filling, MOST_ABSENT};
 use crate::dates::DerivedLevel;
-pub use crate::dates::Precision;
+pub use crate::dates::{Instant, Part, Precision, Slice, Unit};
 pub use crate::filters::{Comparison, Filter, Test};
 pub use crate::measures::Value;
 use crate::measures::{Extreme, Input, Joined, OrderKey, Overflow, Partial, SortKey, State};
@@ -123,6 +127,38 @@ struct Accumulation {
     partials: Vec<Partial>,
 }
 
+/// Levels of a column at the precisions asked, each built the first time: a
+/// list, as the free slices have no end, in the order of the demands. A result
+/// is read at few precisions.
+#[derive(Default)]
+struct DerivedLevels(OnceCell<Box<(DerivedLevel, DerivedLevels)>>);
+
+impl DerivedLevels {
+    /// Level at a precision, which `build` builds when it is asked first.
+    fn at(&self, precision: Precision, build: impl FnOnce() -> DerivedLevel) -> &DerivedLevel {
+        let mut levels = self;
+        while let Some(held) = levels.0.get() {
+            if held.0.precision == precision {
+                return &held.0;
+            }
+            levels = &held.1;
+        }
+        let added = levels
+            .0
+            .get_or_init(|| Box::new((build(), DerivedLevels::default())));
+        &added.0
+    }
+
+    /// Changes each level built.
+    fn for_each(&mut self, mut change: impl FnMut(&mut DerivedLevel)) {
+        let mut levels = self;
+        while let Some(held) = levels.0.get_mut() {
+            change(&mut held.0);
+            levels = &mut held.1;
+        }
+    }
+}
+
 /// Engine of one result: its rows, and the forms derived from its columns,
 /// built once, the first time a table needs them, then extended to the rows
 /// that arrive.
@@ -146,8 +182,8 @@ pub struct Engine {
     /// Values of each column of numbers by value, as `MIN` and `MAX` compare
     /// them.
     value_ranks: Vec<OnceCell<Ranking<u32>>>,
-    /// Levels of each column at each precision.
-    derived: Vec<[OnceCell<DerivedLevel>; Precision::COUNT]>,
+    /// Levels of each column at the precisions asked.
+    derived: Vec<DerivedLevels>,
     /// Longest text of the cells of each column, in characters.
     longest: Vec<OnceCell<usize>>,
     /// Rows kept by the filter of the grid, in their order; `None` for all.
@@ -183,9 +219,7 @@ impl Engine {
             text_ranks: (0..columns).map(|_| OnceCell::new()).collect(),
             page_ranks: vec![None; columns],
             value_ranks: (0..columns).map(|_| OnceCell::new()).collect(),
-            derived: (0..columns)
-                .map(|_| std::array::from_fn(|_| OnceCell::new()))
-                .collect(),
+            derived: (0..columns).map(|_| DerivedLevels::default()).collect(),
             longest: (0..columns).map(|_| OnceCell::new()).collect(),
             kept: None,
             kept_version: 0,
@@ -260,11 +294,7 @@ impl Engine {
                 {
                     rank_numbers(ranking, dictionary, numbers);
                 }
-                for derived in self.derived[column].iter_mut() {
-                    if let Some(derived) = derived.get_mut() {
-                        derived.extend(cells, dictionary);
-                    }
-                }
+                self.derived[column].for_each(|level| level.extend(cells, dictionary));
             }
             if let Some(longest) = self.longest[column].get_mut() {
                 let lengths = cells.cells_in(start..end).flatten();
@@ -306,11 +336,7 @@ impl Engine {
             if let Some(ranking) = self.value_ranks[column].get_mut() {
                 ranking.seal();
             }
-            for derived in self.derived[column].iter_mut() {
-                if let Some(derived) = derived.get_mut() {
-                    derived.seal();
-                }
-            }
+            self.derived[column].for_each(DerivedLevel::seal);
         }
         dropped
     }
@@ -420,7 +446,7 @@ impl Engine {
     fn derived(&self, column: usize, precision: Precision) -> Result<&DerivedLevel, Error> {
         let dictionary = self.dictionary(column)?;
         let cells = self.store.column(column).expect("column of the dictionary");
-        Ok(self.derived[column][precision as usize].get_or_init(|| {
+        Ok(self.derived[column].at(precision, || {
             let mut level = DerivedLevel::of(cells, dictionary, precision);
             if self.sealed {
                 level.seal();
@@ -787,8 +813,8 @@ impl Engine {
         };
 
         let first_rows = &accumulation.finest.first_rows;
-        let (rows, row_leaves) = groups::tree(&row_levels, first_rows);
-        let (columns, column_leaves) = groups::tree(&column_levels, first_rows);
+        let (mut rows, row_leaves) = groups::tree(&row_levels, first_rows);
+        let (mut columns, column_leaves) = groups::tree(&column_levels, first_rows);
         let groups = groups::Groups::new(&rows, &columns, &row_leaves, &column_leaves);
         let mut partials = partials.into_iter();
         let states = inputs
@@ -817,10 +843,27 @@ impl Engine {
                 }
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let nothing = request
+            .measures
+            .iter()
+            .zip(&states)
+            .enumerate()
+            .map(|(index, (measure, state))| {
+                let show_as = request.show_as.get(index).copied().unwrap_or_default();
+                absent::nothing(measure, show_as, state)
+            })
+            .collect();
+        // The nodes without a row come after the groups, which hold none of them.
+        let absent_rows = AbsentNodes::add(self, &request.rows, &request.fill_rows, &mut rows)?;
+        let absent_columns =
+            AbsentNodes::add(self, &request.columns, &request.fill_columns, &mut columns)?;
         let parts = table::Parts {
             groups,
             rows,
             columns,
+            absent_rows,
+            absent_columns,
+            nothing,
             row_levels: request.rows.clone(),
             column_levels: request.columns.clone(),
             states,
@@ -832,6 +875,8 @@ impl Engine {
     }
 }
 
+#[cfg(test)]
+mod absent_tests;
 #[cfg(test)]
 mod streaming_tests;
 #[cfg(test)]

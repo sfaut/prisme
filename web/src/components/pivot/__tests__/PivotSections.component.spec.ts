@@ -10,6 +10,7 @@ import PivotSections from '../PivotSections.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
 import SplitPanel from '@/components/split/SplitPanel.vue'
 import type { PivotConfig, PivotFilter } from '../pivotConfig'
+import type { DateSlice } from '../config/precisions'
 import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 import UiDropdownMenu from '@/components/ui/UiDropdownMenu.vue'
 
@@ -320,7 +321,10 @@ describe('PivotSections', () => {
     })
     const precision = () => firstElementGroups(mounted).find((group) => group.label === 'Précision')
     expect(precision()?.items.map((item) => item.label)).toEqual([
+      'Siècle',
+      'Décennie',
       'Année',
+      'Semestre',
       'Trimestre',
       'Mois',
       'Semaine',
@@ -331,32 +335,66 @@ describe('PivotSections', () => {
       'Horodatage (hh:mm:ss)',
       'Horodatage (hh:mm:ss.ms)',
       'Horodatage (hh:mm:ss.µs)',
+      'Tranche libre',
+      'Partie de la date',
     ])
-    expect(precision()?.items.map((item) => item.checked)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-    ])
+    const checked = () =>
+      precision()?.items.flatMap((item, index) => (item.checked === true ? [index] : []))
+    expect(checked()).toEqual([8])
     // The choice made keeps its icon.
-    expect(precision()?.items[5]?.icon).toBe(CalendarClock)
-    precision()?.items[2]?.onSelect?.()
+    expect(precision()?.items[8]?.icon).toBe(CalendarClock)
+    precision()?.items[5]?.onSelect?.()
     await nextTick()
     expect(shownConfig(mounted).rows).toEqual([{ column: 0, name: '', precision: 'month' }])
-    expect(precision()?.items[2]).toMatchObject({ checked: true, icon: CalendarDays })
-    expect(precision()?.items[5]?.checked).toBe(false)
+    expect(precision()?.items[5]).toMatchObject({ checked: true, icon: CalendarDays })
+    expect(checked()).toEqual([5])
     expect(mounted.find('[data-element]').text()).toContain('region (Mois)')
-    precision()?.items[7]?.onSelect?.()
+    precision()?.items[10]?.onSelect?.()
     await nextTick()
     expect(shownConfig(mounted).rows).toEqual([{ column: 0, name: '', precision: 'minute' }])
     expect(mounted.find('[data-element]').text()).toContain('region (Horodatage (min))')
+  })
+
+  it('cuts the dates of a level in free slices, in parts, and shows its periods without a row', async () => {
+    const mounted = mountZones()
+    await mounted.setProps({
+      types: [
+        { family: 'datetime', name: 'DATETIME' },
+        { family: 'text', name: 'TEXT' },
+        { family: 'decimal', name: 'DECIMAL(10,2)' },
+      ],
+    })
+    const line = (label: string) =>
+      firstElementGroups(mounted)
+        .find((group) => group.label === 'Précision')
+        ?.items.find((item) => item.label === label)
+    // The instants as they are make no period.
+    expect(line('Périodes sans valeur')).toBeUndefined()
+    const slice = line('Tranche libre')!.panel!.props as { onChange: (slice: DateSlice) => void }
+    slice.onChange({ every: 15, unit: 'minute' })
+    await nextTick()
+    expect(shownConfig(mounted).rows[0]?.precision).toBe('15 minute')
+    expect(line('Tranche libre')?.value).toBe('15 minutes')
+    expect(mounted.find('[data-element]').text()).toContain('region (15 minutes)')
+    const empty = () => line('Périodes sans valeur')!
+    expect(empty().value).toBe('Masquées')
+    empty().groups![0]!.items.find((item) => item.label === 'NULL')!.onSelect!()
+    await nextTick()
+    expect(shownConfig(mounted).rows[0]?.empty_periods).toBe('null')
+    const number = empty().groups![0]!.items.at(-1)!.panel!.props as {
+      onChange: (number: string) => void
+    }
+    number.onChange('1.5')
+    await nextTick()
+    expect(empty().value).toBe('1.5')
+    line('Partie de la date')!.groups![0]!.items[4]!.onSelect!()
+    await nextTick()
+    expect(line('Partie de la date')?.value).toBe('Jour de la semaine')
+    expect(line('Tranche libre')?.value).toBeUndefined()
+    // The setting stays with the level.
+    expect(shownConfig(mounted).rows).toEqual([
+      { column: 0, name: '', precision: 'part_weekday', empty_periods: { number: '1.5' } },
+    ])
   })
 
   it('gives COUNT(DISTINCT), MIN and MAX of dates the precisions of their menu', async () => {
@@ -372,20 +410,19 @@ describe('PivotSections', () => {
     const groups = () => elementMenu(mounted, 1).props('groups') as MenuGroup[]
     const precision = () => groups().find((group) => group.label === 'Précision')
     expect(precision()?.items.map((item) => item.label)).toEqual([
+      'Siècle',
+      'Décennie',
       'Année',
+      'Semestre',
       'Trimestre',
       'Mois',
       'Semaine',
       'Date',
+      'Tranche libre',
+      'Partie de la date',
     ])
-    expect(precision()?.items.map((item) => item.checked)).toEqual([
-      false,
-      false,
-      false,
-      false,
-      true,
-    ])
-    precision()?.items[2]?.onSelect?.()
+    expect(precision()?.items.findIndex((item) => item.checked)).toBe(7)
+    precision()?.items[5]?.onSelect?.()
     await nextTick()
     expect(shownConfig(mounted).measures).toEqual([
       { aggregate: 'min', column: 2, name: '', precision: 'month' },

@@ -12,7 +12,8 @@
  * takes its settings too (`withConcat`), written as MariaDB writes them; its longest text is a
  * setting of the user, which the request carries. No filter reads it (`filterable`). A column can
  * be placed several times, in a zone and on both axes, each element on its own: `d (Année)` in the
- * columns and `d (Mois)` in the rows.
+ * columns and `d (Mois)` in the rows. A level of dates can show the periods that hold no row, with
+ * a value of their own (`withEmptyPeriods`).
  * Each change gives a new configuration; the panel computes again only when the request to the
  * engine (`engineRequest`) changes, a name changing only the labels, a sort only their layout
  * (`engineOrder`).
@@ -45,12 +46,13 @@
  * types are those of the server (`crates/server/src/tab_pivot.rs`).
  *
  * This module holds the zones, the hidden elements and the fitting to a new result; the rest is
- * in `config/`: the measures and their precisions (`measures`), the filters (`filters`), the
+ * in `config/`: the measures (`measures`), the precisions of the dates (`precisions`), the filters (`filters`), the
  * request to the engine (`engine`), the layout of the table (`layout`), the expressions and
  * labels (`labels`), and the changes made by the user (`edits`).
  */
 
-import { measurePrecision, precisionChoices } from './config/measures'
+import { measurePrecision } from './config/measures'
+import { canTake } from './config/precisions'
 import type { PivotMeasure } from './pivotEngine'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { NamedMeasure } from '@/api/generated/NamedMeasure'
@@ -64,6 +66,7 @@ import type { TabPivot } from '@/api/generated/TabPivot'
 import { sameColumns } from '@/components/result/resultGrid'
 
 export type { DatePrecision } from '@/api/generated/DatePrecision'
+export type { PivotEmptyPeriods } from '@/api/generated/PivotEmptyPeriods'
 export type { NamedMeasure } from '@/api/generated/NamedMeasure'
 export type { PivotConcat } from '@/api/generated/PivotConcat'
 export type { PivotShare } from '@/api/generated/PivotShare'
@@ -344,11 +347,7 @@ function followedConfig(pivot: TabPivot, columns: string[]): PivotConfig {
 function withPossiblePrecisions(config: PivotConfig, types: ColumnTypeInfo[]): PivotConfig {
   const possible = ({ column, precision }: Pick<PivotLevel, 'column' | 'precision'>) => {
     const type = types[column]
-    return (
-      precision === 'none' ||
-      type === undefined ||
-      precisionChoices(type.family).some((choice) => choice.precision === precision)
-    )
+    return type === undefined || canTake(type.family, precision)
   }
   const fit = (levels: PivotLevel[]) =>
     levels.map((level): PivotLevel => (possible(level) ? level : { ...level, precision: 'none' }))

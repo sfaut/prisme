@@ -125,6 +125,57 @@ describe('requestWords', () => {
     // Each measure shows its values as they are: two words 0.
     expect(Array.from(requestWords(request))).toEqual([
       2, 1, 4, 0, 0, 1, 0, 2, 0, 2, 4, 0, 0, 1, 0, 3, 1, 0, 7, 7, 3, 0, 0, 0, 0, 0, 0, 0, 0,
+      // No level shows its periods without a row.
+      0, 0, 0,
+    ])
+  })
+
+  it('writes the free slices, the parts and the periods without a row of the levels', () => {
+    const request: PivotRequest = {
+      rows: [
+        { column: 0, precision: '15 minute', empty: { value: 'default' } },
+        { column: 1, precision: 'part_weekday' },
+      ],
+      columns: [
+        {
+          column: 2,
+          precision: { every: 2, unit: 'half', origin: '26' },
+          empty: { value: { number: '1' }, from: '3', to: '4' },
+        },
+      ],
+      measures: [],
+      filters: [],
+    }
+    const none = 0xffff_ffff
+    expect(Array.from(requestWords(request))).toEqual([
+      2,
+      1,
+      0,
+      0,
+      14,
+      15,
+      7,
+      none,
+      1,
+      25,
+      2,
+      14,
+      2,
+      13,
+      2,
+      50,
+      54,
+      1,
+      none,
+      none,
+      0,
+      3,
+      1,
+      49,
+      1,
+      51,
+      1,
+      52,
     ])
   })
 
@@ -164,7 +215,8 @@ describe('requestWords', () => {
       filters: [],
     }
     expect(Array.from(requestWords(request))).toEqual([
-      3, 7, 0, 7, 1, 7, 2, 7, 3, 7, 4, 7, 5, 7, 6, 7, 7, 7, 8, 7, 9, 7, 10,
+      3, 7, 0, 7, 1, 7, 2, 7, 3, 7, 4, 7, 5, 7, 6, 7, 7, 7, 8, 7, 9, 7, 10, 0, 0, 0, 0, 0, 0, 0, 0,
+      0, 0,
     ])
   })
 
@@ -942,6 +994,37 @@ describe('the filters', () => {
     const window = engine.window([0, shape.lines], [0, shape.columns])
     return window.lines.map((line, index) => [line.label, window.cells[index]?.[0]])
   }
+
+  it('shows the periods without a row with their value, their mark, and says when they are too many', async () => {
+    const engine = await loaded(
+      [
+        ['2026-01-05 10:00:00', '4'],
+        ['2026-03-02 10:20:00', '6'],
+      ],
+      ['datetime', 'integer'],
+    )
+    const ask = (rows: PivotRequestLevel[]) => {
+      const measures: PivotRequest['measures'] = [{ aggregate: 'sum', column: 1 }]
+      const shape = engine.compute({ rows, columns: [], measures, filters: [] })
+      const window = engine.window([0, Math.min(shape.lines, 9)], [0, 1])
+      return { shape, window }
+    }
+    const months = ask([{ column: 0, precision: 'month', empty: { value: 'default' } }])
+    expect(months.window.lines.map(({ label, absent }) => [label, absent])).toEqual([
+      ['2026-01', undefined],
+      ['2026-02', true],
+      ['2026-03', undefined],
+      [null, undefined],
+    ])
+    expect(months.window.cells).toEqual([['4'], ['0'], ['6'], ['10']])
+    expect(months.shape.unfilled).toBeUndefined()
+    const minutes = { every: 5, unit: 'second' } as const
+    const many = ask([{ column: 0, precision: minutes, empty: { value: 'null' } }])
+    expect(many.shape).toMatchObject({ lines: 3, unfilled: true })
+    const from = { every: 15, unit: 'minute', origin: '2026-01-01 00:05:00' } as const
+    expect(ask([{ column: 0, precision: from }]).window.lines[0]?.label).toBe('2026-01-05 09:50:00')
+    expect(engine.values(0, 'part_month')).toEqual(['01', '03'])
+  })
 
   it('writes each kind of filter after the measures', () => {
     const text = (value: string) => [value.length, ...Array.from(value, (c) => c.charCodeAt(0))]

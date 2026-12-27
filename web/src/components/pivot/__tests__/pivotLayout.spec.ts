@@ -243,6 +243,11 @@ describe('labelCells', () => {
     expect(labelCells(line(['a', 'b'], 1), 3, 'outline', true)).toEqual(['a', 'b', ''])
   })
 
+  it('reads a period without a row as a member in tabular form, whatever its level', () => {
+    const period = { ...line(['2026-02']), absent: true } as const
+    expect(labelCells(period, 2, 'tabular', false)).toEqual(['2026-02', ''])
+  })
+
   it('starts a group on the line of its first member in tabular form', () => {
     expect(labelCells(line(['Nord', 'Arras'], 0), 2, 'tabular', false)).toEqual(['Nord', 'Arras'])
     expect(labelCells(line(['Nord', 'Lille'], 1), 2, 'tabular', false)).toEqual(['', 'Lille'])

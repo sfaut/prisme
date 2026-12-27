@@ -20,12 +20,14 @@ import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { TypeFamily } from '@/api/generated/TypeFamily'
 import type { PivotAggregate } from '@/api/generated/PivotAggregate'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
+import type { PivotEmptyPeriods } from '@/api/generated/PivotEmptyPeriods'
 import type { PivotForm } from '@/api/generated/PivotForm'
 import type { PivotShare } from '@/api/generated/PivotShare'
 import type { PivotTest } from '@/api/generated/PivotTest'
 import type { Cell } from '@/api/querySession/state'
 
 import { NULL_TEXT, compareCells } from '@/components/result/resultGrid'
+import { type DateSlice, readSlice } from './config/precisions'
 import { type TransferExports, copyBlock, releaseBlock } from './pivotTransfer'
 
 /**
@@ -59,6 +61,38 @@ export interface PivotMeasure {
 }
 
 /**
+ * Free slice of the dates of a column, counted from an instant.
+ */
+export interface PivotRequestSlice extends DateSlice {
+  /**
+   * Instant a slice starts at; absent, that of `time_bucket` in DuckDB (2000-01-01 for months and
+   * longer, the Monday 2000-01-03 for the others).
+   */
+  origin?: string
+}
+
+/**
+ * Periods without a row that a level shows.
+ */
+export interface PivotRequestEmpty {
+  /**
+   * Their value.
+   */
+  value: PivotEmptyPeriods
+  /**
+   * Instants the periods go from and to, beyond those of the rows.
+   */
+  from?: string
+  to?: string
+}
+
+/**
+ * Most periods without a row the module adds to an axis, `MOST_ABSENT` of `crates/pivot`: beyond,
+ * it adds none, and the shape of the table says so (`PivotShape.unfilled`).
+ */
+export const MOST_ABSENT = 100_000
+
+/**
  * Level of a table: the values of a column, or what a precision keeps of its dates.
  */
 export interface PivotRequestLevel {
@@ -69,7 +103,11 @@ export interface PivotRequestLevel {
   /**
    * What the level keeps of the dates of the column.
    */
-  precision: DatePrecision
+  precision: DatePrecision | PivotRequestSlice
+  /**
+   * Periods without a row it shows, on an axis of the table; absent, none.
+   */
+  empty?: PivotRequestEmpty
 }
 
 /**
@@ -304,6 +342,10 @@ export interface PivotShape {
    * Number of rows taken into account.
    */
   rows: number
+  /**
+   * Are the periods without a row left out, too many to be shown (`MOST_ABSENT`)?
+   */
+  unfilled?: true
 }
 
 /**
@@ -327,6 +369,10 @@ export interface PivotLine {
    * repeat.
    */
   shared: number
+  /**
+   * Is it the line of a period without a row, with no line under it?
+   */
+  absent?: true
 }
 
 /**
@@ -351,6 +397,10 @@ export interface PivotColumn {
    * Measure of the column, `null` without any measure.
    */
   measure: number | null
+  /**
+   * Is it the column of a period without a row, with no column under it?
+   */
+  absent?: true
 }
 
 /**
@@ -573,7 +623,7 @@ interface EngineExports extends TransferExports {
   ): number
   grow(): number
   finish(): number
-  distinct(column: number, precision: number): number
+  distinct(words: number, length: number): number
   set_ranks(column: number, ranks: number, count: number): number
   set_kept(rows: number, count: number, all: number): number
   extend_kept(rows: number, count: number): number
@@ -664,7 +714,7 @@ function valueWords(value: Cell): number[] {
 /**
  * Code of each precision for the module.
  */
-const PRECISION_CODES: Record<DatePrecision, number> = {
+const PRECISION_CODES: Record<Exclude<DatePrecision, `${number} ${string}`>, number> = {
   none: 0,
   year: 1,
   quarter: 2,
@@ -676,6 +726,65 @@ const PRECISION_CODES: Record<DatePrecision, number> = {
   second: 8,
   millisecond: 9,
   microsecond: 10,
+  century: 11,
+  decade: 12,
+  half: 13,
+  part_quarter: 21,
+  part_month: 22,
+  part_week: 23,
+  part_monthday: 24,
+  part_weekday: 25,
+  part_hour: 26,
+  part_minute: 27,
+  part_second: 28,
+}
+
+/**
+ * Word of a free slice, whose number, unit and origin follow.
+ */
+const SLICE_CODE = 14
+
+/**
+ * Words of a precision: its code; for a free slice, `SLICE_CODE`, its number of units, the code of
+ * its unit and its origin (`valueWords`).
+ *
+ * @param precision Precision.
+ */
+function precisionWords(precision: DatePrecision | PivotRequestSlice): number[] {
+  const slice: PivotRequestSlice | null =
+    typeof precision === 'string' ? readSlice(precision) : precision
+  return slice === null
+    ? [PRECISION_CODES[precision as keyof typeof PRECISION_CODES]]
+    : [SLICE_CODE, slice.every, PRECISION_CODES[slice.unit], ...valueWords(slice.origin ?? null)]
+}
+
+/**
+ * Words of a level: its column and its precision.
+ *
+ * @param level Level.
+ */
+function levelWords({ column, precision }: PivotRequestLevel): number[] {
+  return [column, ...precisionWords(precision)]
+}
+
+/**
+ * Words of the periods without a row a level shows: 0 for none; otherwise their value, 1 that of
+ * each measure on no row, 2 NULL, 3 a number and its text, then the instants they go from and to
+ * (`valueWords`).
+ *
+ * @param level Level.
+ */
+function emptyWords({ empty }: PivotRequestLevel): number[] {
+  if (empty === undefined) {
+    return [0]
+  }
+  const { value, from, to } = empty
+  const codes = { default: [1], null: [2] }
+  return [
+    ...(typeof value === 'string' ? codes[value] : [3, ...valueWords(value.number)]),
+    ...valueWords(from ?? null),
+    ...valueWords(to ?? null),
+  ]
 }
 
 /**
@@ -734,7 +843,8 @@ function concatWords(concat: PivotConcat, maxBytes: number): number[] {
  * Words of a request for the module: numbers of levels and of measures, a column and a precision
  * per level, a kind, a column and a precision per measure, two words per measure for its share
  * (0 for its values as they are, 1 of the row total, 2 of the column total, then its digits after
- * the point), then the filters. A `GROUP_CONCAT` adds its settings (`concatWords`). A filter on a
+ * the point), the periods without a row each level of the rows then of the columns shows
+ * (`emptyWords`), then the filters. A `GROUP_CONCAT` adds its settings (`concatWords`). A filter on a
  * list of values: 0, its level, a word for
  * `NOT IN`, the number of its values and each value. A filter on a measure: 1, the measure, the
  * number of its levels and each level, and the test. A filter on a column: 2, its level and the
@@ -743,10 +853,6 @@ function concatWords(concat: PivotConcat, maxBytes: number): number[] {
  * @param request Table asked.
  */
 export function requestWords(request: PivotRequest): Uint32Array {
-  const levelWords = ({ column, precision }: PivotRequestLevel) => [
-    column,
-    PRECISION_CODES[precision],
-  ]
   const kinds = {
     count_star: 0,
     count: 1,
@@ -762,7 +868,7 @@ export function requestWords(request: PivotRequest): Uint32Array {
   const measureWords = ({ aggregate, column, precision, concat }: PivotMeasure) => [
     kinds[aggregate],
     column,
-    PRECISION_CODES[precision ?? 'none'],
+    ...precisionWords(precision ?? 'none'),
     ...(aggregate === 'group_concat'
       ? concatWords(
           concat ?? { separator: DEFAULT_SEPARATOR },
@@ -802,6 +908,8 @@ export function requestWords(request: PivotRequest): Uint32Array {
     ...request.measures.flatMap(({ share }) =>
       share === undefined ? [0, 0] : [share.of === 'row' ? 1 : 2, share.decimals],
     ),
+    ...request.rows.flatMap(emptyWords),
+    ...request.columns.flatMap(emptyWords),
     ...request.filters.flatMap(filterWords),
   ])
 }
@@ -1081,12 +1189,27 @@ export class PivotEngine {
     if (this.ranked.has(column)) {
       return
     }
-    const values = this.answer<Cell[]>(this.engine.distinct(column, PRECISION_CODES.none))
+    const values = this.distinct(column, 'none')
     const ranks = ranksOf(values)
     this.withWords(ranks, (address) =>
       this.answer(this.engine.set_ranks(column, address, ranks.length)),
     )
     this.ranked.add(column)
+  }
+
+  /**
+   * Reads the distinct values of a column in the module, or the periods of a precision.
+   *
+   * @param column Index of the column.
+   * @param precision What the column keeps of its dates.
+   */
+  private distinct(column: number, precision: DatePrecision): Cell[] {
+    let values: Cell[] = []
+    const words = Uint32Array.from(levelWords({ column, precision }))
+    this.withWords(words, (address) => {
+      values = this.answer<Cell[]>(this.engine.distinct(address, words.length))
+    })
+    return values
   }
 
   /**
@@ -1098,7 +1221,7 @@ export class PivotEngine {
    */
   values(column: number, precision: DatePrecision = 'none'): Cell[] {
     this.grow()
-    const values = this.answer<Cell[]>(this.engine.distinct(column, PRECISION_CODES[precision]))
+    const values = this.distinct(column, precision)
     return precision === 'none' ? values.sort(compareCells) : values
   }
 

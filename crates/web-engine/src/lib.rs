@@ -28,11 +28,11 @@ use std::cell::RefCell;
 use std::slice;
 
 use prisme_pivot::{
-    AxisOrder, Comparison, Concat, ConcatKey, Engine, Family, Filter, Form, Layout, Level,
-    MAX_SHARE_DECIMALS, Measure, Order, Precision, Request, ShowAs, Table, Test, Totals,
-    ValueOrder,
+    AxisOrder, Comparison, Concat, ConcatKey, EmptyValue, Engine, Family, Filling, Filter, Form,
+    Instant, Layout, Level, MAX_SHARE_DECIMALS, Measure, Order, Part, Precision, Request, ShowAs,
+    Slice, Table, Test, Totals, Unit, ValueOrder,
 };
-use prisme_store::Store;
+use prisme_store::{Store, parse_exact};
 
 /// Alignment of the memory reserved for JavaScript, enough for the offsets
 /// and the row numbers (`u32`).
@@ -41,8 +41,8 @@ const ALIGN: usize = 8;
 /// Word that stands for NULL in a path of values (see `order`).
 const NULL_STEP: u32 = u32::MAX;
 
-/// Kind of the measure `GROUP_CONCAT(col)`, whose settings follow its three
-/// words (see `concat`).
+/// Kind of the measure `GROUP_CONCAT(col)`, whose settings follow its level (see
+/// `concat`).
 const GROUP_CONCAT: u32 = 9;
 
 /// Word that stands for a `GROUP_CONCAT` without `LIMIT` (see `concat`).
@@ -236,21 +236,27 @@ pub extern "C" fn finish() -> usize {
     })
 }
 
-/// Writes the distinct values of a column at a precision (see `level`). As they
-/// are, by code: the page ranks them in the order of the grid (`set_ranks`). At a
-/// precision, the labels of the periods in the order of time.
+/// Writes the distinct values of a level of `length` words (`u32`) at `words`
+/// (see `next_level`). As they are, by code: the page ranks them in the order of
+/// the grid (`set_ranks`). At a precision, the labels of the periods in the order
+/// of time.
+///
+/// # Safety
+///
+/// `words` holds `length` numbers, untouched during the call.
 #[unsafe(no_mangle)]
-pub extern "C" fn distinct(column: u32, precision: u32) -> usize {
+pub unsafe extern "C" fn distinct(words: *const u32, length: usize) -> usize {
+    // SAFETY: given by the caller.
+    let words = unsafe { slice::from_raw_parts(words, length) };
+    let level = next_level(&mut words.iter().copied());
     STATE.with_borrow_mut(|state| {
-        answer(state, |json, state| {
-            match (&state.engine, level(column, precision)) {
-                (Some(engine), Some(level)) => match engine.distinct_at(level) {
-                    Ok(values) => json::distinct(json, &values),
-                    Err(error) => json::error(json, &error),
-                },
-                (None, _) => json::state_error(json, "no_result", None),
-                (_, None) => json::state_error(json, "request", None),
-            }
+        answer(state, |json, state| match (&state.engine, level) {
+            (Some(engine), Some(level)) => match engine.distinct_at(level) {
+                Ok(values) => json::distinct(json, &values),
+                Err(error) => json::error(json, &error),
+            },
+            (None, _) => json::state_error(json, "no_result", None),
+            (_, None) => json::state_error(json, "request", None),
         })
     })
 }
@@ -325,72 +331,134 @@ pub unsafe extern "C" fn extend_kept(rows: *const u32, count: usize) -> usize {
     })
 }
 
-/// Reads a level: a column and a precision (0 its values as they are, 1 year,
-/// 2 quarter, 3 month, 4 week, 5 date, 6 hour, 7 minute, 8 second,
-/// 9 millisecond, 10 microsecond). `None` for another precision.
-fn level(column: u32, precision: u32) -> Option<Level> {
-    let precision = match precision {
-        0 => None,
-        1 => Some(Precision::Year),
-        2 => Some(Precision::Quarter),
-        3 => Some(Precision::Month),
-        4 => Some(Precision::Week),
-        5 => Some(Precision::Date),
-        6 => Some(Precision::Hour),
-        7 => Some(Precision::Minute),
-        8 => Some(Precision::Second),
-        9 => Some(Precision::Millisecond),
-        10 => Some(Precision::Microsecond),
+/// Word of a precision that is a free slice, whose settings follow it (see
+/// `next_slice`).
+const SLICE: u32 = 14;
+
+/// Unit of a period, from its code: 1 year, 2 quarter, 3 month, 4 week, 5 date,
+/// 6 hour, 7 minute, 8 second, 9 millisecond, 10 microsecond, 11 century,
+/// 12 decade, 13 half of a year. `None` for another code.
+fn unit(code: u32) -> Option<Unit> {
+    Some(match code {
+        1 => Unit::Year,
+        2 => Unit::Quarter,
+        3 => Unit::Month,
+        4 => Unit::Week,
+        5 => Unit::Date,
+        6 => Unit::Hour,
+        7 => Unit::Minute,
+        8 => Unit::Second,
+        9 => Unit::Millisecond,
+        10 => Unit::Microsecond,
+        11 => Unit::Century,
+        12 => Unit::Decade,
+        13 => Unit::Half,
         _ => return None,
-    };
-    Some(Level {
-        column: column as usize,
-        precision,
     })
 }
 
-/// Reads `count` levels, each by two words (see `level`).
-fn next_levels(words: &mut impl Iterator<Item = u32>, count: u32) -> Option<Vec<Level>> {
-    (0..count)
-        .map(|_| level(words.next()?, words.next()?))
-        .collect()
+/// Part of a date, from its code: 21 quarter, 22 month, 23 week, 24 day of the
+/// month, 25 day of the week, 26 hour, 27 minute, 28 second. `None` for another
+/// code.
+fn part(code: u32) -> Option<Part> {
+    Some(match code {
+        21 => Part::Quarter,
+        22 => Part::Month,
+        23 => Part::Week,
+        24 => Part::Monthday,
+        25 => Part::Weekday,
+        26 => Part::Hour,
+        27 => Part::Minute,
+        28 => Part::Second,
+        _ => return None,
+    })
 }
 
-/// Reads a measure of three words: a kind (0 `COUNT(*)`, 1 `COUNT(col)`,
-/// 2 `SUM(col)`, 3 `COUNT(DISTINCT col)`, 4 `SUM(DISTINCT col)`, 5 `AVG(col)`,
-/// 6 `AVG(DISTINCT col)`, 7 `MIN(col)`, 8 `MAX(col)`), a column and a precision
-/// (see `level`), which only kinds 3, 7 and 8 take. `None` for another kind, or
-/// another precision. Kind 9, `GROUP_CONCAT(col)`, reads more words (see
-/// `next_measure`).
-fn measure(kind: u32, column: u32, precision: u32) -> Option<Measure> {
-    let level = level(column, precision)?;
+/// Reads an instant that can be left out: `NULL_STEP`, or its text (see
+/// `path_step`). `None` for a text that is not an instant.
+fn next_instant(words: &mut impl Iterator<Item = u32>) -> Option<Option<Instant>> {
+    match path_step(words)? {
+        Some(text) => Instant::parse(&text).map(Some),
+        None => Some(None),
+    }
+}
+
+/// Reads a free slice: its number of units, its unit (see `unit`), and its origin
+/// (see `next_instant`).
+fn next_slice(words: &mut impl Iterator<Item = u32>) -> Option<Slice> {
+    Slice::new(words.next()?, unit(words.next()?)?, next_instant(words)?)
+}
+
+/// Reads a level: its column, then its precision, 0 for its values as they are,
+/// the code of a period (see `unit`) or of a part of its dates (see `part`), or
+/// `SLICE` and a free slice (see `next_slice`).
+fn next_level(words: &mut impl Iterator<Item = u32>) -> Option<Level> {
+    let column = words.next()? as usize;
+    let precision = match words.next()? {
+        0 => None,
+        SLICE => Some(Precision::Slice(next_slice(words)?)),
+        code => Some(
+            unit(code)
+                .map(Precision::Period)
+                .or_else(|| part(code).map(Precision::Part))?,
+        ),
+    };
+    Some(Level { column, precision })
+}
+
+/// Reads `count` levels (see `next_level`).
+fn next_levels(words: &mut impl Iterator<Item = u32>, count: u32) -> Option<Vec<Level>> {
+    (0..count).map(|_| next_level(words)).collect()
+}
+
+/// Reads the periods without a row a level shows: 0 for none; otherwise their
+/// value, 1 that of the measure on no row, 2 NULL, 3 a number and its text (see
+/// `path_step`), then the instants they start and end at beyond those of the data
+/// (see `next_instant`).
+fn next_filling(words: &mut impl Iterator<Item = u32>) -> Option<Option<Filling>> {
+    let value = match words.next()? {
+        0 => return Some(None),
+        1 => EmptyValue::Measure,
+        2 => EmptyValue::Null,
+        3 => {
+            let (number, scale) = parse_exact(&operand(words)?)?;
+            EmptyValue::Number(number, scale)
+        }
+        _ => return None,
+    };
+    Some(Some(Filling {
+        value,
+        from: next_instant(words)?,
+        to: next_instant(words)?,
+    }))
+}
+
+/// Reads a measure: a kind (0 `COUNT(*)`, 1 `COUNT(col)`, 2 `SUM(col)`,
+/// 3 `COUNT(DISTINCT col)`, 4 `SUM(DISTINCT col)`, 5 `AVG(col)`,
+/// 6 `AVG(DISTINCT col)`, 7 `MIN(col)`, 8 `MAX(col)`), and a level (see
+/// `next_level`), whose precision only kinds 3, 7 and 8 take; a `GROUP_CONCAT`,
+/// kind 9, takes one too, then its settings (see `concat`). `None` for another
+/// kind, or a precision it does not take.
+fn next_measure(words: &mut impl Iterator<Item = u32>) -> Option<Measure> {
+    let kind = words.next()?;
+    let level = next_level(words)?;
     let column = level.column;
-    if level.precision.is_some() && !matches!(kind, 3 | 7 | 8) {
+    if level.precision.is_some() && !matches!(kind, 3 | 7 | 8 | GROUP_CONCAT) {
         return None;
     }
-    match kind {
-        0 => Some(Measure::CountStar),
-        1 => Some(Measure::Count(column)),
-        2 => Some(Measure::Sum(column)),
-        3 => Some(Measure::CountDistinct(level)),
-        4 => Some(Measure::SumDistinct(column)),
-        5 => Some(Measure::Avg(column)),
-        6 => Some(Measure::AvgDistinct(column)),
-        7 => Some(Measure::Min(level)),
-        8 => Some(Measure::Max(level)),
-        _ => None,
-    }
-}
-
-/// Reads a measure, by three words (see `measure`); a `GROUP_CONCAT`, kind 9,
-/// with a column and a precision of any kind, then its settings (see `concat`).
-fn next_measure(words: &mut impl Iterator<Item = u32>) -> Option<Measure> {
-    let (kind, column, precision) = (words.next()?, words.next()?, words.next()?);
-    if kind == GROUP_CONCAT {
-        let concat = concat(level(column, precision)?, words)?;
-        return Some(Measure::GroupConcat(Box::new(concat)));
-    }
-    measure(kind, column, precision)
+    Some(match kind {
+        0 => Measure::CountStar,
+        1 => Measure::Count(column),
+        2 => Measure::Sum(column),
+        3 => Measure::CountDistinct(level),
+        4 => Measure::SumDistinct(column),
+        5 => Measure::Avg(column),
+        6 => Measure::AvgDistinct(column),
+        7 => Measure::Min(level),
+        8 => Measure::Max(level),
+        GROUP_CONCAT => Measure::GroupConcat(Box::new(concat(level, words)?)),
+        _ => return None,
+    })
 }
 
 /// Reads the settings of a `GROUP_CONCAT` of level `level`: a word not 0 for
@@ -460,8 +528,8 @@ fn test(words: &mut impl Iterator<Item = u32>) -> Option<Test> {
 }
 
 /// Reads filters, up to the end of the words. A filter on a list of values: 0, the
-/// level (see `level`), a word not 0 for `NOT IN`, the number of values, and each
-/// value (see `path_step`). A filter on a measure: 1, the measure (see `measure`),
+/// level (see `next_level`), a word not 0 for `NOT IN`, the number of values, and each
+/// value (see `path_step`). A filter on a measure: 1, the measure (see `next_measure`),
 /// the number of its levels and each level, and the test (see `test`). A filter
 /// on a column: 2, the level and the test.
 fn filters(mut words: impl Iterator<Item = u32>) -> Option<Vec<Filter>> {
@@ -469,7 +537,7 @@ fn filters(mut words: impl Iterator<Item = u32>) -> Option<Vec<Filter>> {
     while let Some(kind) = words.next() {
         filters.push(match kind {
             0 => {
-                let level = level(words.next()?, words.next()?)?;
+                let level = next_level(&mut words)?;
                 let excluded = words.next()? != 0;
                 let count = words.next()?;
                 let values = (0..count)
@@ -484,9 +552,7 @@ fn filters(mut words: impl Iterator<Item = u32>) -> Option<Vec<Filter>> {
             1 => {
                 let measure = next_measure(&mut words)?;
                 let count = words.next()?;
-                let levels = (0..count)
-                    .map(|_| level(words.next()?, words.next()?))
-                    .collect::<Option<Vec<_>>>()?;
+                let levels = next_levels(&mut words, count)?;
                 let test = test(&mut words)?;
                 Filter::Measure {
                     measure,
@@ -495,7 +561,7 @@ fn filters(mut words: impl Iterator<Item = u32>) -> Option<Vec<Filter>> {
                 }
             }
             2 => Filter::Column {
-                level: level(words.next()?, words.next()?)?,
+                level: next_level(&mut words)?,
                 test: test(&mut words)?,
             },
             _ => return None,
@@ -524,8 +590,9 @@ fn next_show_as(words: &mut impl Iterator<Item = u32>) -> Option<ShowAs> {
 /// Reads a request: the numbers of levels of the rows and of the columns,
 /// the number of measures, the levels of the rows, then of the columns (see
 /// `next_levels`), then the measures (see `next_measure`), how each one shows
-/// its values (see `next_show_as`), then the filters (see `filters`). `None`
-/// if the words do not match.
+/// its values (see `next_show_as`), the periods without a row each level of the
+/// rows, then of the columns, shows (see `next_filling`), then the filters (see
+/// `filters`). `None` if the words do not match.
 fn request(words: &[u32]) -> Option<Request> {
     let mut words = words.iter().copied();
     let (rows, columns, measures) = (words.next()?, words.next()?, words.next()?);
@@ -537,11 +604,20 @@ fn request(words: &[u32]) -> Option<Request> {
     let show_as = (0..measures.len())
         .map(|_| next_show_as(&mut words))
         .collect::<Option<Vec<_>>>()?;
+    let mut fillings = |levels: usize| {
+        (0..levels)
+            .map(|_| next_filling(&mut words))
+            .collect::<Option<Vec<_>>>()
+    };
+    let fill_rows = fillings(rows.len())?;
+    let fill_columns = fillings(columns.len())?;
     Some(Request {
         rows,
         columns,
         measures,
         show_as,
+        fill_rows,
+        fill_columns,
         filters: filters(words)?,
     })
 }
@@ -833,8 +909,8 @@ mod tests {
         assert_eq!(append_column(1, &[Some("1.5"), None]), 0);
         assert_eq!(output(grow()), r#"{"rows":2,"dropped":[]}"#);
         // Rows: column 0; measures: COUNT(*), SUM(column 1), as they are.
-        let words = [1u32, 0, 2, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0];
-        // SAFETY: fifteen words.
+        let words = [1u32, 0, 2, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0];
+        // SAFETY: the words.
         let length = unsafe { compute(words.as_ptr(), words.len()) };
         assert!(output(length).ends_with(r#""groups":2,"rows":2}"#));
 
@@ -852,7 +928,7 @@ mod tests {
         // SAFETY: one row number.
         let length = unsafe { extend_kept(kept.as_ptr(), kept.len()) };
         assert_eq!(output(length), "{}");
-        // SAFETY: fifteen words.
+        // SAFETY: the words.
         let length = unsafe { compute(words.as_ptr(), words.len()) };
         assert!(output(length).ends_with(r#""groups":2,"rows":3}"#));
         let length = window(0, 10, 0, 10);
@@ -879,9 +955,9 @@ mod tests {
         assert_eq!(append_column(1, &[Some("1.5"), None, Some("2")]), 0);
         assert_eq!(finish(), 0);
 
-        let length = distinct(0, 0);
+        let length = unsafe { distinct([0u32, 0].as_ptr(), 2) };
         assert_eq!(output(length), r#"["Nord","Sud"]"#);
-        let length = distinct(0, 11);
+        let length = unsafe { distinct([0u32, 99].as_ptr(), 2) };
         assert_eq!(output(length), r#"{"error":{"kind":"request"}}"#);
         let ranks = [1u32, 0];
         // SAFETY: two ranks.
@@ -889,8 +965,8 @@ mod tests {
         assert_eq!(output(length), "{}");
 
         // Rows: column 0; measures: COUNT(*), SUM(column 1), as they are.
-        let words = [1u32, 0, 2, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0];
-        // SAFETY: fifteen words.
+        let words = [1u32, 0, 2, 0, 0, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0];
+        // SAFETY: the words.
         let length = unsafe { compute(words.as_ptr(), words.len()) };
         assert_eq!(
             output(length),
@@ -913,12 +989,12 @@ mod tests {
         // SAFETY: one row number.
         let length = unsafe { set_kept(kept.as_ptr(), 1, 0) };
         assert_eq!(output(length), "{}");
-        // SAFETY: fifteen words.
+        // SAFETY: the words.
         let length = unsafe { compute(words.as_ptr(), words.len()) };
         assert!(output(length).ends_with(r#""groups":1,"rows":1}"#));
 
         let sum_of_text = [0u32, 0, 1, 2, 0, 0, 0, 0];
-        // SAFETY: eight words.
+        // SAFETY: the words.
         let length = unsafe { compute(sum_of_text.as_ptr(), sum_of_text.len()) };
         assert_eq!(
             output(length),
@@ -950,8 +1026,8 @@ mod tests {
         assert_eq!(output(length), r#"{"error":{"kind":"no_table"}}"#);
 
         // Rows: column 0; measure: SUM(column 1).
-        let words = [1u32, 0, 1, 0, 0, 2, 1, 0, 0, 0];
-        // SAFETY: ten words.
+        let words = [1u32, 0, 1, 0, 0, 2, 1, 0, 0, 0, 0];
+        // SAFETY: the words.
         unsafe { compute(words.as_ptr(), words.len()) };
         // Lines by the grand total, measure 0, ascending; columns as they are.
         let by_value = [[1u32, 0, 1, 0, 0, 0, 0, 0].as_slice(), &FIRST_LAYOUT].concat();
@@ -973,7 +1049,7 @@ mod tests {
 
         // The level of the rows in descending order: NULL comes last.
         let descending = [[1u32, 1, 0, 0, 0].as_slice(), &FIRST_LAYOUT].concat();
-        // SAFETY: ten words.
+        // SAFETY: the words.
         unsafe { lay_out(descending.as_ptr(), descending.len()) };
         assert_eq!(labels(), [r#""b""#, r#""a""#, "null", "null"]);
 
@@ -1006,8 +1082,8 @@ mod tests {
         assert_eq!(output(length), r#"{"error":{"kind":"no_table"}}"#);
 
         // Columns: column 0; measure: SUM(column 1). Columns NULL, a, b, total.
-        let words = [0u32, 1, 1, 0, 0, 2, 1, 0, 0, 0];
-        // SAFETY: ten words.
+        let words = [0u32, 1, 1, 0, 0, 2, 1, 0, 0, 0, 0];
+        // SAFETY: the words.
         unsafe { compute(words.as_ptr(), words.len()) };
         // b, NULL, the grand total, a column of a measure the table lacks, c.
         let named = [
@@ -1090,29 +1166,108 @@ mod tests {
 
     #[test]
     fn a_level_reads_a_precision_of_its_dates() {
-        let read = request(&[1, 1, 0, 3, 4, 7, 0]).unwrap();
+        let read = request(&[1, 1, 0, 3, 4, 7, 0, 0, 0]).unwrap();
         assert_eq!(
             read.rows,
             [Level {
                 column: 3,
-                precision: Some(Precision::Week),
+                precision: Some(Precision::Period(Unit::Week)),
             }]
         );
         assert_eq!(read.columns, [Level::from(7)]);
         let times: Vec<_> = (6..=10)
-            .map(|code| request(&[1, 0, 0, 2, code]).unwrap().rows[0].precision)
+            .map(|code| request(&[1, 0, 0, 2, code, 0]).unwrap().rows[0].precision)
             .collect();
         assert_eq!(
             times,
             [
-                Some(Precision::Hour),
-                Some(Precision::Minute),
-                Some(Precision::Second),
-                Some(Precision::Millisecond),
-                Some(Precision::Microsecond),
+                Some(Precision::Period(Unit::Hour)),
+                Some(Precision::Period(Unit::Minute)),
+                Some(Precision::Period(Unit::Second)),
+                Some(Precision::Period(Unit::Millisecond)),
+                Some(Precision::Period(Unit::Microsecond)),
             ]
         );
-        assert!(request(&[1, 0, 0, 2, 11]).is_none());
+        assert!(request(&[1, 0, 0, 2, 99, 0]).is_none());
+    }
+
+    #[test]
+    fn a_level_reads_a_free_slice_or_a_part_of_its_dates() {
+        let precision = |words: &[u32]| {
+            let words = [&[1, 0, 0, 2], words, &[0]].concat();
+            request(&words).map(|read| read.rows[0].precision)
+        };
+        let slice = |origin| Precision::Slice(Slice::new(15, Unit::Minute, origin).unwrap());
+        assert_eq!(precision(&[14, 15, 7, NULL_STEP]), Some(Some(slice(None))));
+        let from: Vec<u32> = "2026-01-04".bytes().map(u32::from).collect();
+        let words = [&[14, 15, 7, 10][..], &from].concat();
+        let origin = Instant::parse("2026-01-04");
+        assert_eq!(precision(&words), Some(Some(slice(origin))));
+        assert_eq!(precision(&[25]), Some(Some(Precision::Part(Part::Weekday))));
+        assert_eq!(
+            precision(&[11]),
+            Some(Some(Precision::Period(Unit::Century)))
+        );
+        // An empty slice, an unknown unit, an origin that is not a date.
+        assert_eq!(precision(&[14, 0, 7, NULL_STEP]), None);
+        assert_eq!(precision(&[14, 1, 20, NULL_STEP]), None);
+        assert_eq!(precision(&[14, 1, 7, 1, 97]), None);
+    }
+
+    #[test]
+    fn a_level_reads_the_periods_without_a_row_it_shows() {
+        let read = |words: &[u32]| {
+            let words = [&[0, 1, 0, 2, 3], words].concat();
+            request(&words).map(|read| read.fill_columns[0])
+        };
+        let none = [NULL_STEP, NULL_STEP];
+        let filling = |value| {
+            Some(Some(Filling {
+                value,
+                ..Filling::default()
+            }))
+        };
+        assert_eq!(read(&[0]), Some(None));
+        assert_eq!(read(&[1, none[0], none[1]]), filling(EmptyValue::Measure));
+        assert_eq!(read(&[2, none[0], none[1]]), filling(EmptyValue::Null));
+        // 1.5
+        assert_eq!(
+            read(&[3, 3, 49, 46, 53, none[0], none[1]]),
+            filling(EmptyValue::Number(15, 1))
+        );
+        // A text that is not a number, a bound missing, an unknown value.
+        assert_eq!(read(&[3, 1, 97, none[0], none[1]]), None);
+        assert_eq!(read(&[1, none[0]]), None);
+        assert_eq!(read(&[4, none[0], none[1]]), None);
+    }
+
+    #[test]
+    fn a_period_without_a_row_reaches_the_page_with_its_mark() {
+        let families = [3u8];
+        // SAFETY: one family.
+        unsafe { begin(families.as_ptr(), 1) };
+        assert_eq!(
+            append_column(0, &[Some("2026-01-05"), Some("2026-03-05")]),
+            0
+        );
+        assert_eq!(finish(), 0);
+        // Rows: column 0 by month, with its periods without a row; COUNT(*).
+        let words = [1u32, 0, 1, 0, 3, 0, 0, 0, 0, 0, 1, NULL_STEP, NULL_STEP];
+        // SAFETY: thirteen words.
+        let length = unsafe { compute(words.as_ptr(), words.len()) };
+        assert!(
+            output(length).starts_with(r#"{"lines":4,"#),
+            "{}",
+            output(length)
+        );
+        let answer = output(window(1, 2, 0, 1));
+        assert!(
+            answer.contains(
+                r#"{"depth":1,"label":"2026-02","path":["2026-02"],"shared":0,"absent":true}"#
+            ),
+            "{answer}"
+        );
+        assert!(answer.ends_with(r#""cells":[["0"]]}"#), "{answer}");
     }
 
     #[test]
@@ -1160,14 +1315,14 @@ mod tests {
                     measure: Measure::Sum(4),
                     levels: vec![Level {
                         column: 3,
-                        precision: Some(Precision::Month),
+                        precision: Some(Precision::Period(Unit::Month)),
                     }],
                     test: Test::Compare(Comparison::GreaterOrEqual, value()),
                 },
                 Filter::Column {
                     level: Level {
                         column: 3,
-                        precision: Some(Precision::Year),
+                        precision: Some(Precision::Period(Unit::Year)),
                     },
                     test: Test::Between(value(), value()),
                 },
@@ -1206,7 +1361,7 @@ mod tests {
         assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 10, 0]).is_none());
         assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, NULL_STEP]).is_none());
         assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 0, 6, 1, 97]).is_none());
-        assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 11, 8]).is_none());
+        assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 2, 0, 99, 8]).is_none());
         assert!(request(&[0, 0, 1, 0, 0, 0, 0, 0, 1, 2, 1, 3, 0, 8]).is_none());
     }
 
@@ -1237,7 +1392,7 @@ mod tests {
         // COUNT(DISTINCT), MIN and MAX read the periods of a precision.
         let month = |column| Level {
             column,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         };
         assert_eq!(
             request(&[0, 0, 3, 3, 1, 3, 7, 2, 3, 8, 4, 3, 0, 0, 0, 0, 0, 0])
@@ -1258,7 +1413,7 @@ mod tests {
             assert!(request(&[0, 0, 1, kind, 0, 3]).is_none(), "{kind}");
         }
         assert!(request(&[1, 0, 0, 0]).is_none());
-        assert!(request(&[1, 0, 0, 0, 11]).is_none());
+        assert!(request(&[1, 0, 0, 0, 99, 0]).is_none());
     }
 
     #[test]
@@ -1291,8 +1446,8 @@ mod tests {
         assert_eq!(append_column(1, &[Some("1"), Some("1"), Some("2")]), 0);
         assert_eq!(finish(), 0);
         // Rows: column 0; measure: SUM(column 1), share of the column total, 1 digit.
-        let words = [1u32, 0, 1, 0, 0, 2, 1, 0, 2, 1];
-        // SAFETY: ten words.
+        let words = [1u32, 0, 1, 0, 0, 2, 1, 0, 2, 1, 0];
+        // SAFETY: the words.
         unsafe { compute(words.as_ptr(), words.len()) };
         let length = window(0, 3, 0, 1);
         assert!(
@@ -1303,8 +1458,8 @@ mod tests {
             output(length)
         );
         // MIN(column 1) has no share.
-        let words = [1u32, 0, 1, 0, 0, 7, 1, 0, 1, 0];
-        // SAFETY: ten words.
+        let words = [1u32, 0, 1, 0, 0, 7, 1, 0, 1, 0, 0];
+        // SAFETY: the words.
         let length = unsafe { compute(words.as_ptr(), words.len()) };
         assert_eq!(output(length), r#"{"error":{"kind":"share","measure":0}}"#);
     }
@@ -1319,7 +1474,7 @@ mod tests {
         let concat = Concat {
             level: Level {
                 column: 2,
-                precision: Some(Precision::Month),
+                precision: Some(Precision::Period(Unit::Month)),
             },
             distinct: true,
             order: vec![

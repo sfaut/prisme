@@ -76,7 +76,7 @@ import { useI18n } from 'vue-i18n'
 
 import { cssPixels } from '@/utils/cssLength'
 
-import { AGGREGATES, PRECISION_ICONS } from './pivotChoices'
+import { AGGREGATES } from './pivotChoices'
 import {
   type DatePrecision,
   type PivotConfig,
@@ -93,12 +93,12 @@ import {
   defaultAggregate,
   filterable,
   measurePrecision,
-  precisionChoices,
   shareOf,
   summable,
   takesPrecision,
   takesShare,
 } from './config/measures'
+import { hasPeriods, precisionChoices } from './config/precisions'
 import { aggregateLabel, elementExpression, elementLabel } from './config/labels'
 import { isRefused } from './config/filters'
 import {
@@ -106,6 +106,7 @@ import {
   removeElement,
   withAggregate,
   withConcat,
+  withEmptyPeriods,
   withFilter,
   withName,
   withPrecision,
@@ -115,6 +116,7 @@ import { sectionWidth, withSectionWidth } from './config/layout'
 import type { PivotMeasure } from './pivotEngine'
 import { filterGroups, operandLine } from './pivotFilterMenu'
 import { concatGroup, shareGroup } from './pivotMenus'
+import { emptyPeriodsItem, precisionGroup } from './pivotPrecisionMenu'
 import { dropPosition } from '@/components/result/resultGrid'
 import SplitGroup from '@/components/split/SplitGroup.vue'
 import SplitHandle from '@/components/split/SplitHandle.vue'
@@ -384,24 +386,33 @@ function toggleHidden(place: ZonePlace): void {
 }
 
 /**
- * Choices of the precision of a level, or of a measure that takes one (`takesPrecision`), the
- * current one checked; none for a column that holds no dates.
+ * Group of the precision of a level, or of a measure that takes one (`takesPrecision`); a level
+ * whose dates make periods also sets those that hold no row.
  *
  * @param zone Zone of the element.
- * @param index Position of the element.
+ * @param index Position of the element in its zone.
  */
-function precisionItems(zone: 'rows' | 'columns' | 'measures', index: number): MenuItem[] {
+function precisionGroups(zone: 'rows' | 'columns' | 'measures', index: number): MenuGroup[] {
   const element = zone === 'measures' ? config.value.measures[index] : config.value[zone][index]
   if (element === undefined || ('aggregate' in element && !takesPrecision(element.aggregate))) {
     return []
   }
+  const family = props.types[element.column]?.family
+  const more: MenuItem[] = []
+  if (zone !== 'measures' && !('aggregate' in element) && hasPeriods(family, element.precision)) {
+    more.push(
+      emptyPeriodsItem(element.empty_periods, (empty) => {
+        config.value = withEmptyPeriods(config.value, { zone, index }, empty)
+      }),
+    )
+  }
   const current = 'aggregate' in element ? measurePrecision(element) : element.precision
-  return precisionChoices(props.types[element.column]?.family).map(({ precision, key, label }) => ({
-    label,
-    icon: PRECISION_ICONS[key],
-    checked: precision === current,
-    onSelect: () => (config.value = withPrecision(config.value, { zone, index }, precision)),
-  }))
+  return precisionGroup(
+    family,
+    current,
+    (precision) => (config.value = withPrecision(config.value, { zone, index }, precision)),
+    more,
+  )
 }
 
 /**
@@ -473,10 +484,7 @@ function elementGroups(zone: PivotZone, index: number): MenuGroup[] {
     })
   }
   if (zone !== 'filters') {
-    const items = precisionItems(zone, index)
-    if (items.length > 0) {
-      groups.push({ label: t('pivot.menu.precision'), items })
-    }
+    groups.push(...precisionGroups(zone, index))
   }
   if (measure?.aggregate === 'group_concat') {
     groups.push(

@@ -10,11 +10,11 @@ import {
   addsNumbers,
   concatOf,
   measurePrecision,
-  precisionChoices,
   separatorLiteral,
   shareOf,
   valuePrecision,
 } from './measures'
+import { type DateUnit, isPart, precisionLabel, readSlice } from './precisions'
 import type { ColumnTypeInfo } from '@/api/generated/ColumnTypeInfo'
 import type { DatePrecision } from '@/api/generated/DatePrecision'
 import type { PivotConcat } from '@/api/generated/PivotConcat'
@@ -111,12 +111,15 @@ const COMPARISON_SIGNS = {
 }
 
 /**
- * Family of the values of a filter at a precision, for their literals: a year is a number, a day a
+ * Family of the values of a filter at a period, for their literals: a year is a number, a day a
  * date, an hour, a minute, a second, a millisecond or a microsecond an instant, and the other
  * periods are texts.
  */
-const PERIOD_FAMILIES: Record<Exclude<DatePrecision, 'none'>, TypeFamily> = {
+const UNIT_FAMILIES: Record<DateUnit, TypeFamily> = {
+  century: 'text',
+  decade: 'text',
   year: 'integer',
+  half: 'text',
   quarter: 'text',
   month: 'text',
   week: 'text',
@@ -126,6 +129,19 @@ const PERIOD_FAMILIES: Record<Exclude<DatePrecision, 'none'>, TypeFamily> = {
   second: 'datetime',
   millisecond: 'datetime',
   microsecond: 'datetime',
+}
+
+/**
+ * Family of the values of a filter at a precision: a free slice is named as a period of its unit,
+ * and a part by the text of its number (`03`).
+ *
+ * @param precision Precision, other than the values as they are.
+ */
+function periodFamily(precision: Exclude<DatePrecision, 'none'>): TypeFamily {
+  if (isPart(precision)) {
+    return 'text'
+  }
+  return UNIT_FAMILIES[readSlice(precision)?.unit ?? (precision as DateUnit)]
 }
 
 /**
@@ -213,31 +229,14 @@ export function measureFamily(
 }
 
 /**
- * Label of a precision of the time in the name of an element: its unit, by its SI symbol. The
- * menus write its whole form, `Horodatage (hh:mm:ss.µs)`.
- */
-const TIME_UNIT_LABELS: Partial<Record<DatePrecision, () => string>> = {
-  hour: () => t('pivot.precision.short.hour'),
-  minute: () => t('pivot.precision.short.minute'),
-  second: () => t('pivot.precision.short.second'),
-  millisecond: () => t('pivot.precision.short.millisecond'),
-  microsecond: () => t('pivot.precision.short.microsecond'),
-}
-
-/**
- * Name of a column with its precision: `vendue_le (Mois)`, `vue_le (Horodatage (µs))`.
+ * Name of a column with its precision: `vendue_le (Mois)`, `vue_le (Horodatage (µs))`,
+ * `vue_le (15 minutes)`.
  *
  * @param name Name of the column.
  * @param precision What it keeps of its dates.
  */
 function withPrecisionLabel(name: string, precision: DatePrecision): string {
-  if (precision === 'none') {
-    return name
-  }
-  const label =
-    TIME_UNIT_LABELS[precision]?.() ??
-    precisionChoices('datetime').find((item) => item.precision === precision)?.label
-  return `${name} (${label})`
+  return precision === 'none' ? name : `${name} (${precisionLabel(precision, true)})`
 }
 
 /**
@@ -283,12 +282,12 @@ function filterExpression(filter: PivotFilter, names: string[], types: ColumnTyp
     return testExpression(
       measureExpression(filter, names),
       { condition, operand, upper },
-      precision === 'none' ? measureFamily(filter, types) : PERIOD_FAMILIES[precision],
+      precision === 'none' ? measureFamily(filter, types) : periodFamily(precision),
     )
   }
   const name = withPrecisionLabel(names[filter.column] ?? '?', filter.precision)
   const family =
-    filter.precision === 'none' ? types[filter.column]?.family : PERIOD_FAMILIES[filter.precision]
+    filter.precision === 'none' ? types[filter.column]?.family : periodFamily(filter.precision)
   const { condition, operand, upper } = filter
   if (condition !== 'in_list' && condition !== 'not_in_list') {
     return testExpression(name, { condition, operand, upper }, family)

@@ -17,7 +17,7 @@ import type { MenuGroup, MenuItem } from '@/components/ui/menuItem'
 
 import { i18n } from '@/i18n'
 import { formatNumber } from '@/utils/format'
-import { AGGREGATES, CONDITIONS, PRECISION_ICONS } from './pivotChoices'
+import { AGGREGATES, CONDITIONS } from './pivotChoices'
 
 const t = i18n.global.t
 import {
@@ -35,10 +35,11 @@ import {
   filterable,
   keptPrecision,
   measurePrecision,
-  precisionChoices,
   summable,
   takesPrecision,
 } from './config/measures'
+import { precisionChoices } from './config/precisions'
+import { precisionGroup } from './pivotPrecisionMenu'
 import { elementLabel, measureExpression } from './config/labels'
 import { operandCount } from './config/filters'
 import PivotFilterListSubmenu from './PivotFilterListSubmenu.vue'
@@ -217,37 +218,31 @@ function measureGroup(
 }
 
 /**
- * Choices of the precision of the dates of a filter, the current one checked: none for a column
- * that holds no dates, nor for a measure whose aggregate takes none. A new precision empties what
- * the filter compares to.
+ * Group of the precision of the dates of a filter: none for a column that holds no dates, nor for
+ * a measure whose aggregate takes none. A new precision empties what the filter compares to.
  *
  * @param filter Filter.
  * @param types Type of each column of the result.
  * @param change Changes some settings of the filter.
  */
-function precisionItems(
+function precisionGroups(
   filter: PivotFilter,
   types: ColumnTypeInfo[],
   change: FilterChange,
-): MenuItem[] {
+): MenuGroup[] {
   if (filter.kind === 'measure' && !takesPrecision(filter.aggregate)) {
     return []
   }
   const current = filter.kind === 'column' ? filter.precision : measurePrecision(filter)
-  return precisionChoices(types[filter.column]?.family).map(({ precision, key, label }) => ({
-    label,
-    icon: PRECISION_ICONS[key],
-    checked: precision === current,
-    onSelect: () => {
-      if (precision !== current) {
-        change(
-          filter.kind === 'column'
-            ? { precision, values: [], operand: '', upper: '' }
-            : { precision: keptPrecision(filter.aggregate, precision), operand: '', upper: '' },
-        )
-      }
-    },
-  }))
+  return precisionGroup(types[filter.column]?.family, current, (precision) => {
+    if (precision !== current) {
+      change(
+        filter.kind === 'column'
+          ? { precision, values: [], operand: '', upper: '' }
+          : { precision: keptPrecision(filter.aggregate, precision), operand: '', upper: '' },
+      )
+    }
+  })
 }
 
 /**
@@ -316,10 +311,7 @@ export function filterGroups(
   if (filter.kind === 'measure') {
     groups.push(measureGroup(filter, context, change))
   }
-  const precisions = precisionItems(filter, context.types, change)
-  if (precisions.length > 0) {
-    groups.push({ label: t('pivot.menu.precision'), items: precisions })
-  }
+  groups.push(...precisionGroups(filter, context.types, change))
   const current = operandKind(filter.condition)
   groups.push({
     label: t('pivot.menu.condition'),

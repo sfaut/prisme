@@ -293,6 +293,7 @@ fn null_is_a_group_apart_from_the_text_null_and_the_empty_text() {
             depth: 0,
             label: Label::Total,
             shared: 0,
+            absent: false,
         }
     );
 }
@@ -606,7 +607,7 @@ fn the_rows_of_a_table_can_group_dates_by_quarter() {
     let request = Request {
         rows: vec![Level {
             column: DATE,
-            precision: Some(Precision::Quarter),
+            precision: Some(Precision::Period(Unit::Quarter)),
         }],
         measures: vec![Measure::Sum(AMOUNT)],
         ..Request::default()
@@ -629,7 +630,7 @@ fn the_columns_of_a_table_can_group_dates_by_year() {
         rows: vec![REGION.into()],
         columns: vec![Level {
             column: DATE,
-            precision: Some(Precision::Year),
+            precision: Some(Precision::Period(Unit::Year)),
         }],
         measures: vec![Measure::Sum(AMOUNT)],
         ..Request::default()
@@ -649,7 +650,7 @@ fn a_column_keeps_its_values_next_to_its_periods() {
     let by_month = Request {
         rows: vec![Level {
             column: DATE,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         measures: vec![Measure::CountStar, Measure::CountDistinct(DATE.into())],
         ..Request::default()
@@ -674,7 +675,7 @@ fn a_cell_without_a_date_stops_the_computation() {
     let request = Request {
         rows: vec![Level {
             column: 0,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         ..Request::default()
     };
@@ -695,7 +696,7 @@ fn a_date_without_a_day_in_the_calendar_stops_the_computation_under_a_precision(
     let by_month = Request {
         rows: vec![Level {
             column: 0,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         ..Request::default()
     };
@@ -727,7 +728,7 @@ fn a_level_with_a_precision_needs_its_column() {
     let request = Request {
         rows: vec![Level {
             column: 9,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         ..Request::default()
     };
@@ -744,7 +745,7 @@ fn a_precision_groups_only_the_rows_kept_by_the_filter() {
     let request = Request {
         rows: vec![Level {
             column: DATE,
-            precision: Some(Precision::Quarter),
+            precision: Some(Precision::Period(Unit::Quarter)),
         }],
         measures: vec![Measure::Sum(AMOUNT)],
         ..Request::default()
@@ -772,9 +773,9 @@ fn distinct_counts_and_extremes_read_the_periods_of_a_precision() {
     let request = Request {
         rows: vec![REGION.into()],
         measures: vec![
-            Measure::CountDistinct(dated(DATE, Precision::Quarter)),
-            Measure::Min(dated(DATE, Precision::Month)),
-            Measure::Max(dated(DATE, Precision::Week)),
+            Measure::CountDistinct(dated(DATE, Precision::Period(Unit::Quarter))),
+            Measure::Min(dated(DATE, Precision::Period(Unit::Month))),
+            Measure::Max(dated(DATE, Precision::Period(Unit::Week))),
         ],
         ..Request::default()
     };
@@ -806,11 +807,11 @@ fn an_extreme_at_a_precision_ranks_its_lines_in_the_order_of_time() {
         ],
         Family::Date,
     );
-    let by_month = Measure::Min(dated(1, Precision::Month));
+    let by_month = Measure::Min(dated(1, Precision::Period(Unit::Month)));
     assert_eq!(keys_by_value(&engine, by_month), "c b a");
     // 2025-12-31 falls in the year 2025 of the calendar, though its ISO week is
     // 2026-S01.
-    let by_year = Measure::Max(dated(1, Precision::Year));
+    let by_year = Measure::Max(dated(1, Precision::Period(Unit::Year)));
     assert_eq!(keys_by_value(&engine, by_year), "c b a");
 }
 
@@ -818,9 +819,9 @@ fn an_extreme_at_a_precision_ranks_its_lines_in_the_order_of_time() {
 fn a_date_outside_of_the_calendar_stops_a_measure_at_a_precision() {
     let mut engine = single(&[Some("2026-01-15"), Some("0000-00-00")], Family::Date);
     for measure in [
-        Measure::CountDistinct(dated(0, Precision::Month)),
-        Measure::Min(dated(0, Precision::Month)),
-        Measure::Max(dated(0, Precision::Year)),
+        Measure::CountDistinct(dated(0, Precision::Period(Unit::Month))),
+        Measure::Min(dated(0, Precision::Period(Unit::Month))),
+        Measure::Max(dated(0, Precision::Period(Unit::Year))),
     ] {
         let request = Request {
             measures: vec![measure.clone()],
@@ -845,7 +846,7 @@ fn a_date_outside_of_the_calendar_stops_a_measure_at_a_precision() {
     // A row the filter of the grid leaves out stops nothing.
     engine.set_kept(Some(vec![0])).unwrap();
     let request = Request {
-        measures: vec![Measure::Min(dated(0, Precision::Quarter))],
+        measures: vec![Measure::Min(dated(0, Precision::Period(Unit::Quarter)))],
         ..Request::default()
     };
     let table = engine.compute(&request).unwrap();
@@ -862,7 +863,7 @@ fn a_filter_on_an_extreme_at_a_precision_compares_periods() {
         ],
         Family::Date,
     );
-    let last_month = Measure::Max(dated(1, Precision::Month));
+    let last_month = Measure::Max(dated(1, Precision::Period(Unit::Month)));
     let keys = |comparison, operand| kept_keys(&engine, last_month.clone(), comparison, operand);
     assert_eq!(keys(Comparison::GreaterOrEqual, "2026-01").unwrap(), ["a"]);
     assert_eq!(keys(Comparison::Equal, "2025-11").unwrap(), ["b"]);
@@ -871,7 +872,7 @@ fn a_filter_on_an_extreme_at_a_precision_compares_periods() {
         keys(Comparison::Equal, "2026-03-02"),
         Err(Error::FilterOperand { filter: 0 })
     );
-    let months = Measure::CountDistinct(dated(1, Precision::Month));
+    let months = Measure::CountDistinct(dated(1, Precision::Period(Unit::Month)));
     assert_eq!(
         kept_keys(&engine, months, Comparison::Equal, "2").unwrap(),
         ["a"]
@@ -1211,7 +1212,7 @@ fn a_path_reads_null_and_the_labels_of_a_precision() {
         rows: vec![REGION.into()],
         columns: vec![Level {
             column: DATE,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         measures: vec![Measure::Sum(AMOUNT)],
         ..Request::default()
@@ -1239,11 +1240,11 @@ fn a_column_can_be_a_level_several_times() {
     let request = Request {
         rows: vec![Level {
             column: DATE,
-            precision: Some(Precision::Year),
+            precision: Some(Precision::Period(Unit::Year)),
         }],
         columns: vec![Level {
             column: DATE,
-            precision: Some(Precision::Quarter),
+            precision: Some(Precision::Period(Unit::Quarter)),
         }],
         measures: vec![Measure::Sum(AMOUNT)],
         ..Request::default()
@@ -1550,7 +1551,7 @@ fn floats_and_periods_give_the_lengths_of_their_cells() {
     );
     let month = Level {
         column: 1,
-        precision: Some(Precision::Month),
+        precision: Some(Precision::Period(Unit::Month)),
     };
     for (engine, measures) in [
         (&floats, vec![Measure::Sum(1), Measure::Avg(1)]),
@@ -1797,7 +1798,7 @@ fn a_filter_on_values_leaves_out_a_date_outside_of_the_calendar() {
     let by_month = |filters| Request {
         rows: vec![Level {
             column: 0,
-            precision: Some(Precision::Month),
+            precision: Some(Precision::Period(Unit::Month)),
         }],
         filters,
         ..Request::default()
@@ -2072,7 +2073,7 @@ fn a_filter_reads_a_precision_of_the_dates() {
         };
         engine.compute(&request).map(|table| table.selected_rows())
     };
-    let month = at(Precision::Month);
+    let month = at(Precision::Period(Unit::Month));
     // March keeps all its days, up to its last second.
     assert_eq!(
         rows_kept(Filter::Column {
@@ -2084,14 +2085,14 @@ fn a_filter_reads_a_precision_of_the_dates() {
     // 2027-01-01 falls in the year 2027, though its ISO week is 2026-S53.
     assert_eq!(
         rows_kept(Filter::Column {
-            level: at(Precision::Year),
+            level: at(Precision::Period(Unit::Year)),
             test: Test::Compare(Comparison::Equal, text("2026")),
         }),
         Ok(3)
     );
     assert_eq!(
         rows_kept(Filter::Column {
-            level: at(Precision::Quarter),
+            level: at(Precision::Period(Unit::Quarter)),
             test: Test::Compare(Comparison::LessOrEqual, text("2026-T1")),
         }),
         Ok(2)
@@ -2144,8 +2145,11 @@ fn a_precision_of_the_time_groups_and_filters_the_instants() {
         precision: Some(precision),
     };
     let request = Request {
-        rows: vec![at(Precision::Hour)],
-        measures: vec![Measure::CountStar, Measure::Max(at(Precision::Millisecond))],
+        rows: vec![at(Precision::Period(Unit::Hour))],
+        measures: vec![
+            Measure::CountStar,
+            Measure::Max(at(Precision::Period(Unit::Millisecond))),
+        ],
         ..Request::default()
     };
     let table = engine.compute(&request).unwrap();
@@ -2179,14 +2183,14 @@ fn a_precision_of_the_time_groups_and_filters_the_instants() {
     };
     assert_eq!(
         kept(Filter::Column {
-            level: at(Precision::Minute),
+            level: at(Precision::Period(Unit::Minute)),
             test: Test::Compare(Comparison::Equal, text("2026-01-15 11:30:00")),
         }),
         Ok(2)
     );
     assert_eq!(
         kept(Filter::Column {
-            level: at(Precision::Second),
+            level: at(Precision::Period(Unit::Second)),
             test: Test::Between(text("2026-01-15 10:00:00"), text("2026-01-15 10:59:59")),
         }),
         Ok(2)
@@ -2194,7 +2198,7 @@ fn a_precision_of_the_time_groups_and_filters_the_instants() {
     // A minute is no hour.
     assert_eq!(
         kept(Filter::Column {
-            level: at(Precision::Hour),
+            level: at(Precision::Period(Unit::Hour)),
             test: Test::Compare(Comparison::Equal, text("2026-01-15 11:30:00")),
         }),
         Err(Error::FilterOperand { filter: 0 })
@@ -2207,7 +2211,7 @@ fn a_precision_stops_a_filter_on_a_cell_outside_of_the_calendar_unless_a_list_le
     let engine = single(&cells, Family::Date);
     let month = Level {
         column: 0,
-        precision: Some(Precision::Month),
+        precision: Some(Precision::Period(Unit::Month)),
     };
     let keys = |filters| {
         labels_of(
@@ -2305,7 +2309,7 @@ fn the_values_of_a_list_can_be_the_periods_of_a_precision() {
     let engine = single(&cells, Family::Date);
     let month = Level {
         column: 0,
-        precision: Some(Precision::Month),
+        precision: Some(Precision::Period(Unit::Month)),
     };
     assert_eq!(
         engine.distinct_at(month).unwrap(),
@@ -2859,7 +2863,7 @@ fn group_concat_joins_the_periods_of_a_precision() {
     let quarters = Concat {
         distinct: true,
         order: vec![concat_key(DATE, false)],
-        ..concat(dated(DATE, Precision::Quarter))
+        ..concat(dated(DATE, Precision::Period(Unit::Quarter)))
     };
     let request = Request {
         rows: vec![REGION.into()],

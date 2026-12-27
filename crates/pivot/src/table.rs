@@ -16,6 +16,7 @@
 use std::cell::OnceCell;
 use std::cmp::Ordering;
 
+use crate::absent::AbsentNodes;
 use crate::groups::{Groups, Tree};
 use crate::measures::{Longest, SortKey, State, Value};
 use crate::{AxisOrder, Engine, Error, Form, Layout, Level, Order};
@@ -40,6 +41,9 @@ pub struct Line<'a> {
     /// Number of levels it shares with the previous line: the labels that
     /// tabular form does not repeat.
     pub shared: usize,
+    /// Is it the line of a period without a row (`Filling`), with no line
+    /// under it?
+    pub absent: bool,
 }
 
 /// Header of a column of the table.
@@ -55,6 +59,9 @@ pub struct Header<'a> {
     pub total: bool,
     /// Measure of the column, `None` without any measure.
     pub measure: Option<usize>,
+    /// Is it the column of a period without a row (`Filling`), with no
+    /// column under it?
+    pub absent: bool,
 }
 
 /// Lengths of the texts of a column of values, in characters: what its width
@@ -197,6 +204,15 @@ impl Children {
     }
 }
 
+/// Ranks of the values of each level of an axis, those of its periods without a
+/// row included.
+fn with_absent<'a>(absent: &'a AbsentNodes, ranks: &[&'a [u32]]) -> Vec<&'a [u32]> {
+    (0..)
+        .zip(ranks)
+        .map(|(level, ranks)| absent.ranks(level, ranks))
+        .collect()
+}
+
 /// Computed table.
 #[derive(Debug)]
 pub struct Table {
@@ -206,6 +222,12 @@ pub struct Table {
     rows: Tree,
     /// Tree of the columns.
     columns: Tree,
+    /// Nodes of the rows for the periods without a row.
+    absent_rows: AbsentNodes,
+    /// Nodes of the columns for the periods without a row.
+    absent_columns: AbsentNodes,
+    /// Value of each measure on no row.
+    nothing: Vec<Value<'static>>,
     /// Levels of the rows, then of the columns.
     levels: Vec<Level>,
     /// Number of levels of the rows.
@@ -240,6 +262,12 @@ pub struct Parts {
     pub rows: Tree,
     /// Tree of the columns.
     pub columns: Tree,
+    /// Nodes of the rows for the periods without a row, at the end of the tree.
+    pub absent_rows: AbsentNodes,
+    /// Nodes of the columns for the periods without a row.
+    pub absent_columns: AbsentNodes,
+    /// Value of each measure on no row.
+    pub nothing: Vec<Value<'static>>,
     /// Levels of the rows.
     pub row_levels: Vec<Level>,
     /// Levels of the columns.
@@ -258,9 +286,11 @@ impl Table {
     /// `row_ranks` and `column_ranks` give the rank of each value of each
     /// level, by code.
     pub fn new(parts: Parts, row_ranks: &[&[u32]], column_ranks: &[&[u32]]) -> Self {
-        let lines = Children::new(&parts.rows, Siblings::by_labels(row_ranks)).parents_first();
+        let row_ranks = with_absent(&parts.absent_rows, row_ranks);
+        let column_ranks = with_absent(&parts.absent_columns, column_ranks);
+        let lines = Children::new(&parts.rows, Siblings::by_labels(&row_ranks)).parents_first();
         let column_nodes =
-            Children::new(&parts.columns, Siblings::by_labels(column_ranks)).parents_last();
+            Children::new(&parts.columns, Siblings::by_labels(&column_ranks)).parents_last();
         let (row_levels, column_levels) = (parts.row_levels.len(), parts.column_levels.len());
         let measures = parts.states.len();
         let slots = if column_levels > 0 {
@@ -274,6 +304,9 @@ impl Table {
             groups: parts.groups,
             rows: parts.rows,
             columns: parts.columns,
+            absent_rows: parts.absent_rows,
+            absent_columns: parts.absent_columns,
+            nothing: parts.nothing,
             levels,
             row_levels,
             column_levels,
@@ -299,6 +332,8 @@ impl Table {
         let (row_levels, column_levels) = self.levels.split_at(self.row_levels);
         let (_, row_ranks) = engine.levels(row_levels)?;
         let (_, column_ranks) = engine.levels(column_levels)?;
+        let row_ranks = with_absent(&self.absent_rows, &row_ranks);
+        let column_ranks = with_absent(&self.absent_columns, &column_ranks);
         let row_keys = self.keys(engine, &order.rows, Axis::Rows)?;
         let column_keys = self.keys(engine, &order.columns, Axis::Columns)?;
         let rows = Siblings::of_axis(&row_ranks, &order.rows, row_keys.as_deref());
@@ -313,12 +348,14 @@ impl Table {
         let group_lines = layout.form != Form::Tabular;
         lines.retain(|&node| {
             let depth = self.rows.nodes[node as usize].depth as usize;
-            (group_lines && depth > 0) || layout.rows.show(depth, self.row_levels)
+            (group_lines && depth > 0)
+                || layout.rows.show(depth, self.row_levels)
+                || self.absent_rows.is_leaf(node)
         });
         let mut column_nodes = Children::new(&self.columns, columns).parents_last();
         column_nodes.retain(|&node| {
             let depth = self.columns.nodes[node as usize].depth as usize;
-            layout.columns.show(depth, self.column_levels)
+            layout.columns.show(depth, self.column_levels) || self.absent_columns.is_leaf(node)
         });
         self.lines = lines;
         self.column_nodes = column_nodes;
@@ -338,49 +375,55 @@ impl Table {
         let Some(values) = &order.values else {
             return Ok(None);
         };
-        let Some(state) = self.states.get(values.measure) else {
+        if values.measure >= self.states.len() {
             return Ok(None);
+        }
+        let (tree, other) = match axis {
+            Axis::Rows => (&self.rows, Axis::Columns),
+            Axis::Columns => (&self.columns, Axis::Rows),
         };
-        let (tree, other, first_level) = match axis {
-            Axis::Rows => (&self.rows, &self.columns, self.row_levels),
-            Axis::Columns => (&self.columns, &self.rows, 0),
-        };
-        let Some(target) = self.node_at(engine, other, first_level, &values.path) else {
+        let Some(target) = self.node_at(engine, other, &values.path) else {
             return Ok(None);
         };
         (0..tree.nodes.len() as u32)
             .map(|node| {
-                let group = match axis {
-                    Axis::Rows => self.groups.find(node, target),
-                    Axis::Columns => self.groups.find(target, node),
+                let value = match axis {
+                    Axis::Rows => self.node_value(node, target, values.measure),
+                    Axis::Columns => self.node_value(target, node, values.measure),
                 };
-                let value = group.map_or(Value::Empty, |group| state.value(group));
                 engine.sort_key(values.measure, value)
             })
             .collect::<Result<Vec<_>, _>>()
             .map(Some)
     }
 
-    /// Node of a tree at a path of values, `None` if the tree holds none. The
-    /// levels of the tree start at `first_level`.
-    fn node_at(
-        &self,
-        engine: &Engine,
-        tree: &Tree,
-        first_level: usize,
-        path: &[Option<String>],
-    ) -> Option<u32> {
+    /// Node of an axis at a path of values, `None` if the axis holds none.
+    fn node_at(&self, engine: &Engine, axis: Axis, path: &[Option<String>]) -> Option<u32> {
+        let nodes = &self.tree(axis).nodes;
         path.iter()
             .zip(1u32..)
             .try_fold(0, |parent, (value, depth)| {
-                let level = first_level + depth as usize - 1;
-                let node = tree.nodes.iter().position(|node| {
-                    node.depth == depth
+                (0u32..).zip(nodes).find_map(|(id, node)| {
+                    (node.depth == depth
                         && node.parent == parent
-                        && self.label(engine, level, node.row) == value.as_deref()
-                })?;
-                Some(node as u32)
+                        && self.label(engine, axis, id) == value.as_deref())
+                    .then_some(id)
+                })
             })
+    }
+
+    /// Tree of an axis.
+    fn tree(&self, axis: Axis) -> &Tree {
+        match axis {
+            Axis::Rows => &self.rows,
+            Axis::Columns => &self.columns,
+        }
+    }
+
+    /// Were the periods without a row of an axis too many to be added
+    /// (`MOST_ABSENT`)?
+    pub fn unfilled(&self) -> bool {
+        self.absent_rows.overflow || self.absent_columns.overflow
     }
 
     /// Position of a column of values, named by the values of the levels of
@@ -397,7 +440,7 @@ impl Table {
         if measure >= self.slots {
             return None;
         }
-        let node = self.node_at(engine, &self.columns, self.row_levels, path)?;
+        let node = self.node_at(engine, Axis::Columns, path)?;
         let group = self.column_nodes.iter().position(|&shown| shown == node)?;
         Some(group * self.slots + measure)
     }
@@ -433,9 +476,37 @@ impl Table {
         self.column_levels
     }
 
-    /// Value of the node of a level, read by the engine.
-    fn label<'a>(&self, engine: &'a Engine, level: usize, row: u32) -> Option<&'a str> {
-        engine.level_value(self.levels[level], row)
+    /// Value of a node of an axis, other than its root, on its level.
+    fn label<'a>(&'a self, engine: &'a Engine, axis: Axis, node: u32) -> Option<&'a str> {
+        let (first_level, absent) = match axis {
+            Axis::Rows => (0, &self.absent_rows),
+            Axis::Columns => (self.row_levels, &self.absent_columns),
+        };
+        let held = &self.tree(axis).nodes[node as usize];
+        let level = self.levels[first_level + held.depth as usize - 1];
+        if absent.holds(node) {
+            absent.label(engine, level, held)
+        } else {
+            engine.level_value(level, held.row)
+        }
+    }
+
+    /// Value of a measure at a node of each axis: that of their group; of the
+    /// period, for one without a row; empty when no row falls into both.
+    fn node_value(&self, row: u32, column: u32, measure: usize) -> Value<'_> {
+        if let Some(group) = self.groups.find(row, column) {
+            return self.states[measure].value(group);
+        }
+        for (axis, absent, node) in [
+            (Axis::Rows, &self.absent_rows, row),
+            (Axis::Columns, &self.absent_columns, column),
+        ] {
+            if absent.holds(node) {
+                let held = &self.tree(axis).nodes[node as usize];
+                return absent.value(held, self.nothing[measure]);
+            }
+        }
+        Value::Empty
     }
 
     /// Line `index`.
@@ -443,17 +514,18 @@ impl Table {
     /// # Panics
     ///
     /// If `index` is not a line of the table.
-    pub fn line<'a>(&self, engine: &'a Engine, index: usize) -> Line<'a> {
-        let node = self.rows.nodes[self.lines[index] as usize];
-        let depth = node.depth as usize;
+    pub fn line<'a>(&'a self, engine: &'a Engine, index: usize) -> Line<'a> {
+        let node = self.lines[index];
+        let depth = self.rows.nodes[node as usize].depth as usize;
         let label = match depth {
             0 => Label::Total,
-            _ => Label::Value(self.label(engine, depth - 1, node.row)),
+            _ => Label::Value(self.label(engine, Axis::Rows, node)),
         };
         Line {
             depth,
             label,
             shared: self.shared_levels(index),
+            absent: self.absent_rows.is_leaf(node),
         }
     }
 
@@ -483,12 +555,12 @@ impl Table {
     /// # Panics
     ///
     /// If `index` is not a line of the table.
-    pub fn line_path<'a>(&self, engine: &'a Engine, index: usize) -> Vec<Option<&'a str>> {
+    pub fn line_path<'a>(&'a self, engine: &'a Engine, index: usize) -> Vec<Option<&'a str>> {
         let mut path = Vec::new();
-        let mut node = self.rows.nodes[self.lines[index] as usize];
-        while node.depth > 0 {
-            path.push(self.label(engine, node.depth as usize - 1, node.row));
-            node = self.rows.nodes[node.parent as usize];
+        let mut id = self.lines[index];
+        while self.rows.nodes[id as usize].depth > 0 {
+            path.push(self.label(engine, Axis::Rows, id));
+            id = self.rows.nodes[id as usize].parent;
         }
         path.reverse();
         path
@@ -499,23 +571,21 @@ impl Table {
     /// # Panics
     ///
     /// If `index` is not a column of the table.
-    pub fn header<'a>(&self, engine: &'a Engine, index: usize) -> Header<'a> {
+    pub fn header<'a>(&'a self, engine: &'a Engine, index: usize) -> Header<'a> {
         let node_id = self.column_nodes[index / self.slots];
         let mut path = Vec::new();
-        let mut node = self.columns.nodes[node_id as usize];
         let mut id = node_id;
-        while node.depth > 0 {
-            let level = self.row_levels + node.depth as usize - 1;
-            path.push((id, self.label(engine, level, node.row)));
-            id = node.parent;
-            node = self.columns.nodes[id as usize];
+        while self.columns.nodes[id as usize].depth > 0 {
+            path.push((id, self.label(engine, Axis::Columns, id)));
+            id = self.columns.nodes[id as usize].parent;
         }
         path.reverse();
         Header {
             node: node_id,
-            total: path.len() < self.column_levels,
+            total: path.len() < self.column_levels && !self.absent_columns.is_leaf(node_id),
             path,
             measure: (!self.states.is_empty()).then_some(index % self.slots),
+            absent: self.absent_columns.is_leaf(node_id),
         }
     }
 
@@ -542,13 +612,15 @@ impl Table {
         for (position, &node_id) in self.column_nodes.iter().enumerate() {
             let node = self.columns.nodes[node_id as usize];
             let depth = node.depth as usize;
-            let label = if depth < self.column_levels {
-                total_length
-            } else if depth == 0 {
-                0
+            let label = if self.absent_columns.is_leaf(node_id) || depth == self.column_levels {
+                match depth {
+                    0 => 0,
+                    _ => self
+                        .label(engine, Axis::Columns, node_id)
+                        .map_or(null_length, |text| text.chars().count()),
+                }
             } else {
-                self.label(engine, self.row_levels + depth - 1, node.row)
-                    .map_or(null_length, |text| text.chars().count())
+                total_length
             };
             let first = position * self.slots;
             let columns = lengths[first..first + self.slots].iter_mut();
@@ -559,12 +631,34 @@ impl Table {
                     column.values = shown
                         .iter()
                         .map(|&depth| node[depth])
+                        .chain(self.absent_length(engine, node_id, measure))
                         .fold(Longest::default(), Longest::max)
                         .length(null_length);
                 }
             }
         }
         lengths
+    }
+
+    /// Longest text of the values of a measure in the cells of a column that
+    /// come from periods without a row: those of the column itself, or those of
+    /// the lines, one level showing one value.
+    fn absent_length(
+        &self,
+        engine: &Engine,
+        column: u32,
+        measure: usize,
+    ) -> impl Iterator<Item = Longest> {
+        let of = |value: Value| Longest {
+            text: value.text(engine).map_or(0, |text| text.chars().count()),
+            null: matches!(value, Value::Null),
+        };
+        let lines = self.absent_rows.first_of_levels(&self.rows);
+        let own = self.absent_columns.holds(column).then_some(0);
+        lines
+            .into_iter()
+            .chain(own)
+            .map(move |row| of(self.node_value(row, column, measure)))
     }
 
     /// Longest text of the values of each measure, for each node of the columns
@@ -595,17 +689,13 @@ impl Table {
     pub fn value(&self, line: usize, column: usize) -> Value<'_> {
         let row_node = self.lines[line];
         let depth = self.rows.nodes[row_node as usize].depth as usize;
-        if !self.layout.rows.show(depth, self.row_levels) {
+        if !self.layout.rows.show(depth, self.row_levels) && !self.absent_rows.is_leaf(row_node) {
             return Value::Empty;
         }
-        let column_node = self.column_nodes[column / self.slots];
         let measure = column % self.slots;
-        match (
-            self.groups.find(row_node, column_node),
-            self.states.get(measure),
-        ) {
-            (Some(group), Some(state)) => state.value(group),
-            _ => Value::Empty,
+        if measure >= self.states.len() {
+            return Value::Empty;
         }
+        self.node_value(row_node, self.column_nodes[column / self.slots], measure)
     }
 }

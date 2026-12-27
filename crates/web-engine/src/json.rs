@@ -67,17 +67,23 @@ pub(crate) fn grown(json: &mut String, rows: usize, dropped: &[usize]) {
 
 /// Writes the shape of a computed table: its numbers of lines, of columns of
 /// values, of levels on each axis, of finest groups and of rows taken into
-/// account.
+/// account; `"unfilled":true` when the periods without a row are too many to be
+/// shown.
 pub(crate) fn shape(json: &mut String, table: &Table) {
     let _ = write!(
         json,
-        r#"{{"lines":{},"columns":{},"rowLevels":{},"columnLevels":{},"groups":{},"rows":{}}}"#,
+        r#"{{"lines":{},"columns":{},"rowLevels":{},"columnLevels":{},"groups":{},"rows":{}{}}}"#,
         table.line_count(),
         table.column_count(),
         table.row_levels(),
         table.column_levels(),
         table.finest_groups(),
         table.selected_rows(),
+        if table.unfilled() {
+            r#","unfilled":true"#
+        } else {
+            ""
+        },
     );
 }
 
@@ -117,6 +123,8 @@ pub(crate) fn positions(json: &mut String, positions: &[Option<usize>]) {
 /// the columns of values from `columns.start` to `columns.end`, both bounded
 /// by the table.
 ///
+/// A line or a column of a period without a row also holds `"absent":true`.
+///
 /// - `lines`: `{"depth", "label", "path", "shared"}` of each line, depth 0 for
 ///   the grand total, `path` holding the value of each of its levels, `shared`
 ///   the number of levels it shares with the previous line;
@@ -145,7 +153,8 @@ pub(crate) fn window(
         array(json, table.line_path(engine, index), |json, value| {
             cell(json, value)
         });
-        let _ = write!(json, r#","shared":{}}}"#, line.shared);
+        let _ = write!(json, r#","shared":{}"#, line.shared);
+        json.push_str(end(line.absent));
     });
     json.push_str(r#","columns":"#);
     array(json, columns.clone(), |json, index| {
@@ -163,7 +172,7 @@ pub(crate) fn window(
             }
             None => json.push_str("null"),
         }
-        json.push('}');
+        json.push_str(end(header.absent));
     });
     json.push_str(r#","cells":"#);
     array(json, lines, |json, line| {
@@ -175,6 +184,11 @@ pub(crate) fn window(
         });
     });
     json.push('}');
+}
+
+/// End of a line or of a column, marked when it is that of a period without a row.
+fn end(absent: bool) -> &'static str {
+    if absent { r#","absent":true}"# } else { "}" }
 }
 
 /// Writes an error of the engine: `{"error": {"kind", …}}`.

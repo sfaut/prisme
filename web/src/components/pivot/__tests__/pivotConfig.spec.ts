@@ -27,12 +27,20 @@ import {
   defaultAggregate,
   escapeSeparator,
   filterable,
-  precisionChoices,
   separatorLiteral,
   takesPrecision,
   takesShare,
   unescapeSeparator,
 } from '../config/measures'
+import {
+  type DateUnit,
+  canTake,
+  largestSlice,
+  partChoices,
+  precisionChoices,
+  precisionLabel,
+  sliceUnits,
+} from '../config/precisions'
 import {
   aggregateLabel,
   elementExpression,
@@ -43,6 +51,7 @@ import {
 import {
   columnAt,
   placeColumn,
+  withEmptyPeriods,
   removeElement,
   withAggregate,
   withConcat,
@@ -246,7 +255,10 @@ describe('precisionChoices', () => {
 
   it('offers the periods of a date, a date being its own day', () => {
     expect(choices('date')).toEqual([
+      ['century', 'Siècle'],
+      ['decade', 'Décennie'],
       ['year', 'Année'],
+      ['half', 'Semestre'],
       ['quarter', 'Trimestre'],
       ['month', 'Mois'],
       ['week', 'Semaine'],
@@ -255,7 +267,7 @@ describe('precisionChoices', () => {
   })
 
   it('offers the day of a date and time, its time to each unit, then its values as they are', () => {
-    expect(choices('datetime').slice(4)).toEqual([
+    expect(choices('datetime').slice(7)).toEqual([
       ['date', 'Date'],
       ['none', 'Horodatage'],
       ['hour', 'Horodatage (hh)'],
@@ -266,9 +278,115 @@ describe('precisionChoices', () => {
     ])
   })
 
+  it('offers the slices and the parts the column can give', () => {
+    const units: DateUnit[] = ['century', 'decade', 'year', 'half', 'quarter', 'month', 'week']
+    expect(sliceUnits('date')).toEqual([...units, 'date'])
+    expect(sliceUnits('datetime')).toHaveLength(13)
+    expect(partChoices('date').map(({ label }) => label)).toEqual([
+      'Trimestre de l’année',
+      'Mois de l’année',
+      'Semaine de l’année',
+      'Jour du mois',
+      'Jour de la semaine',
+    ])
+    expect(partChoices('datetime')).toHaveLength(8)
+    expect(canTake('datetime', '15 minute')).toBe(true)
+    expect(canTake('date', '15 minute')).toBe(false)
+    expect(canTake('date', 'part_month')).toBe(true)
+    expect(canTake('date', 'part_hour')).toBe(false)
+    expect(canTake('text', 'none')).toBe(true)
+    expect(canTake('text', '2 month')).toBe(false)
+  })
+
+  it('names a slice by its number and its unit', () => {
+    expect(precisionLabel('15 minute')).toBe('15 minutes')
+    expect(precisionLabel('1 date')).toBe('1 jour')
+    expect(precisionLabel('hour')).toBe('Horodatage (hh)')
+    expect(precisionLabel('hour', true)).toBe('Horodatage (h)')
+  })
+
+  it('offers no slice longer than the calendar', () => {
+    expect(largestSlice('century')).toBe(99)
+    expect(largestSlice('year')).toBe(9998)
+    expect(largestSlice('minute')).toBe(1_000_000)
+  })
+
   it('offers nothing for a column that holds no dates', () => {
     for (const family of ['time', 'year', 'text', 'integer', undefined] as const) {
       expect(choices(family)).toEqual([])
+      expect(sliceUnits(family)).toEqual([])
+      expect(partChoices(family)).toEqual([])
+    }
+  })
+})
+
+describe('withEmptyPeriods', () => {
+  const config: PivotConfig = {
+    rows: [level(0, '', 'month'), level(1)],
+    columns: [],
+    measures: [],
+    filters: [],
+  }
+  const types = [
+    { family: 'date', name: 'DATE' },
+    { family: 'date', name: 'DATE' },
+  ] satisfies ColumnTypeInfo[]
+
+  it('asks the engine for the periods without a row, a date as it is by day', () => {
+    const shown = withEmptyPeriods(config, { zone: 'rows', index: 0 }, { number: '1.5' })
+    const both = withEmptyPeriods(shown, { zone: 'rows', index: 1 }, 'null')
+    expect(engineRequest(both, undefined, types).rows).toEqual([
+      { column: 0, precision: 'month', empty: { value: { number: '1.5' } } },
+      { column: 1, precision: 'date', empty: { value: 'null' } },
+    ])
+    const hidden = withEmptyPeriods(both, { zone: 'rows', index: 0 }, undefined)
+    expect(engineRequest(hidden, undefined, types).rows[0]).toEqual({
+      column: 0,
+      precision: 'month',
+    })
+  })
+
+  it('has no effect on the instants as they are', () => {
+    const instants: ColumnTypeInfo[] = types.map((type) => ({ ...type, family: 'datetime' }))
+    const shown = withEmptyPeriods(config, { zone: 'rows', index: 1 }, 'default')
+    expect(engineRequest(shown, undefined, instants).rows[1]).toEqual({
+      column: 1,
+      precision: 'none',
+    })
+  })
+})
+
+describe('the values a filter compares to', () => {
+  const refusal = (precision: PivotLevel['precision'], operand: string) =>
+    operandRefusal(
+      {
+        kind: 'column',
+        column: 0,
+        name: '',
+        precision,
+        condition: 'equal',
+        values: [],
+        operand,
+        upper: '',
+      },
+      operand,
+      [{ family: 'datetime', name: 'DATETIME' }],
+    )
+
+  it('have the form of the labels of the new precisions', () => {
+    for (const [precision, accepted, refused] of [
+      ['century', '20XX', '2000'],
+      ['decade', '202X', '2020'],
+      ['half', '2026-H1', '2026-S1'],
+      ['part_month', '01', '1'],
+      ['part_weekday', '7', '8'],
+      ['part_hour', '23', '24'],
+      // A slice is named as a period of its unit.
+      ['15 minute', '2026-01-15 10:15:00', '10:15'],
+      ['2 quarter', '2026-T1', '2026-01'],
+    ] as const) {
+      expect(refusal(precision, accepted)).toBeNull()
+      expect(refusal(precision, refused)).not.toBeNull()
     }
   })
 })

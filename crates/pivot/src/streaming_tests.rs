@@ -117,7 +117,7 @@ fn requests() -> Vec<Request> {
     vec![
         Request {
             rows: vec![REGION.into(), CITY.into()],
-            columns: vec![at(DATE, Precision::Year)],
+            columns: vec![at(DATE, Precision::Period(Unit::Year))],
             measures: vec![
                 Measure::CountStar,
                 Measure::Count(AMOUNT),
@@ -126,14 +126,14 @@ fn requests() -> Vec<Request> {
                 Measure::Sum(RATE),
                 Measure::Avg(RATE),
                 Measure::Min(CITY.into()),
-                Measure::Max(at(DATE, Precision::Month)),
+                Measure::Max(at(DATE, Precision::Period(Unit::Month))),
                 Measure::Min(AMOUNT.into()),
                 Measure::Max(RATE.into()),
             ],
             ..Request::default()
         },
         Request {
-            rows: vec![at(DATE, Precision::Month)],
+            rows: vec![at(DATE, Precision::Period(Unit::Month))],
             columns: vec![REGION.into()],
             measures: vec![
                 Measure::Sum(AMOUNT),
@@ -164,7 +164,7 @@ fn requests() -> Vec<Request> {
         },
         Request {
             rows: vec![CODE.into()],
-            columns: vec![at(DATE, Precision::Quarter)],
+            columns: vec![at(DATE, Precision::Period(Unit::Quarter))],
             measures: vec![Measure::Count(RATE), Measure::Max(CODE.into())],
             filters: vec![Filter::Measure {
                 measure: Measure::CountStar,
