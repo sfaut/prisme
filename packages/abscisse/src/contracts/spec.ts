@@ -134,7 +134,7 @@ export interface Dimension {
   period?: Period | Interval
 
   /**
-   * Dates only, in place of `step`.
+   * Dates only, in place of `period`.
    */
   part?: DatePart
 
@@ -149,7 +149,7 @@ export interface Dimension {
   bins?: Bins
 
   /**
-   * Default: 'date' with a step, 'number' for numbers, else 'text'.
+   * Default: 'date' with a period, 'number' for numbers, else 'text'.
    */
   type?: 'number' | 'date' | 'text'
 
