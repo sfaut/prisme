@@ -33,6 +33,7 @@ export interface ChartOptions {
   ranks?: RankOptions
   flows?: FlowOptions
   funnel?: FunnelOptions
+  gauge?: GaugeOptions
 
   /**
    * Area under each line. Default: 'auto', when the lines are stacked.
@@ -237,6 +238,77 @@ export interface FunnelOptions {
    * 'both'.
    */
   shares?: 'both' | 'first' | 'previous' | 'none'
+}
+
+/**
+ * Gauge: one arc for a figure, or one ring per value of X, or per measure.
+ */
+export interface GaugeOptions {
+  /**
+   * Bounds of the dial. Default: 0, and the round number that follows the greatest figure, band and
+   * target. A figure beyond them is drawn at the bound, and told.
+   */
+  min?: number
+  max?: number | null
+
+  /**
+   * Part of the circle that the dial takes, in degrees, from 90 to 360. Default: 270.
+   */
+  sweep?: number
+
+  /**
+   * How the figure is shown: by the length of the arc (default), or by a needle, for one figure
+   * alone.
+   */
+  shape?: 'arc' | 'needle'
+
+  /**
+   * Thickness of the ring, or of all the rings, as a share of the radius. Default: 0, for 0.26
+   * with one ring and 0.7 with several.
+   */
+  width?: number
+
+  /**
+   * Rounded ends. Default: false.
+   */
+  round?: boolean
+
+  /**
+   * Values written along the dial, with their ticks. Default: false.
+   */
+  ticks?: boolean
+
+  /**
+   * Zones of the dial: the arc takes the color of the one that holds its figure.
+   */
+  bands?: GaugeBand[]
+
+  /**
+   * Values to reach, marked across the rings.
+   */
+  targets?: GaugeTarget[]
+
+  /**
+   * Figure written in the middle. Default: true.
+   */
+  value?: boolean
+}
+
+export interface GaugeBand {
+  from: number
+  to: number
+  color: string
+  label?: string
+}
+
+export interface GaugeTarget {
+  at: number
+  label?: string
+
+  /**
+   * Default: that of the texts.
+   */
+  color?: string
 }
 
 export interface FlowOptions {

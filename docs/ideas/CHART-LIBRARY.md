@@ -504,12 +504,19 @@ Plain JSON: it is what an application saves.
 ```ts
 export interface ChartSpec {
   kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
+    | 'gauge'
 
-  /** Left out by a ranking without a period alone, drawn as a podium. */
+  /**
+   * Left out by a ranking without a period, drawn as a podium, by a gauge of one figure, and by
+   * units whose parts are the series.
+   */
   x?: Dimension
   y: Measure[]
 
-  /** One line, one color of bars... per value of this column. */
+  /**
+   * One line, one color of bars, one row of a heatmap... per value of this column. In units, the
+   * parts of each drawing, one drawing per value of X.
+   */
   series?: Dimension
 
   /**
@@ -633,6 +640,7 @@ export interface ChartOptions {
   ranks?: RankOptions
   flows?: FlowOptions
   funnel?: FunnelOptions
+  gauge?: GaugeOptions
 
   /** Area under each line. Default: 'auto', when the lines are stacked. */
   area?: boolean | 'auto'
@@ -781,25 +789,61 @@ export interface FunnelOptions {
   shares?: 'both' | 'first' | 'previous' | 'none'
 }
 
-export interface FlowOptions {
-  /** Between the flows of a node, in pixels. Default: 0. */
-  gap?: number
+/** Gauge: one arc for a figure, or one ring per value of X, or per measure. */
+export interface GaugeOptions {
+  /**
+   * Bounds of the dial. Default: 0, and the round number that follows the greatest figure, band and
+   * target. A figure beyond them is drawn at the bound, and told.
+   */
+  min?: number
+  max?: number | null
 
-  /** Share of the gap between two nodes taken by the turn. Default: 0.7. */
-  bend?: number
+  /** Part of the circle that the dial takes, in degrees, from 90 to 360. Default: 270. */
+  sweep?: number
 
-  /** Edge in the color of the background, seen where flows cross. Default: 1. */
-  outline?: number
+  /**
+   * How the figure is shown: by the length of the arc (default), or by a needle, for one figure
+   * alone.
+   */
+  shape?: 'arc' | 'needle'
 
-  /** Default: 0.45. */
-  opacity?: number
+  /**
+   * Thickness of the ring, or of all the rings, as a share of the radius. Default: 0, for 0.26
+   * with one ring and 0.7 with several.
+   */
+  width?: number
 
-  /** Between two nodes, in pixels. Default: 18. */
-  nodeGap?: number
+  /** Rounded ends. Default: false. */
+  round?: boolean
 
-  /** Default: 12. */
-  nodeWidth?: number
+  /** Values written along the dial, with their ticks. Default: false. */
+  ticks?: boolean
+
+  /** Zones of the dial: the arc takes the color of the one that holds its figure. */
+  bands?: GaugeBand[]
+
+  /** Values to reach, marked across the rings. */
+  targets?: GaugeTarget[]
+
+  /** Figure written in the middle. Default: true. */
+  value?: boolean
 }
+
+export interface GaugeBand {
+  from: number
+  to: number
+  color: string
+  label?: string
+}
+
+export interface GaugeTarget {
+  at: number
+  label?: string
+
+  /** Default: that of the texts. */
+  color?: string
+}
+
 ```
 
 Around the marks:
@@ -983,7 +1027,7 @@ export interface ChartInput {
   format?: (
     value: number | string,
     field: string,
-    place: 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip',
+    place: 'axis' | 'tick' | 'tier' | 'share' | 'label' | 'tooltip' | 'weekday',
   ) => string
 
   /** Text of a message, in the language of the reader. Default: English. */
@@ -1134,6 +1178,18 @@ The thickness of a flow always follows its value. The gap lengthens the node, wh
 - One figure, without series. A negative one is refused by a message; a step without a figure is left out and counted.
 - The widest bar is that of the greatest figure, which is not always the first one: a step may grow.
 
+### Gauge and radial bars
+
+`kind: 'gauge'` places a figure between two bounds, on a dial. Without `x`, there is one ring per measure, hence a single one most often; with `x`, one ring per value, known as radial bars. They are one kind: the same dial, the same bounds, and the number of rings alone changes.
+
+- `options.gauge.shape`: the length of an arc, or a needle, for one figure alone.
+- The dial ends at `max`, else at the end of its zones, else at the round number after the greatest figure. A figure beyond the bounds is drawn at the bound, written whole, and told under the chart. The arc starts at 0 when the dial goes below it.
+- `bands` are the zones: the arc takes the color of the one that holds its figure, and the tooltip its name. `targets` are the values to reach, marked across the rings.
+- `sweep` opens the dial from a quarter to the whole circle. Between 180 and 270 degrees, the names of several rings stand in the part left empty; otherwise the legend has them.
+- With rounded ends (`round`), the figure is at the middle of the round, as are the bounds.
+
+The rings nearer to the center are shorter for the same figure: angles compare, lengths do not. Horizontal bars compare better, and stay the proposal of a reader in doubt.
+
 ## 6. Kinds
 
 Every kind considered. The others of the table were compared too, as they weighed in the choice of the library.
@@ -1148,7 +1204,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 | Pie | label, value | the smallest slices gathered as "Autres" past a number of slices |
 | Histogram | one column of numbers or dates, number of classes | counts the rows of each class |
 | Pie with levels | labels from the center outwards, value | one ring per level, each part under its parent |
-| Heatmap | X and Y (categories), value | one cell per pair, its color darker as the value grows |
+| Gauge, radial bars | one Y; or X (category) and one Y; or several Y | one arc per figure between two bounds, or a needle |
 | Box plot | category, one column of numbers | median, quartiles, extent and outliers of each category |
 | Violin plot | category, one column of numbers | the density of the values of each category: it shows two humps where a box plot hides them |
 | Scatter plot | X, Y (numbers), a column of series | one point per row |
@@ -1159,7 +1215,7 @@ Every kind considered. The others of the table were compared too, as they weighe
 
 A bar chart shows a value per category, already in the result; a histogram counts the rows by class of values.
 
-The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5).
+The kinds seen in the other libraries will join over time **[decided]**. First noted: the [unit chart](https://apexcharts.com/docs/chart-types/unit-chart/) of ApexCharts, one mark per unit of value, as a grid (waffle) or as pictograms. It is a paid kind there, outside the free license. Then the **radar**, made on 2026-12-27 (section 5). The **funnel** was made on the same day (section 5). The **gauge** follows in `docs/roadmaps/ABSCISSE-KINDS.md` (section 5).
 
 ## 7. Large results
 

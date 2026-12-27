@@ -23,7 +23,17 @@ import {
 /**
  * Kinds of charts.
  */
-const KINDS = ['lines', 'bars', 'pie', 'histogram', 'ranks', 'flows', 'radar', 'funnel'] as const
+const KINDS = [
+  'lines',
+  'bars',
+  'pie',
+  'histogram',
+  'ranks',
+  'flows',
+  'radar',
+  'funnel',
+  'gauge',
+] as const
 
 /**
  * Reads a key that may be left out.
@@ -206,7 +216,8 @@ export function settleSpec(spec: unknown): ChartSpec {
     ...optional(choice('given', ['given', 'value']), given, 'sort', path),
     ...optional(choice('highest', ['highest', 'lowest']), given, 'best', path),
   }
-  if (kind !== 'ranks' && settled.x === undefined) {
+  const alone = kind === 'ranks' || kind === 'gauge'
+  if (!alone && settled.x === undefined) {
     throw new ChartError('setting-missing', { path: 'spec.x', expected: '{ field: "month" }' })
   }
   if (kind === 'pie' && y.length > 1) throw new ChartError('pie-one-figure', { count: y.length })
@@ -216,6 +227,9 @@ export function settleSpec(spec: unknown): ChartSpec {
     throw new ChartError('ranks-one-figure', { count: y.length })
   if (kind === 'funnel' && y.length > 1)
     throw new ChartError('funnel-one-figure', { count: y.length })
+  if (kind === 'gauge' && settled.x !== undefined && y.length > 1)
+    throw new ChartError('gauge-rings', { count: y.length })
+  if (kind === 'gauge' && settled.series !== undefined) throw new ChartError('gauge-series')
   if (kind === 'funnel' && settled.series !== undefined) throw new ChartError('funnel-series')
   if (kind === 'pie' && settled.series !== undefined) throw new ChartError('pie-series')
   const others = [settled.series, ...(settled.levels ?? [])]

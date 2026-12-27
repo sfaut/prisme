@@ -1,0 +1,81 @@
+/**
+ * The dial of a gauge: its bounds, and the rings that share it.
+ */
+
+import { ChartError } from '../../messages'
+import type { Model } from '../model'
+import { nameOfValue, paint } from '../paint'
+import type { Value } from '../../contracts/data'
+import { writeX } from '../kinds'
+import type { Setting } from '../setting'
+
+/**
+ * A ring: a figure, and what it stands for.
+ */
+export interface Ring {
+  name: string
+  field: string
+  x: Value
+  value: number | null
+  color: string
+}
+
+/**
+ * The rings: one per value of X, or one per measure.
+ *
+ * @param model Figures.
+ * @param setting Settings and texts.
+ */
+export function ringsOf(model: Model, { spec, options, format }: Setting): Ring[] {
+  const { series, x } = model
+  if (spec.x === undefined) {
+    return series.map(({ name, field, color, values }) => ({
+      name,
+      field,
+      x: null,
+      value: values[0] ?? null,
+      color: paint(options, color, name),
+    }))
+  }
+  const { field = '' } = spec.x
+  return x.map((value, place) => ({
+    name: writeX(model, place, (one) => format(one, field, 'label')),
+    field: series[0]?.field ?? '',
+    x: value,
+    value: series[0]?.absent[place] === true ? null : (series[0]?.values[place] ?? null),
+    color: paint(options, place, nameOfValue(value)),
+  }))
+}
+
+/**
+ * The round number at or after a value: 1, 2, 2.5 or 5, followed by zeros.
+ *
+ * @param value Value above 0.
+ */
+export function roundUp(value: number): number {
+  const power = 10 ** Math.floor(Math.log10(value))
+  const step = [1, 2, 2.5, 5, 10].find((one) => one * power >= value * (1 - 1e-9)) ?? 10
+  return Number((step * power).toPrecision(12))
+}
+
+/**
+ * Bounds of the dial: those given, else 0 and the round number after all that it shows.
+ *
+ * @param rings Rings.
+ * @param setting Settings.
+ * @throws ChartError When the greatest value is not above the lowest one.
+ */
+export function boundsOf(rings: readonly Ring[], { options }: Setting): readonly [number, number] {
+  const { min, max, bands, targets } = options.gauge
+  if (max !== null) {
+    if (max <= min) throw new ChartError('gauge-bounds', { min, max })
+    return [min, max]
+  }
+  // The zones make the dial: a round number beyond them would leave a gap.
+  const zones = bands.map(({ to }) => to)
+  const shown = [...rings.map(({ value }) => value ?? min), ...targets.map(({ at }) => at ?? min)]
+  const highest = Math.max(min, ...zones, ...shown)
+  if (zones.length > 0 && highest === Math.max(...zones)) return [min, highest]
+  if (highest > 0) return [min, Math.max(roundUp(highest), min + Number.EPSILON)]
+  return [min, highest > min ? 0 : min + 1]
+}

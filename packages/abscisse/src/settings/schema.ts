@@ -5,6 +5,7 @@
 
 import type { ChartOptions, Reference, Size } from '../contracts/options'
 import { PALETTE } from './colors'
+import { readBand, readTarget } from './marks'
 import {
   choice,
   color,
@@ -157,6 +158,18 @@ const SCHEMA: Schema<ChartOptions> = {
   funnel: {
     joined: flag(true),
     shares: choice('both', ['both', 'first', 'previous', 'none']),
+  },
+  gauge: {
+    min: number(0),
+    max: orNull(number(0)),
+    sweep: number(270, 90, 360),
+    shape: choice('arc', ['arc', 'needle']),
+    width: number(0, 0, 0.95),
+    round: flag(false),
+    ticks: flag(false),
+    bands: list([], readBand),
+    targets: list([], readTarget),
+    value: flag(true),
   },
   area: choice('auto', ['auto', true, false]),
   areaOpacity: number(0.25, 0, 1),

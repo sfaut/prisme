@@ -19,6 +19,7 @@ import { drawLines } from './lines'
 import { hasBars, writeX } from './kinds'
 import { drawLabels, roomForLabels } from './labels'
 import { entriesOf, prepareLegend } from './legend'
+import { layoutGauge, legendOfGauge } from './gauge/layout'
 import { layoutLying } from './lying'
 import { type Model, move } from './model'
 import { layoutPie } from './pie/layout'
@@ -50,14 +51,19 @@ export function layout(model: Figures, setting: Setting): Scene {
   if ('ranks' in model) return layoutRanks(model, setting)
   const headings = prepareHeadings(setting)
   const series = entriesOf(model, setting)
-  const legend = prepareLegend(series, { ...setting, above: headings.height })
+  const entries = spec.kind === 'gauge' ? legendOfGauge(model, setting) : series
+  const legend = prepareLegend(entries, { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
   const inner: Setting = {
     ...setting,
     size: { width: size.width - right, height: size.height - bottom },
     above: headings.height + top,
   }
-  const own = { radar: layoutRadar, funnel: layoutFunnel }[spec.kind as string]
+  const own = {
+    radar: layoutRadar,
+    funnel: layoutFunnel,
+    gauge: layoutGauge,
+  }[spec.kind as string]
   const settled = own === undefined ? settleKind(model, inner) : { model, setting: inner }
   const scene = (own ?? layoutUpright)(settled.model, settled.setting)
   const label = summaryOf(settled.model, setting)

@@ -22,9 +22,15 @@ import { i18n } from '@/i18n'
 const t = i18n.global.t
 
 /**
+ * Kinds that Abscisse draws and that the interface does not offer yet
+ * (`docs/roadmaps/ABSCISSE-KINDS.md`, step 5).
+ */
+type AwaitedKind = 'gauge' | 'units' | 'heatmap'
+
+/**
  * Kind of chart, as the reader chooses it.
  */
-export type ChartKind = ChartSpec['kind'] | 'donut'
+export type ChartKind = Exclude<ChartSpec['kind'], AwaitedKind> | 'donut'
 
 /**
  * Every kind, in the order of the choice, with its icon and its name.

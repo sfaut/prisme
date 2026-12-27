@@ -3,10 +3,11 @@
  */
 
 export interface ChartSpec {
-  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel'
+  kind: 'lines' | 'bars' | 'pie' | 'histogram' | 'ranks' | 'flows' | 'radar' | 'funnel' | 'gauge'
 
   /**
-   * Left out by a ranking without a period alone, drawn as a podium.
+   * Left out by a ranking without a period, drawn as a podium and by a gauge of one
+   * figure.
    */
   x?: Dimension
   y: Measure[]
