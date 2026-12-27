@@ -199,7 +199,7 @@ export interface AxisOptions {
 
   /**
    * Axis of the figures: starts at 0, whatever the figures. Default: false. Bars, areas and
-   * stacks always do.
+   * stacks do, unless `min` or `max` says otherwise.
    */
   zero?: boolean
 

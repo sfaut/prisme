@@ -56,7 +56,6 @@ const ENGLISH = {
   'slices-partial': 'Incomplete: {names}',
   'out-of-bounds': 'Values beyond the bounds of the axes: {count}',
   'log-left-out': 'Points left out, 0 or below on a logarithmic axis: {count}',
-  'bars-from-zero': 'Bars start at 0: a bound that leaves it out is not used',
   crowded: 'Hard to read: {count} categories',
   reduced: 'Reduced to what the screen can show, peaks kept: {count} points',
 } as const
