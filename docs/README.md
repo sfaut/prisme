@@ -27,7 +27,7 @@ What is, measured, sourced or generated.
 
 Plans of work: their decisions, and their steps, ticked as they are done. The code cites the decisions of a roadmap by their numbers, so a finished one stays in its place. Each one ends with its conclusion and its dates.
 
-- [roadmaps/V1.md](roadmaps/V1.md): scope, technical decisions and development order of the v1; to read first. Under way.
+- [roadmaps/V1.md](roadmaps/V1.md): scope, technical decisions and development order of the v1; to read first. Finished on 2026-12-27.
 - [roadmaps/PIVOTER.md](roadmaps/PIVOTER.md): the Pivoteur, the pivot table under the results. Under way.
 - [roadmaps/NOTEBOOK.md](roadmaps/NOTEBOOK.md): the first version of the notebook: SQL and text cells, grids, reuse of the results. Finished on 2026-12-26.
 - [roadmaps/ABSCISSE.md](roadmaps/ABSCISSE.md): Abscisse, the charting library, and the charts of the editor and of the notebook. Finished on 2026-12-27.
