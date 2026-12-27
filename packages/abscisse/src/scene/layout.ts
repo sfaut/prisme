@@ -10,6 +10,7 @@ import { LINE, prepareAbscissa } from './abscissa'
 import { placeBars, placeLines, roomAtEnds } from './along'
 import type { Frame } from './axes'
 import { drawBars } from './bars'
+import { prepareHeadings } from './headings'
 import { drawLines } from './lines'
 import { drawLabels, roomForLabels } from './labels'
 import { prepareLegend } from './legend'
@@ -39,17 +40,23 @@ export function layout(model: Model, setting: Setting): Scene {
   const { spec, size } = setting
   const { kind } = spec
   if (kind !== 'lines' && kind !== 'bars') throw new ChartError('kind-not-drawn', { kind })
-  const legend = prepareLegend(model, setting)
+  const headings = prepareHeadings(setting)
+  const legend = prepareLegend(model, { ...setting, above: headings.height })
   const { top, right, bottom } = legend.inset
   const inner: Setting = {
     ...setting,
     size: { width: size.width - right, height: size.height - bottom },
-    above: top,
+    above: headings.height + top,
   }
   const settled = kind === 'bars' ? settleBars(model, inner) : { model, setting: inner }
   const scene = layoutUpright(settled.model, settled.setting)
   const label = summaryOf(settled.model, setting)
-  return { ...scene, ...size, label, shapes: [...legend.shapes, ...scene.shapes] }
+  return {
+    ...scene,
+    ...size,
+    label,
+    shapes: [...headings.shapes, ...legend.shapes, ...scene.shapes],
+  }
 }
 
 /**
@@ -58,12 +65,14 @@ export function layout(model: Model, setting: Setting): Scene {
  * @param model Figures.
  * @param setting What is drawn, and texts.
  */
-function summaryOf({ series, x }: Model, { spec, format, describe }: Setting): string {
+function summaryOf({ series, x }: Model, setting: Setting): string {
+  const { spec, options, format, describe } = setting
   const write = (value: Value | undefined) =>
     value === null || value === undefined ? '—' : format(value, spec.x?.field ?? '', 'label')
   const names = series.map(({ name }) => name).join(', ')
   const values = { names, first: write(x[0]), last: write(x.at(-1)) }
-  return describe({ code: `summary-${spec.kind}`, values })
+  const headings = [options.title.text, options.subtitle.text].filter((text) => text !== '')
+  return [...headings, describe({ code: `summary-${spec.kind}`, values })].join('. ')
 }
 
 /**

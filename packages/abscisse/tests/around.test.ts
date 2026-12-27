@@ -105,6 +105,59 @@ const SPEC: ChartSpec = {
 }
 const BARS: ChartSpec = { ...SPEC, kind: 'bars' }
 
+describe('title and subtitle', () => {
+  const title = { text: 'Sales' }
+  const subtitle = { text: 'By month' }
+  const headings = ({ shapes }: Scene) => shapes.filter(({ attributes }) => attributes['font-size'])
+
+  it('stand above the legend and the figures, whatever the place of the legend', async () => {
+    for (const place of ['top', 'right', 'bottom', 'none'] as const) {
+      const { scene, plot } = await draw(DATA, SPEC, { title, subtitle, legend: { place } })
+      const [first, second] = headings(scene).map(({ attributes }) => Number(attributes.y))
+      expect(first).toBeLessThan(second as number)
+      const others = scene.shapes.filter((shape) => !headings(scene).includes(shape))
+      const tops = others.filter(({ name }) => name === 'text').map((shape) => boxOf(shape).top)
+      expect(Math.min(plot.frame.top, ...tops)).toBeGreaterThan(second as number)
+    }
+  })
+
+  it('take no room without a text', async () => {
+    const without = await draw(DATA, SPEC)
+    const empty = await draw(DATA, SPEC, { title: { text: '', size: 40 } })
+    expect(empty.plot.frame).toEqual(without.plot.frame)
+  })
+
+  it('have each their side, size, weight and color', async () => {
+    const { scene } = await draw(DATA, SPEC, {
+      title: { ...title, align: 'right', size: 20, bold: false, color: '#ff0000' },
+      subtitle: { ...subtitle, align: 'center', bold: true },
+    })
+    const [first, second] = headings(scene).map(({ attributes }) => attributes)
+    expect(first).toMatchObject({ x: 600, 'text-anchor': 'end', 'font-size': 20, fill: '#ff0000' })
+    expect(first).not.toHaveProperty('font-weight')
+    expect(second).toMatchObject({ x: 300, 'text-anchor': 'middle', 'font-weight': 600 })
+  })
+
+  it('go on the next lines, and leave most of a small drawing to the figures', async () => {
+    const long = { text: 'Sales of every shop of the country, by month and by product '.repeat(3) }
+    const large = await draw(DATA, SPEC, { title: long })
+    expect(headings(large.scene).length).toBeGreaterThan(1)
+    const small = await draw(
+      DATA,
+      SPEC,
+      { title: long, subtitle: long },
+      { width: 200, height: 120 },
+    )
+    expect(small.plot.frame.top).toBeLessThan(80)
+    expect(headings(small.scene).at(-1)?.text).toMatch(/…$/)
+  })
+
+  it('are said first to a screen reader', async () => {
+    const { scene } = await draw(DATA, SPEC, { title, subtitle })
+    expect(scene.label).toMatch(/^Sales\. By month\. Lines of France/)
+  })
+})
+
 describe('legend', () => {
   it('names the series beside their colors, out of the figures', async () => {
     for (const place of ['top', 'bottom', 'right'] as const) {

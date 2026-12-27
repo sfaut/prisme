@@ -66,6 +66,14 @@ function readReference(value: unknown, path: string): Reference {
 }
 
 /**
+ * A color, or `''` for that of the theme.
+ */
+const orEmpty: Rule<string> = {
+  fallback: '',
+  read: (value, path) => (value === '' ? '' : color('').read(value, path)),
+}
+
+/**
  * Rules of an axis.
  *
  * @param grid Whether its lines cross the drawing by default.
@@ -91,6 +99,20 @@ const axis = (grid: boolean) => ({
 const guide = (line: 'auto' | 'none') => ({
   line: choice(line, ['auto', 'none', 'solid', 'dashed', 'band']),
   label: flag(false),
+})
+
+/**
+ * Rules of the title, or of the subtitle.
+ *
+ * @param height Height of its letters by default.
+ * @param bold Whether they are bold by default.
+ */
+const heading = (height: number, bold: boolean) => ({
+  text: text(''),
+  align: choice('left', ['left', 'center', 'right']),
+  size: number(height, 1),
+  bold: flag(bold),
+  color: orEmpty,
 })
 
 const SCHEMA: Schema<ChartOptions> = {
@@ -132,6 +154,8 @@ const SCHEMA: Schema<ChartOptions> = {
   legible: number(50, 0),
   absent: choice('cut', ['cut', 'zero', 'join', 'dashed']),
   edges: choice('extent', ['extent', 'full']),
+  title: heading(16, true),
+  subtitle: heading(13, false),
   axes: { x: axis(false), y: axis(true) },
   guides: { x: guide('auto'), y: guide('none') },
   references: list([], readReference),

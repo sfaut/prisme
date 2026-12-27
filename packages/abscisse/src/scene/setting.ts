@@ -37,7 +37,7 @@ export interface Setting {
   ink?: (color: string) => string | null
 
   /**
-   * Room kept above the figures, for the legend. Default: none.
+   * Room kept above the figures, for the title and the legend. Default: none.
    */
   above?: number
 }
