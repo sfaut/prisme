@@ -227,6 +227,26 @@ describe('axis of dates', () => {
     expect(texts(scene)).toEqual(expect.arrayContaining(['01', '2025', '2026']))
   })
 
+  it('parts two years between December and January, whichever months are written', async () => {
+    const at = Array.from(
+      { length: 24 },
+      (_, i) => `${2025 + Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`,
+    )
+    for (const width of [600, 200]) {
+      const scene = await draw(
+        { at, n: at.map(() => 1) },
+        { x: { field: 'at', type: 'date' }, y: [{ field: 'n' }] },
+        {},
+        { width, height: 300 },
+      )
+      const line = scene.shapes.find(
+        ({ name, attributes }) => name === 'line' && attributes.x1 === attributes.x2,
+      )
+      const [december = 0, january = 0] = scene.spots.slice(11, 13).map(({ x }) => x)
+      expect(line?.attributes.x1).toBeCloseTo((december + january) / 2)
+    }
+  })
+
   it('gives a month without data its room', async () => {
     const scene = await draw(
       { at: ['2026-01', '2026-02', '2026-06'], n: [1, 2, 3] },
