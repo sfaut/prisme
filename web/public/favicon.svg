@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <title>Prisme</title>
+  <style>
+    .triangle {
+      fill: #18181b;
+    }
+    @media (prefers-color-scheme: dark) {
+      .triangle {
+        fill: #ffffff;
+      }
+    }
+  </style>
+  <polygon points="6.5,3.165 6.5,3 14.75,3 14.75,5 7.5,5 7.466,5.162" fill="#00d5be" />
+  <polygon points="7.94,6.154 8,6 14.75,6 14.75,8 9,8 8.867,8.097" fill="#00c950" />
+  <polygon points="9.341,9.044 9.5,9 14.75,9 14.75,11 10.5,11 10.342,10.953" fill="#2b7fff" />
+  <polygon points="10.852,11.928 11,12 14.75,12 14.75,14 12,14 11.869,13.9" fill="#8e51ff" />
+  <polygon class="triangle" points="6.5,3 12,14 1,14" />
+</svg>

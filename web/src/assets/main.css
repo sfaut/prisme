@@ -76,6 +76,13 @@
   --color-on-activity: var(--color-zinc-500);
   --color-on-activity-strong: var(--color-white);
 
+  /* Bands of the logo (`PrismeLogo.vue`), from top to bottom, the same in
+     both modes; its triangle and its name take the strong text. */
+  --color-logo-band-1: var(--color-teal-400);
+  --color-logo-band-2: var(--color-green-500);
+  --color-logo-band-3: var(--color-blue-500);
+  --color-logo-band-4: var(--color-violet-500);
+
   /* Veil behind the windows. */
   --color-overlay: light-dark(
     --alpha(var(--color-zinc-900) / 40%),

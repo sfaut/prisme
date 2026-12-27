@@ -346,6 +346,10 @@ Rules:
 | `User`, `Server`, `Settings` | Profile, connections, preferences | account menu |
 | `Languages`, `Database`, `Code`, `Grid2x2`, `SquareTerminal` | Sections of the preferences: language, queries, SQL editor, Pivoteur, console | preferences window |
 
+### Logo of Prisme
+
+`PrismeLogo.vue` shows it in the top bar, in the colors of the theme (`fill-logo-band-1` to `4`, `fill-fg-strong`); `web/public/favicon.svg` and `favicon.ico` are the icon of the tab. The SVG follows the light or dark mode of the system; the ICO, for the browsers without SVG icons, holds one drawing per size (16, 24, 32 and 48 px), on a light ground. Its colors, its construction and its files are in `design/logo/`.
+
 ### Logos of the engines
 
 `web/src/assets/engines/` holds the logos of the database engines and services, to illustrate the connectors, in two folders. `docs/ideas/ICONS.md` describes them and gathers the ideas for their use; `docs/ideas/ICONS.png` shows them all, engine by engine, on a light and a dark ground.

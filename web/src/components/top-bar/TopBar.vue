@@ -1,5 +1,5 @@
 <!--
-  Top bar of the application, across the whole width of the screen: name of
+  Top bar of the application, across the whole width of the screen: logo of
   the application with its version next to it (that of the executable, read
   from the server), on the left; on the right, the "Nouveau" button, the
   main action, filled in the primary color, which opens an editor on the
@@ -36,6 +36,7 @@ import { useUpdateStore } from '@/stores/update'
 import ExportManager from './ExportManager.vue'
 import { newEditorItems } from './newEditorMenu'
 import PreferencesDialog from './PreferencesDialog.vue'
+import PrismeLogo from './PrismeLogo.vue'
 import ProfileDialog from './ProfileDialog.vue'
 import SyncStatus from './SyncStatus.vue'
 import ConnectionManager from '@/components/connections/ConnectionManager.vue'
@@ -113,11 +114,6 @@ onMounted(async () => {
 })
 
 onUnmounted(() => update.stop())
-
-/**
- * Name of the application, the only proper name of the interface.
- */
-const NAME = 'Prisme'
 
 /**
  * Choice of the theme, "system" between the two forced ones.
@@ -225,9 +221,9 @@ const menuItems = computed<MenuItem[]>(() => [
 
 <template>
   <header class="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
-    <!-- Name, then version in smaller type, on the same baseline. -->
-    <div class="flex items-baseline gap-3">
-      <h1 class="text-2xl leading-none font-semibold text-fg-strong">{{ NAME }}</h1>
+    <!-- Logo, then version in small type, centered on it. -->
+    <div class="flex items-center gap-3">
+      <h1><prisme-logo /></h1>
       <span v-if="version" class="text-xs leading-none text-fg-faint">{{ version }}</span>
       <update-pill />
     </div>
