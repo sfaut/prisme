@@ -1084,3 +1084,10 @@ Another subject, with a roadmap of its own once the first version is done **[dec
     - playground, without a server: data (examples, CSV or JSON pasted) and options on one side, chart on the other; code to copy, SVG, link to share. The link holds the data, which the page says, and never runs code.
 - **Code of the site** in `site/` of the same repository, with a `package.json` of its own, out of the npm package. VitePress is proposed, over Vue and Vite.
 - **Other wrappers**, in order: React; Alpine (`x-abscisse`), which serves Livewire too, whose updates of the page must leave the chart in place (`wire:ignore`); Svelte, Angular and Solid on demand.
+
+## 10. Beside the charts
+
+To think about later: what the library can offer in addition to drawing charts.
+
+- **Palettes at random**, from a seed: the same seed gives the same palette. To settle: the colors kept apart enough to be told from one another, checked as the known palettes are.
+- **Helpers by theme**, various: list to make. The parts that the charts already use are candidates, such as the grouping of dates, the shades of a palette, the color of a text over a background.
